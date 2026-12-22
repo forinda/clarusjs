@@ -26,7 +26,7 @@ Two kinds of file in a pages folder aren't routes. A file starting with `+` is p
 
 ## Dynamic routes
 
-A segment in square brackets matches any one segment of the URL. Its value reaches the page as an input with the same name, always a string.
+A segment in square brackets matches any one segment of the URL. Its value reaches the page as an input with the same name, always a string. The brackets take the whole file or folder name: `[id].task.create.ts` is one literal segment, not a param followed by two more, so write it as folders, `[id]/task/create.ts` (`clarusjs check` and the dev server warn about such a name).
 
 ```tscl
 {{-- src/pages/users/[id].tscl --}}

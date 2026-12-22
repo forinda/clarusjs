@@ -48,7 +48,7 @@
     </div>
   }
   <fieldset id="signup-details" data-cl-step>
-    <legend>Your details</legend>
+    <legend>Step 1 of 3: Your details</legend>
     <div class="field" data-cl-field>
       <label for="signup-name">Name</label>
       <input
@@ -76,7 +76,7 @@
     <div class="steps-nav"><button type="button" class="primary" (click)="f.next()">Next</button></div>
   </fieldset>
   <fieldset id="signup-account" data-cl-step>
-    <legend>Your account</legend>
+    <legend>Step 2 of 3: Your account</legend>
     <div class="field" data-cl-field>
       <label for="signup-username">Username</label>
       <input id="signup-username" required autocomplete="username" placeholder="ada" [(value)]="signup.username" />
@@ -97,7 +97,7 @@
     </div>
   </fieldset>
   <fieldset id="signup-confirm" data-cl-step>
-    <legend>Confirm</legend>
+    <legend>Step 3 of 3: Confirm</legend>
     <dl class="steps-review">
       @for (row of review; track row.label) {
         <div>

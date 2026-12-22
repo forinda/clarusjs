@@ -144,11 +144,12 @@ test('#1651: devtools stay out of the tree, and the app still works', async ({ p
   await expect(page.getByRole('button', { name: 'count 11' })).toBeVisible()
 })
 
-test('#1653: while the panel is open, the button sits beside it, not over it', async ({ page }) => {
+test('#1653: while the panel is open, the button sits beside it, not under it', async ({ page }) => {
   await open(page)
-  const button = (await page.getByRole('button', { name: 'clarusjs devtools' }).boundingBox())!
-  const panel = (await page.getByRole('complementary', { name: 'clarusjs devtools' }).boundingBox())!
-  expect(button.x + button.width).toBeLessThanOrEqual(panel.x)
+  const b = (await page.getByRole('button', { name: 'clarusjs devtools' }).boundingBox())!
+  const w = (await page.getByRole('complementary', { name: 'clarusjs devtools' }).boundingBox())!
+  // #1722: the window opens above the button
+  expect(b.x < w.x + w.width && w.x < b.x + b.width && b.y < w.y + w.height && w.y < b.y + b.height).toBe(false)
 })
 
 test('#1653: the Components and Routes lists can be searched', async ({ page }) => {
@@ -165,8 +166,8 @@ test('#1653: the Components and Routes lists can be searched', async ({ page }) 
 
   await panel.getByRole('tab', { name: 'Routes' }).click()
   const routes = panel.getByRole('list', { name: 'Routes' })
-  await expect(routes.getByRole('button')).toHaveCount(5) // /, /admin, /items/[id], /api/items, /api/ping
-  await panel.getByRole('searchbox', { name: 'Search routes' }).fill('get')
+  await expect(routes.getByRole('button')).toHaveCount(6) // /, /admin, /items/[id], /api/items GET and POST (#1726), /api/ping
+  await panel.getByRole('searchbox', { name: 'Search routes' }).fill('ping')
   await expect(routes.getByRole('button')).toHaveText([/^\/api\/ping/])
 })
 
@@ -178,8 +179,8 @@ const runner = async (page: Page, pattern: RegExp) => {
 }
 
 test('#1656: the endpoint runner sends a typed request: a bad body shows the 400\'s issues, a good one the answer', async ({ page }) => {
-  const run = await runner(page, /^\/api\/items/)
-  await expect(run.getByRole('combobox', { name: 'Method' })).toHaveValue('POST')
+  const run = await runner(page, /^\/api\/items endpoint · POST/)
+  await expect(run.getByRole('combobox', { name: 'Method' })).toHaveCount(0) // the row is the method (#1726)
   // prefilled from the body schema: qty's default, and a coerced date as the ISO string it's sent as
   const body = run.getByRole('textbox', { name: 'Body (JSON)' })
   const prefilled = JSON.parse(await body.inputValue())
@@ -198,11 +199,11 @@ test('#1656: the endpoint runner sends a typed request: a bad body shows the 400
 
 test('#1656: a sent request is kept per endpoint; it shows as fetch() and curl, each copied from its tab', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  let run = await runner(page, /^\/api\/items/)
+  let run = await runner(page, /^\/api\/items endpoint · POST/)
   await run.getByRole('textbox', { name: 'Body (JSON)' }).fill('{ "name": "kept", "qty": 5 }')
   await run.getByRole('button', { name: 'Run' }).click()
   await expect(run.getByRole('region', { name: 'Response' }).getByTestId('status')).toHaveText('201')
-  const fetchCode = 'await fetch("/api/items", {\n  method: "POST",\n  headers: {"content-type":"application/json"},\n  body: "{ \\"name\\": \\"kept\\", \\"qty\\": 5 }",\n})'
+  const fetchCode = 'await fetch("/api/items", {\n  method: "POST",\n  headers: {"content-type":"application/json"},\n  body: JSON.stringify({ "name": "kept", "qty": 5 }),\n})' // #1723: a JSON body as the object it is
   await expect(run.getByTestId('code-fetch')).toHaveText(fetchCode)
   await run.getByRole('button', { name: 'Copy fetch' }).click()
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(fetchCode)
@@ -213,7 +214,7 @@ test('#1656: a sent request is kept per endpoint; it shows as fetch() and curl, 
   await run.getByRole('button', { name: 'Copy curl' }).click()
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(curl)
   await page.reload()
-  run = await runner(page, /^\/api\/items/)
+  run = await runner(page, /^\/api\/items endpoint · POST/)
   await expect(run.getByRole('textbox', { name: 'Body (JSON)' })).toHaveValue('{ "name": "kept", "qty": 5 }')
 })
 
@@ -243,7 +244,7 @@ test('#1659 review: the bridge carries the app base, so the panel can put it bef
 })
 
 test('the runner\'s shared headers go with every endpoint\'s request (its own headers win), are named under the copy, and are kept', async ({ page }) => {
-  let run = await runner(page, /^\/api\/items/)
+  let run = await runner(page, /^\/api\/items endpoint · POST/)
   await run.locator('summary', { hasText: 'Shared headers' }).click()
   await run.getByRole('textbox', { name: 'Shared headers (JSON)' }).fill('{ "authorization": "Bearer dev", "x-team": "core" }')
   await run.getByRole('textbox', { name: 'Headers (JSON)', exact: true }).fill('{ "x-team": "mine" }')
@@ -336,4 +337,130 @@ test("a plugin's own devtools panel opens from its card on the Plugins tab, in a
   await expect(card.frameLocator('iframe[title="Fixture data"]').getByRole('heading', { name: 'Fixture panel' })).toBeVisible()
   await button.click()
   await expect(card.locator('iframe')).toHaveCount(0)
+})
+
+// #1726: each method an endpoint file exports is its own row, run on its own (not one row with the methods mixed)
+test('#1726: an endpoint file\'s methods are rows of their own, each run alone', async ({ page }) => {
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  const routes = panel.getByRole('list', { name: 'Routes' })
+  await expect(routes.getByRole('button', { name: /^\/api\/items/ })).toHaveText([/^\/api\/items\s*endpoint · GET$/, /^\/api\/items\s*endpoint · POST$/])
+  await routes.getByRole('button', { name: /^\/api\/items endpoint · GET/ }).click()
+  const run = panel.getByRole('region', { name: 'Run a request' })
+  await expect(run.getByRole('combobox', { name: 'Method' })).toHaveCount(0)
+  await expect(run.getByRole('textbox', { name: 'Body (JSON)' })).toHaveCount(0)
+  await run.getByRole('button', { name: 'Run' }).click()
+  await expect(run.getByRole('region', { name: 'Response' }).getByTestId('status')).toHaveText('200')
+})
+
+// #1722: a floating window, as Vite's devtools are, not a drawer taking the page's side: moved by its title bar, resized
+// from its corner, both kept; a size setting for its text, small by default; a close button.
+test('#1722: the panel floats: dragged by its title bar, kept where it was put, sized S, M or L (S by default)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const panel = await open(page)
+  const win = page.getByRole('complementary', { name: 'clarusjs devtools' })
+  let box = (await win.boundingBox())!
+  expect(box.y).toBeGreaterThan(0) // not pinned to the page's edges
+  expect(box.x + box.width).toBeLessThan(1280)
+  const bar = win.getByTestId('title-bar')
+  const at = (await bar.boundingBox())!
+  await page.mouse.move(at.x + 40, at.y + at.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(at.x - 260, at.y - 100, { steps: 5 })
+  await page.mouse.up()
+  const moved = (await win.boundingBox())!
+  expect(moved.x).toBeLessThan(box.x - 200)
+  // the text's size: S by default (13px), L on choice, kept
+  const size = (px: string) => expect.poll(() => panel.locator('html').evaluate((el) => getComputedStyle(el).fontSize)).toBe(px)
+  await size('13px')
+  await expect(win.getByRole('radio', { name: 'Small' })).toBeChecked()
+  await win.getByRole('radio', { name: 'Large' }).check()
+  await size('18px')
+  await page.reload()
+  await page.getByRole('button', { name: 'clarusjs devtools' }).click()
+  await size('18px')
+  box = (await win.boundingBox())!
+  expect(Math.abs(box.x - moved.x)).toBeLessThan(2)
+  await win.getByRole('button', { name: 'Close the devtools' }).click()
+  await expect(win).toBeHidden()
+})
+
+// #1722: the runner's fields sit apart at the panel's width, none over another
+test('#1722: the runner\'s fields don\'t overlap', async ({ page }) => {
+  const run = await runner(page, /^\/api\/items endpoint · POST/)
+  const boxes = await run.locator('input, textarea, [role="combobox"], button').evaluateAll((els) => els.filter((e) => e.checkVisibility()).map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, n: e.getAttribute('aria-label') ?? e.textContent } }))
+  const overlaps = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1).map((b) => `${a.n} / ${b.n}`))
+  expect(overlaps).toEqual([])
+})
+
+// #1726 review: picking another method's row, Run waits until that method's form is ready; it never sends the last one
+test('#1726: Run is off while another method\'s row is being prepared', async ({ page }) => {
+  const run = await runner(page, /^\/api\/items endpoint · POST/)
+  await expect(run.getByRole('button', { name: 'Run' })).toBeEnabled()
+  // hold the panel's next endpoints call
+  await page.evaluate(() => {
+    const b = (window as unknown as { __clarusjsDevtools: { call: (n: string, ...a: unknown[]) => Promise<unknown>; held?: () => void } }).__clarusjsDevtools
+    const call = b.call
+    b.call = (n, ...a) => n !== 'endpoints' ? call(n, ...a) : new Promise((done) => { b.held = () => done(call(n, ...a)) })
+  })
+  await panelOf(page).getByRole('list', { name: 'Routes' }).getByRole('button', { name: /^\/api\/items endpoint · GET/ }).click()
+  await expect(run.getByRole('button', { name: 'Run' })).toBeDisabled()
+  await page.evaluate(() => (window as unknown as { __clarusjsDevtools: { held: () => void } }).__clarusjsDevtools.held())
+  await expect(run.getByRole('button', { name: 'Run' })).toBeEnabled()
+  await expect(run.getByRole('textbox', { name: 'Body (JSON)' })).toHaveCount(0) // GET: no body
+})
+
+// #1722 review: storage that throws doesn't stop the devtools; a cancelled drag gives the panel the pointer back; on a
+// screen narrower than the window's minimum, the window fits it
+test('#1722: denied storage, a cancelled drag and a narrow screen leave the window usable', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const k of ['getItem', 'setItem'] as const) Storage.prototype[k] = () => { throw new DOMException('denied', 'SecurityError') }
+  })
+  await page.setViewportSize({ width: 280, height: 600 })
+  await page.goto('/')
+  await page.keyboard.press('Alt+Shift+D') // registered after the scale's storage read
+  const win = page.getByRole('complementary', { name: 'clarusjs devtools' })
+  await expect(win).toBeVisible()
+  expect((await win.boundingBox())!.width).toBeLessThanOrEqual(280)
+  const bar = (await win.getByTestId('title-bar').boundingBox())!
+  const moving = () => page.locator('clarusjs-devtools').evaluate((h) => h.shadowRoot!.querySelector('aside')!.classList.contains('moving'))
+  await page.mouse.move(bar.x + 20, bar.y + bar.height / 2)
+  await page.mouse.down()
+  expect(await moving()).toBe(true)
+  await win.getByTestId('title-bar').dispatchEvent('pointercancel', { pointerId: 1 })
+  expect(await moving()).toBe(false)
+  await page.mouse.up()
+})
+
+// #1726 review: a request still running when another row is picked is saved under its own method, and its answer
+// isn't shown on the other row's form
+test('#1726: a request answered after switching rows is kept for its own method', async ({ page }) => {
+  const run = await runner(page, /^\/api\/items endpoint · POST/)
+  let answer: (() => void) | undefined
+  await page.route('**/api/items', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await new Promise<void>((done) => { answer = done })
+    await route.continue()
+  })
+  const body = run.getByRole('textbox', { name: 'Body (JSON)' })
+  await body.fill('{ "name": "kept", "qty": 1 }')
+  await run.getByRole('button', { name: 'Run' }).click()
+  await expect.poll(() => answer !== undefined).toBe(true)
+  const routes = panelOf(page).getByRole('list', { name: 'Routes' })
+  await routes.getByRole('button', { name: /^\/api\/items endpoint · GET/ }).click()
+  await expect(body).toHaveCount(0)
+  answer!()
+  await page.waitForTimeout(300)
+  await expect(run.getByRole('region', { name: 'Response' })).toHaveCount(0) // POST's answer isn't GET's
+  await routes.getByRole('button', { name: /^\/api\/items endpoint · POST/ }).click()
+  await expect(body).toHaveValue('{ "name": "kept", "qty": 1 }')
+})
+
+// #1722 review: resized from its corner past the page's edge, the window moves back inside it
+test('#1722: a window resized past the edge moves back inside the page', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page)
+  const win = page.getByRole('complementary', { name: 'clarusjs devtools' })
+  await page.locator('clarusjs-devtools').evaluate((h) => { const a = h.shadowRoot!.querySelector('aside')!; a.style.width = '700px'; a.style.height = '780px' })
+  await expect.poll(async () => { const b = (await win.boundingBox())!; return b.x + b.width <= 1280 && b.y + b.height <= 800 }).toBe(true)
 })

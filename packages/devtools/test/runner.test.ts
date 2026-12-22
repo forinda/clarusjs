@@ -29,9 +29,10 @@ test('toQuery: an object as a query string; arrays repeat, objects as JSON, noth
 
 test('asFetch: the request as a fetch() call to paste', () => {
   expect(asFetch({ method: 'POST', url: '/api/items?x=1', headers: { 'content-type': 'application/json' }, body: '{"name":"a"}' }))
-    .toBe('await fetch("/api/items?x=1", {\n  method: "POST",\n  headers: {"content-type":"application/json"},\n  body: "{\\"name\\":\\"a\\"}",\n})')
+    .toBe('await fetch("/api/items?x=1", {\n  method: "POST",\n  headers: {"content-type":"application/json"},\n  body: JSON.stringify({"name":"a"}),\n})')
   expect(asFetch({ method: 'GET', url: '/api/ping', headers: {} })).toBe('await fetch("/api/ping")')
-  expect(asFetch({ method: 'POST', url: '/x', headers: {}, body: 'not json' })).toBe('await fetch("/x", {\n  method: "POST",\n  body: "not json",\n})')
+  expect(asFetch({ method: 'POST', url: '/x', headers: {}, body: 'not json' })).toBe('await fetch("/x", {\n  method: "POST",\n  body: "not json",\n})')  // #1723: a JSON body as typed, an object to read and edit, its lines indented with the call's
+  expect(asFetch({ method: 'PUT', url: '/x', headers: {}, body: '{\n  "title": "Write"\n}' })).toBe('await fetch("/x", {\n  method: "PUT",\n  body: JSON.stringify({\n    "title": "Write"\n  }),\n})')
 })
 
 test('issuesOf: a problem+json answer\'s issues by path; none for another body', () => {
@@ -97,4 +98,11 @@ test('review: blocked browser storage reads as the fallback and a failed write i
   writeStore(ok, 'k', 'v')
   expect(readStore(ok, 'k', '{}')).toBe('v')
   expect(readStore(ok, 'none', '{}')).toBe('{}')
+})
+
+// #1723 review: an object literal's __proto__ key sets the prototype (or, twice, is a syntax error): such a body stays
+// the string Run sends
+test('#1723: a JSON body with a __proto__ key is copied as a string', () => {
+  for (const body of ['{"__proto__": {"enabled": true}}', '{"a": {"__proto__": 1, "__proto__": 2}}'])
+    expect(asFetch({ method: 'POST', url: '/x', headers: {}, body })).toBe(`await fetch("/x", {\n  method: "POST",\n  body: ${JSON.stringify(body)},\n})`)
 })

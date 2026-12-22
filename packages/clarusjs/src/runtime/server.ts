@@ -128,3 +128,41 @@ export function withLoaded<T>(data: Map<string, object>, render: () => T): T {
     scope.__clLoaded = outer
   }
 }
+
+/**
+ * #1717: the copy `shared(x)` renders from on the server (x.initial), so a render can't change what the next request
+ * sees: objects, arrays, Maps and Sets rebuilt, functions kept, other values structuredClone'd; shared memory or a value
+ * it refuses throws. @internal ponytail: two views of one buffer become two buffers.
+ */
+export function snapshot<T>(v: T, seen = new Map<object, unknown>()): T {
+  if (typeof v != 'object' || v === null) return v
+  if (seen.has(v)) return seen.get(v) as T
+  const proto = Object.getPrototypeOf(v)
+  if (v instanceof Map) {
+    const out = new Map()
+    seen.set(v, out)
+    for (const [k, x] of v) out.set(snapshot(k, seen), snapshot(x, seen))
+    return out as T
+  }
+  if (v instanceof Set) {
+    const out = new Set()
+    seen.set(v, out)
+    for (const x of v) out.add(snapshot(x, seen))
+    return out as T
+  }
+  if (!Array.isArray(v) && proto !== Object.prototype && proto !== null) {
+    const memory = ArrayBuffer.isView(v) ? v.buffer : v
+    const name = typeof SharedArrayBuffer == 'function' && memory instanceof SharedArrayBuffer ? 'SharedArrayBuffer' : undefined
+    let out: unknown
+    try { if (name) throw 0; out = structuredClone(v) } catch {
+      throw new Error(`[clarusjs] shared(): a ${name ?? (proto?.constructor?.name || 'value')} in the store's starting value can't be copied for a server render (plain objects, arrays, Maps, Sets, functions and what structuredClone copies can)`)
+    }
+    seen.set(v, out)
+    return out as T
+  }
+  const out: Record<string, unknown> = Array.isArray(v) ? (new Array(v.length) as never) : Object.create(proto)
+  seen.set(v, out)
+  // defined: an own __proto__ key stays a key
+  for (const k of Object.keys(v)) Object.defineProperty(out, k, { value: snapshot((v as Record<string, unknown>)[k], seen), enumerable: true, writable: true, configurable: true })
+  return out as T
+}

@@ -89,6 +89,12 @@ export type ThemeConfig = {
   siteUrl?: string
   /** The pages' language, as `<html lang>` (default 'en'). */
   lang?: string
+  /**
+   * The theme's own text in the site's language (#1671): "On this page", the search, the copy button, the menu… Each
+   * key not given stays English (marked `lang="en"` on a site in another language). `{n}`, `{query}`, `{label}` and
+   * `{version}` are filled in.
+   */
+  labels?: Partial<Labels>
   sections: readonly Section[]
   /** Icon links at the right of the header (GitHub, npm…). */
   social?: readonly Social[]
@@ -165,14 +171,76 @@ export function sectionAccent(sections: readonly Section[], path: string): strin
 }
 
 /** The section a page belongs to ('' for pages outside every section, like a home page). */
+/** The theme's own text, in English: what `config.labels` translates (#1671). */
+export const LABELS = {
+  skipToContent: 'Skip to content',
+  openMenu: 'Open menu',
+  closeMenu: 'Close the menu',
+  menu: 'Menu',
+  sections: 'Sections',
+  main: 'Main',
+  pages: 'Pages',
+  moreLinks: 'More links',
+  onThisPage: 'On this page',
+  editPage: 'Edit this page on GitHub',
+  lastUpdated: 'Last updated',
+  previousAndNext: 'Previous and next',
+  previous: 'Previous',
+  next: 'Next',
+  search: 'Search',
+  searchDocs: 'Search the docs',
+  searchResults: 'Results',
+  noResults: 'No results for "{query}"',
+  oneResult: '1 result',
+  results: '{n} results',
+  copy: 'Copy',
+  copied: 'Copied',
+  copyCode: 'Copy code',
+  copyCodeOf: 'Copy code: {label}',
+  fullScreen: 'Full screen',
+  fullScreenCode: 'Show the code full screen',
+  fullScreenOf: 'Show {label} full screen',
+  darkTheme: 'Dark theme',
+  lightTheme: 'Light theme',
+  darkThemeSwitch: 'Dark theme (switch to light)',
+  lightThemeSwitch: 'Light theme (switch to dark)',
+  version: 'Version',
+  versionOf: 'Version: {version}',
+  allVersions: 'All versions',
+  release: 'Release',
+  latest: 'latest',
+}
+export type LabelKey = keyof typeof LABELS
+export type Labels = Record<LabelKey, string>
+/** What the theme's text depends on: the site's language and its labels (a config, or the labels context). */
+export type LabelsOf = Pick<ThemeConfig, 'lang' | 'labels'>
+
+/** What a part passes its islands (#1671): only what's set, so an English site with no labels sends nothing more. */
+export function labelsOf(config: LabelsOf): LabelsOf | undefined {
+  return config.lang && !/^en(-|$)/i.test(config.lang) || config.labels ? { lang: config.lang, labels: config.labels } : undefined
+}
+
+/** A label in the site's language, else English; `{name}`s filled from values. */
+export function say(of: LabelsOf | undefined, key: LabelKey, values: Record<string, string | number> = {}): string {
+  return (of?.labels?.[key] ?? LABELS[key]).replace(/\{(\w+)\}/g, (all, name: string) => (name in values ? String(values[name]) : all))
+}
+
 /**
- * The theme's own labels are English ("Open menu", "On this page"…): `'en'` for their `lang` on a site in another
- * language (#1671), so screen readers read them as English; nothing on an English site.
- * ponytail: search, copy, "On this page" (contents has no config), "Last updated" and the lesson controls aren't
- * marked yet; a `labels` config entry would translate them all.
+ * `'en'` for the `lang` of the theme's English text on a site in another language (#1671), so screen readers read it as
+ * English: with a key, only while the site hasn't translated that label. Nothing on an English site.
+ * ponytail: the learn, lesson and quiz controls aren't in LABELS yet (English on every site): #1727.
  */
-export function en(config: Pick<ThemeConfig, 'lang'>): 'en' | undefined {
-  return config.lang && !/^en(-|$)/i.test(config.lang) ? 'en' : undefined
+export function en(of: LabelsOf | undefined, key?: LabelKey): 'en' | undefined {
+  if (key && of?.labels?.[key]) return undefined
+  return of?.lang && !/^en(-|$)/i.test(of.lang) ? 'en' : undefined
+}
+
+/**
+ * The `lang` for a label inside an element whose own label is `outer` (#1730 review): `'en'` while it's untranslated,
+ * the site's language when it's translated but the element around it is marked English, else nothing (it inherits).
+ */
+export function enWithin(of: LabelsOf | undefined, key: LabelKey, outer: LabelKey): string | undefined {
+  return en(of, key) ?? (en(of, outer) ? of!.lang : undefined)
 }
 
 export function sectionKey(sections: readonly Section[], path: string): string {

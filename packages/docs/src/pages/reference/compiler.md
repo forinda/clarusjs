@@ -184,3 +184,23 @@ import { resolveIcon, iconSets, iconNames, iconSvg } from 'clarusjs/icons'
 
 `checkIcons(parsed, file, source, icon)` from `clarusjs/compiler` returns every `<icon>` error in a file (compiling stops at the first). Experimental.
 
+## Types
+
+Types these entry points export for your own code to use, beside the ones above. Your editor shows each one's full shape.
+
+| Type | From | What it is |
+|---|---|---|
+| `IconResolver` | `clarusjs/compiler` | Finds an icon by `set:name` for `<icon>`: `resolveIcon` from clarusjs/icons, bound to the file being compiled. |
+| `Library` | `clarusjs/compiler` | A component library an app uses, resolved: its package `name`, the `prefix` of its tags, and its `.tscl` files (posix, relative to the folder its package.json's `clarusjs.components` names). |
+| `LintContext` | `clarusjs/compiler` | What a rule's check() gets: the file, its syntax tree, every element in it, and report(). |
+| `LintElement` | `clarusjs/compiler` | A template element, as `parse` returns it. |
+| `LintLevel` | `clarusjs/compiler` | A rule's level: 'warn' (the default), 'error', or 'off'. |
+| `LintRule` | `clarusjs/compiler` | The built-in rules' names. |
+| `IconData` | `clarusjs/icons` | An icon as the compiler draws it: its SVG body and its box (`viewBox="left top width height"`). |
+| `ComponentNames` | `clarusjs/compiler` | A tag name's component: its root path (`/src/components/forms/text-field.tscl`), or every candidate when the name is ambiguous. What `componentIndex()` builds. |
+| `LintConfig` | `clarusjs/compiler` | Each lint rule's level, built-in or a project's, keyed by rule name: what `lint()` takes. |
+| `LintMessage` | `clarusjs/compiler` | A lint finding, at its 1-based line and column (`start`: its offset in the source). |
+| `IconLookup` | `clarusjs/icons` | What an icon lookup found: the icon, or what's missing (the set, or the icon in it, with the closest names). |
+| `LintConfig` | `clarusjs/compiler` | Each lint rule's level, built-in or a project's, keyed by rule name: what `lint()` takes. |
+| `LintMessage` | `clarusjs/compiler` | A lint finding, at its 1-based line and column (`start`: its offset in the source). |
+| `IconLookup` | `clarusjs/icons` | What an icon lookup found: the icon, or what's missing (the set, or the icon in it, with the closest names). |

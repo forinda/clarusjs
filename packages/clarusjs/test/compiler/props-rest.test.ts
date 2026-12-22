@@ -53,3 +53,23 @@ test('a script name that is also a prop name is the script\'s own', async () => 
   document.querySelector('button')!.click()
   expect(document.querySelector('button')!.textContent).toBe('b! b 1')
 })
+
+// #1730 review (the devtools runner, #1726): a prop the script also names (let method = state('')) is still an input
+// its parent updates: props.method follows new props, in effects too
+test('a prop the script also declares follows its parent\'s new props', async () => {
+  const src = `<script lang="ts">
+  const props = defProps<{ method?: string }>()
+  let method = state('')
+  effect(() => { method = props.method ?? 'none' })
+</script>
+<button (click)="method = method">{{ method }}</button>
+`
+  const server = await importCode(compile(src, { file: 'same-name.tscl', target: 'server', clientUrl: '/x?import' }).code, 'props-same-s')
+  const html: string = server.render({ method: 'POST' })
+  const client = await importCode(compile(src, { file: 'same-name.tscl', target: 'client' }).code, 'props-same-c')
+  document.body.innerHTML = html
+  const update = client.attach(document.querySelector('cl-island'), { method: 'POST' })
+  expect(document.querySelector('button')!.textContent).toBe('POST')
+  update({ method: 'GET' })
+  expect(document.querySelector('button')!.textContent).toBe('GET')
+})

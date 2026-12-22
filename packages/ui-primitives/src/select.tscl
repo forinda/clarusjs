@@ -20,7 +20,9 @@
     disabled?: boolean
     /** A disabled first option shown while nothing is picked. */
     placeholder?: string
-  }>(() => ({ name: '', disabled: false, placeholder: '' }))
+    /** What a browser may fill it with, as an autocomplete token (`country`, `address-level1`…). */
+    autocomplete?: string
+  }>(() => ({ name: '', disabled: false, placeholder: '', autocomplete: '' }))
   /** The selected option's value, bound two ways with [(value)]. */
   let value = defModel<string>(() => '')
   const emit = defEvents<{ change: string }>()
@@ -35,6 +37,7 @@
   <select
     [id]="props.id"
     [name]="props.name || false"
+    [autocomplete]="props.autocomplete || false"
     [disabled]="props.disabled"
     [(value)]="value"
     (change)="changed($event)"

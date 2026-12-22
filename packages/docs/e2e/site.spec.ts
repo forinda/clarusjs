@@ -103,6 +103,15 @@ test('#917: a missing path, at any depth, gets the 404 page with status 404, its
   await expect(page).toHaveURL(/\/guide\/getting-started\/?$/)
 })
 
+// The API layer is easy to miss: the home page and the intro both point at it
+test('home and intro: API routes have a feature of their own, linking the guide', async ({ page }) => {
+  await page.goto('/')
+  const row = page.locator('.feature-row', { has: page.getByRole('heading', { name: 'API routes, typed end to end' }) })
+  await expect(row.getByRole('link', { name: 'API routes →' })).toHaveAttribute('href', '/guide/api-routes')
+  await page.goto('/guide/what-is-clarusjs')
+  await expect(page.locator('main').getByRole('link', { name: 'API routes' })).toHaveAttribute('href', '/guide/api-routes')
+})
+
 test('home: only the loader and island code load, and the counter island works', async ({ page }) => {
   const { scripts, errors } = await visit(page, '/')
   expect(scripts.some((s) => /cl-loader-.+\.js$/.test(s))).toBe(true)
@@ -359,10 +368,10 @@ test('#1380: the theme toggle has two states, light and dark: it starts from the
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/guide/islands')
   await expect(island).toHaveAttribute('data-cl-ready', '')
-  await expect(toggle).toHaveAttribute('aria-label', 'Light theme (switch to dark)')
+  await expect(toggle).toHaveAccessibleName('Light theme (switch to dark)')
   await expect(html).not.toHaveAttribute('data-theme', /.+/)
   await page.emulateMedia({ colorScheme: 'dark' })
-  await expect(toggle).toHaveAttribute('aria-label', 'Dark theme (switch to light)')
+  await expect(toggle).toHaveAccessibleName('Dark theme (switch to light)')
   await page.emulateMedia({ colorScheme: 'light' })
   // A click flips it, there and back: never a third state
   await toggle.click()
@@ -378,13 +387,13 @@ test('#1380: the theme toggle has two states, light and dark: it starts from the
   await expect(island).toHaveAttribute('data-cl-ready', '')
   await expect(html).toHaveAttribute('data-theme', 'dark')
   await page.emulateMedia({ colorScheme: 'light' })
-  await expect(toggle).toHaveAttribute('aria-label', 'Dark theme (switch to light)')
+  await expect(toggle).toHaveAccessibleName('Dark theme (switch to light)')
   // A choice saved by the old three-state toggle ("system") counts as no choice
   await page.evaluate(() => localStorage.setItem('clarusjs-theme', 'system'))
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.reload()
   await expect(island).toHaveAttribute('data-cl-ready', '')
-  await expect(toggle).toHaveAttribute('aria-label', 'Dark theme (switch to light)')
+  await expect(toggle).toHaveAccessibleName('Dark theme (switch to light)')
   await toggle.click()
   await expect(html).toHaveAttribute('data-theme', 'light')
 })
@@ -665,7 +674,7 @@ test('fragment navigation: no reloads, title and sidebar follow, the theme toggl
   await expect(page.locator('.td-sidebar a[aria-current="page"]')).toHaveText('Lists')
   // The same toggle element, still on "light".
   expect(await page.evaluate(() => (window as { __kept?: Element | null }).__kept === document.querySelector('[data-cl-persist="theme"] cl-island'))).toBe(true)
-  await expect(toggle.locator('button')).toHaveAttribute('aria-label', /light/)
+  await expect(toggle.locator('button')).toHaveAccessibleName(/light/)
 
   // Islands on the new page attach: the package-manager tabs on Getting started.
   await page.locator('.td-sidebar a[href="/guide/getting-started"]').click()
@@ -1028,6 +1037,47 @@ test("#916: the inline contents' links are 24px targets, the first one too (it s
   const heights = await page.locator('.td-toc-inline a').evaluateAll((links) => links.map((a) => a.getBoundingClientRect().height))
   expect(heights.length).toBeGreaterThan(1)
   for (const h of heights) expect(h).toBeGreaterThanOrEqual(24)
+})
+
+// #1728: a long block shown full screen, for reading or presenting: it fills the window and scrolls both ways inside
+// it; the page behind doesn't scroll; Esc or the button puts it back
+test('#1728: a code block can be shown full screen, scrolling inside the window', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 600 })
+  await page.goto('/reference/server')
+  const block = page.locator('.code-block').filter({ has: page.locator('code > .line:nth-child(10)'), visible: true }).first()
+  const full = block.getByRole('button', { name: /^Show .+ full screen$/ })
+  // only long blocks have it (from 10 lines): a one-line command doesn't
+  await expect(page.locator('.code-block').filter({ hasNot: page.locator('code > .line:nth-child(10)') }).first().locator('.td-full-button')).toBeHidden()
+  await full.click()
+  await expect(full).toHaveAttribute('aria-pressed', 'true')
+  expect(await block.boundingBox()).toEqual({ x: 0, y: 0, width: 800, height: 600 })
+  const pre = block.locator('pre')
+  expect(await pre.evaluate((el) => getComputedStyle(el).overflow)).toBe('auto')
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden')
+  await page.keyboard.press('Escape')
+  await expect(full).toHaveAttribute('aria-pressed', 'false')
+  expect((await block.boundingBox())!.width).toBeLessThan(800)
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe('hidden')
+  await full.click()
+  await full.click()
+  await expect(full).toHaveAttribute('aria-pressed', 'false')
+})
+
+// #1728 review: line numbers scroll with the code; a block of a scrolling code group (sticky, 100cqi there) fills the window too
+test('#1728: full screen keeps line numbers beside their lines, and covers a scrolling group\'s block', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 200 })
+  await page.goto('/reference/server')
+  const block = page.locator('.code-block').filter({ has: page.locator('code > .line:nth-child(13)'), visible: true }).filter({ has: page.locator('.line-numbers-column') }).first()
+  await block.getByRole('button', { name: /^Show .+ full screen$/ }).click()
+  await block.locator('pre').evaluate((el) => { el.scrollTop = 60 })
+  await expect.poll(() => block.locator('.line-numbers-column').evaluate((el) => el.scrollTop)).toBe(60)
+  await page.keyboard.press('Escape')
+  expect(await block.locator('.line-numbers-column').evaluate((el) => el.scrollTop)).toBe(0)
+
+  await page.goto('/docs-sites/code-blocks')
+  const grouped = page.locator('.code-group.scroll > .code-block').first()
+  await grouped.evaluate((el) => el.classList.add('td-full'))
+  expect(await grouped.boundingBox()).toEqual({ x: 0, y: 0, width: 800, height: 200 })
 })
 
 test('#916: copy buttons are named by their block, and "Copied" is announced politely', async ({ page, context }) => {
@@ -2166,6 +2216,8 @@ test('forms without a submit option (#859): the engine checks, then the browser 
 test('#858 A6: the signup demo\'s fields carry autocomplete tokens', async ({ page }) => {
   await page.goto('/guide/multistep-forms')
   for (const [id, token] of [['signup-name', 'name'], ['signup-email', 'email'], ['signup-username', 'username']]) await expect(page.locator('#' + id)).toHaveAttribute('autocomplete', token!)
+  // and each step's legend says where it is, as the guide asks
+  await expect(page.locator('form.steps-form legend')).toHaveText(['Step 1 of 3: Your details', 'Step 2 of 3: Your account', 'Step 3 of 3: Confirm'])
 })
 
 // #1713 review: each address row is its own autocomplete section, so a browser fills one saved address per row
@@ -2663,6 +2715,17 @@ test('#369: the sidebar as designed: groups collapse, the current one is open; s
   await expect(page.locator('dialog.td-search-dialog input')).toBeFocused()
 })
 
+// API routes and the server pages have their own group, open, after Interactivity: not the end of Build & deploy
+test('the Guide sidebar has a Server & APIs group, open, listing the endpoint pages', async ({ page }) => {
+  await page.goto('/guide/islands')
+  const groups = page.locator('#sidebar details[data-group]')
+  const names = await groups.evaluateAll((all) => all.map((d) => d.getAttribute('data-group')))
+  expect(names.indexOf('Server & APIs')).toBe(names.indexOf('Interactivity') + 1)
+  const api = page.locator('#sidebar details[data-group="Server & APIs"]')
+  await expect(api).toHaveAttribute('open', '')
+  await expect(api.locator('a')).toHaveText(['API routes', 'Auth and cookies', 'Uploads', 'Storage', 'Streaming'])
+})
+
 test('#369: a page in a collapsed group opens it', async ({ page }) => {
   await page.goto('/guide/deploy')
   await expect(page.locator('#sidebar details[data-group="Build & deploy"]')).toHaveAttribute('open', '')
@@ -2977,12 +3040,16 @@ test('#916 review: the open phone drawer is a modal dialog named Menu; closed, a
   await expect(drawer).toHaveAttribute('role', 'navigation')
   await page.getByRole('button', { name: 'Open menu' }).click()
   await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveAttribute('aria-modal', 'true')
+  // named by an element of its own, which carries the label's language on a translated site (#1730 review)
+  const by = await drawer.getAttribute('aria-labelledby')
+  expect(await page.locator(`[id="${by}"]`).textContent()).toBe('Menu')
   const { violations } = await (await axe(page)).include('#sidebar').disableRules(['color-contrast']).analyze() // contrast: #122
   expect(violations).toEqual([])
   await page.keyboard.press('Escape')
   await expect(drawer).toBeHidden()
   await expect(drawer).toHaveAttribute('role', 'navigation')
   await expect(drawer).not.toHaveAttribute('aria-modal')
+  await expect(drawer).not.toHaveAttribute('aria-labelledby')
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect(page.getByRole('navigation', { name: 'Pages' })).toBeVisible()
 })
@@ -3226,7 +3293,7 @@ test('this site, explained: one table to filter, sort by any column, sample and 
   const heavy = await loads()
   expect(heavy).toEqual([...heavy].sort((a, b) => b - a))
   // Smallest first; then a header sorts by its column, and again reverses it.
-  await page.getByLabel('Show').selectOption('smallest')
+  await page.getByRole('combobox', { name: 'Show' }).selectOption('smallest')
   const light = await loads()
   expect(light).toEqual([...light].sort((a, b) => a - b))
   await table.getByRole('button', { name: 'Route' }).click()
@@ -3243,11 +3310,11 @@ test('this site, explained: one table to filter, sort by any column, sample and 
   await expect(rows).toHaveCount(1)
   await page.getByLabel('Find').fill('')
   await page.getByLabel('Section').selectOption('All')
-  await page.getByLabel('Show').selectOption('nojs')
+  await page.getByRole('combobox', { name: 'Show' }).selectOption('nojs')
   await expect(rows).toHaveCount(routes.filter(([, r]) => r.mode !== 'server' && r.js.initialGzip === 0).length || 1)
   await expect(page.locator('.explained-count')).toContainText(`(${routes.length} pages)`)
   // Nothing matches: an empty state that says so, with a way back.
-  await page.getByLabel('Show').selectOption('heaviest')
+  await page.getByRole('combobox', { name: 'Show' }).selectOption('heaviest')
   await page.getByLabel('Find').fill('zzzz')
   const empty = page.locator('.explained-empty')
   await expect(empty).toBeVisible()
@@ -3257,14 +3324,14 @@ test('this site, explained: one table to filter, sort by any column, sample and 
   await expect(page.getByLabel('Find')).toHaveValue('')
   await expect(rows).toHaveCount(routes.length) // Rows is still All: only the filters were cleared
   // A server route's JavaScript is decided per request: said so, and never counted as none.
-  await page.getByLabel('Show').selectOption('route')
+  await page.getByRole('combobox', { name: 'Show' }).selectOption('route')
   await page.getByLabel('Find').fill('/server-demo')
   await expect(rows.first()).toContainText('per request')
-  await page.getByLabel('Show').selectOption('nojs')
+  await page.getByRole('combobox', { name: 'Show' }).selectOption('nojs')
   await expect(page.locator('.explained-empty')).toBeVisible()
   await page.getByRole('button', { name: 'Clear filters' }).click()
   // Columns: unchecked, gone.
-  await page.getByLabel('Show').selectOption('heaviest')
+  await page.getByRole('combobox', { name: 'Show' }).selectOption('heaviest')
   await page.getByRole('checkbox', { name: 'Islands' }).uncheck()
   await expect(table.locator('thead th')).toHaveText(['Route', 'JS on load', 'JS in all'])
 })

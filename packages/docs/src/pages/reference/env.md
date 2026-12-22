@@ -97,3 +97,15 @@ setup(ctx) { ctx.env('clarusjs-db/env') }
 ```
 
 Its own code reads them typed from the contract: `import env from './env.ts'; env.server.POOL_SIZE`. Give the contract a `name`: errors then name the plugin even where the app extends it.
+
+## Types
+
+Types these entry points export for your own code to use, beside the ones above. Your editor shows each one's full shape.
+
+| Type | From | What it is |
+|---|---|---|
+| `EnvEntry` | `clarusjs/env` | A contract's entry: a schema, or `true` for a required string. |
+| `EnvSchema` | `clarusjs/env` | A Standard Schema (https://standardschema.dev): clarusjs's validators are, and zod, Valibot or ArkType ones work in a contract too, if they validate synchronously. |
+| `EnvValues` | `clarusjs/env` | The parsed values of a contract's entries. |
+| `Validator` | `clarusjs/env` | One of clarusjs's validators: a Standard Schema that parses a variable's string, with `.optional()` and `.default()`. |
+| `EnvContract` | `clarusjs/env` | A contract made by `defineEnv()`: its parsed values (`server` on first read; `browser`) and what it declares. |

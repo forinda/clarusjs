@@ -447,3 +447,27 @@ configure({
   onSuccess: (_, { meta }) => { if (meta?.success) toast(String(meta.success)) },
 })
 ```
+
+## Types
+
+Types these entry points export for your own code to use, beside the ones above. Your editor shows each one's full shape.
+
+| Type | From | What it is |
+|---|---|---|
+| `ActionOptions` | `clarusjs/fetch` | `action()`'s options: `timeout`, `concurrency`, and the callbacks and `meta` a resource takes. |
+| `ApiInput` | `clarusjs/fetch` | What `api()` sends: `params` (the route's), `query` and `body`, typed by the endpoint's schemas when it's a `defineHandler()`; values a schema coerces (`z.coerce.number()`) take strings, numbers or booleans. |
+| `ApiOutput` | `clarusjs/fetch` | What `api()` resolves to: a `defineHandler()`'s data as JSON gives it back (`undefined` for nothing, and for HEAD); `unknown` for a plain handler or one that returns only a `Response`. These types come from the endpoint registry the plugin generates in a project; without it (`api()` outside one) `ApiOutput` is `any`. |
+| `Batch` | `clarusjs/fetch` | Keys asked of one endpoint at the same moment, answered by one request: what `batch()` gives. |
+| `CacheKey` | `clarusjs/fetch` | A cache key: one of `Keys`', else any array. |
+| `Callbacks` | `clarusjs/fetch` | What happens after a request settles, once per request (an event, so the same error twice is two calls; an effect on `error` is for state). A cancel calls none of them; with `retry`, after the last attempt. Browser only. |
+| `Handlers` | `clarusjs/fetch` | Handlers for every resource and action on the page, after their own callbacks: toasts in one place. |
+| `KeyPrefix` | `clarusjs/fetch` | The start of a cache key, as `invalidate()` takes. |
+| `Keys` | `clarusjs/fetch` | Your app's cache keys, by name, with the arguments after it, declared by merging. Empty, keys are `unknown[]`. |
+| `ReadAs` | `clarusjs/fetch` | What `request()` reads from a response: by default from its `Content-Type` (JSON for `application/json` and `+json` types, text for `text/*` and XML, else a Blob; nothing for a 204), or as `as` says. |
+| `ResourceOptions` | `clarusjs/fetch` | `resource()`'s options: a starting value, retry, refetch, and (with `key`) caching. |
+| `ServerSentEvent` | `clarusjs/fetch` | One server-sent event: its `event` ('message' when the frame names none), `data` (its data lines joined with newlines: JSON.parse it for an object) and `id` (the last id the stream sent). |
+| `StreamSource` | `clarusjs/fetch` | What events() and ndjson() read: a URL (requested with request()), or a body already fetched. |
+| `UploadOptions` | `clarusjs/fetch` | `upload()`'s options: request()'s, plus `onProgress`, told how much of the body has been sent (`total` is 0 when the browser can't tell). |
+| `EndpointRoute` | `clarusjs/fetch` | A route `api()` takes: one of the generated endpoints, or any string without them. |
+| `RequestOptions` | `clarusjs/fetch` | `request()`'s options: `fetch`'s, plus `body` (a plain object or array is sent as JSON), `as`, `parse` and `timeout`. |
+| `RequestOptions` | `clarusjs/fetch` | `request()`'s options: `fetch`'s, plus `body` (a plain object or array is sent as JSON), `as`, `parse` and `timeout`. |

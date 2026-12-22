@@ -332,6 +332,7 @@ test.describe('checkout block', () => {
     await page.getByLabel('City').fill('London')
     await page.getByLabel('State / province').fill('Greater London')
     await page.getByLabel('Postal code').fill('SW1Y 4JH')
+    await expect(page.getByLabel('Country')).toHaveAttribute('autocomplete', 'country') // #858 A6: a browser fills a saved address's country
     await page.getByLabel('Country').selectOption('GB')
     await next(page)
     await page.getByLabel('Name on card').fill('Ada Lovelace')
@@ -613,7 +614,7 @@ test("the header's light/dark switch shows what another tab chose", async ({ con
   for (let i = 0; i < 3 && (await one.locator('html').getAttribute('data-theme')) !== 'dark'; i++)
     await toggle(one).click()
   await expect(two.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await expect(toggle(two)).toHaveAttribute('aria-label', 'Dark theme (switch to light)')
+  await expect(toggle(two)).toHaveAccessibleName('Dark theme (switch to light)')
 })
 
 test('#1183: an Inspiration link to clarusjs-inspo in the header, the drawer and the /blocks lead', async ({ page }) => {

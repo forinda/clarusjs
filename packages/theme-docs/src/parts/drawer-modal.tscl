@@ -7,13 +7,18 @@
 --}}
 
 <script lang="ts">
+  import { en, say, type LabelsOf } from '../nav.ts'
+  const props = defProps<{ /** The site's language and labels (#1671), as labelsOf(config) gives them; none: English. */ labels?: LabelsOf }>()
   function modal(el: Element) {
     const drawer = el.closest<HTMLElement>('[popover]')
     if (!drawer) return
     // Closed where it stops being a drawer: the sidebar's at 1024px, a drawer's own width otherwise (data-wide)
     const desktop = matchMedia(drawer.dataset.wide ?? '(min-width: 1024px)')
     const role = drawer.getAttribute('role')
-    const label = drawer.getAttribute('aria-label')
+    // Its name while a dialog: an element, which has the label's language on a translated site (#1730 review)
+    const name = Object.assign(document.createElement('span'), { id: `${drawer.id || 'td-drawer'}-name`, hidden: true, textContent: say(props.labels, 'menu') })
+    const lang = en(props.labels, 'menu')
+    if (lang) name.lang = lang
     let outside: HTMLElement[] = []
     // #916·5: the current page's link, scrolled to the middle of the list when it is out of view; the list's own scroll
     // only, never the page's (scrollIntoView would move the page too).
@@ -28,11 +33,13 @@
       for (const node of outside) node.inert = false
       outside = []
       // A dialog while open (the WAI-ARIA modal dialog pattern); its own role and name again once closed.
-      for (const [name, on, off] of [['role', 'dialog', role], ['aria-label', 'Menu', label], ['aria-modal', 'true', null]] as const) {
+      for (const [attr, on, off] of [['role', 'dialog', role], ['aria-labelledby', name.id, null], ['aria-modal', 'true', null]] as const) {
         const v = open ? on : off
-        if (v === null) drawer!.removeAttribute(name)
-        else drawer!.setAttribute(name, v)
+        if (v === null) drawer!.removeAttribute(attr)
+        else drawer!.setAttribute(attr, v)
       }
+      if (open) drawer!.append(name)
+      else name.remove()
       if (!open) return
       // The drawer's siblings, and its ancestors' up to <body>: the rest of the page.
       for (let node: Element = drawer!; node !== document.body && node.parentElement; node = node.parentElement)

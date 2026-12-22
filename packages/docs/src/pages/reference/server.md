@@ -267,6 +267,28 @@ export const PATCH = defineHandler({
 })
 ```
 
+### Forms
+
+Each form is typed from what it's given: pass only what the endpoint checks.
+
+| Call | When | The handler's context |
+|---|---|---|
+| `defineHandler(handler)` | nothing to check: a plain `GET`, a `DELETE` by id | `params`: the route's params as `Record<string, string>`; `query`: its values as strings (an array for a repeated key); no `body` |
+| `defineHandler({ params, query, body }, handler)` | some parts checked (each schema optional) | each part with a schema: its schema's output; the others as above |
+| `defineHandler({ …, response }, handler)` | the answer's shape fixed too | as above, and the handler must return what `response` describes (or a `Response`) |
+
+```ts
+// src/pages/api/tasks/[id].ts: three endpoints in one file, each its own form
+import { defineHandler } from 'clarusjs/server'
+import { z } from 'zod'
+
+export const GET = defineHandler(({ params }) => findTask(params.id)) // params.id: string
+export const PATCH = defineHandler({ body: z.object({ done: z.boolean() }) }, ({ params, body }) => update(params.id, body.done))
+export const DELETE = defineHandler(({ params }) => void remove(params.id)) // no data: 204
+```
+
+There is no need for an empty schemas object: `defineHandler({}, handler)` is the same as `defineHandler(handler)`.
+
 ### Parameters
 
 - **`params`:** the route's params (`[id]` in the file name), as strings.
@@ -572,3 +594,24 @@ export default { fetch: (request: Request) => handler.fetch(request) }
 Pages answer `GET` and `HEAD`. Any other method gets 405 with `Allow: GET, HEAD`, and `OPTIONS` gets 204 with the same header.
 
 With `netlify()` from `@clarusjs/deploy` in `plugins`, the build writes that function for you (see [Deploy](/guide/deploy#netlify)).
+
+## Types
+
+Types these entry points export for your own code to use, beside the ones above. Your editor shows each one's full shape.
+
+| Type | From | What it is |
+|---|---|---|
+| `Endpoint` | `clarusjs/server` | A handler made by `defineHandler()`: a `RequestHandler` whose type also carries its schemas and what it returns, for the client's typed `api()`. |
+| `EventStream` | `clarusjs/server` | What an event stream's source gets: `send()` writes one event; `signal` aborts when the reader goes away. |
+| `InferInput` | `clarusjs/server` | What a schema accepts. |
+| `InferOutput` | `clarusjs/server` | What a schema gives back once valid. |
+| `ViewName` | `clarusjs/server` | Without the generated registry any name is accepted; with it, only real views. |
+| `ViewProps` | `clarusjs/server` | A view's props: its inputs, from the generated registry. |
+| `Views` | `clarusjs/server` | View name → inputs. Filled in by the generated .clarusjs/views.d.ts (declaration merging). |
+| `IslandInfo` | `clarusjs/manifest` | An island on a page, in the manifest: its component, chunk, attach mode, how many, and its gzip size. |
+| `RouteInfo` | `clarusjs/manifest` | A route in the manifest: its mode, islands, JavaScript and CSS. |
+| `Cookies` | `clarusjs/server` | A request's cookies, as `load()`, guards and endpoints get them: `get()` and `getAll()` read them; `set()` and `delete()` add `Set-Cookie` headers to the response. |
+| `EndpointContext` | `clarusjs/server` | What a `defineHandler()` handler gets: the request's context with `params`, `query` and `body` parsed by their schemas (without one: the route's params as strings, the query's values as strings or arrays of them, no body). |
+| `StandardSchemaV1` | `clarusjs/server` | A [Standard Schema](https://standardschema.dev) (Zod, Valibot, ArkType…) with its input and output types, and Standard JSON Schema's converters where the library has them (for OpenAPI). Declared by clarusjs, so there's no dependency. |
+| `Children` | `clarusjs/views` | What `h()` takes as children: text (escaped), `h()` results, numbers, nothing (`null`, `false`), and lists of these. |
+| `Manifest` | `clarusjs/manifest` | The built site's route manifest (`dist/clarusjs-manifest.json`). |

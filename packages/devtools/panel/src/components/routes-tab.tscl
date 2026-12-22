@@ -10,9 +10,10 @@
   import { routeBadge, routeTone, runsOf, visible, type DevRoute, type Tone } from '#devtools/inspect.ts'
   import { withBase } from '#devtools/runner.ts'
 
-  type Row = { key: number; pattern: string; badge: string; tone: Tone; file: string }
-  type Detail = { shown: boolean; pattern: string; file: string; badge: string; tone: Tone; runs: string[]; parts: { label: string; files: string[] }[]; page: boolean }
-  const NONE: Detail = { shown: false, pattern: '', file: '', badge: '', tone: 'neutral', runs: [], parts: [], page: false }
+  // One row per page, and per method of an endpoint (#1726): a file's GET and POST are two endpoints, run on their own
+  type Row = { key: number; route: number; method: string; pattern: string; badge: string; tone: Tone; file: string }
+  type Detail = { shown: boolean; pattern: string; method: string; file: string; badge: string; tone: Tone; runs: string[]; parts: { label: string; files: string[] }[]; page: boolean }
+  const NONE: Detail = { shown: false, pattern: '', method: '', file: '', badge: '', tone: 'neutral', runs: [], parts: [], page: false }
 
   let rows = state<Row[]>([])
   let selected = state(-1)
@@ -32,14 +33,18 @@
     const dt = bridge()
     if (!dt) return void (alone = true)
     all.routes = await dt.call<DevRoute[]>('routes')
-    rows = all.routes.map((r, key) => ({ key, pattern: r.pattern, badge: routeBadge(r), tone: routeTone(r), file: r.file }))
-    const was = detail.shown ? all.routes.findIndex((r) => r.pattern === detail.pattern) : -1
+    const order = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
+    const sorted = (ms: string[]) => [...ms].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99))
+    rows = all.routes.flatMap((r, route) => (r.kind === 'endpoint' && r.methods?.length ? sorted(r.methods) : ['']).map((method) => ({ route, method, pattern: r.pattern, badge: routeBadge(method ? { ...r, methods: [method] } : r), tone: routeTone(r), file: r.file })))
+      .map((r, key) => ({ ...r, key }))
+    const was = detail.shown ? rows.findIndex((r) => r.pattern === detail.pattern && r.method === detail.method) : -1
     if (was >= 0) void select(was)
     else { selected = -1; detail = NONE }
   }
 
   async function select(key: number) {
-    const r = all.routes[key]
+    const row = rows[key]
+    const r = row && all.routes[row.route]
     if (!r) return
     selected = key
     const parts = [
@@ -48,7 +53,7 @@
       { label: 'Loaders', files: [...r.loaders.layouts, ...(r.loaders.page ? [r.loaders.page] : [])] },
       { label: 'May ship', files: r.mayShip },
     ].filter((p) => p.files.length)
-    detail = { shown: true, pattern: r.pattern, file: r.file, badge: routeBadge(r), tone: routeTone(r), runs: runsOf(r), parts, page: r.kind === 'page' }
+    detail = { shown: true, pattern: r.pattern, method: row.method, file: r.file, badge: row.badge, tone: routeTone(r), runs: runsOf(r), parts, page: r.kind === 'page' }
     paths = []
     path = r.params.length ? '' : r.pattern
     if (r.kind !== 'page' || !r.params.length) return
@@ -127,7 +132,7 @@
           </div>
         }
         @if (!detail.page) {
-          <endpoint-runner [pattern]="detail.pattern" />
+          <endpoint-runner [pattern]="detail.pattern" [method]="detail.method" />
         }
         @if (detail.page) {
           <form class="dt-go" (submit)="go($event)">

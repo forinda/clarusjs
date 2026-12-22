@@ -1,7 +1,7 @@
 ---
 title: "Auth and cookies"
-group: "Build & deploy"
-order: 6
+group: "Server & APIs"
+order: 2
 description: "Where cookies, user data and tokens live in a clarusjs app, how to sign in with handle() and an endpoint, and how islands talk to the server."
 ---
 

@@ -34,7 +34,17 @@ Each documented export carries a `@stability` tag in its JSDoc, which your edito
 - **`setHash()`** in `clarusjs/navigation`.
 - **The compiler's helpers** in `clarusjs/compiler`: `parse()` and its node types, `componentIndex()`, `COMPONENT_DIRS`, `libraryNames()`, `withLibraries()` and `checkIcons()`. `compile()`, `lint()`, `applyFixes()` and `ClarusError` are stable. See [Compiler](/reference/compiler).
 
+- **The plugin API**: `clarusjs/plugin` and `clarusjs/plugin/testing`, and the values plugins provide (`App`, `Platform` and their makers). See [Plugins](/reference/plugins).
+- **Env contracts**: `clarusjs/env`. See [Env contracts](/reference/env).
+- **Your own server**: `createMiddleware()`, `toRequest()`, `sendResponse()` and `NodePlatform` in `clarusjs/node`; `serve()` and `createListener()` are stable. See [clarusjs/node](/reference/node).
+- **Folders of pages and endpoints**: the plugin's `pages` folders and `api.dirs`, and a folder's `+config.ts` (`EndpointConfig`).
+- **`Typed<T>`** in `clarusjs/forms`.
+
 1.0 freezes every export that is `stable` then; one still `experimental` stays marked so on its reference page.
+
+### For compiled output only
+
+`clarusjs/runtime/server` and the functions of `clarusjs/motion` are what the compiler's output imports: escaping and islands on the server, transitions in the browser. They are exported so compiled components can reach them, not for your own code: `classValue()` and `styleValue()` are in `clarusjs/runtime` too, and transitions are written as `@transition`. They change with the compiler, and aren't part of what 1.0 freezes. The `TransitionOptions` type from `clarusjs/motion`, for an options object you declare yourself, is stable.
 
 ## Deprecations
 
@@ -54,6 +64,6 @@ From 1.0, under semver, these change only in a major version:
 - the Vite plugin's options;
 - the documented exports, of `clarusjs` and of the content, theme and ui packages;
 - the CLI's documented commands, flags and exit codes;
-- the HTML contract: server HTML from one 1.x release keeps working with the runtime of a later 1.x release.
+- the HTML contract: server HTML from one 1.x release keeps working with the runtime of a later 1.x release, and a minor only adds to it (no version marker is needed in the page).
 
-Not frozen: the runtime's internals, anything marked `@internal`, generated names (they start with `__cl_`), the exact text of compiled output, and the size budgets.
+Not frozen: the runtime's internals, `clarusjs/runtime/server` and the functions of `clarusjs/motion` (above), anything marked `@internal`, generated names (they start with `__cl_`), the exact text of compiled output, and the size budgets.

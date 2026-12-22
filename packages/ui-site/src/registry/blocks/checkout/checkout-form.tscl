@@ -264,6 +264,7 @@
           id="checkout-country"
           label="Country"
           name="country"
+          autocomplete="country"
           [options]="countries"
           [(value)]="order.country"
         />

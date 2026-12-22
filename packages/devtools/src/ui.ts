@@ -5,6 +5,11 @@ import { EVENTS, type Bridge } from './bridge.ts'
 import { call } from './rpc.ts'
 
 const POSITION = 'clarusjs-devtools:position'
+// #1722: the window's place and size, and its text size (S by default)
+const WINDOW = 'clarusjs-devtools:window'
+const SCALE = 'clarusjs-devtools:scale'
+const SCALES = { s: ['Small', '13px'], m: ['Medium', '16px'], l: ['Large', '18px'] } as const
+type Scale = keyof typeof SCALES
 const CSS = `
 :host { all: initial; font: 13px/1.4 system-ui, sans-serif; color: #1c1c1e; }
 * { box-sizing: border-box; }
@@ -12,12 +17,25 @@ const CSS = `
 .toggle { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; width: 40px; height: 40px; border-radius: 50%;
   border: 1px solid #c7c7cc; background: #fff; color: inherit; display: grid; place-items: center; padding: 0; cursor: pointer; --logo-knock: #fff;
   touch-action: none; box-shadow: 0 2px 8px #0003; }
-/* While the panel is open, the button sits beside it, not over it (a dragged button stays where it was put). */
-.toggle.beside { right: min(calc(min(440px, 100vw) + 16px), calc(100vw - 56px)); }
-aside { position: fixed; top: 0; right: 0; bottom: 0; z-index: 2147483646; width: min(440px, 100vw); background: Canvas;
-  color-scheme: light dark; border-left: 1px solid #8884; box-shadow: -8px 0 24px #0003; }
+/* #1722: a floating window, moved by its title bar and resized from its corner (both kept), over the page. */
+aside { position: fixed; z-index: 2147483646; display: flex; flex-direction: column; overflow: hidden; resize: both;
+  width: 480px; height: 600px; min-width: min(320px, 100vw); min-height: min(240px, 100vh); max-width: 100vw; max-height: 100vh;
+  background: Canvas; color: CanvasText; color-scheme: light dark; border: 1px solid #8886; border-radius: 10px; box-shadow: 0 12px 40px #0004; }
 aside[hidden], [hidden] { display: none; }
-iframe { border: 0; width: 100%; height: 100%; display: block; }
+.bar { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; cursor: move; user-select: none; touch-action: none;
+  border-bottom: 1px solid #8884; font: 600 12px system-ui, sans-serif; }
+.bar .title { flex: 1; }
+.bar fieldset { display: flex; border: 0; margin: 0; padding: 0; gap: 2px; }
+.bar label { cursor: pointer; }
+.bar input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.bar label span { display: inline-block; min-width: 22px; padding: 1px 4px; border-radius: 4px; text-align: center; font-weight: 500; }
+.bar input:checked + span { background: #2f6fed; color: #fff; }
+.bar input:focus-visible + span { outline: 2px solid #2f6fed; outline-offset: 1px; }
+.bar button { border: 0; background: none; color: inherit; cursor: pointer; font: 16px/1 system-ui; padding: 2px 6px; border-radius: 4px; }
+.bar button:hover, .bar label:hover input:not(:checked) + span { background: #8883; }
+iframe { border: 0; width: 100%; flex: 1; display: block; }
+/* While dragged or resized, the panel's iframe doesn't take the pointer. */
+aside.moving iframe { pointer-events: none; }
 .outline { position: fixed; z-index: 2147483645; pointer-events: none; border: 2px solid #2f6fed; background: #2f6fed1a; border-radius: 2px; }
 .label { position: fixed; z-index: 2147483647; pointer-events: none; background: #1c1c1e; color: #fff; padding: 2px 6px; border-radius: 4px; font: 12px ui-monospace, monospace; }
 @media (prefers-reduced-motion: no-preference) { .outline { transition: all 80ms ease-out; } }
@@ -45,7 +63,7 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
   const root = host.attachShadow({ mode: 'open' })
   root.innerHTML = `<style>${CSS}</style>
 <button class="toggle" type="button" aria-label="clarusjs devtools" aria-expanded="false" title="clarusjs devtools (Alt+Shift+D)"><svg viewBox="0 0 128 128" width="26" height="26" aria-hidden="true"><path d="M 25 30 H 103 L 114 44 L 64 116 L 14 44 Z" fill="var(--logo-glass, rgba(11, 110, 112, 0.12))" stroke="var(--logo-deep, #0b6e70)" stroke-width="4.5" stroke-linejoin="round"/><path d="M 26 30 H 102" stroke="var(--logo-deep, #0b6e70)" stroke-width="9" stroke-linecap="round"/><path d="M 64 30 V 108" stroke="var(--logo-deep, #0b6e70)" stroke-width="9" stroke-linecap="round" stroke-opacity="0.4"/><path d="M 74 6 H 93 L 66 48 H 84 L 46 76 L 60 56 H 44 Z" fill="var(--logo-bolt, #f2b705)" stroke="var(--logo-deep, #0b6e70)" stroke-width="2.5" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 68.5 79 A 5.5 5.5 0 1 0 68.5 87 M 60.5 92 V 102.5 H 67.5" stroke="var(--logo-knock, #fbfcfc)" stroke-width="7"/><path d="M 68.5 79 A 5.5 5.5 0 1 0 68.5 87 M 60.5 92 V 102.5 H 67.5" stroke="var(--logo-deep, #0b6e70)" stroke-width="3"/></g></svg></button>
-<aside aria-label="clarusjs devtools" hidden></aside>
+<aside aria-label="clarusjs devtools" hidden><div class="bar" data-testid="title-bar"><span class="title">clarusjs devtools</span><fieldset><legend hidden>Text size</legend>${Object.entries(SCALES).map(([k, [name]]) => `<label title="${name} text"><input type="radio" name="scale" value="${k}" aria-label="${name}"><span aria-hidden="true">${k.toUpperCase()}</span></label>`).join('')}</fieldset><button type="button" class="close" aria-label="Close the devtools" title="Close (Alt+Shift+D)">×</button></div></aside>
 <div class="outline" hidden></div><div class="label" hidden></div>`
   document.body.append(host)
   const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!
@@ -157,7 +175,7 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
     if (drag?.moved) {
       dragged = true
       const r = toggle.getBoundingClientRect()
-      localStorage.setItem(POSITION, JSON.stringify({ x: r.left, y: r.top }))
+      try { localStorage.setItem(POSITION, JSON.stringify({ x: r.left, y: r.top })) } catch {}
     }
     drag = undefined
   })
@@ -168,12 +186,67 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
 
   const setOpen = (open: boolean) => {
     // The panel loads the first time it opens.
-    if (open && !drawer.firstChild) drawer.append(Object.assign(document.createElement('iframe'), { src: '/__clarusjs/devtools/', title: 'clarusjs devtools panel' }))
+    if (open && !drawer.querySelector('iframe')) {
+      const frame = Object.assign(document.createElement('iframe'), { src: '/__clarusjs/devtools/', title: 'clarusjs devtools panel' })
+      frame.addEventListener('load', () => applyScale(readScale())) // each load of the panel's page
+      drawer.append(frame)
+    }
     drawer.hidden = !open
+    if (open) placeWindow()
     toggle.setAttribute('aria-expanded', String(open))
-    toggle.classList.toggle('beside', open)
     if (!open) setPicking(false)
   }
+  // #1722: the window. Where it was left, else above the button at the bottom right; kept inside the page.
+  const readWindow = (): { x: number; y: number; w: number; h: number } | null => {
+    try { return JSON.parse(localStorage.getItem(WINDOW) ?? 'null') } catch { return null }
+  }
+  const placeWindow = (x?: number, y?: number) => {
+    const saved = readWindow()
+    if (saved && x === undefined) Object.assign(drawer.style, { width: `${saved.w}px`, height: `${saved.h}px` })
+    const w = drawer.offsetWidth, h = drawer.offsetHeight
+    x ??= saved?.x ?? innerWidth - w - 16
+    y ??= saved?.y ?? innerHeight - h - 72
+    Object.assign(drawer.style, { left: `${Math.max(0, Math.min(innerWidth - w, x))}px`, top: `${Math.max(0, Math.min(innerHeight - h, y))}px` })
+  }
+  const saveWindow = () => {
+    const r = drawer.getBoundingClientRect()
+    try { if (r.width) localStorage.setItem(WINDOW, JSON.stringify({ x: r.left, y: r.top, w: r.width, h: r.height })) } catch {} // storage denied: kept for this page only
+  }
+  const bar = drawer.querySelector<HTMLElement>('.bar')! // from the drawer: with the hub it's out of the page, and nothing here runs
+  let move: { dx: number; dy: number } | undefined
+  bar.addEventListener('pointerdown', (e) => {
+    if ((e.target as Element).closest('button, label')) return
+    const r = drawer.getBoundingClientRect()
+    move = { dx: e.clientX - r.left, dy: e.clientY - r.top }
+    bar.setPointerCapture(e.pointerId)
+    drawer.classList.add('moving')
+  })
+  bar.addEventListener('pointermove', (e) => move && placeWindow(e.clientX - move.dx, e.clientY - move.dy))
+  // Let go, or cancelled (a touch screen turning): the panel takes the pointer again either way
+  const drop = () => {
+    if (!move) return
+    move = undefined
+    drawer.classList.remove('moving')
+    saveWindow()
+  }
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) bar.addEventListener(type, drop)
+  // Resized from its corner: kept (only a size it was given, not the first layout)
+  let sized = false
+  // and kept inside the page: a corner dragged past its edge moves the window back (#1722 review)
+  new ResizeObserver(() => { if (!drawer.hidden && sized) { placeWindow(drawer.offsetLeft, drawer.offsetTop); saveWindow() } sized = !drawer.hidden }).observe(drawer)
+  addEventListener('resize', () => { if (!drawer.hidden) placeWindow(drawer.offsetLeft, drawer.offsetTop) })
+  drawer.querySelector<HTMLButtonElement>('.close')!.addEventListener('click', () => { setOpen(false); toggle.focus() })
+  // The text size: the panel's root font size (its CSS is in rem), set on each of its pages as it loads
+  const readScale = (): Scale => { try { const v = localStorage.getItem(SCALE); return v === 'm' || v === 'l' ? v : 's' } catch { return 's' } }
+  const applyScale = (scale: Scale) => {
+    for (const input of drawer.querySelectorAll<HTMLInputElement>('input[name="scale"]')) input.checked = input.value === scale
+    const doc = drawer.querySelector('iframe')?.contentDocument
+    if (doc) doc.documentElement.style.fontSize = SCALES[scale][1]
+  }
+  for (const input of drawer.querySelectorAll<HTMLInputElement>('input[name="scale"]'))
+    input.addEventListener('change', () => { try { localStorage.setItem(SCALE, input.value) } catch {} applyScale(input.value as Scale) })
+  applyScale(readScale())
+
   addEventListener('keydown', (e) => {
     if (!hub && e.altKey && e.shiftKey && e.code === 'KeyD') return e.preventDefault(), setOpen(drawer.hidden !== false)
     if (e.key === 'Escape' && picking) setPicking(false)

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createBuilder, createServer } from 'vite'
 import { expect, test } from 'vitest'
-import { routeClash, routeGroupWarnings } from '../../src/vite/server-entry.ts'
+import { routeClash, routeGroupWarnings, segmentWarnings } from '../../src/vite/server-entry.ts'
 import clarusjs from '../../src/vite/plugin.ts'
 
 test('routeClash names the two files of one route', () => {
@@ -66,4 +66,20 @@ test('#847·3: a (name) folder is a URL segment today; each one warns once that 
     { file: 'src/pages/(marketing)/pricing.tscl', message: 'the folder (marketing) is part of the URL (/(marketing)/pricing, and 1 more page); from the next breaking minor a (name) folder is a route group and leaves the URL (/pricing). Rename the folder to keep the segment' },
     { file: 'src/pages/docs/(guides)/intro.md', message: 'the folder (guides) is part of the URL (/docs/(guides)/intro); from the next breaking minor a (name) folder is a route group and leaves the URL (/docs/intro). Rename the folder to keep the segment' },
   ])
+})
+
+// #1724: a [param] takes a whole segment. A file named in another framework's dotted style ([id].task.create.ts) is one
+// literal segment, /api/[id].task.create: warned, with the folders to use instead.
+test('#1724: a segment mixing a [param] with other text is warned, once per file, with the folders to use', () => {
+  const w = segmentWarnings(['src/pages/api/[id].task.create.ts', 'src/pages/items/[id]-old.tscl', 'src/pages/api/[id].ts', 'src/pages/docs/[...path].tscl', 'src/pages/a.b.tscl'])
+  expect(w.map((x) => x.file)).toEqual(['src/pages/api/[id].task.create.ts', 'src/pages/items/[id]-old.tscl'])
+  expect(w[0]!.message).toMatch(/\/api\/\[id\]\.task\.create.*not a param.*\[id\]\/task\/create/)
+})
+
+// #1730 review: what the router takes as a param decides (unbalanced brackets are literal there), and the folders
+// suggested keep a [...rest] whole
+test('#1724: unbalanced brackets are warned; the suggested folders keep [...rest] whole', () => {
+  const w = segmentWarnings(['src/pages/a/[id]].tscl', 'src/pages/b/[[id]].tscl', 'src/pages/c/[[...all]].tscl', 'src/pages/api/file.[...path].ts'])
+  expect(w.map((x) => x.file)).toEqual(['src/pages/a/[id]].tscl', 'src/pages/b/[[id]].tscl', 'src/pages/api/file.[...path].ts'])
+  expect(w[2]!.message).toMatch(/use folders: file\/\[\.\.\.path\]$/)
 })

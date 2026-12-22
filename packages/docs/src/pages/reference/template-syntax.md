@@ -56,3 +56,11 @@ description: "Every directive and binding in .tscl templates, on one page."
 | `<script inline> … </script>` | a script written out as is, run where it stands | [Styles](/guide/styles) |
 | `<style scoped> … </style>`, `<style>`, `<style global>` | the component's CSS, scoped to it (`scoped`) or global | [Styles](/guide/styles) |
 | `{{-- comment --}}` | a template comment, removed from the output |  |
+
+## Types
+
+Types these entry points export for your own code to use, beside the ones above. Your editor shows each one's full shape.
+
+| Type | From | What it is |
+|---|---|---|
+| `TransitionOptions` | `clarusjs/motion` | What `@transition (name, options)` takes after the name. |

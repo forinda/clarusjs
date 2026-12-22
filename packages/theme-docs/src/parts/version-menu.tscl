@@ -4,10 +4,11 @@
   Archived versions are other builds: a link to one loads the page (the guard in page-head.tscl).
 --}}
 <script lang="ts">
-  import type { Versions } from '../nav.ts'
-  const { versions, path = '/', header = false } = defProps<{
+  import { en, say, type Versions, type LabelsOf } from '../nav.ts'
+  const { labels, versions, path = '/', header = false } = defProps<{
     /** The menu's data: themeDocs({ versions }) serves it as virtual:theme-docs/versions. */
     versions: Versions
+    /** The site's language and labels (#1671), as labelsOf(config) gives them; none: English. */ labels?: LabelsOf
     /** The page being read: each version's link goes to it. */
     path?: string
     /** In the header: a button and a popover, as the section menus are; else a <details> (the phone drawer). */
@@ -18,10 +19,10 @@
 @if (header) {
   {{-- Closes on Escape and on a click outside, without JavaScript; anchored under its button like the section menus. --}}
   <span class="td-top-menu td-version-top"
-    ><button type="button" popovertarget="version-menu" [aria-label]="'Version: ' + versions.current" style="anchor-name: --version-menu">{{ versions.current }}</button
+    ><button type="button" popovertarget="version-menu" [aria-label]="say(labels, 'versionOf', { version: versions.current })" [lang]="en(labels, 'versionOf')" style="anchor-name: --version-menu">{{ versions.current }}</button
     ><span popover id="version-menu" style="position-anchor: --version-menu"
-      ><a [href]="path" aria-current="true">{{ versions.current }} (latest)</a
-      >@for (v of versions.archived.slice(0, versions.menu ?? Infinity); track v.version) {<a [href]="`/v${v.version}${path === '/' ? '/' : path}`">v{{ v.version }}</a>}@if (versions.all) {<a [href]="versions.all">All versions</a>}@for (l of versions.links; track l.href) {<a [href]="l.href">{{ l.label }}</a>}</span
+      ><a [href]="path" aria-current="true">{{ versions.current }} (<span [lang]="en(labels, 'latest')">{{ say(labels, 'latest') }}</span>)</a
+      >@for (v of versions.archived.slice(0, versions.menu ?? Infinity); track v.version) {<a [href]="`/v${v.version}${path === '/' ? '/' : path}`">v{{ v.version }}</a>}@if (versions.all) {<a [href]="versions.all"[lang]="en(labels, 'allVersions')">{{ say(labels, 'allVersions') }}</a>}@for (l of versions.links; track l.href) {<a [href]="l.href">{{ l.label }}</a>}</span
     ></span
   >
 } @else {
@@ -31,12 +32,12 @@
     >{{ versions.current }}</summary
   >
   <ul class="m-0 mt-1.5 list-none rounded-[var(--ui-radius-md,8px)] border border-rule bg-bg p-1">
-    <li><a [href]="path" aria-current="true" class="block rounded-[var(--ui-radius-sm,4px)] px-2 py-1.5 font-semibold text-accent no-underline hover:bg-surface">{{ versions.current }} (latest)</a></li>
+    <li><a [href]="path" aria-current="true" class="block rounded-[var(--ui-radius-sm,4px)] px-2 py-1.5 font-semibold text-accent no-underline hover:bg-surface">{{ versions.current }} (<span [lang]="en(labels, 'latest')">{{ say(labels, 'latest') }}</span>)</a></li>
     @for (v of versions.archived.slice(0, versions.menu ?? Infinity); track v.version) {
       <li><a [href]="`/v${v.version}${path === '/' ? '/' : path}`" class="block rounded-[var(--ui-radius-sm,4px)] px-2 py-1.5 text-fg no-underline hover:bg-surface">v{{ v.version }}</a></li>
     }
     @if (versions.all) {
-      <li><a [href]="versions.all" class="block rounded-[var(--ui-radius-sm,4px)] px-2 py-1.5 text-fg no-underline hover:bg-surface">All versions</a></li>
+      <li><a [href]="versions.all" class="block rounded-[var(--ui-radius-sm,4px)] px-2 py-1.5 text-fg no-underline hover:bg-surface"[lang]="en(labels, 'allVersions')">{{ say(labels, 'allVersions') }}</a></li>
     }
     @for (l of versions.links; track l.href) {
       <li><a [href]="l.href" class="block rounded-[var(--ui-radius-sm,4px)] px-2 py-1.5 text-fg no-underline hover:bg-surface">{{ l.label }}</a></li>

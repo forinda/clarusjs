@@ -262,7 +262,7 @@ export const f = form(signup, { submit: (values) => send(values) })
   let values = shared(signup)
 </script>
 <fieldset id="details" data-cl-step [engine]="f">
-  <legend>Your details</legend>
+  <legend>Step 1 of 2: Your details</legend>
   <div data-cl-field><label>Name <input required [(value)]="values.name"></label> <small data-cl-message></small></div>
   <button type="button" (click)="f.next()">Next</button>
 </fieldset>

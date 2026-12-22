@@ -4,16 +4,17 @@
   themeDocs({ components: { contents } }) (#361).
 --}}
 <script lang="ts">
-  import type { Heading } from '../nav.ts'
+  import { en, say, type Heading, type LabelsOf } from '../nav.ts'
   const props = defProps<{
     headings?: Heading[]
     inline?: boolean
+    /** The site's language and labels (#1671), as labelsOf(config) gives them; none: English. */ labels?: LabelsOf
   }>(() => ({ headings: [], inline: false }))
 </script>
 
 @if (props.headings.length && props.inline) {
   <details class="td-toc-inline">
-    <summary>On this page</summary>
+    <summary [lang]="en(props.labels, 'onThisPage')">{{ say(props.labels, 'onThisPage') }}</summary>
     <ul>
       @for (h of props.headings; track h.id) {
         <li [class]="h.level === 3 ? 'sub' : false">
@@ -23,8 +24,8 @@
     </ul>
   </details>
 } @else if (props.headings.length) {
-  <aside class="td-toc" aria-label="On this page">
-    <p>On this page</p>
+  <aside class="td-toc" aria-labelledby="td-toc-title">
+    <p id="td-toc-title" [lang]="en(props.labels, 'onThisPage')">{{ say(props.labels, 'onThisPage') }}</p>
     <ul>
       @for (h of props.headings; track h.id) {
         <li [class]="h.level === 3 ? 'sub' : false">

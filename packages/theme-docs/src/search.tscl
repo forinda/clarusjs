@@ -4,26 +4,22 @@
   themeDocs() writes at build time; a query fetches only the files it needs.
 --}}
 
-<script>
+<script lang="ts">
   import { navigate } from 'clarusjs/navigation'
   import { base, search } from './search.js'
   import { browser } from 'clarusjs/runtime'
+  import { en, say, type LabelKey, type LabelsOf } from './nav.ts'
+  const props = defProps<{ /** The site's language and labels (#1671), as labelsOf(config) gives them; none: English. */ labels?: LabelsOf }>()
   let query = state('')
   let results = state([])
   let active = state(0)
   let searched = state(false)
-  const status = derived(() =>
-    !searched
-      ? ''
-      : results.length === 0
-        ? 'No results for "' + query + '"'
-        : results.length === 1
-          ? '1 result'
-          : results.length + ' results',
-  )
-  const load = (file) => fetch(base + 'search/' + file).then((r) => (r.ok ? r.json() : {}))
+  // The status's key: its text and its language come from the same label (#1730 review)
+  const statusKey = derived((): LabelKey => (results.length === 0 ? 'noResults' : results.length === 1 ? 'oneResult' : 'results'))
+  const status = derived(() => (searched ? say(props.labels, statusKey, { query, n: results.length }) : ''))
+  const load = (file: string) => fetch(base + 'search/' + file).then((r) => (r.ok ? r.json() : {}))
   let latest = 0
-  async function run(value) {
+  async function run(value: string) {
     query = value
     const mine = ++latest
     const found = value.trim() ? await search(value, load, 8) : []
@@ -42,12 +38,12 @@
     d.showModal()
     d.querySelector('input')?.select()
   }
-  function move(by) {
+  function move(by: number) {
     if (!results.length) return
     active = (active + by + results.length) % results.length
     document.getElementById('search-result-' + active)?.scrollIntoView({ block: 'nearest' })
   }
-  function key(event) {
+  function key(event: KeyboardEvent) {
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       move(1)
@@ -96,32 +92,32 @@
       <circle cx="11" cy="11" r="7"></circle>
       <path d="M20 20l-3.5-3.5"></path>
     </svg>
-    <span class="td-search-label">Search</span>
+    <span class="td-search-label" [lang]="en(props.labels, 'search')">{{ say(props.labels, 'search') }}</span>
     <kbd aria-hidden="true">⌘K</kbd>
   </button>
   {{-- A click on the backdrop (the dialog itself, outside its box) closes it; so does choosing a result. --}}
   <dialog
     class="td-search-dialog"
-    aria-label="Search the docs"
+    [aria-label]="say(props.labels, 'searchDocs')"
     (click)="($event.target.matches('dialog') || $event.target.closest('a')) && dialog()?.close()"
   >
     <div class="td-search-box">
       <input
         type="search"
         role="combobox"
-        aria-label="Search the docs"
+        [aria-label]="say(props.labels, 'searchDocs')"
         aria-controls="search-results"
         aria-autocomplete="list"
         [aria-expanded]="results.length ? 'true' : 'false'"
         [aria-activedescendant]="results.length ? 'search-result-' + active : false"
-        placeholder="Search the docs"
+        [placeholder]="say(props.labels, 'searchDocs')"
         autocomplete="off"
         spellcheck="false"
         (input)="run($event.target.value)"
         (keydown)="key($event)"
       />
-      <p class="td-search-status" role="status">{{ status }}</p>
-      <ul id="search-results" role="listbox" aria-label="Results">
+      <p class="td-search-status" role="status" [lang]="en(props.labels, statusKey)">{{ status }}</p>
+      <ul id="search-results" role="listbox" [aria-label]="say(props.labels, 'searchResults')">
         @for (r of results; track r.u) {
           {{-- The link is the option (#916): a link inside an option is interactive content nested in another. --}}
           <li role="none">

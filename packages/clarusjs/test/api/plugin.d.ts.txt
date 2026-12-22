@@ -446,6 +446,10 @@ export type Script = {
     factoryCalls?: {
         name: string;
         start: number;
+        typeArgs?: [
+            number,
+            number
+        ];
     }[];
     factoryRefs?: string[];
     oldFactories?: {

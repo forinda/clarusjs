@@ -245,6 +245,16 @@ without a script, `@context tabs: { id: string; value: string }`).
 What the server writes, and what the client reads. This is the hardest thing
 to change later, so it's fixed now.
 
+From 1.0 the contract is frozen for the major version: a minor may add a part
+(a new attribute, marker or file the older runtime ignores), never change or
+remove one; that waits for the next major. The HTML carries no contract
+version: a page and its scripts come from one build, and a fragment whose
+`cl-build` id differs from the page's is refused (below). The id follows the
+client build, so a fragment that passes (one from a deploy that changed only
+server-rendered text, or with no id on either side, as in dev) was made for the
+same runtime, and there is no older runtime reading newer markup to negotiate
+with.
+
 ```html
 <h1>Ada Lovelace</h1>                         <!-- static: no markers, no JS -->
 
@@ -379,6 +389,8 @@ selects a fragment, so it works on static hosts and caches like any file.
 | `<path>/index.frag.html` | `<title>…</title>` + the page's stylesheet links + `<meta name="cl-build">` (built sites) + the swap region's HTML |
 | `<meta name="cl-build" content="ID">` | in built pages and fragments: the build's id, a hash of the client entries' URLs. A fragment whose id differs from the page's comes from another deploy: the navigator loads the page normally instead of mixing two builds' modules (#923) |
 | `data-cl-persist="key"` | an element kept across swaps: the one already on the page moves into the new region, in place of the new page's element with the same key. Written on a component's tag, it goes on the island's `<cl-island>` (the island moves whole, wiring and all), or on a static component's root element |
+| `data-cl-reload` or `rel="external"` on a link (or around it) | the link loads as the browser loads it: no fragment is asked for, and no client route takes it |
+| a link to a file (fragment navigation) | a path whose last segment ends in a dot and an extension starting with a letter, other than `.html` or `.htm` (`/feed.xml`, `/guide.pdf`), loads as the browser loads it, with no fragment asked for first. Only the fragment navigator skips these: a client route whose pattern matches the path still takes it (a dotted param, `/users/john.smith`), and an extension starting with a digit (`.7z`) is asked for as a fragment first |
 
 Each static and server page loads the navigation script (`cl-nav`), which
 brings the island loader. It intercepts same-site navigations with the

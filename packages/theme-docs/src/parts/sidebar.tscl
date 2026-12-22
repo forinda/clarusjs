@@ -14,7 +14,7 @@
 @import drawerModal from './drawer-modal.tscl'
 @import sidebarItems from './sidebar-items.tscl'
 <script lang="ts">
-  import { en, groupsOf, holds, sectionKey } from '../nav.ts'
+  import { en, say, labelsOf, groupsOf, holds, sectionKey } from '../nav.ts'
   import type { ThemeConfig } from '../nav.ts'
   const props = defProps<{
     config: ThemeConfig
@@ -22,11 +22,11 @@
   }>(() => ({ path: '/' }))
 </script>
 
-<div id="sidebar" class="td-sidebar" role="navigation" aria-label="Pages" popover>
-  <drawerModal />
+<div id="sidebar" class="td-sidebar" role="navigation" [aria-label]="say(props.config, 'pages')" popover>
+  <drawerModal [labels]="labelsOf(props.config)" />
   <div class="td-sidebar-head">
-    <span>Menu</span>
-    <button type="button" popovertarget="sidebar" popovertargetaction="hide" aria-label="Close the menu" [lang]="en(props.config)">
+    <span [lang]="en(props.config, 'menu')">{{ say(props.config, 'menu') }}</span>
+    <button type="button" popovertarget="sidebar" popovertargetaction="hide" [aria-label]="say(props.config, 'closeMenu')" [lang]="en(props.config, 'closeMenu')">
       <svg
         width="20"
         height="20"
@@ -51,7 +51,7 @@
       >
     }
   </div>
-  @if (props.config.versions) {<versionMenu [versions]="props.config.versions" [path]="props.path" />}
+  @if (props.config.versions) {<versionMenu [labels]="labelsOf(props.config)" [versions]="props.config.versions" [path]="props.path" />}
   <slot name="top"></slot>
   @for (group of groupsOf(props.config.sections, props.path); track group.title) {
     <details
