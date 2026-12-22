@@ -19,7 +19,7 @@ const CSS = `
   touch-action: none; box-shadow: 0 2px 8px #0003; }
 /* #1722: a floating window, moved by its title bar and resized from its corner (both kept), over the page. */
 aside { position: fixed; z-index: 2147483646; display: flex; flex-direction: column; overflow: hidden; resize: both;
-  width: 480px; height: 600px; min-width: 320px; min-height: 240px; max-width: 100vw; max-height: 100vh;
+  width: 480px; height: 600px; min-width: min(320px, 100vw); min-height: min(240px, 100vh); max-width: 100vw; max-height: 100vh;
   background: Canvas; color: CanvasText; color-scheme: light dark; border: 1px solid #8886; border-radius: 10px; box-shadow: 0 12px 40px #0004; }
 aside[hidden], [hidden] { display: none; }
 .bar { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; cursor: move; user-select: none; touch-action: none;
@@ -175,7 +175,7 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
     if (drag?.moved) {
       dragged = true
       const r = toggle.getBoundingClientRect()
-      localStorage.setItem(POSITION, JSON.stringify({ x: r.left, y: r.top }))
+      try { localStorage.setItem(POSITION, JSON.stringify({ x: r.left, y: r.top })) } catch {}
     }
     drag = undefined
   })
@@ -210,7 +210,7 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
   }
   const saveWindow = () => {
     const r = drawer.getBoundingClientRect()
-    if (r.width) localStorage.setItem(WINDOW, JSON.stringify({ x: r.left, y: r.top, w: r.width, h: r.height }))
+    try { if (r.width) localStorage.setItem(WINDOW, JSON.stringify({ x: r.left, y: r.top, w: r.width, h: r.height })) } catch {} // storage denied: kept for this page only
   }
   const bar = drawer.querySelector<HTMLElement>('.bar')! // from the drawer: with the hub it's out of the page, and nothing here runs
   let move: { dx: number; dy: number } | undefined
@@ -222,26 +222,28 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
     drawer.classList.add('moving')
   })
   bar.addEventListener('pointermove', (e) => move && placeWindow(e.clientX - move.dx, e.clientY - move.dy))
-  bar.addEventListener('pointerup', () => {
+  // Let go, or cancelled (a touch screen turning): the panel takes the pointer again either way
+  const drop = () => {
     if (!move) return
     move = undefined
     drawer.classList.remove('moving')
     saveWindow()
-  })
+  }
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) bar.addEventListener(type, drop)
   // Resized from its corner: kept (only a size it was given, not the first layout)
   let sized = false
   new ResizeObserver(() => { if (!drawer.hidden && sized) saveWindow(); sized = !drawer.hidden }).observe(drawer)
   addEventListener('resize', () => { if (!drawer.hidden) placeWindow(drawer.offsetLeft, drawer.offsetTop) })
   drawer.querySelector<HTMLButtonElement>('.close')!.addEventListener('click', () => { setOpen(false); toggle.focus() })
   // The text size: the panel's root font size (its CSS is in rem), set on each of its pages as it loads
-  const readScale = (): Scale => { const v = localStorage.getItem(SCALE); return v === 'm' || v === 'l' ? v : 's' }
+  const readScale = (): Scale => { try { const v = localStorage.getItem(SCALE); return v === 'm' || v === 'l' ? v : 's' } catch { return 's' } }
   const applyScale = (scale: Scale) => {
     for (const input of drawer.querySelectorAll<HTMLInputElement>('input[name="scale"]')) input.checked = input.value === scale
     const doc = drawer.querySelector('iframe')?.contentDocument
     if (doc) doc.documentElement.style.fontSize = SCALES[scale][1]
   }
   for (const input of drawer.querySelectorAll<HTMLInputElement>('input[name="scale"]'))
-    input.addEventListener('change', () => { localStorage.setItem(SCALE, input.value); applyScale(input.value as Scale) })
+    input.addEventListener('change', () => { try { localStorage.setItem(SCALE, input.value) } catch {} applyScale(input.value as Scale) })
   applyScale(readScale())
 
   addEventListener('keydown', (e) => {

@@ -409,3 +409,25 @@ test('#1726: Run is off while another method\'s row is being prepared', async ({
   await expect(run.getByRole('button', { name: 'Run' })).toBeEnabled()
   await expect(run.getByRole('textbox', { name: 'Body (JSON)' })).toHaveCount(0) // GET: no body
 })
+
+// #1722 review: storage that throws doesn't stop the devtools; a cancelled drag gives the panel the pointer back; on a
+// screen narrower than the window's minimum, the window fits it
+test('#1722: denied storage, a cancelled drag and a narrow screen leave the window usable', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const k of ['getItem', 'setItem'] as const) Storage.prototype[k] = () => { throw new DOMException('denied', 'SecurityError') }
+  })
+  await page.setViewportSize({ width: 280, height: 600 })
+  await page.goto('/')
+  await page.keyboard.press('Alt+Shift+D') // registered after the scale's storage read
+  const win = page.getByRole('complementary', { name: 'clarusjs devtools' })
+  await expect(win).toBeVisible()
+  expect((await win.boundingBox())!.width).toBeLessThanOrEqual(280)
+  const bar = (await win.getByTestId('title-bar').boundingBox())!
+  const moving = () => page.locator('clarusjs-devtools').evaluate((h) => h.shadowRoot!.querySelector('aside')!.classList.contains('moving'))
+  await page.mouse.move(bar.x + 20, bar.y + bar.height / 2)
+  await page.mouse.down()
+  expect(await moving()).toBe(true)
+  await win.getByTestId('title-bar').dispatchEvent('pointercancel', { pointerId: 1 })
+  expect(await moving()).toBe(false)
+  await page.mouse.up()
+})
