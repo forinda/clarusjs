@@ -133,3 +133,13 @@ test('#1749: an imported key is read through what its module exports: a same-nam
   expect(warnings(root)).toEqual([])
 })
 
+test('#1749: a keys.ts folder is read as its index.ts, and check does not stop at it', () => {
+  const root = project({
+    'src/components/keys.ts/index.ts': KEYS,
+    'src/components/menu-item.tscl': KEYED_ITEM.replace('./keys.js', './keys.ts'),
+    'src/pages/index.tscl': `${imp('../components/', 'menu-item')}<menuitem />\n`,
+  })
+  expect(warnings(root).map((w) => w.message)).toEqual([
+    `<menuitem> reads context "menu" and nothing around it here provides it: put it inside a component that calls provide('menu', …), or give the read a default`,
+  ])
+})

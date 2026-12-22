@@ -1,7 +1,7 @@
 // #864 P4: a component that reads a context without a default fails at render when nothing above it provides one.
 // check follows component uses from each page and its layouts and warns at the use, in the page or layout, where a
 // context someone below reads is provided by nothing around it. Silent wherever it can't tell.
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import type { parse } from '../compiler/parse.ts'
 import { contextKeyOrigin, providesIn, splitImports } from '../compiler/script.ts'
@@ -86,7 +86,9 @@ export function missingContexts(root: string, roots: { file: string; around: str
     const origin = /^[A-Za-z_$][\w$]*$/.test(key) ? contextKeyOrigin(code, key) : undefined // ponytail: not keys.menu
     if (!origin || 'name' in origin) return origin?.name
     const module = moduleFile(root, file, origin.from, aliases)
-    const there = module && contextKeyOrigin(readFileSync(module, 'utf8'), origin.imported, true)
+    let text: string | undefined
+    try { text = module && readFileSync(module, 'utf8') } catch {} // unreadable: can't tell
+    const there = text !== undefined ? contextKeyOrigin(text, origin.imported, true) : undefined
     return there && 'name' in there ? there.name : undefined // one step: a key made in the module it's imported from
   }
   const readName = (file: string, parsed: Parsed, c: Parsed['contexts'][number]): string | undefined => {
@@ -162,7 +164,7 @@ function moduleFile(root: string, file: string, from: string, aliases: Alias[]):
   // './keys.js' may mean keys.ts, as TypeScript reads it
   for (const path of [spec, ...['.ts', '.js', '/index.ts', '/index.js'].map((tail) => spec + tail), spec.replace(/\.js$/, '.ts')]) {
     const found = projectFile(root, file, path, aliases)
-    if (found && /\.[cm]?[jt]s$/.test(found) && existsSync(found)) return found
+    if (found && /\.[cm]?[jt]s$/.test(found) && statSync(found, { throwIfNoEntry: false })?.isFile()) return found // a keys.ts folder isn't it
   }
   return undefined
 }
