@@ -255,7 +255,8 @@ export function layoutWarnings(root: string, files: Files, config: LayoutConfig[
       try {
         const walk = (x: unknown): boolean => Array.isArray(x) ? x.some(walk) : !!x && typeof x === 'object' &&
           (((x as { type?: string; tag?: string }).type === 'element' && (x as { tag?: string }).tag === 'html') || Object.values(x).some(walk))
-        found = walk(parseFile(file, files.read(file, root), undefined).nodes)
+        // With the names, as every other read of it: a names-less parse would replace the cached one.
+        found = walk(parseFile(file, files.read(file, root), files.names(root)).nodes)
       } catch {} // a missing or broken layout is reported when it compiles
       html.set(layout, found)
     }
