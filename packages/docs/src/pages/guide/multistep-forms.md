@@ -24,16 +24,16 @@ A step is a section of the form marked `data-cl-step`, with an `id`. Make each a
   const f = form(signup, { submit: (values) => send(values) })
 </script>
 
-<form [engine]="f">
+<form method="post" action="/api/signup" [engine]="f">
   <fieldset id="details" data-cl-step>
     <legend>Step 1 of 2: Your details</legend>
-    <div data-cl-field><label>Name <input required [(value)]="signup.name"></label> <small data-cl-message></small></div>
-    <div data-cl-field><label>Email <input type="email" required [(value)]="signup.email"></label> <small data-cl-message></small></div>
+    <div data-cl-field><label>Name <input name="name" required [(value)]="signup.name"></label> <small data-cl-message></small></div>
+    <div data-cl-field><label>Email <input name="email" type="email" required [(value)]="signup.email"></label> <small data-cl-message></small></div>
     <button type="button" (click)="f.next()">Next</button>
   </fieldset>
   <fieldset id="plan" data-cl-step>
     <legend>Step 2 of 2: Your plan</legend>
-    <div data-cl-field><label>Plan <select required [(value)]="signup.plan">…</select></label> <small data-cl-message></small></div>
+    <div data-cl-field><label>Plan <select name="plan" required [(value)]="signup.plan">…</select></label> <small data-cl-message></small></div>
     <button type="button" (click)="f.back()">Back</button>
     <button>Sign up</button>
   </fieldset>
@@ -129,7 +129,7 @@ A long form reads better as a component per step. Write `id` and `data-cl-step` 
   const f = form(application, { schema: applicationSchema, submit: (values) => send(values) })
 </script>
 
-<form [engine]="f">
+<form method="post" action="/api/applications" [engine]="f">
   <applyApplicant id="apply-applicant" data-cl-step [(value)]="application.applicant" />
   <applyAddresses id="apply-addresses" data-cl-step [(value)]="application.addresses" />
   <fieldset id="apply-review" data-cl-step>…</fieldset>

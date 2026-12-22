@@ -30,6 +30,7 @@ clarusjs uses the browser's own `@scope`. Every component's top-level elements c
 - **A rule matches the component's top-level element and everything inside it.** `.card {}` styles `<section class="card">` itself, as in Vue and Svelte, and `p {}` styles a top-level `<p>` too. `:scope` is CSS for the top-level element, and still works: `:scope {}` styles it whatever its class.
 - **The weight is what you write.** `.card` weighs one class, and a scoped rule still wins over a global rule of the same weight in the same layer, wherever that one comes: the browser prefers the rule whose scope is nearest. Layers count first: a scoped rule in an `@layer` loses to an unlayered global one.
 - **Slot content** sits inside the component, so the component's rules apply to it too.
+- **A context outside the component goes inside `:is()`.** `html.dark .card {}` matches nothing, since `html` is outside the component (the compiler warns): write `.card:is(html.dark *) {}`, which styles `.card` whether it is the top-level element or inside it.
 - **A child component's top-level element is styled by its parent; its inside isn't.** This is Vue's rule. A parent can give a child component a margin or a border through the child's own class, but can't reach the elements inside it, whether or not the child has a `<style>`.
 
 ```tscl

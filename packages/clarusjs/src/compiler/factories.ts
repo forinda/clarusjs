@@ -213,7 +213,7 @@ export function factories(code: string, js: string = code, options: { js?: boole
       for (const p of (pattern?.properties ?? []) as N[]) {
         if (p.type === 'RestElement') fail('defProps(): a ...rest element isn\'t supported: name each prop, or read props.name from const props = defProps<T>()', p.start)
         const local = p.value.type === 'AssignmentPattern' ? p.value.left : p.value
-        if (p.computed || p.key.type !== 'Identifier' || local.type !== 'Identifier' || local.name !== p.key.name) fail(`defProps(): a prop is read by its own name; renaming it (${code.slice(p.start, p.end)}) isn't supported: read props.${p.key.name ?? p.key.value} from const props = defProps<T>()`, p.start)
+        if (p.computed || p.key.type !== 'Identifier' || local.type !== 'Identifier' || local.name !== p.key.name) fail(`defProps(): a prop is read by its own name; renaming it (${code.slice(p.start, p.end)}) isn't supported: read ${propRead(p, code)} from const props = defProps<T>()`, p.start)
         if (p.value.type === 'AssignmentPattern' && given.has(p.key.name)) fail(`defProps(): "${p.key.name}" has a default twice (in the pattern and in the callback): keep one`, p.value.right.start)
         bound.set(p.key.name, p.value.type === 'AssignmentPattern' ? p.value.right : undefined)
         bindings.set(p.key.name, local.start)
@@ -266,4 +266,11 @@ export function factories(code: string, js: string = code, options: { js?: boole
     }
   }
   return out
+}
+
+// How the error above says to read a pattern's prop: props.name, or props['data-x'] / props[k] when it isn't an identifier (#830)
+function propRead(p: N, code: string): string {
+  const key = p.key.name ?? p.key.value
+  if (p.computed) return `props[${code.slice(p.key.start, p.key.end)}]`
+  return typeof key === 'string' && /^[A-Za-z_$][\w$]*$/.test(key) ? `props.${key}` : `props[${JSON.stringify(String(key)).replace(/^"|"$/g, "'")}]`
 }

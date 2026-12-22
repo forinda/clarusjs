@@ -1,7 +1,8 @@
 // A production server for any Node host (`clarusjs serve`, or serve() from clarusjs/node): dist/client's files,
 // server routes through the built handler (dist/server/index.mjs), the headers in _headers, and the 404 page.
 // No dependencies: node:http, and a table of content types.
-import { createReadStream, existsSync, realpathSync, statSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { extname, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -136,15 +137,31 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
   const withRules = (res: ServerResponse, pathname: string) => {
     for (const [name, value] of headersFor(rules, pathname)) if (!res.hasHeader(name)) res.setHeader(name, value)
   }
+  // A weak ETag from the content, so replicas built apart agree; hashed once per path until its size or mtime changes.
+  // ponytail: one entry per file served, never evicted (dist/client is finite); reads the file whole to hash it.
+  const etags = new Map<string, { key: string; etag: string }>()
+  const etagFor = (file: string, stat: { size: number; mtimeMs: number }) => {
+    const key = `${stat.size}-${stat.mtimeMs}`
+    const hit = etags.get(file)
+    if (hit?.key === key) return hit.etag
+    let etag: string
+    try {
+      etag = `W/"${createHash('sha1').update(readFileSync(file)).digest('base64url')}"`
+    } catch {
+      return undefined // unreadable: no ETag, and the read below answers 500
+    }
+    etags.set(file, { key, etag })
+    return etag
+  }
   function sendFile(req: IncomingMessage, res: ServerResponse, file: string, pathname: string, status = 200): void {
     const stat = statSync(file)
-    const etag = `W/"${stat.size.toString(36)}-${stat.mtimeMs.toString(36)}"`
+    const etag = etagFor(file, stat)
     res.setHeader('content-type', TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream')
     withRules(res, pathname)
     if (!res.hasHeader('cache-control')) res.setHeader('cache-control', 'no-cache') // revalidated by its ETag
-    if (status === 200) {
+    if (status === 200 && etag) {
       res.setHeader('etag', etag)
-      if (req.headers['if-none-match'] === etag) {
+      if (noneMatch(req.headers['if-none-match'], etag)) {
         res.statusCode = 304
         return void res.end()
       }
@@ -278,4 +295,14 @@ export async function serve(options: ServeOptions = {}): Promise<Server> {
   const host = options.host ?? process.env.HOST ?? '0.0.0.0'
   await new Promise<void>((done, fail) => server.once('error', fail).listen(port, host, done))
   return server
+}
+
+// If-None-Match: `*`, or a comma-separated list compared weakly (W/ ignored on both sides, RFC 9110 §13.1.2).
+function noneMatch(header: string | undefined, etag: string): boolean {
+  if (!header) return false
+  const opaque = etag.replace(/^W\//, '')
+  return header.split(',').some((tag) => {
+    const t = tag.trim()
+    return t === '*' || t.replace(/^W\//, '') === opaque
+  })
 }

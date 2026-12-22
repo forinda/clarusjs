@@ -443,6 +443,24 @@ test('state([]) starts an array of anything (scripts are JavaScript: no state<st
   expect(check({ root, typescript }).diagnostics.map((d) => `${d.line} ${d.code}`)).toEqual(['5 TS2339']) // only $event.nope on a MouseEvent
 })
 
+test('#832 P10: an element\'s events are typed from its own event map (video, audio, body, svg); unknown names stay CustomEvent', () => {
+  const root = project({
+    'src/components/c.tscl': [
+      '<script>',
+      '  function f(x) { return x }',
+      '</script>',
+      '<body (hashchange)="f($event.newURL)" (rate)="f($event.detail)">',
+      '  <video (enterpictureinpicture)="f($event.pictureInPictureWindow)" (play)="f($event.nope)"></video>',
+      '  <audio (encrypted)="f($event.initDataType)"></audio>',
+      '  <svg (hashchange)="f($event.newURL)"><circle (hashchange)="f($event.newURL)" (click)="f($event.clientX)" /></svg>',
+      '</body>',
+      '',
+    ].join('\n'),
+  })
+  // only $event.nope on play (an Event) and the circle's hashchange (not an SVG element's event: a CustomEvent)
+  expect(check({ root, typescript }).diagnostics.filter((d) => d.code.startsWith('TS')).map((d) => `${d.line}:${d.column} ${d.code}`)).toEqual(['5:86 TS2339', '7:71 TS2339'])
+})
+
 // Review fixes for #212.
 test('review: a symlinked root; a converted page importing a package component is still checked through it', () => {
   const real = project({

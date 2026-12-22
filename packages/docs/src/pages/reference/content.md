@@ -63,6 +63,17 @@ Both build the same pages. If both are set, the one in `sources` wins.
 - **Schemas must be synchronous,** as most are.
 - **One Markdown source per app.** Two `markdown()` in `plugins` are the same plugin: the first is used.
 
+### Trust
+
+A Markdown page is code, like a `.tscl` file: it's built into the site as its author wrote it. Take pages only from authors you'd let edit the site.
+
+- **HTML is kept.** markdown-it runs with `html: true`, so HTML written in a page (`<div>`, `<iframe>`, an `onclick` attribute) goes into the page as written.
+- **Frontmatter `head` adds tags** to the page's `<head>`, scripts included: `[script, { src: 'https://…' }]` loads one, and a script's content is written as it is ([Head and SEO](/docs-sites/head-and-seo)).
+- **Template syntax stays text.** `{{ }}` and `@` in the Markdown are written as entities, so a page can't read the build's values or add blocks. Components are used only as the page imports or names them.
+- **Frontmatter values** that fill tags (`title`, `description`, `image`, `head` attributes) are escaped.
+
+For content from visitors, render it from data in a template, where it's escaped, or clean it first: see [Security](/guide/security#showing-rich-text).
+
 ### Usage
 
 ```ts

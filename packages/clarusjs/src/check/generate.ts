@@ -28,6 +28,8 @@ const LAYOUT = '__cl_layout'
 
 // Boolean attributes whose DOM property is spelled differently (the rest match their lowercase name).
 // Enumerated attributes whose DOM property happens to be a boolean: the attribute takes strings ("true"/"false").
+// #832 P10: the tags with their own event map in lib.dom (the rest: HTMLElementEventMap, or SVGElementEventMap)
+const EVENT_MAPS: Record<string, string> = { video: 'HTMLVideoElementEventMap', audio: 'HTMLMediaElementEventMap', body: 'HTMLBodyElementEventMap', frameset: 'HTMLFrameSetElementEventMap', svg: 'SVGSVGElementEventMap' }
 const ENUMERATED = new Set(['draggable', 'spellcheck', 'translate', 'autocorrect', 'contenteditable'])
 const PROPERTY: Record<string, string> = { readonly: 'readOnly', novalidate: 'noValidate', formnovalidate: 'formNoValidate', allowfullscreen: 'allowFullscreen', playsinline: 'playsInline', nomodule: 'noModule', ismap: 'isMap' }
 
@@ -219,7 +221,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
     const k = JSON.stringify(type), t = JSON.stringify(tag)
     // The whole type inside both (the tag's, then the event's), so it's built afresh with currentTarget resolved too
     const el = `T extends keyof HTMLElementTagNameMap ? HTMLElementTagNameMap[T] : T extends keyof SVGElementTagNameMap ? SVGElementTagNameMap[T] : HTMLElement`
-    return `{ [K in ${k}]: { [T in ${t}]: (K extends keyof HTMLElementEventMap ? HTMLElementEventMap[K] : CustomEvent) & { target: any; currentTarget: ${el} } }[${t}] }[${k}]`
+    // #832 P10: the element's own event map (a video's enterpictureinpicture, body's hashchange), else an SVG
+    // element's, else HTMLElementEventMap
+    const m = EVENT_MAPS[tag] ?? '(T extends keyof HTMLElementTagNameMap ? HTMLElementEventMap : T extends keyof SVGElementTagNameMap ? SVGElementEventMap : HTMLElementEventMap)'
+    return `{ [K in ${k}]: { [T in ${t}]: (K extends keyof ${m} ? ${m}[K] : CustomEvent) & { target: any; currentTarget: ${el} } }[${t}] }[${k}]`
   }
   emit('export type __cl_El<T extends string> = T extends keyof HTMLElementTagNameMap ? HTMLElementTagNameMap[T] : T extends keyof SVGElementTagNameMap ? SVGElementTagNameMap[T] : HTMLElement\n')
   for (const t of parsed.typeImports) {
