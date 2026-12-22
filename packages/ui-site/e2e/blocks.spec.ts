@@ -614,7 +614,7 @@ test("the header's light/dark switch shows what another tab chose", async ({ con
   for (let i = 0; i < 3 && (await one.locator('html').getAttribute('data-theme')) !== 'dark'; i++)
     await toggle(one).click()
   await expect(two.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await expect(toggle(two)).toHaveAttribute('aria-label', 'Dark theme (switch to light)')
+  await expect(toggle(two)).toHaveAccessibleName('Dark theme (switch to light)')
 })
 
 test('#1183: an Inspiration link to clarusjs-inspo in the header, the drawer and the /blocks lead', async ({ page }) => {

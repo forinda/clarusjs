@@ -21,7 +21,7 @@ beforeAll(async () => {
   w('src/config.ts', `export const config = {
   brand: { text: 'acme' },
   lang: 'fr',
-  labels: { onThisPage: 'Sur cette page', search: 'Rechercher', copy: 'Copier', openMenu: 'Ouvrir le menu', previous: 'Précédent', lastUpdated: 'Mis à jour le', latest: 'actuelle' },
+  labels: { onThisPage: 'Sur cette page', search: 'Rechercher', copy: 'Copier', openMenu: 'Ouvrir le menu', previous: 'Précédent', lastUpdated: 'Mis à jour le', latest: 'actuelle', lightTheme: 'Thème clair' },
   versions: { current: 'v2.0.0', archived: [], links: [] },
   sections: [{ key: 'guide', title: 'Guide', href: '/guide/a', groups: [{ title: 'Base', items: [{ title: 'A', href: '/guide/a' }, { title: 'B', href: '/guide/b' }] }] }],
   pages: [{ href: '/guide/b', title: 'B', file: 'guide/b.tscl', updated: 1700000000 }],
@@ -58,4 +58,12 @@ test('#1671: a label the site leaves out stays English, marked lang="en"', () =>
 test('#1671: labels.latest names the current version in the version menus', () => {
   expect(html).toMatch(/v2\.0\.0 \(<span>actuelle<\/span>\)/)
   expect(html).not.toMatch(/\(latest\)/)
+})
+
+// #1730 review: the theme toggle's title and name are separate labels, each in its own language
+test('#1671: the theme toggle\'s title and name each carry their own language', () => {
+  const button = /<button[^>]*class="td-theme-toggle[^"]*"[^>]*>[\s\S]*?<\/button>/.exec(html)![0]
+  expect(button).toMatch(/title="Thème clair"/)
+  expect(button).not.toMatch(/<button[^>]*lang="en"/) // the button (its title) is the site's language
+  expect(button).toMatch(/<span class="td-visually-hidden" lang="en">Light theme \(switch to dark\)<\/span>/)
 })
