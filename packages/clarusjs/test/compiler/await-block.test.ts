@@ -2,7 +2,9 @@
 // #430 part 2: @await (promise) { pending } @then (value) { … } @catch (error) { … }. Outside islands the server
 // awaits it (the data is in the HTML); in an island the server renders the pending branch and the browser swaps in
 // @then or @catch when the promise settles, the newest promise winning.
-import { afterEach, expect, test } from 'vitest'
+import { resolve } from 'node:path'
+import { build } from 'vite'
+import { afterEach, expect, test, vi } from 'vitest'
 import { compile } from '../../src/compiler/index.ts'
 import { ClarusError } from '../../src/compiler/errors.ts'
 import { parse } from '../../src/compiler/parse.ts'
@@ -150,4 +152,39 @@ test('#1732 review: without @catch, a superseded promise that rejects later logs
   } finally { console.error = original }
   expect(document.querySelector('.v')!.textContent).toBe('two')
   expect(errors).toHaveLength(0)
+})
+
+test('#867·4: in production, an @await rejection without @catch is reported (reportError), not logged; a superseded one is not', async () => {
+  // As a production build has it: import.meta.env.DEV replaced with false (vitest can't stub it for the runtime).
+  const env = process.env.NODE_ENV
+  process.env.NODE_ENV = 'production' // vitest sets NODE_ENV=test, which Vite would treat as development
+  let out
+  try {
+    out = await build({ configFile: false, logLevel: 'silent', mode: 'production', build: { write: false, minify: false, lib: { entry: resolve(import.meta.dirname, '../../src/runtime/index.ts'), formats: ['es'] } } })
+  } finally {
+    process.env.NODE_ENV = env
+  }
+  const code = (out as { output: { type: string; code?: string }[] }[])[0]!.output.find((o) => o.type === 'chunk')!.code!
+  const rt = await importCode(code, 'aw-prod-rt')
+  const reported: unknown[] = []
+  const errors: unknown[] = []
+  vi.stubGlobal('reportError', (e: unknown) => { reported.push(e) })
+  const error = vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => { errors.push(a) })
+  try {
+    const waiting = new Map<number, (e: unknown) => void>()
+    const id = rt.state(1)
+    rt.awaited(() => { const n = id.get(); return new Promise((_, reject) => { waiting.set(n, reject) }) }, {})
+    id.set(2)
+    await flush()
+    waiting.get(1)!(new Error('old')) // superseded: nothing says so
+    await flush()
+    expect(reported).toEqual([])
+    waiting.get(2)!(new Error('down'))
+    await flush()
+    // with @catch the compiler passes no ctx: nothing is reported
+    rt.awaited(() => Promise.reject(new Error('caught')))
+    await flush()
+  } finally { error.mockRestore(); vi.unstubAllGlobals() }
+  expect(reported.map((e) => (e as Error).message)).toEqual(['down'])
+  expect(errors).toEqual([])
 })
