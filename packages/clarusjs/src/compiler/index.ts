@@ -235,7 +235,6 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   // Lowered as components (__cl_fills_k) after the rest, so nothing above takes them for the layout's own markup.
   if (parentFills) parsed.nodes.push(...parentFills)
   const ir = lower(parsed, options.file, source, { collapseWhitespace: options.collapseWhitespace, icon: options.icon, base: options.base })
-  if (parentFills?.length && ir.server?.awaits) throw new ClarusError("this folder layout's <script server> awaits, so it can't fill its parent layouts' slots (they render before it): load its data in a +layout.load.ts", options.file, source, parsed.serverScript!.tag)
   warnings.push(...ir.warnings)
   return { ir, css, warnings, source, ...(parsed.serverScript ? { serverScript: parsed.serverScript.tag } : {}) }
 }
@@ -514,6 +513,10 @@ function takeParentFills(parsed: ReturnType<typeof parse>, source: string, optio
   if (isIsland(parsed, options.file, source)) fail("this island layout can't fill its parent layouts' slots: they're outside its island (move the script into a component the layout uses)", fills[0]!.start)
   const parents = options.parentLayouts
   if (!parents) return []
+  // Its fills render in the layouts around it, before its own markup, each set up apart (#850 P2): a <script server>
+  // would run twice (and an awaiting one after its fills were needed).
+  // ponytail: one setup per render shared by fills() and render() would lift this; the page would pass it to both.
+  if (parsed.serverScript) fail("this folder layout fills its parent layouts' slots, so it can't have a <script server>: its fills and its own markup would each run it. Load its data in a +layout.load.ts, or move the script into a component the layout uses", parsed.serverScript.tag)
   const slots = options.layoutSlots
   const to = new Map<number, TemplateNode[]>()
   for (const fill of fills) {

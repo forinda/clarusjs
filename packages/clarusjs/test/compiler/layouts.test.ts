@@ -166,3 +166,12 @@ test("#850: a folder layout's parent fill reads the context the layouts around i
   const { render } = await importCode(compile('<h1>Docs</h1>\n', o).code, 'layout-fills-context', deps)
   expect(unscoped(await render({}, undefined, { route: { path: '/docs', params: {} } }))).toBe('<div><aside><p>dark none</p></aside><section>dark<h1>Docs</h1></section></div>')
 })
+
+test("#850: a folder layout that fills its parent layouts' slots can't have a <script server> (its fills and its markup would each run it)", () => {
+  const around = { file: 'src/pages/docs/+layout.tscl', target: 'server' as const, parentLayouts: ['/src/pages/+layout.tscl'], layoutSlots: [['sidebar']] }
+  for (const script of ['<script server>\n  const at = Date.now()\n</script>\n', '<script server>\n  const at = await Promise.resolve(1)\n</script>\n']) {
+    expect(() => compile(`${script}@slot('sidebar') {<p>{{ at }}</p>}\n<section>{{ at }}<slot /></section>\n`, around)).toThrow("src/pages/docs/+layout.tscl:1:1 this folder layout fills its parent layouts' slots, so it can't have a <script server>")
+  }
+  // Without fills it may
+  expect(() => compile('<script server>\n  const at = Date.now()\n</script>\n<section>{{ at }}<slot /></section>\n', around)).not.toThrow()
+})
