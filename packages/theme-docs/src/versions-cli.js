@@ -172,7 +172,8 @@ async function fetchCommand() {
     rmSync(dir, { recursive: true, force: true })
     mkdirSync(dir, { recursive: true })
     run('tar', ['-xzf', archive, '-C', dir])
-    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/'))
+    // Files only: a folder with no index.html of its own is no page (#1741 review)
+    const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => !e.isDirectory()).map((e) => relative(dir, join(e.parentPath, e.name)).replaceAll('\\', '/'))
     pages.set(version, archivePaths(files))
     // A page that didn't exist yet in that version: its own 404 (hosts serve files first, so only missing ones)
     if (onVercel) {

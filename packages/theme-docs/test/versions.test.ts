@@ -182,7 +182,7 @@ test('fetch: unpacks each archive, with _redirects for each version\'s 404 and r
     writeFileSync(join(arch, 'index.html'), 'home 0.19')
     // A live page newer than 0.19: its version menu links to the same path there, which 0.19 doesn't have
     mkdirSync(join(site, 'dist/client/guide/security'), { recursive: true })
-    writeFileSync(join(site, 'dist/client/guide/security/index.html'), '<a href="/v0.19/guide/security">v0.19</a><a href="/v0.19/guide/lists">l</a>')
+    writeFileSync(join(site, 'dist/client/guide/security/index.html'), '<a href="/v0.19/guide/security">v0.19</a><a href="/v0.19/guide/lists">l</a><a href="/v0.19/guide">g</a>')
     mkdirSync(join(site, 'archives'))
     execFileSync('tar', ['-czf', join(site, 'archives/docs-v0.19.tar.gz'), '-C', arch, '.'])
     writeFileSync(join(site, 'versions.json'), JSON.stringify({ versions: [{ version: '0.19', tag: 'v0.19.1' }, { version: '0.18', tag: 'v0.18.0', retired: true }] }))
@@ -194,7 +194,7 @@ test('fetch: unpacks each archive, with _redirects for each version\'s 404 and r
   execFileSync(process.execPath, [cli, 'fetch', '--from', 'archives'], { cwd: site, stdio: 'ignore' })
   expect(readFileSync(join(site, 'dist/client/v0.19/guide/lists/index.html'), 'utf8')).toBe('lists 0.19')
   expect(readFileSync(join(site, 'dist/client/_redirects'), 'utf8')).toBe('/v0.18/* /:splat 301\n/v0.19/* /v0.19/404.html 404\n')
-  expect(readFileSync(join(site, 'dist/client/guide/security/index.html'), 'utf8')).toBe('<a href="/v0.19/">v0.19</a><a href="/v0.19/guide/lists">l</a>')
+  expect(readFileSync(join(site, 'dist/client/guide/security/index.html'), 'utf8')).toBe('<a href="/v0.19/">v0.19</a><a href="/v0.19/guide/lists">l</a><a href="/v0.19/">g</a>')
   // Vercel (adapter: 'vercel'): into .vercel/output/static, with routes and overrides in its config.json
   const vsite = make()
   mkdirSync(join(vsite, '.vercel/output/static'), { recursive: true })
