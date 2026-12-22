@@ -92,6 +92,9 @@
     if (typeof r === 'string') return void (problem = r)
     problem = ''
     sending = true
+    // The form as sent, and whose it is: another row may be picked before the answer comes (#1726 review)
+    const pattern = props.pattern, sent = method, key = KEY(method)
+    const saved: Saved = { params: Object.fromEntries(params.map((p) => [p.name, p.value])), query, headers, body }
     try {
       const t = performance.now()
       const res = await fetch(r.url, r.init)
@@ -101,6 +104,8 @@
       if (/json/.test(res.headers.get('content-type') ?? '')) {
         try { parsed = JSON.parse(text); shown = json(parsed) } catch {}
       }
+      writeStore(localStorage, key, JSON.stringify(saved))
+      if (pattern !== props.pattern || sent !== method) return
       answer = {
         status: res.status, tone: statusTone(res.status), ms: `${ms} ms`,
         by: res.headers.get('x-clarusjs-answered-by') ?? '',
@@ -108,9 +113,8 @@
         headers: [...res.headers].filter(([n]) => n !== 'server-timing' && n !== 'x-clarusjs-answered-by').map(([name, value]) => ({ name, value })),
         body: shown, issues: issuesOf(parsed),
       }
-      writeStore(localStorage, KEY(method), JSON.stringify({ params: Object.fromEntries(params.map((p) => [p.name, p.value])), query, headers, body } satisfies Saved))
     } catch (err) {
-      problem = `The request failed: ${(err as Error).message}`
+      if (pattern === props.pattern && sent === method) problem = `The request failed: ${(err as Error).message}`
     } finally {
       sending = false
     }

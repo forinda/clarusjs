@@ -431,3 +431,36 @@ test('#1722: denied storage, a cancelled drag and a narrow screen leave the wind
   expect(await moving()).toBe(false)
   await page.mouse.up()
 })
+
+// #1726 review: a request still running when another row is picked is saved under its own method, and its answer
+// isn't shown on the other row's form
+test('#1726: a request answered after switching rows is kept for its own method', async ({ page }) => {
+  const run = await runner(page, /^\/api\/items endpoint · POST/)
+  let answer: (() => void) | undefined
+  await page.route('**/api/items', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await new Promise<void>((done) => { answer = done })
+    await route.continue()
+  })
+  const body = run.getByRole('textbox', { name: 'Body (JSON)' })
+  await body.fill('{ "name": "kept", "qty": 1 }')
+  await run.getByRole('button', { name: 'Run' }).click()
+  await expect.poll(() => answer !== undefined).toBe(true)
+  const routes = panelOf(page).getByRole('list', { name: 'Routes' })
+  await routes.getByRole('button', { name: /^\/api\/items endpoint · GET/ }).click()
+  await expect(body).toHaveCount(0)
+  answer!()
+  await page.waitForTimeout(300)
+  await expect(run.getByRole('region', { name: 'Response' })).toHaveCount(0) // POST's answer isn't GET's
+  await routes.getByRole('button', { name: /^\/api\/items endpoint · POST/ }).click()
+  await expect(body).toHaveValue('{ "name": "kept", "qty": 1 }')
+})
+
+// #1722 review: resized from its corner past the page's edge, the window moves back inside it
+test('#1722: a window resized past the edge moves back inside the page', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page)
+  const win = page.getByRole('complementary', { name: 'clarusjs devtools' })
+  await page.locator('clarusjs-devtools').evaluate((h) => { const a = h.shadowRoot!.querySelector('aside')!; a.style.width = '700px'; a.style.height = '780px' })
+  await expect.poll(async () => { const b = (await win.boundingBox())!; return b.x + b.width <= 1280 && b.y + b.height <= 800 }).toBe(true)
+})

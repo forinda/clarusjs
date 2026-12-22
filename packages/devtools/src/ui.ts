@@ -232,7 +232,8 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) bar.addEventListener(type, drop)
   // Resized from its corner: kept (only a size it was given, not the first layout)
   let sized = false
-  new ResizeObserver(() => { if (!drawer.hidden && sized) saveWindow(); sized = !drawer.hidden }).observe(drawer)
+  // and kept inside the page: a corner dragged past its edge moves the window back (#1722 review)
+  new ResizeObserver(() => { if (!drawer.hidden && sized) { placeWindow(drawer.offsetLeft, drawer.offsetTop); saveWindow() } sized = !drawer.hidden }).observe(drawer)
   addEventListener('resize', () => { if (!drawer.hidden) placeWindow(drawer.offsetLeft, drawer.offsetTop) })
   drawer.querySelector<HTMLButtonElement>('.close')!.addEventListener('click', () => { setOpen(false); toggle.focus() })
   // The text size: the panel's root font size (its CSS is in rem), set on each of its pages as it loads
