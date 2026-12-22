@@ -331,9 +331,10 @@ const onlyIsland = (nodes: Node[]): Element | null => {
 /**
  * An @await's promise in an island (#430): `k()` is 0 while it's pending, 1 once it resolved, 2 once it rejected
  * (tracked, so a block follows it); `v()` is the value or error. When the expression's signals change, a new
- * promise starts (back to pending) and only the newest one's answer counts. @internal
+ * promise starts (back to pending) and only the newest one's answer counts. Without @catch the compiler passes the
+ * island's `ctx`: a rejection is then logged in development, naming the component (#867). @internal
  */
-export function awaited(fn: () => unknown): { k(): number; v(): unknown } {
+export function awaited(fn: () => unknown, ctx?: Ctx): { k(): number; v(): unknown } {
   const k = state(0)
   let v: unknown
   let run = 0
@@ -344,7 +345,11 @@ export function awaited(fn: () => unknown): { k(): number; v(): unknown } {
     untrack(() => k.set(0))
     Promise.resolve(p).then(
       (x) => { if (id === run) { v = x; k.set(1) } },
-      (e) => { if (id === run) { v = e; k.set(2) } },
+      (e) => {
+        // Development only (Vite replaces import.meta.env.DEV): no @catch shows it, so say so
+        if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV && ctx) console.error(`[clarusjs] ${rootOf(ctx).getAttribute('c')}: @await rejected and has no @catch`, e)
+        if (id === run) { v = e; k.set(2) }
+      },
     )
   })
   return { k: () => k.get(), v: () => v }

@@ -199,7 +199,7 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
     if (n.kind === 'await' && n.block >= 0) {
       // The promise's state (0 pending, 1 then, 2 catch) drives an ordinary block; @then / @catch get the value.
       const a = `__cl_a${n.block}`
-      lines.push(`const ${a} = __cl_awaited(() => ${wrapExpr(rw.expr(n.expr))})`)
+      lines.push(`const ${a} = __cl_awaited(() => ${wrapExpr(rw.expr(n.expr))}${n.catch ? '' : `, ${ctx}`})`)
       const named = (b: { name: string; nodes: IRNode[] } | null, k: number) => {
         if (!b) return `    { html: () => "", wire: () => {} },`
         const plain = rw.without([b.name])

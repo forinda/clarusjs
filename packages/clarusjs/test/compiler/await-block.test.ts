@@ -93,3 +93,37 @@ test('in an island the browser swaps in @then when it settles; events inside it 
   await flush()
   expect(root.querySelector('.err')!.textContent).toBe('down')
 })
+
+test('in an island, without @catch, a rejection is logged in development, naming the component (#867)', async () => {
+  const src = `<script>\n  let id = state(1)\n</script>\n<section>\n@await (globalThis.__get(id)) { <p class="pending">Loading</p> } @then (v) { <p>{{ v }}</p> }\n</section>\n`
+  ;(globalThis as { __get?: unknown }).__get = () => Promise.reject(new Error('down'))
+  const s = await importCode(compile(src, { file: 'posts.tscl', target: 'server', clientUrl: '/x', scope: 's' }).code, 'aw-nc-s')
+  const c = await importCode(compile(src, { file: 'posts.tscl', target: 'client' }).code, 'aw-nc-c')
+  document.body.innerHTML = s.render({})
+  const errors: unknown[][] = []
+  const original = console.error
+  console.error = (...a: unknown[]) => { errors.push(a) }
+  try {
+    c.attach(document.querySelector('cl-island')!, {})
+    await flush()
+  } finally { console.error = original }
+  expect(errors).toHaveLength(1)
+  expect(errors[0][0]).toBe('[clarusjs] posts: @await rejected and has no @catch')
+  expect((errors[0][1] as Error).message).toBe('down')
+})
+
+test('with @catch, a rejection in an island logs nothing', async () => {
+  ;(globalThis as { __get?: unknown }).__get = () => Promise.reject(new Error('down'))
+  const s = await importCode(server(island), 'aw-c-s')
+  const c = await importCode(compile(island, { file: 'x.tscl', target: 'client' }).code, 'aw-c-c')
+  document.body.innerHTML = s.render({})
+  const errors: unknown[] = []
+  const original = console.error
+  console.error = (...a: unknown[]) => { errors.push(a) }
+  try {
+    c.attach(document.querySelector('cl-island')!, {})
+    await flush()
+  } finally { console.error = original }
+  expect(errors).toEqual([])
+  expect(document.querySelector('.err')!.textContent).toBe('down')
+})

@@ -1,0 +1,15 @@
+{{-- #867: an island's @await without @catch. The compiler passes the island's context, so a rejection is logged in
+     development, naming the component, instead of the pending content just disappearing. --}}
+<script>
+  let user = state(1)
+  const posts = (id) => fetch(`/api/posts?user=${id}`).then((r) => r.json())
+</script>
+
+<section>
+  @await (posts(user)) {
+    <p>Loading…</p>
+  } @then (list) {
+    <p>{{ list.length }} posts</p>
+    <button (click)="user = user + 1">Next user</button>
+  }
+</section>
