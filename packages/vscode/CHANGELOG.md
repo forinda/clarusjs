@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The bundled compiler warns at a `<style scoped>` block in a component whose top-level element is `<html>` (a full-document layout), which matches nothing, and suggests `<style global>` (#1736).
 - A native event listened to on a component tag is typed from the component's root element: `(enterpictureinpicture)` on a component that renders a `<video>` is a `PictureInPictureEvent`, no longer reported as not an event of it (#1737).
 - The bundled `clarusjs check` types `$event` from the element's own event map: `<video (enterpictureinpicture)>` is a `PictureInPictureEvent`, `<body (hashchange)>` a `HashChangeEvent`, no longer a `CustomEvent` (#832).
 - The bundled compiler warns at a `<style scoped>` rule that starts outside the component (`html.dark .card`, `:root`, `:global(…)`), which matches nothing, and suggests `.card:is(html.dark *)` (#826).

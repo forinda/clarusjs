@@ -140,6 +140,10 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
   // #1475: a parent's class and style on a component's tag fall through to its root, so such a prop is set only by page or island props
   for (const i of parsed.inputs) if (i.name === 'class' || i.name === 'style') warnings.push(new ClarusError(`"${i.name}" as a prop: a parent's ${i.name}="…" on this component goes to its root element, not to this prop; name it for what it means (tone, variant)`, options.file, source, i.nameStart))
   const bodyRoot = parsed.nodes.some((n) => n.type === 'element' && n.tag === 'body')
+  // #1736: <html> is the document, not the component's markup: it gets no scope class, nor does anything inside it
+  const htmlRoot = parsed.nodes.some((n) => n.type === 'element' && n.tag === 'html')
+  const scoped = parsed.styles.find((st) => st.mode === 'scoped')
+  if (htmlRoot && scoped) warnings.push(new ClarusError("<style scoped> matches nothing here: this component's top-level element is <html>, which (and everything in it) doesn't get the component's scope class. Use <style global> for a full-document layout's styles", options.file, source, scoped.tag))
   for (const s of parsed.styles) {
     if (s.mode !== 'scoped') { css += s.css; continue }
     // Native @scope: rules apply to the component's top-level elements and inside them (scopeCss lets `.card` match a
