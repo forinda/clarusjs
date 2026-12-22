@@ -34,6 +34,11 @@ Give each form where it posts and how. A field bound with `[(value)]` or `[(chec
 - **A field that may hold a secret is never named for you:** a password, a `[type]` or `[autocomplete]` known only when rendered, an `autocomplete` of `current-password`, `new-password`, `one-time-code` or `cc-…`, a field with a `[...]` spread, or one that is its component's root (it takes what it's passed, `type="password"` among it). A `GET` puts its fields in the URL (a form without `method`, or a button's `formmethod`), so naming one is your call: give it its `name`, in a form that posts.
 - **A radio isn't named for you either:** outside a form, radios of one name are one group across the whole page, so two instances of a component would clear each other's choice. Give a radio group its `name`, one per instance.
 - **Dotted names arrive nested** in a [`defineHandler()`](/reference/server#definehandler) body: `rows.0.qty` and `rows.1.qty` as `{ rows: [{ qty }, { qty }] }`, so the schema that checks the island's values checks the post.
+
+This order form names nothing itself: its fields post as `customer.name`, `rows.0.qty` and `rows.1.qty`, and `/api/demo-order` answers with the body it got, nested. Turn JavaScript off to see the same.
+
+<orderFormDemo />
+
 - **Before the island attaches** and without JavaScript, the browser checks `required`, `type` and the other constraints itself, then posts.
 - **With the engine,** a submit is checked first. Without a `submit` option, a valid form then posts the usual way, to its `action`: the same request as without JavaScript. With `submit`, the engine calls your function instead, and `action` is where the form posts while there's no JavaScript.
 

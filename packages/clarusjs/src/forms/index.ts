@@ -176,14 +176,16 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     const list = keepSlots(fields) // every field's path: slot counts kept across them (a long list costs one pass)
     known = list.map((f) => f.el)
     seen = untrack(() => signal.get())
-    const off = new Set<string>() // the paths of fields in a skipped step (#1010): their errors, the schema's too, don't count
+    const off = skipped()
     for (const { el, path } of list) {
-      if (el.closest('[data-cl-step][disabled]')) { off.add(path); continue }
+      if (off.has(path)) continue
       const message = messageOf(el, path, next[path])
       if (message) next[path] = message
     }
     // Errors on paths no field shows (a whole-object rule, a server error by another name) still count, and list.
+    // The schema's issue on a skipped field's path: it needs a value the post won't send, the form's error (#1777 review)
     for (const path of new Set([...Object.keys(schemaIssues), ...Object.keys(server)])) if (!off.has(path)) next[path] ??= server[path] || schemaIssues[path]![0]!
+      else if (schemaIssues[path]) next[''] ??= schemaIssues[path][0]!
     if (failed) next[''] ??= options.messages?.schema ?? "The form couldn't be checked. Try again."
     errorsNow = next
     shownPaths = new Set(list.filter((f) => shownField(f.el, f.path)).map((f) => f.path))
@@ -227,13 +229,16 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
   /** Run the schema (latest check wins); resolves once its result is applied. A schema that throws or rejects fails. */
   // #1012, typed: an empty field's value is undefined for the schema and submit (the state keeps ''). Empty is the bound
   // value, '' (a radio group's options share its path: one option's own value says nothing about the group's)
+  // The paths of fields in a skipped step (#1010): a native post leaves them out, so the schema checks the values without
+  // them, and their own errors don't count (#1777 review)
+  const skipped = () => new Set(fields().filter((f) => f.el.closest('[data-cl-step][disabled]')).map((f) => f.path))
   const typed = (v: T): T => (options.typed ? fields().reduce((o, { path }) => (read(o, path) === '' ? blank(o, path.split('.')) : o), v as unknown) : v) as T
   async function check(): Promise<void> {
     const schema = options.schema
     if (!schema) return
     const seq = ++checkSeq
     try {
-      const input = typed(untrack(() => signal.get()))
+      const input = [...skipped()].reduce((v, path) => blank(v, path.split('.')), typed(untrack(() => signal.get())) as unknown)
       let result = schema['~standard'].validate(input)
       // A sync schema's result applies now; an async one's when it answers.
       if (result instanceof Promise) { pending.set(true); result = await result }
@@ -273,6 +278,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
   function showStep(id: string, push: boolean, focus?: unknown): void {
     // Another step: a step check still running is about a move that is no longer happening.
     if (run) { run.abort(); run = undefined; checking.set(false) }
+    if (!steps().some((s) => s.id === id)) return // a skipped one never opens (go(), focus(): #1777 review)
     current.set(id)
     for (const step of all()) {
       step.hidden = step.id !== id
@@ -304,6 +310,14 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     if (id && id !== now()) showStep(id, false, a == document.body || steps().some((s) => s.contains(a)))
   }
   const go = (id: string) => showStep(id, true, 1)
+  // A step disabled or enabled again (its condition changed): a current one that went hands over to the next step (else
+  // the one before), and the schema checks again, without (or with) its fields (#1777 review)
+  const watch = new MutationObserver(() => {
+    const every = all(), at = every.findIndex((s) => s.id === now())
+    const to = every.find((s, i) => i >= at && !(s as HTMLFieldSetElement).disabled) ?? steps().at(-1)
+    if (to && to.id !== now()) showStep(to.id, false)
+    check()
+  })
   const errorsIn = (step: Element) => new Set(fields().filter((f) => step.contains(f.el) && shown(f.path) && errorsNow[f.path]).map((f) => f.path)).size
   const typedIn = new Set<Element>()
   /**
@@ -456,7 +470,8 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
   const land = (errors: Record<string, string> | null | undefined) => {
     if (errors === undefined) return false
     stepFailed = errors === null
-    const found = errors ?? { '': options.messages?.step ?? "This step couldn't be checked. Try again." }
+    const found = Object.assign(none(), errors ?? { '': options.messages?.step ?? "This step couldn't be checked. Try again." })
+    for (const path of skipped()) delete found[path]
     if (!Object.keys(found).length) return true
     server = Object.assign(none(), server, found)
     for (const path of Object.keys(found)) forced.add(path)
@@ -632,6 +647,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       if (!count) {
         if (root instanceof HTMLFormElement) root.noValidate = true
         for (const [type, fn] of listeners) root.addEventListener(type, fn)
+        watch.observe(root, { attributeFilter: ['disabled'], subtree: true })
         if (roots.size === 1) for (const type of urlEvents) addEventListener(type, onHash)
         const list = steps()
         if (list.length) {
@@ -647,6 +663,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
         roots.delete(root)
         for (const [type, fn] of listeners) root.removeEventListener(type, fn)
         if (!roots.size) {
+          watch.disconnect()
           for (const type of urlEvents) removeEventListener(type, onHash)
           clearTimeout(timer) // nothing left to check
         }

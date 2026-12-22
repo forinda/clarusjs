@@ -36,12 +36,52 @@ test('a disabled step is no step: not in f.steps, hidden, and next() goes past i
   expect(f.step).toBe('account')
 })
 
-test('its required fields and the schema\'s issues on their paths don\'t block submit', async () => {
-  const schema = { '~standard': { version: 1, vendor: 't', validate: (v: any) => (v.company ? { value: v } : { issues: [{ message: 'Enter the company.', path: ['company'] }] }) } } as any
-  const { f, input } = mount({ schema })
+test('its required fields don\'t block submit, and the schema checks the values a native post sends: without the skipped step\'s', async () => {
+  // As the endpoint's schema sees a post: a disabled fieldset's controls aren't sent (#1777 review: its output, not the raw values)
+  const schema = { '~standard': { version: 1, vendor: 't', validate: (v: any) => (v.company === undefined ? { value: { ...v, kind: 'personal' } } : { issues: [{ message: 'Unexpected.', path: ['company'] }] }) } } as any
+  let got: unknown
+  const { f, v, input } = mount({ schema, submit: (_values: unknown, parsed: unknown) => { got = parsed } })
+  v.set({ ...v.get(), name: 'Ada' }) // what its [(value)] binding writes
   fill(input('name'), 'Ada')
   expect(await f.submit()).toBe(true)
   expect(f.errors.map((e) => e.path)).toEqual([])
+  expect(got).toMatchObject({ name: 'Ada', kind: 'personal' })
+})
+
+test('#1777 review: a schema that still needs a skipped step\'s field blocks submit, with its message the form\'s', async () => {
+  const schema = { '~standard': { version: 1, vendor: 't', validate: (v: any) => (v.company ? { value: v } : { issues: [{ message: 'Enter the company.', path: ['company'] }] }) } } as any
+  let called = false
+  const { f, input } = mount({ schema, submit: () => { called = true } })
+  fill(input('name'), 'Ada')
+  expect(await f.submit()).toBe(false)
+  expect(called).toBe(false) // no schema output to give it
+  expect(f.errors.map((e) => [e.path, e.message])).toEqual([['', 'Enter the company.']])
+})
+
+test('#1777 review: a step check\'s error on a skipped field doesn\'t block submit', async () => {
+  const { f, input } = mount({ steps: { account: async () => ({ company: 'That company is taken.' }) } } as any)
+  fill(input('name'), 'Ada')
+  expect(await f.submit()).toBe(true)
+})
+
+test('#1777 review: the current step disabled hands over to the next step; go() and focus() never open a skipped one', async () => {
+  const { f, step, input } = mount()
+  step('company').disabled = false
+  await Promise.resolve()
+  f.go('company')
+  expect(f.step).toBe('company')
+  step('company').disabled = true
+  await Promise.resolve() // the engine sees the attribute change
+  expect(f.step).toBe('confirm')
+  expect(step('company').hidden).toBe(true)
+  expect(step('confirm').hidden).toBe(false)
+  f.go('company')
+  expect(f.step).toBe('confirm')
+  f.focus('company' as never) // its step stays shut (a browser focuses no control of a disabled fieldset)
+  expect(f.step).toBe('confirm')
+  expect(step('company').hidden).toBe(true)
+  f.back()
+  expect(f.step).toBe('account')
 })
 
 test('enabled again (the condition changed), it is a step once more, with what was typed in it kept', async () => {

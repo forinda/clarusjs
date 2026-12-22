@@ -89,9 +89,14 @@ A branch the visitor may not take, like company details for business accounts on
 </fieldset>
 ```
 
-- **It's no step while disabled:** it isn't in `f.steps`, Next, Back and the hash pass over it, and it stays hidden.
-- **Its fields don't block submit:** the browser leaves a disabled fieldset's controls out of validation and out of the posted data, and the engine leaves out their errors, the schema's on their paths included. A schema issue on a path no field shows still counts: say the condition in the schema too if it checks the whole object.
+- **It's no step while disabled:** it isn't in `f.steps`, Next, Back, the hash, `f.go()` and `f.focus()` pass over it, and it stays hidden. Disabled while it's the current step, it hands over to the next step (else the one before).
+- **Its fields don't block submit:** the browser leaves a disabled fieldset's controls out of validation and out of the posted data, and the engine leaves out their errors, a step check's too.
+- **The schema checks what the post sends:** the values without the skipped step's fields, as the endpoint's schema sees them, so `submit`'s second argument is the schema's output for them. Make those fields optional in the schema (or say the branch in it, a discriminated union): a schema that still needs one blocks submit, with its message as the form's.
 - **What was typed in it stays.** Enabled again, it's a step once more, with its values.
+
+Tick and untick the business account below: Next takes you past the company step, or to it.
+
+<skipStepDemo />
 
 ## A review step
 
