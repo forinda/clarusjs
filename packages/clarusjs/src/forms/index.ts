@@ -493,11 +493,13 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     },
     go,
     get submitting() { return submitting.get() },
+    // Follows submitting (set as an attempt starts) and version (reset() refreshes)
+    get submitted() { submitting.get(); version.get(); return shownAll.on },
     async submit() {
       if (untrack(() => submitting.get())) return false // one at a time, from the first check on
+      shownAll.on = true // every error shows from now on; submitted, as submitting tells its readers
       submitting.set(true)
       try {
-        shownAll.on = true // every error shows from now on
         retry()
         await settle()
         refresh()
@@ -575,6 +577,6 @@ function inert<T>(): Form<T> {
   return {
     error: () => '', issues: () => [], errors: [], touched: () => false, changed: () => false, dirty: false, shown: () => false, valid: true, pending: false,
     setErrors() {}, focus() {}, reset() {}, step: '', steps: [], next: async () => false, back() {}, go() {},
-    submitting: false, submit: async () => false,
+    submitting: false, submitted: false, submit: async () => false,
   }
 }

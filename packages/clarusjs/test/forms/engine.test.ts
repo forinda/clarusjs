@@ -200,6 +200,7 @@ test('on the server (a plain value, as the compiler passes there) a form shows n
   expect(f.error('name')).toBe('')
   expect(f.errors).toEqual([])
   expect(f.valid).toBe(true)
+  expect([f.submitted, f.submitting]).toEqual([false, false]) // #1757
 })
 
 test('the message can sit beside the label (outside it, so it is not part of the field\'s name): the nearest container with one', () => {

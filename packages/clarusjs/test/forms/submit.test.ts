@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, expect, expectTypeOf, test, vi } from 'vitest'
 import { connect, form } from '../../src/forms/index.ts'
 import type { FormOptions } from '../../src/forms/types.ts'
-import { scope, state } from '../../src/runtime/signals.ts'
+import { effect, scope, state } from '../../src/runtime/signals.ts'
 
 beforeEach(() => history.replaceState(null, '', '/signup'))
 afterEach(() => { document.body.innerHTML = ''; vi.useRealTimers() })
@@ -363,4 +363,27 @@ test('#1711 review: typed: true types submit\'s values with empty fields as unde
   form(note, { typed: true, schema: more, submit: (_v, parsed) => { expectTypeOf(parsed).toEqualTypeOf<{ note: string; id: number }>() } })
   form(note, { schema: more, submit: (_v, parsed) => { expectTypeOf(parsed).toEqualTypeOf<{ note: string; id: number }>() } })
   form(note, { typed: true, submit: (_v, parsed) => { expectTypeOf(parsed).toEqualTypeOf<{ note: string | undefined }>() } })
+})
+
+test('#1757: submitted is true from the first submit attempt (valid or not) until reset(); it and submitting are reactive', async () => {
+  let answer: (() => void) | undefined
+  const submit = () => new Promise<void>((r) => { answer = r })
+  const { f } = mount({ submit })
+  const seen: [boolean, boolean][] = []
+  const stop = effect(() => { seen.push([f.submitted, f.submitting]) })
+  expect(seen).toEqual([[false, false]])
+  expect(await f.submit()).toBe(false) // with errors: still an attempt
+  expect(seen[1]).toEqual([true, true]) // both at once, as the attempt starts
+  expect(seen.at(-1)).toEqual([true, false])
+  f.reset()
+  expect(seen.at(-1)).toEqual([false, false])
+  f.reset({ name: 'Ada', plan: 'free', email: 'a@b.c' })
+  for (const [path, value] of [['name', 'Ada'], ['email', 'a@b.c']]) (document.querySelector(`[data-cl-path="${path}"]`) as HTMLInputElement).value = value!
+  const sending = f.submit()
+  await vi.waitFor(() => expect(answer).toBeTypeOf('function'))
+  expect(seen.at(-1)).toEqual([true, true])
+  answer!()
+  expect(await sending).toBe(true)
+  expect(seen.at(-1)).toEqual([true, false])
+  stop()
 })
