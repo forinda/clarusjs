@@ -41,6 +41,7 @@
   async function load(pattern: string, fixed = '') {
     answer = null
     problem = ''
+    method = '' // Run is off (its !method) until this method's form is ready: never the last row's request (#1726 review)
     shared = readStore(localStorage, SHARED, '{}')
     const entries = await bridge()?.call<EndpointEntry[]>('endpoints').catch(() => [] as EndpointEntry[]) ?? []
     if (pattern !== props.pattern || fixed !== (props.method ?? '')) return

@@ -392,3 +392,20 @@ test('#1722: the runner\'s fields don\'t overlap', async ({ page }) => {
   const overlaps = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1).map((b) => `${a.n} / ${b.n}`))
   expect(overlaps).toEqual([])
 })
+
+// #1726 review: picking another method's row, Run waits until that method's form is ready; it never sends the last one
+test('#1726: Run is off while another method\'s row is being prepared', async ({ page }) => {
+  const run = await runner(page, /^\/api\/items endpoint · POST/)
+  await expect(run.getByRole('button', { name: 'Run' })).toBeEnabled()
+  // hold the panel's next endpoints call
+  await page.evaluate(() => {
+    const b = (window as unknown as { __clarusjsDevtools: { call: (n: string, ...a: unknown[]) => Promise<unknown>; held?: () => void } }).__clarusjsDevtools
+    const call = b.call
+    b.call = (n, ...a) => n !== 'endpoints' ? call(n, ...a) : new Promise((done) => { b.held = () => done(call(n, ...a)) })
+  })
+  await panelOf(page).getByRole('list', { name: 'Routes' }).getByRole('button', { name: /^\/api\/items endpoint · GET/ }).click()
+  await expect(run.getByRole('button', { name: 'Run' })).toBeDisabled()
+  await page.evaluate(() => (window as unknown as { __clarusjsDevtools: { held: () => void } }).__clarusjsDevtools.held())
+  await expect(run.getByRole('button', { name: 'Run' })).toBeEnabled()
+  await expect(run.getByRole('textbox', { name: 'Body (JSON)' })).toHaveCount(0) // GET: no body
+})
