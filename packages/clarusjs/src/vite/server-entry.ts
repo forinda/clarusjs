@@ -90,9 +90,9 @@ export function segmentWarnings(files: string[], folders: Folder[] = PAGES): { f
   const out: { file: string; message: string }[] = []
   for (const file of files) {
     const parts = file.replace(/\.[^./]+$/, '').split('/')
-    const bad = parts.find((s) => /[[\]]/.test(s) && !segmentParam(s)) // the router's own test of a param
+    const bad = parts.find((s) => /[[\]]/.test(s) && !segmentParam(s))
     if (!bad) continue
-    const dots = bad.split(/\.(?![^[]*\])/) // the dots outside brackets: [...path] stays whole
+    const dots = bad.split(/\.(?![^[]*\])/) // outside brackets
     const fix = dots.length > 1 ? `; for separate segments use folders: ${dots.join('/')}` : ''
     out.push({ file, message: `${bad} is one literal segment of ${routeFromFile(`/${file}`, folders)}, not a param: a [param] must be a whole file or folder name${fix}` })
   }

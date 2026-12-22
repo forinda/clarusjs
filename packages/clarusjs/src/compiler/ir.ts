@@ -225,8 +225,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   const scriptScope = parsed.script ? new Set([...signals.keys(), ...scriptNames(parsed.script.code), ...(parsed.props ? [parsed.props.name] : [])]) : new Set<string>()
   // An island's inputs are read-only signals its parent updates in place: what reads them is reactive, and writing
   // to one is an error (to change a value locally, copy it into state()).
-  // Keyed by the local each is bound to: a defProps() prop the script also names (let method = state('')) is bound to
-  // __cl_p_method (propLocal), and stays an input under that name (#1730 review)
+  // By local: a prop the script also names is __cl_p_name (propLocal)
   const local = (name: string) => propLocal({ props: parsed.props, script: parsed.script ? split.body : undefined, server }, name)
   const inputNames = new Set(stateful ? parsed.inputs.filter((i) => !i.model).map((i) => local(i.name)).filter((name) => !signals.has(name)) : [])
   for (const name of inputNames) {

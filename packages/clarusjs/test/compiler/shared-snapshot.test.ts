@@ -67,3 +67,12 @@ test('#1717: snapshot() keeps a repeated Date one value, sparse arrays their len
   expect(Object.hasOwn(own.parsed, '__proto__')).toBe(true)
   expect((own.parsed as { x?: number }).x).toBeUndefined()
 })
+
+// #1730 review: structuredClone keeps a SharedArrayBuffer's memory shared, so a render could change the next request's
+// starting value: shared memory is refused, held directly, in a view, or with no function in the store at all
+test('#1717: snapshot() refuses shared memory instead of sharing it between requests', () => {
+  const sab = new SharedArrayBuffer(1)
+  for (const v of [{ bytes: new Uint8Array(sab), act() {} }, { bytes: new Uint8Array(sab) }, { buf: sab }, { list: [new DataView(sab)] }])
+    expect(() => snapshot(v)).toThrow(/SharedArrayBuffer.*can't be copied/)
+  expect(snapshot({ bytes: new Uint8Array([1]) }).bytes[0]).toBe(1) // ordinary memory is copied
+})
