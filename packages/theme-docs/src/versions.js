@@ -240,6 +240,9 @@ export function linkArchived(html, base, pages) {
     const has = m && pages.get(/** @type {string} */ (m[1]))
     if (!has) return all
     const path = (m[2] ?? '/').replace(/(.)\/$/, '$1')
-    return has.has(path) ? all : `href="${base}v${m[1]}/"`
+    // The archive's paths are file names; a link spells them as a URL (a%20b): compare decoded (#1741 review).
+    let named = path
+    try { named = decodeURI(path) } catch {}
+    return has.has(named) ? all : `href="${base}v${m[1]}/"`
   })
 }

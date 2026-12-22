@@ -222,6 +222,11 @@ test('linkArchived: a link into an archived version keeps its page when that ver
   expect(linkArchived('<a href="/docs/v0.30/guide/lists">', '/docs/', pages)).toBe('<a href="/docs/v0.30/guide/lists">')
 })
 
+test('linkArchived: a percent-encoded link matches the archive page it names (a space in a folder name)', () => {
+  const pages = new Map([['0.30', new Set(['/', '/guide/a b'])]])
+  expect(linkArchived('<a href="/v0.30/guide/a%20b">x</a><a href="/v0.30/guide/a%20c">y</a>', '/', pages)).toBe('<a href="/v0.30/guide/a%20b">x</a><a href="/v0.30/">y</a>')
+})
+
 test('linkArchived: an explicit link to a file the archive has (an index.html, an asset, a .txt) is kept', () => {
   const pages = new Map([['0.30', archivePaths(['index.html', 'guide/lists/index.html', 'assets/app.css', 'llms.txt', '404.html'])]])
   const kept = '<a href="/v0.30/guide/lists/index.html"><a href="/v0.30/assets/app.css"><a href="/v0.30/llms.txt"><a href="/v0.30/guide/lists/">'
