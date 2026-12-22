@@ -7,7 +7,7 @@
 - The bundled compiler and `clarusjs check` treat a default import of a `.tscl` file in `<script>` (`import Card from './card.tscl'`) as a component, as `@import` is: `<Card>` renders it and its props are checked, and importing one name twice is an error (#1765).
 - A component's kebab-case tag (`<info-card>` for `@import InfoCard`) is coloured as a component, as `<InfoCard>` is (#1766).
 - A component imported in `<script>` (`import Card from './card.tscl'`) works in the editor as an `@import` does: its tags are coloured, hovered and followed to the file, renaming it renames its tags, its path follows a moved file and is completed (#1765).
-- A folder layout's own top-level `@slot('x')` fills are checked in the editor against the layouts around it, as the build checks them: a fill naming a slot none of them has is reported where it is (#1746).
+- A folder layout's own top-level `@slot('x')` fills are checked in the editor against the layouts around it, as the build checks them: a fill naming a slot none of them has is reported where it is, read from their open text, saved or not. With layouts set in the Vite config, which the editor doesn't read, fills aren't checked (#1746).
 - The bundled `clarusjs check` reports a `form()` `messages` key that names none of the form's fields, validity flags, `schema` or `step` where it's written (#1758).
 
 ## 0.9.0
