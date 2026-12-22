@@ -79,3 +79,7 @@ test("#1727: a lesson's controls say the site's labels; what it leaves out stays
   expect(lessonPage).toMatch(/aria-label="Lesson actions"[^>]*lang="en"|lang="en"[^>]*aria-label="Lesson actions"/)
   expect(lessonPage).toMatch(/class="td-primary"[^>]*lang="en"[^>]*>Continue</) // the bar counts the steps when it attaches
 })
+
+test('#1777 review: the step links under the English "Steps" list keep the site language: their names are its headings', () => {
+  expect(lessonPage).toMatch(/<a href="#one"[^>]*lang="fr"[^>]*>Un</)
+})

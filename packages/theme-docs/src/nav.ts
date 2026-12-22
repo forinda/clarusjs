@@ -244,6 +244,8 @@ export function say(of: LabelsOf | undefined, key: LabelKey, values: Record<stri
  * English: with a key, only while the site hasn't translated that label. Nothing on an English site.
  * ponytail: the quiz, learn path and progress board aren't in LABELS yet (English on every site): page content, which
  * no layout prop reaches, and a layout that provided them by context would ship JavaScript; a follow-up to #1727.
+ * ponytail: a site value inside an untranslated template ({section} of lessonOf, {name} of stepOf) is read as
+ * English with it: a sentence isn't split into spans per language; translating the template (config.labels) fixes both.
  */
 export function en(of: LabelsOf | undefined, key?: LabelKey): 'en' | undefined {
   if (key && of?.labels?.[key]) return undefined
