@@ -20,7 +20,7 @@ export type StyleEdits = {
 /** Tells an edit that only changed a component's styles from one that changed its markup. */
 export function styleEdits(): StyleEdits {
   const compiledSource = new Map<string, string>()
-  const verdicts = new Map<string, { text: string; styleOnly: boolean; linksChanged: boolean }>()
+  const verdicts = new Map<string, { text: string; styleOnly: boolean; linksChanged: boolean; slotsChanged: boolean }>()
   // The source without the component's own (top-level) <style> blocks, by the parser's spans (#824): a <style> inside
   // markup (a page's <head>) is HTML, and a '<style>' string in a <script> is script. undefined: it doesn't parse.
   const split = (text: string): { rest: string; styled: boolean; slots: string } | undefined => {
