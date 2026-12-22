@@ -1,6 +1,6 @@
 // #600: `clarusjs serve` / serve() from clarusjs/node runs a built site on any Node host: files with cache headers,
 // server routes through the built handler, the headers the build wrote to _headers, and the 404 page.
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { get, request } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -538,3 +538,58 @@ test('a refused request (body declared over the limit, TRACE) is answered with p
   const pv = await preview({ root, configFile: false, logLevel: 'silent', preview: { port: 0, host: '127.0.0.1' }, plugins: [clarusjs({ api: { bodyLimit: 1000 } })] })
   try { await check(pv.resolvedUrls!.local[0]!.replace(/\/$/, '')) } finally { await pv.close() }
 }, 120_000)
+
+// #869·8: replicas built separately (different mtimes) agree on a file's ETag, and If-None-Match takes a list.
+describe('#869: serve() ETags from the content', () => {
+  const dist = () => {
+    const root = mkdtempSync(resolve(tmpdir(), 'clarusjs-etag-'))
+    mkdirSync(resolve(root, 'dist/client'), { recursive: true })
+    writeFileSync(resolve(root, 'dist/client/a.txt'), 'same bytes')
+    return root
+  }
+  const start = async (root: string) => {
+    const server = await serve({ root, port: 0, host: '127.0.0.1' })
+    const { port } = server.address() as AddressInfo
+    return { url: (path: string) => `http://127.0.0.1:${port}${path}`, close: () => new Promise<void>((done) => server.close(() => done())) }
+  }
+
+  test('two copies of one file with different mtimes get the same ETag', async () => {
+    const [a, b] = [dist(), dist()]
+    utimesSync(resolve(b, 'dist/client/a.txt'), new Date(1_000_000), new Date(1_000_000))
+    const [one, two] = [await start(a), await start(b)]
+    const tags = [(await fetch(one.url('/a.txt'))).headers.get('etag'), (await fetch(two.url('/a.txt'))).headers.get('etag')]
+    await Promise.all([one.close(), two.close()])
+    expect(tags[0]).toMatch(/^W\/".+"$/)
+    expect(tags[1]).toBe(tags[0])
+  })
+
+  test('If-None-Match: a list holding the tag (weakly compared), or *, gets 304; another tag a 200', async () => {
+    const s = await start(dist())
+    const etag = (await fetch(s.url('/a.txt'))).headers.get('etag')!
+    const status = async (value: string) => (await fetch(s.url('/a.txt'), { headers: { 'if-none-match': value } })).status
+    expect(await status(`"x", ${etag} , "y"`)).toBe(304)
+    expect(await status(`"x",${etag.slice(2)}`)).toBe(304) // the strong form of a weak tag matches weakly
+    expect(await status('*')).toBe(304)
+    expect(await status('"x", W/"y"')).toBe(200)
+    await s.close()
+  })
+
+  test('a changed file gets a new ETag; the hash is kept while size and mtime stay', async () => {
+    const root = dist()
+    const file = resolve(root, 'dist/client/a.txt')
+    const mtime = new Date(2_000_000_000)
+    utimesSync(file, mtime, mtime)
+    const s = await start(root)
+    const etag = async () => (await fetch(s.url('/a.txt'))).headers.get('etag')
+    const first = await etag()
+    // Same size, same mtime: not hashed again (the memo answers).
+    writeFileSync(file, 'SAME BYTES')
+    utimesSync(file, mtime, mtime)
+    expect(await etag()).toBe(first)
+    // Changed: a new mtime, so a new hash.
+    utimesSync(file, new Date(mtime.getTime() + 5000), new Date(mtime.getTime() + 5000))
+    const second = await etag()
+    expect(second).not.toBe(first)
+    await s.close()
+  })
+})
