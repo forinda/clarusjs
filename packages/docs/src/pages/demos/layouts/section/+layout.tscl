@@ -1,0 +1,14 @@
+{{-- The section's layout: its top-level @slot('menu') goes to the shell around it (the innermost layout with that
+     slot), and reads this layout's own input, the path. Its pages fill its "crumbs". --}}
+<script lang="ts">
+  const props = defProps<{ path?: string }>(() => ({ path: '' }))
+</script>
+
+@slot('menu') {
+  <p class="lf-menu">Section menu, on {{ props.path }}</p>
+}
+
+<section>
+  <p class="lf-crumbs"><slot name="crumbs">Section</slot></p>
+  <slot />
+</section>

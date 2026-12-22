@@ -1,0 +1,5 @@
+{{-- Fills the section's crumbs; the section fills the shell's menu. --}}
+@slot('crumbs') {Layouts / Section}
+
+<h1>A section page</h1>
+<p>The menu above comes from the section's layout, the line above this heading from this page. <a href="/demos/layouts/section/own">Another page</a> fills the menu itself.</p>

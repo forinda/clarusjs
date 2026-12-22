@@ -1,0 +1,22 @@
+{{-- The shell of /demos/layouts (#850 P2): the docs layout with a "menu" slot. The section/ folder's layout fills it;
+     a page outside that folder gets the fallback. The layouts guide links here. --}}
+@import docsLayout from '~/layouts/docs.tscl'
+
+<docsLayout [title]="'Layouts that fill their parents'" [path]="'/guide/layouts'" [source]="'/demos/layouts'" [description]="'A folder layout filling the slot of the layout around it.'">
+  <aside class="lf-side" aria-label="Section menu">
+    <slot name="menu"><p>No section menu here.</p></slot>
+  </aside>
+  <slot />
+</docsLayout>
+
+<style>
+  .lf-side {
+    margin-block-end: 1rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--td-border, currentColor);
+    border-radius: 6px;
+  }
+  .lf-side p {
+    margin: 0;
+  }
+</style>
