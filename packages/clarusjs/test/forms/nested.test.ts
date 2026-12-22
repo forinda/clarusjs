@@ -108,7 +108,7 @@ test('the work per keystroke and per field left grows with the fields, not their
   expect(big.left / small.left).toBeLessThan(7)
 }, 60_000)
 
-test('#592: a keystroke refreshes the form once (each refresh clears every field\'s custom validity once)', async () => {
+test('#592, #1752: a keystroke refreshes once, and only the field typed in (the others\' custom validity is left alone)', async () => {
   await mount(3, 2, 'once')
   const fields = $$('input').length
   const set = HTMLInputElement.prototype.setCustomValidity
@@ -118,7 +118,8 @@ test('#592: a keystroke refreshes the form once (each refresh clears every field
     type($$('.name')[2]!, 'x')
     await tick()
   } finally { HTMLInputElement.prototype.setCustomValidity = set }
-  expect(n).toBe(fields)
+  expect(fields).toBeGreaterThan(1)
+  expect(n).toBe(1)
 })
 
 // FORMS_TIMING=1 prints how long each operation takes at a few sizes, with and without the engine (not run in CI).

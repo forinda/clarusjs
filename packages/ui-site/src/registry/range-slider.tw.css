@@ -31,6 +31,11 @@
   :where([data-part='label']) {
     @apply font-[var(--ui-weight-semibold)] text-(length:--ui-text-sm) text-(color:--ui-fg);
   }
+  /* A required field (required, or aria-required, on its control): a marker after its label, in --ui-required (the
+       danger colour unless set). It's decoration, with no spoken text: the control's own required state is announced. */
+  :where([data-part='field'], [data-part='select']):where(:has(> [data-part='control']:is([required], [aria-required='true']))) > :where([data-part='label'])::after {
+    @apply [content:'*'_/_''] ms-(--ui-space-1) text-[color:var(--ui-required,_var(--ui-danger))];
+  }
   :where([data-part='control']) {
     @apply min-h-[var(--ui-control-h,_var(--ui-control-md))] py-(--ui-space-1) px-[calc(var(--ui-space)_*_2.5)] border border-solid border-(color:--ui-input) rounded-(--ui-radius) bg-(color:--ui-bg) text-(color:--ui-fg) font-normal text-[length:var(--ui-control-font,_var(--ui-font-size))] leading-[normal] font-(family-name:--ui-font);
   }
@@ -60,7 +65,8 @@
   :where([data-part='description']) {
     @apply m-0 text-(color:--ui-muted) text-(length:--ui-text-sm);
   }
-  :where([data-part='error']) {
+  /* An error, and the forms engine's message box for one ([data-cl-message]: a field's, or the form's own). */
+  :where([data-part='error'], [data-cl-message]) {
     @apply m-0 text-(color:--ui-danger) text-(length:--ui-text-sm);
   }
   /* data-reserve-error, on a field or around it (#780): the field keeps a line for its error, so showing or clearing
@@ -69,7 +75,7 @@
   :where([data-reserve-error] [data-part='field'], [data-part='field'][data-reserve-error]) {
     @apply relative pb-[calc(var(--ui-font-size)_*_1.5_+_var(--ui-space-1))];
   }
-  :where([data-reserve-error] [data-part='field'], [data-part='field'][data-reserve-error]) > :where([data-part='error']) {
+  :where([data-reserve-error] [data-part='field'], [data-part='field'][data-reserve-error]) > :where([data-part='error'], [data-cl-message]) {
     @apply absolute [inset:auto_0_0] overflow-hidden leading-(--ui-leading-normal) whitespace-nowrap [text-overflow:ellipsis];
   }
   :where([data-part='option']) {

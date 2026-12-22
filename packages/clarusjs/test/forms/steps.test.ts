@@ -264,3 +264,30 @@ test('#1512 review: the browser\'s Back to one form\'s step leaves focus alone i
   expect(document.activeElement).toBe(document.querySelector('#a1 legend'))
   dispose()
 })
+
+test('after a failed next(), fixing a field hides its message as it is typed, not only once it is left (the button below never moves under a click)', async () => {
+  document.body.innerHTML = `<form data-cl-form="0">
+    <fieldset id="contact" data-cl-step>
+      <div data-cl-field><input id="a" data-cl-path="first"><p id="a-m" data-cl-message hidden></p></div>
+      <div data-cl-field><input id="b" data-cl-path="last"><p id="b-m" data-cl-message hidden></p></div>
+    </fieldset>
+    <fieldset id="ship" data-cl-step hidden><button>Send</button></fieldset>
+  </form>`
+  const values = state({ first: '', last: '' })
+  const schema = { '~standard': { version: 1 as const, vendor: 't', validate: (v: any) => {
+    const issues = (['first', 'last'] as const).filter((k) => !v[k].trim()).map((k) => ({ message: `Enter ${k}.`, path: [k] }))
+    return issues.length ? { issues } : { value: v }
+  } } }
+  const f = form(values, { schema, show: 'submit' })
+  for (const input of document.querySelectorAll<HTMLInputElement>('input')) {
+    input.addEventListener('input', () => values.set({ ...values.get(), [input.dataset.clPath!]: input.value }))
+  }
+  const dispose = scope(() => connect(document.body, 0, () => f))
+  expect(await f.next()).toBe(false)
+  expect(document.getElementById('b-m')!.hidden).toBe(false)
+  fill(document.getElementById('b') as HTMLInputElement, 'Lovelace')
+  await new Promise((r) => setTimeout(r, 20))
+  expect(document.getElementById('b-m')!.hidden).toBe(true)
+  expect(document.getElementById('a-m')!.hidden).toBe(false)
+  dispose()
+})

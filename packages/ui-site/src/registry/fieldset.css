@@ -64,6 +64,13 @@
     font-size: var(--ui-text-sm);
     color: var(--ui-fg);
   }
+  /* A required field (required, or aria-required, on its control): a marker after its label, in --ui-required (the
+       danger colour unless set). It's decoration, with no spoken text: the control's own required state is announced. */
+  :where([data-part='field'], [data-part='select']):where(:has(> [data-part='control']:is([required], [aria-required='true']))) > :where([data-part='label'])::after {
+    content: '*' / '';
+    margin-inline-start: var(--ui-space-1);
+    color: var(--ui-required, var(--ui-danger));
+  }
   :where([data-part='control']) {
     min-height: var(--ui-control-h, var(--ui-control-md));
     padding: var(--ui-space-1) calc(var(--ui-space) * 2.5);
@@ -121,7 +128,8 @@
     color: var(--ui-muted);
     font-size: var(--ui-text-sm);
   }
-  :where([data-part='error']) {
+  /* An error, and the forms engine's message box for one ([data-cl-message]: a field's, or the form's own). */
+  :where([data-part='error'], [data-cl-message]) {
     margin: 0;
     color: var(--ui-danger);
     font-size: var(--ui-text-sm);
@@ -133,7 +141,7 @@
     position: relative;
     padding-bottom: calc(var(--ui-font-size) * 1.5 + var(--ui-space-1));
   }
-  :where([data-reserve-error] [data-part='field'], [data-part='field'][data-reserve-error]) > :where([data-part='error']) {
+  :where([data-reserve-error] [data-part='field'], [data-part='field'][data-reserve-error]) > :where([data-part='error'], [data-cl-message]) {
     position: absolute;
     inset: auto 0 0;
     overflow: hidden;

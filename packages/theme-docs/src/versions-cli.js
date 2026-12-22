@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
-import { archivePaths, assetName, downloadUrl, lineOf, linkArchived, markSnapshot, newestOf, pagePath, plan, settingsOf, toArchive } from './versions.js'
+import { archivePaths, assetName, downloadUrl, lineOf, linkArchived, linkLatest, markSnapshot, newestOf, pagePath, plan, settingsOf, toArchive } from './versions.js'
 
 const site = process.cwd()
 const listFile = join(site, 'versions.json')
@@ -185,13 +185,17 @@ async function fetchCommand() {
     } else appendFileSync(join(out, '_redirects'), `${siteBase}v${version}/* ${siteBase}v${version}/404.html 404\n`)
     console.log(`v${version} (${entry.tag})`)
   }
-  // The live pages' links into the archives (the version menu's), to pages each archive has
-  for (const f of readdirSync(out, { recursive: true, encoding: 'utf8' })) {
-    const rel = f.replaceAll('\\', '/')
-    if (!rel.endsWith('.html') || pages.has(/^v([^/]+)\//.exec(rel)?.[1] ?? '')) continue
-    const html = readFileSync(join(out, f), 'utf8')
-    const linked = linkArchived(html, siteBase, pages)
-    if (linked !== html) writeFileSync(join(out, f), linked)
+  // The live pages' links into the archives (the version menu's), to pages each archive has; and each archived page's
+  // banner link to the latest docs, to a page they have (#1750)
+  // Files only, as for the archives: a folder with no index.html is no page (#1774 review)
+  const all = readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => !e.isDirectory()).map((e) => relative(out, join(e.parentPath, e.name)).replaceAll('\\', '/'))
+  const archived = (/** @type {string} */ rel) => pages.has(/^v([^/]+)\//.exec(rel)?.[1] ?? '')
+  const live = archivePaths(all.filter((rel) => !archived(rel)))
+  for (const rel of all) {
+    if (!rel.endsWith('.html')) continue
+    const html = readFileSync(join(out, rel), 'utf8')
+    const linked = archived(rel) ? linkLatest(html, siteBase, live) : linkArchived(html, siteBase, pages)
+    if (linked !== html) writeFileSync(join(out, rel), linked)
   }
   if (!onVercel) return
   // Retired versions first (before the filesystem); each version's 404 before the site's own

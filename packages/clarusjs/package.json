@@ -44,6 +44,7 @@
     "./runtime": "./src/runtime/index.ts",
     "./navigation": "./src/runtime/navigation.ts",
     "./forms": "./src/forms/index.ts",
+    "./forms/testing": "./src/forms/testing.ts",
     "./fetch": "./src/fetch/index.ts",
     "./runtime/server": "./src/runtime/server.ts",
     "./server": "./src/server/handler.ts",
@@ -119,6 +120,10 @@
       "./forms": {
         "types": "./dist/forms/index.d.ts",
         "default": "./dist/forms/index.js"
+      },
+      "./forms/testing": {
+        "types": "./dist/forms/testing.d.ts",
+        "default": "./dist/forms/testing.js"
       },
       "./fetch": {
         "types": "./dist/fetch/index.d.ts",

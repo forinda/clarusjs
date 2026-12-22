@@ -102,3 +102,44 @@ test('#847: a page\'s top-level @slot fill is its folder layout\'s: no error; wi
   // @layout none: the page has no layout, so its fill has none either.
   expect(diagnosticsFor(project, resolve(docs, 'bare.tscl'), `@layout none\n${fill}`)).toEqual([expect.objectContaining(unwrapped)])
 })
+
+test('#1746: a folder layout\'s own @slot fills go to the layouts around it: a slot none has is reported, one they have isn\'t', async () => {
+  const { project } = await setup()
+  const docs = resolve(project.root, 'src/pages/docs')
+  mkdirSync(docs, { recursive: true })
+  writeFileSync(resolve(project.root, 'src/pages/+layout.tscl'), '<main>\n  <slot />\n  <aside><slot name="aside" /></aside>\n</main>\n')
+  const layout = resolve(docs, '+layout.tscl')
+  const fill = (name: string) => `<section><slot /></section>\n@slot('${name}') {\n  <p>docs nav</p>\n}\n`
+  writeFileSync(layout, fill('aside')) // saved; the editor checks the open text
+  expect(diagnosticsFor(project, layout, fill('aside'))).toEqual([])
+  expect(diagnosticsFor(project, layout, fill('asid'))).toEqual([expect.objectContaining({
+    message: expect.stringMatching(/^no layout around this layout has a slot "asid": did you mean "aside"\?/),
+    severity: 1,
+    range: expect.objectContaining({ start: { line: 1, character: 0 } }),
+  })])
+})
+
+test('#1746 review: a folder layout\'s fill is checked against the open text of the layouts around it, saved or not', async () => {
+  const { project } = await setup()
+  const docs = resolve(project.root, 'src/pages/docs')
+  mkdirSync(docs, { recursive: true })
+  const parent = resolve(project.root, 'src/pages/+layout.tscl')
+  writeFileSync(parent, '<main>\n  <slot />\n  <aside><slot name="aside" /></aside>\n</main>\n')
+  project.update(parent, '<main>\n  <slot />\n  <nav><slot name="navigation" /></nav>\n</main>\n') // renamed, not saved
+  const layout = resolve(docs, '+layout.tscl')
+  const text = `<section><slot /></section>\n@slot('navigation') {\n  <p>docs nav</p>\n}\n`
+  writeFileSync(layout, text)
+  expect(diagnosticsFor(project, layout, text)).toEqual([])
+})
+
+test('#1746 review: with layouts set in the Vite config (which the editor doesn\'t read), an unknown fill isn\'t reported', async () => {
+  const { project } = await setup()
+  const docs = resolve(project.root, 'src/pages/docs')
+  mkdirSync(docs, { recursive: true })
+  writeFileSync(resolve(project.root, 'vite.config.ts'), "import { clarusjs } from 'clarusjs/vite'\nexport default { plugins: [clarusjs({ layouts: { '/': 'src/shell.tscl' } })] }\n")
+  writeFileSync(resolve(project.root, 'src/pages/+layout.tscl'), '<main>\n  <slot />\n</main>\n')
+  const layout = resolve(docs, '+layout.tscl')
+  const text = `<section><slot /></section>\n@slot('aside') {\n  <p>docs nav</p>\n}\n`
+  writeFileSync(layout, text)
+  expect(diagnosticsFor(project, layout, text)).toEqual([])
+})

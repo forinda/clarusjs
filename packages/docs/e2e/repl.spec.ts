@@ -275,7 +275,7 @@ test.describe('/repl', () => {
     await frame.getByLabel('Email').fill('ada@example.com')
     await frame.getByLabel('Postal code').fill('12')
     await frame.getByRole('button', { name: 'Next' }).click()
-    await expect(frame.getByText('A postal code has 5 digits.')).toBeVisible() // the schema's message, on its field
+    await expect(frame.locator('[data-cl-message]', { hasText: 'A postal code has 5 digits.' })).toBeVisible() // the schema's message, on its field (also said in the page's status region, #1755)
     await frame.getByLabel('Postal code').fill('12345')
     await frame.getByRole('button', { name: 'Next' }).click()
     // Step 2, payment: the card number fails the schema's checksum, the expiry is in the past.
@@ -283,8 +283,8 @@ test.describe('/repl', () => {
     await frame.getByLabel('Card number').fill('4242 4242 4242 4241')
     await frame.getByLabel('Expiry (MM/YY)').fill('01/20')
     await frame.getByRole('button', { name: 'Next' }).click()
-    await expect(frame.getByText("That card number isn't valid.")).toBeVisible()
-    await expect(frame.getByText('That card has expired.')).toBeVisible()
+    await expect(frame.locator('[data-cl-message]', { hasText: "That card number isn't valid." })).toBeVisible()
+    await expect(frame.locator('[data-cl-message]', { hasText: 'That card has expired.' })).toBeVisible()
     await frame.getByLabel('Card number').fill('4242 4242 4242 4242')
     await frame.getByLabel('Expiry (MM/YY)').fill('12/39')
     await frame.getByRole('button', { name: 'Next' }).click()
@@ -293,7 +293,7 @@ test.describe('/repl', () => {
     await expect(frame.getByText('Ada Lovelace, 12345')).toBeVisible()
     await expect(frame.getByText('•••• 4242')).toBeVisible()
     await frame.getByRole('button', { name: 'Place order' }).click()
-    await expect(frame.getByRole('status')).toContainText('Thanks, Ada! Your order is placed.')
+    await expect(frame.locator('[role=status]:not([data-cl-live])')).toContainText('Thanks, Ada! Your order is placed.') // not the engine's own region (#1755)
   })
 
   test('the Combobox example is the site\'s combobox file: search and pick in the preview', async ({ page }) => {
@@ -938,6 +938,33 @@ test.describe('/repl', () => {
     await page.waitForTimeout(200) // CodeMirror ignores Enter for 75ms after the list opens or updates (interactionDelay)
     await page.keyboard.press('Enter')
     await expect(source(page)).toHaveValue(/\{\{ name\.toUpperCase/)
+  })
+
+  test('#1769: types: clarusjs imports are typed, with hover on form() and completions after f.', async ({ page }) => {
+    await open(page)
+    await type(page, `<script>\n  import { form } from 'clarusjs/forms'\n  let values = state({ name: '' })\n  const f = form(values)\n</script>\n<p>{{ f.valid }}</p>\n`)
+    await expect(page.locator('.repl[data-types]')).toBeAttached({ timeout: 30_000 })
+    const at = await page.locator('.cm-line', { hasText: 'const f = form' }).evaluate((line) => {
+      const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const i = node.textContent!.indexOf('form')
+        if (i === -1) continue
+        const range = document.createRange()
+        range.setStart(node, i + 1)
+        range.setEnd(node, i + 2)
+        const r = range.getBoundingClientRect()
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+      }
+      return null
+    })
+    await page.mouse.move(at!.x, at!.y)
+    await expect(page.locator('.cm-type-hover')).toContainText('FormOptions')
+    await expect(page.locator('.cm-type-hover')).toContainText("A form's engine")
+    await page.mouse.move(0, 0)
+    await code(page).focus()
+    await page.keyboard.press('ControlOrMeta+End')
+    await page.keyboard.type('{{ f.subm', { delay: 20 })
+    await expect(page.locator('.cm-tooltip-autocomplete')).toContainText('submitting', { timeout: 15_000 })
   })
 
   test('#1386: Format tidies the code (button or Shift+Alt+F), undo brings it back, and errors are said', async ({ page }) => {

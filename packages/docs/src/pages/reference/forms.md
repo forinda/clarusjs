@@ -117,6 +117,9 @@ What the engine reads in the form's markup, and what it sets:
 | `data-cl-steps` | the form (set by the engine) | the form has steps, for CSS that hides the others before the engine connects |
 | `data-cl-current` | the shown step (set by the engine) | the step being shown; the others get `hidden` |
 | `aria-invalid`, `aria-describedby` | a field (set by the engine) | the field has an error, and which element says it |
+| `data-cl-summary` | an element in the form (with `hidden` until it's needed) | a failed submit fills it with a link to each field's error, as they are then, shows it and focuses it instead of the first field; a link focuses its field. A submit with no errors hides it again |
+| `aria-busy`, `aria-disabled` | the form, its submit buttons (set by the engine) | `"true"` while a submit runs, `"false"` after |
+| `data-cl-live` | one per page (made by the engine) | a hidden `role="status"` region: an error that shows when a field is left is said there once, politely, so a screen reader hears it without going back to the field. Typing in the field again says nothing new, and leaving it with the same error doesn't repeat it |
 | `novalidate` | the form (set by the engine) | the engine checks the native constraints itself |
 
 The current step is also in the URL hash (`#plan`): Back and Forward move between steps, and a reload stays on the step. When Back or Forward hides the step holding focus (or focus was on no element), the step it lands on is focused as `go()` does; focus elsewhere on the page stays.
@@ -165,6 +168,15 @@ The [`schema`](#parameters) option: a [Standard Schema](#standardschema) run on 
 form(signup, { schema: z.object({ name: z.string().min(2, 'At least 2 letters.') }) })
 ```
 
+**A rule across fields** (a password and its confirmation) goes in the schema, on the whole object, with the path of the field that should show it. It runs again whenever either field changes, and shows on that field by [`show`](#parameters):
+
+```ts
+const schema = z.object({ password: z.string(), confirm: z.string() })
+  .refine((v) => v.password === v.confirm, { message: 'Passwords differ.', path: ['confirm'] })
+```
+
+Without a `path` the issue belongs to no field: it shows after a submit, in the form's [`data-cl-message="form"`](#attributes) element, and in `errors` with `path: ''`.
+
 ### Server errors
 
 Errors by path, from `options.submit`'s `{ errors }` or `setErrors(errors)`. `setErrors` replaces the server errors set before. Each shows at once and stays until the value at its path changes (or `reset()`). An error `submit` returns for a value changed while the server answered is dropped. The engine also sets it as the field's custom validity, so `:invalid` matches.
@@ -189,6 +201,40 @@ When the schema throws or an async schema rejects, the engine keeps the schema's
 form(signup, { schema, messages: { schema: 'We could not check the form. Try again.' } })
 ```
 
+## Testing a form
+
+```ts
+import { mountForm } from 'clarusjs/forms/testing'
+mountForm<T>(html: string, values: Signal<T> | T, options?: FormOptions<T>): MountedForm<T>
+```
+
+New in 0.37.0, experimental. For unit tests in a DOM (in Vitest, `// @vitest-environment happy-dom`): it mounts `html` in `document.body`, makes a `form()` over `values` with `options` and connects it to the first `<form>` in it (else to all of it). Its fields follow the values, as bound fields do: the values given, a `reset()` and writes from code show in them. Nothing a browser loads imports it. It returns a `MountedForm<T>`:
+
+| Member | What |
+|---|---|
+| `form`, `values`, `root` | the engine, the values (a signal) and the element the HTML is in |
+| `field(path)` | the first field with that `data-cl-path`; throws when there's none. Paths match as written on each field, not composed from nested ones |
+| `type(path, value)` | what `[(value)]` does: sets the field (a boolean checks a checkbox; a radio group's option with that value is checked), writes the value at `path` (a number for a number or range input, as the compiled binding writes it; the text when it isn't one), fires `input` |
+| `leave(path)` | fires `focusout`: the field's error shows by the `show` rule, and the schema checks |
+| `submit()` | the engine's `submit()` |
+| `flush()` | waits a task, for the refresh and checks a change set off. The schema's 300 ms pause after typing isn't waited for (a field already showing an error is checked at once): leave the field, submit, or use fake timers |
+| `dispose()` | disconnects the engine and removes the HTML |
+
+```ts
+// @vitest-environment happy-dom
+import { expect, test } from 'vitest'
+import { mountForm } from 'clarusjs/forms/testing'
+
+test('the email is required', async () => {
+  const m = mountForm('<form><div data-cl-field><input required data-cl-path="email"> <small data-cl-message></small></div></form>', { email: '' })
+  m.leave('email')
+  expect(m.form.error('email')).not.toBe('')
+  m.type('email', 'a@b.c')
+  await m.flush()
+  expect(m.form.error('email')).toBe('')
+})
+```
+
 ## Types
 
 ### FormOptions
@@ -201,10 +247,12 @@ form(signup, { schema, messages: { schema: 'We could not check the form. Try aga
 type FormError<T> = { path: Path<T>; message: string; id: string; step: string | null }
 ```
 
-An error being shown: its field's path, the message, the id of its message element (to link a summary to it) and its step.
+An error being shown: its field's path, the message, the id of its message element (the field's own id when it has no message element; `''` for an error no field shows) and its step.
+
+In a summary, each link focuses its field with [`focus(path)`](#returns), which also opens the field's step; the `href` is only the fallback target:
 
 ```tscl
-<ul>@for (e of f.errors; track e.path) { <li><a href="#{{ e.id }}">{{ e.message }}</a></li> }</ul>
+<ul>@for (e of f.errors; track e.path) { <li><a [href]="'#' + e.id" (click.prevent)="f.focus(e.path)">{{ e.message }}</a></li> }</ul>
 ```
 
 ### Path

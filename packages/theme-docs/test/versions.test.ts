@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { archivedGuard, archivePaths, downloadUrl, LATEST_GUARD, lineOf, linkArchived, markSnapshot, pagePath, plan, settingsOf, toArchive } from '../src/versions.js'
+import { archivedGuard, archivePaths, downloadUrl, LATEST_GUARD, lineOf, linkArchived, linkLatest, markSnapshot, pagePath, plan, settingsOf, toArchive } from '../src/versions.js'
 
 const page = (head: string, body = '<main>Lists</main>') =>
   `<!doctype html><html lang="en"><head><title>Lists</title>${head}</head><body class="x">${body}</body></html>`
@@ -180,6 +180,12 @@ test('fetch: unpacks each archive, with _redirects for each version\'s 404 and r
     mkdirSync(join(arch, 'guide/lists'), { recursive: true })
     writeFileSync(join(arch, 'guide/lists/index.html'), 'lists 0.19')
     writeFileSync(join(arch, 'index.html'), 'home 0.19')
+    // An archived page removed since: its banner's link to the latest docs (#1750)
+    mkdirSync(join(arch, 'guide/old'), { recursive: true })
+    writeFileSync(join(arch, 'guide/old/index.html'), '<body><div class="old-version-banner" role="note">0.19. <a href="/guide/old" target="_self">Same page in the latest docs</a></div></body>')
+    // A folder of the live site that is no page (guide/ has no index.html there): no page to link to either
+    mkdirSync(join(arch, 'guide'), { recursive: true })
+    writeFileSync(join(arch, 'guide/index.html'), '<body><div class="old-version-banner" role="note">0.19. <a href="/guide" target="_self">Same page in the latest docs</a></div></body>')
     // A live page newer than 0.19: its version menu links to the same path there, which 0.19 doesn't have
     mkdirSync(join(site, 'dist/client/guide/security'), { recursive: true })
     writeFileSync(join(site, 'dist/client/guide/security/index.html'), '<a href="/v0.19/guide/security">v0.19</a><a href="/v0.19/guide/lists">l</a><a href="/v0.19/guide">g</a>')
@@ -194,7 +200,9 @@ test('fetch: unpacks each archive, with _redirects for each version\'s 404 and r
   execFileSync(process.execPath, [cli, 'fetch', '--from', 'archives'], { cwd: site, stdio: 'ignore' })
   expect(readFileSync(join(site, 'dist/client/v0.19/guide/lists/index.html'), 'utf8')).toBe('lists 0.19')
   expect(readFileSync(join(site, 'dist/client/_redirects'), 'utf8')).toBe('/v0.18/* /:splat 301\n/v0.19/* /v0.19/404.html 404\n')
-  expect(readFileSync(join(site, 'dist/client/guide/security/index.html'), 'utf8')).toBe('<a href="/v0.19/">v0.19</a><a href="/v0.19/guide/lists">l</a><a href="/v0.19/">g</a>')
+  expect(readFileSync(join(site, 'dist/client/guide/security/index.html'), 'utf8')).toBe('<a href="/v0.19/">v0.19</a><a href="/v0.19/guide/lists">l</a><a href="/v0.19/guide">g</a>') // 0.19 has /guide
+  expect(readFileSync(join(site, 'dist/client/v0.19/guide/old/index.html'), 'utf8')).toContain('<a href="/" target="_self">')
+  expect(readFileSync(join(site, 'dist/client/v0.19/guide/index.html'), 'utf8')).toContain('<a href="/" target="_self">')
   // Vercel (adapter: 'vercel'): into .vercel/output/static, with routes and overrides in its config.json
   const vsite = make()
   mkdirSync(join(vsite, '.vercel/output/static'), { recursive: true })
@@ -347,4 +355,17 @@ test('a robots meta with content before name is replaced too (#1512)', () => {
   const out = markSnapshot(page('<meta content="index,follow" name="robots">'), opts)
   expect(out).not.toContain('index,follow')
   expect(out.match(/name="robots"/g)).toHaveLength(1)
+})
+
+test('linkLatest (#1750): the banner links to the same page in the latest docs when they have it, else to their home', () => {
+  const live = archivePaths(['index.html', 'guide/lists/index.html'])
+  const kept = markSnapshot(page(''), opts)
+  expect(linkLatest(kept, '/', live)).toBe(kept)
+  const gone = markSnapshot(page(''), { ...opts, path: '/guide/removed' })
+  expect(linkLatest(gone, '/', live)).toContain('<a href="/" target="_self">Same page in the latest docs</a>')
+  // under a base, and only the banner's link: the page's own links into its version stay
+  const based = markSnapshot(page('', '<a href="/docs/v0.19/guide/removed">x</a>'), { ...opts, base: '/docs/', path: '/guide/removed' })
+  const out = linkLatest(based, '/docs/', live)
+  expect(out).toContain('<a href="/docs/" target="_self">Same page in the latest docs</a>')
+  expect(out).toContain('<a href="/docs/v0.19/guide/removed">x</a>')
 })

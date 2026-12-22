@@ -770,6 +770,13 @@ test('#691 form errors: a link focuses its field', async () => {
   expect(document.activeElement?.id).toBe('acct-email')
 })
 
+test('#1762 form errors: a link to a field\'s message box focuses the field that box describes', async () => {
+  await mounted('form-errors', { errors: [{ path: 'email', message: 'Enter an email', id: 'email-box' }] })
+  document.body.insertAdjacentHTML('beforeend', '<label>Email <input id="the-email" aria-describedby="hint email-box" /></label><small id="email-box" data-cl-message>Enter an email</small>')
+  ;(document.querySelector('[data-part="form-errors"] a') as HTMLElement).click()
+  expect(document.activeElement?.id).toBe('the-email')
+})
+
 test('#771 toast: unfilled slots (only slot markers in each template) use the default design without a warning', async () => {
   const { toast, clearToasts } = await import('../src/toast.ts')
   clearToasts()

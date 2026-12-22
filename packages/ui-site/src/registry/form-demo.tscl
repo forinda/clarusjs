@@ -9,7 +9,6 @@
   /** A submit was tried: the summary shows from then on. */
   let tried = state(false)
   let note = state('')
-  const ids = { name: 'acct-name', email: 'acct-email', username: 'acct-username' }
   const f = form(account, {
     // Errors appear on submit, with the summary: shown on leaving a field instead, a message appearing as Save is
     // pressed moves Save out from under the pointer, and the click is lost
@@ -30,11 +29,11 @@
 
 <form class="demo" novalidate [engine]="f" (submit)="tried = true">
   @if (tried) {
-    <uiFormErrors [errors]="f.errors" [ids]="ids" />
+    <uiFormErrors [errors]="f.errors" />
   }
-  <uiField id="acct-name" label="Name" required autocomplete="name" placeholder="Ada Lovelace" [error]="f.error('name')" [show]="f.shown('name')" [(value)]="account.name" />
-  <uiField id="acct-email" label="Email" type="email" required autocomplete="email" placeholder="you@example.com" [error]="f.error('email')" [show]="f.shown('email')" [(value)]="account.email" />
-  <uiField id="acct-username" label="Username" description="Try admin: the server says it's taken." required autocomplete="username" placeholder="ada" [error]="f.error('username')" [show]="f.shown('username')" [(value)]="account.username" />
+  <uiField id="acct-name" label="Name" required autocomplete="name" placeholder="Ada Lovelace" [(value)]="account.name" />
+  <uiField id="acct-email" label="Email" type="email" required autocomplete="email" placeholder="you@example.com" [(value)]="account.email" />
+  <uiField id="acct-username" label="Username" description="Try admin: the server says it's taken." required autocomplete="username" placeholder="ada" [(value)]="account.username" />
   <div class="actions">
     <uiButton type="submit">{{ f.submitting ? 'Saving…' : 'Save' }}</uiButton>
     <uiButton type="button" variant="outline" [disabled]="!f.dirty || f.submitting" (click)="undo()">Reset</uiButton>

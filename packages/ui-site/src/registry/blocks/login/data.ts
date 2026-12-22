@@ -1,6 +1,6 @@
 // The login block's data: its rules and the call it makes. Replace signIn with your own (a request() to your API,
-// passing the signal on, or your auth library); keep its answer's shape so errors land on their fields. The page
-// runs it as an action() from clarusjs/fetch: pending while it runs, no double submit, an alert if it throws.
+// or your auth library); keep its answer's shape so errors land on their fields. The page runs it as the form's submit
+// (clarusjs/forms): pending while it runs, one at a time, an alert if it throws.
 
 export type Credentials = { email: string; password: string }
 export type LoginErrors = Partial<Record<keyof Credentials, string>>
@@ -12,6 +12,21 @@ export function validateLogin(values: Credentials): LoginErrors {
   // a length rule is for choosing a password (signup), not for signing in: it would refuse an older, shorter one
   if (!values.password) errors.password = 'Enter your password.'
   return errors
+}
+
+/**
+ * validateLogin as a Standard Schema, for form()'s `schema` (clarusjs/forms): its errors land on their fields. Any
+ * Standard Schema library (Zod, Valibot, ArkType) does the same.
+ */
+export const loginSchema = {
+  '~standard': {
+    version: 1 as const,
+    vendor: 'login-block',
+    validate(value: unknown) {
+      const issues = Object.entries(validateLogin(value as Credentials)).map(([key, message]) => ({ message: message!, path: [key] }))
+      return issues.length ? { issues } : { value: value as Credentials }
+    },
+  },
 }
 
 const wait = (ms: number, signal?: AbortSignal) =>

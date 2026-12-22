@@ -1,9 +1,10 @@
 {{--
-  The checkout form: the cart (quantities and removals update the totals at once, in whole cents) beside three steps,
-  contact, shipping and payment. Continue checks the step by its Zod schema (data.ts) and shows its errors, the first
-  one focused; Back keeps what was typed. placeOrder (data.ts) runs as an action() (clarusjs/fetch): the button waits
-  while it runs, a toast says when it worked, or why not, and an error goes back to its field's step. Its own island,
-  so typing never re-renders the page around it.
+  The checkout form, on the forms engine (clarusjs/forms): the cart (quantities and removals update the totals at once,
+  in whole cents) beside three steps, contact, shipping and payment, each a [data-cl-step] fieldset. Continue checks
+  the step against the order's Zod schema (data.ts) and shows its errors, the first one focused; Back keeps what was
+  typed. placeOrder (data.ts) runs as the form's submit: the button waits while it runs, a toast says when it worked,
+  or why not, and an error lands on its field, in its step. Its own island, so typing never re-renders the page around
+  it.
 --}}
 @import '~/components/ui/select.css'
 @import uiField from '~/components/ui/field.tscl'
@@ -13,7 +14,8 @@
 @import uiSelect from '@clarusjs/ui-primitives/select.tscl'
 
 <script>
-  import { action } from 'clarusjs/fetch'
+  import { form } from 'clarusjs/forms'
+  import { onDispose } from 'clarusjs/runtime'
   import { toast } from '@clarusjs/ui-primitives'
   import {
     countries,
@@ -22,16 +24,14 @@
     formatCvc,
     formatExpiry,
     formatMoney,
+    orderSchema,
     placeOrder,
     quantityOf,
     sampleCart,
     shippingCents,
-    stepOf,
     steps,
     taxRate,
     totals,
-    validateOrder,
-    validateStep,
   } from './data.ts'
   let lines = state(sampleCart.map((l) => ({ ...l })))
   let order = state({
@@ -50,40 +50,34 @@
     expiry: '',
     cvc: '',
   })
-  let step = state(0)
-  let tried = state(false) // this step's Continue was pressed: show its errors
+  // The call stops when the form goes (a navigation away): no toast for a page that's gone
+  const stop = new AbortController()
+  onDispose(() => stop.abort())
+  const f = form(order, {
+    schema: orderSchema(),
+    show: 'submit',
+    async submit(values) {
+      try {
+        const answer = await placeOrder({ ...values, lines }, { signal: stop.signal })
+        const first = Object.values(answer.errors ?? {})[0]
+        if (first) {
+          toast(first, { type: 'error' })
+          return { errors: answer.errors } // each on its field, in its step, the first focused
+        }
+        toast('Order placed: ' + answer.id + '.', { type: 'success' })
+      } catch {
+        if (stop.signal.aborted) return
+        toast("Couldn't place the order. Check your connection and try again.", { type: 'error' })
+      }
+    },
+  })
+  const at = () => Math.max(0, f.steps.findIndex((s) => s.current)) // the step shown
   const last = steps.length - 1
   const sum = () => totals(lines, shippingCents, taxRate)
   const money = (cents) => formatMoney(cents, currency)
   const setQuantity = (id, event) =>
     (lines = lines.map((l) => (l.id === id ? { ...l, quantity: quantityOf(event.target.value) } : l)))
   const remove = (id) => (lines = lines.filter((l) => l.id !== id))
-  // After the step shows (it renders first): the next frame.
-  const focus = (key) => requestAnimationFrame(() => document.getElementById('checkout-' + key)?.focus())
-  function go(to, show = false) {
-    step = to
-    tried = show
-    focus(steps[to].fields[0])
-  }
-  // The call: pending while it runs, one at a time, its answer in .result and a thrown error in .error. The order
-  // it sent is kept, so its errors stand only while that is unchanged; the first one is focused.
-  let sent = state('')
-  const place = action(
-    async (_, { signal }) => {
-      sent = JSON.stringify(order)
-      const answer = await placeOrder({ ...order, lines }, { signal })
-      const found = answer.errors ?? {}
-      const first = Object.keys(found)[0]
-      if (first) {
-        toast(found[first], { type: 'error' })
-        step = stepOf(first)
-        tried = true
-        focus(first)
-      } else toast('Order placed: ' + answer.id + '.', { type: 'success' })
-      return answer
-    },
-    { onError: () => toast("Couldn't place the order. Check your connection and try again.", { type: 'error' }) },
-  )
   // The card fields format as they're typed: the field shows the formatted value at once, and the order keeps it.
   const formats = { card: formatCard, expiry: formatExpiry, cvc: formatCvc }
   function format(key, event) {
@@ -91,20 +85,6 @@
     const next = formats[key](field.value, String(event.inputType).startsWith('delete'))
     if (field.value !== next) field.value = next
     order = { ...order, [key]: next }
-  }
-  const server = () => (JSON.stringify(order) === sent ? (place.result?.errors ?? {}) : {})
-  // This page's own rules first: an old answer never hides what's wrong now.
-  const errors = () => ({ ...server(), ...validateOrder(order) })
-  const error = (key) => errors()[key] ?? ''
-  function submit(event) {
-    event.preventDefault()
-    const found = Object.keys(step < last ? validateStep(step, order) : validateOrder(order))
-    if (found.length) {
-      tried = true
-      return found[0] && stepOf(found[0]) !== step ? go(stepOf(found[0]), true) : focus(found[0])
-    }
-    if (step < last) go(step + 1)
-    else place.run()
   }
 </script>
 
@@ -150,15 +130,15 @@
     </dl>
   </section>
 
-  <form novalidate (submit)="submit($event)">
+  <form novalidate [engine]="f">
     <ol class="checkout-steps" aria-label="Steps">
       @for (s of steps; track s.title) {
-        <li [aria-current]="$index === step ? 'step' : false" [data-done]="$index < step ? 'true' : false">
+        <li [aria-current]="$index === at() ? 'step' : false" [data-done]="$index < at() ? 'true' : false">
           <span class="checkout-step-n">{{ $index + 1 }}</span> {{ s.title }}
         </li>
       }
     </ol>
-    <fieldset [hidden]="step !== 0">
+    <fieldset id="checkout-contact" data-cl-step>
       <legend>Contact</legend>
       <div class="checkout-row">
         <uiField
@@ -167,8 +147,6 @@
           placeholder="Ada"
           name="firstName"
           autocomplete="given-name"
-          [error]="error('firstName')"
-          [show]="tried"
           [(value)]="order.firstName"
         />
         <uiField
@@ -177,8 +155,6 @@
           placeholder="Lovelace"
           name="lastName"
           autocomplete="family-name"
-          [error]="error('lastName')"
-          [show]="tried"
           [(value)]="order.lastName"
         />
       </div>
@@ -189,8 +165,6 @@
         name="email"
         type="email"
         autocomplete="email"
-        [error]="error('email')"
-        [show]="tried"
         [(value)]="order.email"
       />
       <uiField
@@ -200,12 +174,10 @@
         name="phone"
         type="tel"
         autocomplete="tel"
-        [error]="error('phone')"
-        [show]="tried"
         [(value)]="order.phone"
       />
     </fieldset>
-    <fieldset [hidden]="step !== 1">
+    <fieldset id="checkout-shipping" data-cl-step hidden>
       <legend>Shipping</legend>
       <uiField
         id="checkout-address"
@@ -213,8 +185,6 @@
         placeholder="123 Main Street"
         name="address"
         autocomplete="address-line1"
-        [error]="error('address')"
-        [show]="tried"
         [(value)]="order.address"
       />
       <uiField
@@ -223,8 +193,6 @@
         placeholder="Apt 4B"
         name="apartment"
         autocomplete="address-line2"
-        [error]="error('apartment')"
-        [show]="tried"
         [(value)]="order.apartment"
       />
       <div class="checkout-row">
@@ -234,8 +202,6 @@
           placeholder="San Francisco"
           name="city"
           autocomplete="address-level2"
-          [error]="error('city')"
-          [show]="tried"
           [(value)]="order.city"
         />
         <uiField
@@ -244,8 +210,6 @@
           placeholder="California"
           name="region"
           autocomplete="address-level1"
-          [error]="error('region')"
-          [show]="tried"
           [(value)]="order.region"
         />
       </div>
@@ -256,8 +220,6 @@
           placeholder="94103"
           name="postal"
           autocomplete="postal-code"
-          [error]="error('postal')"
-          [show]="tried"
           [(value)]="order.postal"
         />
         <uiSelect
@@ -270,7 +232,7 @@
         />
       </div>
     </fieldset>
-    <fieldset [hidden]="step !== 2">
+    <fieldset id="checkout-payment" data-cl-step hidden>
       <legend>Payment</legend>
       <uiField
         id="checkout-cardName"
@@ -278,8 +240,6 @@
         placeholder="As shown on the card"
         name="cardName"
         autocomplete="cc-name"
-        [error]="error('cardName')"
-        [show]="tried"
         [(value)]="order.cardName"
       />
       <uiField
@@ -287,8 +247,6 @@
         label="Card number"
         name="card"
         placeholder="1234 1234 1234 1234"
-        [error]="error('card')"
-        [show]="tried"
         autocomplete="cc-number"
         inputmode="numeric"
         [(value)]="order.card"
@@ -300,8 +258,6 @@
           label="Expiry"
           name="expiry"
           placeholder="MM/YY"
-          [error]="error('expiry')"
-          [show]="tried"
           autocomplete="cc-exp"
           inputmode="numeric"
           [(value)]="order.expiry"
@@ -312,8 +268,6 @@
           label="CVC"
           name="cvc"
           placeholder="123"
-          [error]="error('cvc')"
-          [show]="tried"
           autocomplete="cc-csc"
           inputmode="numeric"
           [(value)]="order.cvc"
@@ -322,14 +276,14 @@
       </div>
     </fieldset>
     <div class="checkout-actions">
-      @if (step > 0) {
-        <uiButton type="button" variant="outline" size="lg" (click)="go(step - 1)">Back</uiButton>
+      @if (at() > 0) {
+        <uiButton type="button" variant="outline" size="lg" (click)="f.back()">Back</uiButton>
       }
-      <uiButton type="submit" size="lg" [disabled]="place.pending || !lines.length">
+      <uiButton type="submit" size="lg" [disabled]="f.submitting || !lines.length">
         {{
-          step < last
-            ? 'Continue to ' + steps[step + 1].title
-            : place.pending
+          at() < last
+            ? 'Continue to ' + steps[at() + 1].title
+            : f.submitting
               ? 'Placing order…'
               : 'Place order · ' + money(sum().total)
         }}

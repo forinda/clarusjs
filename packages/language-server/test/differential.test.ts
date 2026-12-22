@@ -8,6 +8,7 @@ import { resolveIcon } from 'clarusjs/icons'
 import { loadCompiler } from '../src/compiler.ts'
 import { diagnosticsFor } from '../src/plugin/diagnostics.ts'
 import { Project } from '../src/project.ts'
+import { appRootOf, folderLayouts } from '../../clarusjs/src/vite/folder-layouts.ts'
 
 test('every docs and theme template: the server reports what compile() reports', async () => {
   const roots = ['../docs/src', '../theme-docs/src'].map((r) => resolve(import.meta.dirname, '..', r))
@@ -18,8 +19,11 @@ test('every docs and theme template: the server reports what compile() reports',
   for (const file of files) {
     const text = readFileSync(file, 'utf8')
     let expected: string[] = []
-    // As the build compiles it: with the components the docs use by name (their own, and libraries').
-    try { compile(text, { file, target: 'client', icon: (name) => resolveIcon(name, file), components: project.componentNames() }) } catch (e) { expected = [(e as Error).message] }
+    // As the build compiles it: with the components the docs use by name (their own, and libraries'), and a page's
+    // folder layouts (its top-level @slot fills are theirs, #1751's demo)
+    const app = appRootOf(file)
+    const layouts = app === undefined ? undefined : folderLayouts(app, file)
+    try { compile(text, { file, target: 'client', icon: (name) => resolveIcon(name, file), components: project.componentNames(), ...(layouts ? { layouts } : {}) }) } catch (e) { expected = [(e as Error).message] }
     const got = diagnosticsFor(project, file, text).map((d) => d.message)
     expect(got.length, file).toBe(expected.length)
   }

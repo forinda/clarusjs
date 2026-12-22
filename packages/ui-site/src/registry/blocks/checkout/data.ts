@@ -151,6 +151,17 @@ export const steps = [
   },
 ]
 
+/**
+ * The whole order's schema, every step's together, for form()'s `schema` (clarusjs/forms): a Standard Schema, made of
+ * the steps' Zod schemas. The engine checks a step's fields when it's left, and every field on submit.
+ */
+export const orderSchema = (now?: Date) => {
+  const at = (date: Date) => z.object(Object.assign({}, ...steps.map((s) => s.schema(date).shape)))
+  const fixed = now && at(now)
+  // Without a date, today's, read each time it validates: a card can expire while the page is open
+  return { '~standard': { version: 1 as const, vendor: 'checkout', validate: (value: unknown) => (fixed ?? at(new Date()))['~standard'].validate(value) } }
+}
+
 /** The step a field is on. */
 export const stepOf = (field: string): number => steps.findIndex((s) => s.fields.includes(field as keyof Order))
 

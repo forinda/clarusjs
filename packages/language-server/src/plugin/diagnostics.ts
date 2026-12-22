@@ -3,7 +3,9 @@
 import type { CodeAction, Diagnostic, Range } from '@volar/language-service'
 import { URI } from 'vscode-uri'
 import { resolveIcon } from 'clarusjs/icons'
+import { existsSync, readFileSync } from 'node:fs'
 import { appRootOf, folderLayouts } from '../../../clarusjs/src/vite/folder-layouts.ts' // the build's own rule, bundled
+import { layoutSlotsOf, parentLayoutsFor, type Files } from '../../../clarusjs/src/vite/graph.ts' // likewise
 import { fromLineColumn, positionAt } from '../positions.ts'
 import type { Project } from '../project.ts'
 
@@ -21,7 +23,15 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
     // page's pull diagnostics until its text changes (interFileDependencies would switch the extension to push mode).
     const app = appRootOf(path)
     const layouts = app === undefined ? undefined : folderLayouts(app, path)
-    const warnings = (compile(text, { file: path, target: 'client', icon: (name) => resolveIcon(name, path), components: project.componentNames(), ...(layouts ? { layouts } : {}) }).warnings ?? []).map((w) => diagnostic(w, 2))
+    // A folder layout's own top-level fills go to the layouts around it (#850 P2, #1746), typed by their slots, as in
+    // the build.
+    // ponytail: layouts set in the Vite config aren't known here, so with any (a `layouts` key in vite.config.*) the
+    // fills aren't checked, as before #1746. Upgrade path: the trusted project's config layouts, as check loads them.
+    const configured = app !== undefined && ['ts', 'mts', 'js', 'mjs'].some((x) => { const f = `${app}/vite.config.${x}`; return existsSync(f) && /\blayouts\s*:/.test(readFileSync(f, 'utf8')) })
+    const parentLayouts = app === undefined || layouts || configured ? undefined : parentLayoutsFor(app, path, [])
+    // The layouts' open text, saved or not (#1774 review); from disk when not open
+    const layoutSlots = parentLayouts && layoutSlotsOf(app!, parentLayouts, { read: (file: string) => project.textOf(file) ?? readFileSync(file, 'utf8'), names: () => project.componentNames() } as Pick<Files, 'read' | 'names'> as Files)
+    const warnings = (compile(text, { file: path, target: 'client', icon: (name) => resolveIcon(name, path), components: project.componentNames(), ...(layouts ? { layouts } : {}), ...(parentLayouts ? { parentLayouts } : {}), ...(layoutSlots ? { layoutSlots } : {}) }).warnings ?? []).map((w) => diagnostic(w, 2))
     // Lint (#304), once the template compiles: the built-in rules at their default levels.
     // ponytail: the editor doesn't read the Vite config (its `lint` levels, `lintRules`); `clarusjs check` does.
     // Upgrade path: the trusted project's levels and rules, loaded as check loads them.

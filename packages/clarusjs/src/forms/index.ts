@@ -18,6 +18,9 @@ const FIELDS = 'input[data-cl-path],select[data-cl-path],textarea[data-cl-path]'
 const FORM_BOX = '[data-cl-message=form]'
 const FLAGS = ['valueMissing', 'typeMismatch', 'patternMismatch', 'tooLong', 'tooShort', 'rangeUnderflow', 'rangeOverflow', 'stepMismatch', 'badInput'] as const
 let ids = 0
+// #1755: the page's polite status region, made when the first form connects (there before anything is said, so it's
+// heard); an error shown when a field is left is said in it once
+let live: HTMLElement | undefined
 
 const read = (value: unknown, path: string): unknown => path.split('.').reduce<any>((v, k) => (v == null ? v : v[k]), value)
 const dotted = (path: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }> = []) =>
@@ -151,21 +154,31 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     shownAll.on || forced.has(path) || checked.has(el) || (show === 'input' ? touched.has(el) || dirty.has(el) : show === 'blur' && touched.has(el))
   const shown = (path: string) => shownAll.on || forced.has(path) || shownPaths.has(path)
 
+  /** A field's error: the server's, the schema's, its native constraint's, else `before` (another field's on its path). */
+  const messageOf = (el: HTMLInputElement, path: string, before = '') => {
+    el.setCustomValidity('')
+    let native = ''
+    if (!el.validity.valid) {
+      const flag = FLAGS.find((f) => el.validity[f])
+      native = options.messages?.[path] ?? (flag && options.messages?.[flag]) ?? el.validationMessage
+    }
+    const message = server[path] || schemaIssues[path]?.[0] || native || before
+    // The browser agrees (and :invalid matches) when the message isn't its own.
+    if (server[path] || schemaIssues[path]) el.setCustomValidity(message)
+    return message
+  }
+  const boxes = new WeakMap<Element, [HTMLElement | undefined, string]>() // each field's message element and path, as the last refresh found them
+  let known: Element[] = [] // the fields the last refresh saw, in order
+  let seen: unknown // the values the last refresh saw
   /** Recompute every field's error (sources in order of precedence) and put each on its element. */
   function refresh(): void {
     const next: Record<string, string> = none()
     const list = keepSlots(fields) // every field's path: slot counts kept across them (a long list costs one pass)
+    known = list.map((f) => f.el)
+    seen = untrack(() => signal.get())
     for (const { el, path } of list) {
-      el.setCustomValidity('')
-      let native = ''
-      if (!el.validity.valid) {
-        const flag = FLAGS.find((f) => el.validity[f])
-        native = options.messages?.[path] ?? (flag && options.messages?.[flag]) ?? el.validationMessage
-      }
-      const message = server[path] || schemaIssues[path]?.[0] || native || next[path] || ''
+      const message = messageOf(el, path, next[path])
       if (message) next[path] = message
-      // The browser agrees (and :invalid matches) when the message isn't its own.
-      if (server[path] || schemaIssues[path]) el.setCustomValidity(message)
     }
     // Errors on paths no field shows (a whole-object rule, a server error by another name) still count, and list.
     for (const path of new Set([...Object.keys(schemaIssues), ...Object.keys(server)])) next[path] ??= server[path] || schemaIssues[path]![0]!
@@ -174,7 +187,11 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     shownPaths = new Set(list.filter((f) => shownField(f.el, f.path)).map((f) => f.path))
     touchedPaths = new Set(list.filter((f) => touched.has(f.el)).map((f) => f.path))
     const paths = new Map(list.map((f) => [f.el as Element, f.path]))
-    for (const { el, path } of list) paint(el, boxOf(el, path, paths), shown(path) ? errorsNow[path] ?? '' : '')
+    for (const { el, path } of list) {
+      const box = boxOf(el, path, paths)
+      boxes.set(el, [box, path])
+      paint(el, box, shown(path) ? errorsNow[path] ?? '' : '')
+    }
     // Errors no field shows (a whole-object rule, a parent path, a schema that failed): the form's own message
     // element, [data-cl-message="form"], announced when it changes (#857)
     const have = new Set(list.map((f) => f.path))
@@ -188,6 +205,8 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     version.set(untrack(() => version.get()) + 1)
   }
 
+  const said = new WeakMap<Element, string>() // what the status region last said for each field
+  let leaving: Element | undefined // the field just left, until it's typed in again
   /** A field and its message element, as `message` says. */
   function paint(el: HTMLInputElement, box: HTMLElement | undefined, message: string): void {
     if (box) {
@@ -199,6 +218,8 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     }
     if (message) el.setAttribute('aria-invalid', 'true')
     else el.removeAttribute('aria-invalid')
+    if (!message) said.delete(el)
+    else if (el === leaving && said.get(el) !== message) said.set(el, (live!.textContent = message))
   }
 
   /** Run the schema (latest check wins); resolves once its result is applied. A schema that throws or rejects fails. */
@@ -279,9 +300,37 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
   }
   const go = (id: string) => showStep(id, true, 1)
   const errorsIn = (step: Element) => new Set(fields().filter((f) => step.contains(f.el) && shown(f.path) && errorsNow[f.path]).map((f) => f.path)).size
-  /** One refresh on the next microtask, for every change until then (a keystroke's input and its value write). */
-  const refreshSoon = () => {
-    if (!queued) { queued = true; queueMicrotask(() => { queued = false; if (roots.size) refresh() }) }
+  const typedIn = new Set<Element>()
+  /**
+   * One refresh on the next microtask, for every change until then (a keystroke's input and its value write). Only
+   * the fields typed in (#1752), when nothing else changed: the same fields, the values changed only at their paths.
+   */
+  const refreshSoon = (el?: Element) => {
+    el && typedIn.add(el)
+    if (!queued) {
+      queued = true
+      queueMicrotask(() => {
+        queued = false
+        const list = [...typedIn].map((el) => [el as HTMLInputElement, boxes.get(el)] as const)
+        typedIn.clear()
+        if (!roots.size) return
+        const before = seen
+        seen = untrack(() => signal.get())
+        const rest = (v: unknown) => list.reduce((v, [, b]) => blank(v, b![1].split('.')), v) // the values, typed paths blanked
+        // The same fields as the last refresh (not only as many, #1774 review), none of the typed ones sharing its path
+        // with another (a radio group's), and the values changed only at the typed paths
+        const now = fields()
+        if (!list.length || list.some(([, b]) => !b || now.filter((f) => f.path == b[1])[1]) || now.length != known.length || now.some((f, i) => f.el != known[i]) || !same(rest(before), rest(seen))) return refresh()
+        for (const [el, [box, path]] of list as [HTMLInputElement, [HTMLElement | undefined, string]][]) {
+          const message = messageOf(el, path)
+          if (message) errorsNow[path] = message
+          else delete errorsNow[path]
+          if (shownField(el, path)) shownPaths.add(path)
+          paint(el, box, shown(path) ? message : '')
+        }
+        version.set(untrack(() => version.get()) + 1)
+      })
+    }
   }
   const checkSoon = () => {
     clearTimeout(timer)
@@ -328,14 +377,19 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     const field = eventField(e)
     if (!field) return
     dirty.add(field)
+    if (field === leaving) leaving = undefined
     revision++
-    refreshSoon()
-    checkSoon()
+    refreshSoon(field)
+    // A field showing an error is checked at once: the error goes as it's fixed, not 300 ms later, when a click below
+    // it could land as the message leaves and the layout moves. A task later: an island's binding writes the value
+    // after this listener (#1774 review)
+    field.hasAttribute('aria-invalid') ? setTimeout(check) : checkSoon()
   }
   const onLeave = (e: Event) => {
     const field = eventField(e)
     if (!field) return
     touched.add(field)
+    leaving = field
     refresh()
     check()
   }
@@ -419,12 +473,36 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     if (step?.hidden) showStep(step.id, true)
     box?.focus()
   }
-  /** Go to the first error (document order): its step, its field. */
+  /**
+   * Go to the first error (document order): its step, its field. With a [data-cl-summary] element (#1756), it lists a
+   * link to each field with an error, as they are now, and takes the focus instead; hidden when there are none.
+   */
   const toFirstError = () => {
     const first = fields().find((f) => errorsNow[f.path])
-    if (first) engine.focus(first.path as never)
+    const summary = [...roots.keys()].map((r) => r.querySelector<HTMLElement>('[data-cl-summary]')).find(Boolean)
+    if (summary) {
+      // The errors as engine.errors lists them now, each a link that focuses its field (one without an id too)
+      const list = engine.errors
+      summary.hidden = !list.length
+      summary.tabIndex = -1
+      summary.replaceChildren(...list.map(({ path, message, id }) => {
+        const a = document.createElement('a')
+        a.href = `#${id}`
+        a.textContent = message
+        a.onclick = (e) => (e.preventDefault(), engine.focus(path))
+        return a
+      }))
+    }
+    // The summary only where it's seen: not hidden, nor in a hidden step (#1774 review)
+    if (first) summary?.closest('[hidden]') === null ? summary.focus() : engine.focus(first.path as never)
     else toBox()
     return !Object.keys(errorsNow).length // errors with no field count too
+  }
+  /** While a submit runs (#1756): aria-busy on each form, aria-disabled on its submit buttons; "false" again after. */
+  const busy = (on: boolean) => {
+    for (const root of roots.keys()) for (const el of [root, ...root.querySelectorAll('button:not([type]),[type=submit]')]) {
+      el.setAttribute(el === root ? 'aria-busy' : 'aria-disabled', `${on}`) // "false" after: the same as none
+    }
   }
   const urlEvents = ['popstate', 'hashchange']
 
@@ -499,6 +577,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       if (untrack(() => submitting.get())) return false // one at a time, from the first check on
       shownAll.on = true // every error shows from now on; submitted, as submitting tells its readers
       submitting.set(true)
+      busy(true)
       try {
         retry()
         await settle()
@@ -525,6 +604,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
         return true
       } finally {
         submitting.set(false)
+        busy(false)
       }
     },
     reset(next) {
@@ -538,6 +618,12 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       const root = el.closest('form') ?? el
       const count = roots.get(root) ?? 0
       roots.set(root, count + 1)
+      if (!live?.isConnected) { // again once a swap or a test removed it
+        live = document.body.appendChild(document.createElement('div'))
+        live.setAttribute('role', 'status')
+        live.dataset.clLive = ''
+        live.style.cssText = 'position:fixed;clip-path:inset(50%)' // unseen, still read
+      }
       if (!count) {
         if (root instanceof HTMLFormElement) root.noValidate = true
         for (const [type, fn] of listeners) root.addEventListener(type, fn)

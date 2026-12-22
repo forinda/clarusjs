@@ -1032,6 +1032,22 @@ test("#850 P2: a section layout filling its parent's slot checks clean, typed by
   ])
 })
 
+// #1746: check types a folder layout's fills by the slots of every layout around it (generateTs), so it reports a slot
+// none of them has without compile()'s layoutSlots, and one an outer layout has checks clean.
+test('#1746: a nested folder layout filling a slot no layout around it has is located; an outer layout\'s slot checks clean', () => {
+  const root = project({
+    'src/pages/+layout.tscl': '<div><aside><slot name="aside" /></aside><slot /></div>\n',
+    'src/pages/docs/+layout.tscl': '<section><slot /></section>\n',
+    'src/pages/docs/api/+layout.tscl': "@slot('asid') {\n  x\n}\n<article><slot /></article>\n",
+    'src/pages/docs/api/index.tscl': '<h1>API</h1>\n',
+    'src/pages/docs/guide/+layout.tscl': "@slot('aside') {\n  x\n}\n<article><slot /></article>\n",
+    'src/pages/docs/guide/index.tscl': '<h1>Guide</h1>\n',
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([
+    { file: 'src/pages/docs/api/+layout.tscl', line: 1, column: 7, severity: 'error', code: 'clarus', message: 'its layouts src/pages/+layout.tscl and src/pages/docs/+layout.tscl have no slot "asid": did you mean "aside"? (their slots: aside)' },
+  ])
+})
+
 // #833: an island's inputs go to the browser as data (runtime/serialize.ts), so a function passed to one fails the render.
 test('#833: a function passed to an island is a located error naming the input', () => {
   const root = project({

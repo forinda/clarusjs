@@ -72,6 +72,14 @@ test('field: label, control, description and error wired by id; the error shows 
   expect(shown).toContain('<p id="email-error" data-part="error" role="alert">Required</p>')
 })
 
+test('#1761 field: a message box for the forms engine ([data-cl-message] in a [data-cl-field]), empty and hidden, never an alert', async () => {
+  const html = await render('field', { id: 'email', label: 'Email' })
+  expect(html).toMatch(/<div data-part="field"[^>]* data-cl-field/)
+  expect(html).toMatch(/<p id="email-message"[^>]* data-cl-message hidden><\/p>/)
+  expect(html.match(/data-part="error"/g)).toBeNull() // one error part at most: the [error] one, shown only when set
+  expect(html).not.toContain('role="alert"')
+})
+
 test('field: autocomplete and inputmode reach the input (card numbers: autofill and a number pad), and are left out when unset', async () => {
   const card = await render('field', { id: 'card', label: 'Card number', autocomplete: 'cc-number', inputmode: 'numeric' })
   expect(card).toMatch(/<input id="card"[^>]* autocomplete="cc-number" inputmode="numeric"/)
@@ -495,6 +503,12 @@ test('#691 form errors: hidden without errors; with them a list of each message 
   expect(statefulOf('form-errors')).toBe(true) // its links focus their fields
   const html = await render('form-errors', { errors: [{ path: 'email', message: 'Enter an email' }, { path: 'name', message: 'Enter your name' }], ids: { email: 'acct-email' } })
   expect(html).toContain('<p data-part="form-errors-title">There is a problem</p><ul><li><a href="#acct-email">Enter an email</a></li><li><a href="#name">Enter your name</a></li></ul>')
+})
+
+test('#1762 form errors: each link goes to the error\'s own id (f.errors gives it), the path when it has none; ids, deprecated, still wins', async () => {
+  const errors = [{ path: 'email', message: 'Enter an email', id: 'cl-msg-1' }, { path: 'name', message: 'Enter your name', id: '' }]
+  expect(await render('form-errors', { errors })).toContain('<li><a href="#cl-msg-1">Enter an email</a></li><li><a href="#name">Enter your name</a></li>')
+  expect(await render('form-errors', { errors, ids: { email: 'acct-email' } })).toContain('<a href="#acct-email">')
 })
 
 test('#1244 file drop: a real file input behind its labelled drop zone, so without JavaScript it still picks and sends files', async () => {

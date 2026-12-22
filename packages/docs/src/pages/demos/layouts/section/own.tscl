@@ -1,0 +1,7 @@
+{{-- Fills the shell's menu itself: a page's fill wins over its layout's. It leaves the crumbs to their fallback. --}}
+@slot('menu') {
+  <p>This page's own menu.</p>
+}
+
+<h1>A page with its own menu</h1>
+<p>This page fills the menu, so the section's fill gives way. Back to <a href="/demos/layouts">the shell</a>.</p>

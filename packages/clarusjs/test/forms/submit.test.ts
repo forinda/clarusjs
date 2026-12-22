@@ -387,3 +387,35 @@ test('#1757: submitted is true from the first submit attempt (valid or not) unti
   expect(seen.at(-1)).toEqual([true, false])
   stop()
 })
+
+test('#1756: while a submit runs the form is aria-busy and its submit buttons aria-disabled; both false after', async () => {
+  let answer!: () => void
+  const { f } = mount({ submit: () => new Promise<void>((r) => { answer = r }) }, { name: 'Ada', plan: 'free', email: 'a@b.c' })
+  const formEl = document.querySelector('form')!, button = document.querySelector('button')!
+  for (const [p, v] of [['name', 'Ada'], ['email', 'a@b.c']]) document.querySelector<HTMLInputElement>(`[data-cl-path="${p}"]`)!.value = v
+  const done = f.submit()
+  await vi.waitFor(() => expect(answer).toBeTypeOf('function'))
+  expect([formEl.getAttribute('aria-busy'), button.getAttribute('aria-disabled')]).toEqual(['true', 'true'])
+  answer()
+  expect(await done).toBe(true)
+  expect([formEl.getAttribute('aria-busy'), button.getAttribute('aria-disabled')]).toEqual(['false', 'false']) // the same as none
+})
+
+test('#1756: a failed submit fills [data-cl-summary] with a link per error and focuses it; a link focuses its field', async () => {
+  const { f, input } = mount()
+  document.querySelector('form')!.insertAdjacentHTML('afterbegin', '<div data-cl-summary hidden></div>')
+  const summary = document.querySelector<HTMLElement>('[data-cl-summary]')!
+  f.go('confirm')
+  expect(await f.submit()).toBe(false)
+  expect(summary.hidden).toBe(false)
+  expect(document.activeElement).toBe(summary)
+  const links = [...summary.querySelectorAll('a')]
+  expect(links.map((a) => a.textContent)).toEqual(f.errors.map((e) => e.message))
+  expect(links.map((a) => a.getAttribute('href'))).toEqual(f.errors.map((e) => `#${e.id}`)) // each error's message element
+  links[1]!.click()
+  expect(document.activeElement).toBe(input('email'))
+  // Fixed, submitted again: the summary goes
+  input('name').value = 'Ada'; input('email').value = 'a@b.c'
+  expect(await f.submit()).toBe(true)
+  expect(summary.hidden).toBe(true)
+})
