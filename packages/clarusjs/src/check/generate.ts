@@ -2,6 +2,7 @@
 // TypeScript that has the same meaning (@if → if, @for → for…of, a component → an object typed as its Inputs), and
 // every copied span is recorded so tsc's errors can be mapped back to the template. Pure: string in, string out.
 import { bindable, fragmentRoot } from '../compiler/parse.ts'
+import { roots } from '../compiler/one-root.ts'
 import { ARIA, extendedAttrs, HTML_ATTRS, knownElement, propertyOf, ROLES } from '../compiler/element-attrs.ts'
 import { autoImport, type ComponentNames } from '../compiler/components.ts'
 import { parseExpressionAt } from 'acorn'
@@ -239,7 +240,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   chain.forEach((l, k) => emit(`import type { Slots as ${alias(LAYOUT)}${k}_S } from ${JSON.stringify(`${l}${options.componentSuffix ?? '.ts'}`)}\n`))
   // default stays the innermost layout's alone (the build never routes it outward: #1732 review)
   if (chain.length) emit(`type ${alias(LAYOUT)}_S = ${chain.reduce((m, _, k) => (k ? `Omit<${m}, keyof ${alias(LAYOUT)}${k}_S | 'default'> & ${alias(LAYOUT)}${k}_S` : `${alias(LAYOUT)}0_S`), '')}\n`)
-  for (const imp of parsed.imports) emit(`import type { Inputs as ${alias(imp.name)}, Island as ${alias(imp.name)}_Is, Models as ${alias(imp.name)}_M, Events as ${alias(imp.name)}_E, Attrs as ${alias(imp.name)}_A, DomEvents as ${alias(imp.name)}_D, Slots as ${alias(imp.name)}_S } from ${JSON.stringify(`${imp.from}${options.componentSuffix ?? '.ts'}`)}\n`)
+  for (const imp of parsed.imports) emit(`import type { Inputs as ${alias(imp.name)}, Island as ${alias(imp.name)}_Is, Models as ${alias(imp.name)}_M, Events as ${alias(imp.name)}_E, Attrs as ${alias(imp.name)}_A, DomEvents as ${alias(imp.name)}_D, DomEventMap as ${alias(imp.name)}_DM, Slots as ${alias(imp.name)}_S } from ${JSON.stringify(`${imp.from}${options.componentSuffix ?? '.ts'}`)}\n`)
   for (const d of parsed.dataImports) {
     emit('import ')
     copy(d.clause, d.clauseStart)
@@ -327,7 +328,14 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const own = ext ? ` & Omit<{ ${Object.entries(ext).map(([k, t]) => `${JSON.stringify(k)}?: ${t}`).join('; ')} }, keyof Inputs>` : ''
   // A declared input wins over a passed attribute of the same name (#870: an `id: number` input met `id?: string`).
   emit(`export type Attrs = ${fragment ? '{ __cl_fragment_root_takes_no_attributes?: never }' : `Omit<__cl_Passed, keyof Inputs>${own}`}\n`)
-  emit(`export type DomEvents = ${fragment ? 'never' : '__cl_Bubbling'}\n`)
+  // A native root can have its own DOM events (e.g. a video’s picture-in-picture events).
+  const top = roots(parsed.nodes)
+  const root = top.length === 1 && top[0]!.type === 'element' && !components.has(top[0]!.tag) ? top[0]!.tag : undefined
+  const domMap = root && Object.hasOwn(EVENT_MAPS, root) ? EVENT_MAPS[root] : 'HTMLElementEventMap'
+  emit(`export type DomEventMap = ${domMap}\n`)
+  // The delegated listener needs events that bubble. PiP events do; other specialized names (e.g. encrypted,
+  // window events on body) cannot be admitted just because they appear in a DOM event map.
+  emit(`export type DomEvents = ${fragment ? 'never' : `__cl_Bubbling | Extract<keyof DomEventMap, 'enterpictureinpicture' | 'leavepictureinpicture'>`}\n`)
   emit('export interface Events {\n')
   for (const e of parsed.events) {
     if (e.doc) emit(`  ${e.doc}\n`) // its doc: hovers show it
@@ -376,7 +384,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // A component's (name): its @event's value, else the DOM event from what it renders (Vue's fallthrough). Only
   // events that bubble: one that doesn't (focus, mouseenter…) would never arrive, so it's reported.
   emit("export type __cl_Bubbling = Exclude<keyof HTMLElementEventMap, 'focus' | 'blur' | 'mouseenter' | 'mouseleave' | 'pointerenter' | 'pointerleave' | 'load' | 'error' | 'scroll' | 'scrollend' | 'toggle' | 'beforetoggle' | 'loadstart' | 'loadeddata' | 'loadedmetadata' | 'play' | 'pause' | 'ended'>\n")
-  emit('export type __cl_Ev<T, K> = K extends keyof T ? T[K] : K extends keyof HTMLElementEventMap ? HTMLElementEventMap[K] : any\n')
+  emit('export type __cl_Ev<T, M, K> = K extends keyof T ? T[K] : K extends keyof M ? M[K] : K extends keyof HTMLElementEventMap ? HTMLElementEventMap[K] : any\n')
   emit('export type __cl_EvName<E, D, N> = N extends keyof E | D ? N : `${keyof E & string}`\n') // spelled out, not keyof Events
   emit('export type __cl_SlotOf<S, K extends string> = K extends keyof S ? S[K] : any\n')
   // A fill's name must be one of the component's slots (#862): its render throws on any other.
@@ -746,7 +754,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
             point('__cl_ev', a.start, a.name.length + 2) // the binding's name: `(change)`
             // A name it doesn't have is reported against its own events only (#833), not every DOM event's.
             emit(`: __cl_EvName<${alias(node.tag)}_E, ${alias(node.tag)}_D, ${name}> = ${name}; __cl_use(__cl_ev) }\n`)
-            emit(`  ;(${handlerAwaits(a.expr) ? 'async ' : ''}($event: __cl_Ev<${alias(node.tag)}_E, ${name}>, $info: { reason?: string; event?: Event; cancel(): void }) => { `)
+            emit(`  ;(${handlerAwaits(a.expr) ? 'async ' : ''}($event: __cl_Ev<${alias(node.tag)}_E, ${alias(node.tag)}_DM, ${name}>, $info: { reason?: string; event?: Event; cancel(): void }) => { `)
             guarded()
             emit('{ ')
             handler(a.expr, at(a.expr, attrValueStart(a)))

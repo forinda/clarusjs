@@ -1210,3 +1210,31 @@ test('#1715: a type passed to defProps<T>() in the script is not unused', () => 
 `,
   })).toEqual([])
 })
+
+test('#1737: component native event types use the rendered root event map', () => {
+  const page = `@import player from '../components/player.tscl'
+@import btn from '../components/btn.tscl'
+@import custom from '../components/custom.tscl'
+<script>
+  let x = state(0)
+</script>
+<player (enterpictureinpicture)="x = $event.pictureInPictureWindow.width" />
+<player (enterpictureinpicture)="x = $event.nope" />
+<player (click)="x = $event.clientX" />
+<player (leavepictureinpicture)="x = $event.pictureInPictureWindow.height" />
+<custom (enterpictureinpicture)="x = $event.length" />
+<btn (enterpictureinpicture)="x = 1" />
+<player (encrypted)="x = 1" />
+<p>{{ x }}</p>
+`
+  const errors = check({
+    'src/components/player.tscl': '<video></video>',
+    'src/components/btn.tscl': '<button />',
+    'src/components/custom.tscl': '@event enterpictureinpicture: string\n<video></video>',
+    'src/pages/index.tscl': page,
+  })
+  expect(errors).toHaveLength(3)
+  expect(errors[0]).toMatch(/Property 'nope' does not exist on type 'PictureInPictureEvent'/)
+  expect(errors[1]).toMatch(/Type '"enterpictureinpicture"' is not assignable/)
+  expect(errors[2]).toMatch(/Type '"encrypted"' is not assignable/)
+})
