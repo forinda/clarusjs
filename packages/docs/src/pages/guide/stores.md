@@ -43,6 +43,54 @@ On the server, a shared value is rendered from the store's initial value, never 
 
 Server code that reads or writes a store directly (`get()` and `set()` in a `<script server>`, a `load()` or an endpoint) works on that request's own value: what one request sets, another never reads, even while both are rendering. A store set while its module loads, or outside any request (a timer refreshing a cache), sets the value every request starts from. Each request reads its own copy of that starting value, so changing it in place (`items.get().push(x)`) changes only that request's. Keep store values plain data (objects, arrays, `Map`, `Set`, `Date`): a class instance or function in a store's value is shared, and frozen while requests read it. A `derived()` store is computed when the server reads it, from the request's values.
 
+## Islands side by side
+
+Every island that imports a store shares its one value: a cart button in the header and a cart list in the page, with no common parent to pass it through. Each takes its own local name with `shared()`, and a write from either shows in both:
+
+```tscl
+// components/add-to-cart.tscl
+<script lang="ts">
+  import { cart, type Item } from '../stores/cart.ts'
+  const { item } = defProps<{ item: Item }>()
+  let items = shared(cart)
+</script>
+<button type="button" (click)="items = [...items, item]">Add {{ item.name }}</button>
+```
+
+The `cart-count` island above shows the new length at once. Islands share a store within one page; a full page load starts it again from its initial value.
+
+## Keeping a store across page loads
+
+To remember a store between visits, save it in `localStorage` from the store's module, in the browser only, and follow the `storage` event, so a change in another tab shows here too:
+
+```ts
+// stores/cart.ts
+import { browser, effect, state } from 'clarusjs/runtime'
+
+export type Item = { id: string; name: string }
+export const cart = state<Item[]>([])
+
+if (browser) {
+  const key = 'cart'
+  try {
+    const saved = localStorage.getItem(key)
+    if (saved) cart.set(JSON.parse(saved))
+  } catch {} // storage blocked, or not JSON: start empty
+  effect(() => {
+    try { localStorage.setItem(key, JSON.stringify(cart.get())) } catch {}
+  })
+  // Another tab wrote it (the event never fires in the tab that wrote).
+  addEventListener('storage', (event) => {
+    if (event.key === key && event.newValue) cart.set(JSON.parse(event.newValue))
+  })
+}
+```
+
+- **The server renders the initial value.** It has no `localStorage`, so the page's HTML shows an empty cart, and the saved one appears when the islands attach.
+- **Check what you read.** `localStorage` holds whatever was written there last, by an older version of your site too: validate it before setting the store, as you would data from a request.
+- **Only text.** `localStorage` keeps strings, so the value goes through JSON: a `Date` comes back as a string, and a `Map` or `Set` as `{}`.
+- **Other ways to share across tabs:** a `BroadcastChannel`, as the [session store](/guide/auth#a-session-store) does, sends a value without saving it.
+
 ## One part of a store {since=0.26.0}
 
 `lens(store, ...path)` is a signal for one part of a store. What reads it runs only when that part changes, and writing it sets a copy of the store's value along the path, so everything else keeps its identity. Give an island a local name for it with `shared()`, as for the store itself:

@@ -9,8 +9,10 @@ const KEYFRAMES = /^(?:-\w+-)?keyframes$/i
 const LEGACY = /^:(?:before|after|first-line|first-letter)(?![\w-])/i
 
 // A `<style scoped>` block's CSS, rewritten for `@scope` (see above). `id`: the component's scope id. `names`: the
-// keyframes the component's scoped blocks define (each adds its own), so a block uses another's.
-export function scopeCss(css: string, id: string, names: Set<string> = new Set(), vars: Set<string> = new Set()): string {
+// keyframes the component's scoped blocks define (each adds its own), so a block uses another's. `warn`: called for a
+// selector that starts outside the component (#826·3), with its offset and what it starts with (html, body, :root,
+// :global).
+export function scopeCss(css: string, id: string, names: Set<string> = new Set(), vars: Set<string> = new Set(), warn?: (text: string, at: number, context: string) => void): string {
   const b = blankCss(css)
   const edits: { at: number; text: string }[] = []
   // The first of `chars` from i, outside () and [], or -1
@@ -28,6 +30,39 @@ export function scopeCss(css: string, id: string, names: Set<string> = new Set()
     for (let d = 0; i < b.length; i++) if (b[i] === '{') d++; else if (b[i] === '}' && --d === 0) return i + 1
     return b.length
   }
+  // The compound from start: where to add to it (its end, or a pseudo-element's start) and where it ends
+  const compound = (start: number, to: number) => {
+    let stop = next(start, ' \t\n\r\f>+~')
+    if (stop === -1 || stop > to) stop = to
+    for (let k = start, d = 0; k < stop; k++) {
+      const c = b[k]
+      if (c === '(' || c === '[') d++
+      else if (c === ')' || c === ']') d--
+      else if (d === 0 && c === ':' && (b[k + 1] === ':' || LEGACY.test(b.slice(k, stop)))) return [k, stop] as const
+    }
+    return [stop, stop] as const
+  }
+  // #826·3: html, body or :root as the first compound is outside the component: `html.dark:where(:scope, :scope *) .t`
+  // matches nothing. `.t:is(html.dark *)` does (Chromium, root and inside). :global() anywhere: the browser drops it.
+  const outside = (start: number, stop: number, to: number) => {
+    const sel = css.slice(start, to).trim()
+    const first = css.slice(start, stop)
+    const global = /^:global\((.*)\)$/is.exec(first)
+    const context = global ? ':global' : /^(?:html|body|:root)(?![\w-])/i.exec(first)?.[0].toLowerCase()
+    if (!context && !/:global\(/i.test(sel)) return
+    // The rest after the first compound and its combinator, and the form that works: the context moved into :is()
+    const comb = /^\s*([>+~]?)\s*/.exec(css.slice(stop, to))!
+    const rest = stop + comb[0].length
+    let fix: string | undefined
+    if (context && rest < to && stop > start) {
+      const [at] = compound(rest, to)
+      fix = `${css.slice(rest, at)}:is(${global ? global[1] : first} ${comb[1] ? `${comb[1]} ` : ''}*)${css.slice(at, to)}`.trim()
+    }
+    const instead = fix ? `Write ${fix}` : 'Put the rule in a <style global> block'
+    if (global || !context) warn!(`:global() isn't supported: <style scoped> is scoped with @scope, and the browser drops a rule it can't read ("${sel}"). ${instead}${fix ? ' to style the component\'s element inside that context, or put the rule in a <style global> block' : ''}`, start, ':global')
+    else if (!fix) warn!(`"${sel}" in <style scoped> matches nothing: scoped rules match the component's elements, and ${context} is outside the component. Write :scope for the component's root element, or put the rule in a <style global> block`, start, context)
+    else warn!(`"${sel}" in <style scoped> matches nothing: scoped rules start inside the component, and ${first} is outside the component. ${instead} to style the component's element inside that context`, start, context)
+  }
   const selectors = (from: number, to: number) => {
     for (let s = from; s < to;) {
       let comma = next(s, ',')
@@ -37,17 +72,10 @@ export function scopeCss(css: string, id: string, names: Set<string> = new Set()
       // Left as written: one with :scope or & (already says where it starts), or relative (`> p`: a child of the root)
       if (lead !== -1 && !/:scope(?![\w-])|&/.test(sel) && !'>+~'.includes(sel[lead]!)) {
         const start = s + lead
-        // The first compound ends at whitespace or a combinator, or earlier at a pseudo-element
-        let end = next(start, ' \t\n\r\f>+~')
-        if (end === -1 || end > comma) end = comma
-        for (let k = start, d = 0; k < end; k++) {
-          const c = b[k]
-          if (c === '(' || c === '[') d++
-          else if (c === ')' || c === ']') d--
-          else if (d === 0 && c === ':' && (b[k + 1] === ':' || LEGACY.test(b.slice(k, end)))) { end = k; break }
-        }
+        const [end, stop] = compound(start, comma)
         edits.push({ at: end, text: ROOT })
-      }
+        if (warn) outside(start, stop, comma)
+      } else if (warn && lead !== -1 && /:global\(/i.test(sel)) outside(s + lead, s + lead, comma)
       s = comma + 1
     }
   }

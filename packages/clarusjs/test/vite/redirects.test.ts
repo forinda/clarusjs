@@ -33,6 +33,16 @@ test('vite build: each redirect gets a page that sends visitors on, and a _redir
   expect(read('_redirects')).toBe('/old /new 301\n/docs https://example.com/docs?a=1&b=2 301\n')
 }, 60_000)
 
+test('vite build: with site.url the redirect page\'s canonical is absolute, base included; without it, a path', async () => {
+  const root = site({ 'src/pages/new.tscl': '<h1>New</h1>' })
+  const read = await build(root, { site: { url: 'https://example.com' }, redirects: { '/old': '/new', '/ext': 'https://other.example/x' } }, '/docs/')
+  expect(read('old/index.html')).toContain('<link rel="canonical" href="https://example.com/docs/new">')
+  expect(read('old/index.html')).toContain('url=/docs/new')
+  expect(read('ext/index.html')).toContain('<link rel="canonical" href="https://other.example/x">')
+  const plain = await build(site({ 'src/pages/new.tscl': '<h1>New</h1>' }), { redirects: { '/old': '/new' } }, '/docs/')
+  expect(plain('old/index.html')).toContain('<link rel="canonical" href="/docs/new">')
+}, 60_000)
+
 test('vite build: redirect targets get the base; a _redirects in public/ keeps its lines first', async () => {
   const root = site({ 'src/pages/new.tscl': '<h1>New</h1>', 'public/_redirects': '/a /b 302\n' })
   const read = await build(root, { redirects: { '/old': '/new' } }, '/docs/')
