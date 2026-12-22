@@ -57,6 +57,7 @@ export function toQuery(query: unknown): string {
 // a string; a number inside a string counts too, so such a body is a string, the safe side)
 const isJson = (s: string) => {
   try { JSON.parse(s) } catch { return false }
+  if (/"__proto__"\s*:/.test(s)) return false // as a literal, a __proto__ key sets the prototype (#1723 review)
   return /^\s*[[{]/.test(s) && (s.match(/-?\d+(\.\d+)?([eE][+-]?\d+)?/g) ?? []).every((n) => String(Number(n)) === n)
 }
 

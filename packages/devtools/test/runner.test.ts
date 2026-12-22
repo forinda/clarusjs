@@ -99,3 +99,10 @@ test('review: blocked browser storage reads as the fallback and a failed write i
   expect(readStore(ok, 'k', '{}')).toBe('v')
   expect(readStore(ok, 'none', '{}')).toBe('{}')
 })
+
+// #1723 review: an object literal's __proto__ key sets the prototype (or, twice, is a syntax error): such a body stays
+// the string Run sends
+test('#1723: a JSON body with a __proto__ key is copied as a string', () => {
+  for (const body of ['{"__proto__": {"enabled": true}}', '{"a": {"__proto__": 1, "__proto__": 2}}'])
+    expect(asFetch({ method: 'POST', url: '/x', headers: {}, body })).toBe(`await fetch("/x", {\n  method: "POST",\n  body: ${JSON.stringify(body)},\n})`)
+})
