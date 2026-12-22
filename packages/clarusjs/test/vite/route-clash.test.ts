@@ -75,3 +75,11 @@ test('#1724: a segment mixing a [param] with other text is warned, once per file
   expect(w.map((x) => x.file)).toEqual(['src/pages/api/[id].task.create.ts', 'src/pages/items/[id]-old.tscl'])
   expect(w[0]!.message).toMatch(/\/api\/\[id\]\.task\.create.*not a param.*\[id\]\/task\/create/)
 })
+
+// #1730 review: what the router takes as a param decides (unbalanced brackets are literal there), and the folders
+// suggested keep a [...rest] whole
+test('#1724: unbalanced brackets are warned; the suggested folders keep [...rest] whole', () => {
+  const w = segmentWarnings(['src/pages/a/[id]].tscl', 'src/pages/b/[[id]].tscl', 'src/pages/c/[[...all]].tscl', 'src/pages/api/file.[...path].ts'])
+  expect(w.map((x) => x.file)).toEqual(['src/pages/a/[id]].tscl', 'src/pages/b/[[id]].tscl', 'src/pages/api/file.[...path].ts'])
+  expect(w[2]!.message).toMatch(/use folders: file\/\[\.\.\.path\]$/)
+})

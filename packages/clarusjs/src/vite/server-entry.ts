@@ -6,7 +6,7 @@ import { relative, resolve, sep } from 'node:path'
 import { exportedMethods } from '../check/endpoint-exports.ts'
 import { isEndpointFile } from '../check/route-types.ts'
 import { normalizePath } from 'vite'
-import { routeError, routeFromFile } from '../server/handler.ts'
+import { routeError, routeFromFile, segmentParam } from '../server/handler.ts'
 import type { ModeTable } from '../server/modes.ts'
 import { PAGES, type Folder } from '../server/folders.ts'
 import type { Alias } from './aliases.ts'
@@ -90,9 +90,10 @@ export function segmentWarnings(files: string[], folders: Folder[] = PAGES): { f
   const out: { file: string; message: string }[] = []
   for (const file of files) {
     const parts = file.replace(/\.[^./]+$/, '').split('/')
-    const bad = parts.find((s) => s.includes('[') && !/^\[{1,2}(\.\.\.)?[A-Za-z_$][\w$]*\]{1,2}$/.test(s))
+    const bad = parts.find((s) => /[[\]]/.test(s) && !segmentParam(s)) // the router's own test of a param
     if (!bad) continue
-    const fix = bad.includes('.') ? `; for separate segments use folders: ${bad.split('.').join('/')}` : ''
+    const dots = bad.split(/\.(?![^[]*\])/) // the dots outside brackets: [...path] stays whole
+    const fix = dots.length > 1 ? `; for separate segments use folders: ${dots.join('/')}` : ''
     out.push({ file, message: `${bad} is one literal segment of ${routeFromFile(`/${file}`, folders)}, not a param: a [param] must be a whole file or folder name${fix}` })
   }
   return out
