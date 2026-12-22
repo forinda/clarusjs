@@ -575,20 +575,32 @@ browser build drops the branch (`import.meta.env.SSR` is false there).
 
 ```mermaid
 flowchart LR
-  A[link click] --> Q{target route mode}
-  Q -- static / server --> F["fetch page with header<br/>clarusjs-fragment: main"]
-  F --> SW["swap &lt;main&gt; contents"]
-  SW --> AT["loader sees new &lt;cl-island&gt;<br/>(MutationObserver) → attach"]
-  Q -- client --> RT["client router<br/>(Navigation API, routes compiled to RegExp)"]
-  RT --> LD["fetch loader data"] --> MT["mount page"]
+  A[link click] --> Q{this page's navigator}
+  Q -- "fragment navigator<br/>(static / server pages, fragments: true)" --> F["fetch &lt;path&gt;/index.frag.html"]
+  F --> B{"ok, same cl-build,<br/>same kind of region?"}
+  B -- yes --> SW["swap the data-cl-swap region (or &lt;body&gt;),<br/>keep data-cl-persist elements"]
+  B -- no --> L[load the page normally]
+  SW --> AT["loader attaches the new &lt;cl-island&gt;s"]
+  Q -- "client router<br/>(client-route shell)" --> RT["match the #cl-routes table"]
+  RT --> LD["fetch &lt;path&gt;/__data.json"] --> MT["render, swap &lt;body&gt;, attach"]
 ```
 
-- `static` and `server` routes: no client router. The server returns just the
-  fragment when it sees the `clarusjs-fragment` header (`Vary` set). Static
-  routes get a prebuilt `index.frag.html` beside `index.html` **(later)**.
-- Islands re-attach on their own after a swap. You never write an `onLoad`
-  hook. Mark an element `cl-persist` to keep it across swaps **(later)**.
-- `client` routes: a router (at most 1.45 KB gzip) ships only for them.
+Both navigators share one guard (`runtime/navigate.ts`): it takes over same-origin navigations through the Navigation
+API, and a browser without it loads pages normally. The parts they read are in §5 (Fragments, Client routes).
+
+- **`static` and `server` pages**, with `fragments: true`: each page loads the fragment navigator (`cl-nav`, which
+  brings the loader) and also answers at `<path>/index.frag.html`: a file beside `index.html` for static pages, the
+  handler for server pages. The URL selects the fragment, not a request header, so it works on static hosts and
+  caches like any file. The navigator swaps the page's `data-cl-swap` region (or its `<body>`), sets the title and
+  `<html lang>`/`dir`, adds any missing stylesheets first, and moves each `data-cl-persist="key"` element into the new
+  page as it is. It loads the page normally instead when the fragment fails, is a redirect, carries another build's
+  `<meta name="cl-build">`, or would swap a body for a marked region. Without `fragments`, links load pages normally.
+- **Islands re-attach on their own** after a swap: the loader attaches the new region's islands and releases those
+  that left. You never write an `onLoad` hook.
+- **`client` routes**: the shell ships the router, and only shells do. Between a client route and any other page,
+  the browser loads the page (the server answers a client route's fragment address with 404).
+- **Budgets** (`packages/clarusjs/test/modes-build.test.ts`): the client router at most 2,384 B gzip, the
+  fragment navigator script at most 1,848 B gzip.
 
 ## 10. Vite integration
 
