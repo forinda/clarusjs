@@ -208,7 +208,7 @@ import { mountForm } from 'clarusjs/forms/testing'
 mountForm<T>(html: string, values: Signal<T> | T, options?: FormOptions<T>): MountedForm<T>
 ```
 
-New in 0.37.0, experimental. For unit tests in a DOM (in Vitest, `// @vitest-environment happy-dom`): it mounts `html` in `document.body`, makes a `form()` over `values` with `options` and connects it to the first `<form>` in it (else to all of it). Nothing a browser loads imports it. It returns:
+New in 0.37.0, experimental. For unit tests in a DOM (in Vitest, `// @vitest-environment happy-dom`): it mounts `html` in `document.body`, makes a `form()` over `values` with `options` and connects it to the first `<form>` in it (else to all of it). Nothing a browser loads imports it. It returns a `MountedForm<T>`:
 
 | Member | What |
 |---|---|
@@ -217,7 +217,7 @@ New in 0.37.0, experimental. For unit tests in a DOM (in Vitest, `// @vitest-env
 | `type(path, value)` | what `[(value)]` does: sets the field (a boolean checks a checkbox; a radio group's option with that value is checked), writes the value at `path`, fires `input` |
 | `leave(path)` | fires `focusout`: the field's error shows by the `show` rule, and the schema checks |
 | `submit()` | the engine's `submit()` |
-| `flush()` | waits a task, for the refresh and checks a change set off. The schema's 300 ms pause after typing isn't waited for: leave the field, submit, or use fake timers |
+| `flush()` | waits a task, for the refresh and checks a change set off. The schema's 300 ms pause after typing isn't waited for (a field already showing an error is checked at once): leave the field, submit, or use fake timers |
 | `dispose()` | disconnects the engine and removes the HTML |
 
 ```ts
