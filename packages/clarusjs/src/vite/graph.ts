@@ -185,10 +185,42 @@ export function pageLayouts(root: string, file: string, files: Files): string[] 
 export function layoutSlotsOf(root: string, layouts: string[] | undefined, files: Files): string[][] | undefined {
   if (!layouts?.length) return undefined
   try {
-    return layouts.map((l) => { const file = resolve(root, l.replace(/^\//, '')); return slotNames(parseFile(file, files.read(file, root), files.names(root)).nodes) })
+    // Not the slots in a folder layout's own fills (#850 P2): those are its parents' content.
+    return layouts.map((l) => slotNames(layoutNodes(root, l, files).filter((n) => n.type !== 'fill')))
   } catch {
     return undefined
   }
+}
+
+const layoutNodes = (root: string, layout: string, files: Files) => {
+  const file = resolve(root, layout.replace(/^\//, ''))
+  return parseFile(file, files.read(file, root), files.names(root)).nodes
+}
+
+/**
+ * Which of a page's layouts fill slots of the layouts around them (#850 P2), for compile(): the page passes those their
+ * fills. Undefined when none does, or one doesn't parse.
+ */
+export function layoutFillsOf(root: string, layouts: string[] | undefined, files: Files): boolean[] | undefined {
+  try {
+    const fills = (layouts ?? []).map((l) => /\/\+layout\.tscl$/.test(l) && layoutNodes(root, l, files).some((n) => n.type === 'fill' && n.name !== 'default'))
+    return fills.includes(true) ? fills : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * A folder layout's layouts around it (#850 P2), outermost first, as root paths: those before it in its folder's index
+ * page's chain. Undefined for a file that isn't a folder layout.
+ * ponytail: config layouts as they match the folder's own route; a deeper page whose patterns differ gets the fill only
+ * if its chain has that layout too (the page passes fills by the layout's path).
+ */
+export function parentLayoutsFor(root: string, file: string, config: LayoutConfig[], folders: Folder[] = PAGES): string[] | undefined {
+  if (!/(^|[\\/])\+layout\.tscl$/.test(file)) return undefined
+  const chain = layoutsFor(root, resolve(dirname(file), 'index.tscl'), config, folders)
+  const at = chain?.indexOf(`/${relative(root, file).split(sep).join('/')}`) ?? -1
+  return at < 0 ? undefined : chain!.slice(0, at)
 }
 
 /** Each page's layouts and guards (#472), for the route manifest: what `clarusjs explain` lists. Paths from the root. */

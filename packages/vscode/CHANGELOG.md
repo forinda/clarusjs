@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A folder layout's top-level `@slot('x')` fill for a slot of a layout around it (a section layout filling the root shell's `sidebar`) is no longer reported as "@slot only works directly inside a component tag"; the bundled `clarusjs check` types it by that layout's slot and reports a name no layout around it has (#850).
 - The bundled compiler warns at a `<style scoped>` block in a component whose top-level element is `<html>` (a full-document layout), which matches nothing, and suggests `<style global>` (#1736).
 - A native event listened to on a component tag is typed from the component's root element: `(enterpictureinpicture)` on a component that renders a `<video>` is a `PictureInPictureEvent`, no longer reported as not an event of it (#1737).
 - The bundled `clarusjs check` types `$event` from the element's own event map: `<video (enterpictureinpicture)>` is a `PictureInPictureEvent`, `<body (hashchange)>` a `HashChangeEvent`, no longer a `CustomEvent` (#832).

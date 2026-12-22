@@ -48,6 +48,17 @@ export type CompileOptions = {
    */
   layoutSlots?: string[][]
   /**
+   * Which of `layouts` fill slots of the layouts around them (#850 P2): their `fills` export goes to those. Used by the
+   * Vite plugin; may change without notice. @internal
+   */
+  layoutFills?: boolean[]
+  /**
+   * For a folder layout (+layout.tscl), the layouts around it, outermost first (#850 P2), with their slots in
+   * `layoutSlots`: its own top-level @slot('x') fills go to the innermost one with a slot x. Used by the Vite plugin;
+   * may change without notice. @internal
+   */
+  parentLayouts?: string[]
+  /**
    * Automatic imports (#458): tag names → component paths, from `componentIndex()`. A tag the template uses that's
    * here and not imported by the file is imported; other hyphenated tags stay HTML.
    */
@@ -97,7 +108,7 @@ export function compile(source: string, options: CompileOptions): CompileResult 
   const parsed = parse(source, options.file)
   stripTemplate(parsed.nodes, options.file, source) // TypeScript in expressions (#1048): check reads it as written
   // #847: the plugin gives a folder layout no layouts, so its @layout would do nothing.
-  if (parsed.layoutStart !== undefined && /(^|[\\/])\+layout\.tscl$/.test(options.file)) {
+  if (parsed.layoutStart !== undefined && FOLDER_LAYOUT.test(options.file)) {
     throw new ClarusError("@layout in a folder layout: a +layout.tscl can't choose its own layouts yet (it is always inside the folder and config layouts above it)", options.file, source, parsed.layoutStart)
   }
   // A page (the plugin gives every page its layouts, [] for none): its own <cl-head>s are marked, so the server lets
@@ -111,12 +122,13 @@ export function compile(source: string, options: CompileOptions): CompileResult 
 /** compile(), from the parsed template. */
 function compileParsed(parsed: ReturnType<typeof parse>, source: string, options: CompileOptions): CompileResult {
   checkExtends(parsed, options.file, source)
+  const parentFills = FOLDER_LAYOUT.test(options.file) ? takeParentFills(parsed, source, options) : undefined
   // #810, before <fragment>s are unwrapped: a root <fragment> is several roots
   // ponytail: a warning in this minor; throw it as a ClarusError from the next
   const severalRoots = oneRoot(parsed.nodes, options.file)
   const fragmentRoot = unwrapFragments(parsed, options.file, source)
   if (options.components) autoImport(parsed, options.components, options.file, source)
-  if (options.layouts?.length && parsed.layout !== 'none') wrapInLayouts(parsed, options.layouts, options.layoutSlots, options.file, source)
+  if (options.layouts?.length && parsed.layout !== 'none') wrapInLayouts(parsed, options.layouts, options.layoutSlots, options.file, source, options.layoutFills)
   const warnings: ClarusError[] = []
   if (severalRoots !== undefined) warnings.push(new ClarusError(ONE_ROOT, options.file, source, severalRoots))
   // Every component's top-level elements carry its scope class, styled or not: a parent's scope then takes in a
@@ -158,7 +170,10 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
   }
   // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
   if (options.renderImports && parsed.serverScript) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, parsed.serverScript.tag)
+  // Lowered as components (__cl_fills_k) after the rest, so nothing above takes them for the layout's own markup.
+  if (parentFills && options.target === 'server') parsed.nodes.push(...parentFills)
   const ir = lower(parsed, options.file, source, { collapseWhitespace: options.collapseWhitespace, icon: options.icon, base: options.base })
+  if (parentFills?.length && ir.server?.awaits) throw new ClarusError("this folder layout's <script server> awaits, so it can't fill its parent layouts' slots (they render before it): load its data in a +layout.load.ts", options.file, source, parsed.serverScript!.tag)
   warnings.push(...ir.warnings)
   if (options.target === 'client') return { code: emitClient(ir, options.hot), stateful: ir.stateful, css, warnings }
   if (ir.stateful && !options.clientUrl) throw new Error(`[clarusjs] ${options.file}: clientUrl is required to compile a stateful component for the server`)
@@ -379,7 +394,7 @@ function markRoots(nodes: TemplateNode[], cls: string, components: Set<string>):
  * layout with a slot x (#850), given `slots`; without them, to the innermost. Each layout gets the route's path and
  * params from the render options.
  */
-function wrapInLayouts(parsed: ReturnType<typeof parse>, layouts: string[], slots?: string[][], file?: string, source = ''): void {
+function wrapInLayouts(parsed: ReturnType<typeof parse>, layouts: string[], slots?: string[][], file?: string, source = '', fills?: boolean[]): void {
   const at = new Map<TemplateNode, number>() // a fill and the layout it goes to
   if (slots) for (const node of parsed.nodes) {
     if (node.type !== 'fill' || node.name === 'default') continue
@@ -399,6 +414,9 @@ function wrapInLayouts(parsed: ReturnType<typeof parse>, layouts: string[], slot
       { kind: 'prop', name: 'path', expr: "__cl_opts?.route?.path ?? ''", start: 0 },
       { kind: 'prop', name: 'params', expr: '__cl_opts?.route?.params ?? {}', start: 0 },
     ]
+    // The fills the layouts inside it give it (#850 P2), by its specifier; the page's own come after, so they win.
+    const given = layouts.flatMap((_, j) => (j > k && fills?.[j] ? [`__cl_fills___cl_layout_${j}({ path: __cl_opts?.route?.path ?? '', params: __cl_opts?.route?.params ?? {} }, undefined, { cx: __cl_cx })?.[${JSON.stringify(layouts[k])}]`] : []))
+    if (given.length) attrs.push({ kind: 'prop', name: '__cl_fills', expr: given.length > 1 ? `{ ${given.map((g) => `...${g}`).join(', ')} }` : given[0]!, start: 0 })
     nodes = [{ type: 'element', tag: name, attrs, children: [...nodes, ...[...at].filter(([, i]) => i === k).map(([n]) => n)], start: 0 }]
   }
   parsed.nodes = nodes
@@ -414,6 +432,43 @@ function markPageHead(nodes: TemplateNode[]): void {
     if (node.type === 'for' && node.empty) markPageHead(node.empty)
     if (node.type === 'await') for (const kids of awaitLists(node)) markPageHead(kids)
   }
+}
+
+const FOLDER_LAYOUT = /(^|[\\/])\+layout\.tscl$/
+
+/**
+ * A folder layout's own top-level @slot fills (#850 P2), taken out of its template: one synthetic component per layout
+ * around it that gets some (`__cl_fills_k`, its `for` the layout's specifier), which emitServer makes its `fills`
+ * export. Each goes to the innermost layout around it with its slot, as a page's do; without `parentLayouts` (its
+ * stylesheet, its browser module) they're dropped unchecked.
+ * ponytail: a fill can't forward the page's fill for the same name (a <slot> inside it renders its fallback); pass
+ * the layout's slots to its fills export when that's wanted.
+ */
+function takeParentFills(parsed: ReturnType<typeof parse>, source: string, options: CompileOptions): TemplateNode[] {
+  const fills = parsed.nodes.filter((n): n is Extract<TemplateNode, { type: 'fill' }> => n.type === 'fill')
+  if (!fills.length) return []
+  parsed.nodes = parsed.nodes.filter((n) => n.type !== 'fill')
+  const fail = (text: string, at: number): never => { throw new ClarusError(text, options.file, source, at) }
+  const deflt = fills.find((f) => f.name === 'default')
+  if (deflt) fail("@slot('default') in a folder layout fills nothing: its own template is what goes around the page", deflt.start)
+  if (isIsland(parsed, options.file, source)) fail("this island layout can't fill its parent layouts' slots: they're outside its island (move the script into a component the layout uses)", fills[0]!.start)
+  const parents = options.parentLayouts
+  if (!parents) return []
+  const slots = options.layoutSlots
+  const to = new Map<number, TemplateNode[]>()
+  for (const fill of fills) {
+    const k = slots ? slots.findLastIndex((names) => names.includes(fill.name)) : parents.length - 1
+    if (k < 0) {
+      const meant = closest(fill.name, slots?.flat() ?? [])
+      const each = parents.length ? parents.map((l, i) => `${l.replace(/^\//, '')}: ${slots?.[i]?.length ? slots[i]!.join(', ') : 'no named slots'}`).join('; ') : 'no layouts are around it'
+      fail(`no layout around this layout has a slot "${fill.name}": ${meant ? `did you mean "${meant}"? ` : ''}(${each})`, fill.start)
+    }
+    to.set(k, [...(to.get(k) ?? []), fill])
+  }
+  return [...to].map(([k, children], i) => {
+    parsed.imports.push({ name: `__cl_fills_${i}`, from: '', start: 0 })
+    return { type: 'element', tag: `__cl_fills_${i}`, attrs: [{ kind: 'static', name: 'for', value: parents[k]!, start: 0 }], children, start: children[0]!.start }
+  })
 }
 
 const SELF = '\0clarusjs-page'
@@ -432,7 +487,7 @@ function compileIslandPage(parsed: ReturnType<typeof parse>, source: string, opt
   const outer = parse('', options.file)
   outer.imports.push({ name: '__cl_page', from: SELF, start: 0 })
   outer.nodes = [{ type: 'element', tag: '__cl_page', attrs: [{ kind: 'prop', name: '...', expr: '__cl_props', start: 0 }], children: [], start: 0 }]
-  wrapInLayouts(outer, options.layouts!)
+  wrapInLayouts(outer, options.layouts!, undefined, undefined, undefined, options.layoutFills)
   const wrapper = compileParsed(outer, '', { ...options, layouts: undefined, loader: undefined })
   // One module: the page's render under another name, and the wrapper's as the module's render.
   const inner = page.code.replace(/^export (async )?function render\(/m, '$1function __cl_page_render(')

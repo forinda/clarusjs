@@ -117,3 +117,31 @@ test('#850: a page fills its outer layout\'s named slot and its inner one\'s; th
   expect(() => compile("<h1>Docs</h1>\n@slot('sidbar') {x}\n", o)).toThrow('src/pages/docs/index.tscl:2:1 no layout of this page has a slot "sidbar": did you mean "sidebar"? (src/pages/+layout.tscl: sidebar; src/pages/docs/+layout.tscl: crumbs)')
   expect(() => compile("@slot('x') {x}\n<h1>Docs</h1>\n", { ...o, layoutSlots: [[], []] })).toThrow('src/pages/docs/index.tscl:1:1 no layout of this page has a slot "x": (src/pages/+layout.tscl: no named slots; src/pages/docs/+layout.tscl: no named slots)')
 })
+
+// #850 P2: a folder layout's own top-level @slot('x') fills go to the innermost layout around it with a slot x, by the
+// same rule as a page's; before, they failed the build ("@slot only works directly inside a component tag").
+test("#850: a folder layout fills its parent layout's slot; the page fills the section's; a page's own fill wins", async () => {
+  const shell = '<div class="shell"><aside><slot name="sidebar" /></aside><slot /></div>\n'
+  const section = "@input path: string = ''\n@slot('sidebar') {<a href=\"/docs\">{{ path }} menu</a>}\n<section><nav><slot name=\"crumbs\" /></nav><slot /></section>\n"
+  const around = { parentLayouts: ['/src/pages/+layout.tscl'], layoutSlots: [['sidebar']] }
+  const deps = {
+    '/src/pages/+layout.tscl': compile(shell, { file: 'src/pages/+layout.tscl', target: 'server', scope: 's', parentLayouts: [], layoutSlots: [] }).code,
+    '/src/pages/docs/+layout.tscl': compile(section, { file: 'src/pages/docs/+layout.tscl', target: 'server', scope: 's', ...around }).code,
+  }
+  const o = { file: 'src/pages/docs/index.tscl', target: 'server' as const, scope: 's', layouts: ['/src/pages/+layout.tscl', '/src/pages/docs/+layout.tscl'], layoutSlots: [['sidebar'], ['crumbs']], layoutFills: [false, true] }
+  const route = { route: { path: '/docs/intro', params: {} } }
+  const { render } = await importCode(compile("@slot('crumbs') {<p>crumbs</p>}\n<h1>Docs</h1>\n", o).code, 'layout-fills', deps)
+  expect(unscoped(await render({}, undefined, route))).toBe('<div class="shell"><aside><a href="/docs">/docs/intro menu</a></aside><section><nav><p>crumbs</p></nav><h1>Docs</h1></section></div>')
+  const own = await importCode(compile("@slot('sidebar') {<p>mine</p>}\n<h1>Docs</h1>\n", o).code, 'layout-fills-own', deps)
+  expect(unscoped(await own.render({}, undefined, route))).toBe('<div class="shell"><aside><p>mine</p></aside><section><nav></nav><h1>Docs</h1></section></div>')
+  // An island page's layouts get them too.
+  const island = await importCode(compile('<script>\n  let n = state(0)\n</script>\n<button type="button" (click)="n++">{{ n }}</button>\n', { ...o, clientUrl: '/p.js' }).code, 'layout-fills-island', deps)
+  expect(unscoped(await island.render({}, undefined, route))).toContain('<aside><a href="/docs">/docs/intro menu</a></aside>')
+  // A name no layout around it has: located in the layout, with the closest name.
+  expect(() => compile("<section><slot /></section>\n@slot('sidbar') {x}\n", { file: 'src/pages/docs/+layout.tscl', target: 'server', ...around })).toThrow('src/pages/docs/+layout.tscl:2:1 no layout around this layout has a slot "sidbar": did you mean "sidebar"? (src/pages/+layout.tscl: sidebar)')
+  expect(() => compile("<div><slot /></div>\n@slot('sidebar') {x}\n", { file: 'src/pages/+layout.tscl', target: 'server', parentLayouts: [], layoutSlots: [] })).toThrow('src/pages/+layout.tscl:2:1 no layout around this layout has a slot "sidebar": (no layouts are around it)')
+  expect(() => compile("<div><slot /></div>\n@slot('default') {x}\n", { file: 'src/pages/docs/+layout.tscl', target: 'server', ...around })).toThrow("src/pages/docs/+layout.tscl:2:1 @slot('default') in a folder layout fills nothing: its own template is what goes around the page")
+  expect(() => compile("<script>\n  let n = state(0)\n</script>\n<div (click)=\"n++\"><slot /></div>\n@slot('sidebar') {x}\n", { file: 'src/pages/docs/+layout.tscl', target: 'server', clientUrl: '/l.js', ...around })).toThrow("src/pages/docs/+layout.tscl:5:1 this island layout can't fill its parent layouts' slots")
+  // Without the layouts around it (its stylesheet, its browser module): the fills are left out, no error.
+  expect(compile(section, { file: 'src/pages/docs/+layout.tscl', target: 'client' }).code).toBe('export {}\n')
+})

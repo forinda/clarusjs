@@ -97,6 +97,15 @@ export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: Server
 /** `render_child({ props }, { slots })` for a component node. */
 export function componentCall(n: Extract<IRNode, { kind: 'component' }>, rw: Rewriter, ctx?: ServerCtx): string {
   const props = n.props.map((p) => (p.name === '...' ? `...${wrapExpr(rw.expr(p.expr))}` : `${/^[A-Za-z_$][\w$]*$/.test(p.name) ? p.name : JSON.stringify(p.name)}: ${wrapExpr(rw.expr(p.expr))}`)).join(', ') // a spread first (#406); data-x quoted
+  const slotsArg = slotsObject(n, rw, ctx)
+  // Render options: when to attach, and (for the forms engine) the path this component is bound to.
+  const opts = ['cx: __cl_cx', ...(ctx ? ['d: __cl_d'] : []), ...(n.attach ? [`attach: ${JSON.stringify(n.attach)}`] : []), ...(n.class ? [`class: ${JSON.stringify(n.class)}`] : []), ...(n.marks ? [`marks: { ${n.marks.map((m) => (m.name === '...' ? `...${m.expr}` : `${JSON.stringify(m.name)}: ${wrapExpr(rw.expr(m.expr))}`)).join(', ')} }`] : []), ...(n.paths ? [`paths: { ${n.paths.map((p) => `${JSON.stringify(p.name)}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }`] : [])]
+  if (opts.length) return `${renderName(n.name)}({ ${props} }, ${slotsArg ?? 'undefined'}, { ${opts.join(', ')} })`
+  return slotsArg ? `${renderName(n.name)}({ ${props} }, ${slotsArg})` : `${renderName(n.name)}({ ${props} })`
+}
+
+/** A component node's `{ slots }`: its content and fills, each a function of where it's placed; undefined for none. */
+export function slotsObject(n: Extract<IRNode, { kind: 'component' }>, rw: Rewriter, ctx?: ServerCtx): string | undefined {
   // In the browser, slot content is read untracked: it's wired in place (#523). A scoped fill stays tracked.
   const untracked = (body: string) => (ctx ? body : `__cl_untrack(() => ${body})`)
   // Forwarding a slot (#862: a fill holding only a <slot>, whitespace aside): filled, the outer fill (with what the
@@ -108,15 +117,12 @@ export function componentCall(n: Extract<IRNode, { kind: 'component' }>, rw: Rew
     return `__cl_slots?.[${JSON.stringify(fwd.name)}] != null ? ${head}${htmlExpr([{ ...fwd, fallback: [] }], rw, ctx)} : ${fwd.fallback.some(filled) ? head + htmlExpr(fwd.fallback, rw, ctx) : 'undefined'}`
   }
   const slots = [
+    ...(n.given ? [`...${n.given}`] : []), // first: what's written here wins
     // Content is a function of the context where it is placed (#465), and of what its slot passes (#455).
     ...(n.children.length ? [`"default": ${fill(undefined, n.children)}`] : []),
     ...n.fills.map((f) => `${JSON.stringify(f.name)}: ${fill(f.params, f.nodes)}`),
   ]
-  const slotsArg = slots.length ? `{ ${slots.join(', ')} }` : undefined
-  // Render options: when to attach, and (for the forms engine) the path this component is bound to.
-  const opts = ['cx: __cl_cx', ...(ctx ? ['d: __cl_d'] : []), ...(n.attach ? [`attach: ${JSON.stringify(n.attach)}`] : []), ...(n.class ? [`class: ${JSON.stringify(n.class)}`] : []), ...(n.marks ? [`marks: { ${n.marks.map((m) => (m.name === '...' ? `...${m.expr}` : `${JSON.stringify(m.name)}: ${wrapExpr(rw.expr(m.expr))}`)).join(', ')} }`] : []), ...(n.paths ? [`paths: { ${n.paths.map((p) => `${JSON.stringify(p.name)}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }`] : [])]
-  if (opts.length) return `${renderName(n.name)}({ ${props} }, ${slotsArg ?? 'undefined'}, { ${opts.join(', ')} })`
-  return slotsArg ? `${renderName(n.name)}({ ${props} }, ${slotsArg})` : `${renderName(n.name)}({ ${props} })`
+  return slots.length ? `{ ${slots.join(', ')} }` : undefined
 }
 
 /** Server: `html`'s useId() ids from a persisted element's space (key), or the swap region's (null). Browser: `html`. */

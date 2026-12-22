@@ -16,7 +16,7 @@ import { resolveIcon } from '../icons.ts'
 import { writeRouteTypes } from '../check/route-types.ts'
 import { generateTs, islandInputMessage, toSourceOffset, unknownEventMessage, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
 import { documentIn, droppedAttrs, documentIslandMessage, findClarusFiles, importedComponents, reachableComponents } from '../vite/build.ts'
-import { layoutsFor, parseFile } from '../vite/graph.ts'
+import { layoutsFor, parentLayoutsFor, parseFile } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf, PAGES, type Folder } from '../server/folders.ts'
@@ -289,10 +289,12 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     }
     // Its folder and config layouts wrap a page (#847): its top-level @slot fills are theirs, as in the build.
     const layouts = layoutsFor(root, path, options.layouts ?? [], folders)
+    // A folder layout's own fills are the layouts' around it (#850 P2), typed by their slots.
+    const parentLayouts = layouts ? undefined : parentLayoutsFor(root, path, options.layouts ?? [], folders)
     let generatedOk = true
     try {
       const loader = loaderOf(path)
-      const { code, mappings, loaderSpan, fills, events } = generateTs(source, file, { ...(loader ? { loader } : {}), components: names, layouts, ...(parsed ? { parsed } : {}) })
+      const { code, mappings, loaderSpan, fills, events } = generateTs(source, file, { ...(loader ? { loader } : {}), components: names, layouts: layouts ?? parentLayouts, ...(parsed ? { parsed } : {}) })
       const vpath = resolve(virtualRoot, `${file}.ts`)
       put(vpath, code)
       generated.set(vpath, { file, source, code, mappings, loaderSpan, fills, events, ...(src ? { original } : {}) })
@@ -306,7 +308,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     // Its warnings too (#874: @for without track, a state changed in place…), as the build prints them; one lint
     // reports at the same place (one-root) is lint's, as in the editor.
     if (generatedOk) try {
-      const { warnings } = compile(source, { file, target: 'client', components: names, icon: (name) => resolveIcon(name, path), renderImports: inIslands.has(realpathSync(path)), layouts })
+      const { warnings } = compile(source, { file, target: 'client', components: names, icon: (name) => resolveIcon(name, path), renderImports: inIslands.has(realpathSync(path)), layouts, parentLayouts })
       const before = diagnostics.length
       for (const w of warnings) located(w, 'warning')
       compilerOnly.push(...diagnostics.splice(before).filter((w) => !diagnostics.some((d) => d.file === w.file && d.line === w.line && d.column === w.column && d.message === w.message)))
