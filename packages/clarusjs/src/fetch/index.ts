@@ -213,8 +213,8 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
             out = e.value
           } else if (forced != 1 && e.pending) out = e.pending // the same key asked at the same time: one request
           else {
-            // ponytail: own signal, so it (and its retries) ends even if this resource goes; abort if nobody awaits.
-            const rs = within(new AbortController().signal, options.timeout)
+            // The entry's own signal: the request goes on while a resource or a prefetch waits for it (#868 C4).
+            const rs = within((e.ac = new AbortController()).signal, options.timeout)
             const first = fetcher({ signal: rs }) // reads here are tracked
             if (first === undefined || first === null || first === false) state = 'not ready'
             else out = track(e, retrying(first, () => fetcher({ signal: rs }), rs))
@@ -425,6 +425,7 @@ type Entry = {
   key: unknown[]; value?: unknown; has: boolean; at: number; invalid: boolean
   seq: number // bumped by each request, invalidate(), setData() and mutate(): only the newest answer is stored
   pending?: Promise<unknown>; users: Set<User>; keep?: number; drop?: ReturnType<typeof setTimeout>
+  ac?: AbortController // a resource's request: aborted when no resource waits for it
 }
 const KEEP = 5 * 60_000
 const cache = new Map<string, Entry>()
@@ -456,6 +457,7 @@ const entryOf = (key: unknown[]): Entry => {
 const release = (e: Entry, leaving?: User) => {
   e.keep = e.users.size ? Math.max(...[...e.users].map((u) => u.keep)) : leaving?.keep ?? e.keep
   if (e.users.size) return
+  if (e.ac) e.ac.abort(), (e.pending = e.ac = undefined)
   clearTimeout(e.drop)
   e.drop = setTimeout(() => { if (!e.users.size) cache.delete(hash(e.key)) }, e.keep ?? KEEP)
 }
@@ -566,6 +568,7 @@ export function setData<T>(key: CacheKey, value: T | ((prev: T | undefined) => T
 export function prefetch<T>(key: CacheKey, fetcher: (ctx: { signal: AbortSignal }) => T | Promise<T>): Promise<void> {
   if (!browser) return Promise.resolve()
   const e = entryOf(key)
+  e.ac = undefined // a resource's request it waits for goes on
   const p = e.has && !e.invalid ? Promise.resolve() : e.pending ?? track(e, (async () => fetcher({ signal: new AbortController().signal }))())
   release(e)
   return p.then(() => {}, () => {})

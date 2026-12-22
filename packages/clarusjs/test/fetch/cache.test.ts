@@ -451,3 +451,32 @@ test('#838·8: interval refetches of one key share the request in flight; refetc
   expect(f).toHaveBeenCalledTimes(3)
 })
 
+test('#868 C4: a keyed request is aborted when its last resource goes (dispose or a new key), not while another waits', async () => {
+  const name = uniq()
+  const signals: AbortSignal[] = []
+  const f = vi.fn(({ signal }: { signal: AbortSignal }) => { signals.push(signal); return new Promise<number>(() => {}) })
+  const where = state('one')
+  const closeA = scope(() => { resource(f, { key: () => [name, 'shared'] }) })
+  const closeB = scope(() => { resource(f, { key: () => [name, 'shared'] }) })
+  expect(f).toHaveBeenCalledTimes(1)
+  closeA()
+  expect(signals[0]!.aborted).toBe(false) // b still waits for it
+  closeB()
+  expect(signals[0]!.aborted).toBe(true)
+  // A new key: the old key's request goes with its last waiter.
+  resource(f, { key: () => [name, where.get()] })
+  where.set('two')
+  expect(signals[1]!.aborted).toBe(true)
+  expect(signals[2]!.aborted).toBe(false)
+  // Asked again right after: a new request, not the aborted one.
+  scope(() => { resource(f, { key: () => [name, 'shared'] }) })
+  expect(f).toHaveBeenCalledTimes(4)
+  expect(signals[3]!.aborted).toBe(false)
+  // A prefetch waiting on a resource's request keeps it going.
+  const p = uniq()
+  const closeP = scope(() => { resource(f, { key: () => [p] }) })
+  void prefetch([p], f)
+  closeP()
+  expect(f).toHaveBeenCalledTimes(5) // the prefetch joined the request
+  expect(signals[4]!.aborted).toBe(false)
+})
