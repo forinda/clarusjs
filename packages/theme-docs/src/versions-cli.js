@@ -187,7 +187,8 @@ async function fetchCommand() {
   }
   // The live pages' links into the archives (the version menu's), to pages each archive has; and each archived page's
   // banner link to the latest docs, to a page they have (#1750)
-  const all = readdirSync(out, { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/'))
+  // Files only, as for the archives: a folder with no index.html is no page (#1774 review)
+  const all = readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => !e.isDirectory()).map((e) => relative(out, join(e.parentPath, e.name)).replaceAll('\\', '/'))
   const archived = (/** @type {string} */ rel) => pages.has(/^v([^/]+)\//.exec(rel)?.[1] ?? '')
   const live = archivePaths(all.filter((rel) => !archived(rel)))
   for (const rel of all) {

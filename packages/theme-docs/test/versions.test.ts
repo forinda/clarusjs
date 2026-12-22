@@ -183,6 +183,9 @@ test('fetch: unpacks each archive, with _redirects for each version\'s 404 and r
     // An archived page removed since: its banner's link to the latest docs (#1750)
     mkdirSync(join(arch, 'guide/old'), { recursive: true })
     writeFileSync(join(arch, 'guide/old/index.html'), '<body><div class="old-version-banner" role="note">0.19. <a href="/guide/old" target="_self">Same page in the latest docs</a></div></body>')
+    // A folder of the live site that is no page (guide/ has no index.html there): no page to link to either
+    mkdirSync(join(arch, 'guide'), { recursive: true })
+    writeFileSync(join(arch, 'guide/index.html'), '<body><div class="old-version-banner" role="note">0.19. <a href="/guide" target="_self">Same page in the latest docs</a></div></body>')
     // A live page newer than 0.19: its version menu links to the same path there, which 0.19 doesn't have
     mkdirSync(join(site, 'dist/client/guide/security'), { recursive: true })
     writeFileSync(join(site, 'dist/client/guide/security/index.html'), '<a href="/v0.19/guide/security">v0.19</a><a href="/v0.19/guide/lists">l</a><a href="/v0.19/guide">g</a>')
@@ -197,8 +200,9 @@ test('fetch: unpacks each archive, with _redirects for each version\'s 404 and r
   execFileSync(process.execPath, [cli, 'fetch', '--from', 'archives'], { cwd: site, stdio: 'ignore' })
   expect(readFileSync(join(site, 'dist/client/v0.19/guide/lists/index.html'), 'utf8')).toBe('lists 0.19')
   expect(readFileSync(join(site, 'dist/client/_redirects'), 'utf8')).toBe('/v0.18/* /:splat 301\n/v0.19/* /v0.19/404.html 404\n')
-  expect(readFileSync(join(site, 'dist/client/guide/security/index.html'), 'utf8')).toBe('<a href="/v0.19/">v0.19</a><a href="/v0.19/guide/lists">l</a><a href="/v0.19/">g</a>')
+  expect(readFileSync(join(site, 'dist/client/guide/security/index.html'), 'utf8')).toBe('<a href="/v0.19/">v0.19</a><a href="/v0.19/guide/lists">l</a><a href="/v0.19/guide">g</a>') // 0.19 has /guide
   expect(readFileSync(join(site, 'dist/client/v0.19/guide/old/index.html'), 'utf8')).toContain('<a href="/" target="_self">')
+  expect(readFileSync(join(site, 'dist/client/v0.19/guide/index.html'), 'utf8')).toContain('<a href="/" target="_self">')
   // Vercel (adapter: 'vercel'): into .vercel/output/static, with routes and overrides in its config.json
   const vsite = make()
   mkdirSync(join(vsite, '.vercel/output/static'), { recursive: true })
