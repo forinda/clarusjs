@@ -81,7 +81,8 @@ export function clarusjsDeclarations(): Record<string, string> {
     rootDir: clarusjsDir, outDir: '/out',
   })
   const files: Record<string, string> = {}
-  program.emit(undefined, (file, text) => { files['/node_modules/clarusjs/' + relative('/out', file)] = text })
+  // Forward slashes on Windows too: types.ts looks the files up by URL-like path (#1774 review)
+  program.emit(undefined, (file, text) => { files['/node_modules/clarusjs/' + relative('/out', file).replaceAll('\\', '/')] = text })
   const exports = Object.fromEntries(Object.entries(pkg.exports).map(([name, path]) => [name, { types: path.replace(/\.ts$/, '.d.ts') }]))
   files['/node_modules/clarusjs/package.json'] = JSON.stringify({ name: 'clarusjs', type: 'module', exports })
   return files
