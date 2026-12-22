@@ -1940,7 +1940,7 @@ test('sitemap.xml lists static pages with dates, but not client routes', async (
 })
 
 test('#852: the view-transitions demo pages are noindex, like the swatch demos', async ({ request }) => {
-  for (const path of ['/demos/view-transitions/one', '/demos/view-transitions/two', '/demos/swatch/teal']) {
+  for (const path of ['/demos/view-transitions/one', '/demos/view-transitions/two', '/demos/swatch/teal', '/demos/layouts', '/demos/layouts/section', '/demos/layouts/section/own']) {
     expect(await (await request.get(path)).text(), path).toContain('<meta name="robots" content="noindex">')
   }
 })

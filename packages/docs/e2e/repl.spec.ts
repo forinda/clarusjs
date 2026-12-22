@@ -275,7 +275,7 @@ test.describe('/repl', () => {
     await frame.getByLabel('Email').fill('ada@example.com')
     await frame.getByLabel('Postal code').fill('12')
     await frame.getByRole('button', { name: 'Next' }).click()
-    await expect(frame.getByText('A postal code has 5 digits.')).toBeVisible() // the schema's message, on its field
+    await expect(frame.locator('[data-cl-message]', { hasText: 'A postal code has 5 digits.' })).toBeVisible() // the schema's message, on its field (also said in the page's status region, #1755)
     await frame.getByLabel('Postal code').fill('12345')
     await frame.getByRole('button', { name: 'Next' }).click()
     // Step 2, payment: the card number fails the schema's checksum, the expiry is in the past.
@@ -283,8 +283,8 @@ test.describe('/repl', () => {
     await frame.getByLabel('Card number').fill('4242 4242 4242 4241')
     await frame.getByLabel('Expiry (MM/YY)').fill('01/20')
     await frame.getByRole('button', { name: 'Next' }).click()
-    await expect(frame.getByText("That card number isn't valid.")).toBeVisible()
-    await expect(frame.getByText('That card has expired.')).toBeVisible()
+    await expect(frame.locator('[data-cl-message]', { hasText: "That card number isn't valid." })).toBeVisible()
+    await expect(frame.locator('[data-cl-message]', { hasText: 'That card has expired.' })).toBeVisible()
     await frame.getByLabel('Card number').fill('4242 4242 4242 4242')
     await frame.getByLabel('Expiry (MM/YY)').fill('12/39')
     await frame.getByRole('button', { name: 'Next' }).click()
@@ -293,7 +293,7 @@ test.describe('/repl', () => {
     await expect(frame.getByText('Ada Lovelace, 12345')).toBeVisible()
     await expect(frame.getByText('•••• 4242')).toBeVisible()
     await frame.getByRole('button', { name: 'Place order' }).click()
-    await expect(frame.getByRole('status')).toContainText('Thanks, Ada! Your order is placed.')
+    await expect(frame.locator('[role=status]:not([data-cl-live])')).toContainText('Thanks, Ada! Your order is placed.') // not the engine's own region (#1755)
   })
 
   test('the Combobox example is the site\'s combobox file: search and pick in the preview', async ({ page }) => {

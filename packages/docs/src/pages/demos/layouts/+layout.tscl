@@ -3,6 +3,7 @@
 @import docsLayout from '~/layouts/docs.tscl'
 
 <docsLayout [title]="'Layouts that fill their parents'" [path]="'/guide/layouts'" [source]="'/demos/layouts'" [description]="'A folder layout filling the slot of the layout around it.'">
+  <cl-head><meta name="robots" content="noindex" /></cl-head>
   <aside class="lf-side" aria-label="Section menu">
     <slot name="menu"><p>No section menu here.</p></slot>
   </aside>
