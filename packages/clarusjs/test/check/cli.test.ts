@@ -443,6 +443,24 @@ test('state([]) starts an array of anything (scripts are JavaScript: no state<st
   expect(check({ root, typescript }).diagnostics.map((d) => `${d.line} ${d.code}`)).toEqual(['5 TS2339']) // only $event.nope on a MouseEvent
 })
 
+test('#832 P10: an element\'s events are typed from its own event map (video, audio, body, svg); unknown names stay CustomEvent', () => {
+  const root = project({
+    'src/components/c.tscl': [
+      '<script>',
+      '  function f(x) { return x }',
+      '</script>',
+      '<body (hashchange)="f($event.newURL)" (rate)="f($event.detail)">',
+      '  <video (enterpictureinpicture)="f($event.pictureInPictureWindow)" (play)="f($event.nope)"></video>',
+      '  <audio (encrypted)="f($event.initDataType)"></audio>',
+      '  <svg (hashchange)="f($event.newURL)"><circle (hashchange)="f($event.newURL)" (click)="f($event.clientX)" /></svg>',
+      '</body>',
+      '',
+    ].join('\n'),
+  })
+  // only $event.nope on play (an Event) and the circle's hashchange (not an SVG element's event: a CustomEvent)
+  expect(check({ root, typescript }).diagnostics.filter((d) => d.code.startsWith('TS')).map((d) => `${d.line}:${d.column} ${d.code}`)).toEqual(['5:86 TS2339', '7:71 TS2339'])
+})
+
 // Review fixes for #212.
 test('review: a symlinked root; a converted page importing a package component is still checked through it', () => {
   const real = project({
@@ -969,6 +987,31 @@ test("#862: a page's fill for a slot its folder layout doesn't have is a located
   })
   expect(check({ root, typescript }).diagnostics).toEqual([
     { file: 'src/pages/index.tscl', line: 1, column: 7, severity: 'error', code: 'clarus', message: 'its layout src/pages/+layout.tscl has no slot "sidebr": did you mean "sidebar"? (its slots: sidebar)' },
+  ])
+})
+
+// #850·1: a page's top-level fills go to the innermost layout with each slot, as the build routes them.
+test("#850: a page's fills for its outer and inner layouts' slots are typed by each; one neither has is located", () => {
+  const root = project({
+    'src/pages/+layout.tscl': '<div><aside><slot name="sidebar" [width]="2" /></aside><slot /></div>\n',
+    'src/pages/docs/+layout.tscl': '<section><nav><slot name="crumbs" /></nav><slot /></section>\n',
+    'src/pages/docs/intro.tscl': "@slot('sidebar', { width }) {\n  <p>{{ width.toFixed(1) }}</p>\n}\n@slot('crumbs') {\n  <p>Docs</p>\n}\n<h1>Intro</h1>\n@slot('sidbar') {\n  x\n}\n",
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([
+    { file: 'src/pages/docs/intro.tscl', line: 8, column: 7, severity: 'error', code: 'clarus', message: 'its layouts src/pages/+layout.tscl and src/pages/docs/+layout.tscl have no slot "sidbar": did you mean "sidebar"? (their slots: crumbs, sidebar)' },
+  ])
+})
+
+// #1732 review: only the innermost layout takes the default slot (the build never routes it outward), so a page whose
+// inner layout has no <slot /> can't fill default because the outer one has it.
+test("#850: an outer layout's default slot doesn't take a page's default fill", () => {
+  const root = project({
+    'src/pages/+layout.tscl': '<div><slot /></div>\n',
+    'src/pages/docs/+layout.tscl': '<section><nav><slot name="crumbs" /></nav></section>\n',
+    'src/pages/docs/intro.tscl': "@slot('crumbs') {\n  <p>Docs</p>\n}\n@slot('default') {\n  <h1>Intro</h1>\n}\n",
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([
+    expect.objectContaining({ file: 'src/pages/docs/intro.tscl', line: 4, severity: 'error', message: expect.stringContaining('"default"') }),
   ])
 })
 

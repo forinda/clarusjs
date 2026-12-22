@@ -1155,9 +1155,10 @@ export function createHandler(
       checkPage(found.route.path, html, { fragments: options.fragments && mode !== 'client' })
       // A page that isn't a whole document is put in a minimal one, so every page's head is completed the same way.
       // site.lang (#1070), else en; a page in another language writes its own <html lang> (or a layout does).
-      if (!/<html[\s>]/i.test(maskComments(html))) html = `<!doctype html><html lang="${escape(options.site?.lang ?? 'en')}"><head><meta charset="utf-8">${viewport}<title>clarusjs</title></head><body>${html}</body></html>`
+      const mask = masker()
+      if (!/<html[\s>]/i.test(mask(html))) html = `<!doctype html><html lang="${escape(options.site?.lang ?? 'en')}"><head><meta charset="utf-8">${viewport}<title>clarusjs</title></head><body>${html}</body></html>`
       try {
-        html = completeHead(html, maskComments, { ...options.head, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, wantsFrag) }, options.dev ? () => untemplated(found.route.file) : undefined)
+        html = completeHead(html, mask, { ...options.head, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, wantsFrag) }, options.dev ? () => untemplated(found.route.file) : undefined)
       } catch (err) {
         return fail(`${found.route.file}: ${(err as Error).message}`, err)
       }
@@ -1165,7 +1166,7 @@ export function createHandler(
         // The page rendered here, with its built-once load(), only for its head: the shell takes its own tags (title,
         // description, social card) and <html> attributes (lang), so a shared link unfurls without JavaScript (#852).
         // The router renders the page itself in the browser.
-        const masked = maskComments(html)
+        const masked = mask(html)
         const open = /<html\b(?:[^>"']|"[^"]*"|'[^']*')*>/i.exec(masked)
         const attrs = open ? html.slice(open.index + 5, open.index + open[0].length - 1) : ''
         // In matching order (static before dynamic, as on the server): the router takes the first match.
@@ -1183,7 +1184,7 @@ export function createHandler(
         const { titleTemplate: _, ...siteHead } = options.head ?? {}
         let page: string
         try {
-          page = withPageTags(completeHead(shell, maskComments, { ...siteHead, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, false) }), html, maskComments)
+          page = withPageTags(completeHead(shell, mask, { ...siteHead, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, false) }), html, mask)
         } catch (err) {
           return fail(`${found.route.file}: ${(err as Error).message}`, err)
         }
@@ -1194,7 +1195,7 @@ export function createHandler(
         const fragment = toFragment(html).replace(/^(<title\b[^>]*>[\s\S]*?<\/title\s*>)/i, (t) => t + pageLinks(found.route) + buildMeta)
         return new Response(head ? null : fragment, { status, headers: { 'content-type': 'text/html; charset=utf-8' } })
       }
-      const visible = maskComments(html)
+      const visible = mask(html)
       const hasIslands = visible.includes('<cl-island ')
       // Only pages with islands get a script, and only the loader; it fetches each island's own chunk. With fragment
       // navigation every page gets the navigation script instead, which brings the loader for islands that arrive.
@@ -1204,7 +1205,7 @@ export function createHandler(
       const script = nav
         ? `<script type="module" src="${options.navUrl ?? '/cl-nav.js'}"></script>`
         : hasIslands ? `<script type="module" src="${loaderUrl}"></script>` : ''
-      const body = fullDocument(html, style, script)
+      const body = fullDocument(html, style, script, mask)
       return new Response(head ? null : body, { status, headers: { 'content-type': 'text/html; charset=utf-8' } })
     }
   }
@@ -1284,20 +1285,28 @@ function maskComments(html: string): string {
     .replace(/(<(script|style)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)/gi, (_, open: string, _tag: string, body: string, close: string) => open + ' '.repeat(body.length) + close)
 }
 
+/** maskComments, computed once per string: a response's lookups share one mask per version of its page (#917·6). */
+function masker(): (html: string) => string {
+  const seen = new Map<string, string>()
+  return (html) => {
+    let masked = seen.get(html)
+    if (masked === undefined) seen.set(html, (masked = maskComments(html)))
+    return masked
+  }
+}
+
 /** A page whose layout renders the whole document: add the doctype if missing, and put style/script in place. */
-function fullDocument(html: string, style: string, script: string): string {
+function fullDocument(html: string, style: string, script: string, mask: (html: string) => string): string {
+  const masked = mask(html)
   // A BOM or a comment may come first (\s covers U+FEFF; comments are masked to spaces).
-  let out = /^\s*<!doctype/i.test(maskComments(html)) ? html : `<!doctype html>${html}`
-  if (style) {
-    const head = maskComments(out).search(/<\/head>/i)
-    out = head === -1 ? out + style : out.slice(0, head) + style + out.slice(head)
-  }
-  if (script) {
-    const bodies = [...maskComments(out).matchAll(/<\/body>/gi)]
-    const body = bodies.length ? bodies[bodies.length - 1]!.index! : -1
-    out = body === -1 ? out + script : out.slice(0, body) + script + out.slice(body)
-  }
-  return out
+  const doctype = /^\s*<!doctype/i.test(masked) ? '' : '<!doctype html>'
+  // Both places are found in the one mask: style before </head>, script before the last </body> (else at the end).
+  const end = (at: number) => (at === -1 ? html.length : at)
+  const head = end(masked.search(/<\/head>/i))
+  const body = end([...masked.matchAll(/<\/body>/gi)].at(-1)?.index ?? -1)
+  return doctype + (head <= body
+    ? html.slice(0, head) + style + html.slice(head, body) + script + html.slice(body)
+    : html.slice(0, body) + script + html.slice(body, head) + style + html.slice(head))
 }
 
 /**
@@ -1513,5 +1522,23 @@ function sameOrigin(request: Request, site?: string, trusted: string[] = []): bo
     if (site) try { allowed.push(new URL(site).origin) } catch {}
   }
   for (const t of trusted) try { allowed.push(new URL(t).origin) } catch {}
-  return allowed.includes(origin)
+  if (allowed.includes(origin)) return true
+  if (!cross) schemeHint(origin, new URL(request.url).origin)
+  return false
+}
+
+let hinted = false
+/**
+ * Once per process: a refused write whose Origin differs from the request URL's only by http and https (#859·3) is
+ * usually a proxy that ends HTTPS, so name the settings that give the server the site's address.
+ */
+function schemeHint(origin: string, own: string): void {
+  if (hinted) return
+  let a: URL
+  try { a = new URL(origin) } catch { return }
+  const b = new URL(own)
+  if (a.hostname !== b.hostname || a.protocol === b.protocol || ![a, b].every((u) => /^https?:$/.test(u.protocol))) return
+  hinted = true
+  // The two origins as URL normalizes them (no header text is logged as sent)
+  console.warn(`[clarusjs] a write from ${a.origin} to ${b.origin} was refused as cross-site: behind a proxy that ends HTTPS, set the site's address with ORIGIN (or clarusjs serve --origin) or site.url in the clarusjs plugin (https://clarusjs.com/guide/deploy)`)
 }

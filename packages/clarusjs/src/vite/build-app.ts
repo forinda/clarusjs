@@ -196,7 +196,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       // to a redirect under it (/.nojekyll/old), and is written again below if there's room.
       const marker = resolve(out, '.nojekyll')
       if (existsSync(marker) && statSync(marker).isFile() && !statSync(marker).size && !(builder.config.publicDir && existsSync(resolve(builder.config.publicDir, '.nojekyll')))) rmSync(marker)
-      writeRedirects(out, options.redirects, basePath(builder.config.base).replace(/\/$/, ''), routes)
+      writeRedirects(out, options.redirects, basePath(builder.config.base).replace(/\/$/, ''), routes, options.site?.url)
       const moved = Object.keys(options.redirects).map((from) => (from.length > 1 ? from.replace(/\/+$/, '') : from))
       pageRoutes.push(...moved)
       clientRoutes.push(...moved)

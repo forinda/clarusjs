@@ -4,7 +4,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { autoImport, type ComponentNames } from '../compiler/components.ts'
 import { compile } from '../compiler/index.ts'
-import { parse } from '../compiler/parse.ts'
+import { parse, slotNames } from '../compiler/parse.ts'
 import { resolvePackage } from './build.ts'
 import type { IslandWhy, RouteParts } from './manifest.ts'
 import { islandReason } from '../compiler/ir.ts'
@@ -174,6 +174,20 @@ export function pageLayouts(root: string, file: string, files: Files): string[] 
     return layouts.length && parseFile(file, files.read(file, root), files.names(root)).layout === 'none' ? [] : layouts
   } catch {
     return layouts // compile reports it
+  }
+}
+
+/**
+ * Each of a page's layouts' named slots (#850), in order, for compile(): a top-level fill goes to the innermost layout
+ * with its slot. Undefined when one doesn't parse (its own compile reports it).
+ * ponytail: in dev, a page compiled before its layout gained a slot keeps its routing until the page compiles again.
+ */
+export function layoutSlotsOf(root: string, layouts: string[] | undefined, files: Files): string[][] | undefined {
+  if (!layouts?.length) return undefined
+  try {
+    return layouts.map((l) => { const file = resolve(root, l.replace(/^\//, '')); return slotNames(parseFile(file, files.read(file, root), files.names(root)).nodes) })
+  } catch {
+    return undefined
   }
 }
 

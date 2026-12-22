@@ -6,6 +6,8 @@ const TAG = '$cl'
 let warned = false
 type Env = { env?: { DEV?: boolean; SSR?: boolean } }
 type Tagged = { [TAG]: string; v?: unknown }
+/** #837·2: the path of the last object encode() entered (server only), for toBrowser()'s too-deep error. @internal */
+export let deepest = ''
 
 /**
  * JSON plus Date, Map, Set, undefined, NaN, ±Infinity, -0 and BigInt. Objects that themselves have a `$cl` key are
@@ -34,6 +36,12 @@ function encode(value: unknown, path: string, seen: Set<object>): unknown {
       return fail(`it is a ${typeof value}`)
     case 'object': {
       if (value === null) return null
+      // Server only (#837·2; outside Vite too, where env is undefined): a browser build (SSR false) drops both, so
+      // toBrowser() needs no walk of its own. h() output is HTML for server-rendered pages, not data.
+      if ((import.meta as Env).env?.SSR !== false) {
+        deepest = path
+        if ((value as { [k: symbol]: unknown })[Symbol.for('clarusjs.html')] === true) fail("it is h() output (HTML for server-rendered pages); an island's props and a client route's data can only be data")
+      }
       if (seen.has(value)) return fail('circular reference')
       seen.add(value)
       try {

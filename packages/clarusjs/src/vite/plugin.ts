@@ -12,9 +12,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { serverOnly, serverOnlyMessage } from './server-only.ts'
 import { createLogger, isFileLoadingAllowed, loadEnv, normalizePath, type Plugin, type UserConfig, type ViteDevServer } from 'vite'
 import { compile, ClarusError } from '../compiler/index.ts'
-import { parse } from '../compiler/parse.ts'
 import { COMPONENT_DIRS, componentIndex } from '../compiler/components.ts'
-import { componentNames } from './libraries.ts'
+import { componentNames, shippingPackages } from './libraries.ts'
 import type { ComponentNames } from '../compiler/components.ts'
 import { documentIn, documentIslandMessage, findClarusFiles, packageOf as packageOfFile, reachableComponents } from './build.ts'
 /**
@@ -55,7 +54,7 @@ import { resolveFolders } from './folders.ts'
 import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, scopeFor, sourceName } from './shared.ts'
 // The browser app's module, as Vite names it (forward slashes on every platform).
 const APP = real(here('../runtime/app')).replace(/\\/g, '/')
-import { clientPages, componentLoaderOf, isStateful, layoutsFor, layoutWarnings, pageGraph, parseFile, type Files } from './graph.ts'
+import { clientPages, componentLoaderOf, isStateful, layoutsFor, layoutSlotsOf, layoutWarnings, pageGraph, parseFile, type Files } from './graph.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
@@ -363,22 +362,24 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const memo = building && buildInputs?.key === key && buildInputs.src === srcList() && [...buildInputs.read].every(([f, t]) => mtime(f) === t) ? buildInputs : undefined
       const read = new Map<string, number>()
       let listed = memo?.listed ?? []
-      if (!env.isPreview && !memo) {
+      // The dev server needs only the packages that ship components: from the dependencies, without reading (and
+      // converting) every page before it starts (#889). A build reads them all, for its islands and stylesheet.
+      const serving = env.command === 'serve' && !env.isPreview
+      const shipped = serving ? shippingPackages(projectRoot) : undefined
+      if (!env.isPreview && !memo && !shipped) {
         const reading = progress('reading components', 0, say)
         // Files a page source included are read too: an edit to one can make its page an island (or not).
         listed = files.components(projectRoot, (file) => { read.set(file, mtime(file)); reading.tick(relative(projectRoot, file).split(sep).join('/')) }, (dep) => read.set(dep, mtime(dep)))
         reading.done(`${listed.length} files`)
       }
       if (!env.isPreview) {
-        for (const file of listed) {
-          const name = packageOfFile(file)
-          if (name) shipping.add(name)
-        }
+        const parts = shipped ?? listed.flatMap((file) => { const name = packageOfFile(file); return name ? [[name, file] as const] : [] })
+        for (const [name] of parts) shipping.add(name)
         // and @clarusjs ones: some ship .ts sources, which Node won't strip under node_modules (#1163)
         config.ssr = { noExternal: [...shipping, /^@clarusjs\//] }
         // Vite's scan skips .tscl under node_modules: their imports would load raw, a second copy (#1166)
         if (env.command === 'serve') {
-          const include = packageImports(listed.flatMap((file) => { const name = packageOfFile(file); return name ? [[name, file] as const] : [] }))
+          const include = packageImports(parts)
           if (include.length) config.optimizeDeps = { include }
         }
         // Vercel and Cloudflare run the server with nothing installed: every dependency goes in the bundle.
@@ -639,7 +640,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         // Imports that aren't relative or root paths must resolve (an alias, a package): otherwise a located error at
         // the @import, naming it, rather than Vite's error about the compiled module.
         let parsed
-        try { parsed = parse(code, file) } catch { parsed = null } // compile reports it below
+        try { parsed = parseFile(file, code, files.names(root)) } catch { parsed = null } // compile reports it below
         for (const imp of parsed ? [...parsed.imports, ...parsed.dataImports, ...parsed.cssImports] : []) {
           if (/^[./]/.test(imp.from) || /^[a-z]+:/i.test(imp.from)) continue
           if (await this.resolve(imp.from.replace(/\?.*$/, ''), id)) continue
@@ -659,7 +660,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           // A page's folder and config layouts (#456): its template is wrapped in them.
           const layouts = files.layouts(file, root)
           // Vite's base for root-relative URL attributes (a CDN base: page links stay as they are)
-          const out = compile(code, { file, target, clientUrl, renderImports, scope: scopeFor(root, file), collapseWhitespace, loader, hot, icon: iconsFor(file), layouts, components: files.names(root), base: /^https?:\/\//.test(base) ? '/' : base })
+          const out = compile(code, { file, target, clientUrl, renderImports, scope: scopeFor(root, file), collapseWhitespace, loader, hot, icon: iconsFor(file), layouts, layoutSlots: layoutSlotsOf(root, layouts, files), components: files.names(root), base: /^https?:\/\//.test(base) ? '/' : base })
           // Every component compiles for the server once: warnings from there, so each is said once.
           if (consumer === 'server' && !renderQuery) for (const w of out.warnings) this.warn(w.message)
           // Vite draws its own line on a terminal while it transforms: ours only in CI logs, and the phase's summary.

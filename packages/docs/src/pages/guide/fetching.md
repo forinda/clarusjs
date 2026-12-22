@@ -257,6 +257,7 @@ Give a resource a `key`, and its answers are cached by it: a key seen before com
 - **The key is the cache's name for the request.** Put in it everything the request depends on (the page, the filter), and keep it to plain values: `{ page, q }` and `{ q, page }` are the same key.
 - **Shared.** Resources with the same key, in any island on the page, share one entry and one request.
 - **`invalidate(prefix)`** matches keys element by element: `invalidate(['records'])` matches `['records', { page: 2 }]`, not `['recordsArchive']`.
+- **After signing out with `fetch()`,** call `invalidate()` with no prefix: the cache lives as long as the page, so without it the answers fetched for the old session stay in use. A full page load (`location.assign('/')`) starts the cache empty.
 - **`setData(key, fn)`** changes a cached answer right away (an optimistic edit); **`prefetch(key, fetcher)`** fetches one ahead.
 - **Memory.** An answer nothing shows is dropped after 5 minutes (`keep`). The cache lives in the page: it survives [fragment navigation](./fragment-navigation.md), not a full reload. Without the [client router](/guide/client-routes) or `fragments: true`, a link to another page, `navigate()` and [`setSearch()`](/guide/navigation#query-strings) all load a new document (a link to a `#section` of the same page doesn't), so a filter or page number kept in the query starts the cache empty each time.
 
@@ -299,6 +300,35 @@ Then `key: () => ['posts', page]` and `invalidate(['posts'])` type-check, and `i
 - A page's [`load()`](/guide/routing#loading-data) does the same from a separate file, and also gets the request (`params`, `cookies`, `locals`). Use `load()` when you need those, or to share the loading between pages.
 
 This site's [explained page](/guide/explained) uses one: it computes its numbers and awaits the commit it was built from.
+
+### Your own endpoints
+
+Server code that needs what one of your [endpoints](/guide/api-routes) answers should call the code behind it, not the endpoint. Put that code in a server-only module (under `src/server/`, or named `*.server.ts`) and import it from both:
+
+```ts
+// src/server/posts.ts
+export async function latestPosts(limit: number) {
+  return db.posts.findMany({ orderBy: { date: 'desc' }, take: limit })
+}
+
+// src/pages/api/posts.ts
+import type { RequestHandler } from 'clarusjs/server'
+import { latestPosts } from '../../server/posts.ts'
+export const GET: RequestHandler = async () => Response.json(await latestPosts(10))
+
+// src/pages/index.load.ts
+import { latestPosts } from '../server/posts.ts'
+export async function load() {
+  return { posts: await latestPosts(5) }
+}
+```
+
+Fetching the endpoint from the server instead doesn't work well:
+
+- **A relative URL fails.** On the server there's no page to resolve it against: `json('/api/posts')` throws (`Failed to parse URL from /api/posts` in Node).
+- **The visitor's cookies aren't sent.** A `fetch()` on the server is a new request from the server itself, so an endpoint that reads the session sees no one signed in, unless you copy the headers over yourself.
+- **A static page has no server to ask.** It renders at build, when no server is running, and a static host serves no endpoints.
+- **It costs a round trip** through the network and the handler, for a function you could have called.
 
 ### In an island: `@await`
 

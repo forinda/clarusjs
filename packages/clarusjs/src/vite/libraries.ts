@@ -1,11 +1,11 @@
 // Component libraries: auto-imports from installed packages. The app lists them (`components.libraries`), each describes
 // itself in its package.json (`"clarusjs": { "components": "./src", "prefix": "ui" }`). The plugin and `clarusjs check`
 // resolve the names and write them to .clarusjs/components.json, which the editor reads (it doesn't run the Vite config).
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { COMPONENT_DIRS, componentIndex, libraryNames, withLibraries, type ComponentNames, type Library } from '../compiler/components.ts'
-import { findClarusFiles } from './build.ts'
+import { findClarusFiles, packageOf } from './build.ts'
 
 /**
  * A library the app uses: its package name, or the name with the tag prefix the app wants instead of the library's.
@@ -99,4 +99,51 @@ export function readComponents(root: string): { dirs?: string[]; names: Componen
 /** The libraries' names the plugin or `clarusjs check` last wrote for this app, if either has run. */
 export function readComponentNames(root: string): ComponentNames | undefined {
   return readComponents(root)?.names
+}
+
+/** A package's .tscl files, outside its node_modules and dot folders. */
+function packageFiles(dir: string): string[] {
+  const out: string[] = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.') || entry.name === 'node_modules') continue
+    const path = resolve(dir, entry.name)
+    if (entry.isDirectory()) out.push(...packageFiles(path))
+    else if (entry.name.endsWith('.tscl')) out.push(path)
+  }
+  return out
+}
+
+/**
+ * The installed packages that ship components (#889): the app's dependencies with .tscl files, and
+ * the dependencies of those, as `[package, file]` for each file (real paths). Found without reading a page, for the
+ * dev server; a build reads every page instead. A linked package (a workspace one, outside node_modules) is skipped,
+ * as the page walk's packageOf skips it: Vite already bundles linked packages.
+ * ponytail: declared dependencies only; a component reached through a package the app doesn't declare (hoisted)
+ * isn't found here, nor a package's page-source file (only .tscl).
+ */
+export function shippingPackages(root: string): [name: string, file: string][] {
+  const out: [string, string][] = []
+  const seen = new Set<string>()
+  const deps = (dir: string, peers: boolean): string[] => {
+    let meta: Record<string, Record<string, string> | undefined>
+    try { meta = JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8')) as typeof meta } catch { return [] }
+    return Object.keys({ ...meta.dependencies, ...meta.optionalDependencies, ...(peers ? meta.peerDependencies : meta.devDependencies) })
+  }
+  const queue = deps(root, false).map((name) => [root, name] as const)
+  while (queue.length) {
+    const [from, name] = queue.shift()!
+    const found = packageDir(from, name)
+    if (!found) continue
+    const dir = realpathSync(found)
+    if (seen.has(dir)) continue
+    seen.add(dir)
+    // named as installed (an aliased dependency by its real name), as the page walk names it
+    const installed = packageOf(resolve(dir, 'package.json'))
+    if (!installed) continue
+    const shipped = packageFiles(dir)
+    if (!shipped.length) continue
+    for (const file of shipped) out.push([installed, file])
+    for (const dep of deps(dir, true)) queue.push([dir, dep])
+  }
+  return out
 }

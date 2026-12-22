@@ -41,10 +41,12 @@ test('build: each page is parsed and checked for state once per source, though t
   const client = count(vi.mocked(compile).mock.calls.filter(([, o]) => o.target === 'client').map(([, o]) => name(o.file)!))
   expect(client.get('pages/a.note') ?? 0).toBe(0)
   expect(client.get('components/counter.tscl')).toBe(2)
-  // Parses: one shared by the page graph, reachable components, layouts and the stateful check; the transform's import
-  // check and its server compile.
+  // Parses: one shared by the page graph, reachable components, layouts, the stateful check and the transform's import
+  // check in each environment (#887); then each compile's own (the island: the stateful check and its builds).
   const parses = count(vi.mocked(parse).mock.calls.map(([, file]) => name(file ?? '')!))
-  expect(parses.get('pages/a.note')).toBeLessThanOrEqual(3)
+  expect(parses.get('pages/a.note')).toBe(2)
+  expect(parses.get('pages/+layout.tscl')).toBe(2)
+  expect(parses.get('components/counter.tscl')).toBe(5) // 7 before #887
 }, 60_000)
 
 test('build: an island with a <style> is client-compiled once for its CSS and stateful check together (#887)', async () => {

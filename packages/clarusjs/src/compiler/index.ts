@@ -6,6 +6,7 @@ import { isIsland, lower, SPREAD_REFUSED } from './ir.ts'
 import { autoImport, type ComponentNames } from './components.ts'
 import { ELEMENT_ATTRS, knownElement } from './element-attrs.ts'
 import { deprecatedFactory } from './factories.ts'
+import { closest } from './events.ts'
 import { stripTemplate } from './strip-types.ts'
 import { awaitLists, fragmentRoot, parse, rootNodes, type Attr, type TemplateNode } from './parse.ts'
 
@@ -41,6 +42,11 @@ export type CompileOptions = {
    * finds. The page's template is wrapped in them (each gets the route's `path` and `params`); `@layout none` skips them.
    */
   layouts?: string[]
+  /**
+   * Each layout's named slots, in `layouts`' order (#850): a page's top-level `@slot('x')` goes to the innermost layout
+   * with a slot x. Without it, all go to the innermost. Used by the Vite plugin; may change without notice. @internal
+   */
+  layoutSlots?: string[][]
   /**
    * Automatic imports (#458): tag names → component paths, from `componentIndex()`. A tag the template uses that's
    * here and not imported by the file is imported; other hyphenated tags stay HTML.
@@ -110,7 +116,7 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
   const severalRoots = oneRoot(parsed.nodes, options.file)
   const fragmentRoot = unwrapFragments(parsed, options.file, source)
   if (options.components) autoImport(parsed, options.components, options.file, source)
-  if (options.layouts?.length && parsed.layout !== 'none') wrapInLayouts(parsed, options.layouts)
+  if (options.layouts?.length && parsed.layout !== 'none') wrapInLayouts(parsed, options.layouts, options.layoutSlots, options.file, source)
   const warnings: ClarusError[] = []
   if (severalRoots !== undefined) warnings.push(new ClarusError(ONE_ROOT, options.file, source, severalRoots))
   // Every component's top-level elements carry its scope class, styled or not: a parent's scope then takes in a
@@ -133,6 +139,7 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
   for (const o of parsed.script?.oldFactories ?? []) warnings.push(new ClarusError(deprecatedFactory(o.name), options.file, source, o.start))
   // #1475: a parent's class and style on a component's tag fall through to its root, so such a prop is set only by page or island props
   for (const i of parsed.inputs) if (i.name === 'class' || i.name === 'style') warnings.push(new ClarusError(`"${i.name}" as a prop: a parent's ${i.name}="…" on this component goes to its root element, not to this prop; name it for what it means (tone, variant)`, options.file, source, i.nameStart))
+  const bodyRoot = parsed.nodes.some((n) => n.type === 'element' && n.tag === 'body')
   for (const s of parsed.styles) {
     if (s.mode !== 'scoped') { css += s.css; continue }
     // Native @scope: rules apply to the component's top-level elements and inside them (scopeCss lets `.card` match a
@@ -141,7 +148,9 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
     const head = /^(?:\s*@(?:reference|import)\b[^;{]*;)+/.exec(s.css)?.[0] ?? ''
     const statements = head.split(';').map((x) => x.trim()).filter(Boolean).map((x) => `${x};\n`).join('')
     // The limit matches a cl-c- class token (first or after a space), not a class that only contains "cl-c-" (#826).
-    css += `${statements}@scope (.cl-c-${id}) to (:is([class^="cl-c-"], [class*=" cl-c-"]):not(.cl-c-${id}) > *) {${scopeCss(s.css.slice(head.length), id, names, vars).replace(/\s*$/, '')}\n}\n`
+    // #826·3: a rule starting outside the component warns (body is inside it when it's the template's top level)
+    const warn = (text: string, at: number, context: string) => { if (context !== 'body' || !bodyRoot) warnings.push(new ClarusError(text, options.file, source, s.start + head.length + at)) }
+    css += `${statements}@scope (.cl-c-${id}) to (:is([class^="cl-c-"], [class*=" cl-c-"]):not(.cl-c-${id}) > *) {${scopeCss(s.css.slice(head.length), id, names, vars, warn).replace(/\s*$/, '')}\n}\n`
   }
   // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
   if (options.renderImports && parsed.serverScript) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, parsed.serverScript.tag)
@@ -362,11 +371,23 @@ function markRoots(nodes: TemplateNode[], cls: string, components: Set<string>):
 
 /**
  * Wrap a page's template in its layouts (#456): each becomes an imported component (a generated name) around the
- * next, the page's own nodes innermost, so they keep their places and a top-level @slot fill goes to the innermost
- * layout. Each layout gets the route's path and params from the render options.
+ * next, the page's own nodes innermost, so they keep their places. A top-level @slot('x') fill goes to the innermost
+ * layout with a slot x (#850), given `slots`; without them, to the innermost. Each layout gets the route's path and
+ * params from the render options.
  */
-function wrapInLayouts(parsed: ReturnType<typeof parse>, layouts: string[]): void {
-  let nodes = parsed.nodes
+function wrapInLayouts(parsed: ReturnType<typeof parse>, layouts: string[], slots?: string[][], file?: string, source = ''): void {
+  const at = new Map<TemplateNode, number>() // a fill and the layout it goes to
+  if (slots) for (const node of parsed.nodes) {
+    if (node.type !== 'fill' || node.name === 'default') continue
+    const k = slots.findLastIndex((names) => names.includes(node.name))
+    if (k < 0) {
+      const meant = closest(node.name, slots.flat())
+      const each = layouts.map((l, i) => `${l.replace(/^\//, '')}: ${slots[i]?.length ? slots[i]!.join(', ') : 'no named slots'}`).join('; ')
+      throw new ClarusError(`no layout of this page has a slot "${node.name}": ${meant ? `did you mean "${meant}"? ` : ''}(${each})`, file ?? '', source, node.start)
+    }
+    if (k < layouts.length - 1) at.set(node, k)
+  }
+  let nodes = parsed.nodes.filter((n) => !at.has(n))
   for (let k = layouts.length - 1; k >= 0; k--) {
     const name = `__cl_layout_${k}`
     parsed.imports.push({ name, from: layouts[k]!, start: 0 })
@@ -374,7 +395,7 @@ function wrapInLayouts(parsed: ReturnType<typeof parse>, layouts: string[]): voi
       { kind: 'prop', name: 'path', expr: "__cl_opts?.route?.path ?? ''", start: 0 },
       { kind: 'prop', name: 'params', expr: '__cl_opts?.route?.params ?? {}', start: 0 },
     ]
-    nodes = [{ type: 'element', tag: name, attrs, children: nodes, start: 0 }]
+    nodes = [{ type: 'element', tag: name, attrs, children: [...nodes, ...[...at].filter(([, i]) => i === k).map(([n]) => n)], start: 0 }]
   }
   parsed.nodes = nodes
 }

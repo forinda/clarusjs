@@ -24,7 +24,7 @@ A docs site made only of Markdown pages needs no server: no server routes, so no
 
 ## Hosts
 
-- **Netlify and Cloudflare Pages:** connect the repository and set the two settings above. Both read the `_headers` and `_redirects` files the build writes. See [Netlify](/guide/deploy#netlify) and [Cloudflare](/guide/deploy#cloudflare).
+- **Netlify and Cloudflare Pages:** connect the repository and set the two settings above. Both read the `_headers` and `_redirects` files the build writes. See [Netlify](/guide/deploy#netlify) and [Cloudflare](/guide/deploy#cloudflare). That holds for a site at its domain's root; [under a path](#under-a-path) is different on both.
 - **Vercel:** install `@clarusjs/deploy` and add [`vercel()`](/guide/deploy#vercel) to `plugins`, next to `clarusjs()`. The build then writes Vercel's own output (`.vercel/output`), with your headers and redirects as its routes; Vercel doesn't read `_headers` or `_redirects`.
 - **GitHub Pages:** build in a workflow and upload `dist/client`. A project site lives under a path (`user.github.io/my-lib/`): build with that base (below).
 - **Your own server** (nginx, Caddy, Apache): serve `dist/client` with clean URLs and `404.html` for unknown paths. [Any static host](/guide/deploy#any-static-host) has the configs.
@@ -38,6 +38,11 @@ npx vite build --base /my-lib/
 ```
 
 Links in your pages are written from the site's root (`/guide/install`); the build adds the base to every one. See [Deploying under a path](/guide/deploy-under-a-path).
+
+Both hosts serve `dist/client` at the site's root, not under the base:
+
+- **Cloudflare:** add [`cloudflare()`](/guide/deploy#cloudflare) to `plugins`. Under a base the build writes a worker even for a static site: it takes the base's requests and serves the files without it. The worker runs clarusjs's server, so turn on the `nodejs_compat` compatibility flag. On Workers, also list the base in `run_worker_first` (`["/my-lib", "/my-lib/*"]`).
+- **Netlify:** the [`netlify()`](/guide/deploy#netlify) adapter doesn't map a base, so there's no recipe for a site under a path there yet.
 
 ## With archived versions
 

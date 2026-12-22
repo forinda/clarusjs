@@ -97,3 +97,23 @@ test("#850·5: a page's own <cl-head> is marked data-cl-page (its tags then win 
   const component = await importCode(compile(LAYOUT, { file: 'c.tscl', target: 'server', scope: 's' }).code, 'comp-head')
   expect(unscoped(await component.render({}))).not.toContain('data-cl-page')
 })
+
+// #850·1: each top-level fill goes to the innermost layout that has its slot; before, all went to the innermost, so a
+// fill for an outer layout's slot failed the render.
+test('#850: a page fills its outer layout\'s named slot and its inner one\'s; the default content stays innermost', async () => {
+  const shell = '<div class="shell"><aside><slot name="sidebar" /></aside><slot /></div>\n'
+  const section = '<section><nav><slot name="crumbs" /></nav><slot /></section>\n'
+  const o = { file: 'src/pages/docs/index.tscl', target: 'server' as const, scope: 's', layouts: ['/src/pages/+layout.tscl', '/src/pages/docs/+layout.tscl'], layoutSlots: [['sidebar'], ['crumbs']] }
+  const page = "@slot('sidebar') {<p>side</p>}\n@slot('crumbs') {<p>crumbs</p>}\n<h1>Docs</h1>\n"
+  const { render } = await importCode(compile(page, o).code, 'layout-slots', {
+    '/src/pages/+layout.tscl': compile(shell, { file: 'src/pages/+layout.tscl', target: 'server', scope: 's' }).code,
+    '/src/pages/docs/+layout.tscl': compile(section, { file: 'src/pages/docs/+layout.tscl', target: 'server', scope: 's' }).code,
+  })
+  expect(unscoped(await render({}))).toBe('<div class="shell"><aside><p>side</p></aside><section><nav><p>crumbs</p></nav><h1>Docs</h1></section></div>')
+  // A name both have goes to the inner one.
+  const both = compile("@slot('crumbs') {x}\n<h1>Docs</h1>\n", { ...o, layoutSlots: [['crumbs'], ['crumbs']] }).code
+  expect(both.indexOf('"crumbs"')).toBeGreaterThan(both.indexOf('__cl_render___cl_layout_1('))
+  // A name none has: located, each layout's slots, the closest name.
+  expect(() => compile("<h1>Docs</h1>\n@slot('sidbar') {x}\n", o)).toThrow('src/pages/docs/index.tscl:2:1 no layout of this page has a slot "sidbar": did you mean "sidebar"? (src/pages/+layout.tscl: sidebar; src/pages/docs/+layout.tscl: crumbs)')
+  expect(() => compile("@slot('x') {x}\n<h1>Docs</h1>\n", { ...o, layoutSlots: [[], []] })).toThrow('src/pages/docs/index.tscl:1:1 no layout of this page has a slot "x": (src/pages/+layout.tscl: no named slots; src/pages/docs/+layout.tscl: no named slots)')
+})
