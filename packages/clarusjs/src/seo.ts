@@ -96,6 +96,7 @@ export function product(p: {
 /**
  * The organization behind a site: its name, address, logo and profiles elsewhere (`sameAs`).
  * @example
+ * import clarusjs from 'clarusjs/vite'
  * clarusjs({ head: { jsonLd: organization({ name: 'Acme', url: 'https://acme.example' }) } })
  * @stability stable
  * @see https://clarusjs.com/guide/seo#structured-data
@@ -113,6 +114,7 @@ export function organization(o: { name: string; url: string; logo?: string; same
 /**
  * The site itself: its name and address (search engines show the name).
  * @example
+ * import clarusjs from 'clarusjs/vite'
  * clarusjs({ head: { jsonLd: website({ name: 'Acme docs', url: 'https://acme.example/docs/' }) } })
  * @stability stable
  * @see https://clarusjs.com/guide/seo#structured-data

@@ -21,6 +21,7 @@ const docs = (anchor: string) => `https://clarusjs.com/reference/plugins#${ancho
  * @stability experimental
  * @see https://clarusjs.com/reference/plugins#testing-a-plugin
  * @example
+ * import { test } from 'vitest'
  * test('my plugin keeps the rules', () => checkPlugin(myPlugin()))
  */
 export async function checkPlugin(plugin: unknown, options: { site?: string; clarusjs?: ClarusOptions } = {}): Promise<void> {
