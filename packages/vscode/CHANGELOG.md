@@ -9,6 +9,8 @@
 - A component imported in `<script>` (`import Card from './card.tscl'`) works in the editor as an `@import` does: its tags are coloured, hovered and followed to the file, renaming it renames its tags, its path follows a moved file and is completed (#1765).
 - A folder layout's own top-level `@slot('x')` fills are checked in the editor against the layouts around it, as the build checks them: a fill naming a slot none of them has is reported where it is, read from their open text, saved or not. With layouts set in the Vite config, which the editor doesn't read, fills aren't checked (#1746).
 - The bundled `clarusjs check` reports a `form()` `messages` key that names none of the form's fields, validity flags, `schema` or `step` where it's written (#1758).
+- The bundled compiler names a bound field by its path (`[(value)]="form.email"` gets `name="email"`, `address.city` gets `name="address.city"`), unless it has a name of its own or may hold a secret (a password, a type or autocomplete set when rendered, a spread) (#1754).
+- The bundled compiler writes a keyed island `@for` row's key into its marker (`<!--[r:KEY-->`), so the browser adopts server rows by key (#1753).
 
 ## 0.9.0
 
