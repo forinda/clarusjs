@@ -840,10 +840,17 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     // autocomplete, a spread (a component root's passed attributes among them) may carry one: its author names it.
     const bound = node.attrs.find((a) => a.kind === 'model')
     const own = (name: string) => node.attrs.find((a) => a.kind !== 'model' && a.kind !== 'event' && 'name' in a && a.name.toLowerCase() === name)
-    const auto = own('autocomplete'), kind = own('type')
+    // A static value as the browser reads it (character references decoded); one decodeText can't be sure of counts.
+    // A radio isn't named either: outside a form, radios of one name are one group across the page, so two instances
+    // of a component would clear each other.
+    const read = (a: (typeof node.attrs)[number] | undefined, test: (v: string) => boolean) => {
+      if (!a) return false
+      const v = a.kind === 'static' ? decodeText(String(a.value)) : undefined
+      return v === undefined || test(v.trim().toLowerCase())
+    }
     const secret = node.attrs.some((a) => a.kind === 'prop' && a.name === '...') ||
-      (kind && (kind.kind !== 'static' || String(kind.value).trim().toLowerCase() === 'password')) ||
-      (auto && (auto.kind !== 'static' || /(^|\s)(current-password|new-password|one-time-code|cc-[\w-]+)(\s|$)/i.test(String(auto.value))))
+      read(own('type'), (v) => v === 'password' || v === 'radio') ||
+      read(own('autocomplete'), (v) => /(^|\s)(current-password|new-password|one-time-code|cc-[\w-]+)(\s|$)/.test(v))
     if (bound && !own('name') && !secret) {
       const p = modelPath(bound.expr, modelNames)
       // A path of plain literal keys is written as it is (a static attribute's text isn't escaped: only word characters,

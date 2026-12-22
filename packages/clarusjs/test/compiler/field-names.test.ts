@@ -41,3 +41,13 @@ test('a component whose root is the field takes the attributes it is passed (a t
   const html = await render(`<script>\nlet a = state({ x: '' })\n</script>\n<input [(value)]="a.x" />`)
   expect(html).not.toContain(' name=')
 })
+
+test('#1777 review: a type or autocomplete written with character references is read as the browser reads it', async () => {
+  const html = await render(`<script>\nlet a = state({ p: '', c: '', o: '', ok: '' })\n</script>\n<form><input type="pass&#119;ord" [(value)]="a.p" /><input autocomplete="one&#45;time-code" [(value)]="a.c" /><input type="te&copy;t" [(value)]="a.o" /><input type="te&#120;t" [(value)]="a.ok" /></form>`)
+  expect(html.match(/ name="[^"]*"/g)).toEqual([' name="ok"']) // one it can't decode (&copy;) counts as a secret
+})
+
+test('#1777 review: a bound radio gets no name: radios outside a form group by name across islands, so two instances would clear each other', async () => {
+  const html = await render(`<script>\nlet s = state({ mode: 'a' })\n</script>\n<div><input type="radio" value="a" [(checked)]="s.mode" /><input TYPE="Radio" value="b" [(checked)]="s.mode" /></div>`)
+  expect(html).not.toContain(' name=')
+})
