@@ -103,6 +103,23 @@ test('keys and system keys: (keydown.enter), (keydown.ctrl.s)', async () => {
   expect(log()).toBe('esx')
 })
 
+test('#832·11: a key modifier skips a keystroke an IME is composing (isComposing, or keyCode 229 as Safari sends the Enter that confirms); a plain (keydown) still gets it', async () => {
+  const { log } = await mount(`<script>
+  let n = state('')
+</script>
+<input (keydown.enter)="n += 'e'" (keydown.ctrl.s)="n += 's'" (keydown)="n += '.'">
+<output>{{ n }}</output>
+`, 'ime')
+  const input = document.querySelector('input')!
+  const key = (key: string, init: KeyboardEventInit = {}) => input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...init }))
+  key('Enter', { isComposing: true })
+  key('Enter', { keyCode: 229 })
+  key('s', { ctrlKey: true, isComposing: true })
+  expect(log()).toBe('...')
+  key('Enter')
+  expect(log()).toBe('...e.')
+})
+
 test('a modifier that isn\'t one, a key on an event without keys, and modifiers on a component, are located errors', () => {
   const at = (s: string) => { try { compile(s, { file: 'x.tscl', target: 'client' }); return '' } catch (e) { return (e as ClarusError).message } }
   const island = (t: string) => `<script>\n  let n = state(0)\n</script>\n${t}\n`
