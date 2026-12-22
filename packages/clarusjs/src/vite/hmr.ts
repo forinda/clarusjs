@@ -44,7 +44,8 @@ export function styleEdits(): StyleEdits {
     const specs = (list: { from: string }[]) => list.map((i) => i.from)
     // A component import's binding too: renamed, its tag may fall back to an automatic component.
     const entry = JSON.stringify([parsed.imports.map((i) => [i.name, i.from]), specs(parsed.cssImports), specs(parsed.dataImports), parsed.layout, parsed.extends?.tag, styles.some((s) => s.css.trim()), tags])
-    return { rest: rest + text.slice(from), styled: styles.length > 0, slots: slotNames(parsed.nodes).join() + '|' + parsed.nodes.flatMap((n) => (n.type === 'fill' ? [n.name] : [])).join(), entry }
+    // The slots it exposes, as layoutSlotsOf reads them (graph.ts: not those inside its own fills), then its fills.
+    return { rest: rest + text.slice(from), styled: styles.length > 0, slots: slotNames(parsed.nodes.filter((n) => n.type !== 'fill')).join() + '|' + parsed.nodes.flatMap((n) => (n.type === 'fill' ? [n.name] : [])).join(), entry }
   }
   const verdict = (file: string) => {
     let text: string

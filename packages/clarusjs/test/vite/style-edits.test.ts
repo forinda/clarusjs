@@ -21,3 +21,7 @@ test('an @import binding renamed changes the entry: the tag may now be another (
 test('a text edit leaves the entry alone', () => {
   expect(edit("@import site-card from '../parts/other.tscl'\n<site-card /><p>one</p>\n", "@import site-card from '../parts/other.tscl'\n<site-card /><p>two</p>\n").entryChanged()).toBe(false)
 })
+
+test("a slot moved into one of the layout's own fills changes its slots: it no longer exposes it (as layoutSlotsOf reads it)", () => {
+  expect(edit("@slot('side') {<b>S</b>}\n<section><slot name=\"x\" /><slot /></section>\n", "@slot('side') {<b>S</b><slot name=\"x\" />}\n<section><slot /></section>\n").slotsChanged()).toBe(true)
+})
