@@ -1,0 +1,24 @@
+<script lang="ts">
+  let items = state([{ id: 1, text: 'One' }, { id: 2, text: 'Two' }])
+  let next = state(3)
+  function add() {
+    items = [...items, { id: next, text: `Item ${next}` }]
+    next++
+  }
+</script>
+
+<section>
+  <ul>
+    @transition ('fade', { duration: 150 }) {
+      @for (item of items; track item.id) {
+        <li>
+          {{ item.text }}
+          <button type="button" (click)="items = items.filter((i) => i.id !== item.id)">Remove</button>
+        </li>
+      } @empty {
+        <li>Nothing yet</li>
+      }
+    }
+  </ul>
+  <button type="button" (click)="add()">Add</button>
+</section>
