@@ -346,9 +346,10 @@ export function awaited(fn: () => unknown, ctx?: Ctx): { k(): number; v(): unkno
     Promise.resolve(p).then(
       (x) => { if (id === run) { v = x; k.set(1) } },
       (e) => {
+        if (id !== run) return // superseded, or the island is gone: nothing shows it, nothing to say
         // Development only (Vite replaces import.meta.env.DEV): no @catch shows it, so say so
         if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV && ctx) console.error(`[clarusjs] ${rootOf(ctx).getAttribute('c')}: @await rejected and has no @catch`, e)
-        if (id === run) { v = e; k.set(2) }
+        v = e; k.set(2)
       },
     )
   })

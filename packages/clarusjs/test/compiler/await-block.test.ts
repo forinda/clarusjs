@@ -127,3 +127,27 @@ test('with @catch, a rejection in an island logs nothing', async () => {
   expect(errors).toEqual([])
   expect(document.querySelector('.err')!.textContent).toBe('down')
 })
+
+test('#1732 review: without @catch, a superseded promise that rejects later logs nothing', async () => {
+  const src = `<script>\n  let id = state(1)\n</script>\n<section>\n<button (click)="id = 2">next</button>\n@await (globalThis.__get(id)) { <p class="pending">Loading</p> } @then (v) { <p class="v">{{ v }}</p> }\n</section>\n`
+  const waiting = new Map<number, { resolve(v: unknown): void; reject(e: unknown): void }>()
+  ;(globalThis as { __get?: unknown }).__get = (n: number) => new Promise((resolve, reject) => { waiting.set(n, { resolve, reject }) })
+  const s = await importCode(compile(src, { file: 'posts.tscl', target: 'server', clientUrl: '/x', scope: 's' }).code, 'aw-sup-s')
+  const c = await importCode(compile(src, { file: 'posts.tscl', target: 'client' }).code, 'aw-sup-c')
+  document.body.innerHTML = s.render({})
+  const errors: unknown[][] = []
+  const original = console.error
+  console.error = (...a: unknown[]) => { errors.push(a) }
+  try {
+    c.attach(document.querySelector('cl-island')!, {})
+    await flush()
+    document.querySelector('button')!.click()
+    await flush()
+    waiting.get(2)!.resolve('two')
+    await flush()
+    waiting.get(1)!.reject(new Error('old'))
+    await flush()
+  } finally { console.error = original }
+  expect(document.querySelector('.v')!.textContent).toBe('two')
+  expect(errors).toHaveLength(0)
+})
