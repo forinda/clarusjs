@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The attributes of a `<script>` tag (`lang="ts"`, `server`) are coloured like any HTML attribute, no longer left in the default text colour.
 - The bundled `clarusjs check` warns (`context-provider`) where a page or layout uses a component that reads a context without a default (`@context menu`, `defContext()`), directly or through the components it renders, and nothing around that use provides it, which fails at render (#864).
 - A folder layout's top-level `@slot('x')` fill for a slot of a layout around it (a section layout filling the root shell's `sidebar`) is no longer reported as "@slot only works directly inside a component tag"; the bundled `clarusjs check` types it by that layout's slot and reports a name no layout around it has (#850).
 - The bundled compiler warns at a `<style scoped>` block in a component whose top-level element is `<html>` (a full-document layout), which matches nothing, and suggests `<style global>` (#1736).

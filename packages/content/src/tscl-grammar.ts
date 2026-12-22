@@ -191,7 +191,12 @@ export const template = {
           "name": "entity.name.tag.html"
         },
         "3": {
-          "name": "meta.attribute.html"
+          "name": "meta.attribute.html",
+          "patterns": [
+            {
+              "include": "text.html.basic#attribute"
+            }
+          ]
         },
         "4": {
           "name": "punctuation.definition.tag.end.html"
