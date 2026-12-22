@@ -45,8 +45,12 @@ export const NAV_ENTRY = 'cl-nav'
 export const STYLES_ENTRY = 'cl-styles'
 // Every component's <style>, generated into one stylesheet (gitignored, like the rest of .clarusjs/).
 export const STYLES_FILE = '.clarusjs/styles.css'
-/** Scope ids come from the path relative to the app root, so server, client and stylesheet always agree. */
-export const scopeFor = (root: string, file: string) => scopeId(relative(root, file).split(sep).join('/'))
+/**
+ * Scope ids come from the path relative to the app root, so server, client and stylesheet always agree: both real
+ * paths, as the builds and the page graph may reach a root or a file by different spellings (a Windows 8.3 short name, a
+ * symlink or junction), which gave one island two scope classes (#1742).
+ */
+export const scopeFor = (root: string, file: string) => scopeId(relative(real(root), real(file)).split(sep).join('/'))
 
 // Client entry name of a client-mode page's browser render module.
 export const renderEntry = (name: string) => `render/${name}`
