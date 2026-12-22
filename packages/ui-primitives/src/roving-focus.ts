@@ -23,7 +23,7 @@ export interface RovingFocusOptions {
  * One Tab stop for the group `el`: its current item has tabindex 0, the others -1; arrow keys (by orientation, flipped
  * in right-to-left text), Home and End move focus between the enabled items. The current item is the one focused last,
  * else one marked aria-selected, aria-checked, aria-pressed, aria-current or data-highlighted, else the first enabled one,
- * else the first item: the group never loses its Tab stop.
+ * else the first item: a group of aria-disabled items keeps its Tab stop (a [disabled] item can't take focus at all).
  * @returns Stops it.
  * @example
  * <div role="toolbar" [use]="(el) => rovingFocus(el)">…</div>

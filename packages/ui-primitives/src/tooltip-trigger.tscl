@@ -21,7 +21,7 @@
   [aria-describedby]="props.target"
   [style]="'anchor-name: --' + props.target"
   data-part="trigger"
-  [use]="(el) => tooltipTrigger(el, { target: props.target })"
+  [use]="(el) => tooltipTrigger(el, { get target() { return props.target } })"
 >
   <slot />
 </button>

@@ -1075,3 +1075,20 @@ test('#1254: a pending switch is busy, ignores presses and keeps focus (it isn\'
   expect(input.disabled).toBe(false)
   expect(document.activeElement).toBe(input)
 })
+
+test('#1777 review: a press the parent cancels while setting the value itself ends with the switch showing that value', async () => {
+  const mount = await mounted('switch', { label: 'Production', checked: false })
+  const update = (p: object) => { document.querySelector('cl-island')!.setAttribute('p', JSON.stringify(p)); mount.update(p) }
+  const input = document.querySelector('input')!
+  const on = (event: Event) => {
+    if ((event as CustomEvent).detail.name !== 'request') return
+    update({ label: 'Production', checked: true }) // the parent's handler sets [checked] ...
+    event.preventDefault() // ... and cancels the press in the same handler
+  }
+  document.addEventListener('cl:event', on)
+  onTestFinished(() => document.removeEventListener('cl:event', on))
+  input.click()
+  await new Promise((r) => setTimeout(r))
+  expect(input.checked).toBe(true)
+  expect(document.querySelector('label')!.hasAttribute('data-checked')).toBe(true)
+})

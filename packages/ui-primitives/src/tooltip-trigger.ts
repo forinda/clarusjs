@@ -3,7 +3,7 @@
 
 /** Which tooltip describes the element, and after how long hovering shows it. */
 export interface TooltipTriggerOptions {
-  /** The id of the tooltip it describes. */
+  /** The id of the tooltip it describes: read each time it shows (a getter keeps it live). */
   target: string
   /** How long the pointer rests on the element before the tooltip shows, in ms. Default 300. */
   delay?: number
@@ -18,24 +18,31 @@ export interface TooltipTriggerOptions {
  * <span tabindex="0" [use]="(el) => tooltipTrigger(el, { target: 'why' })"><button type="submit" disabled>Publish</button></span>
  * @see https://clarusjs.com/guide/ui-primitives#tooltiptrigger
  */
-export function tooltipTrigger(el: HTMLElement, { target, delay = 300 }: TooltipTriggerOptions): () => void {
-  el.setAttribute('aria-describedby', target)
-  el.style.setProperty('anchor-name', '--' + target)
+export function tooltipTrigger(el: HTMLElement, options: TooltipTriggerOptions): () => void {
+  const delay = options.delay ?? 300
+  el.setAttribute('aria-describedby', options.target)
+  el.style.setProperty('anchor-name', '--' + options.target)
   if ('interestForElement' in el && el.hasAttribute('interestfor')) return () => {} // the browser does it
-  const tip = () => document.getElementById(target)
   let timer: ReturnType<typeof setTimeout> | undefined
+  let shown: HTMLElement | null = null // the tooltip it opened: the one to close, if the target changed since
+  const tips = new Set<HTMLElement>() // the tooltips it has shown, each listened to while the pointer is on it
   const later = (fn: () => void, ms: number) => {
     clearTimeout(timer)
     timer = setTimeout(fn, ms)
   }
   const open = () => {
-    const t = tip()
+    clearTimeout(timer) // a close still waiting (the pointer left, then focus came) is no longer wanted
+    const t = (shown = document.getElementById(options.target))
+    if (t && !tips.has(t)) {
+      tips.add(t)
+      t.addEventListener('pointerenter', stay)
+      t.addEventListener('pointerleave', leave)
+    }
     if (t && !t.matches(':popover-open')) t.showPopover()
   }
   const close = () => {
     clearTimeout(timer)
-    const t = tip()
-    if (t?.matches(':popover-open')) t.hidePopover()
+    if (shown?.matches(':popover-open')) shown.hidePopover()
   }
   const enter = () => later(open, delay)
   // Focus keeps it open: leaving with the pointer closes it only when the element isn't focused.
@@ -43,20 +50,18 @@ export function tooltipTrigger(el: HTMLElement, { target, delay = 300 }: Tooltip
   const key = (event: Event) => {
     if ((event as KeyboardEvent).key === 'Escape') close()
   }
-  const stay = () => clearTimeout(timer)
-  const t = tip()
-  const on: [HTMLElement | null, string, EventListener][] = [
+  function stay() { clearTimeout(timer) }
+  const on: [HTMLElement, string, EventListener][] = [
     [el, 'pointerenter', enter],
     [el, 'pointerleave', leave],
     [el, 'focus', open],
     [el, 'blur', close],
     [el, 'keydown', key],
-    [t, 'pointerenter', stay],
-    [t, 'pointerleave', leave],
   ]
-  for (const [node, type, fn] of on) node?.addEventListener(type, fn)
+  for (const [node, type, fn] of on) node.addEventListener(type, fn)
   return () => {
     clearTimeout(timer)
-    for (const [node, type, fn] of on) node?.removeEventListener(type, fn)
+    for (const [node, type, fn] of on) node.removeEventListener(type, fn)
+    for (const t of tips) { t.removeEventListener('pointerenter', stay); t.removeEventListener('pointerleave', leave) }
   }
 }

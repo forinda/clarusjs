@@ -18,9 +18,14 @@
   /** Whether it's on, bound two ways with [(checked)]. */
   let checked = defModel<boolean>(() => false)
   const emit = defEvents<{ /** The value a press asks for, before it changes: $info.cancel() keeps the old one. */ request: boolean }>()
-  // A press already flipped the checkbox: cancelling the click puts it back, and no change event follows
+  // A press already flipped the checkbox: cancelling the click puts it back, and no change event follows. Once the
+  // click is done, it shows the bound value again: a handler that set it and cancelled too would leave it out of step.
   function press(event: MouseEvent) {
-    if (props.pending || !emit('request', (event.currentTarget as HTMLInputElement).checked, { reason: 'press', event })) event.preventDefault()
+    const input = event.currentTarget as HTMLInputElement
+    if (props.pending || !emit('request', input.checked, { reason: 'press', event })) {
+      event.preventDefault()
+      setTimeout(() => { input.checked = checked })
+    }
   }
 </script>
 
