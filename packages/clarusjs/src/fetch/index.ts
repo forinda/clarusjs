@@ -534,8 +534,8 @@ export function invalidate(prefix: KeyPrefix = [] as KeyPrefix): void {
   group(() => {
     for (const e of cache.values()) {
       if (!parts.every((p, i) => i < e.key.length && hash(e.key[i]) === p)) continue
-      e.seq++ // an answer already on its way is stale
-      e.pending = undefined
+      e.seq++ // an answer already on its way is stale: its request aborted (#1748), detached as in release()
+      e.ac?.abort(e.pending = e.ac = undefined)
       e.invalid = true
       for (const u of e.users) u.rerun() // the first starts one request; the others share it
     }
