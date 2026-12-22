@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
-import { assetName, downloadUrl, lineOf, linkArchived, markSnapshot, newestOf, pagePath, plan, settingsOf, toArchive } from './versions.js'
+import { archivePaths, assetName, downloadUrl, lineOf, linkArchived, markSnapshot, newestOf, pagePath, plan, settingsOf, toArchive } from './versions.js'
 
 const site = process.cwd()
 const listFile = join(site, 'versions.json')
@@ -173,7 +173,7 @@ async function fetchCommand() {
     mkdirSync(dir, { recursive: true })
     run('tar', ['-xzf', archive, '-C', dir])
     const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/'))
-    pages.set(version, new Set(files.filter((f) => f.endsWith('.html')).map(pagePath)))
+    pages.set(version, archivePaths(files))
     // A page that didn't exist yet in that version: its own 404 (hosts serve files first, so only missing ones)
     if (onVercel) {
       notFound.push({ src: `${re(version)}/.*`, status: 404, dest: `${siteBase}v${version}/404.html` })

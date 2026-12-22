@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { archivedGuard, downloadUrl, LATEST_GUARD, lineOf, linkArchived, markSnapshot, pagePath, plan, settingsOf, toArchive } from '../src/versions.js'
+import { archivedGuard, archivePaths, downloadUrl, LATEST_GUARD, lineOf, linkArchived, markSnapshot, pagePath, plan, settingsOf, toArchive } from '../src/versions.js'
 
 const page = (head: string, body = '<main>Lists</main>') =>
   `<!doctype html><html lang="en"><head><title>Lists</title>${head}</head><body class="x">${body}</body></html>`
@@ -220,6 +220,15 @@ test('linkArchived: a link into an archived version keeps its page when that ver
   // Under a base
   expect(linkArchived('<a href="/docs/v0.30/guide/security">', '/docs/', pages)).toBe('<a href="/docs/v0.30/">')
   expect(linkArchived('<a href="/docs/v0.30/guide/lists">', '/docs/', pages)).toBe('<a href="/docs/v0.30/guide/lists">')
+})
+
+test('linkArchived: an explicit link to a file the archive has (an index.html, an asset, a .txt) is kept', () => {
+  const pages = new Map([['0.30', archivePaths(['index.html', 'guide/lists/index.html', 'assets/app.css', 'llms.txt', '404.html'])]])
+  const kept = '<a href="/v0.30/guide/lists/index.html"><a href="/v0.30/assets/app.css"><a href="/v0.30/llms.txt"><a href="/v0.30/guide/lists/">'
+  expect(linkArchived(kept, '/', pages)).toBe(kept)
+  expect(linkArchived('<a href="/v0.30/guide/security/index.html"><a href="/v0.30/missing.json">', '/', pages)).toBe(
+    '<a href="/v0.30/"><a href="/v0.30/">',
+  )
 })
 
 test('lines: "major" with `minors` keeps the newest major\'s latest minors too; "minor" every minor; auto by minor before 1.0', () => {
