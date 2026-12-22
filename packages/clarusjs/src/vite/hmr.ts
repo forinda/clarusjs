@@ -42,7 +42,8 @@ export function styleEdits(): StyleEdits {
     // by its automatic name, or not), so the set errs towards a rebuild.
     const tags = [...new Set(JSON.stringify(parsed.nodes).match(/"tag":"[^"]*"/g) ?? [])].sort()
     const specs = (list: { from: string }[]) => list.map((i) => i.from)
-    const entry = JSON.stringify([specs(parsed.imports), specs(parsed.cssImports), specs(parsed.dataImports), parsed.layout, parsed.extends?.tag, styles.some((s) => s.css.trim()), tags])
+    // A component import's binding too: renamed, its tag may fall back to an automatic component.
+    const entry = JSON.stringify([parsed.imports.map((i) => [i.name, i.from]), specs(parsed.cssImports), specs(parsed.dataImports), parsed.layout, parsed.extends?.tag, styles.some((s) => s.css.trim()), tags])
     return { rest: rest + text.slice(from), styled: styles.length > 0, slots: slotNames(parsed.nodes).join() + '|' + parsed.nodes.flatMap((n) => (n.type === 'fill' ? [n.name] : [])).join(), entry }
   }
   const verdict = (file: string) => {
