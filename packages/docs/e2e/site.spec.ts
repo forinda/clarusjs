@@ -3272,7 +3272,7 @@ test('this site, explained: one table to filter, sort by any column, sample and 
   const heavy = await loads()
   expect(heavy).toEqual([...heavy].sort((a, b) => b - a))
   // Smallest first; then a header sorts by its column, and again reverses it.
-  await page.getByLabel('Show').selectOption('smallest')
+  await page.getByRole('combobox', { name: 'Show' }).selectOption('smallest')
   const light = await loads()
   expect(light).toEqual([...light].sort((a, b) => a - b))
   await table.getByRole('button', { name: 'Route' }).click()
@@ -3289,11 +3289,11 @@ test('this site, explained: one table to filter, sort by any column, sample and 
   await expect(rows).toHaveCount(1)
   await page.getByLabel('Find').fill('')
   await page.getByLabel('Section').selectOption('All')
-  await page.getByLabel('Show').selectOption('nojs')
+  await page.getByRole('combobox', { name: 'Show' }).selectOption('nojs')
   await expect(rows).toHaveCount(routes.filter(([, r]) => r.mode !== 'server' && r.js.initialGzip === 0).length || 1)
   await expect(page.locator('.explained-count')).toContainText(`(${routes.length} pages)`)
   // Nothing matches: an empty state that says so, with a way back.
-  await page.getByLabel('Show').selectOption('heaviest')
+  await page.getByRole('combobox', { name: 'Show' }).selectOption('heaviest')
   await page.getByLabel('Find').fill('zzzz')
   const empty = page.locator('.explained-empty')
   await expect(empty).toBeVisible()
@@ -3303,14 +3303,14 @@ test('this site, explained: one table to filter, sort by any column, sample and 
   await expect(page.getByLabel('Find')).toHaveValue('')
   await expect(rows).toHaveCount(routes.length) // Rows is still All: only the filters were cleared
   // A server route's JavaScript is decided per request: said so, and never counted as none.
-  await page.getByLabel('Show').selectOption('route')
+  await page.getByRole('combobox', { name: 'Show' }).selectOption('route')
   await page.getByLabel('Find').fill('/server-demo')
   await expect(rows.first()).toContainText('per request')
-  await page.getByLabel('Show').selectOption('nojs')
+  await page.getByRole('combobox', { name: 'Show' }).selectOption('nojs')
   await expect(page.locator('.explained-empty')).toBeVisible()
   await page.getByRole('button', { name: 'Clear filters' }).click()
   // Columns: unchecked, gone.
-  await page.getByLabel('Show').selectOption('heaviest')
+  await page.getByRole('combobox', { name: 'Show' }).selectOption('heaviest')
   await page.getByRole('checkbox', { name: 'Islands' }).uncheck()
   await expect(table.locator('thead th')).toHaveText(['Route', 'JS on load', 'JS in all'])
 })
