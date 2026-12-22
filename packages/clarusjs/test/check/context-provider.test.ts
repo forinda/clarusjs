@@ -154,3 +154,15 @@ test('#1749: a provided key shadowed in a block is not read as the top-level one
   })
   expect(warnings(root)).toEqual([])
 })
+
+const provider = (name: string) => `<script lang="ts">\n  provide('${name}', { id: 'm' })\n</script>\n<ul><slot /></ul>\n`
+
+test("#1749: only clarusjs/runtime's contextKey names a key: a local function called contextKey does not", () => {
+  const root = project({
+    'src/components/keys.ts': "import { contextKey as makeKey } from 'clarusjs/runtime'\nconst contextKey = (_name: string) => makeKey<{ id: string }>('actual', { public: true })\nexport const menuKey = contextKey('label')\n",
+    'src/components/menu-item.tscl': KEYED_ITEM,
+    'src/components/actual.tscl': provider('actual'),
+    'src/pages/index.tscl': `${imp('../components/', 'menu-item', 'actual')}<actual><menuitem /></actual>\n`,
+  })
+  expect(warnings(root)).toEqual([])
+})

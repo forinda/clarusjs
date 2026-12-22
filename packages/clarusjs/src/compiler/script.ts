@@ -1025,6 +1025,8 @@ export function providesIn(split: { imports: { text: string; start: number }[]; 
 export function contextKeyOrigin(code: string, local: string, exported = false): { name: string } | { from: string; imported: string } | undefined {
   let body: N[]
   try { body = parseScript(stripTypes(code).code).body as N[] } catch { return undefined } // a .ts module, or a script
+  // the names clarusjs/runtime's contextKey is imported as: a function of the module's own called contextKey isn't it
+  const makers = new Set(body.flatMap((s) => (s.type === 'ImportDeclaration' && s.source.value === 'clarusjs/runtime' ? (s.specifiers as N[]) : []).filter((x) => x.type === 'ImportSpecifier' && (x.imported.name ?? x.imported.value) === 'contextKey').map((x) => x.local.name as string)))
   if (exported) {
     for (const stmt of body) {
       const spec = stmt.type === 'ExportNamedDeclaration' && !stmt.declaration && (stmt.specifiers as N[]).find((x) => (x.exported.name ?? x.exported.value) === local)
@@ -1045,7 +1047,7 @@ export function contextKeyOrigin(code: string, local: string, exported = false):
     for (const d of decl.declarations as N[]) {
       if (d.id.type !== 'Identifier' || d.id.name !== local) continue
       const init = d.init?.type === 'TSAsExpression' || d.init?.type === 'TSSatisfiesExpression' ? d.init.expression : d.init
-      const name = init?.type === 'CallExpression' && init.callee.type === 'Identifier' && init.callee.name === 'contextKey' ? (init.arguments as N[])[0] : undefined
+      const name = init?.type === 'CallExpression' && init.callee.type === 'Identifier' && makers.has(init.callee.name) ? (init.arguments as N[])[0] : undefined
       return name?.type === 'Literal' && typeof name.value === 'string' ? { name: name.value } : undefined
     }
   }
