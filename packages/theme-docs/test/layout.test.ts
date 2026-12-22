@@ -106,7 +106,7 @@ test('sidebar: a popover nav with the current page, slots, and the header links 
 
 test('content and "On this page": crumb, both forms of the table of contents, edit link, last updated, pager, footer slot', () => {
   expect(html).toContain('<p class="td-crumb">Guide › Basics</p>')
-  expect(html).toMatch(/<aside class="td-toc" aria-label="On this page">.*<a href="#one">One<\/a>.*<li class="sub">\s*<a href="#two">Two<\/a>/s)
+  expect(html).toMatch(/<aside class="td-toc" aria-labelledby="td-toc-title">\s*<p id="td-toc-title">On this page<\/p>.*<a href="#one">One<\/a>.*<li class="sub">\s*<a href="#two">Two<\/a>/s)
   expect(html).toMatch(/<details class="td-toc-inline">\s*<summary>On this page<\/summary>/)
   expect(html).toContain('<a class="td-edit" href="https://example.com/edit/guide/start.tscl">')
   expect(html).toMatch(/<p class="td-updated">\s*<span>Last updated<\/span>\s+<time datetime="2023-11-14T22:13:20\.000Z">Nov 14, 2023<\/time>\s*<\/p>/)

@@ -21,7 +21,8 @@ beforeAll(async () => {
   w('src/config.ts', `export const config = {
   brand: { text: 'acme' },
   lang: 'fr',
-  labels: { onThisPage: 'Sur cette page', search: 'Rechercher', copy: 'Copier', openMenu: 'Ouvrir le menu', previous: 'Précédent', lastUpdated: 'Mis à jour le' },
+  labels: { onThisPage: 'Sur cette page', search: 'Rechercher', copy: 'Copier', openMenu: 'Ouvrir le menu', previous: 'Précédent', lastUpdated: 'Mis à jour le', latest: 'actuelle' },
+  versions: { current: 'v2.0.0', archived: [], links: [] },
   sections: [{ key: 'guide', title: 'Guide', href: '/guide/a', groups: [{ title: 'Base', items: [{ title: 'A', href: '/guide/a' }, { title: 'B', href: '/guide/b' }] }] }],
   pages: [{ href: '/guide/b', title: 'B', file: 'guide/b.tscl', updated: 1700000000 }],
   search: true,
@@ -39,7 +40,7 @@ beforeAll(async () => {
 
 test('#1671: a label the site gives replaces the English one, with no lang="en"', () => {
   expect(html).toMatch(/<summary[^>]*>Sur cette page<\/summary>/)
-  expect(html).toMatch(/aria-label="Sur cette page"/)
+  expect(html).toMatch(/aria-labelledby="td-toc-title"[^>]*>\s*<p id="td-toc-title">Sur cette page<\/p>/) // named by its title, which carries its language
   expect(html).toMatch(/<span class="td-search-label[^"]*">Rechercher<\/span>/)
   expect(html).toMatch(/aria-label="Ouvrir le menu"(?![^>]*lang="en")/)
   expect(html).toMatch(/<small[^>]*>Précédent<\/small>/)
@@ -51,4 +52,10 @@ test('#1671: a label the site leaves out stays English, marked lang="en"', () =>
   expect(html).toMatch(/class="td-skip-link[^"]*"[^>]*lang="en"[^>]*>Skip to content</)
   expect(html).toMatch(/aria-label="Close the menu"[^>]*lang="en"/)
   expect(first).toMatch(/<small lang="en">Next<\/small>/) // page A's pager: only Next, which the site didn't translate
+})
+
+// #1730 review: the version menus' current row says the site's word for latest
+test('#1671: labels.latest names the current version in the version menus', () => {
+  expect(html).toMatch(/v2\.0\.0 \(<span>actuelle<\/span>\)/)
+  expect(html).not.toMatch(/\(latest\)/)
 })

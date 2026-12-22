@@ -8,21 +8,15 @@
   import { navigate } from 'clarusjs/navigation'
   import { base, search } from './search.js'
   import { browser } from 'clarusjs/runtime'
-  import { en, say, type LabelsOf } from './nav.ts'
+  import { en, say, type LabelKey, type LabelsOf } from './nav.ts'
   const props = defProps<{ /** The site's language and labels (#1671), as labelsOf(config) gives them; none: English. */ labels?: LabelsOf }>()
   let query = state('')
   let results = state([])
   let active = state(0)
   let searched = state(false)
-  const status = derived(() =>
-    !searched
-      ? ''
-      : results.length === 0
-        ? say(props.labels, 'noResults', { query })
-        : results.length === 1
-          ? say(props.labels, 'oneResult')
-          : say(props.labels, 'results', { n: results.length }),
-  )
+  // The status's key: its text and its language come from the same label (#1730 review)
+  const statusKey = derived((): LabelKey => (results.length === 0 ? 'noResults' : results.length === 1 ? 'oneResult' : 'results'))
+  const status = derived(() => (searched ? say(props.labels, statusKey, { query, n: results.length }) : ''))
   const load = (file: string) => fetch(base + 'search/' + file).then((r) => (r.ok ? r.json() : {}))
   let latest = 0
   async function run(value: string) {
@@ -122,7 +116,7 @@
         (input)="run($event.target.value)"
         (keydown)="key($event)"
       />
-      <p class="td-search-status" role="status">{{ status }}</p>
+      <p class="td-search-status" role="status" [lang]="en(props.labels, statusKey)">{{ status }}</p>
       <ul id="search-results" role="listbox" [aria-label]="say(props.labels, 'searchResults')">
         @for (r of results; track r.u) {
           {{-- The link is the option (#916): a link inside an option is interactive content nested in another. --}}

@@ -1544,6 +1544,11 @@
     border-radius: 0;
     white-space: pre;
   }
+  .code-block.td-full .line-numbers-column {
+    overflow: hidden;
+    border-radius: 0;
+    border-block: 0;
+  }
   :root.td-full-open {
     overflow: hidden;
   }
@@ -1745,6 +1750,10 @@
     width: 100cqi;
     position: sticky;
     left: 0;
+  }
+  :is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap)) > .code-block.td-full {
+    position: fixed;
+    width: auto;
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {

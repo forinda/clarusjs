@@ -19,6 +19,15 @@
     document.documentElement.classList.toggle('td-full-open', on)
     if (on) addEventListener('keydown', escape)
     else removeEventListener('keydown', escape)
+    // The line numbers sit beside the <pre>, not in it: they follow its scroll while it scrolls on its own
+    const pre = shown.querySelector('pre')
+    if (on) pre?.addEventListener('scroll', gutter)
+    else pre?.removeEventListener('scroll', gutter)
+    gutter()
+  }
+  function gutter() {
+    const numbers = shown?.querySelector('.line-numbers-column')
+    if (numbers) numbers.scrollTop = full ? shown!.querySelector('pre')?.scrollTop ?? 0 : 0
   }
   function escape(event: KeyboardEvent) {
     if (event.key === 'Escape') show(false)
@@ -44,4 +53,4 @@
   }
 </script>
 
-<span class="td-copy-root"><button type="button" class="td-copy" [aria-label]="props.label ? say(props.labels, 'copyCodeOf', { label: props.label }) : say(props.labels, 'copyCode')" [lang]="en(props.labels, 'copyCode')" (click)="copy($event.currentTarget)">{{ say(props.labels, copied ? 'copied' : 'copy') }}</button><button type="button" class="td-full-button" [aria-label]="props.label ? say(props.labels, 'fullScreenOf', { label: props.label }) : say(props.labels, 'fullScreenCode')" [aria-pressed]="full ? 'true' : 'false'" [lang]="en(props.labels, 'fullScreenCode')" (click)="show(!full, $event.currentTarget)">{{ say(props.labels, 'fullScreen') }}</button><span class="td-status-note" role="status" [lang]="en(props.labels, 'copied')">{{ copied ? say(props.labels, 'copied') : '' }}</span></span>
+<span class="td-copy-root"><button type="button" class="td-copy" [aria-label]="props.label ? say(props.labels, 'copyCodeOf', { label: props.label }) : say(props.labels, 'copyCode')" [lang]="en(props.labels, props.label ? 'copyCodeOf' : 'copyCode')" (click)="copy($event.currentTarget)">{{ say(props.labels, copied ? 'copied' : 'copy') }}</button><button type="button" class="td-full-button" [aria-label]="props.label ? say(props.labels, 'fullScreenOf', { label: props.label }) : say(props.labels, 'fullScreenCode')" [aria-pressed]="full ? 'true' : 'false'" [lang]="en(props.labels, props.label ? 'fullScreenOf' : 'fullScreenCode')" (click)="show(!full, $event.currentTarget)">{{ say(props.labels, 'fullScreen') }}</button><span class="td-status-note" role="status" [lang]="en(props.labels, 'copied')">{{ copied ? say(props.labels, 'copied') : '' }}</span></span>

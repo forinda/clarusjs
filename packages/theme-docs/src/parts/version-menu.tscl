@@ -21,7 +21,7 @@
   <span class="td-top-menu td-version-top"
     ><button type="button" popovertarget="version-menu" [aria-label]="say(labels, 'versionOf', { version: versions.current })" [lang]="en(labels, 'versionOf')" style="anchor-name: --version-menu">{{ versions.current }}</button
     ><span popover id="version-menu" style="position-anchor: --version-menu"
-      ><a [href]="path" aria-current="true">{{ versions.current }} (latest)</a
+      ><a [href]="path" aria-current="true">{{ versions.current }} (<span [lang]="en(labels, 'latest')">{{ say(labels, 'latest') }}</span>)</a
       >@for (v of versions.archived.slice(0, versions.menu ?? Infinity); track v.version) {<a [href]="`/v${v.version}${path === '/' ? '/' : path}`">v{{ v.version }}</a>}@if (versions.all) {<a [href]="versions.all"[lang]="en(labels, 'allVersions')">{{ say(labels, 'allVersions') }}</a>}@for (l of versions.links; track l.href) {<a [href]="l.href">{{ l.label }}</a>}</span
     ></span
   >
@@ -32,7 +32,7 @@
     >{{ versions.current }}</summary
   >
   <ul class="m-0 mt-1.5 list-none rounded-[var(--ui-radius-md,8px)] border border-rule bg-bg p-1">
-    <li><a [href]="path" aria-current="true" class="block rounded-[var(--ui-radius-sm,4px)] px-2 py-1.5 font-semibold text-accent no-underline hover:bg-surface">{{ versions.current }} (latest)</a></li>
+    <li><a [href]="path" aria-current="true" class="block rounded-[var(--ui-radius-sm,4px)] px-2 py-1.5 font-semibold text-accent no-underline hover:bg-surface">{{ versions.current }} (<span [lang]="en(labels, 'latest')">{{ say(labels, 'latest') }}</span>)</a></li>
     @for (v of versions.archived.slice(0, versions.menu ?? Infinity); track v.version) {
       <li><a [href]="`/v${v.version}${path === '/' ? '/' : path}`" class="block rounded-[var(--ui-radius-sm,4px)] px-2 py-1.5 text-fg no-underline hover:bg-surface">v{{ v.version }}</a></li>
     }

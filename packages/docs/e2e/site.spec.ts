@@ -1063,6 +1063,23 @@ test('#1728: a code block can be shown full screen, scrolling inside the window'
   await expect(full).toHaveAttribute('aria-pressed', 'false')
 })
 
+// #1728 review: line numbers scroll with the code; a block of a scrolling code group (sticky, 100cqi there) fills the window too
+test('#1728: full screen keeps line numbers beside their lines, and covers a scrolling group\'s block', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 200 })
+  await page.goto('/reference/server')
+  const block = page.locator('.code-block').filter({ has: page.locator('code > .line:nth-child(13)'), visible: true }).filter({ has: page.locator('.line-numbers-column') }).first()
+  await block.getByRole('button', { name: /^Show .+ full screen$/ }).click()
+  await block.locator('pre').evaluate((el) => { el.scrollTop = 60 })
+  await expect.poll(() => block.locator('.line-numbers-column').evaluate((el) => el.scrollTop)).toBe(60)
+  await page.keyboard.press('Escape')
+  expect(await block.locator('.line-numbers-column').evaluate((el) => el.scrollTop)).toBe(0)
+
+  await page.goto('/docs-sites/code-blocks')
+  const grouped = page.locator('.code-group.scroll > .code-block').first()
+  await grouped.evaluate((el) => el.classList.add('td-full'))
+  expect(await grouped.boundingBox()).toEqual({ x: 0, y: 0, width: 800, height: 200 })
+})
+
 test('#916: copy buttons are named by their block, and "Copied" is announced politely', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/guide/getting-started')
