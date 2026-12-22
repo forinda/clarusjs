@@ -104,3 +104,17 @@ test('#1753: a track key no URI encoding can take (a lone surrogate) renders and
   await attachAll(document, async () => c)
   expect([...document.querySelectorAll('li')]).toEqual(before.slice(1))
 })
+
+test('#1753: a track key with markup in it writes none into the marker (raw text elements parse no comments)', async () => {
+  const src5 = `<script>
+  const shown = state([{ id: '</noscript><img src=x onerror=alert(1)>' }, { id: '&"\\'' }])
+</script>
+<ul>@for (x of shown; track x.id) {<li>{{ x.id }}</li>}</ul>
+<button (click)="shown = []">clear</button>
+`
+  const s = await importCode(compile(src5, { file: 'v.tscl', target: 'server', clientUrl: '/v.js' }).code, `fad-s-${n++}`)
+  const html: string = s.render({})
+  const markers = html.match(/<!--\[r:[^]*?-->/g)!
+  expect(markers).toHaveLength(2)
+  for (const m of markers) expect(m.slice(4, -3)).not.toMatch(/[<>&"']/)
+})

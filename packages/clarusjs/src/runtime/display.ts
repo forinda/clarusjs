@@ -21,9 +21,10 @@ export function display(value: unknown): string {
 }
 
 /**
- * A @for row's track key as its marker writes it (`<!--[r:KEY-->`, #1753), shared by the server and the browser: `%` and
- * `-` escaped, so nothing in it can end the comment (a comment ends only at `--`) and two keys never write the same.
- * Total, unlike encodeURIComponent, which throws on a lone surrogate.
+ * A @for row's track key as its marker writes it (`<!--[r:KEY-->`, #1753), shared by the server and the browser: `%`, `-`
+ * and the characters markup needs (`<>&"'`) written `%XX`, so nothing in it can end the comment (a comment ends only at
+ * `--`) or, inside an element whose text isn't parsed for comments (`<noscript>`, `<textarea>`, `<title>`), end that
+ * element; two keys never write the same. Total, unlike encodeURIComponent, which throws on a lone surrogate.
  * @internal
  */
-export const rowKey = (key: unknown) => String(key).replace(/[%-]/g, (c) => (c == '%' ? '%25' : '%2D'))
+export const rowKey = (key: unknown) => String(key).replace(/[%\-<>&"']/g, (c) => '%' + c.charCodeAt(0).toString(16))
