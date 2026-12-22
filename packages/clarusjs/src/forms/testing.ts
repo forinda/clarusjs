@@ -4,7 +4,11 @@ import { onDispose, scope, state, type Signal } from '../runtime/index.ts'
 import { form } from './index.ts'
 import type { Form, FormOptions, NoSchema } from './types.ts'
 
-/** A form mounted by `mountForm()`. */
+/**
+ * A form mounted by `mountForm()`.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/forms#testing-a-form
+ */
 export type MountedForm<T> = {
   /** The engine, as `form()` returned it. */
   form: Form<T>
