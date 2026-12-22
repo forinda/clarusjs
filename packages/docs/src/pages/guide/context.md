@@ -109,7 +109,7 @@ A component without a script reads a context by its key's name with `@context`, 
 
 A string key lets the provider and the reader disagree about the value's type; a typed key doesn't.
 
-`clarusjs check` warns (`context-provider`) where a page or layout uses a component that reads a string-keyed context without a fallback, directly or through the components it renders, and no page, layout or component around that use calls `provide()` for the key: the render would fail there. It follows only what it can see: around a component from a package, or a provider with a typed key, it says nothing.
+`clarusjs check` warns (`context-provider`) where a page or layout uses a component that reads a context without a fallback, directly or through the components it renders, and no page, layout or component around that use calls `provide()` for the key: the render would fail there. A typed key is read to its name when it's a `contextKey('name')` constant in the script or in the project module it's imported from. It follows only what it can see: around a component from a package, or a provider whose key it can't read that way (a package's key, a re-export), it says nothing.
 
 ## In islands {since=0.20.0}
 

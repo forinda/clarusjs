@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The bundled `clarusjs check`'s `context-provider` warning covers context reads through a typed key (`defContext(menuKey)`, with `menuKey = contextKey('menu')` in the script or the project module it's imported from), and a provider with such a key provides only that context (#1749).
+
 ## 0.9.0
 
 - The attributes of a `<script>` tag (`lang="ts"`, `server`) are coloured like any HTML attribute, no longer left in the default text colour.

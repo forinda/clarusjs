@@ -2,7 +2,7 @@
 import { tokenizer, parse as acornParse, parseExpressionAt } from 'acorn'
 import { FOR_IMPLICIT } from './parse.ts'
 import { ClarusError } from './errors.ts'
-import { stripExpr, typedExprRange } from './strip-types.ts'
+import { stripExpr, stripTypes, typedExprRange } from './strip-types.ts'
 import { jsdocImports, tags, typedefs } from './jsdoc.ts'
 
 // state(): local state; derived(): computed; shared(store): a local name for a store's signal (see runtime/signals.ts).
@@ -980,12 +980,12 @@ export function rewriteClientExpr(expr: string, signals: Signals): string {
  * script may not declare or import its own). Each call's key, undefined for a typed key (none: it provides nothing). Shared by
  * build and check.
  */
-export function providesIn(split: { imports: { text: string; start: number }[]; body: string }, file: string, source: string, offset: number): (string | undefined)[] {
+export function providesIn(split: { imports: { text: string; start: number }[]; body: string }, file: string, source: string, offset: number): (string | { key: string })[] {
   for (const imp of split.imports) {
     if ((parseScript(imp.text).body[0] as N).specifiers.some((x: N) => x.local.name === 'provide')) throw new ClarusError('provide is reserved for context: rename this import (import { provide as other } …)', file, source, offset + imp.start)
   }
   const code = split.body
-  const found: (string | undefined)[] = []
+  const found: (string | { key: string })[] = []
   const usage = "provide is called with a key and a value: provide('tabs', { value }), or provide(tabsKey, { value }) with a key from contextKey()"
   const hook: Hook = (node, parent, key) => {
     if (node.type === 'Identifier' && node.name === 'provide' && !(parent?.type === 'CallExpression' && key === 'callee') && (!isBinding(parent, key) || parent?.shorthand)) {
@@ -1002,12 +1002,37 @@ export function providesIn(split: { imports: { text: string; start: number }[]; 
       }
       // @context reads it by name, so the key must be one.
       if (!typed && !/^[A-Za-z_$][\w$]*$/.test(key.value)) throw new ClarusError(`provide's key "${key.value}" isn't a name @context can read: use letters, digits, _ or $, like 'tabs'`, file, source, offset + node.start)
-      found.push(typed ? undefined : key.value)
+      found.push(typed ? { key: code.slice(key.start, key.end) } : key.value)
     }
     return undefined
   }
   print(parseScript(code, file, source, offset), code, hook)
   return found
+}
+
+/**
+ * #1749: where a typed context key named `local` comes from in a module or script: its name, when declared there
+ * (`const local = contextKey<T>('name', …)`, exported or not), or the import it's bound by. Undefined otherwise
+ * (a re-export, a key built at run time), and for code that doesn't parse. `code` is JavaScript or TypeScript.
+ */
+export function contextKeyOrigin(code: string, local: string): { name: string } | { from: string; imported: string } | undefined {
+  let body: N[]
+  try { body = parseScript(stripTypes(code).code).body as N[] } catch { return undefined } // a .ts module, or a script
+  for (const stmt of body) {
+    if (stmt.type === 'ImportDeclaration') {
+      const spec = (stmt.specifiers as N[]).find((x) => x.type === 'ImportSpecifier' && x.local.name === local)
+      if (spec) return { from: stmt.source.value, imported: spec.imported.name ?? spec.imported.value }
+    }
+    const decl = stmt.type === 'ExportNamedDeclaration' && stmt.declaration ? (stmt.declaration as N) : stmt
+    if (decl.type !== 'VariableDeclaration' || decl.kind !== 'const') continue
+    for (const d of decl.declarations as N[]) {
+      if (d.id.type !== 'Identifier' || d.id.name !== local) continue
+      const init = d.init?.type === 'TSAsExpression' || d.init?.type === 'TSSatisfiesExpression' ? d.init.expression : d.init
+      const name = init?.type === 'CallExpression' && init.callee.type === 'Identifier' && init.callee.name === 'contextKey' ? (init.arguments as N[])[0] : undefined
+      return name?.type === 'Literal' && typeof name.value === 'string' ? { name: name.value } : undefined
+    }
+  }
+  return undefined
 }
 
 /** provide(key, value) → provide(key, () => (value)): read when a child renders, so it sees current values. */
