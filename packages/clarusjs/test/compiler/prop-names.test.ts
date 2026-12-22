@@ -95,3 +95,8 @@ test('#1475: declaring a class or style prop warns at its name: the parent\'s at
   expect(warned('@input style: string\n<p>{{ style }}</p>')).toEqual([expect.stringMatching(/^a\.tscl:1:8 "style" as a prop/)])
   expect(warned('<script lang="ts">\n  const props = defProps<{ tone?: string }>()\n</script>\n<p>{{ props.tone }}</p>')).toEqual([])
 })
+
+test('#830: renaming a prop whose name isn\'t an identifier suggests props[\'data-x\'], valid JavaScript', () => {
+  expect(at('<script lang="ts">\n  const { \'data-x\': x } = defProps<{ \'data-x\': string }>()\n</script>\n<p></p>')).toMatch(/renaming it \('data-x': x\) isn't supported: read props\['data-x'\] from const props = defProps<T>\(\)/)
+  expect(at('<script lang="ts">\n  const { [k]: x } = defProps<{ a: string }>()\n</script>\n<p></p>')).toMatch(/read props\[k\] from const props/)
+})
