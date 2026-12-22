@@ -1,0 +1,8 @@
+---
+'clarusjs': minor
+---
+
+A form posts meaningful data before JavaScript and without it (#1754, part 1):
+
+- A field bound with `[(value)]` or `[(checked)]` gets a `name` from its path (`[(value)]="signup.email"` → `name="email"`, in a `@for` `rows.0.qty`), unless it has a name of its own, is bound to the whole value, or to a component's `@model`.
+- A `defineHandler()` body sent as form data parses dotted names to nested data (`rows.0.qty=2` → `{ rows: [{ qty: '2' }] }`; keys `0` to `n-1` make an array). **Behaviour change:** a handler that read a dotted key as it was sent (`body['user.email']`) now gets `body.user.email`. A name stays as sent when it collides with another, has an empty part, a `__proto__`, `constructor` or `prototype` part, or more than 32 parts.

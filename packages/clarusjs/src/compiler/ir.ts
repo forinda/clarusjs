@@ -833,6 +833,16 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       // Its path, for the forms engine (clarusjs/forms): see docs/architecture.md §5.
       return [{ kind: 'prop', name: a.name, expr: a.expr, start: a.start }, event, { kind: 'prop', name: 'data-cl-path', expr: modelPath(a.expr, modelNames), start: a.start }]
     })
+    // A bound field posts under its path, before JavaScript and without it (#1754): named by it, unless it has a name
+    // of its own, or its path is the whole value ("") or comes from a parent (a @model's "@x").
+    const bound = node.attrs.find((a) => a.kind === 'model')
+    if (bound && !node.attrs.some((a) => a.kind !== 'model' && a.kind !== 'event' && 'name' in a && a.name === 'name')) {
+      const p = modelPath(bound.expr, modelNames)
+      // A path of plain literal keys is written as it is (a static attribute's text isn't escaped: only word characters,
+      // dots and dashes); one with a computed key ($index) or other characters is rendered, escaped, from it.
+      const fixed = /^"[\w.-]+"$/.test(p) ? p.slice(1, -1) : undefined
+      if (p !== '""' && !p.startsWith('"@')) attrs.unshift(fixed !== undefined ? { kind: 'static', name: 'name', value: fixed, start: bound.start } : { kind: 'prop', name: 'name', expr: p, start: bound.start })
+    }
     // A field's value and checked go last: a browser clamps a value to the min/max/step (and type) already set.
     const late = (x: { kind: string; name: string }) => x.kind !== 'event' && (x.name === 'value' || x.name === 'checked')
     attrs.sort((x, y) => Number(late(x)) - Number(late(y)))

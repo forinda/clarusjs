@@ -13,7 +13,7 @@ JavaScript can fail to arrive (a slow network, a blocked script, an error), and 
 
 ## `method` and `action` on every form
 
-Give each form where it posts and how, and each field a `name`:
+Give each form where it posts and how. A field bound with `[(value)]` or `[(checked)]` is named by its path:
 
 ```tscl
 <script>
@@ -23,14 +23,15 @@ Give each form where it posts and how, and each field a `name`:
 </script>
 
 <form method="post" action="/api/signup" [engine]="f">
-  <div data-cl-field><label for="name">Name</label> <input id="name" name="name" required [(value)]="signup.name"> <small data-cl-message></small></div>
-  <div data-cl-field><label for="email">Email</label> <input id="email" name="email" type="email" required [(value)]="signup.email"> <small data-cl-message></small></div>
+  <div data-cl-field><label for="name">Name</label> <input id="name" required [(value)]="signup.name"> <small data-cl-message></small></div>
+  <div data-cl-field><label for="email">Email</label> <input id="email" type="email" required [(value)]="signup.email"> <small data-cl-message></small></div>
   <button>Sign up</button>
 </form>
 ```
 
 - **Without `method` and `action`,** a form sends a `GET` to the page it's on, with its fields in the URL: an email address ends up in the address bar and the server's logs.
-- **Without a `name`,** a field isn't sent. `[(value)]` binds it but doesn't add one.
+- **A field is sent by its `name`.** `[(value)]="signup.email"` names it `email` {since=0.38.0}, `[(value)]="order.rows[$index].qty"` `rows.0.qty`; a `name` of your own wins. A field bound to the whole value (`[(value)]="query"`) or to a component's `@model` gets none: give it one. An unbound field needs its own too.
+- **Dotted names arrive nested** in a [`defineHandler()`](/reference/server#definehandler) body: `rows.0.qty` and `rows.1.qty` as `{ rows: [{ qty }, { qty }] }`, so the schema that checks the island's values checks the post.
 - **Before the island attaches** and without JavaScript, the browser checks `required`, `type` and the other constraints itself, then posts.
 - **With the engine,** a submit is checked first. Without a `submit` option, a valid form then posts the usual way, to its `action`: the same request as without JavaScript. With `submit`, the engine calls your function instead, and `action` is where the form posts while there's no JavaScript.
 

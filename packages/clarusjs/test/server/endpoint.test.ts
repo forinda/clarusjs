@@ -27,6 +27,7 @@ const h = createHandler(
       '/src/pages/api/async.ts': async () => ({ POST: defineHandler({ body: { '~standard': { version: 1, vendor: 't', validate: async (v: unknown) => ({ value: { got: v } }) } } }, ({ body }) => body) }),
       '/src/pages/api/throws.ts': async () => ({ POST: defineHandler({ body: { '~standard': { version: 1, vendor: 't', validate: () => { throw new Error('schema broke') } } } }, () => ({})) }),
       '/src/pages/api/echo.ts': async () => ({ GET: defineHandler(({ query }) => new Response(JSON.stringify(query))) }),
+      '/src/pages/api/nested.ts': async () => ({ POST: defineHandler({ body: { '~standard': { version: 1, vendor: 't', validate: (v: unknown) => ({ value: v }) } } }, ({ body }) => ({ body, proto: Object.getPrototypeOf(body) === null, polluted: ({} as Record<string, unknown>).x ?? null })) }),
       '/src/pages/api/response.ts': async () => ({ GET: defineHandler(() => new Response('as is', { status: 202 })) }),
     },
     site: { url: 'https://x.test' },
@@ -249,4 +250,23 @@ test('#1605 review: cancelling an endpoint\'s body while a read is pending repor
     console.error = log
   }
   expect(reported).toEqual([])
+})
+
+const post = (body: string) => call('/api/nested', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'https://x.test' }, body })
+
+test("#1754: dotted names (a bound field's path) arrive as nested data; indices 0 to n-1 as an array", async () => {
+  const r = await (await post('account.email=a%40b.co&account.terms=on&rows.0.name=x&rows.1.name=y&rows.1.tags=p&rows.1.tags=q&plain=1')).json()
+  expect(r.body).toEqual({ plain: '1', account: { email: 'a@b.co', terms: 'on' }, rows: [{ name: 'x' }, { name: 'y', tags: ['p', 'q'] }] })
+})
+
+test('#1754: a dotted name that collides with another stays as sent; keys that could reach a prototype, or empty ones, stay flat', async () => {
+  const r = await (await post('a.b=2&a=1&__proto__.x=1&constructor.prototype.x=1&c..d=1&e.=1&big.99999999=1')).json()
+  expect(r.body).toEqual({ a: '1', 'a.b': '2', '__proto__.x': '1', 'constructor.prototype.x': '1', 'c..d': '1', 'e.': '1', big: { 99999999: '1' } })
+  expect(r.polluted).toBe(null)
+})
+
+test('#1754: a name nested deeper than 32 levels stays flat', async () => {
+  const deep = Array.from({ length: 40 }, (_, i) => `k${i}`).join('.')
+  const r = await (await post(`${deep}=1`)).json()
+  expect(r.body).toEqual({ [deep]: '1' })
 })
