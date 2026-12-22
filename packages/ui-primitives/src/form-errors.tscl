@@ -2,23 +2,26 @@
   Form errors (#691): the summary a form shows after a failed submit, above it. Each message is a link that focuses
   its field. It isn't an alert (#858): the forms engine focuses the first field, which reads that field's message, and an
   alert would talk over it, then re-read the whole remaining list each time an error is fixed. Give it the engine's
-  errors.
+  errors: each links to its own id (the field's message box, which names the field it describes, else the field).
 
-  @if (tried) { <form-errors [errors]="f.errors" [ids]="{ email: 'signup-email' }" /> }
+  @if (f.submitted) { <form-errors [errors]="f.errors" /> }
 --}}
 <script lang="ts">
   const { errors, title = 'There is a problem', ids = {} } = defProps<{
     /** The errors being shown, as the forms engine's f.errors has them. */
-    errors: { path: string; message: string }[]
+    errors: { path: string; message: string; id?: string }[]
     /** Its heading. */
     title?: string
-    /** Each field's id by path, where it isn't the path itself. */
+    /** @deprecated Not needed: each error's own id (the forms engine's f.errors gives it) makes its link. Each field's id by path; it wins over the error's id. */
     ids?: Record<string, string>
   }>()
-  // A link to a field scrolls to it but doesn't focus it: this does (and its label shows above it)
+  // A link to a field scrolls to it but doesn't focus it: this does (and its label shows above it). A link to a field's
+  // message box goes to the field that box describes.
   function links(el: HTMLElement): () => void {
     const go = (event: MouseEvent) => {
-      const field = document.getElementById((event.target as Element).closest('a')?.getAttribute('href')?.slice(1) ?? '')
+      const id = (event.target as Element).closest('a')?.getAttribute('href')?.slice(1) ?? ''
+      const to = document.getElementById(id)
+      const field = to?.matches('[data-cl-message]') ? document.querySelector<HTMLElement>(`[aria-describedby~="${CSS.escape(id)}"]`) : to
       if (!field) return
       event.preventDefault()
       field.focus()
@@ -34,7 +37,7 @@
     <p data-part="form-errors-title">{{ title }}</p>
     <ul>
       @for (e of errors; track e.path) {
-        <li><a [href]="'#' + (ids[e.path] ?? e.path)">{{ e.message }}</a></li>
+        <li><a [href]="'#' + (ids[e.path] ?? (e.id || e.path))">{{ e.message }}</a></li>
       }
     </ul>
   }

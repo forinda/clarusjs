@@ -497,6 +497,12 @@ test('#691 form errors: hidden without errors; with them a list of each message 
   expect(html).toContain('<p data-part="form-errors-title">There is a problem</p><ul><li><a href="#acct-email">Enter an email</a></li><li><a href="#name">Enter your name</a></li></ul>')
 })
 
+test('#1762 form errors: each link goes to the error\'s own id (f.errors gives it), the path when it has none; ids, deprecated, still wins', async () => {
+  const errors = [{ path: 'email', message: 'Enter an email', id: 'cl-msg-1' }, { path: 'name', message: 'Enter your name', id: '' }]
+  expect(await render('form-errors', { errors })).toContain('<li><a href="#cl-msg-1">Enter an email</a></li><li><a href="#name">Enter your name</a></li>')
+  expect(await render('form-errors', { errors, ids: { email: 'acct-email' } })).toContain('<a href="#acct-email">')
+})
+
 test('#1244 file drop: a real file input behind its labelled drop zone, so without JavaScript it still picks and sends files', async () => {
   const html = await render('file-drop', { id: 'up', name: 'docs', accept: 'image/*', label: 'Photos', hint: ['Drop images here', 'Up to 5 MB'] }, { icon: '<svg></svg>', prompt: '<b>or paste</b>' })
   expect(html).toBe('<div data-part="file-drop-root"><label for="up" data-part="file-drop"><svg></svg><span data-part="file-label">Photos</span>'

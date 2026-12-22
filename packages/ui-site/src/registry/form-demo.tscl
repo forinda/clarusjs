@@ -9,7 +9,6 @@
   /** A submit was tried: the summary shows from then on. */
   let tried = state(false)
   let note = state('')
-  const ids = { name: 'acct-name', email: 'acct-email', username: 'acct-username' }
   const f = form(account, {
     // Errors appear on submit, with the summary: shown on leaving a field instead, a message appearing as Save is
     // pressed moves Save out from under the pointer, and the click is lost
@@ -30,7 +29,7 @@
 
 <form class="demo" novalidate [engine]="f" (submit)="tried = true">
   @if (tried) {
-    <uiFormErrors [errors]="f.errors" [ids]="ids" />
+    <uiFormErrors [errors]="f.errors" />
   }
   <uiField id="acct-name" label="Name" required autocomplete="name" placeholder="Ada Lovelace" [error]="f.error('name')" [show]="f.shown('name')" [(value)]="account.name" />
   <uiField id="acct-email" label="Email" type="email" required autocomplete="email" placeholder="you@example.com" [error]="f.error('email')" [show]="f.shown('email')" [(value)]="account.email" />
