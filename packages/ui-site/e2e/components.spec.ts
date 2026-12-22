@@ -777,7 +777,7 @@ test('form (#1761): the forms engine alone shows each field\'s error, in the fie
   await expect(name).toHaveAttribute('aria-invalid', 'true')
   await expect(name).toHaveAccessibleDescription('Enter your name')
   await expect(form.locator('[data-part="field"] [role="alert"]')).toHaveCount(0) // one message, said once (the focus move reads it)
-  await expect(form.locator('[data-part="field"] [data-part="error"]:visible')).toHaveCount(1)
+  await expect(form.locator('[data-part="field"] :is([data-part="error"], [data-cl-message]):visible')).toHaveCount(1) // the engine's box only
   const [color, danger] = await box.evaluate((el) => {
     const probe = document.createElement('span')
     probe.style.color = 'var(--ui-danger)'

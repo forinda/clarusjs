@@ -75,7 +75,8 @@ test('field: label, control, description and error wired by id; the error shows 
 test('#1761 field: a message box for the forms engine ([data-cl-message] in a [data-cl-field]), empty and hidden, never an alert', async () => {
   const html = await render('field', { id: 'email', label: 'Email' })
   expect(html).toMatch(/<div data-part="field"[^>]* data-cl-field/)
-  expect(html).toMatch(/<p id="email-message"[^>]* data-part="error" data-cl-message hidden><\/p>/)
+  expect(html).toMatch(/<p id="email-message"[^>]* data-cl-message hidden><\/p>/)
+  expect(html.match(/data-part="error"/g)).toBeNull() // one error part at most: the [error] one, shown only when set
   expect(html).not.toContain('role="alert"')
 })
 

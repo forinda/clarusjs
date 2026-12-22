@@ -76,5 +76,5 @@
   @if (invalid) {
     <p [id]="props.id + '-error'" data-part="error" role="alert">{{ props.error }}</p>
   }
-  <p [id]="props.id + '-message'" data-part="error" data-cl-message hidden></p>
+  <p [id]="props.id + '-message'" data-cl-message hidden></p>
 </div>
