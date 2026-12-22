@@ -1,12 +1,13 @@
 // #32: netlify() writes server routes as one Netlify Function (Frameworks API) calling the same fetch handler; static
 // routes stay files. Built from clarusjs's site-modes fixture (server, client and guarded routes, fragments).
-import { cpSync, existsSync, readFileSync, statSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseRoute } from 'clarusjs/plugin'
 import clarusjs from 'clarusjs/vite'
 import { createBuilder } from 'vite'
 import { beforeAll, expect, test } from 'vitest'
+import { headersFor, parseHeaders } from '../../clarusjs/src/vite/headers.ts'
 import netlify, { netlifyPaths } from '../src/netlify.ts'
 import { quiet, site, unscoped } from './helpers.ts'
 
@@ -70,7 +71,7 @@ test('#1734: under a base, the function answers at the base and the static files
   const docs = site({}, 'clarus-netlify-base-')
   cpSync(resolve(import.meta.dirname, '../../clarusjs/test/fixtures/site-modes/src'), resolve(docs, 'src'), { recursive: true })
   await (await createBuilder({ root: docs, base: '/docs/', configFile: false, customLogger: quiet, plugins: [
-    clarusjs({ routes: { '/account/*': 'server', '/app/*': 'client' }, redirects: { '/old': '/spacing' }, collapseWhitespace: false }),
+    clarusjs({ routes: { '/account/*': 'server', '/app/*': 'client' }, redirects: { '/old': '/spacing' }, collapseWhitespace: false, headers: { '/*': { 'X-Frame-Options': 'DENY' }, '/spacing': { 'X-Page': 'spacing' } } }),
     netlify(),
   ] })).buildApp()
   const out = resolve(docs, 'dist/client')
@@ -107,4 +108,15 @@ test('#1734: under a base, the function answers at the base and the static files
   // The site's redirects still answer 301 (before the base's rewrite), and the moved page's file is reachable too.
   expect(await fetchAt('/docs/old')).toMatchObject({ status: 301, location: '/docs/spacing' })
   expect((await fetchAt('/docs/nope')).status).toBe(404)
+  // Every path a file answers at gets the site's headers, once: /docs/x and the base-free /x (dist/client is published
+  // at the root). Matched against the path asked, as the rewrite's target may or may not be what Netlify matches.
+  const headers = parseHeaders(readFileSync(resolve(out, '_headers'), 'utf8'))
+  const asset = readdirSync(resolve(out, 'assets')).find((f) => f.endsWith('.js'))!
+  for (const path of ['/docs/spacing', '/spacing', '/docs/', '/']) {
+    expect(Object.fromEntries(headersFor(headers, path)), path).toMatchObject({ 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY' })
+  }
+  for (const path of ['/docs/spacing', '/spacing']) expect(headersFor(headers, path).get('x-page'), path).toBe('spacing')
+  for (const path of [`/docs/assets/${asset}`, `/assets/${asset}`]) {
+    expect(headersFor(headers, path).get('cache-control'), path).toBe('public, max-age=31536000, immutable')
+  }
 }, 120_000)
