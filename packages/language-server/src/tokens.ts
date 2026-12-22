@@ -3,13 +3,16 @@
 // being typed still gets them. One token per line segment, as LSP requires.
 
 import { closeHole, DIRECTIVE, FOLLOWER, OPENER, scan, tagEnd } from './blank.ts'
+import { kebabOf } from './tag-names.ts'
 
 export const TOKEN_TYPES = ['keyword', 'variable', 'operator', 'comment', 'macro', 'type'] as const
 export type Token = { line: number; character: number; length: number; type: number }
 
 const T = Object.fromEntries(TOKEN_TYPES.map((t, i) => [t, i])) as Record<(typeof TOKEN_TYPES)[number], number>
 
+/** `components`: the import names; each one's kebab-case tag is coloured too (InfoCard → <info-card>), as namesImport reads it. */
 export function tokensOf(source: string, components: Set<string>): Token[] {
+  const tags = new Set([...components, ...[...components].map(kebabOf).filter((k) => k.includes('-'))])
   const spans: [number, number, number][] = [] // [start, end, type]
   // <script> and <style> bodies are JavaScript and CSS: jumped over.
   const { scripts, styles, blank } = scan(source)
@@ -64,7 +67,7 @@ export function tokensOf(source: string, components: Set<string>): Token[] {
       const m = /^<\/?([A-Za-z][\w:.-]*)/.exec(source.slice(i, i + 64))
       if (!m) { i++; continue }
       const nameStart = i + m[0].length - m[1]!.length
-      if (components.has(m[1]!)) spans.push([nameStart, nameStart + m[1]!.length, T.type])
+      if (tags.has(m[1]!)) spans.push([nameStart, nameStart + m[1]!.length, T.type])
       // Binding names in the tag: [x], (x), [(x)].
       let j = i + m[0].length
       const end = tagEnd(source, j) // a `>` in a quoted value doesn't end the tag
