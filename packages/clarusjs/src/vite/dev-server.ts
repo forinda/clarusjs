@@ -108,6 +108,9 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
     }
     const publicDir = server.config.publicDir && resolve(server.config.publicDir)
     if (publicDir) server.middlewares.use((req, res, next) => {
+      // Vite's own test (servePublicMiddleware): an import (?import, as the browser asks for '/x?url' or '/x?raw') or a
+      // ?url request isn't the file but a module Vite generates, which its headers would mislabel.
+      if (/[?&](import|url)(=?(&|$))/.test(req.url ?? '')) return next()
       const path = pathOf(req.url)
       const inBase = path === prefix ? '/' : path?.startsWith(prefix + '/') ? path.slice(prefix.length) : undefined
       const file = inBase && resolve(publicDir, `.${inBase}`)

@@ -96,6 +96,23 @@ test('dev: rules never reach Vite\'s own responses, and Access-Control-* rules a
     const file = await fetch(new URL('/robots.txt', url), cross)
     expect(file.headers.get('x-frame-options')).toBe('DENY')
     expect(file.headers.get('access-control-allow-origin')).toBeNull()
+    // A public file imported (the browser's import of '/robots.txt?url' asks for ?import&url) is a module Vite
+    // generates: not the file, so not its rules (a Content-Encoding rule would label the JavaScript). Any other query
+    // (?raw, a cache-buster) is still the file.
+    // (Vite answers ?import&url once a module importing it has been transformed.)
+    writeFileSync(resolve(server.config.root, 'src/uses.js'), "import u from '/robots.txt?url'\nimport r from '/robots.txt?raw'\nexport default [u, r]\n")
+    expect(await (await fetch(new URL('/src/uses.js', url))).text()).toContain('/robots.txt?import&url')
+    for (const path of ['/robots.txt?import&url', '/robots.txt?import', '/robots.txt?import&raw']) {
+      const res = await fetch(new URL(path, url))
+      expect(res.status, path).toBe(200)
+      expect(res.headers.get('content-type'), path).toMatch(/javascript/)
+      expect(res.headers.get('x-frame-options'), path).toBeNull()
+    }
+    for (const path of ['/robots.txt?v=2', '/robots.txt?raw']) {
+      const res = await fetch(new URL(path, url))
+      expect(await res.text(), path).toBe('User-agent: *')
+      expect(res.headers.get('x-frame-options'), path).toBe('DENY')
+    }
   } finally {
     await server.close()
   }
