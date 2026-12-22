@@ -104,19 +104,22 @@ function entries(pairs: Iterable<[string, FormDataEntryValue]>): Record<string, 
 
 // A form's dotted names as nested data (#1754): a bound field is named by its path (rows.0.name), so a form posted
 // before JavaScript, or without it, arrives as the data its fields edit. Objects keyed 0 to n-1 become arrays (only from
-// the keys sent: rows.99999999 is an object's key, never a long array). A name stays as sent when it collides with
-// another (a and a.b), has an empty part, a part that could reach a prototype, or more than 32 parts.
+// the keys sent: rows.99999999 is an object's key, never a long array), the whole body too. A name stays as sent when it
+// collides with another (a and a.b, a.b and a.b.c: both, in any order), has an empty part, a part that could reach a
+// prototype, or more than 32 parts.
 const UNSAFE = new Set(['__proto__', 'constructor', 'prototype'])
 const box = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && Object.getPrototypeOf(v) === null
-function nested(flat: Record<string, unknown>): Record<string, unknown> {
+function nested(flat: Record<string, unknown>): Record<string, unknown> | unknown[] {
   const out: Record<string, unknown> = Object.create(null)
   const keys = Object.keys(flat)
+  // Every name's leading parts (a and a.b for a.b.c): a name among them is the start of another
+  const starts = new Set(keys.flatMap((k) => k.split('.').slice(0, -1).map((_, i, lead) => lead.slice(0, i + 1).join('.'))))
   for (const k of keys) if (!k.includes('.')) out[k] = flat[k]
   for (const k of keys) {
     if (!k.includes('.')) continue
     const parts = k.split('.')
     let o: Record<string, unknown> | undefined = out
-    if (parts.length > 32 || parts.some((p) => !p || UNSAFE.has(p))) o = undefined
+    if (parts.length > 32 || starts.has(k) || parts.some((p, i) => !p || UNSAFE.has(p) || (i && flat[parts.slice(0, i).join('.')] !== undefined))) o = undefined
     for (let i = 0; o && i < parts.length - 1; i++) {
       const next: unknown = o[parts[i]!]
       o = next === undefined ? (o[parts[i]!] = Object.create(null) as Record<string, unknown>) : box(next) ? next : undefined
@@ -130,8 +133,7 @@ function nested(flat: Record<string, unknown>): Record<string, unknown> {
     for (const k of ks) v[k] = arrays(v[k])
     return ks.length && ks.every((k, i) => k === String(i)) ? ks.map((k) => v[k]) : v
   }
-  for (const k of Object.keys(out)) out[k] = arrays(out[k])
-  return out
+  return arrays(out) as Record<string, unknown> | unknown[]
 }
 
 const TOO_LARGE = Symbol()

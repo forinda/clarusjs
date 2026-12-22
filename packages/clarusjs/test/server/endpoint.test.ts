@@ -270,3 +270,15 @@ test('#1754: a name nested deeper than 32 levels stays flat', async () => {
   const r = await (await post(`${deep}=1`)).json()
   expect(r.body).toEqual({ [deep]: '1' })
 })
+
+test('#1777 review: two dotted names where one is the start of the other both stay as sent, in either order', async () => {
+  for (const sent of ['a.b.c=1&a.b=2&x.y=3', 'a.b=2&a.b.c=1&x.y=3']) {
+    const r = await (await post(sent)).json()
+    expect(r.body, sent).toEqual({ 'a.b.c': '1', 'a.b': '2', x: { y: '3' } })
+  }
+})
+
+test('#1777 review: names 0.name and 1.name arrive as an array, as nested ones do', async () => {
+  const r = await (await post('0.name=x&1.name=y')).json()
+  expect(r.body).toEqual([{ name: 'x' }, { name: 'y' }])
+})
