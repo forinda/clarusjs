@@ -434,3 +434,20 @@ test('review: an initial object with its own $cl key is not taken for a written-
   await flush()
   expect(first.value).toBe(nested)
 })
+
+test('#838·8: interval refetches of one key share the request in flight; refetch() still makes its own', async () => {
+  vi.useFakeTimers()
+  const name = uniq()
+  const f = vi.fn(() => new Promise<number>((res) => setTimeout(() => res(f.mock.calls.length), 10)))
+  const a = resource(f, { key: () => [name], refetch: { interval: 1000 } })
+  resource(f, { key: () => [name], refetch: { interval: 1000 } })
+  await vi.advanceTimersByTimeAsync(10)
+  expect(f).toHaveBeenCalledTimes(1) // the first runs share a request
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(f).toHaveBeenCalledTimes(2) // both intervals fired: one request
+  await vi.advanceTimersByTimeAsync(10)
+  void a.refetch()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(f).toHaveBeenCalledTimes(3)
+})
+

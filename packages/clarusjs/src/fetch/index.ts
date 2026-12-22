@@ -166,7 +166,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
 
   const keyed = browser && !!options.key
   let entry: Entry | undefined // the cache entry this (keyed) resource shows
-  let force = false // refetch(): fetch even when the cache has a fresh answer
+  let force = 0 // 1, refetch(): a request of its own; 2, interval or focus: past a fresh answer, sharing one in flight
   let cancelled = -1 // the entry request (its seq) an abort() left in flight: its answer isn't shown here
   const user: User = {
     keep: options.keep ?? KEEP,
@@ -193,7 +193,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
     tick.get()
     cancelled = -1 // a new run shows what it gets, even from the request a cancelled one left
     const forced = force
-    force = false
+    force = 0
     controller?.abort()
     const id = ++runs
     const c = (controller = new AbortController())
@@ -211,7 +211,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
           if (!forced && e.has && !e.invalid && (options.stale === undefined || Date.now() - e.at < options.stale)) {
             state = 'hit'
             out = e.value
-          } else if (!forced && e.pending) out = e.pending // the same key asked at the same time: one request
+          } else if (forced != 1 && e.pending) out = e.pending // the same key asked at the same time: one request
           else {
             // ponytail: own signal, so it (and its retries) ends even if this resource goes; abort if nobody awaits.
             const rs = within(new AbortController().signal, options.timeout)
@@ -266,7 +266,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
   const timers: (() => void)[] = []
   const dispose = () => { disposed = true; stop?.(); controller?.abort(); for (const t of timers) t(); join(undefined) }
   // Interval and focus refetches don't interrupt a run in flight (it's already fresh); only refetch() does.
-  const again = () => { if (!busy && document.visibilityState !== 'hidden') void self.refetch() }
+  const again = () => { if (!busy && document.visibilityState !== 'hidden') void refetch(2) }
   if (browser) {
     onDispose(dispose)
     if (options.refetch?.onStart !== false) stop = effect(run)
@@ -277,18 +277,19 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
 
   // Read inside its own fetcher (a guard on loading, a cursor from value): untracked, or its own writes would rerun it.
   const read = <V>(s: { get(): V }) => (inFetcher ? untrack(s.get) : s.get())
-  const self: Resource<T> = {
+  const refetch = (f: number) => {
+    if (!browser || disposed) return Promise.resolve()
+    force = f
+    if (stop) tick.set(untrack(tick.get) + 1)
+    else stop = effect(run) // the first run of a resource that didn't start on attach
+    // Inside a signals batch() the run starts when the batch ends: wait for that, then for the run.
+    return Promise.resolve().then(() => pending)
+  }
+  return {
     get value() { return read(value) },
     get loading() { return read(loading) },
     get error() { return read(error) },
-    refetch() {
-      if (!browser || disposed) return Promise.resolve()
-      force = true
-      if (stop) tick.set(untrack(tick.get) + 1)
-      else stop = effect(run) // the first run of a resource that didn't start on attach
-      // Inside a signals batch() the run starts when the batch ends: wait for that, then for the run.
-      return Promise.resolve().then(() => pending)
-    },
+    refetch: () => refetch(1),
     abort() {
       if (!controller) return
       runs++ // its answer, or its abort, is no longer this resource's
@@ -307,7 +308,6 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
       return v
     },
   }
-  return self
 }
 
 /**
