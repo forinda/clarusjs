@@ -41,7 +41,7 @@ Each is its own module, so an island ships only the ones it imports (the index's
 
 ### rovingFocus
 
-`rovingFocus(el, { items, orientation, loop, onMove })`: one Tab stop for a group. The current item has `tabindex="0"`, the others `-1`; arrow keys move between the enabled items (by `orientation`: `'horizontal'`, `'vertical'` or `'both'`, flipped in right-to-left text), Home and End jump, and `loop: false` stops at the ends. The current item is the one focused last, else one marked `aria-selected`, `aria-checked`, `aria-current` or `data-highlighted`.
+`rovingFocus(el, { items, orientation, loop, focusableWhenDisabled, onMove })`: one Tab stop for a group. The current item has `tabindex="0"`, the others `-1`; arrow keys move between the enabled items (by `orientation`: `'horizontal'`, `'vertical'` or `'both'`, flipped in right-to-left text), Home and End jump, and `loop: false` stops at the ends. The current item is the one focused last, else one marked `aria-selected`, `aria-checked`, `aria-current` or `data-highlighted`, else the first enabled one, else the first item, so a group whose items are all disabled is still reached with Tab. `focusableWhenDisabled: true` {since=0.8.0} lets the arrows move onto `aria-disabled` items too, so they can be found and their tooltip read, as WAI-ARIA has it for toolbars; `[disabled]` ones still can't take focus. `<toolbar>` turns it on.
 
 ### typeahead
 

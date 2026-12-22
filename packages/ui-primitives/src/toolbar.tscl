@@ -21,7 +21,7 @@
   }>()
   const ITEMS = 'button, a[href], [role="button"], input[type="checkbox"], input[type="radio"]'
   function wire(el: HTMLElement): () => void {
-    return rovingFocus(el, { items: ITEMS, orientation, loop })
+    return rovingFocus(el, { items: ITEMS, orientation, loop, focusableWhenDisabled: true }) // APG toolbar: aria-disabled items stay findable (#1259)
   }
 </script>
 

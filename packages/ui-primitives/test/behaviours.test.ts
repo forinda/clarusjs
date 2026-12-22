@@ -31,6 +31,26 @@ test('rovingFocus: one tab stop; arrows move (orientation), Home/End jump, disab
   expect(focused()).toBe('e') // disposed: no more
 })
 
+test('#1259: rovingFocus with focusableWhenDisabled moves onto aria-disabled items, never [disabled] ones', () => {
+  const bar = html('<div><button>a</button><button disabled>b</button><button aria-disabled="true">c</button><button>d</button></div>')
+  const stop = rovingFocus(bar, { focusableWhenDisabled: true })
+  bar.querySelector('button')!.focus()
+  key(document.activeElement!, 'ArrowRight')
+  expect(focused()).toBe('c')
+  key(document.activeElement!, 'End')
+  expect(focused()).toBe('d')
+  stop()
+})
+
+test('#1259: a group whose items are all disabled keeps one Tab stop: the first item', () => {
+  for (const options of [{}, { focusableWhenDisabled: true }]) {
+    const bar = html('<div><button aria-disabled="true">a</button><button aria-disabled="true">b</button></div>')
+    const stop = rovingFocus(bar, options)
+    expect([...bar.querySelectorAll('button')].map((b) => b.tabIndex)).toEqual([0, -1])
+    stop()
+  }
+})
+
 test('#844: rovingFocus settles again when a @for adds or removes items: one tab stop, the current item kept', async () => {
   const list = html('<div role="listbox"><div role="option">a</div><div role="option" aria-selected="true">b</div><div role="option">c</div></div>')
   const stop = rovingFocus(list, { orientation: 'vertical' })
