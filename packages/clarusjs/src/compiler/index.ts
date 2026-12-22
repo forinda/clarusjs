@@ -135,23 +135,19 @@ type Front = { page: Lowered; wrapper?: Lowered }
 // The automatic names by what they hold (a record that may change between calls), serialized with the rest.
 const EMIT_ONLY = new Set(['target', 'clientUrl', 'hot', 'loader', 'icon', 'renderImports'])
 const fronts = new Map<string, { source: string; key: string; icons: Map<string, string>; front: Front }>()
-// One file however a Windows path is spelled (Vite's C:/x in one environment, a native C:\x entry in the other)
-const fileKey = (file: string) => file.replace(/\\/g, '/').replace(/^[a-z](?=:)/, (d) => d.toUpperCase())
 
 function frontOf(source: string, options: CompileOptions): Front {
   const key = JSON.stringify(options, (k, v) => {
     if (EMIT_ONLY.has(k)) return undefined
-    // the path only names the scope when none is given: then it's hashed as written
-    if (k === 'file' && options.scope !== undefined) return fileKey(v)
     return k === 'base' && v === '/' ? undefined : v // the same as none
   }) + (options.icon ? ' icon' : '')
-  const known = fronts.get(fileKey(options.file))
+  const known = fronts.get(options.file)
   const same = (icons: Map<string, string>) => { try { return [...icons].every(([name, got]) => JSON.stringify(options.icon!(name)) === got) } catch { return false } }
   if (known && known.source === source && known.key === key && same(known.icons)) return known.front
   const icons = new Map<string, string>()
   const icon = options.icon && ((name: string) => { const got = options.icon!(name); icons.set(name, JSON.stringify(got)); return got })
   const front = lowerFront(source, icon ? { ...options, icon } : options)
-  fronts.set(fileKey(options.file), { source, key, icons, front })
+  fronts.set(options.file, { source, key, icons, front })
   return front
 }
 
