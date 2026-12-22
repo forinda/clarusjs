@@ -1009,3 +1009,21 @@ function renameTags(nodes: TemplateNode[], names: Map<string, string>): void {
 export function kebabOf(name: string): string {
   return name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/([A-Z])([A-Z][a-z])/g, '$1-$2').toLowerCase()
 }
+
+/** The named slots a template has (#850): each `<slot name="…">`, in order, once. */
+export function slotNames(nodes: TemplateNode[]): string[] {
+  const out = new Set<string>()
+  const visit = (v: unknown): void => {
+    if (Array.isArray(v)) return v.forEach(visit)
+    if (!v || typeof v !== 'object') return
+    const n = v as { type?: string; tag?: string; attrs?: Attr[] }
+    if (n.type === 'element' && n.tag === 'slot') {
+      const name = n.attrs?.find((a) => a.kind === 'static' && a.name === 'name')
+      if (name?.kind === 'static' && typeof name.value === 'string' && name.value) out.add(name.value)
+    }
+    // Every child list (element children, @if branches, @for rows and empty content, @await's parts), not attributes.
+    for (const [k, child] of Object.entries(v)) if (k !== 'attrs' && typeof child === 'object') visit(child)
+  }
+  visit(nodes)
+  return [...out]
+}

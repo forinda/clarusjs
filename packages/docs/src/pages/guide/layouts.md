@@ -180,7 +180,7 @@ src/pages/
 <h1>Users</h1>
 ```
 
-- **The page's content** goes to the layout's default slot. A page's top-level `@slot('name') { }` fills the nearest layout's named slots.
+- **The page's content** goes to the innermost layout's default slot. A page's top-level `@slot('name') { }` fills the innermost layout that has a slot `name`: a page under `src/pages/docs/` can fill the root shell's `sidebar` and its folder layout's `crumbs`. A name none of its layouts has is a compile error at the fill, listing each layout's slots.
 - **A layout's inputs** are `path` (the URL's path) and `params` (the route's, `{ step: '2' }` on `/tour/[step]`). Declare the ones it uses. A title per page goes in the page's `<cl-head><title>`, or the layout makes it from `params`.
 - **`@layout none`** at the top of a page skips its folder and config layouts: a sign-in page that looks different from the rest of its folder. A layout never protects a page (a check in its `+layout.load.ts` doesn't run for such a page, or for endpoints): use a [guard](/guide/auth), and keep the sign-in page outside the guarded folder.
 - **`+` files are never routes**, so `+layout.tscl` is never served as a page.
@@ -212,7 +212,7 @@ Config layouts go outermost, in the order written, then folder layouts from `src
 - **`layout` is a path from the app root**: `'/src/layouts/site.tscl'`. `'./src/layouts/site.tscl'` means the same; any other relative path (`'src/layouts/site.tscl'`, `'../shared/site.tscl'`) is an error when the config loads.
 - **Every matching config entry applies**, nested in the order written. Unlike [rendering modes](/guide/rendering-modes), nothing picks the most specific pattern: a route under `/admin/*` above gets both `site.tscl` and `admin.tscl` (but `/admin/sign-in`, excluded from the second entry, gets only `site.tscl`). Patterns are matched against the page file's route, not the requested URL: the exclude above is for a page `src/pages/admin/sign-in.tscl`; if `src/pages/admin/[slug].tscl` served `/admin/sign-in`, its route is `/admin/[slug]`, and it would get both.
 - **`@layout` takes only `none`.** `@layout other.tscl` is a compile error. A page can't skip one layout of several with it: leave the route out of that entry with `exclude`.
-- **Named slot fills go to the innermost layout.** A page's top-level `@slot('aside') { }` fills the nearest layout's `aside` slot, never an outer one's.
+- **Named slot fills go to the innermost layout with that slot.** A page's top-level `@slot('aside') { }` fills the `aside` slot of the nearest layout that has one, folder or config layout alike; when two have it, the inner one gets it. A layout's own fills don't reach the layouts around it.
 - **Components outside `src/pages` never get layouts**, whatever the config says. A page file's layouts are part of the file: another page that imports it as a component gets its layouts too, so put shared parts outside `src/pages`.
 
 ## The document goes outermost

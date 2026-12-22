@@ -55,6 +55,7 @@ export declare function compile(source: string, options: CompileOptions): Compil
 // CompileOptions
 export type CompileOptions = {
     layouts?: string[];
+    layoutSlots?: string[][];
     components?: ComponentNames;
     file: string;
     target: 'server' | 'client';

@@ -55,7 +55,7 @@ import { resolveFolders } from './folders.ts'
 import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, scopeFor, sourceName } from './shared.ts'
 // The browser app's module, as Vite names it (forward slashes on every platform).
 const APP = real(here('../runtime/app')).replace(/\\/g, '/')
-import { clientPages, componentLoaderOf, isStateful, layoutsFor, layoutWarnings, pageGraph, parseFile, type Files } from './graph.ts'
+import { clientPages, componentLoaderOf, isStateful, layoutsFor, layoutSlotsOf, layoutWarnings, pageGraph, parseFile, type Files } from './graph.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
@@ -659,7 +659,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           // A page's folder and config layouts (#456): its template is wrapped in them.
           const layouts = files.layouts(file, root)
           // Vite's base for root-relative URL attributes (a CDN base: page links stay as they are)
-          const out = compile(code, { file, target, clientUrl, renderImports, scope: scopeFor(root, file), collapseWhitespace, loader, hot, icon: iconsFor(file), layouts, components: files.names(root), base: /^https?:\/\//.test(base) ? '/' : base })
+          const out = compile(code, { file, target, clientUrl, renderImports, scope: scopeFor(root, file), collapseWhitespace, loader, hot, icon: iconsFor(file), layouts, layoutSlots: layoutSlotsOf(root, layouts, files), components: files.names(root), base: /^https?:\/\//.test(base) ? '/' : base })
           // Every component compiles for the server once: warnings from there, so each is said once.
           if (consumer === 'server' && !renderQuery) for (const w of out.warnings) this.warn(w.message)
           // Vite draws its own line on a terminal while it transforms: ours only in CI logs, and the phase's summary.

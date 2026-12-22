@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A page's `@slot('x')` fill for a slot of an outer layout (the root shell's `sidebar` from a page in a folder with its own layout) is no longer reported: fills are checked against the innermost layout that has each slot (#850).
 - `clarusjs check` warns at a page or endpoint whose name mixes a `[param]` with other text (`[id].task.create.ts`), which is one literal segment (#1724).
 - A type declared in the script and passed to `defProps<T>()`, `defEvents<T>()` or another factory is no longer marked as declared but never used (#1715).
 - An island whose script declares a name that is also one of its `defProps()` props (`let method = state()` beside `props.method`) now follows that prop when its parent passes a new value.

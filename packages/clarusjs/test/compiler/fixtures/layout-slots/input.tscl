@@ -1,0 +1,7 @@
+@slot('sidebar') {
+  <nav>Docs menu</nav>
+}
+@slot('crumbs') {
+  <a href="/docs">Docs</a>
+}
+<h1>Intro</h1>

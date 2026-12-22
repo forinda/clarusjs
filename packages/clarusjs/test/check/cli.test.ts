@@ -972,6 +972,18 @@ test("#862: a page's fill for a slot its folder layout doesn't have is a located
   ])
 })
 
+// #850·1: a page's top-level fills go to the innermost layout with each slot, as the build routes them.
+test("#850: a page's fills for its outer and inner layouts' slots are typed by each; one neither has is located", () => {
+  const root = project({
+    'src/pages/+layout.tscl': '<div><aside><slot name="sidebar" [width]="2" /></aside><slot /></div>\n',
+    'src/pages/docs/+layout.tscl': '<section><nav><slot name="crumbs" /></nav><slot /></section>\n',
+    'src/pages/docs/intro.tscl': "@slot('sidebar', { width }) {\n  <p>{{ width.toFixed(1) }}</p>\n}\n@slot('crumbs') {\n  <p>Docs</p>\n}\n<h1>Intro</h1>\n@slot('sidbar') {\n  x\n}\n",
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([
+    { file: 'src/pages/docs/intro.tscl', line: 8, column: 7, severity: 'error', code: 'clarus', message: 'its layouts src/pages/+layout.tscl and src/pages/docs/+layout.tscl have no slot "sidbar": did you mean "sidebar"? (their slots: crumbs, sidebar)' },
+  ])
+})
+
 // #833: an island's inputs go to the browser as data (runtime/serialize.ts), so a function passed to one fails the render.
 test('#833: a function passed to an island is a located error naming the input', () => {
   const root = project({

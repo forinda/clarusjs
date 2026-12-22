@@ -23,7 +23,7 @@ import { checkScript, handlerAwaits, importedAs, runtimeBindings, scriptDeclarat
  */
 export type Mapping = [number, number, number, boolean, number?]
 
-/** The name a page's innermost layout goes by in its generated file (#847), as the compiler wraps the page in it. */
+/** The name a page's layouts go by in its generated file (#847): their slots, the innermost layout's winning (#850). */
 const LAYOUT = '__cl_layout'
 
 // Boolean attributes whose DOM property is spelled differently (the rest match their lowercase name).
@@ -77,7 +77,7 @@ const SIGNAL_CALLS = new Set(['state', 'derived', 'shared'])
 
 /**
  * `layouts`: a page's folder and config layouts (#847), outermost first, as import specifiers (the plugin's root paths):
- * its top-level @slot fills are the innermost one's, as the build wraps it.
+ * each top-level @slot fill is the innermost one's with its slot, as the build wraps it (#850).
  */
 export function generateTs(source: string, file: string, options: { loader?: string; componentSuffix?: string; components?: ComponentNames; layouts?: string[] } = {}): { code: string; mappings: Mapping[]; loaderSpan?: [number, number]; fills: Fill[]; events: Fill[] } {
   const parsed = parse(source, file)
@@ -227,9 +227,12 @@ export function generateTs(source: string, file: string, options: { loader?: str
     copy(t.clause, t.clauseStart)
     emit(` from ${JSON.stringify(t.from)}\n`)
   }
-  // The innermost layout around a page (#847): its slots type the page's top-level fills.
-  const layout = options.layouts?.length && parsed.layout !== 'none' ? options.layouts[options.layouts.length - 1]! : undefined
-  if (layout) emit(`import type { Slots as ${alias(LAYOUT)}_S } from ${JSON.stringify(`${layout}${options.componentSuffix ?? '.ts'}`)}\n`)
+  // The layouts around a page (#847): their slots type the page's top-level fills, each by the innermost layout with
+  // its slot (#850), as the build routes them.
+  const chain = options.layouts?.length && parsed.layout !== 'none' ? options.layouts : []
+  const layout = chain.length ? chain.map((l) => l.replace(/^\//, '')) : undefined
+  chain.forEach((l, k) => emit(`import type { Slots as ${alias(LAYOUT)}${k}_S } from ${JSON.stringify(`${l}${options.componentSuffix ?? '.ts'}`)}\n`))
+  if (chain.length) emit(`type ${alias(LAYOUT)}_S = ${chain.reduce((m, _, k) => (k ? `Omit<${m}, keyof ${alias(LAYOUT)}${k}_S> & ${alias(LAYOUT)}${k}_S` : `${alias(LAYOUT)}0_S`), '')}\n`)
   for (const imp of parsed.imports) emit(`import type { Inputs as ${alias(imp.name)}, Island as ${alias(imp.name)}_Is, Models as ${alias(imp.name)}_M, Events as ${alias(imp.name)}_E, Attrs as ${alias(imp.name)}_A, DomEvents as ${alias(imp.name)}_D, Slots as ${alias(imp.name)}_S } from ${JSON.stringify(`${imp.from}${options.componentSuffix ?? '.ts'}`)}\n`)
   for (const d of parsed.dataImports) {
     emit('import ')
@@ -579,7 +582,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
           quote.lastIndex = node.start
           const nameAt = quote.test(source) ? quote.lastIndex : node.start
           emit(`  __cl_fill<${alias(of)}_S>()(`)
-          fills.push({ at: code.length, owner: of === LAYOUT ? `its layout ${layout!.replace(/^\//, '')}` : `<${of}>`, name: node.name })
+          fills.push({ at: code.length, owner: of === LAYOUT ? (layout!.length > 1 ? `its layouts ${layout!.slice(0, -1).join(', ')} and ${layout!.at(-1)}` : `its layout ${layout![0]}`) : `<${of}>`, name: node.name })
           point(JSON.stringify(node.name), nameAt, node.name.length + 2)
           emit(')\n')
         }
@@ -886,8 +889,10 @@ export function unknownSlotMessage(fill: Fill, tsMessage: string): string {
   const all = [...(/parameter of type '(.*)'/.exec(tsMessage)?.[1] ?? '').matchAll(/"([^"]*)"/g)].map((m) => m[1]!)
   const slots = all.filter((s) => s !== 'default').sort()
   const meant = closest(fill.name, all)
-  if (!slots.length) return `${fill.owner} has no named slots: ${meant ? `did you mean "${meant}"? ` : ''}remove @slot('${fill.name}'), or put its content in the tag itself for the default slot`
-  return `${fill.owner} has no slot "${fill.name}": ${meant ? `did you mean "${meant}"? ` : ''}(its slots: ${slots.join(', ')})`
+  const several = fill.owner.startsWith('its layouts ') // a page's layouts (#850): their slots together
+  const has = several ? 'have' : 'has'
+  if (!slots.length) return `${fill.owner} ${has} no named slots: ${meant ? `did you mean "${meant}"? ` : ''}remove @slot('${fill.name}'), or put its content in the tag itself for the default slot`
+  return `${fill.owner} ${has} no slot "${fill.name}": ${meant ? `did you mean "${meant}"? ` : ''}(${several ? 'their' : 'its'} slots: ${slots.join(', ')})`
 }
 
 // TypeScript's string literal, escapes decoded ("say\"hi"); one JSON doesn't read (\0) is shown unquoted as is.
