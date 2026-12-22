@@ -6,6 +6,9 @@ export { escape, json, blockHtml, forHtml, regionHtml, spreadHtml, passedHtml } 
 export { classValue, styleValue, styleWithout, passed, baseUrl, baseAttrs } from './attrs.ts'
 export { at } from './paths.ts'
 
+const BIG = 32 * 1024
+const big = new Set<string>() // components warned about (#837·2)
+
 /**
  * Wrap a stateful component's HTML in its island boundary: name, client chunk URL, props (`p`) and, when the
  * component has state, the state values it rendered with (`s`), so the browser starts from the same values.
@@ -22,7 +25,14 @@ export function island(name: string, src: string, props: Record<string, unknown>
   const d = Object.entries(paths ?? {}).map(([model, path]) => ` data-cl-path-${escape(model)}="${escape(String(path))}"`).join('')
   // data-cl-persist written on the component's tag (#783): fragment navigation keeps this island across swaps.
   const k = persist == null || persist === false ? '' : ` data-cl-persist="${escape(String(persist))}"`
-  return `<cl-island c="${escape(name)}" src="${escape(src)}" p="${escape(toBrowser(props))}"${s}${a}${d}${k}>${html}</cl-island>`
+  const out = `<cl-island c="${escape(name)}" src="${escape(src)}" p="${escape(toBrowser(props))}"${s}${a}${d}${k}>${html}</cl-island>`
+  // #837·2, development only: a page carries props and state as HTML, parsed before the island attaches. Measured as
+  // the island's tags (p, s and a few attributes), so a production build's output stays as it was.
+  if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV && out.length - html.length > BIG && !big.has(name)) {
+    big.add(name)
+    console.warn(`[clarusjs] <${name}>'s island props and state are ${Math.round((out.length - html.length) / 1024)} KB in the page's HTML, parsed before it attaches: pass only what the browser needs, or load the rest there (https://clarusjs.com/guide/islands)`)
+  }
+  return out
 }
 
 type Spaces = { space?<T>(key: string | null, html: () => T): T }

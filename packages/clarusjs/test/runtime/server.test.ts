@@ -1,5 +1,8 @@
-import { describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { resolve } from 'node:path'
+import { build } from 'vite'
 import { escape, island, toBrowser } from '../../src/runtime/server.ts'
+import { importCode } from '../helpers.ts'
 
 describe('escape', () => {
   test('escapes HTML-significant characters', () => {
@@ -57,4 +60,39 @@ describe('#837·2 toBrowser', () => {
     expect(() => toBrowser({ tree: top })).toThrow(RangeError)
     expect(() => toBrowser({ tree: top })).toThrow(/\[clarusjs\] cannot send tree\.a\.a\.a[a.]*\.\.\. to the browser: it is nested too deep/)
   })
+})
+
+describe('#837·2 big island data', () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs() })
+  const big = { rows: Array.from({ length: 2000 }, (_, i) => ({ id: i, name: `row ${i}` })) }
+  test('warns once per component in development when p and s pass 32 KB, naming it and the size', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    island('big-table', '/t', big, '')
+    island('big-table', '/t', big, '')
+    island('small', '/s', { n: 1 }, '', { m: 2 })
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0]![0]).toMatch(/<big-table>.* \d+ KB/)
+  })
+  test('counts state too', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    island('big-state', '/t', {}, '', big)
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+  test('says nothing in production', async () => {
+    // As a production server build has it: import.meta.env.DEV replaced with false.
+    const env = process.env.NODE_ENV
+    process.env.NODE_ENV = 'production' // vitest sets NODE_ENV=test, which Vite would treat as development
+    let out
+    try {
+      out = await build({ configFile: false, logLevel: 'silent', mode: 'production', build: { write: false, ssr: true, minify: false, lib: { entry: resolve(import.meta.dirname, '../../src/runtime/server.ts'), formats: ['es'] } } })
+    } finally {
+      process.env.NODE_ENV = env
+    }
+    const code = (out as { output: { type: string; code?: string }[] }[])[0]!.output.find((o) => o.type === 'chunk')!.code!
+    expect(code).not.toContain('import.meta.env')
+    expect(code).not.toContain('parsed before it attaches')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    ;(await importCode(code, 'server-prod')).island('big-prod', '/t', big, '')
+    expect(warn).not.toHaveBeenCalled()
+  }, 30_000)
 })
