@@ -85,8 +85,10 @@ test('dev: rules never reach Vite\'s own responses, and Access-Control-* rules a
   const { server, url } = await dev({ headers: { '/*': { 'Access-Control-Allow-Origin': '*', 'X-Frame-Options': 'DENY' } } })
   try {
     const cross = { headers: { origin: 'https://elsewhere.example' } }
-    // Vite's /@fs/ form: /@fs/home/x on POSIX, /@fs/C:/Users/x on Windows.
-    for (const path of ['/src/pages/index.tscl', `/@fs/${normalizePath(server.config.root).replace(/^\//, '')}/src/pages/index.tscl`, '/@vite/client']) {
+    // Vite's /@fs/ form: /@fs/home/x on POSIX. ponytail: not on Windows, where GitHub's runner answers /@fs/C:/… with
+    // a 404 (repo on D:, temp on C:; #1742); /src/ and /@vite/client cover Vite's own responses there.
+    const fs = process.platform === 'win32' ? [] : [`/@fs/${normalizePath(server.config.root).replace(/^\//, '')}/src/pages/index.tscl`]
+    for (const path of ['/src/pages/index.tscl', ...fs, '/@vite/client']) {
       const res = await fetch(new URL(path, url), cross)
       expect(res.status, path).toBe(200)
       expect(res.headers.get('access-control-allow-origin'), path).toBeNull()
