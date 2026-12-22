@@ -76,7 +76,9 @@ function parsedBody(req: IncomingMessage): Uint8Array | string | undefined {
  * @stability experimental
  * @see https://clarusjs.com/guide/own-server
  * @example
+ * import express from 'express'
  * import { sendResponse, toRequest } from 'clarusjs/node'
+ * const app = express()
  * app.use(async (req, res) => sendResponse(res, await handler.fetch(toRequest(req, { res }))))
  */
 export function toRequest(req: IncomingMessage, { origin, limit = bodyLimit(), res }: ToRequestOptions = {}): Request {
