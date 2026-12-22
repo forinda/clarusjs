@@ -248,9 +248,12 @@ to change later, so it's fixed now.
 From 1.0 the contract is frozen for the major version: a minor may add a part
 (a new attribute, marker or file the older runtime ignores), never change or
 remove one; that waits for the next major. The HTML carries no contract
-version: a page, its fragments and its scripts come from one build (a fragment
-from another deploy is refused by its `cl-build` id, below), so there is
-never an older runtime reading newer markup to negotiate with.
+version: a page and its scripts come from one build, and a fragment whose
+`cl-build` id differs from the page's is refused (below). The id follows the
+client build, so a fragment that passes (one from a deploy that changed only
+server-rendered text, or with no id on either side, as in dev) was made for the
+same runtime, and there is no older runtime reading newer markup to negotiate
+with.
 
 ```html
 <h1>Ada Lovelace</h1>                         <!-- static: no markers, no JS -->
