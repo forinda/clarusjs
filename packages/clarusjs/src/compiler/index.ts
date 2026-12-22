@@ -188,6 +188,10 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   const severalRoots = oneRoot(parsed.nodes, options.file)
   const fragmentRoot = unwrapFragments(parsed, options.file, source)
   if (options.components) autoImport(parsed, options.components, options.file, source)
+  // A parent fill is content passed to a component: these passes, not the root's (one root, fallthrough, its scope class)
+  const fills = parentFills?.length ? { ...parsed, nodes: parentFills } : undefined
+  if (fills) unwrapFragments(fills, options.file, source)
+  if (fills && options.components) autoImport(fills, options.components, options.file, source)
   if (options.layouts?.length && parsed.layout !== 'none') wrapInLayouts(parsed, options.layouts, options.layoutSlots, options.file, source, options.layoutFills)
   const warnings: ClarusError[] = []
   if (severalRoots !== undefined) warnings.push(new ClarusError(ONE_ROOT, options.file, source, severalRoots))
@@ -195,12 +199,12 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   // child's top-level element and stops inside it.
   const id = options.scope ?? scopeId(options.file)
   if (!fragmentRoot) fallThrough(parsed, isIsland(parsed, options.file, source)) // a <fragment> root renders no element for them
-  foldClass(parsed.nodes, new Set(parsed.imports.map((imp) => imp.name)))
   const components = new Set(parsed.imports.map((imp) => imp.name))
+  foldClass([...parsed.nodes, ...parentFills ?? []], components)
   markRoots(parsed.nodes, `cl-c-${id}`, components)
   // Slot content is marked only when this component has scoped styles to reach it (#418): no class on every
   // paragraph of every Markdown page otherwise.
-  if (parsed.styles.some((st) => st.mode === 'scoped')) markPassed(parsed.nodes, `cl-c-${id}`, components)
+  if (parsed.styles.some((st) => st.mode === 'scoped')) markPassed([...parsed.nodes, ...parentFills ?? []], `cl-c-${id}`, components)
   let css = ''
   // The keyframes every scoped block defines, and the custom properties an animation reads, first: one block may use
   // another's

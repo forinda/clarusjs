@@ -145,3 +145,12 @@ test("#850: a folder layout fills its parent layout's slot; the page fills the s
   // Without the layouts around it (its stylesheet, its browser module): the fills are left out, no error.
   expect(compile(section, { file: 'src/pages/docs/+layout.tscl', target: 'client' }).code).toBe('export {}\n')
 })
+
+// #850 P2: a folder layout's parent fills go through the template passes its own markup does.
+test('#850: a folder layout\'s parent fill gets automatic components, unwrapped <fragment>s, folded [class.x] and its scope', async () => {
+  const section = "@slot('sidebar') {<fragment><site-menu /><a class=\"link\" [class.on]=\"true\">x</a></fragment>}\n<section><slot /></section>\n<style scoped>\na { color: red }\n</style>\n"
+  const code = compile(section, { file: 'src/pages/docs/+layout.tscl', target: 'server', scope: 's', parentLayouts: ['/src/pages/+layout.tscl'], layoutSlots: [['sidebar']], components: { 'site-menu': '/src/components/site-menu.tscl' } }).code
+  const { fills } = await importCode(code, 'layout-fills-passes', { '/src/components/site-menu.tscl': compile('<nav>menu</nav>\n', { file: 'src/components/site-menu.tscl', target: 'server', scope: 'm' }).code })
+  const html = fills({})['/src/pages/+layout.tscl'].sidebar()
+  expect(html).toBe('<nav class="cl-c-m">menu</nav><a class="link on cl-c-s">x</a>')
+})
