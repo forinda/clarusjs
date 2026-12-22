@@ -1,12 +1,14 @@
 {{-- "This site, explained": every route in one table, to filter, sort (by any column), sample and trim to some columns. --}}
 
 <script lang="ts">
-  import { SECTIONS, kb } from '~/explained.ts'
-  import type { Row } from '~/explained.ts'
+  import { SECTIONS, kb, unpack } from '~/explained.ts'
+  import type { Packed } from '~/explained.ts'
   const props = defProps<{
     stats: { pages: number; noJs: number; withIslands: number; heaviest: string }
-    rows: Row[]
+    // packed (each island list once, a row as a tuple): the rows as objects were 72 KB of the page's HTML
+    rows: Packed
   }>()
+  const rows = derived(() => unpack(props.rows))
   let query = state('')
   let section = state('All')
   let view = state('heaviest')
@@ -36,7 +38,7 @@
     }
   }
   const filtered = derived(() =>
-    props.rows.filter(
+    rows.filter(
       (r) =>
         (section === 'All' || r.section === section) &&
         r.route.toLowerCase().includes(query.trim().toLowerCase()) &&
@@ -168,9 +170,9 @@
             <td [colspan]="span">
               <div class="explained-empty">
                 <icon name="lucide:search-x" class="explained-empty-icon" />
-                <p class="explained-empty-title">{{ props.rows.length ? 'No page matches' : 'Nothing built yet' }}</p>
+                <p class="explained-empty-title">{{ rows.length ? 'No page matches' : 'Nothing built yet' }}</p>
                 <p class="explained-empty-hint">
-                  @if (props.rows.length) {
+                  @if (rows.length) {
                     Nothing {{ hint }}. Try another search, or clear the filters.
                   } @else {
                     Build the site (<code>vite build</code>) to fill this table.
@@ -185,7 +187,7 @@
     </table>
   </div>
   <p class="explained-count" role="status">
-    Showing {{ shown.length }} of {{ filtered.length }} ({{ props.rows.length }} pages)
+    Showing {{ shown.length }} of {{ filtered.length }} ({{ rows.length }} pages)
   </p>
 </div>
 <style scoped>
