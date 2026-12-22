@@ -984,6 +984,19 @@ test("#850: a page's fills for its outer and inner layouts' slots are typed by e
   ])
 })
 
+// #1732 review: only the innermost layout takes the default slot (the build never routes it outward), so a page whose
+// inner layout has no <slot /> can't fill default because the outer one has it.
+test("#850: an outer layout's default slot doesn't take a page's default fill", () => {
+  const root = project({
+    'src/pages/+layout.tscl': '<div><slot /></div>\n',
+    'src/pages/docs/+layout.tscl': '<section><nav><slot name="crumbs" /></nav></section>\n',
+    'src/pages/docs/intro.tscl': "@slot('crumbs') {\n  <p>Docs</p>\n}\n@slot('default') {\n  <h1>Intro</h1>\n}\n",
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([
+    expect.objectContaining({ file: 'src/pages/docs/intro.tscl', line: 4, severity: 'error', message: expect.stringContaining('"default"') }),
+  ])
+})
+
 // #833: an island's inputs go to the browser as data (runtime/serialize.ts), so a function passed to one fails the render.
 test('#833: a function passed to an island is a located error naming the input', () => {
   const root = project({

@@ -232,7 +232,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const chain = options.layouts?.length && parsed.layout !== 'none' ? options.layouts : []
   const layout = chain.length ? chain.map((l) => l.replace(/^\//, '')) : undefined
   chain.forEach((l, k) => emit(`import type { Slots as ${alias(LAYOUT)}${k}_S } from ${JSON.stringify(`${l}${options.componentSuffix ?? '.ts'}`)}\n`))
-  if (chain.length) emit(`type ${alias(LAYOUT)}_S = ${chain.reduce((m, _, k) => (k ? `Omit<${m}, keyof ${alias(LAYOUT)}${k}_S> & ${alias(LAYOUT)}${k}_S` : `${alias(LAYOUT)}0_S`), '')}\n`)
+  // default stays the innermost layout's alone (the build never routes it outward: #1732 review)
+  if (chain.length) emit(`type ${alias(LAYOUT)}_S = ${chain.reduce((m, _, k) => (k ? `Omit<${m}, keyof ${alias(LAYOUT)}${k}_S | 'default'> & ${alias(LAYOUT)}${k}_S` : `${alias(LAYOUT)}0_S`), '')}\n`)
   for (const imp of parsed.imports) emit(`import type { Inputs as ${alias(imp.name)}, Island as ${alias(imp.name)}_Is, Models as ${alias(imp.name)}_M, Events as ${alias(imp.name)}_E, Attrs as ${alias(imp.name)}_A, DomEvents as ${alias(imp.name)}_D, Slots as ${alias(imp.name)}_S } from ${JSON.stringify(`${imp.from}${options.componentSuffix ?? '.ts'}`)}\n`)
   for (const d of parsed.dataImports) {
     emit('import ')
