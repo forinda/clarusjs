@@ -180,6 +180,23 @@ test("#850: a folder layout's parent fill reads the context the layouts around i
   expect(unscoped(await render({}, undefined, { route: { path: '/docs', params: {} } }))).toBe('<div><aside><p>dark none</p></aside><section>dark<h1>Docs</h1></section></div>')
 })
 
+// #1741 review: a parent places each slot under its own providers; each fill reads the context where it renders.
+test("#850: a folder layout's parent fills each read the context of the place they render", async () => {
+  const prov = "@input v: string\n<script server>\n  provide('theme', v)\n</script>\n<div><slot /></div>\n"
+  const shell = "@import prov from '/src/prov.tscl'\n<main><prov v=\"A\"><slot name=\"left\" /></prov><prov v=\"B\"><slot name=\"right\" /></prov><slot /></main>\n"
+  const section = "@context theme: string = 'none'\n@slot('left') {<i>{{ theme }}</i>}\n@slot('right') {<b>{{ theme }}</b>}\n<section><slot /></section>\n"
+  const deps = {
+    '/src/prov.tscl': compile(prov, { file: 'src/prov.tscl', target: 'server', scope: 's' }).code,
+    '/src/pages/+layout.tscl': compile(shell, { file: 'src/pages/+layout.tscl', target: 'server', scope: 's', parentLayouts: [], layoutSlots: [] }).code,
+    '/src/pages/docs/+layout.tscl': compile(section, { file: 'src/pages/docs/+layout.tscl', target: 'server', scope: 's', parentLayouts: ['/src/pages/+layout.tscl'], layoutSlots: [['left', 'right']] }).code,
+  }
+  const o = { file: 'src/pages/docs/index.tscl', target: 'server' as const, scope: 's', layouts: ['/src/pages/+layout.tscl', '/src/pages/docs/+layout.tscl'], layoutSlots: [['left', 'right'], []], layoutFills: [false, true] }
+  const { render } = await importCode(compile('<h1>Docs</h1>\n', o).code, 'layout-fills-two-contexts', deps)
+  const html = unscoped(await render({}, undefined, { route: { path: '/docs', params: {} } }))
+  expect(html).toContain('<i>A</i>')
+  expect(html).toContain('<b>B</b>')
+})
+
 test("#850: a folder layout that fills its parent layouts' slots can't have a <script server> (its fills and its markup would each run it)", () => {
   const around = { file: 'src/pages/docs/+layout.tscl', target: 'server' as const, parentLayouts: ['/src/pages/+layout.tscl'], layoutSlots: [['sidebar']] }
   for (const script of ['<script server>\n  const at = Date.now()\n</script>\n', '<script server>\n  const at = await Promise.resolve(1)\n</script>\n']) {

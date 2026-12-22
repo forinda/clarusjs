@@ -92,14 +92,14 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
     ? `  return __cl_island(${JSON.stringify(ir.name)}, ${JSON.stringify(clientUrl)}, ${props}, ${html}, ${stateArg(ir)}, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"]);\n`
     : `  return ${html};\n`
   out += '}\n'
-  // Set up where its first fill renders, inside the layouts around it: with the contexts they provide (#850 P2).
+  // Set up where a fill renders, inside the layouts around it: once per context they provide there (#850 P2).
   if (fills) {
     // A fill that only forwards one of this layout's slots, with no fallback, is absent unless that slot was given, so
     // the parent's fallback still shows (#1741 review).
     const blank = (x: IRNode) => x.kind === 'static' && !x.html.trim()
     const forwards = (nodes: IRNode[]) => { const real = nodes.filter((x) => !blank(x)); return real.length === 1 && real[0]!.kind === 'slot' && real[0]!.fallback.every(blank) ? real[0]!.name : undefined }
     const lazy = given.map((n) => { const k = n.props.find((p) => p.name === 'for')!.expr; return `${k}: { ${n.fills.map((f) => { const fn = `(_, __cl_cx) => __cl_setUp(__cl_cx)[${k}][${JSON.stringify(f.name)}]?.(_, __cl_cx) ?? ""`; const fw = forwards(f.nodes); return `${JSON.stringify(f.name)}: ${fw === undefined ? fn : `__cl_slots?.[${JSON.stringify(fw)}] ? ${fn} : undefined`}` }).join(', ')} }` })
-    out += `\nexport function fills(__cl_props = {}, __cl_slots, __cl_opts) {\n  let __cl_set;\n  const __cl_setUp = (__cl_cx) => __cl_set ??= ((__cl_opts) => {\n${pre}  return ${fills};\n  })({ ...__cl_opts, cx: __cl_cx });\n  return { ${lazy.join(', ')} };\n}\n`
+    out += `\nexport function fills(__cl_props = {}, __cl_slots, __cl_opts) {\n  const __cl_set = new Map();\n  const __cl_setUp = (__cl_cx) => __cl_set.get(__cl_cx) ?? __cl_set.set(__cl_cx, ((__cl_opts) => {\n${pre}  return ${fills};\n  })({ ...__cl_opts, cx: __cl_cx })).get(__cl_cx);\n  return { ${lazy.join(', ')} };\n}\n`
   }
   return out
 }
