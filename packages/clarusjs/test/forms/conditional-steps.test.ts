@@ -21,7 +21,7 @@ function mount(options: Parameters<typeof form>[1] = {}) {
   const f = form(v, { messages: { name: 'Enter your name.', company: 'Enter the company.' }, ...options })
   const dispose = scope(() => connect(document.body, 0, () => f))
   const input = (path: string) => document.querySelector(`[data-cl-path="${path}"]`) as HTMLInputElement
-  return { f, v, dispose, input, step: (id: string) => document.getElementById(id)! }
+  return { f, v, dispose, input, step: (id: string) => document.getElementById(id) as HTMLFieldSetElement }
 }
 const fill = (el: HTMLInputElement, value: string) => { el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })) }
 
