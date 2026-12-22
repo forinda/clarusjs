@@ -1,5 +1,5 @@
 // .tscl source → syntax tree. Pure: no file system, no JS parsing (expressions are kept as raw strings).
-import { parseExpressionAt } from 'acorn'
+import { parse as acornParse, parseExpressionAt } from 'acorn'
 import { ClarusError } from './errors.ts'
 import { stripTypes, StripError } from './strip-types.ts'
 import { factories } from './factories.ts'
@@ -240,6 +240,25 @@ export function parse(source: string, file: string): ParsedFile {
       throw e
     }
   }
+  const component = (name: string, from: string, start: number) => {
+    if (out.imports.some((imp) => imp.name === name)) fail(`${name} is imported twice: keep one import of it`, start)
+    out.imports.push({ name, from, start })
+  }
+  // #1765: import Card from './card.tscl' in a script is the component, as @import Card is: it moves from the script
+  // (blanked, positions kept) to the imports. A .tscl module has no default export, so the script never had a value.
+  const scriptComponents = (s: Script): Script => {
+    if (!/\.tscl['"]/.test(s.code)) return s
+    let body: { type: string; start: number; end: number; specifiers?: { type: string; local: { name: string } }[]; source?: { value: unknown } }[]
+    try { body = acornParse(s.code, { ecmaVersion: 'latest', sourceType: 'module' }).body as never } catch { return s } // the compiler reports it
+    for (const stmt of body) {
+      const from = String(stmt.source?.value)
+      if (stmt.type !== 'ImportDeclaration' || stmt.specifiers!.length !== 1 || stmt.specifiers![0]!.type !== 'ImportDefaultSpecifier' || !from.endsWith('.tscl')) continue
+      component(stmt.specifiers![0]!.local.name, from, s.start + stmt.start)
+      const blank = (t: string) => t.slice(0, stmt.start) + t.slice(stmt.start, stmt.end).replace(/[^\n]/g, ' ') + t.slice(stmt.end)
+      s = { ...s, code: blank(s.code), ...(s.ts !== undefined ? { ts: blank(s.ts) } : {}) }
+    }
+    return s
+  }
   const takeDoc = () => { const d = doc; doc = undefined; return d ? { doc: d } : {} }
 
   function directive(): void {
@@ -258,7 +277,7 @@ export function parse(source: string, file: string): ParsedFile {
       out.dataImports.push({ clause: m[1]!, from: m[3]!, start: i, clauseStart: lineStart + (m as RegExpExecArray).indices![1]![0] })
     } else if ((m = line.match(IMPORT_RE))) {
       // A default import of a .tscl file is a component; of anything else, data.
-      if (m[3]!.endsWith('.tscl')) out.imports.push({ name: m[1]!, from: m[3]!, start: i })
+      if (m[3]!.endsWith('.tscl')) component(m[1]!, m[3]!, i)
       else out.dataImports.push({ clause: m[1]!, from: m[3]!, start: i, clauseStart: lineStart + line.indexOf(m[1]!, 7) })
     }
     else if ((m = CSS_IMPORT_RE.exec(line))) {
@@ -849,14 +868,14 @@ export function parse(source: string, file: string): ParsedFile {
           if (other) fail('<script server> takes no other attributes than lang="ts"', other.start)
           const end = source.indexOf('</script>', i)
           if (end === -1) fail('unclosed <script server>', start)
-          out.serverScript = { ...script(source.slice(i, end), i, list), tag: start }
+          out.serverScript = { ...scriptComponents(script(source.slice(i, end), i, list)), tag: start }
           i = end + '</script>'.length
         } else if (tag === 'script') {
           if (parent) fail('<script> must be at the top level (a component script); add `inline` for a script that runs where it stands', start)
           if (out.script) fail('only one <script> block is allowed', start)
           const end = source.indexOf('</script>', i)
           if (end === -1) fail('unclosed <script>', start)
-          out.script = script(source.slice(i, end), i, list)
+          out.script = scriptComponents(script(source.slice(i, end), i, list))
           i = end + '</script>'.length
         } else if (tag === 'style' && !parent) {
           // A top-level <style> is the component's stylesheet. One inside markup (a layout's <head>) stays HTML.

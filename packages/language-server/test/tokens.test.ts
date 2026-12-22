@@ -85,3 +85,7 @@ test('#880: after an unclosed {{ a later <script> and directive are still found'
   expect(scripts.map(([a, b]) => source.slice(a, b))).toEqual(['\nconst t = "{{ a }}"\n'])
   expect(blankOut(source, blank)).toBe(source.slice(0, 3) + source.slice(3).replace(/[^\n]/g, ' '))
 })
+
+test('#1766: a component\'s kebab-case tag is coloured too (<info-card> for InfoCard), as hover reads it', () => {
+  expect(show('<info-card></info-card>\n<InfoCard />\n<infocard />\n', ['InfoCard'])).toEqual(['0:1 info-card type', '0:13 info-card type', '1:1 InfoCard type'])
+})

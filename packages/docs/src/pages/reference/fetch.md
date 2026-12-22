@@ -159,7 +159,7 @@ Marks every cached answer whose key starts with `prefix` as stale. The resources
 
 ### Caveats
 
-- **A request in flight when you invalidate** isn't stored when it ends: the resources showing the key make a fresh one (one request for all of them), and a resource opening the key later fetches too.
+- **A request in flight when you invalidate** is aborted (its `signal`; a `prefetch()` request runs to the end) and isn't stored when it ends: the resources showing the key make a fresh one (one request for all of them), and a resource opening the key later fetches too.
 
 ### Usage
 

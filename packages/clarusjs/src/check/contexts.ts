@@ -1,14 +1,14 @@
 // #864 P4: a component that reads a context without a default fails at render when nothing above it provides one.
 // check follows component uses from each page and its layouts and warns at the use, in the page or layout, where a
 // context someone below reads is provided by nothing around it. Silent wherever it can't tell.
-import { realpathSync } from 'node:fs'
+import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import type { parse } from '../compiler/parse.ts'
-import { providesIn, splitImports } from '../compiler/script.ts'
+import { contextKeyOrigin, providesIn, splitImports } from '../compiler/script.ts'
 import { resolveAlias, type Alias } from '../vite/aliases.ts'
 
 type Parsed = ReturnType<typeof parse>
-/** Every key, as far as check can tell: a provider whose key isn't a string it can read (a typed key). */
+/** Every key, as far as check can tell: a provider whose key it can't read (a typed key it can't follow). */
 const ANY = '*'
 // file: undefined for a component check can't follow (a package's): nothing below it is known, and its content may get anything.
 type Use = { start: number; tag: string; file: string | undefined; around: (string | undefined)[] }
@@ -35,7 +35,7 @@ export function missingContexts(root: string, roots: { file: string; around: str
     for (const [s, server] of [[parsed.script, false], [parsed.serverScript, true]] as const) {
       if (!s) continue
       // the compiler's own reading of provide() calls; one it refuses is compile's to report: anything, here
-      try { for (const k of providesIn(splitImports(s.code, file, s.code, 0, server), file, s.code, 0)) out.add(k ?? ANY) } catch { out.add(ANY) }
+      try { for (const k of providesIn(splitImports(s.code, file, s.code, 0, server), file, s.code, 0)) out.add(typeof k === 'string' ? k : (k.key && keyName(file, s.code, k.key)) ?? ANY) } catch { out.add(ANY) }
     }
     return out
   }
@@ -61,7 +61,10 @@ export function missingContexts(root: string, roots: { file: string; around: str
     needs.set(file, (out = new Map())) // a cycle needs nothing more
     const parsed = parsedOf(file)
     if (!parsed) return out
-    for (const c of parsed.contexts) if (c.default === undefined && !c.optional && !c.key) out.set(c.name, '')
+    for (const c of parsed.contexts) {
+      const name = readName(file, parsed, c)
+      if (c.default === undefined && !c.optional && name !== undefined) out.set(name, '')
+    }
     const own = ownProvides(file)
     for (const [key, via] of missingAt(usesOf(file) ?? [], own)) if (!out.has(key)) out.set(key, via)
     return out
@@ -77,16 +80,34 @@ export function missingContexts(root: string, roots: { file: string; around: str
     }
     return out
   }
+  // #1749: a typed key's name, followed from the script to the module that makes it (contextKey('menu')); undefined
+  // where check can't tell (a package's key, a re-export, a key built at run time).
+  const keyName = (file: string, code: string, key: string): string | undefined => {
+    const origin = /^[A-Za-z_$][\w$]*$/.test(key) ? contextKeyOrigin(code, key) : undefined // ponytail: not keys.menu
+    if (!origin || 'name' in origin) return origin?.name
+    const module = moduleFile(root, file, origin.from, aliases)
+    let text: string | undefined
+    try { text = module && readFileSync(module, 'utf8') } catch {} // unreadable: can't tell
+    const there = text !== undefined ? contextKeyOrigin(text, origin.imported, true) : undefined
+    return there && 'name' in there ? there.name : undefined // one step: a key made in the module it's imported from
+  }
+  const readName = (file: string, parsed: Parsed, c: Parsed['contexts'][number]): string | undefined => {
+    if (!c.key) return c.name
+    for (const s of [parsed.script, parsed.serverScript]) if (s) { const name = keyName(file, s.code, c.key); if (name !== undefined) return name }
+    return undefined
+  }
   const out: { file: string; start: number; message: string }[] = []
   const said = new Set<string>()
   for (const r of roots) {
     const around = new Set<string>()
     for (const l of r.around) for (const k of provides(l)) around.add(k)
     if (around.has(ANY)) continue
-    for (const c of parsedOf(r.file)?.contexts ?? []) {
-      if (c.default !== undefined || c.optional || c.key || around.has(c.name) || said.has(`${r.file}:${c.start}:${c.name}`)) continue
-      said.add(`${r.file}:${c.start}:${c.name}`)
-      out.push({ file: r.file, start: c.start, message: `this reads context "${c.name}" and nothing around it provides it: render it inside a layout that calls provide('${c.name}', …), or give the read a default` })
+    const parsed = parsedOf(r.file)
+    for (const c of parsed?.contexts ?? []) {
+      const name = readName(r.file, parsed!, c)
+      if (c.default !== undefined || c.optional || name === undefined || around.has(name) || said.has(`${r.file}:${c.start}:${name}`)) continue
+      said.add(`${r.file}:${c.start}:${name}`)
+      out.push({ file: r.file, start: c.start, message: `this reads context "${name}" and nothing around it provides it: render it inside a layout that calls provide('${name}', …), or give the read a default` })
     }
     for (const k of ownProvides(r.file)) around.add(k)
     for (const u of usesOf(r.file) ?? []) {
@@ -125,11 +146,25 @@ function componentUses(root: string, file: string, parsed: Parsed, aliases: Alia
 
 function componentFile(root: string, file: string, from: string, aliases: Alias[]): string | undefined {
   const spec = from.replace(/\?.*$/, '')
-  if (!spec.endsWith('.tscl')) return undefined
+  return spec.endsWith('.tscl') ? projectFile(root, file, spec, aliases) : undefined
+}
+
+function projectFile(root: string, file: string, spec: string, aliases: Alias[]): string | undefined {
   try {
     const found = spec.startsWith('.') ? resolve(dirname(file), spec) : spec.startsWith('/') ? resolve(root, spec.slice(1)) : resolveAlias(spec, aliases)
     return found ? realpathSync(found) : undefined
   } catch {
     return undefined
   }
+}
+
+/** A .ts or .js module of the project, written with its extension, without (./keys), or as a folder's index. */
+function moduleFile(root: string, file: string, from: string, aliases: Alias[]): string | undefined {
+  const spec = from.replace(/\?.*$/, '')
+  // './keys.js' may mean keys.ts, as TypeScript reads it
+  for (const path of [spec, ...['.ts', '.js', '/index.ts', '/index.js'].map((tail) => spec + tail), spec.replace(/\.js$/, '.ts')]) {
+    const found = projectFile(root, file, path, aliases)
+    if (found && /\.[cm]?[jt]s$/.test(found) && statSync(found, { throwIfNoEntry: false })?.isFile()) return found // a keys.ts folder isn't it
+  }
+  return undefined
 }

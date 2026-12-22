@@ -131,3 +131,12 @@ test('review #1471: a tag that an explicit import names (InfoBox → <info-box>)
   expect(found.map((l) => URI.parse(l.uri).fsPath.slice(at('src').length + 1)).filter((f) => f === 'pages/other.tscl')).toEqual([])
   expect(project.importsOf(at('src/pages/other.tscl')).filter((i) => i.target === at('src/components/info-box.tscl'))).toEqual([])
 })
+
+test('#1765: a script import of a .tscl file is renamed with its tags, and its path follows a move', async () => {
+  const page = "<script lang=\"ts\">\n  import Card from '../components/card.tscl'\n</script>\n<Card />\n<card />\n"
+  const { project, at } = await setup({ ...files, 'src/pages/script.tscl': page })
+  const out = apply(project, renameEdits(project, at('src/pages/script.tscl'), page, page.indexOf('<Card') + 2, 'Panel')!)
+  expect(out[at('src/pages/script.tscl')]).toBe("<script lang=\"ts\">\n  import Panel from '../components/card.tscl'\n</script>\n<Panel />\n<card />\n")
+  const moved = apply(project, fileRenameEdits([project], [[at('src/components/card.tscl'), at('src/ui/card.tscl')]]))
+  expect(moved[at('src/pages/script.tscl')]).toContain("import Card from '../ui/card.tscl'")
+})

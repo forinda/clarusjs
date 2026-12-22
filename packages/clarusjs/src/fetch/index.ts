@@ -108,7 +108,7 @@ const call = (fn: ((...a: any[]) => unknown) | undefined, ...args: unknown[]): u
   try { return fn?.(...args) } catch (err) { (globalThis.reportError ?? console.error)(err) }
 }
 /** A settled request: the instance's callbacks, then the global handlers unless the instance said `false`. */
-const settled = <T, I>(o: Callbacks<T, I>, ok: boolean, value: unknown, err: unknown, input?: I): void => {
+const settled = <T, I>(o: Callbacks<T, I>, ok: boolean, value: unknown, err?: unknown, input?: I): void => {
   const ctx = { meta: o.meta }
   if (ok) { if (call(o.onSuccess, value, input) !== false) call(handlers.onSuccess, value, ctx) }
   else if (call(o.onError, err, input) !== false) call(handlers.onError, err, ctx)
@@ -245,7 +245,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
       // comes first; the request itself goes on for the other resources and the cache.
       return (keyed ? Promise.race([out as Promise<T>, aborted(signal)]) : retrying(out, () => fetcher({ signal }), signal)).then(
         // An async "not ready" resolves to undefined: keep the value.
-        (v) => { if (latest()) { if (!keyed && v !== undefined) value.set(v); loading.set(false); busy = false; if (v !== undefined) settled(options, true, v, undefined) } },
+        (v) => { if (latest()) { if (!keyed && v !== undefined) value.set(v); loading.set(false); busy = false; if (v !== undefined) settled(options, true, v) } },
         // Aborted (a timeout here): its reason, whatever the client threw for it (axios: CanceledError).
         (e) => { if (latest()) { const err = signal.aborted ? signal.reason : e; error.set(err); loading.set(false); busy = false; settled(options, false, undefined, err) } },
       )
@@ -534,8 +534,9 @@ export function invalidate(prefix: KeyPrefix = [] as KeyPrefix): void {
   group(() => {
     for (const e of cache.values()) {
       if (!parts.every((p, i) => i < e.key.length && hash(e.key[i]) === p)) continue
-      e.seq++ // an answer already on its way is stale
-      e.pending = undefined
+      e.seq++ // an answer already on its way is stale: its request detached, then aborted (#1748)
+      e.pending = undefined // also with no controller (a prefetch's request): `?.` skips abort()'s argument then
+      e.ac?.abort(e.pending = e.ac = undefined)
       e.invalid = true
       for (const u of e.users) u.rerun() // the first starts one request; the others share it
     }

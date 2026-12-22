@@ -3,7 +3,7 @@
 import { existsSync, realpathSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { autoImport, type ComponentNames } from '../compiler/components.ts'
-import { compile } from '../compiler/index.ts'
+import { compile, type CompileOptions } from '../compiler/index.ts'
 import { parse, slotNames } from '../compiler/parse.ts'
 import { resolvePackage } from './build.ts'
 import type { IslandWhy, RouteParts } from './manifest.ts'
@@ -11,7 +11,7 @@ import { islandReason } from '../compiler/ir.ts'
 import { resolveAlias, type Alias } from './aliases.ts'
 import { modeFor, routeMatches, type ModeTable } from '../server/modes.ts'
 import { guardFiles, isPageFile, routeFromFile } from '../server/handler.ts'
-import { iconsFor, real, scopeFor } from './shared.ts'
+import { iconsFor, real } from './shared.ts'
 import { folderLayouts } from './folder-layouts.ts'
 import { folderOf, PAGES, type Folder } from '../server/folders.ts'
 
@@ -24,6 +24,11 @@ export type Files = {
   pages(root: string): string[]
   /** A page's folder and config layouts (#456), for compile(); undefined for other files. */
   layouts(file: string, root: string): string[] | undefined
+  /**
+   * The options compile() lowers a file with (#1745): the transform's, and the graph's client compile's (its CSS, the
+   * stateful check), so both share one lowering (compile's front cache, #887 P3).
+   */
+  compileOptions(file: string, root: string): FrontOptions
   /** The automatic component names (#458), for compile(); undefined when off. Worked out once (#887): */
   names(root: string): ComponentNames | undefined
   /** …again after files are added or removed (a dev server's watcher, a `vite build --watch` rebuild). */
@@ -33,6 +38,9 @@ export type Files = {
   /** Every component of the app: those under src/, and every .tscl their @imports reach, in packages too. `onRead` hears of each file as it is read (a build's progress), `onDependency` of each file a source included. */
   components(root: string, onRead?: (file: string) => void, onDependency?: (file: string) => void): string[]
 }
+
+/** What compile() lowers a file with, past its path: the rest (target, clientUrl, hot…) only its emit reads. */
+export type FrontOptions = Pick<CompileOptions, 'scope' | 'collapseWhitespace' | 'layouts' | 'layoutSlots' | 'layoutFills' | 'parentLayouts' | 'components' | 'base'>
 
 // What the plugin learns from each file, kept per source text for the life of the process. Vite's builder resolves the
 // config again for each environment (the config hook runs three times in one build), and the page graph, reachable
@@ -57,23 +65,25 @@ export function parseFile(file: string, text: string, names: ComponentNames | un
   return parsed
 }
 
-/** A component's client compile (whether it's an island, its CSS), once per source and options. */
-export function clientCompile(file: string, text: string, scope: string, layouts: string[] | undefined, components: ComponentNames | undefined): { stateful: boolean; css: string } {
-  const key = JSON.stringify([scope, layouts ?? null])
+/** A component's client compile (whether it's an island, its CSS), once per source and options (files.compileOptions). */
+export function clientCompile(file: string, text: string, options: FrontOptions): { stateful: boolean; css: string } {
+  const key = JSON.stringify({ ...options, components: undefined })
   const known = clientCompiles.get(id(file))
-  if (known?.text === text && known.key === key && known.names === components) return known.out
-  const { stateful, css } = compile(text, { file, target: 'client', scope, icon: iconsFor(file), layouts, components })
-  clientCompiles.set(id(file), { text, key, names: components, out: { stateful, css } })
+  if (known?.text === text && known.key === key && known.names === options.components) return known.out
+  // The path spelled as the transform's Vite id (forward slashes on Windows): compile's front cache is keyed by it, so
+  // the graph's compile and the transform's share one lowering (#1745) there too.
+  const { stateful, css } = compile(text, { ...options, file: sep === '\\' ? file.replace(/\\/g, '/') : file, target: 'client', icon: iconsFor(file) })
+  clientCompiles.set(id(file), { text, key, names: options.components, out: { stateful, css } })
   return { stateful, css }
 }
 
 /** Whether a component is an island, from one client compile per source and options. */
-export function isStateful(file: string, text: string, layouts: string[] | undefined, components: ComponentNames | undefined, scope: string): boolean {
+export function isStateful(file: string, text: string, options: FrontOptions): boolean {
   // Without a <script>, only a @model input makes an island (isIsland in compiler/ir.ts; a page's layouts don't change
   // it): the parse says so without a compile. Every Markdown page is one, and compiling them was a tenth of a build.
-  const parsed = parseFile(file, text, components)
+  const parsed = parseFile(file, text, options.components)
   if (!parsed.script) return parsed.inputs.some((i) => i.model)
-  return clientCompile(file, text, scope, layouts, components).stateful
+  return clientCompile(file, text, options).stateful
 }
 
 /**
@@ -134,10 +144,9 @@ export function pageGraph(root: string, files: Files, aliases: Alias[] = []): Ma
  */
 export function mayShip(root: string, files: Files, aliases: Alias[] = []): (route: string) => string[] {
   const pages = new Map(files.pages(root).map((f) => [routeFromFile(`/${relative(root, f).split(sep).join('/')}`, files.folders), f]))
-  const names = files.names(root)
   let graph: ReturnType<typeof pageGraph> | undefined
   const island = (file: string) => {
-    try { return isStateful(file, files.read(file, root), files.layouts(file, root), names, scopeFor(root, file)) } catch { return false } // errors surface on compile
+    try { return isStateful(file, files.read(file, root), files.compileOptions(file, root)) } catch { return false } // errors surface on compile
   }
   return (route) => {
     const page = pages.get(route)
@@ -159,7 +168,7 @@ export function islandWhy(root: string, files: Files): (source: string) => Islan
     const file = resolve(root, source)
     try {
       const code = files.read(file, root)
-      const r = islandReason(parse(code, file), file, code)
+      const r = islandReason(parseFile(file, code, files.names(root)), file, code) // the shared parse: it only reads it
       return r && { because: r.because, detail: r.detail, at: `${source}:${r.at.line}:${r.at.col}` }
     } catch {
       return undefined

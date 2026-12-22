@@ -194,6 +194,23 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     folders,
     pages: (root) => pageFolders.flatMap((p) => files.find(resolve(root, p.dir))).filter((f) => isPageFile(f.split(sep).join('/'))),
     layouts: (file, root) => layoutsFor(root, file, options.layouts ?? [], folders),
+    compileOptions: (file, root) => {
+      // A page's folder and config layouts (#456): its template is wrapped in them.
+      const layouts = files.layouts(file, root)
+      // A folder layout's own fills go to the layouts around it (#850 P2).
+      const parentLayouts = layouts ? undefined : parentLayoutsFor(root, file, options.layouts ?? [], folders)
+      return {
+        scope: scopeFor(root, file),
+        collapseWhitespace: command === 'build' && options.collapseWhitespace !== false,
+        layouts,
+        layoutSlots: layoutSlotsOf(root, layouts ?? parentLayouts, files),
+        layoutFills: layoutFillsOf(root, layouts, files),
+        parentLayouts,
+        components: files.names(root),
+        // Vite's base for root-relative URL attributes (a CDN base: page links stay as they are)
+        base: /^https?:\/\//.test(base) ? '/' : base,
+      }
+    },
     // Worked out once per root (#887: a docs build asked 1,428 times, ~13 s), again in dev once a file is added or
     // removed (configureServer, and build-app.ts's watch rebuilds). The names are also written to .clarusjs/components.json, for the editor.
     // ponytail: a library installed while the dev server runs needs a restart.
@@ -307,6 +324,11 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       })()
       await plugins
       building = env.command === 'build' && !env.isPreview
+      // Before configResolved, for the compiles the config hook makes (the islands, styles.css): with the transform's
+      // options they share its lowering (#1745). configResolved sets Vite's resolved base; a base Vite rewrites (no
+      // trailing slash) only costs a second lowering.
+      command = env.command
+      base = userConfig.base ?? base
       preview = !!env.isPreview
       extra = (appRoot) => pluginsOf(userConfig.plugins).flatMap((p) => (p.api as { clarusComponents?: (root: string) => string[] } | undefined)?.clarusComponents?.(appRoot) ?? [])
       // The plugin's own component and stylesheet discovery resolves the same aliases Vite does.
@@ -415,7 +437,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         const finding = progress('finding islands', components.length, say)
         let islands = 0
         for (const file of components) {
-          if (isStateful(file, files.read(file, appRoot), files.layouts(file, appRoot), files.names(appRoot), scopeFor(appRoot, file))) { add(entryName(appRoot, file), file); islands++ }
+          if (isStateful(file, files.read(file, appRoot), files.compileOptions(file, appRoot))) { add(entryName(appRoot, file), file); islands++ }
           finding.tick(relative(appRoot, file).split(sep).join('/'))
         }
         finding.done(`${islands} of ${components.length} components`)
@@ -634,7 +656,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         const clientUrl = urls
           ? urls.get(entryName(root, file)) ?? urls.get(relative(root, file).split(sep).join('/')) ?? urls.get(real(file))
           : command === 'build' ? `${CHUNK_TOKEN}[${entryName(root, file)}]__` : base.replace(/\/$/, '') + clientUrlFor(root, file)
-        if (urls && !clientUrl && isStateful(file, code, files.layouts(file, root), files.names(root), scopeFor(root, file))) {
+        if (urls && !clientUrl && isStateful(file, code, files.compileOptions(file, root))) {
           this.error(`${file}: stateful component is not under src/, so it has no client chunk`)
         }
         // Imports that aren't relative or root paths must resolve (an alias, a package): otherwise a located error at
@@ -652,17 +674,12 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           // A ?render module runs in the browser: its child components must be render modules too.
           const renderImports = renderQuery && this.environment.config.consumer !== 'server'
           // moduleType: a source extension may have its own built-in type in Rolldown (.txt is text); the output is JS.
-          const collapseWhitespace = command === 'build' && options.collapseWhitespace !== false
           // A component with a loader (#97) reads what it loaded, by its path from the root.
           const loader = componentLoaderOf(root, file, folders) ? relative(root, file).split(sep).join('/') : undefined
           // Dev: an island's module swaps itself in place when its file changes (#53).
           const hot = command === 'serve' && target === 'client' ? '/cl-hot.js' : undefined
-          // A page's folder and config layouts (#456): its template is wrapped in them.
-          const layouts = files.layouts(file, root)
-          // A folder layout's own fills go to the layouts around it (#850 P2).
-          const parentLayouts = layouts ? undefined : parentLayoutsFor(root, file, options.layouts ?? [], folders)
-          // Vite's base for root-relative URL attributes (a CDN base: page links stay as they are)
-          const out = compile(code, { file, target, clientUrl, renderImports, scope: scopeFor(root, file), collapseWhitespace, loader, hot, icon: iconsFor(file), layouts, layoutSlots: layoutSlotsOf(root, layouts ?? parentLayouts, files), layoutFills: layoutFillsOf(root, layouts, files), parentLayouts, components: files.names(root), base: /^https?:\/\//.test(base) ? '/' : base })
+          // Lowered with the options the graph's client compile uses (#1745): the two share one lowering.
+          const out = compile(code, { ...files.compileOptions(file, root), file, target, clientUrl, renderImports, loader, hot, icon: iconsFor(file) })
           // Every component compiles for the server once: warnings from there, so each is said once.
           if (consumer === 'server' && !renderQuery) for (const w of out.warnings) this.warn(w.message)
           // Vite draws its own line on a terminal while it transforms: ours only in CI logs, and the phase's summary.

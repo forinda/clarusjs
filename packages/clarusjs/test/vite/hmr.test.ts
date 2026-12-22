@@ -265,6 +265,25 @@ test('review: a component whose <style> was empty is linked already; its first r
   }
 }, 30_000)
 
+test('#1744 dev: emptying a <style> (every rule removed) takes its rules off the page as a stylesheet update', async () => {
+  const { st, s, url, got } = await devServer((w) => w('src/components/note.tscl', '<p>note</p>\n<style>\n  p { color: rgb(3, 3, 3); }\n</style>\n'))
+  try {
+    expect(await (await fetch(`${url}/`)).text()).toContain('/src/components/note.tscl.css')
+    expect(await (await fetch(`${url}/src/components/note.tscl.css`, { headers: { accept: 'text/css' } })).text()).toMatch(/rgb\(3, 3, 3\)/)
+    got.length = 0
+    st.w('src/components/note.tscl', '<p>note</p>\n<style>\n</style>\n')
+    await until(() => got.some((p) => p.type === 'update' || p.type === 'full-reload' || (p.type === 'custom' && p.event === 'clarusjs:reload')))
+    const css = await (await fetch(`${url}/src/components/note.tscl.css`, { headers: { accept: 'text/css' } })).text()
+    const page = await (await fetch(`${url}/`)).text()
+    // A stylesheet update, no entry rebuild: an empty <style> stays linked (as one that starts empty), its sheet now empty.
+    expect(got.flatMap((p) => (p.type === 'update' ? p.updates : [])).map((u) => u.type)).toEqual(['css-update'])
+    expect(css).not.toMatch(/rgb\(3, 3, 3\)/)
+    expect(page).toContain('/src/components/note.tscl.css')
+  } finally {
+    await s.close()
+  }
+}, 30_000)
+
 test('review: an island gaining its first <style> reloads the page (its swap adds no <link>)', async () => {
   const { st, s, url, got } = await devServer(() => {})
   try {

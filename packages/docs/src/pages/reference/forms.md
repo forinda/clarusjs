@@ -59,7 +59,8 @@ A `Form<T>`:
   - Moving to a step focuses its `<legend>` or heading (made focusable with `tabindex="-1"`), so a screen reader says which step it is; a step without one focuses its first control.
 - **Submitting:**
   - **`submit()`**: checks everything, then calls `options.submit`. It resolves `true` when it went through, or `false` and goes to the first error.
-  - **`submitting`**: `submit` is running.
+  - **`submitting`**: `submit()` is running (its checks, then `options.submit`).
+  - **`submitted`** (since 0.37.0, experimental): a submit was tried, valid or not, since the form was made or last `reset()`. For a summary such as "fix the errors above" after the first attempt, without a flag of your own. On the server, `false`.
 
 ### Caveats
 

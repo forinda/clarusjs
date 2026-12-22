@@ -26,6 +26,7 @@ export type Form<T> = {
     back(): void;
     go(id: string): void;
     readonly submitting: boolean;
+    readonly submitted: boolean;
     submit(): Promise<boolean>;
 };
 

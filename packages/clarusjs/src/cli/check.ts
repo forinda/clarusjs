@@ -8,7 +8,7 @@ import { createRequire } from 'node:module'
 import { basename, dirname, relative, resolve, sep } from 'node:path'
 import { ClarusError } from '../compiler/errors.ts'
 import { compile } from '../compiler/index.ts'
-import { applyFixes, lint, type LintConfig, type LintRuleDef } from '../compiler/lint.ts'
+import { applyFixes, lint, lintParsed, type LintConfig, type LintRuleDef } from '../compiler/lint.ts'
 import { checkIcons } from '../compiler/icon.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { parse } from '../compiler/parse.ts'
@@ -206,7 +206,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   // it (isIsland): a script that only declares (imports, types, defProps()) is not one, and ships nothing (#767).
   const readRaw = (p: string) => readFileSync(p, 'utf8')
   // #887 P4: one parse per file and text for check's own reads, the build's shared one (read only); undefined on an
-  // error, which the caller's own parse then reports as before. lint() and compile() still parse for themselves.
+  // error, which the caller's own parse then reports as before. Lint reads it too (#1747); compile() parses for itself.
   const parsedOf = (p: string, source: string) => { try { return parseFile(p, source, names) } catch { return undefined } }
   const islands = pageFiles.filter((p) => {
     if (!p.endsWith('.tscl')) return false
@@ -292,7 +292,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     // reported once, below.
     if (!src) {
       try {
-        for (const m of lint(source, file, options.lint, options.lintRules, { envPrefix: options.envPrefix })) diagnostics.push({ file, line: m.line, column: m.column, severity: m.severity, code: m.rule, message: m.message })
+        for (const m of parsed ? lintParsed(parsed, source, file, options.lint, options.lintRules, { envPrefix: options.envPrefix }) : lint(source, file, options.lint, options.lintRules, { envPrefix: options.envPrefix })) diagnostics.push({ file, line: m.line, column: m.column, severity: m.severity, code: m.rule, message: m.message })
       } catch {}
     }
     // A compile error where its author wrote it: a page source's is placed in the source file when its text is found.

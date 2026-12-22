@@ -1,6 +1,6 @@
 // Where the cursor is, lexically: in a tag's name, an attribute's name or value, an @import specifier, a directive
 // being typed, or text. Never throws: the buffer being typed rarely parses. Inside a <script> or <style> body it's
-// text: those are JavaScript and CSS, not template.
+// text: those are JavaScript and CSS, not template (but for a script's default import path, #1765).
 import { blankOut, scan } from './blank.ts'
 
 export type Context =
@@ -13,11 +13,13 @@ export type Context =
 
 export function contextAt(text: string, offset: number): Context {
   const { blank, scripts, styles } = scan(text)
-  if ([...scripts, ...styles].some(([a, b]) => offset >= a && offset <= b)) return { kind: 'text' }
+  const inScript = scripts.some(([a, b]) => offset >= a && offset <= b)
+  if (!inScript && styles.some(([a, b]) => offset >= a && offset <= b)) return { kind: 'text' }
   const lineStart = text.lastIndexOf('\n', offset - 1) + 1
   const line = text.slice(lineStart, offset)
-  // An @import specifier, up to the cursor.
-  const imp = /^[ \t]*@import\s+[A-Za-z_$][\w$-]*\s+from\s+(['"])([^'"]*)$/.exec(line)
+  // An @import specifier, up to the cursor; in a script, a default import's (#1765).
+  const imp = (inScript ? /^[ \t]*import\s+[A-Za-z_$][\w$]*\s+from\s+(['"])([^'"]*)$/ : /^[ \t]*@import\s+[A-Za-z_$][\w$-]*\s+from\s+(['"])([^'"]*)$/).exec(line)
+  if (inScript && !imp) return { kind: 'text' }
   if (imp) {
     const start = offset - imp[2]!.length
     const close = text.indexOf(imp[1]!, offset)

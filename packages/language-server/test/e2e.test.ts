@@ -51,6 +51,21 @@ test('semantic tokens over LSP: the template syntax is coloured', async () => {
   expect(tokens?.data.length).toBeGreaterThanOrEqual(3 * 5) // @if, {{, }}: five numbers each
 }, 60_000)
 
+test('#1765 / #1766 semantic tokens over LSP: a script-imported tag and a kebab-case tag are coloured as components', async () => {
+  const path = resolve(root, 'src/tokens.tscl')
+  const text = "<script lang=\"ts\">\n  import InfoCard from './info-card.tscl'\n</script>\n<InfoCard />\n<info-card />\n"
+  writeFileSync(path, text)
+  const doc = await server.openTextDocument(path, 'tscl')
+  const data = (await server.sendSemanticTokensRequest(doc.uri))?.data ?? []
+  const at: string[] = []
+  for (let i = 0, line = 0, char = 0; i < data.length; i += 5) {
+    line += data[i]!
+    char = data[i] === 0 ? char + data[i + 1]! : data[i + 1]!
+    at.push(`${line}:${char}:${data[i + 2]}`)
+  }
+  expect(at).toEqual(expect.arrayContaining(['3:1:8', '4:1:9']))
+}, 60_000)
+
 test('#879: folding over LSP: template blocks and comments, and the HTML service\'s tags', async () => {
   const doc = await server.openUntitledDocument('tscl', '{{-- one\n  two --}}\n@if (ok) {\n  <ul>\n    <li>a</li>\n  </ul>\n}\n')
   const ranges = (await server.sendFoldingRangesRequest(doc.uri)) ?? []

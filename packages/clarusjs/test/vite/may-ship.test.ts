@@ -20,7 +20,7 @@ test('a page may ship the islands it and its components reach; static ones are l
   const files = {
     folders: [{ dir: 'src/pages', prefix: '' }],
     pages: () => ['src/pages/admin.tscl', 'src/pages/plain.tscl'].map((p) => resolve(root, p)),
-    layouts: () => [], names: () => undefined, read: (f: string) => readFileSync(f, 'utf8'),
+    layouts: () => [], names: () => undefined, compileOptions: () => ({}), read: (f: string) => readFileSync(f, 'utf8'),
   } as unknown as Files
   const ships = mayShip(root, files)
   expect(ships('/admin')).toEqual(['src/components/counter.tscl'])
@@ -35,7 +35,7 @@ test('#1657 review: a page from a configured source (not .tscl) counts when it i
   const files = {
     folders: [{ dir: 'src/pages', prefix: '' }],
     pages: () => [resolve(root, 'src/pages/note.md')],
-    layouts: () => [], names: () => undefined,
+    layouts: () => [], names: () => undefined, compileOptions: () => ({}),
     read: () => '<script>\n  let n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n', // as a source's toTscl gives it
   } as unknown as Files
   expect(mayShip(root, files)('/note')).toEqual(['src/pages/note.md'])

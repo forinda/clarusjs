@@ -5,8 +5,9 @@ import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
 import { componentCss, styleOrder, writeStyles } from '../../src/vite/styles.ts'
 import type { Files } from '../../src/vite/graph.ts'
+import { scopeFor } from '../../src/vite/shared.ts'
 
-const files = (found: string[] = []) => ({ read: (f: string) => readFileSync(f, 'utf8'), layouts: () => undefined, names: () => undefined, find: () => found }) as unknown as Files
+const files = (found: string[] = []) => ({ read: (f: string) => readFileSync(f, 'utf8'), layouts: () => undefined, names: () => undefined, compileOptions: (f: string, root: string) => ({ scope: scopeFor(root, f) }), find: () => found }) as unknown as Files
 
 test('one component used by two apps is compiled for each app\'s scope (the cache knows the scope)', () => {
   const dir = mkdtempSync(resolve(tmpdir(), 'clarus-styles-'))

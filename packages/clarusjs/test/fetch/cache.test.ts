@@ -514,3 +514,36 @@ test('#1741 review: a prefetch answered from a fresh value leaves a refresh in f
   close()
   expect(signals[1]!.aborted).toBe(true)
 })
+
+test('#1748: invalidate() aborts the request in flight for the key; the value comes from the request after it', async () => {
+  const name = uniq()
+  const signals: AbortSignal[] = []
+  const answers = [deferred<string>(), deferred<string>()]
+  let i = 0
+  const r = resource(({ signal }) => { signals.push(signal); return answers[i++]!.promise }, { key: () => [name] })
+  invalidate([name]) // while the first request is in flight
+  expect(signals).toHaveLength(2)
+  expect(signals[0]!.aborted).toBe(true)
+  expect(signals[1]!.aborted).toBe(false)
+  answers[0]!.resolve('old') // a client that ignores its signal still can't land the old answer
+  await flush()
+  expect(r.value).toBe(undefined)
+  expect(r.error).toBe(undefined)
+  expect(r.loading).toBe(true)
+  answers[1]!.resolve('fresh')
+  await flush()
+  expect([r.value, r.loading, r.error]).toEqual(['fresh', false, undefined])
+})
+
+test('#1748: invalidate() during a prefetch (no controller of its own) still makes a fresh request, and shows its answer', async () => {
+  const name = uniq()
+  const old = deferred<string>()
+  void prefetch([name], () => old.promise)
+  const f = vi.fn(() => Promise.resolve('fresh'))
+  const r = resource(f, { key: () => [name] }) // joins the prefetch
+  invalidate([name]) // while the prefetch is in flight
+  old.resolve('old')
+  await flush()
+  expect(f).toHaveBeenCalledTimes(1)
+  expect(r.value).toBe('fresh')
+})

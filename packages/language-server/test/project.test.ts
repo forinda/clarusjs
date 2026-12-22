@@ -95,3 +95,25 @@ test('#1453: components.json is read once for every file\'s imports, and again a
   expect(names()).toEqual(['acme-b', 'ui-badge'])
   expect(reads() - before).toBe(4)
 })
+
+test('#1765: a default import of a .tscl file in <script> (or <script server>) is indexed as @import is; named, namespace and ?raw ones are not', async () => {
+  const page = "<script lang=\"ts\">\n  import Card from '../components/card.tscl'\n  import { x } from './x.tscl'\n  import * as y from './y.tscl'\n  import raw from './z.tscl?raw'\n  import data from './data.ts'\n</script>\n<script server>\n  import Tile from \"~/components/card.tscl\"\n</script>\n<Card />\n"
+  const { project, at } = await projectOf({ 'src/components/card.tscl': '<p></p>\n', 'src/pages/index.tscl': page })
+  const card = at('src/components/card.tscl')
+  const list = project.importsOf(at('src/pages/index.tscl')).filter((i) => i.nameStart >= 0)
+  expect(list.map((i) => [i.name, i.specifier, i.target])).toEqual([['Card', '../components/card.tscl', card], ['Tile', '~/components/card.tscl', card]])
+  for (const i of list) {
+    expect(page.slice(i.nameStart, i.nameStart + i.name.length)).toBe(i.name)
+    expect(page.slice(i.start, i.end)).toBe(i.specifier)
+  }
+  expect(project.importersOf(card)).toEqual([at('src/pages/index.tscl')])
+})
+
+test('#1765: a script of 20,000 unclosed and unfinished import lines indexes in well under two seconds', async () => {
+  const { project, at } = await projectOf({})
+  const body = "  import A from './a.tscl\n  import B from '".concat('x'.repeat(200), '\n').repeat(10_000)
+  const t = performance.now()
+  project.update(at('big.tscl'), `<script lang="ts">\n${body}</script>\n<A />\n`)
+  expect(performance.now() - t).toBeLessThan(2000)
+  expect(project.importsOf(at('big.tscl')).filter((i) => i.nameStart >= 0)).toEqual([])
+})

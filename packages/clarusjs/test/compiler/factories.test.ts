@@ -48,7 +48,7 @@ test('mistakes are errors at their place', () => {
   const at = (script: string) => { try { compile(`<script lang="ts">\n${script}\n</script>\n<p></p>`, { file: 'a.tscl', target: 'client' }); return 'compiled' } catch (e) { return (e as Error).message } }
   expect(at('  const props = defProps<{ name: string }>(() => ({ name: "x" }))')).toMatch(/a\.tscl:2:\d+ defProps\(\): "name" is required, so it takes no default/)
   expect(at('  const props = defProps<{ name?: string }>(() => ({ nmae: "x" }))')).toMatch(/defProps\(\): "nmae" isn't a prop/)
-  expect(at("  import type { P } from './p.ts'\n  const props = defProps<P>()")).toMatch(/a\.tscl:3:\d+ defProps<T>\(\): the compiler reads T's members/)
+  expect(at("  import type { P } from './p.ts'\n  const props = defProps<P>()")).toMatch(/a\.tscl:3:\d+ defProps<P>\(\): P is imported from '\.\/p\.ts', and the compiler reads the members from this file only/)
   expect(at('  const open = defModel<boolean>()')).toMatch(/defModel\(\): let name = defModel/)
   expect(at('  const send = defEvents<{ a: 1 }>()')).toMatch(/defEvents\(\): const emit = defEvents/)
 })
@@ -193,4 +193,14 @@ test('a prop name that is not a JavaScript name is read as props.x, and an error
   for (const k of ['x=1', 'a,b', 'a:b']) expect(at(`<script lang="ts">\n  const props = defProps<{ '${k}': string }>()\n</script>\n<p>{{ props['${k}'] }}</p>`)).toBe('compiled')
   expect(at(`<script lang="ts">\n  const props = defProps<{ 'label': string }>()\n</script>\n<p>{{ props.label }}</p>`)).toBe('compiled') // quoted, but a name
   expect(at(`<script lang="ts">\n  const emit = defEvents<{ 'my-ev': [] }>()\n</script>\n<button (click)="emit('my-ev')"></button>`)).toBe('compiled') // events are strings
+})
+
+test('#1716: an imported props type is an error that says what to write instead; both ways it suggests compile', () => {
+  const at = (script: string) => { try { compile(`<script lang="ts">\n${script}\n</script>\n<p>{{ props }}</p>`, { file: 'a.tscl', target: 'server' }); return 'compiled' } catch (e) { return (e as Error).message } }
+  const imp = "  import type { TaskType } from '~/lib/schema/task'\n"
+  expect(at(`${imp}  const props = defProps<TaskType>()`)).toBe(
+    "a.tscl:3:26 defProps<TaskType>(): TaskType is imported from '~/lib/schema/task', and the compiler reads the members from this file only: write them here with the imported types (defProps<{ name: TaskType['name'] }>()), or take it as one prop (defProps<{ task: TaskType }>())",
+  )
+  expect(at(`${imp}  const props = defProps<{ name: TaskType['name']; task?: TaskType }>()`)).toBe('compiled')
+  expect(at("  import type { Picks } from './events.ts'\n  const emit = defEvents<Picks>()")).toBe("a.tscl:3:26 defEvents<Picks>(): Picks is imported from './events.ts', and the compiler reads the members from this file only: write them here with the imported types (defEvents<{ name: Picks['name'] }>())")
 })

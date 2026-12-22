@@ -140,6 +140,10 @@ export function factories(code: string, js: string = code, options: { js?: boole
   let seenProps = false
   const imported = new Set(body.filter((s) => s.type === 'ImportDeclaration').flatMap((s) => (s.specifiers as N[]).map((x) => x.local.name as string)))
   const fail = (message: string, at: number): never => { throw new StripError(message, at) }
+  const importSource = (local: string): string | undefined => {
+    for (const s of body) if (s.type === 'ImportDeclaration' && (s.specifiers as N[]).some((x) => x.local.name === local)) return s.source.value
+    return undefined
+  }
   // The members of a type the compiler can read: written inline, or an interface / object type alias in this script.
   const members = (t: N | undefined, what: string, at = 0): N[] => {
     if (!t) return fail(options.js ? `${what}(): its type is the JSDoc ${howTo(what)}` : `${what}<T>() needs its type: ${howTo(what)}`, at)
@@ -162,6 +166,14 @@ export function factories(code: string, js: string = code, options: { js?: boole
         }
         if (d.type === 'TSTypeAliasDeclaration' && d.id.name === t.typeName.name && d.typeAnnotation.type === 'TSTypeLiteral') return d.typeAnnotation.members
       }
+    }
+    // #1716: the compiler is pure (strings in, strings out), so another file's type isn't read; check types the members
+    const from = t.type === 'TSTypeReference' && t.typeName.type === 'Identifier' ? importSource(t.typeName.name) : undefined
+    if (from !== undefined) {
+      const n = t.typeName.name as string
+      const one = (n[0]!.toLowerCase() + n.slice(1)).replace(/(?<=.)(Type|Props)$/, '')
+      const prop = what === 'defProps' ? `, or take it as one prop (defProps<{ ${one}: ${n} }>())` : ''
+      fail(`${what}<${n}>(): ${n} is imported from '${from}', and the compiler reads the members from this file only: write them here with the imported types (${what}<{ name: ${n}['name'] }>())${prop}`, t.start)
     }
     return fail(`${what}<T>(): the compiler reads T's members, so T is written here (${what}<{ … }>()) or declared in this script as an interface or object type, not imported`, t.start)
   }

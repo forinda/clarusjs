@@ -1216,3 +1216,10 @@ test('#1737: a root named like an Object property (constructor) gets the plain e
   expect(out.code).toContain('export type DomEventMap = __cl_MapOf<"constructor">')
   expect(out.code).not.toContain('[native code]')
 })
+
+test('#1765: a component imported in the script is typed as an @imported one', () => {
+  const page = (attrs: string) => `<script lang="ts">\nimport badge from '../components/badge.tscl'\n</script>\n<badge ${attrs}/>\n`
+  expect(check({ ...badge, 'src/pages/index.tscl': page(`[label]="'x'" `) })).toEqual([])
+  const errors = check({ ...badge, 'src/pages/index.tscl': page(`[lable]="'x'" `) })
+  expect(errors).toEqual([expect.stringMatching(/^src\/pages\/index\.tscl:4:9 .*'lable'/)])
+})

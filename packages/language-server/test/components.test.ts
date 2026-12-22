@@ -264,3 +264,13 @@ test('a component\'s description (the {{-- --}} comment its file opens with) sho
   // No description: as before.
   expect((at(`${IMPORT}<ca§rd />\n`, hover)?.contents as { value: string }).value.startsWith('Component from')).toBe(true)
 })
+
+test('#1765: a script default import of a .tscl file: its tag hovers and leads to the file, its path too and is completed', async () => {
+  const { at, root } = await setup()
+  const card = URI.file(resolve(root, 'src/components/card.tscl')).toString()
+  const script = "<script lang=\"ts\">\n  import Card from '../components/card.tscl'\n</script>\n"
+  expect((at(`${script}<Ca§rd [title]="'x'" />\n`, hover)?.contents as { value: string }).value).toContain('title: string')
+  expect(at(`${script}<Ca§rd />\n`, definition)?.[0]?.targetUri).toBe(card)
+  expect(at("<script lang=\"ts\">\n  import Card from '../comp§onents/card.tscl'\n</script>\n<Card />\n", definition)?.[0]?.targetUri).toBe(card)
+  expect(labels(at("<script lang=\"ts\">\n  import Card from '../components/c§\n</script>\n", completions))).toContain('../components/card.tscl')
+})
