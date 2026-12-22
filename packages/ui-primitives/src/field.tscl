@@ -4,7 +4,12 @@
   field state as data- attributes on the wrapper: data-touched, data-dirty, data-invalid, data-filled. It tells its
   parent when it's left: (blur).
 
-  <field id="email" label="Email" type="email" [error]="errors.email" [(value)]="form.email" />
+  In a form with the forms engine ([engine]="f"), give it no [error]: the engine shows each error in the field's message
+  box ([data-cl-message]), with aria-invalid and aria-describedby, and the summary links to it. Without one, [error] and
+  [show] do it (#1761).
+
+  <field id="email" label="Email" type="email" [(value)]="form.email" />
+  <field id="email" label="Email" type="email" [error]="errors.email" [(value)]="email" />
   autocomplete and inputmode go on the input: autocomplete="cc-number" inputmode="numeric" for a card number.
 --}}
 
@@ -44,6 +49,7 @@
 
 <div
   data-part="field"
+  data-cl-field
   [data-touched]="touched ? '' : false"
   [data-dirty]="value !== initial ? '' : false"
   [data-filled]="value ? '' : false"
@@ -70,4 +76,5 @@
   @if (invalid) {
     <p [id]="props.id + '-error'" data-part="error" role="alert">{{ props.error }}</p>
   }
+  <p [id]="props.id + '-message'" data-part="error" data-cl-message hidden></p>
 </div>

@@ -128,7 +128,8 @@
     color: var(--ui-muted);
     font-size: var(--ui-text-sm);
   }
-  :where([data-part='error']) {
+  /* An error, and the forms engine's message box for one ([data-cl-message]: a field's, or the form's own). */
+  :where([data-part='error'], [data-cl-message]) {
     margin: 0;
     color: var(--ui-danger);
     font-size: var(--ui-text-sm);

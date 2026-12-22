@@ -764,6 +764,34 @@ test('form (#691): a failed submit shows the summary and focuses the first field
   await expect(page.locator('[data-part="form-errors"]')).toHaveCount(0)
 })
 
+test('form (#1761): the forms engine alone shows each field\'s error, in the field\'s message box: described, invalid, styled, no alert', async ({ page }) => {
+  await page.goto('/components/form')
+  const form = page.locator('form.demo')
+  await page.locator('cl-island[data-cl-ready]', { has: form }).first().waitFor({ state: 'attached' })
+  const name = page.getByLabel('Name', { exact: true })
+  await name.fill('')
+  await page.getByRole('button', { name: 'Save' }).click()
+  const box = form.locator('[data-part="field"]', { has: name }).locator('[data-cl-message]')
+  await expect(box).toHaveText('Enter your name')
+  await expect(box).toBeVisible()
+  await expect(name).toHaveAttribute('aria-invalid', 'true')
+  await expect(name).toHaveAccessibleDescription('Enter your name')
+  await expect(form.locator('[data-part="field"] [role="alert"]')).toHaveCount(0) // one message, said once (the focus move reads it)
+  await expect(form.locator('[data-part="field"] [data-part="error"]:visible')).toHaveCount(1)
+  const [color, danger] = await box.evaluate((el) => {
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--ui-danger)'
+    el.after(probe)
+    const out = [getComputedStyle(el).color, getComputedStyle(probe).color]
+    probe.remove()
+    return out
+  })
+  expect(color).toBe(danger)
+  await name.fill('Ada')
+  await expect(box).toBeHidden()
+  await expect(name).not.toHaveAttribute('aria-invalid', 'true')
+})
+
 test('progress (#910): an indeterminate bar moves (CSS and Tailwind), and under reduced motion shows a still striped fill', async ({ page }) => {
   // The registry demo's "Loading" bar, and both twins on the parity page.
   const bars = [['/components/progress', '[data-part="progress"]:not([value])'], ['/view/tailwind-parity', '[data-pair="progress-indeterminate"] progress']] as const

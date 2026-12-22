@@ -72,6 +72,13 @@ test('field: label, control, description and error wired by id; the error shows 
   expect(shown).toContain('<p id="email-error" data-part="error" role="alert">Required</p>')
 })
 
+test('#1761 field: a message box for the forms engine ([data-cl-message] in a [data-cl-field]), empty and hidden, never an alert', async () => {
+  const html = await render('field', { id: 'email', label: 'Email' })
+  expect(html).toMatch(/<div data-part="field"[^>]* data-cl-field/)
+  expect(html).toMatch(/<p id="email-message"[^>]* data-part="error" data-cl-message hidden><\/p>/)
+  expect(html).not.toContain('role="alert"')
+})
+
 test('field: autocomplete and inputmode reach the input (card numbers: autofill and a number pad), and are left out when unset', async () => {
   const card = await render('field', { id: 'card', label: 'Card number', autocomplete: 'cc-number', inputmode: 'numeric' })
   expect(card).toMatch(/<input id="card"[^>]* autocomplete="cc-number" inputmode="numeric"/)

@@ -81,7 +81,8 @@
   :where([data-part='description']) {
     @apply m-0 text-(color:--ui-muted) text-(length:--ui-text-sm);
   }
-  :where([data-part='error']) {
+  /* An error, and the forms engine's message box for one ([data-cl-message]: a field's, or the form's own). */
+  :where([data-part='error'], [data-cl-message]) {
     @apply m-0 text-(color:--ui-danger) text-(length:--ui-text-sm);
   }
   /* data-reserve-error, on a field or around it (#780): the field keeps a line for its error, so showing or clearing

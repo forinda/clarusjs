@@ -1,6 +1,7 @@
-{{-- Field: a label, a native input, a description and an error, wired by id, bound two ways with [(value)]. The
-     error shows once the field has been left, or with [show] (after a submit). For (blur), use field.tscl from
-     @clarusjs/ui-primitives directly: the styles apply the same. --}}
+{{-- Field: a label, a native input, a description and an error, wired by id, bound two ways with [(value)]. In a
+     form with the forms engine ([engine]="f"), pass no [error]: the engine shows each error in the field's message
+     box. Without one, the error shows once the field has been left, or with [show] (after a submit). For (blur), use
+     field.tscl from @clarusjs/ui-primitives directly: the styles apply the same. --}}
 @import uiField from '@clarusjs/ui-primitives/field.tscl'
 <script lang="ts">
   const props = defProps<{
@@ -149,7 +150,8 @@
       color: var(--ui-muted);
       font-size: var(--ui-text-sm);
     }
-    :where([data-part='error']) {
+    /* An error, and the forms engine's message box for one ([data-cl-message]: a field's, or the form's own). */
+    :where([data-part='error'], [data-cl-message]) {
       margin: 0;
       color: var(--ui-danger);
       font-size: var(--ui-text-sm);
