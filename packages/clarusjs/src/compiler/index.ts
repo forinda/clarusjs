@@ -2,7 +2,7 @@
 import { emitClient } from './emit-client.ts'
 import { ClarusError } from './errors.ts'
 import { emitServer } from './emit-server.ts'
-import { isIsland, lower, SPREAD_REFUSED } from './ir.ts'
+import { isIsland, lower, SPREAD_REFUSED, type ComponentIR } from './ir.ts'
 import { autoImport, type ComponentNames } from './components.ts'
 import { ELEMENT_ATTRS, knownElement } from './element-attrs.ts'
 import { deprecatedFactory } from './factories.ts'
@@ -105,6 +105,64 @@ export type CompileResult = { code: string; stateful: boolean; css: string; warn
  * @see https://clarusjs.com/reference/compiler#compile
  */
 export function compile(source: string, options: CompileOptions): CompileResult {
+  const front = frontOf(source, options)
+  if (!front.wrapper) return emitLowered(front.page, options)
+  if (options.renderImports) throw new ClarusError('this page is an island (it has a <script> or a @model input), and its layouts are rendered in the browser here (a client route): make the route static or server, move the script into a component the page uses, or add @layout none', options.file, source, 0)
+  // An island page with layouts: one module, the page's render under another name and the wrapper's as the module's.
+  const page = emitLowered(front.page, options)
+  if (options.target === 'client') return page
+  const wrapper = emitLowered(front.wrapper, { ...options, loader: undefined })
+  const inner = page.code.replace(/^export (async )?function render\(/m, '$1function __cl_page_render(')
+  const [innerHead, ...innerRest] = inner.split('\n')
+  const [outerHead, ...outerRest] = wrapper.code.split('\n')
+  const names = (line: string) => /\{(.*)\}/.exec(line)![1]!.split(',').map((x) => x.trim()).filter(Boolean)
+  const runtime = `import { ${[...new Set([...names(innerHead!), ...names(outerHead!)])].join(', ')} } from 'clarusjs/runtime/server'`
+  const selfImport = outerRest.findIndex((l) => l.endsWith(` from '${SELF}'`))
+  const self = /render as (\w+)/.exec(outerRest[selfImport]!)![1]
+  outerRest.splice(selfImport, 1, `const ${self} = __cl_page_render`)
+  return { code: [runtime, ...innerRest, ...outerRest].join('\n'), stateful: page.stateful, css: page.css, warnings: [...page.warnings, ...wrapper.warnings] }
+}
+
+/** A file lowered, before a target's emit: the IR, its stylesheet and warnings. */
+type Lowered = { ir: ComponentIR; css: string; warnings: ClarusError[]; source: string; serverScript?: number }
+/** What compile() emits from: the component, and for an island page with layouts, the module around it. */
+type Front = { page: Lowered; wrapper?: Lowered }
+
+// #887 P3: Vite compiles a file once per environment (server, client), in one process; lowering doesn't depend on the
+// target, so the second compile only emits. Keyed by everything but what only the emit reads; the icon resolver (a new
+// function per call) by what it answered: asked again, it must answer the same.
+// ponytail: one entry per file (its latest source and options), for the life of the process.
+// The automatic names by what they hold: each Vite environment resolves the config, so each has its own object.
+const EMIT_ONLY = new Set(['target', 'clientUrl', 'hot', 'loader', 'icon', 'renderImports'])
+const names = new WeakMap<ComponentNames, string>()
+const fronts = new Map<string, { source: string; key: string; icons: Map<string, string>; front: Front }>()
+
+function frontOf(source: string, options: CompileOptions): Front {
+  const key = JSON.stringify(options, (k, v) => {
+    if (EMIT_ONLY.has(k)) return undefined
+    if (k === 'components' && v) return names.get(v) ?? (names.set(v, JSON.stringify(v)), names.get(v))
+    return k === 'base' && v === '/' ? undefined : v // the same as none
+  }) + (options.icon ? ' icon' : '')
+  const known = fronts.get(options.file)
+  const same = (icons: Map<string, string>) => { try { return [...icons].every(([name, got]) => JSON.stringify(options.icon!(name)) === got) } catch { return false } }
+  if (known && known.source === source && known.key === key && same(known.icons)) return known.front
+  const icons = new Map<string, string>()
+  const icon = options.icon && ((name: string) => { const got = options.icon!(name); icons.set(name, JSON.stringify(got)); return got })
+  const front = lowerFront(source, icon ? { ...options, icon } : options)
+  fronts.set(options.file, { source, key, icons, front })
+  return front
+}
+
+/** A target's module from the lowered file. */
+function emitLowered({ ir, css, warnings, source, serverScript }: Lowered, options: CompileOptions): CompileResult {
+  // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
+  if (options.renderImports && serverScript !== undefined) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, serverScript)
+  if (options.target === 'client') return { code: emitClient(ir, options.hot), stateful: ir.stateful, css, warnings: [...warnings] }
+  if (ir.stateful && !options.clientUrl) throw new Error(`[clarusjs] ${options.file}: clientUrl is required to compile a stateful component for the server`)
+  return { code: emitServer(ir, options.clientUrl ?? '', options.renderImports, options.loader), stateful: ir.stateful, css, warnings: [...warnings] }
+}
+
+function lowerFront(source: string, options: CompileOptions): Front {
   const parsed = parse(source, options.file)
   stripTemplate(parsed.nodes, options.file, source) // TypeScript in expressions (#1048): check reads it as written
   // #847: the plugin gives a folder layout no layouts, so its @layout would do nothing.
@@ -115,12 +173,12 @@ export function compile(source: string, options: CompileOptions): CompileResult 
   // their tags win over its layouts' whatever the document order (#850·5).
   if (options.layouts) markPageHead(parsed.nodes)
   // An island page (#472): its layouts go around the island, not inside it.
-  if (options.layouts?.length && parsed.layout !== 'none' && isIsland(parsed, options.file, source)) return compileIslandPage(parsed, source, options)
-  return compileParsed(parsed, source, options)
+  if (options.layouts?.length && parsed.layout !== 'none' && isIsland(parsed, options.file, source)) return islandFront(parsed, source, options)
+  return { page: lowerParsed(parsed, source, options) }
 }
 
-/** compile(), from the parsed template. */
-function compileParsed(parsed: ReturnType<typeof parse>, source: string, options: CompileOptions): CompileResult {
+/** compile() up to the emit, from the parsed template. */
+function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: CompileOptions): Lowered {
   checkExtends(parsed, options.file, source)
   const parentFills = FOLDER_LAYOUT.test(options.file) ? takeParentFills(parsed, source, options) : undefined
   // #810, before <fragment>s are unwrapped: a root <fragment> is several roots
@@ -168,16 +226,12 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
     const warn = (text: string, at: number, context: string) => { if (context !== 'body' || !bodyRoot) warnings.push(new ClarusError(text, options.file, source, s.start + head.length + at)) }
     css += `${statements}@scope (.cl-c-${id}) to (:is([class^="cl-c-"], [class*=" cl-c-"]):not(.cl-c-${id}) > *) {${scopeCss(s.css.slice(head.length), id, names, vars, warn).replace(/\s*$/, '')}\n}\n`
   }
-  // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
-  if (options.renderImports && parsed.serverScript) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, parsed.serverScript.tag)
   // Lowered as components (__cl_fills_k) after the rest, so nothing above takes them for the layout's own markup.
-  if (parentFills && options.target === 'server') parsed.nodes.push(...parentFills)
+  if (parentFills) parsed.nodes.push(...parentFills)
   const ir = lower(parsed, options.file, source, { collapseWhitespace: options.collapseWhitespace, icon: options.icon, base: options.base })
   if (parentFills?.length && ir.server?.awaits) throw new ClarusError("this folder layout's <script server> awaits, so it can't fill its parent layouts' slots (they render before it): load its data in a +layout.load.ts", options.file, source, parsed.serverScript!.tag)
   warnings.push(...ir.warnings)
-  if (options.target === 'client') return { code: emitClient(ir, options.hot), stateful: ir.stateful, css, warnings }
-  if (ir.stateful && !options.clientUrl) throw new Error(`[clarusjs] ${options.file}: clientUrl is required to compile a stateful component for the server`)
-  return { code: emitServer(ir, options.clientUrl ?? '', options.renderImports, options.loader), stateful: ir.stateful, css, warnings }
+  return { ir, css, warnings, source, ...(parsed.serverScript ? { serverScript: parsed.serverScript.tag } : {}) }
 }
 
 /** 'src/components/card.tscl' → 'card-<short hash of the path>'. @internal */
@@ -478,25 +532,13 @@ const SELF = '\0clarusjs-page'
  * its server module renders the layouts around it, passing it the page's props. The layouts stay server HTML, outside
  * the island. Its fills for the layouts' slots would be inside the island, so it can't have any.
  */
-function compileIslandPage(parsed: ReturnType<typeof parse>, source: string, options: CompileOptions): CompileResult {
+function islandFront(parsed: ReturnType<typeof parse>, source: string, options: CompileOptions): Front {
   const fill = parsed.nodes.find((n) => n.type === 'fill')
   if (fill) throw new ClarusError("this island page can't fill its layouts' slots: its content is inside the island (put it in the layout, or move the script into a component the page uses)", options.file, source, fill.start)
-  if (options.renderImports) throw new ClarusError('this page is an island (it has a <script> or a @model input), and its layouts are rendered in the browser here (a client route): make the route static or server, move the script into a component the page uses, or add @layout none', options.file, source, 0)
-  const page = compileParsed(parsed, source, { ...options, layouts: undefined })
-  if (options.target === 'client') return page
+  const page = lowerParsed(parsed, source, { ...options, layouts: undefined })
   const outer = parse('', options.file)
   outer.imports.push({ name: '__cl_page', from: SELF, start: 0 })
   outer.nodes = [{ type: 'element', tag: '__cl_page', attrs: [{ kind: 'prop', name: '...', expr: '__cl_props', start: 0 }], children: [], start: 0 }]
   wrapInLayouts(outer, options.layouts!, undefined, undefined, undefined, options.layoutFills)
-  const wrapper = compileParsed(outer, '', { ...options, layouts: undefined, loader: undefined })
-  // One module: the page's render under another name, and the wrapper's as the module's render.
-  const inner = page.code.replace(/^export (async )?function render\(/m, '$1function __cl_page_render(')
-  const [innerHead, ...innerRest] = inner.split('\n')
-  const [outerHead, ...outerRest] = wrapper.code.split('\n')
-  const names = (line: string) => /\{(.*)\}/.exec(line)![1]!.split(',').map((x) => x.trim()).filter(Boolean)
-  const runtime = `import { ${[...new Set([...names(innerHead!), ...names(outerHead!)])].join(', ')} } from 'clarusjs/runtime/server'`
-  const selfImport = outerRest.findIndex((l) => l.endsWith(` from '${SELF}'`))
-  const self = /render as (\w+)/.exec(outerRest[selfImport]!)![1]
-  outerRest.splice(selfImport, 1, `const ${self} = __cl_page_render`)
-  return { code: [runtime, ...innerRest, ...outerRest].join('\n'), stateful: page.stateful, css: page.css, warnings: [...page.warnings, ...wrapper.warnings] }
+  return { page, wrapper: lowerParsed(outer, '', { ...options, layouts: undefined, loader: undefined }) }
 }
