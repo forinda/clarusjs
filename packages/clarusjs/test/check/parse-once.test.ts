@@ -1,6 +1,6 @@
 // #887 P4: `clarusjs check` parses each file once for its own reads (islands, generated types, icons, the view
-// registry, the component walks), sharing that read-only tree. lint() and compile() parse for themselves (compile
-// changes its tree), so their calls aren't counted here.
+// registry, the component walks), sharing that read-only tree. #1747: the lint rules read that tree too. compile()
+// parses for itself (it changes its tree), so its calls aren't counted here.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
@@ -13,7 +13,7 @@ vi.mock('../../src/compiler/parse.ts', async (original) => {
     ...mod,
     parse: (source: string, file: string) => {
       const stack = new Error().stack ?? ''
-      if (!/compiler[\\/](lint|index)\.ts/.test(stack)) {
+      if (!/compiler[\\/]index\.ts/.test(stack)) {
         const name = file.replace(/\\/g, '/').replace(/^.*?(src\/)/, '$1')
         calls.set(name, (calls.get(name) ?? 0) + 1)
       }
@@ -23,7 +23,7 @@ vi.mock('../../src/compiler/parse.ts', async (original) => {
 })
 const { check } = await import('../../src/cli/check.ts')
 
-test('#887 P4: check parses each file once for its own reads', () => {
+test('#887 P4, #1747: check parses each file once for its own reads and the lint rules', () => {
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-parse-once-'))
   onTestFinished(() => rmSync(root, { recursive: true, force: true }))
   const files: Record<string, string> = {

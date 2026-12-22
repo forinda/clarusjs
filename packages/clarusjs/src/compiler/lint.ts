@@ -724,7 +724,11 @@ export const lintRules: LintRuleDef[] = [
  * @see https://clarusjs.com/reference/compiler#lint
  */
 export function lint(source: string, file: string, config: LintConfig = {}, extra: LintRuleDef[] = [], options: { envPrefix?: string | string[] } = {}): LintMessage[] {
-  const parsed = parse(source, file)
+  return lintParsed(parse(source, file), source, file, config, extra, options)
+}
+
+/** @internal `lint()` on a parse the caller already has (#1747: `clarusjs check`'s shared one), read only. */
+export function lintParsed(parsed: ParsedFile, source: string, file: string, config: LintConfig = {}, extra: LintRuleDef[] = [], options: { envPrefix?: string | string[] } = {}): LintMessage[] {
   // Everything that can read a name: the template's expressions, the script, input types and defaults, type aliases.
   const corpus = [
     ...expressions(parsed.nodes),
