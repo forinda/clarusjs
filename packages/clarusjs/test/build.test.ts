@@ -454,7 +454,7 @@ test('#40: a page links the stylesheets it imports, processed and hashed by Vite
 // 5 KB (batch 31, pre-approved, 2026-12-16): events(), ndjson() and upload() (#1612) take the whole module to 5,041 B,
 // 945 B past 4 KB. Each is its own export: an island importing one pays 361 B (ndjson), 469 B (events) or 523 B
 // (upload) on top of request()'s 771 B, and one importing none pays nothing.
-test('size budget: clarusjs/fetch stays within 5 KB + 96 B gzip on its own, and a site without it ships none of it', async () => {
+test('size budget: clarusjs/fetch stays within 5 KB + 114 B gzip on its own, and a site without it ships none of it', async () => {
   const { build: viteBuild } = await import('vite')
   const out = (await viteBuild({
     configFile: false, logLevel: 'silent',
@@ -462,13 +462,13 @@ test('size budget: clarusjs/fetch stays within 5 KB + 96 B gzip on its own, and 
   })) as { output: { type: string; code?: string }[] }[]
   const code = out[0]!.output.find((o) => o.type === 'chunk')!.code!
   const size = gzipSync(code, { level: 9 }).length
-  expect(size, `clarusjs/fetch: ${size} B gzip`).toBeLessThanOrEqual(5 * KB + 96) // was 5 KB: batch 34, retry.when (#1103) and invalidates (#1105), approved by the maintainer, 2026-12-17; the batch measures 5,208 B
+  expect(size, `clarusjs/fetch: ${size} B gzip`).toBeLessThanOrEqual(5 * KB + 114) // 5,234 B (was 5,216): batch 46, aborting a keyed request nobody waits for (#868 C4), 5,208 → 5,234 B, approved by the maintainer, 2026-12-22. Was 5 KB: batch 34, retry.when (#1103) and invalidates (#1105), approved, 2026-12-17
   // The fixture site doesn't fetch: none of it is in its assets.
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   for (const f of assets) for (const marker of ['batch: no answer for', 'onStart']) expect(readFileSync(resolve(client, 'assets', f), 'utf8'), `${f}: ${marker}`).not.toContain(marker)
 }, 60_000)
 
-test('size budget: an island importing resource and json from clarusjs/fetch pays at most 3 KB + 32 B gzip for them', async () => {
+test('size budget: an island importing resource and json from clarusjs/fetch pays at most 3 KB + 47 B gzip for them', async () => {
   const { build: viteBuild } = await import('vite')
   const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-fetch-'))
   const entry = resolve(dir, 'island.js')
@@ -478,7 +478,7 @@ test('size budget: an island importing resource and json from clarusjs/fetch pay
     build: { write: false, minify: true, lib: { entry, formats: ['es'], fileName: 'island' }, rollupOptions: { external: [/\/runtime\//] } },
   })) as { output: { type: string; code?: string }[] }[]
   const size = gzipSync(out[0]!.output.find((o) => o.type === 'chunk')!.code!, { level: 9 }).length
-  expect(size, `resource + json: ${size} B gzip`).toBeLessThanOrEqual(3 * KB + 32) // was 3 KB: batch 34, retry.when (#1103), approved by the maintainer, 2026-12-17; the batch measures 3,097 B
+  expect(size, `resource + json: ${size} B gzip`).toBeLessThanOrEqual(3 * KB + 47) // 3,119 B (was 3,104): batch 46, interval refetches sharing a request (#838) and aborting a keyed request nobody waits for (#868 C4), +24 B, approved by the maintainer, 2026-12-22. Was 3 KB: batch 34, retry.when (#1103), approved, 2026-12-17
 }, 60_000)
 
 // 2,432 B (was 1,920): @transition for @for (rows entering and leaving, and sliding into place: FLIP) takes
