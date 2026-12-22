@@ -1,6 +1,6 @@
 // Netlify adapter: server routes run as one Netlify Function (Frameworks API) calling the same fetch handler.
 // Static routes stay files; preferStatic makes Netlify serve those first.
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
 import type { AdapterRoute, ClarusPlugin } from 'clarusjs/plugin'
 
@@ -18,8 +18,14 @@ export default function netlify(): ClarusPlugin {
           id: '@clarusjs/deploy/netlify',
           // Site files: checked, hashed into the CSP and precompressed with the rest.
           pages: (build) => build.writeFlatPages(),
+          // Under a base, the rewrite that maps it onto dist/client: after the site's redirects (written after pages).
+          hostFiles: ['_redirects'],
           // The function (outside dist/client) applies the final _headers.
-          package: (build) => writeNetlifyFunction(build.root, build.server.entry, build.serverRoutes, build.fragments, build.headersCode()),
+          package: (build) => {
+            const prefix = build.base.replace(/\/$/, '')
+            if (prefix) writeBaseRewrite(build.client, prefix)
+            writeNetlifyFunction(build.root, build.server.entry, build.serverRoutes, build.fragments, build.headersCode(), prefix)
+          },
         })
       },
     },
@@ -27,6 +33,17 @@ export default function netlify(): ClarusPlugin {
 }
 
 const FUNCTION = '.netlify/v1/functions/clarusjs-server.mjs'
+
+/**
+ * Netlify publishes dist/client at the site's root, and its files are base-free: the base's paths are rewritten onto
+ * them, last in _redirects so the site's own redirects (written with the base) match first. Functions come before
+ * redirects in Netlify's request chain, so the server routes still reach the function.
+ */
+function writeBaseRewrite(client: string, prefix: string): void {
+  const file = resolve(client, '_redirects')
+  const lead = existsSync(file) && !readFileSync(file, 'utf8').endsWith('\n') && readFileSync(file, 'utf8') ? '\n' : ''
+  appendFileSync(file, `${lead}${prefix} / 200\n${prefix}/* /:splat 200\n`)
+}
 
 /**
  * '/account/[id]' → ['/account/:id', '/account/:id/'] (Netlify paths use URLPattern syntax); a catch-all [...rest] is
@@ -62,7 +79,7 @@ export function netlifyPaths(route: AdapterRoute, fragments = false): string[] {
  * Write (or, without server routes, remove) the function in `<root>/.netlify/v1/functions`. `headers`: the code applying
  * the site's _headers (Netlify applies them to static files only).
  */
-function writeNetlifyFunction(root: string, serverEntry: string, serverRoutes: AdapterRoute[], fragments: boolean, headers: string): void {
+function writeNetlifyFunction(root: string, serverEntry: string, serverRoutes: AdapterRoute[], fragments: boolean, headers: string, prefix = ''): void {
   const file = resolve(root, FUNCTION)
   if (!serverRoutes.length) {
     rmSync(file, { force: true })
@@ -75,9 +92,16 @@ function writeNetlifyFunction(root: string, serverEntry: string, serverRoutes: A
     `import handler from ${JSON.stringify(entry.startsWith('.') ? entry : `./${entry}`)}`,
     headers,
     '',
-    'export default async (request) => withHeaders(await handler.fetch(request), new URL(request.url).pathname)',
+    // The handler's routes are base-free; _headers are written with the base, so they match the path asked.
+    `const base = ${JSON.stringify(prefix)}`,
+    'export default async (request) => {',
+    '  const url = new URL(request.url)',
+    '  const path = url.pathname',
+    "  if (base && path.startsWith(base)) url.pathname = path.slice(base.length) || '/'",
+    '  return withHeaders(await handler.fetch(base ? new Request(url, request) : request), path)',
+    '}',
     '',
-    `export const config = ${JSON.stringify({ path: serverRoutes.flatMap((r) => netlifyPaths(r, fragments)), preferStatic: true })}`,
+    `export const config = ${JSON.stringify({ path: serverRoutes.flatMap((r) => netlifyPaths(r, fragments).flatMap((p) => prefix && p === '/' ? [prefix, `${prefix}/`] : prefix + p)), preferStatic: true })}`,
     '',
   ].join('\n'))
 }

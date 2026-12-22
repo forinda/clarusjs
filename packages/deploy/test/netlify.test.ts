@@ -1,6 +1,6 @@
 // #32: netlify() writes server routes as one Netlify Function (Frameworks API) calling the same fetch handler; static
 // routes stay files. Built from clarusjs's site-modes fixture (server, client and guarded routes, fragments).
-import { cpSync, existsSync, readFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseRoute } from 'clarusjs/plugin'
@@ -61,3 +61,50 @@ test('review: Netlify parameter names never collide', () => {
   expect(paths('/[$id]/[p0]')).toEqual(['/:p1/:p0', '/:p1/:p0/'])
   expect(paths('/account/[id]')).toEqual(['/account/:id', '/account/:id/'])
 })
+
+// #1734: under Vite's base, the function's paths and the static files are both under it. dist/client is published at
+// the site's root (its files are base-free), so a rewrite at the end of _redirects maps the base onto it. Emulated
+// as Netlify documents its request chain: functions (preferStatic: a file at the path wins), then _redirects (first
+// match, a file at the asked path shadows a rewrite), then static files (pretty URLs), then 404.html.
+test('#1734: under a base, the function answers at the base and the static files resolve under it', async () => {
+  const docs = site({}, 'clarus-netlify-base-')
+  cpSync(resolve(import.meta.dirname, '../../clarusjs/test/fixtures/site-modes/src'), resolve(docs, 'src'), { recursive: true })
+  await (await createBuilder({ root: docs, base: '/docs/', configFile: false, customLogger: quiet, plugins: [
+    clarusjs({ routes: { '/account/*': 'server', '/app/*': 'client' }, redirects: { '/old': '/spacing' }, collapseWhitespace: false }),
+    netlify(),
+  ] })).buildApp()
+  const out = resolve(docs, 'dist/client')
+  const fn = await import(`${pathToFileURL(resolve(docs, '.netlify/v1/functions/clarusjs-server.mjs')).href}?t=${Date.now()}`)
+  expect(fn.config.path).toEqual(['/docs/account/:id', '/docs/account/:id/', '/docs/api/hello', '/docs/api/hello/', '/docs/app/vault/__data.json'])
+  const pattern = (p: string) => new RegExp(`^${p.replace(/:\w+\+/g, '.+').replace(/:\w+\*/g, '.*').replace(/:\w+/g, '[^/]+')}$`)
+  const file = (path: string) => [path, `${path}.html`, `${path.replace(/\/$/, '')}/index.html`].map((f) => resolve(out, `.${f}`)).find((f) => existsSync(f) && statSync(f).isFile())
+  const rules = readFileSync(resolve(out, '_redirects'), 'utf8').split('\n').filter((l) => l.startsWith('/')).map((l) => l.split(/\s+/))
+  const fetchAt = async (path: string): Promise<{ status: number; body: string; location?: string }> => {
+    if (!file(path) && fn.config.path.some((p: string) => pattern(p).test(path))) {
+      const res = await fn.default(new Request(`https://site.example${path}`, { headers: { 'user-agent': 'netlify/1' } }))
+      return { status: res.status, body: await res.text() }
+    }
+    for (const [from, to, status] of rules) {
+      const splat = from!.endsWith('/*') ? path.match(new RegExp(`^${from!.slice(0, -2)}/(.*)$`)) : null
+      if (path.replace(/\/$/, '') !== from!.replace(/\/$/, '') && !splat) continue
+      if (status === '301') return { status: 301, body: '', location: to }
+      if (file(path)) break // shadowing
+      return { ...(await fetchAt(splat ? to!.replace(':splat', splat[1]!) : to!)) }
+    }
+    const found = file(path)
+    return found ? { status: 200, body: readFileSync(found, 'utf8') } : { status: 404, body: '' }
+  }
+  const home = await fetchAt('/docs')
+  expect(home.status).toBe(200)
+  expect(home.body).toBe(readFileSync(resolve(out, 'index.html'), 'utf8'))
+  expect((await fetchAt('/docs/')).status).toBe(200)
+  expect((await fetchAt('/docs/spacing')).body).toBe(readFileSync(resolve(out, 'spacing/index.html'), 'utf8'))
+  expect((await fetchAt('/docs/app/one')).status).toBe(200)
+  const account = await fetchAt('/docs/account/3')
+  expect(account.status).toBe(200)
+  expect(unscoped(account.body)).toContain('<p>netlify/1</p>') // the handler saw /account/3
+  expect((await fetchAt('/docs/api/hello')).status).toBe(200)
+  // The site's redirects still answer 301 (before the base's rewrite), and the moved page's file is reachable too.
+  expect(await fetchAt('/docs/old')).toMatchObject({ status: 301, location: '/docs/spacing' })
+  expect((await fetchAt('/docs/nope')).status).toBe(404)
+}, 120_000)

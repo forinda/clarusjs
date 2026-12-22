@@ -130,6 +130,8 @@ For a static site, publish `dist/client`:
 
 For server routes, add `netlify()` from `@clarusjs/deploy/netlify` to `plugins`. The build then also writes `.netlify/v1/functions/clarusjs-server.mjs`, one function for every server route and endpoint, through Netlify's Frameworks API. Static files are served first. Netlify reads `_headers` and `_redirects` from the published folder itself.
 
+Under a [base](#a-site-under-a-path), `netlify()` puts the function's paths under it and adds a rewrite to the end of `_redirects` (`/docs/* /:splat 200`), since Netlify serves `dist/client` at the site's root. Static and server routes then answer under the base; the same files also answer without it.
+
 In a monorepo, set the site's package directory, in Netlify's settings, to the folder with `vite.config.ts`, where the adapter writes its function, and don't also set Netlify's `base` to it. This site deploys that way:
 
 ```toml [netlify.toml]
