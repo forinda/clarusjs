@@ -378,7 +378,9 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     if (field === leaving) leaving = undefined
     revision++
     refreshSoon(field)
-    checkSoon()
+    // A field showing an error is checked at once: the error goes as it's fixed, not 300 ms later, when a click below
+    // it could land as the message leaves and the layout moves
+    field.hasAttribute('aria-invalid') ? check() : checkSoon()
   }
   const onLeave = (e: Event) => {
     const field = eventField(e)
