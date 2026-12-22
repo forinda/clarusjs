@@ -13,6 +13,7 @@ const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'),
 
 beforeAll(() => {
   root = mkdtempSync(resolve(tmpdir(), 'clarus-pkg-deps-'))
+  w('package.json', JSON.stringify({ name: 'app', private: true, dependencies: { '@clarusjs/fake-ed': '1.0.0', 'fake-model': '1.0.0' } }))
   w('node_modules/fake-model/package.json', JSON.stringify({ name: 'fake-model', version: '1.0.0', type: 'module', exports: { '.': './index.js' } }))
   w('node_modules/fake-model/index.js', 'export class Node {}\n')
   w('node_modules/@clarusjs/fake-ed/package.json', JSON.stringify({ name: '@clarusjs/fake-ed', version: '1.0.0', type: 'module', dependencies: { 'fake-model': '1.0.0' }, exports: { '.': './dist/index.js', './core': './dist/core.js', './parts/*': './parts/*' } }))

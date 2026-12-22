@@ -14,7 +14,7 @@ import { createLogger, isFileLoadingAllowed, loadEnv, normalizePath, type Plugin
 import { compile, ClarusError } from '../compiler/index.ts'
 import { parse } from '../compiler/parse.ts'
 import { COMPONENT_DIRS, componentIndex } from '../compiler/components.ts'
-import { componentNames } from './libraries.ts'
+import { componentNames, shippingPackages } from './libraries.ts'
 import type { ComponentNames } from '../compiler/components.ts'
 import { documentIn, documentIslandMessage, findClarusFiles, packageOf as packageOfFile, reachableComponents } from './build.ts'
 /**
@@ -363,22 +363,24 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const memo = building && buildInputs?.key === key && buildInputs.src === srcList() && [...buildInputs.read].every(([f, t]) => mtime(f) === t) ? buildInputs : undefined
       const read = new Map<string, number>()
       let listed = memo?.listed ?? []
-      if (!env.isPreview && !memo) {
+      // The dev server needs only the packages that ship components: from the dependencies, without reading (and
+      // converting) every page before it starts (#889). A build reads them all, for its islands and stylesheet.
+      const serving = env.command === 'serve' && !env.isPreview
+      const shipped = serving ? shippingPackages(projectRoot) : undefined
+      if (!env.isPreview && !memo && !shipped) {
         const reading = progress('reading components', 0, say)
         // Files a page source included are read too: an edit to one can make its page an island (or not).
         listed = files.components(projectRoot, (file) => { read.set(file, mtime(file)); reading.tick(relative(projectRoot, file).split(sep).join('/')) }, (dep) => read.set(dep, mtime(dep)))
         reading.done(`${listed.length} files`)
       }
       if (!env.isPreview) {
-        for (const file of listed) {
-          const name = packageOfFile(file)
-          if (name) shipping.add(name)
-        }
+        const parts = shipped ?? listed.flatMap((file) => { const name = packageOfFile(file); return name ? [[name, file] as const] : [] })
+        for (const [name] of parts) shipping.add(name)
         // and @clarusjs ones: some ship .ts sources, which Node won't strip under node_modules (#1163)
         config.ssr = { noExternal: [...shipping, /^@clarusjs\//] }
         // Vite's scan skips .tscl under node_modules: their imports would load raw, a second copy (#1166)
         if (env.command === 'serve') {
-          const include = packageImports(listed.flatMap((file) => { const name = packageOfFile(file); return name ? [[name, file] as const] : [] }))
+          const include = packageImports(parts)
           if (include.length) config.optimizeDeps = { include }
         }
         // Vercel and Cloudflare run the server with nothing installed: every dependency goes in the bundle.
