@@ -3,7 +3,7 @@
 // which the dev script (runtime/dev.ts) morphs in place: a soft reload. A tab without it gets a full reload.
 import { readFileSync } from 'node:fs'
 import { isRunnableDevEnvironment, type EnvironmentModuleNode, type HotUpdateOptions, type ViteDevServer } from 'vite'
-import { parse } from '../compiler/parse.ts'
+import { parse, slotNames } from '../compiler/parse.ts'
 import { ENTRY } from './shared.ts'
 
 export type StyleEdits = {
@@ -13,6 +13,8 @@ export type StyleEdits = {
   styleOnly(file: string): boolean
   /** Did it gain its first <style>, or lose its last? The pages' stylesheet links change, so the page reloads. */
   linksChanged(file: string): boolean
+  /** Did its named slots change? The pages under a layout route their fills by them when they compile (#1735). */
+  slotsChanged(file: string): boolean
 }
 
 /** Tells an edit that only changed a component's styles from one that changed its markup. */
@@ -21,20 +23,21 @@ export function styleEdits(): StyleEdits {
   const verdicts = new Map<string, { text: string; styleOnly: boolean; linksChanged: boolean }>()
   // The source without the component's own (top-level) <style> blocks, by the parser's spans (#824): a <style> inside
   // markup (a page's <head>) is HTML, and a '<style>' string in a <script> is script. undefined: it doesn't parse.
-  const split = (text: string): { rest: string; styled: boolean } | undefined => {
-    let styles: ReturnType<typeof parse>['styles']
-    try { ({ styles } = parse(text, 'x.tscl')) } catch { return undefined }
+  const split = (text: string): { rest: string; styled: boolean; slots: string } | undefined => {
+    let parsed: ReturnType<typeof parse>
+    try { parsed = parse(text, 'x.tscl') } catch { return undefined }
+    const { styles } = parsed
     let rest = ''
     let from = 0
     for (const s of styles) {
       rest += text.slice(from, s.tag)
       from = s.start + s.css.length + '</style>'.length
     }
-    return { rest: rest + text.slice(from), styled: styles.length > 0 }
+    return { rest: rest + text.slice(from), styled: styles.length > 0, slots: slotNames(parsed.nodes).join() }
   }
   const verdict = (file: string) => {
     let text: string
-    try { text = readFileSync(file, 'utf8') } catch { return { styleOnly: false, linksChanged: false } }
+    try { text = readFileSync(file, 'utf8') } catch { return { styleOnly: false, linksChanged: false, slotsChanged: false } }
     const known = verdicts.get(file)
     if (known?.text === text) return known
     const before = compiledSource.get(file)
@@ -42,7 +45,8 @@ export function styleEdits(): StyleEdits {
     const linksChanged = !!was && !!now && was.styled !== now.styled
     // A first <style>, or the last one gone, isn't style-only either: the page needs a link added or removed.
     const styleOnly = !!was && !!now && !linksChanged && now.styled && was.rest === now.rest
-    const result = { text, styleOnly, linksChanged }
+    const slotsChanged = !!was && !!now && was.slots !== now.slots
+    const result = { text, styleOnly, linksChanged, slotsChanged }
     verdicts.set(file, result)
     return result
   }
@@ -50,6 +54,7 @@ export function styleEdits(): StyleEdits {
     compiled: (file, source) => { compiledSource.set(file, source) },
     styleOnly: (file) => verdict(file).styleOnly,
     linksChanged: (file) => verdict(file).linksChanged,
+    slotsChanged: (file) => verdict(file).slotsChanged,
   }
 }
 
@@ -90,11 +95,15 @@ export function hotUpdate(environment: string, { file, modules, server, timestam
   if (environment !== 'ssr' || !modules.length) return
   // Which components a page uses, and which have a <style>, may have changed: the server entry recomputes its
   // stylesheet links on the next request.
-  const entry = '\0' + ENTRY
   const env = server.environments.ssr
-  const mod = env.moduleGraph.getModuleById(entry)
-  if (mod) env.moduleGraph.invalidateModule(mod)
-  if (isRunnableDevEnvironment(env)) { const evaluated = env.runner.evaluatedModules.getModuleById(entry); if (evaluated) env.runner.evaluatedModules.invalidateModule(evaluated) }
+  const invalidate = (mod: EnvironmentModuleNode | undefined) => {
+    if (!mod) return
+    env.moduleGraph.invalidateModule(mod)
+    if (isRunnableDevEnvironment(env) && mod.id) { const evaluated = env.runner.evaluatedModules.getModuleById(mod.id); if (evaluated) env.runner.evaluatedModules.invalidateModule(evaluated) }
+  }
+  invalidate(env.moduleGraph.getModuleById('\0' + ENTRY))
+  // A layout's named slots changed (#1735): the pages importing it compile again, to route their fills by the new ones.
+  if (isComponent(file) && edits.slotsChanged(file)) for (const m of modules) m.importers.forEach(invalidate)
   // The islands the browser will swap itself for this edit: its modules that accept their own updates, from the file up.
   const islands = new Set<string>()
   const seen = new Set<EnvironmentModuleNode>()

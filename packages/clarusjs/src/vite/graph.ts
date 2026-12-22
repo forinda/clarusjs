@@ -180,7 +180,7 @@ export function pageLayouts(root: string, file: string, files: Files): string[] 
 /**
  * Each of a page's layouts' named slots (#850), in order, for compile(): a top-level fill goes to the innermost layout
  * with its slot. Undefined when one doesn't parse (its own compile reports it).
- * ponytail: in dev, a page compiled before its layout gained a slot keeps its routing until the page compiles again.
+ * In dev, a layout edit that changes its slots compiles its pages again (hotUpdate in hmr.ts, #1735).
  */
 export function layoutSlotsOf(root: string, layouts: string[] | undefined, files: Files): string[][] | undefined {
   if (!layouts?.length) return undefined
