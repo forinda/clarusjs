@@ -1012,13 +1012,24 @@ export function providesIn(split: { imports: { text: string; start: number }[]; 
 
 /**
  * #1749: where a typed context key named `local` comes from in a module or script: its name, when declared there
- * (`const local = contextKey<T>('name', …)`, exported or not), or the import it's bound by. Undefined otherwise
+ * (`const local = contextKey<T>('name', …)`), or the import it's bound by. `exported`: `local` is the name a module
+ * exports (`export const local = …`, `export { x as local }`), not a binding of its own. Undefined otherwise
  * (a re-export, a key built at run time), and for code that doesn't parse. `code` is JavaScript or TypeScript.
  */
-export function contextKeyOrigin(code: string, local: string): { name: string } | { from: string; imported: string } | undefined {
+export function contextKeyOrigin(code: string, local: string, exported = false): { name: string } | { from: string; imported: string } | undefined {
   let body: N[]
   try { body = parseScript(stripTypes(code).code).body as N[] } catch { return undefined } // a .ts module, or a script
+  if (exported) {
+    for (const stmt of body) {
+      const spec = stmt.type === 'ExportNamedDeclaration' && !stmt.declaration && (stmt.specifiers as N[]).find((x) => (x.exported.name ?? x.exported.value) === local)
+      if (!spec) continue
+      if (stmt.source) return undefined // a re-export: not followed
+      local = spec.local.name
+      exported = false // `export { x as local }`: x, declared here
+    }
+  }
   for (const stmt of body) {
+    if (exported && stmt.type !== 'ExportNamedDeclaration') continue
     if (stmt.type === 'ImportDeclaration') {
       const spec = (stmt.specifiers as N[]).find((x) => x.type === 'ImportSpecifier' && x.local.name === local)
       if (spec) return { from: stmt.source.value, imported: spec.imported.name ?? spec.imported.value }

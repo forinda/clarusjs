@@ -121,3 +121,15 @@ test('#1749: a typed-key reader inside a provider of that key, by the key or by 
   })
   expect(warnings(root)).toEqual([])
 })
+
+test('#1749: an imported key is read through what its module exports: a same-named private constant there is not it', () => {
+  const root = project({
+    'src/components/remote.ts': "import { contextKey } from 'clarusjs/runtime'\nexport const remoteKey = contextKey<{ id: string }>('menu', { public: true })\n",
+    'src/components/keys.ts': "import { contextKey } from 'clarusjs/runtime'\nconst menuKey = contextKey<{ id: string }>('other', { public: true })\nexport { remoteKey as menuKey } from './remote'\nexport const used = menuKey\n",
+    'src/components/menu-item.tscl': KEYED_ITEM,
+    'src/components/menu.tscl': MENU,
+    'src/pages/index.tscl': `${imp('../components/', 'menu-item', 'menu')}<menu><menuitem /></menu>\n`,
+  })
+  expect(warnings(root)).toEqual([])
+})
+

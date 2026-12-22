@@ -86,7 +86,7 @@ export function missingContexts(root: string, roots: { file: string; around: str
     const origin = /^[A-Za-z_$][\w$]*$/.test(key) ? contextKeyOrigin(code, key) : undefined // ponytail: not keys.menu
     if (!origin || 'name' in origin) return origin?.name
     const module = moduleFile(root, file, origin.from, aliases)
-    const there = module && contextKeyOrigin(readFileSync(module, 'utf8'), origin.imported)
+    const there = module && contextKeyOrigin(readFileSync(module, 'utf8'), origin.imported, true)
     return there && 'name' in there ? there.name : undefined // one step: a key made in the module it's imported from
   }
   const readName = (file: string, parsed: Parsed, c: Parsed['contexts'][number]): string | undefined => {
