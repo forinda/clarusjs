@@ -226,7 +226,7 @@ clarusjs serve          # $PORT (default 3000), $HOST (default 0.0.0.0)
 ORIGIN=https://example.com clarusjs serve
 ```
 
-Set it behind a proxy that ends HTTPS (nginx, Caddy) too: otherwise the request's origin is `http://…`, a browser's `POST` from `https://…` doesn't match it, and [endpoints](/reference/server#endpoints) refuse every write with a `403`.
+Set it behind a proxy that ends HTTPS (nginx, Caddy) too: otherwise the request's origin is `http://…`, a browser's `POST` from `https://…` doesn't match it, and [endpoints](/reference/server#endpoints) refuse every write with a `403`. The server logs a hint, once, when it refuses a write for this reason.
 
 **Without an address, only known hosts are served.** With none of those set, the `Host` header is the site's address, so `clarusjs serve` answers only `localhost` (and `*.localhost`), IP addresses (a health check on `127.0.0.1` or a container's IP works), and the names in `allowedHosts`; any other host gets a `403`. Otherwise a page on another site, whose DNS name points at your server, could read it as if it were the site. The rules are Vite's [`server.allowedHosts`](https://vite.dev/config/server-options#server-allowedhosts): a leading `.` allows subdomains too, and `*` allows any host. Setting an address is simpler, and then any `Host` is served, as a proxy may send its own.
 

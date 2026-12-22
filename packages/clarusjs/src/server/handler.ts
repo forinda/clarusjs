@@ -1522,5 +1522,23 @@ function sameOrigin(request: Request, site?: string, trusted: string[] = []): bo
     if (site) try { allowed.push(new URL(site).origin) } catch {}
   }
   for (const t of trusted) try { allowed.push(new URL(t).origin) } catch {}
-  return allowed.includes(origin)
+  if (allowed.includes(origin)) return true
+  if (!cross) schemeHint(origin, new URL(request.url).origin)
+  return false
+}
+
+let hinted = false
+/**
+ * Once per process: a refused write whose Origin differs from the request URL's only by http and https (#859·3) is
+ * usually a proxy that ends HTTPS, so name the settings that give the server the site's address.
+ */
+function schemeHint(origin: string, own: string): void {
+  if (hinted) return
+  let a: URL
+  try { a = new URL(origin) } catch { return }
+  const b = new URL(own)
+  if (a.hostname !== b.hostname || a.protocol === b.protocol || ![a, b].every((u) => /^https?:$/.test(u.protocol))) return
+  hinted = true
+  // The two origins as URL normalizes them (no header text is logged as sent)
+  console.warn(`[clarusjs] a write from ${a.origin} to ${b.origin} was refused as cross-site: behind a proxy that ends HTTPS, set the site's address with ORIGIN (or clarusjs serve --origin) or site.url in the clarusjs plugin (https://clarusjs.com/guide/deploy)`)
 }
