@@ -154,3 +154,15 @@ test('#850: a folder layout\'s parent fill gets automatic components, unwrapped 
   const html = fills({})['/src/pages/+layout.tscl'].sidebar()
   expect(html).toBe('<nav class="cl-c-m">menu</nav><a class="link on cl-c-s">x</a>')
 })
+
+test("#850: a folder layout's parent fill reads the context the layouts around it provide", async () => {
+  const shell = "<script server>\n  provide('theme', 'dark')\n</script>\n<div><aside><slot name=\"sidebar\" /></aside><slot /></div>\n"
+  const section = "@context theme: string\n@context tone: string = 'none'\n@slot('sidebar') {<p>{{ theme }} {{ tone }}</p>}\n<section>{{ theme }}<slot /></section>\n"
+  const deps = {
+    '/src/pages/+layout.tscl': compile(shell, { file: 'src/pages/+layout.tscl', target: 'server', scope: 's', parentLayouts: [], layoutSlots: [] }).code,
+    '/src/pages/docs/+layout.tscl': compile(section, { file: 'src/pages/docs/+layout.tscl', target: 'server', scope: 's', parentLayouts: ['/src/pages/+layout.tscl'], layoutSlots: [['sidebar']] }).code,
+  }
+  const o = { file: 'src/pages/docs/index.tscl', target: 'server' as const, scope: 's', layouts: ['/src/pages/+layout.tscl', '/src/pages/docs/+layout.tscl'], layoutSlots: [['sidebar'], []], layoutFills: [false, true] }
+  const { render } = await importCode(compile('<h1>Docs</h1>\n', o).code, 'layout-fills-context', deps)
+  expect(unscoped(await render({}, undefined, { route: { path: '/docs', params: {} } }))).toBe('<div><aside><p>dark none</p></aside><section>dark<h1>Docs</h1></section></div>')
+})

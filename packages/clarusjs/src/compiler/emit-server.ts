@@ -92,7 +92,12 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
     ? `  return __cl_island(${JSON.stringify(ir.name)}, ${JSON.stringify(clientUrl)}, ${props}, ${html}, ${stateArg(ir)}, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"]);\n`
     : `  return ${html};\n`
   out += '}\n'
-  if (fills) out += `\nexport function fills(__cl_props = {}, __cl_slots, __cl_opts) {\n${pre}  return ${fills};\n}\n`
+  // Set up where its first fill renders, inside the layouts around it: with the contexts they provide (#850 P2).
+  // ponytail: a fill holding only a <slot> with no fallback fills its slot with nothing (the parent's fallback doesn't show).
+  if (fills) {
+    const lazy = given.map((n) => { const k = n.props.find((p) => p.name === 'for')!.expr; return `${k}: { ${n.fills.map((f) => `${JSON.stringify(f.name)}: (_, __cl_cx) => __cl_setUp(__cl_cx)[${k}][${JSON.stringify(f.name)}]?.(_, __cl_cx) ?? ""`).join(', ')} }` })
+    out += `\nexport function fills(__cl_props = {}, __cl_slots, __cl_opts) {\n  let __cl_set;\n  const __cl_setUp = (__cl_cx) => __cl_set ??= ((__cl_opts) => {\n${pre}  return ${fills};\n  })({ ...__cl_opts, cx: __cl_cx });\n  return { ${lazy.join(', ')} };\n}\n`
+  }
   return out
 }
 
