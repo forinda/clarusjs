@@ -922,14 +922,6 @@ export function createHandler(
    * `statusPage`: the 404, 500 or another status's page for a request already answered (sitePage). Its folder guards run
    * only when it has a load() of its own, which may count on them (#1297); whatever answers, it is returned as is.
    */
-  // Dev: a page's load() that answered (a Response, or a failure) while its loaders already ran, once per route.
-  const answeredAfterLoaders = new Set<string>()
-  const ranAnyway = (file: string, components: Promise<unknown> | undefined) => {
-    if (!options.dev || !components || answeredAfterLoaders.has(file)) return
-    answeredAfterLoaders.add(file)
-    console.warn(`[clarusjs] ${file}: load() answered with a Response or an error, but the page's component and layout loaders already ran (they start alongside load()). Check access in a +guard.ts or handle(), which run before any loader.`)
-  }
-
   async function answer(request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }, statusPage = false): Promise<Response> {
     // An endpoint answers where no page does (pages win a shared path).
     if (endpointRoutes.length) {
@@ -1064,31 +1056,6 @@ export function createHandler(
       }
       // The client gone (#868): request.signal aborts, and no phase after the one that was running starts.
       if (request.signal.aborted) return gone()
-      // Component and layout loaders (#97) start now, alongside the page's load() (a data request renders nothing).
-      // load()'s Response or failure is the answer: theirs are dropped then (caught here, never unhandled).
-      // Their cookies wait until load() returns data: a page load() that answers sends none of them.
-      let components: Promise<Map<string, object>> | undefined
-      const held = heldCookies(cookies, !!options.dev)
-      if (componentFiles.length && !wantsData) {
-        const once = mode !== 'server'
-        const refuse = () => { throw new Error("status() sets a page's status: call it in the page's own load()") }
-        const context = { params: found.params, locals, status: refuse, platform: platforms.get(request), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies: held.cookies, url }) }
-        components = Promise.all(componentFiles.map(async (file) => {
-          const name = file.replace(/^\//, '')
-          const mod = await options.componentData?.[file]?.()
-          let value: unknown
-          try {
-            value = request.signal.aborted ? {} : await mod?.load?.(context) // gone: answered below
-          } catch (err) {
-            throw Object.assign(new Error(`${name}: load() failed: ${(err as Error)?.message ?? err}`), { cause: err })
-          }
-          if (value === null || typeof value !== 'object' || Array.isArray(value) || value instanceof Response) {
-            throw new Error(`${name}: load() must return an object of the component's inputs, got ${value instanceof Response ? 'a Response' : Array.isArray(value) ? 'an array' : value === null ? 'null' : typeof value}`)
-          }
-          return [name.replace(/\.load\.ts$/, '.tscl'), value as object] as const
-        })).then((entries) => new Map(entries))
-        components.catch(() => {})
-      }
       // ctx.status() (#1531): the status the page's own HTML is served with.
       let status = 200
       let props: object = found.route.path === '/500' ? { status: 500, ...found.params } : found.params
@@ -1123,7 +1090,6 @@ export function createHandler(
           // says so again, as prerender resets that per route: the second pass then writes both again.
           if (shell) shell.read = g.__clManifestRead ||= shell.read
         } catch (err) {
-          ranAnyway(dataFile, components)
           return fail(`${dataFile}: load() failed: ${(err as Error)?.message ?? err}`, err)
         }
         // A Response (such as redirect()) is the answer, for the page as for its fragment or data: a navigator
@@ -1132,7 +1098,6 @@ export function createHandler(
           // Prerendering, a page that answers with anything but itself fails the build: prerender names who answered.
           const g = globalThis as { __clPrerender?: boolean; __clAnswered?: [string, string] }
           if (g.__clPrerender) g.__clAnswered = [dataFile, found.route.path]
-          ranAnyway(dataFile, components)
           return errored(loaded)
         }
         if (loaded === null || typeof loaded !== 'object' || Array.isArray(loaded)) {
@@ -1141,18 +1106,33 @@ export function createHandler(
         ;(globalThis as { __clLoaderRan?: boolean }).__clLoaderRan = true // recorded by prerender for the manifest
         props = { ...props, ...loaded }
       }
-      held.flush()
       if (request.signal.aborted) return gone()
       if (wantsData) {
         const data = toBrowser(props)
         checkData(`${found.route.path} data`, props, data)
         return new Response(head ? null : safeJson(data), { headers: { 'content-type': 'application/json; charset=utf-8' } })
       }
-      // Every component loader the page uses, side by side with load(); then a render that reads their results.
+      // Every component loader the page uses, side by side; then a synchronous render that reads their results.
       let componentData = new Map<string, object>()
-      if (components) {
+      if (componentFiles.length) {
+        const once = mode !== 'server'
+        const refuse = () => { throw new Error("status() sets a page's status: call it in the page's own load()") }
+        const context = { params: found.params, locals, status: refuse, platform: platforms.get(request), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) }
         try {
-          componentData = await components
+          componentData = new Map(await Promise.all(componentFiles.map(async (file) => {
+            const name = file.replace(/^\//, '')
+            const mod = await options.componentData?.[file]?.()
+            let value: unknown
+            try {
+              value = request.signal.aborted ? {} : await mod?.load?.(context) // gone: answered below
+            } catch (err) {
+              throw Object.assign(new Error(`${name}: load() failed: ${(err as Error)?.message ?? err}`), { cause: err })
+            }
+            if (value === null || typeof value !== 'object' || Array.isArray(value) || value instanceof Response) {
+              throw new Error(`${name}: load() must return an object of the component's inputs, got ${value instanceof Response ? 'a Response' : Array.isArray(value) ? 'an array' : value === null ? 'null' : typeof value}`)
+            }
+            return [name.replace(/\.load\.ts$/, '.tscl'), value as object] as const
+          })))
         } catch (err) {
           return fail((err as Error).message, err)
         }
@@ -1411,30 +1391,6 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(re
       for (const header of out.values()) headers.append('set-cookie', header)
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
     },
-  }
-}
-
-/**
- * The request's cookies for loaders that run alongside a page's load(): reads see their own writes, writes wait for
- * flush() (load() returned data), then go through. Each write is checked when made, as on the request's jar.
- */
-function heldCookies(cookies: Cookies, dev: boolean): { cookies: Cookies; flush(): void } {
-  let queue: (() => void)[] | undefined = []
-  const probe = cookieJar(new Request('http://localhost/'), dev).cookies
-  const mine = new Map<string, string | undefined>() // undefined: deleted
-  const later = (run: () => void) => (queue ? queue.push(run) : run())
-  return {
-    cookies: {
-      get: (name) => (mine.has(name) ? mine.get(name) : cookies.get(name)),
-      getAll: () => {
-        const all = cookies.getAll()
-        for (const [name, value] of mine) if (value === undefined) delete all[name]; else all[name] = value
-        return all
-      },
-      set(name, value, options) { probe.set(name, value, options); mine.set(name, value); later(() => cookies.set(name, value, options)) },
-      delete(name, options) { probe.delete(name, options); mine.set(name, undefined); later(() => cookies.delete(name, options)) },
-    },
-    flush() { const run = queue; queue = undefined; run?.forEach((f) => f()) },
   }
 }
 

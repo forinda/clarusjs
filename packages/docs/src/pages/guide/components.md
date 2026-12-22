@@ -186,7 +186,7 @@ export async function load({ locals }) {
 
 The Release notes page shows this one, as `<latestRelease />`.
 
-- **In parallel:** before a page renders, every component loader it uses runs at once, however deeply the components are nested, then the page renders with their results. A slow loader doesn't wait for another. Layout loaders (`+layout.load.ts`) and the page's own `load()` run with them.
+- **In parallel:** before a page renders, every component loader it uses runs at once, however deeply the components are nested, then the page renders with their results. A slow loader doesn't wait for another. Layout loaders (`+layout.load.ts`) run with them.
 - **The route's context:** a loader gets the same `{ params, request, url, cookies, locals }` as a page's `load()` (see [LoadContext](/reference/server#loadcontext)), but not its parent's props, so loaders can't depend on each other.
 - **When it runs:** like the page: once at build for a static page (no cookies there), on every request for a server route.
 - **The parent's props win:** what a page passes to the component overrides what its loader returned.
@@ -195,10 +195,11 @@ The Release notes page shows this one, as `<latestRelease />`.
 
 ### In what order the server waits
 
-A server render waits in two steps, one after the other:
+A server render waits in three steps, one after the other:
 
-1. **The page's `load()` and every component and layout loader, all at once.** A `Response` the page's `load()` returns (such as `redirect()`), or its failure, is the answer: the other loaders' results and failures are dropped. Since they start together, a loader doesn't see `locals` that the page's `load()` writes; set what they share in `handle()` or a guard, which run before. For the same reason the page's `load()` is no access check for them: by the time it redirects a signed-out visitor, the loaders have already run (their cookies are dropped). Check access in a [`+guard.ts`](/guide/auth#guarding-a-folder) or `handle()`, which run before any loader.
-2. **The render.** A component's `<script server>` that awaits finishes before its template renders, so a component with one inside another with one waits for it: nested awaits add up, one after another. Components side by side start together. An `@await` outside an island is awaited here too.
+1. **The page's `load()`.** A `Response` it returns (such as `redirect()`) is the answer, and nothing else runs.
+2. **Component and layout loaders,** all at once.
+3. **The render.** A component's `<script server>` that awaits finishes before its template renders, so a component with one inside another with one waits for it: nested awaits add up, one after another. Components side by side start together. An `@await` outside an island is awaited here too.
 
 The response is sent once the render is done: a slow `<script server>` or `@await` outside an island holds back the whole page, not only its part. To show the page first and the slow part when it comes, fetch that part in an island ([`@await` in an island](/guide/fetching#in-an-island-await), or a [resource](/guide/fetching#a-resource)).
 
