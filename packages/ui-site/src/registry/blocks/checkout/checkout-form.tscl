@@ -15,6 +15,7 @@
 
 <script>
   import { form } from 'clarusjs/forms'
+  import { onDispose } from 'clarusjs/runtime'
   import { toast } from '@clarusjs/ui-primitives'
   import {
     countries,
@@ -49,12 +50,15 @@
     expiry: '',
     cvc: '',
   })
+  // The call stops when the form goes (a navigation away): no toast for a page that's gone
+  const stop = new AbortController()
+  onDispose(() => stop.abort())
   const f = form(order, {
     schema: orderSchema(),
     show: 'submit',
     async submit(values) {
       try {
-        const answer = await placeOrder({ ...values, lines })
+        const answer = await placeOrder({ ...values, lines }, { signal: stop.signal })
         const first = Object.values(answer.errors ?? {})[0]
         if (first) {
           toast(first, { type: 'error' })
@@ -62,6 +66,7 @@
         }
         toast('Order placed: ' + answer.id + '.', { type: 'success' })
       } catch {
+        if (stop.signal.aborted) return
         toast("Couldn't place the order. Check your connection and try again.", { type: 'error' })
       }
     },

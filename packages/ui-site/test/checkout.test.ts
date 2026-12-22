@@ -1,10 +1,11 @@
 // The checkout block's rules: totals in whole cents, and what an order needs before placeOrder is called.
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import {
   formatCard,
   formatCvc,
   formatExpiry,
   formatMoney,
+  orderSchema,
   placeOrder,
   quantityOf,
   sampleCart,
@@ -135,4 +136,18 @@ test('card fields format as they are typed: the number in fours, the expiry as M
   expect(formatExpiry('12/305')).toBe('12/30')
   expect(formatExpiry('4')).toBe('04/') // no month starts with 4: it's April
   expect(formatCvc('12a34 5')).toBe('1234')
+})
+
+test('orderSchema() reads the clock each time it validates: a card that expires while the page is open is refused (#1774 review)', async () => {
+  vi.useFakeTimers({ now: new Date(2026, 11, 31) })
+  try {
+    const schema = orderSchema()
+    const order = { firstName: 'Ada', lastName: 'L', email: 'a@b.co', phone: '020 7946 0958', address: '1 St', apartment: '', city: 'C', region: 'R', postal: '1', country: 'US', cardName: 'Ada', card: '4242 4242 4242 4242', expiry: '12/26', cvc: '123' }
+    expect(await schema['~standard'].validate(order)).not.toHaveProperty('issues')
+    vi.setSystemTime(new Date(2027, 0, 2))
+    const later = (await schema['~standard'].validate(order)) as { issues?: { message: string }[] }
+    expect(later.issues?.map((i) => i.message)).toEqual(['This card has expired.'])
+  } finally {
+    vi.useRealTimers()
+  }
 })

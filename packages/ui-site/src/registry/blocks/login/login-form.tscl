@@ -9,15 +9,19 @@
 
 <script>
   import { form } from 'clarusjs/forms'
+  import { onDispose } from 'clarusjs/runtime'
   import { toast } from '@clarusjs/ui-primitives'
   import { loginSchema, signIn } from './data.ts'
   let login = state({ email: '', password: '' })
+  // The call stops when the form goes (a navigation away): no toast for a page that's gone
+  const stop = new AbortController()
+  onDispose(() => stop.abort())
   const f = form(login, {
     schema: loginSchema,
     show: 'submit',
     async submit(values) {
       try {
-        const answer = await signIn(values)
+        const answer = await signIn(values, { signal: stop.signal })
         const first = Object.values(answer.errors ?? {})[0]
         if (first) {
           toast(first, { type: 'error' })
@@ -25,6 +29,7 @@
         }
         toast('Signed in as ' + answer.user + '.', { type: 'success' })
       } catch {
+        if (stop.signal.aborted) return
         toast("Couldn't sign in. Check your connection and try again.", { type: 'error' })
       }
     },
