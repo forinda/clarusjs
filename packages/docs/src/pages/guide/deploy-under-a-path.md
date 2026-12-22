@@ -60,7 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v4 # pnpm's version: "packageManager" in package.json
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -81,6 +81,7 @@ jobs:
         uses: actions/deploy-pages@v4
 ```
 
+- **pnpm's version:** `pnpm/action-setup` reads it from `packageManager` in `package.json` (`"packageManager": "pnpm@10.0.0"`) and fails when there's none. Without that field, give the version in the step: `with: { version: 10 }`.
 - **Why `dist/client`:** it's the whole static site, `404.html` included, which GitHub Pages sends for unknown paths. Pages runs no code, so the site's routes must all be static (no [server routes](/guide/rendering-modes) or endpoints).
 - **`.nojekyll` is in `dist/client` already:** the build writes it (empty) so Jekyll, which GitHub Pages runs for a site deployed from a branch, keeps files starting with `_` such as `__data.json`. With `actions/deploy-pages`, as above, Jekyll doesn't run and the file does nothing. One you put in `public/` is kept, not written over.
 - **`_headers` and `_redirects` are ignored there:** GitHub Pages reads neither. Each redirect still works, through the page the build writes at its old path.
