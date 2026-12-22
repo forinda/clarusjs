@@ -165,6 +165,15 @@ The [`schema`](#parameters) option: a [Standard Schema](#standardschema) run on 
 form(signup, { schema: z.object({ name: z.string().min(2, 'At least 2 letters.') }) })
 ```
 
+**A rule across fields** (a password and its confirmation) goes in the schema, on the whole object, with the path of the field that should show it. It runs again whenever either field changes, and shows on that field by [`show`](#parameters):
+
+```ts
+const schema = z.object({ password: z.string(), confirm: z.string() })
+  .refine((v) => v.password === v.confirm, { message: 'Passwords differ.', path: ['confirm'] })
+```
+
+Without a `path` the issue belongs to no field: it shows after a submit, in the form's [`data-cl-message="form"`](#attributes) element, and in `errors` with `path: ''`.
+
 ### Server errors
 
 Errors by path, from `options.submit`'s `{ errors }` or `setErrors(errors)`. `setErrors` replaces the server errors set before. Each shows at once and stays until the value at its path changes (or `reset()`). An error `submit` returns for a value changed while the server answered is dropped. The engine also sets it as the field's custom validity, so `:invalid` matches.
@@ -201,10 +210,12 @@ form(signup, { schema, messages: { schema: 'We could not check the form. Try aga
 type FormError<T> = { path: Path<T>; message: string; id: string; step: string | null }
 ```
 
-An error being shown: its field's path, the message, the id of its message element (to link a summary to it) and its step.
+An error being shown: its field's path, the message, the id of its message element (the field's own id when it has no message element; `''` for an error no field shows) and its step.
+
+In a summary, each link focuses its field with [`focus(path)`](#returns), which also opens the field's step; the `href` is only the fallback target:
 
 ```tscl
-<ul>@for (e of f.errors; track e.path) { <li><a href="#{{ e.id }}">{{ e.message }}</a></li> }</ul>
+<ul>@for (e of f.errors; track e.path) { <li><a [href]="'#' + e.id" (click.prevent)="f.focus(e.path)">{{ e.message }}</a></li> }</ul>
 ```
 
 ### Path
