@@ -4,6 +4,7 @@
 import { realpathSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import type { parse } from '../compiler/parse.ts'
+import { providesIn, splitImports } from '../compiler/script.ts'
 import { resolveAlias, type Alias } from '../vite/aliases.ts'
 
 type Parsed = ReturnType<typeof parse>
@@ -31,9 +32,10 @@ export function missingContexts(root: string, roots: { file: string; around: str
     const parsed = parsedOf(file)
     const out = new Set<string>()
     if (!parsed) return out.add(ANY)
-    for (const code of [parsed.script?.code, parsed.serverScript?.code]) {
-      // provide() is reserved and only ever called as provide(key, value) (providesIn): every call is found.
-      for (const m of (code ?? '').matchAll(/\bprovide\s*\(\s*(?:(['"])([\w$]+)\1|())/g)) out.add(m[3] === undefined ? m[2]! : ANY)
+    for (const [s, server] of [[parsed.script, false], [parsed.serverScript, true]] as const) {
+      if (!s) continue
+      // the compiler's own reading of provide() calls; one it refuses is compile's to report: anything, here
+      try { for (const k of providesIn(splitImports(s.code, file, s.code, 0, server), file, s.code, 0)) out.add(k ?? ANY) } catch { out.add(ANY) }
     }
     return out
   }

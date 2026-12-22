@@ -216,9 +216,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   const modelNames = new Set(parsed.inputs.filter((i) => i.model).map((i) => i.name))
   const signals: Signals = parsed.script ? analyzeScript(split.body, file, source, parsed.script.start) : new Map()
   // provide() in the script, or in a <script server> (where a session or other server-only value belongs)
-  const serverProvides = ss ? providesIn(splitImports(ss.code, file, source, ss.start, true), file, source, ss.start) : false
+  const serverProvides = ss ? providesIn(splitImports(ss.code, file, source, ss.start, true), file, source, ss.start).length > 0 : false
   if (server && serverProvides) server.body = provideGetters(server.body)
-  const provides = (parsed.script ? providesIn(split, file, source, parsed.script.start) : false) || serverProvides
+  const provides = (parsed.script ? providesIn(split, file, source, parsed.script.start).length > 0 : false) || serverProvides
   // A hole is reactive if it reads anything the script declares: a signal directly, or a function/value that may read one.
   // text()'s effect tracks the real dependencies, so over-marking only costs a pair of comment markers.
   // defProps<T>()'s object too: its statement is spaces in the script, and reading it reads inputs

@@ -248,8 +248,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
   }
   if (options.loader) emit(`import { load as __cl_load } from ${JSON.stringify(options.loader)}\n`)
   // provide's rules (#465), located like the build's.
-  const provides = (!!parsed.script && !!script && providesIn(script, file, source, parsed.script.start))
-    || (!!parsed.serverScript && providesIn(splitImports(parsed.serverScript.code, file, source, parsed.serverScript.start, true), file, source, parsed.serverScript.start))
+  const provides = (!!parsed.script && !!script && providesIn(script, file, source, parsed.script.start).length > 0)
+    || (!!parsed.serverScript && providesIn(splitImports(parsed.serverScript.code, file, source, parsed.serverScript.start, true), file, source, parsed.serverScript.start).length > 0)
   if (parsed.script && script) {
     for (const imp of script.imports) {
       // #1129: state(), derived() and shared() it imports itself mean what they do without the import (declared above):

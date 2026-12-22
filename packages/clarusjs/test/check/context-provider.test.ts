@@ -57,3 +57,13 @@ test("#864: a provider whose key can't be read (a typed key) around the use is s
   })
   expect(warnings(root)).toEqual([])
 })
+
+test('#864: provide() is read from the script syntax: a comment inside the call counts, a call in a comment does not', () => {
+  const root = project({
+    'src/components/menu-item.tscl': ITEM,
+    'src/components/spaced-menu.tscl': "<script lang=\"ts\">\n  provide /* the menu */ ('menu', { id: 'm' })\n</script>\n<ul><slot /></ul>\n",
+    'src/components/fake-menu.tscl': "<script lang=\"ts\">\n  // provide('menu', { id: 'm' })\n  /* provide('menu', { id: 'm' }) */\n  const x = 1\n</script>\n<ul>{{ x }}<slot /></ul>\n",
+    'src/pages/index.tscl': `${imp('../components/', 'menu-item', 'spaced-menu', 'fake-menu')}<div>\n  <spacedmenu><menuitem /></spacedmenu>\n  <fakemenu><menuitem /></fakemenu>\n</div>\n`,
+  })
+  expect(warnings(root).map((w) => `${w.line}:${w.column}`)).toEqual(['6:13'])
+})
