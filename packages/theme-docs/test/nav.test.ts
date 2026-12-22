@@ -1,6 +1,6 @@
 // The lesson helpers in nav.ts.
 import { expect, test } from 'vitest'
-import { crumb, groupOf, groupsOf, holds, isGroup, lessonOf, lessonLayoutOf, pager, sectionKey, topNav, type Section, type ThemeConfig, en, say } from '../src/nav.ts'
+import { crumb, groupOf, groupsOf, holds, isGroup, lessonOf, lessonLayoutOf, pager, sectionKey, topNav, type Section, type ThemeConfig, en, enWithin, say } from '../src/nav.ts'
 
 test("#168: leave goes to the section's own page, or home when the section's link is one of its lessons", () => {
   const lessons = [{ title: 'A', href: '/learn/a' }, { title: 'B', href: '/learn/b' }]
@@ -124,4 +124,14 @@ test('#1671: say() gives the site\'s label, else the English one, with its {name
   expect(say({ labels: { noResults: 'Aucun résultat pour « {query} »' } }, 'noResults', { query: 'x' })).toBe('Aucun résultat pour « x »')
   expect(en({ lang: 'fr', labels: { search: 'Rechercher' } }, 'search')).toBeUndefined()
   expect(en({ lang: 'fr', labels: { search: 'Rechercher' } }, 'copy')).toBe('en')
+})
+
+// #1730 review: text inside an element marked English (its own label untranslated) names its own language
+test('#1671: enWithin() gives a translated label inside an English-marked element the site\'s language', () => {
+  const fr = { lang: 'fr', labels: { lightThemeSwitch: 'Thème clair (passer au sombre)' } }
+  expect(enWithin(fr, 'lightThemeSwitch', 'lightTheme')).toBe('fr') // the button is lang="en" (its title isn't translated)
+  expect(enWithin(fr, 'darkThemeSwitch', 'darkTheme')).toBe('en') // neither translated: English
+  expect(enWithin({ lang: 'fr', labels: { lightTheme: 'Thème clair' } }, 'lightThemeSwitch', 'lightTheme')).toBe('en')
+  expect(enWithin({ lang: 'fr', labels: { lightTheme: 'a', lightThemeSwitch: 'b' } }, 'lightThemeSwitch', 'lightTheme')).toBeUndefined() // inherits French
+  expect(enWithin(undefined, 'lightThemeSwitch', 'lightTheme')).toBeUndefined()
 })

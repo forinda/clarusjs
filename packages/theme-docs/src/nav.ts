@@ -235,6 +235,14 @@ export function en(of: LabelsOf | undefined, key?: LabelKey): 'en' | undefined {
   return of?.lang && !/^en(-|$)/i.test(of.lang) ? 'en' : undefined
 }
 
+/**
+ * The `lang` for a label inside an element whose own label is `outer` (#1730 review): `'en'` while it's untranslated,
+ * the site's language when it's translated but the element around it is marked English, else nothing (it inherits).
+ */
+export function enWithin(of: LabelsOf | undefined, key: LabelKey, outer: LabelKey): string | undefined {
+  return en(of, key) ?? (en(of, outer) ? of!.lang : undefined)
+}
+
 export function sectionKey(sections: readonly Section[], path: string): string {
   // Not linked from any sidebar item: the section named by the page's first path segment (#1685), as VitePress does
   return (sections.find((s) => flat(s).some((i) => i.href === path)) ?? sections.find((s) => s.key === path.split('/')[1]))?.key ?? ''

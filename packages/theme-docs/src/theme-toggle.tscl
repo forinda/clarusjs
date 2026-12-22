@@ -3,7 +3,7 @@
 
 <script lang="ts">
   import { browser, onDispose } from 'clarusjs/runtime'
-  import { en, say, type LabelsOf } from './nav.ts'
+  import { en, enWithin, say, type LabelsOf } from './nav.ts'
   const props = defProps<{ /** The site's language and labels (#1671), as labelsOf(config) gives them; none: English. */ labels?: LabelsOf }>()
   let mode = state('light')
   let chosen = state(false)
@@ -63,7 +63,7 @@
   [lang]="en(props.labels, mode === 'dark' ? 'darkTheme' : 'lightTheme')"
 >
   {{-- its name: an element, so it has its own language when only one of the two labels is translated (#1730 review) --}}
-  <span class="td-visually-hidden" [lang]="en(props.labels, mode === 'dark' ? 'darkThemeSwitch' : 'lightThemeSwitch')">{{ say(props.labels, mode === 'dark' ? 'darkThemeSwitch' : 'lightThemeSwitch') }}</span>
+  <span class="td-visually-hidden" [lang]="mode === 'dark' ? enWithin(props.labels, 'darkThemeSwitch', 'darkTheme') : enWithin(props.labels, 'lightThemeSwitch', 'lightTheme')">{{ say(props.labels, mode === 'dark' ? 'darkThemeSwitch' : 'lightThemeSwitch') }}</span>
   {{-- the scheme showing (lucide's moon, sun) --}}
   @if (mode === 'dark') {
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
