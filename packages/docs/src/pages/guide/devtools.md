@@ -44,7 +44,7 @@ The entry opens the same panel, and Vite DevTools' own shortcut (Shift+Alt+D) op
 
 ## Open the panel
 
-In `vite dev`, each page gets a small **cl** button in a corner. Click it, or press **Alt+Shift+D**, to open the panel beside the page; do the same to close it. Drag the button anywhere: it stays where you left it, in every page.
+In `vite dev`, each page gets a small **cl** button in a corner. Click it, or press **Alt+Shift+D**, to open the panel in a window over the page; do the same, or its **×**, to close it. Drag the button anywhere: it stays where you left it, in every page. Move the window by its title bar and resize it from its corner; it keeps its place and size too. **S**, **M** and **L** in the title bar set its text size (small by default).
 
 The panel has four tabs: **Page**, **Routes**, **Requests** and **Diagnostics**. Each has a search field that filters its list.
 

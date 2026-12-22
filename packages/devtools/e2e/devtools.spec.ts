@@ -144,11 +144,12 @@ test('#1651: devtools stay out of the tree, and the app still works', async ({ p
   await expect(page.getByRole('button', { name: 'count 11' })).toBeVisible()
 })
 
-test('#1653: while the panel is open, the button sits beside it, not over it', async ({ page }) => {
+test('#1653: while the panel is open, the button sits beside it, not under it', async ({ page }) => {
   await open(page)
-  const button = (await page.getByRole('button', { name: 'clarusjs devtools' }).boundingBox())!
-  const panel = (await page.getByRole('complementary', { name: 'clarusjs devtools' }).boundingBox())!
-  expect(button.x + button.width).toBeLessThanOrEqual(panel.x)
+  const b = (await page.getByRole('button', { name: 'clarusjs devtools' }).boundingBox())!
+  const w = (await page.getByRole('complementary', { name: 'clarusjs devtools' }).boundingBox())!
+  // #1722: the window opens above the button
+  expect(b.x < w.x + w.width && w.x < b.x + b.width && b.y < w.y + w.height && w.y < b.y + b.height).toBe(false)
 })
 
 test('#1653: the Components and Routes lists can be searched', async ({ page }) => {
@@ -350,4 +351,44 @@ test('#1726: an endpoint file\'s methods are rows of their own, each run alone',
   await expect(run.getByRole('textbox', { name: 'Body (JSON)' })).toHaveCount(0)
   await run.getByRole('button', { name: 'Run' }).click()
   await expect(run.getByRole('region', { name: 'Response' }).getByTestId('status')).toHaveText('200')
+})
+
+// #1722: a floating window, as Vite's devtools are, not a drawer taking the page's side: moved by its title bar, resized
+// from its corner, both kept; a size setting for its text, small by default; a close button.
+test('#1722: the panel floats: dragged by its title bar, kept where it was put, sized S, M or L (S by default)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const panel = await open(page)
+  const win = page.getByRole('complementary', { name: 'clarusjs devtools' })
+  let box = (await win.boundingBox())!
+  expect(box.y).toBeGreaterThan(0) // not pinned to the page's edges
+  expect(box.x + box.width).toBeLessThan(1280)
+  const bar = win.getByTestId('title-bar')
+  const at = (await bar.boundingBox())!
+  await page.mouse.move(at.x + 40, at.y + at.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(at.x - 260, at.y - 100, { steps: 5 })
+  await page.mouse.up()
+  const moved = (await win.boundingBox())!
+  expect(moved.x).toBeLessThan(box.x - 200)
+  // the text's size: S by default (13px), L on choice, kept
+  const size = (px: string) => expect.poll(() => panel.locator('html').evaluate((el) => getComputedStyle(el).fontSize)).toBe(px)
+  await size('13px')
+  await expect(win.getByRole('radio', { name: 'Small' })).toBeChecked()
+  await win.getByRole('radio', { name: 'Large' }).check()
+  await size('18px')
+  await page.reload()
+  await page.getByRole('button', { name: 'clarusjs devtools' }).click()
+  await size('18px')
+  box = (await win.boundingBox())!
+  expect(Math.abs(box.x - moved.x)).toBeLessThan(2)
+  await win.getByRole('button', { name: 'Close the devtools' }).click()
+  await expect(win).toBeHidden()
+})
+
+// #1722: the runner's fields sit apart at the panel's width, none over another
+test('#1722: the runner\'s fields don\'t overlap', async ({ page }) => {
+  const run = await runner(page, /^\/api\/items endpoint · POST/)
+  const boxes = await run.locator('input, textarea, [role="combobox"], button').evaluateAll((els) => els.filter((e) => e.checkVisibility()).map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, n: e.getAttribute('aria-label') ?? e.textContent } }))
+  const overlaps = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1).map((b) => `${a.n} / ${b.n}`))
+  expect(overlaps).toEqual([])
 })

@@ -32,7 +32,7 @@ export default defineConfig({ plugins: [clarusjs(), clarusjsDevtools()] })
 ```
 
 Run `vite dev`. Each page gets a small button with the clarusjs logo in its corner (drag it anywhere; it stays there).
-Click it, or press **Alt+Shift+D**, to open the panel beside the page.
+Click it, or press **Alt+Shift+D**, to open the panel in a window over the page: move it by its title bar, resize it from its corner, and set its text size with **S**, **M** or **L**.
 
 ## Page
 
@@ -94,7 +94,7 @@ export default defineConfig({
 })
 ```
 
-Nothing else to set up. The entry opens the same panel, and Vite DevTools' own shortcut (Shift+Alt+D) opens the dock. Without Vite DevTools, you get the button and drawer as before.
+Nothing else to set up. The entry opens the same panel, and Vite DevTools' own shortcut (Shift+Alt+D) opens the dock. Without Vite DevTools, you get the button and window as before.
 
 The dock gets two entries:
 
