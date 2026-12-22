@@ -468,12 +468,35 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     if (step?.hidden) showStep(step.id, true)
     box?.focus()
   }
-  /** Go to the first error (document order): its step, its field. */
+  /**
+   * Go to the first error (document order): its step, its field. With a [data-cl-summary] element (#1756), it lists a
+   * link to each field with an error, as they are now, and takes the focus instead; hidden when there are none.
+   */
   const toFirstError = () => {
     const first = fields().find((f) => errorsNow[f.path])
-    if (first) engine.focus(first.path as never)
+    const summary = [...roots.keys()].map((r) => r.querySelector<HTMLElement>('[data-cl-summary]')).find(Boolean)
+    if (summary) {
+      // The errors as engine.errors lists them now, each a link that focuses its field
+      const list = engine.errors.filter((e) => e.id)
+      summary.hidden = !list.length
+      summary.tabIndex = -1
+      summary.replaceChildren(...list.map(({ path, message, id }) => {
+        const a = document.createElement('a')
+        a.href = `#${id}`
+        a.textContent = message
+        a.onclick = (e) => (e.preventDefault(), engine.focus(path))
+        return a
+      }))
+    }
+    if (first) summary && !summary.hidden ? summary.focus() : engine.focus(first.path as never)
     else toBox()
     return !Object.keys(errorsNow).length // errors with no field count too
+  }
+  /** While a submit runs (#1756): aria-busy on each form, aria-disabled on its submit buttons; "false" again after. */
+  const busy = (on: boolean) => {
+    for (const root of roots.keys()) for (const el of [root, ...root.querySelectorAll('button:not([type]),[type=submit]')]) {
+      el.setAttribute(el === root ? 'aria-busy' : 'aria-disabled', `${on}`) // "false" after: the same as none
+    }
   }
   const urlEvents = ['popstate', 'hashchange']
 
@@ -548,6 +571,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       if (untrack(() => submitting.get())) return false // one at a time, from the first check on
       shownAll.on = true // every error shows from now on; submitted, as submitting tells its readers
       submitting.set(true)
+      busy(true)
       try {
         retry()
         await settle()
@@ -574,6 +598,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
         return true
       } finally {
         submitting.set(false)
+        busy(false)
       }
     },
     reset(next) {
