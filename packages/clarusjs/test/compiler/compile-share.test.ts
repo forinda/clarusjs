@@ -35,6 +35,13 @@ test('#887 P3: an error is thrown for each target, never cached as a result', ()
   expect(() => compile('<p>{{ </p>\n', { ...o, target: 'client' })).toThrow(ClarusError)
 })
 
+test('#887 P3: a Windows path given with backslashes in one environment and slashes in the other shares one lowering', () => {
+  const o = { scope: 's', icon: icons('<path/>') }
+  const server = compile(SOURCE, { ...o, file: 'C:\\site\\src\\components\\share-d.tscl', target: 'server', clientUrl: '/d.js' })
+  const client = compile(SOURCE, { ...o, file: 'c:/site/src/components/share-d.tscl', target: 'client' })
+  expect(client.warnings[0]).toBe(server.warnings[0])
+})
+
 test('#887 P3: a components record changed between compiles lowers again (it is compared by content, not identity)', () => {
   const components: Record<string, string> = { 'site-menu': '/src/a.tscl' }
   const o = { file: 'src/components/share-e.tscl', scope: 's', target: 'server' as const, components }
