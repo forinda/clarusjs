@@ -20,7 +20,7 @@ It's headless: the engine finds fields, decides errors and moves focus; how fiel
   const f = form(signup)
 </script>
 
-<form [engine]="f">
+<form method="post" action="/api/signup" [engine]="f">
   <div data-cl-field><label for="name">Name</label> <input id="name" name="name" required [(value)]="signup.name"> <small data-cl-message></small></div>
   <div data-cl-field><label for="email">Email</label> <input id="email" name="email" type="email" required [(value)]="signup.email"> <small data-cl-message></small></div>
   <button>Send</button>
@@ -30,7 +30,7 @@ It's headless: the engine finds fields, decides errors and moves focus; how fiel
 - **`form(values)`** takes the form's state: a component's `state()`, or a store's (see [Shared stores](./stores.md)).
 - **`[engine]="f"`** connects it to the `<form>` around that element (the element itself here).
 - **Each field finds its own error** by the path it's bound to (`signup.email` is `email`): no path is written twice. Its message goes into the `[data-cl-message]` element of the nearest container around the field that has one (an element marked `data-cl-field`, a `label`, a `fieldset`), and the field gets `aria-invalid` and `aria-describedby` pointing at it. Put the message beside the label rather than inside it: inside, it would be read as part of the field's name.
-- **Without JavaScript** it's a plain form: the browser checks `required` and `type="email"` itself, and it submits the fields that have a `name` (give each one, as above: the binding doesn't add it).
+- **Without JavaScript** it's a plain form: the browser checks `required` and `type="email"` itself, and it posts the fields that have a `name` (give each one, as above: the binding doesn't add it) to its `action`. With JavaScript and no `submit` option, a valid form posts the same way. See [Forms without JavaScript](/guide/forms-without-js).
 
 ## Where errors come from
 
@@ -61,7 +61,7 @@ A field that shows its own error (a component, a custom control) asks `f.shown(p
 Mark each step with `data-cl-step` and an `id`, and move with `f.next()` and `f.back()`:
 
 ```tscl
-<form [engine]="f">
+<form method="post" action="/api/signup" [engine]="f">
   <fieldset id="details" data-cl-step> …fields… <button type="button" (click)="f.next()">Next</button></fieldset>
   <fieldset id="plan" data-cl-step> …fields… <button type="button" (click)="f.back()">Back</button> <button>Send</button></fieldset>
 </form>
@@ -91,7 +91,7 @@ Show the summary after a submit attempt (`(submit)="tried = true"` on the form, 
 
 The summary isn't `role="alert"`: focus moves to the first field, which reads its own message, and an alert would talk over it, then read the whole remaining list again each time an error is fixed.
 
-Without errors it calls your `submit(values)`. Server errors it returns, `{ errors: { email: '…' } }`, land on their fields the same way. One submit runs at a time (`f.submitting`), so the submit button needn't be disabled while it runs, and shouldn't be: a disabled button loses focus, which drops to the page. Show the progress in its text instead (`{{ f.submitting ? 'Saving…' : 'Save' }}`).
+Without errors it calls your `submit(values)`; without a `submit` option, it posts the form to its `action`, as the browser would. Server errors it returns, `{ errors: { email: '…' } }`, land on their fields the same way. One submit runs at a time (`f.submitting`), so the submit button needn't be disabled while it runs, and shouldn't be: a disabled button loses focus, which drops to the page. Show the progress in its text instead (`{{ f.submitting ? 'Saving…' : 'Save' }}`).
 
 ## Editing existing data
 
