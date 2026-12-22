@@ -146,6 +146,19 @@ test("#850: a folder layout fills its parent layout's slot; the page fills the s
   expect(compile(section, { file: 'src/pages/docs/+layout.tscl', target: 'client' }).code).toBe('export {}\n')
 })
 
+// #1741 review: a parent fill that only forwards a slot nobody fills leaves the parent layout's fallback showing.
+test("#850: a folder layout's parent fill that only forwards an empty slot keeps the parent's fallback", async () => {
+  const shell = '<div class="shell"><aside><slot name="sidebar"><i>default</i></slot></aside><slot /></div>\n'
+  const section = "@slot('sidebar') {<slot name=\"side\" />}\n<section><slot /></section>\n"
+  const deps = {
+    '/src/pages/+layout.tscl': compile(shell, { file: 'src/pages/+layout.tscl', target: 'server', scope: 's', parentLayouts: [], layoutSlots: [] }).code,
+    '/src/pages/docs/+layout.tscl': compile(section, { file: 'src/pages/docs/+layout.tscl', target: 'server', scope: 's', parentLayouts: ['/src/pages/+layout.tscl'], layoutSlots: [['sidebar']] }).code,
+  }
+  const o = { file: 'src/pages/docs/index.tscl', target: 'server' as const, scope: 's', layouts: ['/src/pages/+layout.tscl', '/src/pages/docs/+layout.tscl'], layoutSlots: [['sidebar'], []], layoutFills: [false, true] }
+  const { render } = await importCode(compile('<h1>Docs</h1>\n', o).code, 'layout-fills-forward', deps)
+  expect(unscoped(await render({}, undefined, { route: { path: '/docs', params: {} } }))).toBe('<div class="shell"><aside><i>default</i></aside><section><h1>Docs</h1></section></div>')
+})
+
 // #850 P2: a folder layout's parent fills go through the template passes its own markup does.
 test('#850: a folder layout\'s parent fill gets automatic components, unwrapped <fragment>s, folded [class.x] and its scope', async () => {
   const section = "@slot('sidebar') {<fragment><site-menu /><a class=\"link\" [class.on]=\"true\">x</a></fragment>}\n<section><slot /></section>\n<style scoped>\na { color: red }\n</style>\n"
