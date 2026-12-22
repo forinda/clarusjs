@@ -75,7 +75,7 @@
   :where([data-reserve-error] [data-part='field'], [data-part='field'][data-reserve-error]) {
     @apply relative pb-[calc(var(--ui-font-size)_*_1.5_+_var(--ui-space-1))];
   }
-  :where([data-reserve-error] [data-part='field'], [data-part='field'][data-reserve-error]) > :where([data-part='error']) {
+  :where([data-reserve-error] [data-part='field'], [data-part='field'][data-reserve-error]) > :where([data-part='error'], [data-cl-message]) {
     @apply absolute [inset:auto_0_0] overflow-hidden leading-(--ui-leading-normal) whitespace-nowrap [text-overflow:ellipsis];
   }
   :where([data-part='option']) {

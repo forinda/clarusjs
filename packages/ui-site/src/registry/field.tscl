@@ -163,7 +163,7 @@
       position: relative;
       padding-bottom: calc(var(--ui-font-size) * 1.5 + var(--ui-space-1));
     }
-    :where([data-reserve-error] [data-part='field'], [data-part='field'][data-reserve-error]) > :where([data-part='error']) {
+    :where([data-reserve-error] [data-part='field'], [data-part='field'][data-reserve-error]) > :where([data-part='error'], [data-cl-message]) {
       position: absolute;
       inset: auto 0 0;
       overflow: hidden;

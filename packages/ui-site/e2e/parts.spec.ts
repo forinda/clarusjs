@@ -59,6 +59,18 @@ test('field: with data-reserve-error, the error shown on leaving moves nothing, 
   await expect(demo.getByRole('status')).toHaveText('Next pressed 1 times')
 })
 
+test('field: with data-reserve-error, the forms engine\'s message box takes the reserved line too, so nothing moves (#1774 review)', async ({ page }) => {
+  await page.goto('/components/field')
+  const demo = page.locator('.reserve-demo')
+  await demo.locator('cl-island[data-cl-ready]').first().waitFor()
+  const next = demo.getByRole('button', { name: 'Next' })
+  await next.scrollIntoViewIfNeeded()
+  const before = (await next.boundingBox())!.y
+  // What the engine does to a field's box: its message, shown
+  await demo.locator('[data-cl-message]').first().evaluate((el) => { el.textContent = 'Enter an email address.'; (el as HTMLElement).hidden = false })
+  expect((await next.boundingBox())!.y).toBe(before)
+})
+
 test('dialog: opens from its trigger; Escape closes it and focus returns to the trigger', async ({ page }) => {
   await page.goto('/components/dialog')
   const trigger = page.locator('.demo:not(.example) [data-part="trigger"]')
