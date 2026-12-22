@@ -4,7 +4,7 @@ import type { ComponentIR, IRNode } from './ir.ts'
 import { FOR_IMPLICIT, valueClause } from './parse.ts'
 import { attrValue, attrValueExpr, componentCall, htmlExpr, tagArg, walk, whichExpr, type Rewriter, rowNames, rowParams, rowDerived, AT } from './html-expr.ts'
 import { formName, handlerAwaits, importedAs, rewriteClient, rewriteClientExpr, useIdNames, wrapExpr, type Signals } from './script.ts'
-import { contextLines, indentScript, inputsLine, localSignals, propKey, propLocal, renderName } from './shared.ts'
+import { contextLines, indentScript, inputsLine, propKey, propLocal, renderName } from './shared.ts'
 
 // #864: a @for row or @if branch rendered in the browser sits where islands around it (a menu holding the list) may
 // provide context: the runtime passes its place, and it renders with the context there.
@@ -16,7 +16,7 @@ const placed = (all: IRNode[]) => all.some((x) => (x.kind === 'for' || x.kind ==
 export function emitClient(ir: ComponentIR, hot?: string): string {
   if (!ir.stateful) return 'export {}\n'
   const kinds = new Set(ir.signals.values())
-  const signals = localSignals(ir) // #830: defProps<T>() inputs under their __cl_ locals
+  const signals = ir.signals // #830: defProps<T>() inputs under their __cl_ locals (ir.ts keys them so)
   const all = walk(ir.nodes)
   const hasHoles = all.some((n) => n.kind === 'hole' && n.reactive)
   const hasBlocks = all.some((n) => (n.kind === 'if' || n.kind === 'await') && n.block >= 0)
@@ -98,7 +98,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   // Its own context, for rows and branches it renders: they add what islands around them provide (#864).
   if (placed(walk(ir.nodes))) out += `  const __cl_own = __cl_cx;\n`
   // Inputs: read-only signals (writes are compile errors), set from props now and by the returned update.
-  const inputs = ir.inputs.filter((i) => ir.signals.get(i.name) === 'input' || ir.signals.get(i.name) === 'model')
+  const inputs = ir.inputs.filter((i) => ['input', 'model'].includes(ir.signals.get(propLocal(ir, i.name)) ?? ''))
   const value = (i: (typeof inputs)[number], from: string) => {
     const read = propKey(i.name) === i.name ? `${from}.${i.name}` : `${from}[${propKey(i.name)}]` // 'data-x'
     return i.default === undefined ? read : `${read} === undefined ? (${rewriteClientExpr(i.default, signals)}) : ${read}`

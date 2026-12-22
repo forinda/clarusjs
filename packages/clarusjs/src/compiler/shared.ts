@@ -37,12 +37,6 @@ function declared(ir: Pick<ComponentIR, 'script' | 'server'>): Set<string> {
 /** A prop's name as an object key: quoted unless it is an identifier. */
 export const propKey = (name: string) => (/^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name))
 
-/** The component's signals, its defProps<T>() inputs under their locals' names (propLocal). */
-export function localSignals(ir: ComponentIR): Signals {
-  if (!ir.props) return ir.signals
-  return new Map([...ir.signals].map(([name, kind]) => [(kind === 'input' || kind === 'model') ? propLocal(ir, name) : name, kind] as const))
-}
-
 /** Dedent a script block and indent it by two spaces, one statement line per line. */
 export function indentScript(code: string): string {
   const body = code.replace(/^\s*\n/, '').replace(/\s+$/, '')

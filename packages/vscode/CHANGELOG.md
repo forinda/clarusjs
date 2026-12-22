@@ -4,6 +4,7 @@
 
 - `clarusjs check` warns at a page or endpoint whose name mixes a `[param]` with other text (`[id].task.create.ts`), which is one literal segment (#1724).
 - A type declared in the script and passed to `defProps<T>()`, `defEvents<T>()` or another factory is no longer marked as declared but never used (#1715).
+- An island whose script declares a name that is also one of its `defProps()` props (`let method = state()` beside `props.method`) now follows that prop when its parent passes a new value.
 - The bundled compiler accepts the `.passive` event modifier, and reports `.passive` with `.prevent`.
 - A number or range field bound with `[(value)]` to state typed only as `string` is reported: the field writes numbers.
 - Element spreads (`[...]="{ … }"`) are checked: an unknown attribute name or a wrong value is reported, as for single attributes.

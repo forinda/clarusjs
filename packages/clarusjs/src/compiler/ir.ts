@@ -8,6 +8,7 @@ import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
 import { analyzeScript, importedAs, lensesOfState, sharedStore, exprKind, firstStatement, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, useIds, type Signals } from './script.ts'
+import { propLocal } from './shared.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string }
@@ -224,7 +225,10 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   const scriptScope = parsed.script ? new Set([...signals.keys(), ...scriptNames(parsed.script.code), ...(parsed.props ? [parsed.props.name] : [])]) : new Set<string>()
   // An island's inputs are read-only signals its parent updates in place: what reads them is reactive, and writing
   // to one is an error (to change a value locally, copy it into state()).
-  const inputNames = new Set(stateful ? parsed.inputs.filter((i) => !i.model).map((i) => i.name).filter((name) => !signals.has(name)) : [])
+  // Keyed by the local each is bound to: a defProps() prop the script also names (let method = state('')) is bound to
+  // __cl_p_method (propLocal), and stays an input under that name (#1730 review)
+  const local = (name: string) => propLocal({ props: parsed.props, script: parsed.script ? split.body : undefined, server }, name)
+  const inputNames = new Set(stateful ? parsed.inputs.filter((i) => !i.model).map((i) => local(i.name)).filter((name) => !signals.has(name)) : [])
   for (const name of inputNames) {
     signals.set(name, 'input')
     scriptScope.add(name)
@@ -233,9 +237,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   const shadow = parsed.script ? runtimeShadow(parsed.script.code, split.imports, inputNames.size > 0) : undefined
   if (shadow) fail(shadow.message, parsed.script!.start + shadow.start)
   // @model inputs may be written: the write goes to the parent island (or, with none, stays here).
-  for (const i of stateful ? parsed.inputs.filter((x) => x.model && !signals.has(x.name)) : []) {
-    signals.set(i.name, 'model')
-    scriptScope.add(i.name)
+  for (const i of stateful ? parsed.inputs.filter((x) => x.model && !signals.has(local(x.name))) : []) {
+    signals.set(local(i.name), 'model')
+    scriptScope.add(local(i.name))
   }
   /**
    * [(x)]="path": the statement writing `value` back to path, copy-on-write: `form.name` gives
