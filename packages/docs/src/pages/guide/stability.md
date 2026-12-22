@@ -44,7 +44,7 @@ Each documented export carries a `@stability` tag in its JSDoc, which your edito
 
 ### For compiled output only
 
-`clarusjs/runtime/server` and the functions of `clarusjs/motion` are what the compiler's output imports: escaping and islands on the server, transitions in the browser. They are exported so compiled components can reach them, not for your own code; write templates (and `@transition`) instead. They change with the compiler, and aren't part of what 1.0 freezes. The `TransitionOptions` type from `clarusjs/motion`, for an options object you declare yourself, is stable.
+`clarusjs/runtime/server` and the functions of `clarusjs/motion` are what the compiler's output imports: escaping and islands on the server, transitions in the browser. They are exported so compiled components can reach them, not for your own code: `classValue()` and `styleValue()` are in `clarusjs/runtime` too, and transitions are written as `@transition`. They change with the compiler, and aren't part of what 1.0 freezes. The `TransitionOptions` type from `clarusjs/motion`, for an options object you declare yourself, is stable.
 
 ## Deprecations
 
