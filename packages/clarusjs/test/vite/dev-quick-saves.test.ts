@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createServer } from 'vite'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import clarusjs from '../../src/vite/plugin.ts'
 
 test('dev: the second of two saves less than 50 ms apart reaches the page', async () => {
@@ -37,3 +37,27 @@ test('dev: the second of two saves less than 50 ms apart reaches the page', asyn
     await server.close()
   }
 }, 30_000)
+
+test('dev: a change heard twice with the same text still checks a save the watcher dropped after it', async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-quick-saves-'))
+  const card = resolve(root, 'src/components/site-card.tscl')
+  mkdirSync(resolve(card, '..'), { recursive: true })
+  writeFileSync(card, '<div>A</div>\n')
+  // No file watcher: the test sends the change events, as chokidar would, and drops the third save's as its throttle does.
+  const server = await createServer({ root, configFile: false, logLevel: 'silent', server: { watch: null }, plugins: [clarusjs()] })
+  const changes: string[] = []
+  server.watcher.on('change', (f) => changes.push(f))
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    server.watcher.emit('change', card) // a save of A
+    vi.advanceTimersByTime(40)
+    server.watcher.emit('change', card) // A again
+    vi.advanceTimersByTime(30) // the first event's check has run
+    writeFileSync(card, '<div>B</div>\n') // its event dropped
+    vi.advanceTimersByTime(60) // the second event's check
+    expect(changes).toEqual([card, card, card])
+  } finally {
+    vi.useRealTimers()
+    await server.close()
+  }
+})
