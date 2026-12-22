@@ -48,3 +48,23 @@ test('two mounted forms stay apart, and a field that is not there says so', () =
   expect((b.field('email') as HTMLInputElement).value).toBe('')
   expect(() => a.field('nope')).toThrow(/no field with data-cl-path="nope"/)
 })
+
+test('the controls show the values, as a [(value)] binding does: given at mount, and after reset() (#1774 review)', async () => {
+  const m = mountForm('<form><input required data-cl-path="email"> <input type="checkbox" data-cl-path="terms"></form>', { email: 'a@b.co', terms: true })
+  expect(m.field('email').value).toBe('a@b.co')
+  expect(m.field('terms').checked).toBe(true)
+  expect(await m.submit()).toBe(true)
+  m.type('email', 'x@y.z')
+  m.form.reset()
+  expect(m.field('email').value).toBe('a@b.co')
+  m.dispose()
+})
+
+test('type() on a number field writes a number, as the compiled binding does; empty stays a string (#1774 review)', () => {
+  const m = mountForm('<form><input type="number" data-cl-path="qty"></form>', { qty: 1 as number | string })
+  m.type('qty', '2')
+  expect(m.values.get().qty).toBe(2)
+  m.type('qty', '')
+  expect(m.values.get().qty).toBe('')
+  m.dispose()
+})

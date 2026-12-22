@@ -1,6 +1,6 @@
 // mountForm(): a form's HTML mounted and connected to the engine, driven as a user would, for unit tests (#1759).
 // Tests only, in a DOM (happy-dom or jsdom): no browser bundle imports it.
-import { onDispose, scope, state, type Signal } from '../runtime/index.ts'
+import { effect, onDispose, scope, state, type Signal } from '../runtime/index.ts'
 import { form } from './index.ts'
 import type { Form, FormOptions, NoSchema } from './types.ts'
 
@@ -30,6 +30,10 @@ export type MountedForm<T> = {
   dispose(): void
 }
 
+const at = (v: any, path: string) => path.split('.').reduce((o, k) => o?.[k], v)
+/** What a number or range input's [(value)] writes (the compiler's rule): a number, or the text when it isn't one. */
+const written = (el: HTMLInputElement, value: unknown) =>
+  (el.type == 'number' || el.type == 'range') && !isNaN(parseFloat(el.value)) ? parseFloat(el.value) : value
 const put = (v: any, [k, ...rest]: string[], value: unknown): any =>
   Object.assign(Array.isArray(v) ? [...v] : { ...v }, { [k!]: rest.length ? put(v?.[k!], rest, value) : value })
 
@@ -54,6 +58,16 @@ export function mountForm<T extends object, Out = NoSchema, Y extends boolean = 
   let f!: Form<T>
   const stop = scope(() => {
     f = form(v, options)
+    // The controls follow the values, as [(value)] bindings do: the values given, a reset(), code's writes
+    effect(() => {
+      const values = v.get()
+      for (const x of root.querySelectorAll<HTMLInputElement>('[data-cl-path]')) {
+        const value = at(values, x.dataset.clPath!)
+        if (x.type == 'checkbox') x.checked = !!value
+        else if (x.type == 'radio') x.checked = x.value == String(value)
+        else if (x.value != String(value ?? '')) x.value = String(value ?? '')
+      }
+    })
     onDispose((f as Form<T> & { connect(el: Element): () => void }).connect(root.querySelector('form') ?? root))
   })
   const field = (path: string) => {
@@ -70,7 +84,7 @@ export function mountForm<T extends object, Out = NoSchema, Y extends boolean = 
         else if (x.type == 'radio') x.checked = x.value == value
         else x.value = String(value)
       }
-      v.set(put(v.get(), path.split('.'), value))
+      v.set(put(v.get(), path.split('.'), written(el, value)))
       el.dispatchEvent(new Event('input', { bubbles: true }))
     },
     leave: (path) => void field(path).dispatchEvent(new FocusEvent('focusout', { bubbles: true })),
