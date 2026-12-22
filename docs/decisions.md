@@ -136,3 +136,10 @@ original. Rejected:
 - **The preview frame as a page of the site (`/repl/frame`)** (#243). A sandboxed frame without `allow-same-origin`
   has an opaque origin, and module scripts are fetched with CORS, which static hosts don't send for `/assets`. The frame
   is a `srcdoc` document instead, with the runtime bundled into one inline script (`virtual:repl-runtime`).
+
+## The HTML contract
+
+- **A contract version in the HTML** (a `data-cl-v` attribute or a meta tag the runtime checks), 1.0 planning. Nothing
+  would read it: a page, its fragments and its scripts come from one build, and a fragment from another deploy is
+  already refused by its `cl-build` id. It would cost bytes on every page to guard a mix that can't happen. Instead,
+  the contract (architecture.md §5) is frozen for each major version: minors only add parts an older runtime ignores.
