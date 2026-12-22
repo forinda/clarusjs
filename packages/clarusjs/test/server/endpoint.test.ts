@@ -282,3 +282,11 @@ test('#1777 review: names 0.name and 1.name arrive as an array, as nested ones d
   const r = await (await post('0.name=x&1.name=y')).json()
   expect(r.body).toEqual([{ name: 'x' }, { name: 'y' }])
 })
+
+test('#1777 review: a name with hundreds of thousands of dots is answered at once, flat (no work for every leading part)', async () => {
+  const deep = 'a' + '.a'.repeat(300_000)
+  const t = performance.now()
+  const r = await (await post(`${deep}=1&b.c=2`)).json()
+  expect(performance.now() - t).toBeLessThan(2000)
+  expect(r.body).toEqual({ [deep]: '1', b: { c: '2' } })
+})

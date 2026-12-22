@@ -112,12 +112,14 @@ const box = (v: unknown): v is Record<string, unknown> => typeof v === 'object' 
 function nested(flat: Record<string, unknown>): Record<string, unknown> | unknown[] {
   const out: Record<string, unknown> = Object.create(null)
   const keys = Object.keys(flat)
-  // Every name's leading parts (a and a.b for a.b.c): a name among them is the start of another
-  const starts = new Set(keys.flatMap((k) => k.split('.').slice(0, -1).map((_, i, lead) => lead.slice(0, i + 1).join('.'))))
+  // Every name's leading parts (a and a.b for a.b.c): a name among them is the start of another. At most 32 parts
+  // each (a deeper name stays flat anyway), split no further: a name of many dots costs no more than one of 33 parts.
+  const starts = new Set<string>()
+  for (const k of keys) for (let i = 1, lead = k.split('.', 33); i < lead.length; i++) starts.add(lead.slice(0, i).join('.'))
   for (const k of keys) if (!k.includes('.')) out[k] = flat[k]
   for (const k of keys) {
     if (!k.includes('.')) continue
-    const parts = k.split('.')
+    const parts = k.split('.', 33)
     let o: Record<string, unknown> | undefined = out
     if (parts.length > 32 || starts.has(k) || parts.some((p, i) => !p || UNSAFE.has(p) || (i && flat[parts.slice(0, i).join('.')] !== undefined))) o = undefined
     for (let i = 0; o && i < parts.length - 1; i++) {
