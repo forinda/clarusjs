@@ -14,6 +14,7 @@ import { tags as t } from '@lezer/highlight'
 import { basicSetup } from 'codemirror'
 import type { TypeCompletion, TypeDiagnostic, TypeHover } from './types.ts'
 import type { Where } from './where.ts'
+import type { Note } from './compile.worker.ts'
 
 // The colours come from the chosen theme (editor-themes.ts), as --ed-* custom properties on the editor's box.
 const colours = HighlightStyle.define([
@@ -87,6 +88,8 @@ export type Editor = {
   typeErrors(list: TypeDiagnostic[]): void
   /** Mark a compile error ("line:col message") on its line, or clear the marks. */
   error(message: string | null): void
+  /** Mark the compiler's warnings and the lint rules' findings, as `clarusjs check` reports them. */
+  notes(list: Note[]): void
 }
 
 /** Put the editor in place of `area`, starting from its text; `changed` runs after each edit made by typing. */
@@ -194,7 +197,16 @@ export function createEditor(area: HTMLTextAreaElement, changed: (source: string
   // Both kinds of marks, shown together: the compile error, and TypeScript's.
   let compileMarks: Diagnostic[] = []
   let typeMarks: Diagnostic[] = []
-  const mark = () => view.dispatch(setDiagnostics(view.state, [...compileMarks, ...typeMarks]))
+  let noteMarks: Diagnostic[] = []
+  const mark = () => view.dispatch(setDiagnostics(view.state, [...compileMarks, ...noteMarks, ...typeMarks]))
+  /** The span at a 1-based line and column: at least one character, or the whole line where the column is at its end. */
+  const spanAt = (lineNo: number, column: number) => {
+    const doc = view.state.doc
+    const line = doc.line(Math.min(Math.max(1, lineNo), doc.lines))
+    const from = Math.min(line.from + Math.max(0, column - 1), line.to)
+    const to = from < line.to ? from + 1 : line.to
+    return { from: to === from ? line.from : from, to }
+  }
   const view = new EditorView({ state: EditorState.create({ doc: area.value, extensions }) })
   area.hidden = true
   area.after(view.dom)
@@ -232,13 +244,13 @@ export function createEditor(area: HTMLTextAreaElement, changed: (source: string
         mark()
         return
       }
-      const doc = view.state.doc
-      const line = doc.line(Math.min(Math.max(1, Number(at[1])), doc.lines))
-      const from = Math.min(line.from + Math.max(0, Number(at[2]) - 1), line.to)
-      // At least one character, or the whole line where the column is at its end.
-      const to = from < line.to ? from + 1 : line.to
-      compileMarks = [{ from: to === from ? line.from : from, to, severity: 'error', message: at[3]! }]
+      compileMarks = [{ ...spanAt(Number(at[1]), Number(at[2])), severity: 'error', message: at[3]! }]
       typeMarks = [] // for code that no longer compiles
+      noteMarks = []
+      mark()
+    },
+    notes(list) {
+      noteMarks = list.map((n) => ({ ...spanAt(n.line, n.column), severity: n.severity, message: n.message, source: n.rule ? `clarusjs (${n.rule})` : 'clarusjs' }))
       mark()
     },
   }

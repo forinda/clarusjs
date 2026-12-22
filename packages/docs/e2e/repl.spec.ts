@@ -555,6 +555,25 @@ test.describe('/repl', () => {
     await expect(page.locator('.repl-editor .cm-lint-marker-error')).toHaveCount(0)
   })
 
+  test('the compiler\'s warnings and the lint rules\' findings are marked in the editor, as clarusjs check reports them', async ({ page }) => {
+    await open(page)
+    // img-alt (a lint rule) on line 1, and a scoped rule that starts outside the component (a compile warning) on line 4
+    await type(page, '<img src="/logo.svg" />\n<p class="note">Hi</p>\n<style scoped>\n  html.dark .note { color: red; }\n</style>\n')
+    const marks = page.locator('.repl-editor .cm-lintRange-warning')
+    await expect(marks).toHaveCount(2)
+    const lines = await marks.evaluateAll((els) => els.map((el) => [...el.closest('.cm-content')!.querySelectorAll('.cm-line')].indexOf(el.closest('.cm-line')!) + 1))
+    expect(lines).toEqual([1, 4])
+    await expect(page.locator('.repl-editor .cm-lint-marker-warning')).toHaveCount(2)
+    // The preview still runs: a warning isn't an error.
+    await expect(preview(page).locator('p')).toHaveText('Hi')
+    await marks.first().hover()
+    await expect(page.locator('.cm-tooltip-lint')).toContainText('<img> without alt')
+    await expect(page.locator('.cm-tooltip-lint')).toContainText('img-alt')
+    // Fixed: the marks go.
+    await type(page, '<img src="/logo.svg" alt="" />\n<p class="note">Hi</p>\n')
+    await expect(marks).toHaveCount(0)
+  })
+
   test('#1386: the editor closes brackets and tags, matches brackets, and undoes an example load', async ({ page }) => {
     await open(page)
     await type(page, '')
