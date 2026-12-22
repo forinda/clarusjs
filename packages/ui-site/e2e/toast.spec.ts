@@ -143,11 +143,17 @@ test('#910: a dismissed toast leaves over time and the one above slides down int
   // The list is anchored at the bottom: the one above the dismissed (last) one slides down into its place.
   const above = toasts.first()
   const before = (await above.boundingBox())!.y
+  // Where the one above is a frame after the click, read in the page: the runner's own round trips can outlast the slide
+  const first = await above.elementHandle()
+  const frameAfter = toasts.last().evaluate((el, first) => new Promise<{ y: number; there: boolean; ending: boolean; inert: boolean }>((done) => {
+    el.querySelector('[data-part="toast-close"]')!.addEventListener('click', () => requestAnimationFrame(() => done({
+      y: (first as Element).getBoundingClientRect().y, there: el.isConnected, ending: el.hasAttribute('data-ending-style'), inert: (el as HTMLElement).inert,
+    })), { once: true })
+  }), first)
   await toasts.last().locator('[data-part="toast-close"]').click()
-  // Still there, leaving (data-ending-style), not focusable, and the other hasn't jumped in one frame
-  await expect(toasts.last()).toHaveAttribute('data-ending-style', '')
-  expect(await toasts.last().evaluate((el) => (el as HTMLElement).inert)).toBe(true)
-  const soon = (await above.boundingBox())!.y
+  const { y: soon, there, ending, inert } = await frameAfter
+  // A frame on: still there, leaving (data-ending-style), not focusable, and the other hasn't jumped
+  expect({ there, ending, inert }).toEqual({ there: true, ending: true, inert: true })
   await expect(toasts).toHaveCount(1)
   const after = (await page.locator('[data-part="toast"]').first().boundingBox())!.y
   expect(Math.abs(after - before)).toBeGreaterThan(20) // it moved into the gap
