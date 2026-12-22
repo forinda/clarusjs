@@ -86,3 +86,21 @@ test('#1753: kept rows are put in the browser\'s order, and a key with --> in it
   ;(document.querySelector('button') as HTMLButtonElement).click()
   expect(items()).toEqual([])
 })
+
+test('#1753: a track key no URI encoding can take (a lone surrogate) renders and attaches', async () => {
+  const src4 = `<script>
+  const all = [{ id: '\\ud800' }, { id: 'b-%2D' }, { id: 'c' }]
+  const shown = state(all.slice(globalThis.__from))
+</script>
+<ul>@for (x of shown; track x.id) {<li>{{ x.id }}</li>}</ul>
+`
+  const s = await importCode(compile(src4, { file: 'w.tscl', target: 'server', clientUrl: '/w.js' }).code, `fad-s-${n}`)
+  const c = await importCode(compile(src4, { file: 'w.tscl', target: 'client' }).code, `fad-c-${n++}`)
+  ;(globalThis as { __from?: number }).__from = 0
+  document.body.innerHTML = s.render({})
+  const before = [...document.querySelectorAll('li')]
+  ;(globalThis as { __from?: number }).__from = 1
+  document.querySelector('cl-island')!.removeAttribute('s')
+  await attachAll(document, async () => c)
+  expect([...document.querySelectorAll('li')]).toEqual(before.slice(1))
+})

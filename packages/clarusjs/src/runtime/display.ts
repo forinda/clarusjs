@@ -19,3 +19,11 @@ export function display(value: unknown): string {
   }
   return String(value)
 }
+
+/**
+ * A @for row's track key as its marker writes it (`<!--[r:KEY-->`, #1753), shared by the server and the browser: `%` and
+ * `-` escaped, so nothing in it can end the comment (a comment ends only at `--`) and two keys never write the same.
+ * Total, unlike encodeURIComponent, which throws on a lone surrogate.
+ * @internal
+ */
+export const rowKey = (key: unknown) => String(key).replace(/[%-]/g, (c) => (c == '%' ? '%25' : '%2D'))

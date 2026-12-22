@@ -1,7 +1,7 @@
 // Attach helpers: find markers in server HTML and keep them updated. Browser only. Never re-renders existing HTML;
 // only @if branches and @for rows that did not exist on the server are rendered here.
 import { attrValue, spreadAttrs } from './attrs.ts'
-import { display } from './display.ts'
+import { display, rowKey } from './display.ts'
 import { afterWiring, batch, currentOwner, effect, onDispose, scope, state, untrack, within, type Signal } from './signals.ts'
 
 // A branch's, row's or region's scope (#1299): its block disposes it, not the run of the block's effect that made it
@@ -476,7 +476,7 @@ export function forBlock(
         // rows as for any change. Rows are detached from the island's scope: one that throws undoes those wired before
         // it (#1311 review).
         const all = f.rows.length == items.length
-        const at = new Map(keys.map((k, i) => [encodeURIComponent(String(k)), i]))
+        const at = new Map(all ? [] : keys.map((k, i) => [rowKey(k), i]))
         try {
           f.rows.forEach((range, i) => {
             const key = range.start.data.slice(3)
