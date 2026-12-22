@@ -4,7 +4,7 @@
   its <nav-menu-panel> as a popover, so a click, Escape, a click outside and one panel at a time are the browser's, and
   the panels' links work without JavaScript. Every panel opens in the same place, under the whole bar. This island
   adds hover (after a short delay; at once from one open panel to another), closing after the pointer leaves, and an
-  indicator under the open trigger that moves from one to the next.
+  indicator under the open trigger that moves from one to the next. openOn="click" turns hover off (#1260).
 
   <nav-menu id="main" label="Main">
     <li><nav-menu-trigger target="products">Products</nav-menu-trigger><nav-menu-panel id="products">…links…</nav-menu-panel></li>
@@ -13,11 +13,13 @@
 --}}
 <script lang="ts">
   import { navMenuKey } from './nav-menu-key.ts'
-  const { id, label, openDelay = 150, closeDelay = 300 } = defProps<{
+  const { id, label, openOn = 'hover', openDelay = 150, closeDelay = 300 } = defProps<{
     /** Names the bar its panels are anchored to; unique on the page. */
     id: string
     /** The navigation's name (several on a page each need one). */
     label: string
+    /** 'click': panels open only on a click (or Enter, Space) and stay open when the pointer leaves; default 'hover'. */
+    openOn?: 'hover' | 'click'
     /** How long the pointer rests on a trigger before its panel opens, in ms. */
     openDelay?: number
     /** How long after the pointer leaves the bar and the panel it closes, in ms. */
@@ -60,19 +62,25 @@
     // A panel opened or closed (a click, the keyboard, the hover itself): a hover's open still waiting is moot, it won't
     // reopen it; a close waiting (the pointer left) still runs
     const toggled = () => { if (opening) clearTimeout(timer); sync() }
-    nav.addEventListener('pointerover', enter)
-    nav.addEventListener('pointerleave', leave)
+    const stay = () => clearTimeout(timer)
+    const hover = openOn !== 'click'
+    if (hover) {
+      nav.addEventListener('pointerover', enter)
+      nav.addEventListener('pointerleave', leave)
+    }
     for (const p of panels) {
       p.addEventListener('toggle', toggled)
-      p.addEventListener('pointerenter', () => clearTimeout(timer))
-      p.addEventListener('pointerleave', leave)
+      if (hover) {
+        p.addEventListener('pointerenter', stay)
+        p.addEventListener('pointerleave', leave)
+      }
     }
     sync()
     return () => {
       clearTimeout(timer)
       nav.removeEventListener('pointerover', enter)
       nav.removeEventListener('pointerleave', leave)
-      for (const p of panels) { p.removeEventListener('toggle', toggled); p.removeEventListener('pointerleave', leave) }
+      for (const p of panels) { p.removeEventListener('toggle', toggled); p.removeEventListener('pointerenter', stay); p.removeEventListener('pointerleave', leave) }
     }
   }
 </script>

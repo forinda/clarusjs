@@ -1,0 +1,44 @@
+@import './nav-menu.css'
+@import uiNavMenu from '@clarusjs/ui-primitives/nav-menu.tscl'
+@import uiNavMenuTrigger from '@clarusjs/ui-primitives/nav-menu-trigger.tscl'
+@import uiNavMenuPanel from '@clarusjs/ui-primitives/nav-menu-panel.tscl'
+
+<div class="demo">
+  <uiNavMenu id="demo-nav-click" label="Click only" openOn="click">
+    <li>
+      <uiNavMenuTrigger target="demo-nav-click-docs">Docs</uiNavMenuTrigger>
+      <uiNavMenuPanel id="demo-nav-click-docs">
+        <ul class="links">
+          <li><a href="#start">Getting started</a></li>
+          <li><a href="#reference">Reference</a></li>
+        </ul>
+      </uiNavMenuPanel>
+    </li>
+    <li>
+      <uiNavMenuTrigger target="demo-nav-click-community">Community</uiNavMenuTrigger>
+      <uiNavMenuPanel id="demo-nav-click-community">
+        <ul class="links">
+          <li><a href="#forum">Forum</a></li>
+          <li><a href="#events">Events</a></li>
+        </ul>
+      </uiNavMenuPanel>
+    </li>
+  </uiNavMenu>
+</div>
+
+<style scoped>
+  :scope {
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+  .links {
+    display: grid;
+    gap: var(--ui-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+</style>

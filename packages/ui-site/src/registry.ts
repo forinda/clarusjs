@@ -849,6 +849,7 @@ export const registry: Entry[] = [
     uses: [],
     island: true,
     since: '0.4.0',
+    examples: ['click'],
     sections: ['focus', 'nav-menu', 'motion'],
   },
   {
