@@ -392,6 +392,33 @@ export function derived<T>(fn: () => T): ReadSignal<T> {
 }
 
 /**
+ * A derived's function that keeps its last value while the new one is equal to it by `equals`, so what reads the
+ * derived isn't run again: `derived()` notifies on any `!==` change, and a function that returns a fresh array or object
+ * with the same contents would re-run every reader. `equals(last, next)` is called from the second value on.
+ * @example
+ * ```tscl
+ * <script lang="ts">
+ *   let items = state([{ id: 1, done: false }])
+ *   const sameIds = (a: { id: number }[], b: { id: number }[]) => a.length == b.length && a.every((x, i) => x.id == b[i].id)
+ *   const ids = derived(stable(() => items.map((x) => ({ id: x.id })), sameIds)) // still when only done changes
+ * </script>
+ * ```
+ * @stability experimental
+ * @see https://clarusjs.com/reference/runtime#stable
+ */
+export function stable<T>(fn: () => T, equals: (last: T, next: T) => boolean): () => T {
+  let has = false
+  let last: T
+  return () => {
+    const next = fn()
+    // On the server a derived is computed on each read, and one made by a module serves every request: kept, its value
+    // could reach another request. Nothing to spare there, so nothing is kept.
+    if (server && g.__clScope) return next
+    return has && equals(last, next) ? last : ((has = true), (last = next))
+  }
+}
+
+/**
  * Use a store (a module-level `state()`) in an island: `let items = shared(todos)` makes `items` read and write the
  * store, so every island using it stays in sync. On the server it renders the store's initial value.
  * @example
