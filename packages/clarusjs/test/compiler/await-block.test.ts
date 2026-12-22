@@ -168,7 +168,8 @@ test('#867·4: in production, an @await rejection without @catch is reported (re
   const rt = await importCode(code, 'aw-prod-rt')
   const reported: unknown[] = []
   const errors: unknown[] = []
-  vi.stubGlobal('reportError', (e: unknown) => { reported.push(e) })
+  let onReport: (() => void) | undefined
+  vi.stubGlobal('reportError', (e: unknown) => { reported.push(e); onReport?.() })
   const error = vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => { errors.push(a) })
   try {
     const waiting = new Map<number, (e: unknown) => void>()
@@ -184,7 +185,14 @@ test('#867·4: in production, an @await rejection without @catch is reported (re
     // with @catch the compiler passes no ctx: nothing is reported
     rt.awaited(() => Promise.reject(new Error('caught')))
     await flush()
+    // A window 'error' listener retrying as it's reported (#1741 review): the retry stays pending, the old error not shown.
+    const input = rt.state(0)
+    onReport = () => input.set(1)
+    const retry = rt.awaited(() => (input.get() === 0 ? Promise.reject(new Error('first')) : new Promise(() => {})), {})
+    await flush()
+    expect(input.get()).toBe(1)
+    expect(retry.k()).toBe(0)
   } finally { error.mockRestore(); vi.unstubAllGlobals() }
-  expect(reported.map((e) => (e as Error).message)).toEqual(['down'])
+  expect(reported.map((e) => (e as Error).message)).toEqual(['down', 'first'])
   expect(errors).toEqual([])
 })

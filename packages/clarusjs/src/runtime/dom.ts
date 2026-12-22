@@ -350,7 +350,7 @@ export function awaited(fn: () => unknown, ctx?: Ctx): { k(): number; v(): unkno
         // No @catch shows it, so say so: in development naming the component (Vite replaces import.meta.env.DEV), in
         // production through reportError (#867·4: the console and window 'error', as an uncaught error would be)
         if (ctx) (import.meta as { env?: { DEV?: boolean } }).env?.DEV ? console.error(`[clarusjs] ${rootOf(ctx).getAttribute('c')}: @await rejected and has no @catch`, e) : reportError(e)
-        v = e; k.set(2)
+        if (id === run) { v = e; k.set(2) } // a window 'error' listener may have started a newer run meanwhile
       },
     )
   })
