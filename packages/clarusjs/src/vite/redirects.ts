@@ -28,9 +28,10 @@ export function redirectFor(redirects: Record<string, string>, pathname: string,
 /**
  * Writes each old path's page and the _redirects lines (after any the site's public/ already has). `built`: every
  * route the build wrote (pages, data and fragment files); a redirect whose file would replace one of them, or land
- * outside `out` (%2e%2e segments), fails before anything is written.
+ * outside `out` (%2e%2e segments), fails before anything is written. `site`: the site's URL (`site.url`), for an
+ * absolute canonical; without it the canonical is the path.
  */
-export function writeRedirects(out: string, redirects: Record<string, string>, prefix: string, built: string[] = []): void {
+export function writeRedirects(out: string, redirects: Record<string, string>, prefix: string, built: string[] = [], site?: string): void {
   const fileOf = (route: string) => resolve(out, routeToFile(route))
   const taken = new Map(built.map((route) => [fileOf(route), route]))
   for (const from of Object.keys(redirects)) {
@@ -41,9 +42,10 @@ export function writeRedirects(out: string, redirects: Record<string, string>, p
   const lines: string[] = []
   for (const [from, to] of Object.entries(redirects)) {
     const url = attr(target(to, prefix))
+    const canonical = site ? attr(new URL(target(to, prefix), site).href) : url
     const file = fileOf(from)
     mkdirSync(dirname(file), { recursive: true })
-    writeFileSync(file, `<!doctype html><html><head><meta charset="utf-8"><title>Moved</title><meta http-equiv="refresh" content="0; url=${url}"><link rel="canonical" href="${url}"><meta name="robots" content="noindex"></head><body><p>This page moved to <a href="${url}">${url}</a>.</p></body></html>\n`)
+    writeFileSync(file, `<!doctype html><html><head><meta charset="utf-8"><title>Moved</title><meta http-equiv="refresh" content="0; url=${url}"><link rel="canonical" href="${canonical}"><meta name="robots" content="noindex"></head><body><p>This page moved to <a href="${url}">${url}</a>.</p></body></html>\n`)
     lines.push(`${prefix}${trim(from)} ${target(to, prefix)} 301\n`)
   }
   const file = resolve(out, '_redirects')
