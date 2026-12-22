@@ -12,7 +12,6 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { serverOnly, serverOnlyMessage } from './server-only.ts'
 import { createLogger, isFileLoadingAllowed, loadEnv, normalizePath, type Plugin, type UserConfig, type ViteDevServer } from 'vite'
 import { compile, ClarusError } from '../compiler/index.ts'
-import { parse } from '../compiler/parse.ts'
 import { COMPONENT_DIRS, componentIndex } from '../compiler/components.ts'
 import { componentNames, shippingPackages } from './libraries.ts'
 import type { ComponentNames } from '../compiler/components.ts'
@@ -641,7 +640,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         // Imports that aren't relative or root paths must resolve (an alias, a package): otherwise a located error at
         // the @import, naming it, rather than Vite's error about the compiled module.
         let parsed
-        try { parsed = parse(code, file) } catch { parsed = null } // compile reports it below
+        try { parsed = parseFile(file, code, files.names(root)) } catch { parsed = null } // compile reports it below
         for (const imp of parsed ? [...parsed.imports, ...parsed.dataImports, ...parsed.cssImports] : []) {
           if (/^[./]/.test(imp.from) || /^[a-z]+:/i.test(imp.from)) continue
           if (await this.resolve(imp.from.replace(/\?.*$/, ''), id)) continue
