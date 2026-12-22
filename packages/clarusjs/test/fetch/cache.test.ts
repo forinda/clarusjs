@@ -498,3 +498,19 @@ test('#1741 review: an abort listener that asks for the same key again starts a 
   expect(again!.error).toBeUndefined()
   expect(again!.value).toBe('again')
 })
+
+test('#1741 review: a prefetch answered from a fresh value leaves a refresh in flight abortable by the last resource', async () => {
+  const name = uniq()
+  const signals: AbortSignal[] = []
+  const f = vi.fn(({ signal }: { signal: AbortSignal }) => { signals.push(signal); return signals.length === 1 ? Promise.resolve(1) : new Promise<number>(() => {}) })
+  let r!: ReturnType<typeof resource<number>>
+  const close = scope(() => { r = resource(f, { key: () => [name] }) })
+  await flush()
+  void r.refetch()
+  await flush()
+  expect(f).toHaveBeenCalledTimes(2)
+  await prefetch([name], f) // fresh: answered at once, the refresh not joined
+  expect(f).toHaveBeenCalledTimes(2)
+  close()
+  expect(signals[1]!.aborted).toBe(true)
+})

@@ -570,8 +570,8 @@ export function setData<T>(key: CacheKey, value: T | ((prev: T | undefined) => T
 export function prefetch<T>(key: CacheKey, fetcher: (ctx: { signal: AbortSignal }) => T | Promise<T>): Promise<void> {
   if (!browser) return Promise.resolve()
   const e = entryOf(key)
-  e.ac = undefined // a resource's request it waits for goes on
-  const p = e.has && !e.invalid ? Promise.resolve() : e.pending ?? track(e, (async () => fetcher({ signal: new AbortController().signal }))())
+  // Joined, a resource's request goes on for it; answered from a fresh value, a refresh in flight stays abortable
+  const p = e.has && !e.invalid ? Promise.resolve() : (e.ac = undefined, e.pending ?? track(e, (async () => fetcher({ signal: new AbortController().signal }))()))
   release(e)
   return p.then(() => {}, () => {})
 }
