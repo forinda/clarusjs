@@ -277,7 +277,8 @@ export function batch<T>(fn: () => T): T {
 // Sets, Dates and class instances are left alone: freezing them breaks their own methods' callers. So is a signal held
 // in one: a state is its own node, written when set (#1788 review).
 const freeze = <T>(v: T, seen = new Set<object>()): T => {
-  if (v && typeof v == 'object' && !seen.has(v) && !(typeof (v as { set?: unknown }).set == 'function' && 'initial' in v) && [Object.prototype, Array.prototype, null].includes(Object.getPrototypeOf(v))) {
+  // the prototype first: a class instance's accessors aren't read (#1788 review)
+  if (v && typeof v == 'object' && !seen.has(v) && [Object.prototype, Array.prototype, null].includes(Object.getPrototypeOf(v)) && !(typeof (v as { get?: unknown }).get == 'function' && typeof (v as { set?: unknown }).set == 'function' && 'initial' in v)) {
     seen.add(v)
     for (const k of Object.keys(v)) freeze((v as Record<string, unknown>)[k], seen)
     Object.freeze(v)

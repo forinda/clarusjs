@@ -36,3 +36,10 @@ test('a signal held in a state stays writable: it is the state\'s own node (#178
   inner.set(2)
   expect(inner.get()).toBe(2)
 })
+
+test('a class instance is left alone before anything of it is read; an object only shaped like a signal is frozen (#1788 review)', () => {
+  class Box { get set(): never { throw new Error('not ready') } }
+  expect(() => state(new Box())).not.toThrow()
+  const s = state({ initial: 0, set() {}, items: [] as number[] })
+  expect(() => s.get().items.push(1)).toThrow()
+})
