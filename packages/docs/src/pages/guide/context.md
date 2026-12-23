@@ -114,7 +114,7 @@ A string key lets the provider and the reader disagree about the value's type; a
 ## In islands {since=0.20.0}
 
 ::: tip Renamed in 0.25
-`defContext()` was `context()` until 0.25. The old name still works for one minor, with a warning; `clarusjs migrate` renames the calls.
+`defContext()` was `context()` until 0.25. The old name is an error since 0.39; `clarusjs migrate` renames the calls.
 :::
 
 An island's context is written into the page's HTML, like its props, so islands read context only through a [typed key](#public-keys) made public for that: the key says the value may be in the page. Reading a context by name (`@context`) in an island is a build error that says how to fix it; a component without a script reads any context, since nothing of it reaches the browser.

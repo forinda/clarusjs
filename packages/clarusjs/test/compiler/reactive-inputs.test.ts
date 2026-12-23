@@ -88,7 +88,7 @@ test('a nested island is updated in place when its parent changes its props: sam
 
 test('props<T>() (#670 stack): props.name follows new props from the parent, in holes and in derived()', async () => {
   const src = `<script lang="ts">
-  const props = props<{ count?: number }>(() => ({ count: 0 }))
+  const props = defProps<{ count?: number }>(() => ({ count: 0 }))
   const double = derived(() => props.count * 2)
 </script>
 <p><b class="count">{{ props.count }}</b> <i class="double">{{ double }}</i></p>
@@ -109,7 +109,7 @@ test('props<T>() (#670 stack): props.name follows new props from the parent, in 
 test('context() in an island (#692): it attaches with the value it was rendered with (sent with its props)', async () => {
   const src = `<script lang="ts">
   import { tabsKey } from './keys.ts'
-  const tabs = context(tabsKey, () => ({ value: 'none' }))
+  const tabs = defContext(tabsKey, () => ({ value: 'none' }))
   let n = state(0)
   function bump() { n++ }
 </script>

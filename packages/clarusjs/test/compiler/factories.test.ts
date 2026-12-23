@@ -12,10 +12,10 @@ const card = `<script lang="ts">
     age?: number
     tags?: string[]
   }
-  const props = props<Props>(() => ({ age: 0, tags: [] }))
+  const props = defProps<Props>(() => ({ age: 0, tags: [] }))
   /** Whether the details show. */
-  let open = model<boolean>(() => false)
-  const emit = events<{ pick: string; close: void }>()
+  let open = defModel<boolean>(() => false)
+  const emit = defEvents<{ pick: string; close: void }>()
   const label = () => props.name + ' (' + props.age + ')'
 </script>
 <button (click)="open = !open; emit('pick', props.name)">{{ label() }} {{ props.tags.length }}</button>
@@ -30,7 +30,7 @@ test('they declare what @input, @model and @event declare, with types, defaults 
     ['open', 'boolean', 'false', true, '/** Whether the details show. */'],
   ])
   expect(p.events.map((e) => [e.name, e.type])).toEqual([['pick', 'string'], ['close', 'void']])
-  expect(p.props).toEqual({ name: 'props', keys: ['name', 'age', 'tags'], nameStart: card.indexOf('props = props') }) // where it's declared, for hovers
+  expect(p.props).toEqual({ name: 'props', keys: ['name', 'age', 'tags'], nameStart: card.indexOf('props = defProps') }) // where it's declared, for hovers
   expect(p.script!.code).not.toMatch(/props<|model<|events</) // the statements are spaces
 })
 
@@ -55,9 +55,9 @@ test('mistakes are errors at their place', () => {
 
 test('lint: a prop read as props.name is used; one never read is reported as a prop', async () => {
   const { lint } = await import('../../src/compiler/lint.ts')
-  const src = '<script lang="ts">\n  const props = props<{ name?: string; spare?: number }>(() => ({ name: "x" }))\n</script>\n<p>{{ props.name }}</p>\n'
+  const src = '<script lang="ts">\n  const props = defProps<{ name?: string; spare?: number }>(() => ({ name: "x" }))\n</script>\n<p>{{ props.name }}</p>\n'
   expect(lint(src, 'a.tscl').filter((m) => m.rule === 'unused-input').map((m) => m.message)).toEqual(['prop spare is never used'])
-  const passedOn = '<script lang="ts">\n  const props = props<{ name?: string; spare?: number }>()\n  const all = () => ({ ...props })\n</script>\n<p>{{ all() }}</p>\n'
+  const passedOn = '<script lang="ts">\n  const props = defProps<{ name?: string; spare?: number }>()\n  const all = () => ({ ...props })\n</script>\n<p>{{ all() }}</p>\n'
   expect(lint(passedOn, 'a.tscl').filter((m) => m.rule === 'unused-input')).toEqual([])
 })
 
@@ -65,7 +65,7 @@ test('context(): an island reads context through a public key; the value at rend
   const keys = 'export const themeKey = { name: "theme", public: true }\nexport const secretKey = { name: "secret" }\n'
   const reader = `<script lang="ts">
   import { themeKey } from './keys.ts'
-  const theme = context(themeKey, () => 'light')
+  const theme = defContext(themeKey, () => 'light')
   let n = state(0)
 </script>
 <p>{{ theme }} {{ n }}</p>
@@ -97,14 +97,14 @@ test('provide(key, value) with a typed key; a context() without a fallback and n
   const code = compile(provider, { file: 'p.tscl', target: 'server', clientUrl: '/p.js' }).code
   expect(code).toMatch(/provide\(themeKey, \(\) => \('dark'\)\)/)
   expect(code).toContain("typeof k === 'string' ? k : k.name")
-  const strict = compile('<script lang="ts">\n  import { tabsKey } from \'./keys.ts\'\n  const tabs = context(tabsKey)\n  let n = state(0)\n</script>\n<p>{{ tabs.value }}</p>\n', { file: 'strict.tscl', target: 'server', clientUrl: '/s.js' }).code
+  const strict = compile('<script lang="ts">\n  import { tabsKey } from \'./keys.ts\'\n  const tabs = defContext(tabsKey)\n  let n = state(0)\n</script>\n<p>{{ tabs.value }}</p>\n', { file: 'strict.tscl', target: 'server', clientUrl: '/s.js' }).code
   await expect((async () => (await importCode(strict, 'cx-strict', { './keys.ts': 'export const tabsKey = { name: "tabs", public: true }\n' })).render({}))()).rejects.toThrow(/<strict> reads context "tabs", which no component around it provides/)
 })
 
 test('review (#670): an island sends a context only if the provider opted in too, not just its own key; public means exactly true', async () => {
   const keys = 'export const publicKey = { name: "session", public: true }\nexport const privateKey = { name: "session" }\nexport const sneakyKey = { name: "session", public: "false" }\n'
   const deps = { './keys.ts': keys }
-  const reader = (key: string) => `<script lang="ts">\n  import { ${key} } from './keys.ts'\n  const session = context(${key}, () => 'none')\n  let n = state(0)\n</script>\n<p>{{ session }} {{ n }}</p>\n`
+  const reader = (key: string) => `<script lang="ts">\n  import { ${key} } from './keys.ts'\n  const session = defContext(${key}, () => 'none')\n  let n = state(0)\n</script>\n<p>{{ session }} {{ n }}</p>\n`
   const provider = (key: string) => `@import reader from './reader.tscl'\n<script lang="ts">\n  import { ${key} } from './keys.ts'\n  provide(${key}, 'secret')\n  let m = state(0)\n</script>\n<reader />\n`
   const readerCode = compile(reader('publicKey'), { file: 'reader.tscl', target: 'server', clientUrl: '/r.js' }).code
   const run = async (providerKey: string, name: string) => {
@@ -122,8 +122,8 @@ test('a script holding only props(), context() and types leaves the component st
   const badge = `<script lang="ts">
   import { themeKey } from './keys.ts'
   interface Props { label: string; tone?: 'neutral' | 'danger' }
-  const props = props<Props>(() => ({ tone: 'neutral' }))
-  const theme = context(themeKey, () => 'light')
+  const props = defProps<Props>(() => ({ tone: 'neutral' }))
+  const theme = defContext(themeKey, () => 'light')
 </script>
 <span [data-tone]="props.tone" [class]="theme">{{ props.label }}</span>
 `
@@ -133,11 +133,11 @@ test('a script holding only props(), context() and types leaves the component st
   expect(html).not.toContain('<cl-island')
   expect(html).toMatch(/<span data-tone="neutral" class="dark[^"]*">New<\/span>/) // a private key is fine: nothing reaches the page but the HTML
   // model() or events() still make an island (the parent binds it, or it sends)
-  expect(compile('<script lang="ts">\n  let open = model<boolean>(() => false)\n</script>\n<p>{{ open }}</p>', { file: 'm.tscl', target: 'client' }).code).toContain('export function attach')
+  expect(compile('<script lang="ts">\n  let open = defModel<boolean>(() => false)\n</script>\n<p>{{ open }}</p>', { file: 'm.tscl', target: 'client' }).code).toContain('export function attach')
 })
 
-// #944: the factories are named defProps(), defEvents(), defModel() and defContext(); the old names compile for one minor, with a
-// located warning naming the new one.
+// #944: the factories are named defProps(), defEvents(), defModel() and defContext(); the old names, deprecated for a
+// minor, are a located error naming the new one since 0.39 (clarusjs migrate renames them).
 const renamed = `<script lang="ts">
   import { themeKey } from './keys.ts'
   interface Props {
@@ -161,20 +161,15 @@ test('#944: defProps(), defModel(), defEvents() and defContext() declare what pr
   expect(p.inputs.map((i) => i.name)).toEqual(['name', 'age', 'open'])
   expect(p.script!.code).not.toMatch(/defProps<|defModel<|defEvents<|defContext\(/)
   expect(compile(renamed, { file: 'card.tscl', target: 'server', clientUrl: '/c.js' }).warnings).toEqual([])
-  expect(compile(renamed, { file: 'card.tscl', target: 'client' }).code).toBe(compile(old, { file: 'card.tscl', target: 'client' }).code)
 })
 
-test('#944: the old names still compile, each with a located warning naming the new one', () => {
-  const { warnings } = compile(old, { file: 'card.tscl', target: 'server', clientUrl: '/c.js' })
-  expect(warnings.map((w) => w.message)).toEqual([
-    'card.tscl:8:17 props() is now defProps(): const props = defProps<T>() (clarusjs migrate renames it). The old name is an error from the next minor',
-    'card.tscl:9:14 model() is now defModel(): let value = defModel<T>() (clarusjs migrate renames it). The old name is an error from the next minor',
-    'card.tscl:10:16 events() is now defEvents(): const emit = defEvents<T>() (clarusjs migrate renames it). The old name is an error from the next minor',
-    'card.tscl:11:17 context() is now defContext(): const theme = defContext(key) (clarusjs migrate renames it). The old name is an error from the next minor',
-  ])
+test('#944: the old names are an error since 0.39, located at the first, naming the new one', () => {
+  const error = (src: string, file: string) => { try { compile(src, { file, target: 'server', clientUrl: '/c.js' }); return 'compiled' } catch (e) { return (e as Error).message } }
+  expect(error(old, 'card.tscl')).toBe('card.tscl:8:17 props() is now defProps(): const props = defProps<T>() (clarusjs migrate renames it)')
+  expect(error(old.replace('defProps<', 'props<').replace('props<Props>', 'defProps<Props>'), 'card.tscl')).toBe('card.tscl:9:14 model() is now defModel(): let value = defModel<T>() (clarusjs migrate renames it)')
+  for (const target of ['server', 'client'] as const) expect(() => compile(old, { file: 'card.tscl', target, clientUrl: '/c.js' })).toThrow(/props\(\) is now defProps\(\)/)
   // The JavaScript form too
-  const js = compile('<script>\n  /** @type {{ a: string }} */\n  const props = props()\n</script>\n<p>{{ props.a }}</p>\n', { file: 'j.tscl', target: 'server', clientUrl: '/j.js' })
-  expect(js.warnings.map((w) => w.message)).toEqual([expect.stringMatching(/^j\.tscl:3:17 props\(\) is now defProps\(\)/)])
+  expect(error('<script>\n  /** @type {{ a: string }} */\n  const props = props()\n</script>\n<p>{{ props.a }}</p>\n', 'j.tscl')).toMatch(/^j\.tscl:3:17 props\(\) is now defProps\(\)/)
 })
 
 test('#944: the factories\' messages name the new factories', () => {

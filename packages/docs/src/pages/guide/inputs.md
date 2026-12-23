@@ -48,7 +48,7 @@ description: "Declare what a component receives with defProps<T>() in its script
 `clarusjs check` verifies every use of a component, in `.tscl` and Markdown pages, against its inputs.
 
 ::: tip Renamed in 0.25
-`defProps()` was `props()` until 0.25. The old name still works for one minor, with a warning; `clarusjs migrate` renames the calls.
+`defProps()` was `props()` until 0.25. The old name is an error since 0.39; `clarusjs migrate` renames the calls.
 :::
 
 ## Names that aren't variable names

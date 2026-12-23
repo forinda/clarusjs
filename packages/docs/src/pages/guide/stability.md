@@ -54,7 +54,7 @@ A stable part is renamed or removed in steps:
 2. `clarusjs migrate` rewrites your files to the new form. See [`clarusjs migrate`](/reference/cli#clarusjs-migrate).
 3. The version that removes the old form marks the change **Breaking** in its release notes.
 
-For example, `props()`, `model()`, `events()` and `context()` were renamed `defProps()`, `defModel()`, `defEvents()` and `defContext()` in 0.25. The old names still work, with a warning, and `clarusjs migrate --write` renames the calls.
+For example, `props()`, `model()`, `events()` and `context()` were renamed `defProps()`, `defModel()`, `defEvents()` and `defContext()` in 0.25. They kept working with a warning through 0.38, and are an error since 0.39; `clarusjs migrate --write` renames the calls.
 
 ## What 1.0 will freeze
 

@@ -1,4 +1,4 @@
-// const { name, size = 'sm' } = props<T>(): the same inputs as const props = props<T>(), read by name (reactive: the
+// const { name, size = 'sm' } = defProps<T>(): the same inputs as const props = defProps<T>(), read by name (reactive: the
 // compiler binds them, as it does @input names).
 import { expect, test } from 'vitest'
 import { compile, parse } from '../../src/compiler/index.ts'
@@ -11,7 +11,7 @@ const src = `<script lang="ts">
     size?: 'sm' | 'lg'
     count?: number
   }
-  const { label, size = 'sm', count } = props<Props>(() => ({ count: 0 }))
+  const { label, size = 'sm', count } = defProps<Props>(() => ({ count: 0 }))
 </script>
 <span [data-size]="size">{{ label }} {{ count }}</span>
 `
@@ -26,7 +26,7 @@ test("the pattern's names are the inputs; a default in the pattern counts like o
 })
 
 test('a reactive island reads destructured names that follow new props', async () => {
-  const island = `<script lang="ts">\n  const { count = 0 } = props<{ count?: number }>()\n  const double = derived(() => count * 2)\n</script>\n<p>{{ count }} {{ double }}</p>\n`
+  const island = `<script lang="ts">\n  const { count = 0 } = defProps<{ count?: number }>()\n  const double = derived(() => count * 2)\n</script>\n<p>{{ count }} {{ double }}</p>\n`
   const client = compile(island, { file: 'b.tscl', target: 'client' }).code
   expect(client).toContain('const count = state(')
   expect(client).toContain('count.get() * 2')
@@ -34,15 +34,15 @@ test('a reactive island reads destructured names that follow new props', async (
 
 test('mistakes are located errors: a renamed or rest element, a default for a required prop, two defaults for one', () => {
   const at = (script: string) => { try { compile(`<script lang="ts">\n${script}\n</script>\n<p></p>`, { file: 'a.tscl', target: 'client' }); return 'compiled' } catch (e) { return (e as Error).message } }
-  expect(at('  const { label: text } = props<{ label: string }>()')).toMatch(/a\.tscl:2:\d+ defProps\(\): .*renam/)
-  expect(at('  const { a, ...rest } = props<{ a: string; b?: number }>()')).toMatch(/a\.tscl:2:\d+ defProps\(\): .*\.\.\.rest/)
-  expect(at("  const { label = 'x' } = props<{ label: string }>()")).toMatch(/defProps\(\): "label" is required/)
-  expect(at('  const { n = 1 } = props<{ n?: number }>(() => ({ n: 2 }))')).toMatch(/defProps\(\): "n" has a default twice/)
-  expect(at('  const { nope } = props<{ a?: string }>()')).toMatch(/defProps\(\): "nope" isn't a prop/)
+  expect(at('  const { label: text } = defProps<{ label: string }>()')).toMatch(/a\.tscl:2:\d+ defProps\(\): .*renam/)
+  expect(at('  const { a, ...rest } = defProps<{ a: string; b?: number }>()')).toMatch(/a\.tscl:2:\d+ defProps\(\): .*\.\.\.rest/)
+  expect(at("  const { label = 'x' } = defProps<{ label: string }>()")).toMatch(/defProps\(\): "label" is required/)
+  expect(at('  const { n = 1 } = defProps<{ n?: number }>(() => ({ n: 2 }))')).toMatch(/defProps\(\): "n" has a default twice/)
+  expect(at('  const { nope } = defProps<{ a?: string }>()')).toMatch(/defProps\(\): "nope" isn't a prop/)
 })
 
 test('a pattern default may read an earlier name in the pattern, whatever order the type declares them in', async () => {
-  const s = `<script lang="ts">\n  const { first = 1, second = first } = props<{ second?: number; first?: number }>()\n</script>\n<p>{{ first }} {{ second }}</p>\n`
+  const s = `<script lang="ts">\n  const { first = 1, second = first } = defProps<{ second?: number; first?: number }>()\n</script>\n<p>{{ first }} {{ second }}</p>\n`
   expect(parse(s, 'c.tscl').inputs.map((i) => i.name)).toEqual(['first', 'second'])
   const server = await importCode(compile(s, { file: 'c.tscl', target: 'server' }).code, 'destructure-order')
   expect(await server.render({})).toContain('1 1')

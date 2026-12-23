@@ -68,18 +68,13 @@ test('let errors: only an implicit name, a name of its own, one each', () => {
   expect(at('row of rows; track $index; let i')).toMatch(/let takes name = \$index/)
 })
 
-test('#864 review: a __cl_ item or alias in an island\'s @for is deprecated: it compiles with a located warning, and works', async () => {
-  const src = `<script>\n  let rows = state(['a'])\n</script>\n<ul>@for (__cl_foo of rows; track $index; let __cl_n = $index) {<i (click)="rows = [...rows, 'b']">{{ __cl_n }}{{ __cl_foo }}</i>}</ul>\n`
-  const warnings = compile(src, { file: 'x.tscl', target: 'client' }).warnings.map((w) => w.message)
-  expect(warnings).toEqual([
-    expect.stringMatching(/x\.tscl:4:\d+ "__cl_foo": names starting with __cl_ are the compiler's in an island's @for: rename it, or run clarusjs migrate \(an error from the next minor\)/),
-    expect.stringMatching(/x\.tscl:4:\d+ "__cl_n": names starting with __cl_ are the compiler's/),
-  ])
-  await mount(src, 'clfoo')
-  const root = document.body
-  expect(root.textContent).toBe('0a')
-  root.querySelector('i')!.dispatchEvent(new Event('click', { bubbles: true }))
-  expect(root.textContent).toBe('0a1b')
+test('#864 review: a __cl_ item or alias in an island\'s @for is an error since 0.39, located, on both sides', () => {
+  const at = (src: string, target: 'server' | 'client') => { try { compile(src, { file: 'x.tscl', target, clientUrl: '/x.js' }); return 'compiled' } catch (e) { return (e as Error).message } }
+  const island = (head: string) => `<script>\n  let rows = state(['a'])\n</script>\n<ul>@for (${head}) {<i (click)="rows = [...rows, 'b']">{{ $index }}</i>}</ul>\n`
+  for (const target of ['server', 'client'] as const) {
+    expect(at(island('__cl_foo of rows; track $index'), target)).toMatch(/^x\.tscl:4:\d+ "__cl_foo": names starting with __cl_ are the compiler's in an island's @for: rename it, or run clarusjs migrate$/)
+    expect(at(island('row of rows; track $index; let __cl_n = $index'), target)).toMatch(/^x\.tscl:4:\d+ "__cl_n": names starting with __cl_ are the compiler's/)
+  }
 })
 
 test('an inner loop\'s $index indexing an outer loop\'s list is an error that names let, in a binding and in a read', () => {

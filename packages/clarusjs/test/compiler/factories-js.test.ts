@@ -12,14 +12,14 @@ const card = `<script>
    * @property {string[]} [tags]
    */
   /** @type {Props} */
-  const props = props(() => ({ age: 0, tags: [] }))
+  const props = defProps(() => ({ age: 0, tags: [] }))
   /**
    * Whether the details show.
    * @type {boolean}
    */
-  let open = model(() => false)
+  let open = defModel(() => false)
   /** @type {{ pick: string, close: void }} */
-  const emit = events()
+  const emit = defEvents()
   const label = () => props.name + ' (' + props.age + ')'
 </script>
 <button (click)="open = !open; emit('pick', props.name)">{{ label() }} {{ props.tags.length }}</button>
@@ -34,7 +34,7 @@ test('JSDoc types them: @typedef {object} with @property lines (each one\'s desc
     ['open', 'boolean', 'false', true, '/** Whether the details show. */'],
   ])
   expect(p.events.map((e) => [e.name, e.type])).toEqual([['pick', 'string'], ['close', 'void']])
-  expect(p.props).toEqual({ name: 'props', keys: ['name', 'age', 'tags'], nameStart: card.indexOf('props = props') }) // where it's declared, for hovers
+  expect(p.props).toEqual({ name: 'props', keys: ['name', 'age', 'tags'], nameStart: card.indexOf('props = defProps') }) // where it's declared, for hovers
   expect(p.script!.code).not.toMatch(/= (props|model|events)\(/) // the statements are spaces
 })
 
@@ -50,19 +50,19 @@ test('an inline @typedef {{ … }}, an inline @type {{ … }}, and a destructure
   const inline = parse(`<script>
   /** @typedef {{ name: string, size?: 'sm' | 'lg' }} Props */
   /** @type {Props} */
-  const { name, size = 'sm' } = props()
+  const { name, size = 'sm' } = defProps()
 </script>
 <p class="{{ size }}">{{ name }}</p>`, 'a.tscl')
   expect(inline.inputs.map((i) => [i.name, i.type, i.default ?? null])).toEqual([['name', 'string', null], ['size', "'sm' | 'lg'", "'sm'"]])
   const direct = parse(`<script>
   /** @type {{ count: number }} */
-  const props = props()
+  const props = defProps()
 </script>
 <p>{{ props.count }}</p>`, 'b.tscl')
   expect(direct.inputs.map((i) => [i.name, i.type])).toEqual([['count', 'number']])
   // The pattern names the props: without a type they're any, and optional with a default
   const untyped = parse(`<script>
-  const { title, level = 2 } = props()
+  const { title, level = 2 } = defProps()
 </script>
 <h2>{{ title }} {{ level }}</h2>`, 'c.tscl')
   expect(untyped.inputs.map((i) => [i.name, i.type, i.default ?? null])).toEqual([['title', 'any', null], ['level', 'any', '2']])
@@ -70,9 +70,9 @@ test('an inline @typedef {{ … }}, an inline @type {{ … }}, and a destructure
 
 test('errors are located and say what to write in JavaScript', () => {
   const at = (src: string) => { try { parse(src, 'x.tscl'); return '' } catch (e) { return (e as Error).message } }
-  expect(at('<script>\n  const emit = events()\n</script>\n<p></p>')).toMatch(/^x\.tscl:2:\d+ defEvents\(\): .*\/\*\* @type \{\{ name: Type \}\} \*\//)
-  expect(at('<script>\n  const props = props()\n</script>\n<p></p>')).toMatch(/^x\.tscl:2:\d+ defProps\(\): .*@type/)
-  expect(at('<script>\n  /** @type {Missing} */\n  const props = props()\n</script>\n<p></p>')).toMatch(/^x\.tscl:2:\d+ defProps\(\): .*@typedef/)
+  expect(at('<script>\n  const emit = defEvents()\n</script>\n<p></p>')).toMatch(/^x\.tscl:2:\d+ defEvents\(\): .*\/\*\* @type \{\{ name: Type \}\} \*\//)
+  expect(at('<script>\n  const props = defProps()\n</script>\n<p></p>')).toMatch(/^x\.tscl:2:\d+ defProps\(\): .*@type/)
+  expect(at('<script>\n  /** @type {Missing} */\n  const props = defProps()\n</script>\n<p></p>')).toMatch(/^x\.tscl:2:\d+ defProps\(\): .*@typedef/)
   // A plain script without factories is untouched
   expect(parse('<script>\n  let n = state(0)\n</script>\n<p>{{ n }}</p>', 'y.tscl').inputs).toEqual([])
 })
@@ -80,7 +80,7 @@ test('errors are located and say what to write in JavaScript', () => {
 test('a JavaScript component that only declares its props ships nothing, as with lang="ts"', () => {
   const src = `<script>
   /** @type {{ title: string }} */
-  const { title } = props()
+  const { title } = defProps()
 </script>
 <h2>{{ title }}</h2>`
   expect(compile(src, { file: 'h.tscl', target: 'client' }).code.trim()).toBe('export {}')
@@ -89,7 +89,7 @@ test('a JavaScript component that only declares its props ships nothing, as with
 test('a factory\'s JSDoc goes with its statement: it doesn\'t type the next one (in check) or ship (in the client)', () => {
   const src = `<script>
   /** @type {{ rate: number }} */
-  const emit = events()
+  const emit = defEvents()
   let stars = state(0)
 </script>
 <button (click)="stars = 1; emit('rate', stars)">{{ stars }}</button>`
@@ -104,19 +104,19 @@ test('review (#749): a type over several lines, a quote with a brace, a callback
   /** @type {{ user: {
    *   name: string
    * } }} */
-  const { user } = props()
+  const { user } = defProps()
 </script>
 <p>{{ user.name }}</p>`, 'm.tscl')
   expect(multi.inputs[0]!.type).not.toContain('*')
   expect(multi.inputs[0]!.type.replace(/\s+/g, ' ')).toBe('{ name: string }')
   const quoted = parse(`<script>
   /** @type {{ mark: '{' | '}' }} */
-  const { mark } = props()
+  const { mark } = defProps()
 </script>
 <p>{{ mark }}</p>`, 'q.tscl')
   expect(quoted.inputs.map((i) => i.type)).toEqual(["'{' | '}'"])
   const cb = parse(`<script>
-  const { title } = props(() => ({ title: 'Hello' }))
+  const { title } = defProps(() => ({ title: 'Hello' }))
 </script>
 <h1>{{ title }}</h1>`, 'cb.tscl')
   expect(cb.inputs.map((i) => [i.name, i.default])).toEqual([['title', "'Hello'"]])
@@ -129,6 +129,6 @@ test('review (#749): a type over several lines, a quote with a brace, a callback
 
 test('review (#749): an invalid JSDoc type, and a @typedef named twice, are located errors', () => {
   const at = (src: string) => { try { parse(src, 'x.tscl'); return '' } catch (e) { return (e as Error).message } }
-  expect(at('<script>\n  /** @type {{ title: }} */\n  const props = props()\n</script>\n<p></p>')).toMatch(/^x\.tscl:2:\d+ /)
-  expect(at('<script>\n  /** @typedef {{ a: string }} Props */\n  /** @typedef {{ b: string }} Props */\n  /** @type {Props} */\n  const props = props()\n</script>\n<p></p>')).toMatch(/^x\.tscl:3:\d+ .*Props.*twice/)
+  expect(at('<script>\n  /** @type {{ title: }} */\n  const props = defProps()\n</script>\n<p></p>')).toMatch(/^x\.tscl:2:\d+ /)
+  expect(at('<script>\n  /** @typedef {{ a: string }} Props */\n  /** @typedef {{ b: string }} Props */\n  /** @type {Props} */\n  const props = defProps()\n</script>\n<p></p>')).toMatch(/^x\.tscl:3:\d+ .*Props.*twice/)
 })

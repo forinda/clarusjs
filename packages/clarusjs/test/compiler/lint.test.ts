@@ -299,7 +299,7 @@ test('deprecated-factory (#944): an old factory name warns where it is called, n
 `
   const found = lint(source, file).filter((m) => m.rule === 'deprecated-factory')
   expect(found.map((m) => `${m.line}:${m.column} ${m.severity}`)).toEqual(['3:17 warning', '4:15 warning', '5:16 warning', '6:17 warning'])
-  expect(found[0]!.message).toBe('props() is now defProps(): const props = defProps<T>() (clarusjs migrate renames it). The old name is an error from the next minor')
+  expect(found[0]!.message).toBe('props() is now defProps(): const props = defProps<T>() (clarusjs migrate renames it)')
   const fixed = applyFixes(source, found)
   expect(fixed).toContain('const props = defProps<{ a: string }>()\n  let value = defModel<string>(() => \'\')\n  const emit = defEvents<{ go: number }>()\n  const theme = defContext(themeKey')
   expect(lint(fixed, file).filter((m) => m.rule === 'deprecated-factory')).toEqual([])

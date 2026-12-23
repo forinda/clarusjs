@@ -56,8 +56,8 @@ test('review: clarusjs\'s own markers can\'t be passed (data-cl-*, cl-*): they w
 
 test('#720: the same @if / @else root with its inputs in the script form (props()): a declaring script is no island, so they land', async () => {
   for (const script of [
-    "<script lang=\"ts\">\n  const props = props<{ href?: string }>(() => ({ href: '' }))\n</script>\n",
-    "<script lang=\"ts\">\n  const { href = '' } = props<{ href?: string }>()\n</script>\n",
+    "<script lang=\"ts\">\n  const props = defProps<{ href?: string }>(() => ({ href: '' }))\n</script>\n",
+    "<script lang=\"ts\">\n  const { href = '' } = defProps<{ href?: string }>()\n</script>\n",
   ]) {
     const ref = script.includes('const props') ? 'props.href' : 'href'
     const child = `${script}@if (${ref}) {\n  <a [href]="${ref}" data-part="b"><slot /></a>\n} @else {\n  <button type="button" data-part="b"><slot /></button>\n}\n`

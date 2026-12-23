@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The bundled compiler reports `props()`, `model()`, `events()` and `context()` (now `defProps()`, `defModel()`, `defEvents()` and `defContext()`) and an `@for` item or alias starting with `__cl_` in an island as errors, no longer warnings; the quick fix for the old names stays.
+- The `unused-input` rule reports a `defProps<T>()` prop that nothing reads; it saw none before.
 - The bundled compiler reports `process`, `Deno`, `Bun` or `require` in an island's input default or `defModel()` options, and as a shorthand property (`{ process }`) in an island's script, where it's written: they would reach the browser. A parameter or local of that name is the code's own.
 - `defModel(() => d, { get, set })`: `clarusjs check` checks `get` and `set` against the model's type, where they're written, as functions (a `get` that takes only part of a union is an error); `defModel(undefined, { get, set })` has no fallback. The bundled compiler reports a name of the script they read that isn't set yet, resolved by scope (their parameters' defaults included), directly or through a function of the script's they call; the server keeps such a model as the browser does, and its script reads and writes it the same way (a field changed in place included), so the first render shows what the browser will (#833, #1789).
 - The bundled compiler marks a `@for` row whose wiring can wait (`lazy:` in compiled output), so the browser wires a server row only once it's needed (#1301). Nothing changes in the editor.
