@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
-import { NON_TEXT, PAIRS, contrast, darkFrom, decode, encode, fromOklch, toCss, type Theme } from '../src/theme/model.ts'
+import { NON_TEXT, PAIRS, contrast, darkFrom, decode, encode, fromOklch, toCss, warnings, type Theme } from '../src/theme/model.ts'
 import { presets } from '../src/theme/presets.ts'
 import { TOKEN_NAMES } from '../src/theme/names.ts'
 import { collapse, tokenRules } from './css.ts'
@@ -218,4 +218,22 @@ test('R7: darkFrom lifts the raised and overlay surfaces above the dark backgrou
 test('R10: the control heights the builder writes are clamped to 24px, so Compact (3px) still gives 24px small controls', () => {
   const css = toCss({ ...presets.teal, light: { ...presets.teal.light, space: '3px' } }, '.demo')
   expect(css).toContain('--ui-control-sm: max(24px, calc(var(--ui-space) * 7.5));')
+})
+
+// #1211: beside the contrast list, warnings for what the colour guidance warns against, each linking its guidance.
+test('warnings: no preset raises one, light or dark', () => {
+  for (const [name, p] of Object.entries(presets)) for (const mode of ['light', 'dark'] as const) expect(warnings(p[mode]), `${name} ${mode}`).toEqual([])
+})
+
+test('warnings: a saturated accent, tinted neutrals, clashing saturated hues and a low text spread', () => {
+  const base = presets.teal.light
+  const ids = (set: Record<string, string>) => warnings(set).map((w) => w.id)
+  expect(ids({ ...base, accent: '#ff0055' })).toEqual(['saturated-accent']) // chroma about 0.26
+  expect(ids({ ...base, bg: '#e8f5d0' })).toEqual(['tinted-neutrals'])
+  expect(ids({ ...base, accent: '#e0115f', danger: '#e60000', success: '#00b300', info: '#0055ff' })).toContain('clashing-hues')
+  expect(ids({ ...base, muted: '#25393a' })).toEqual(['low-spread'])
+  for (const w of warnings({ ...base, accent: '#ff0055', muted: '#25393a' })) {
+    expect(w.message.length, w.id).toBeGreaterThan(20)
+    expect(w.href, w.id).toMatch(/^https:\/\/inspo\.clarusjs\.com\/learn\//)
+  }
 })

@@ -185,6 +185,44 @@ export function darkFrom(light: Record<string, string>): Record<string, string> 
   return out
 }
 
+/** A #rrggbb colour's OKLCH lightness (0 to 1), chroma and hue in degrees. */
+export function oklch(hex: string): [L: number, C: number, h: number] {
+  const [L, C, h] = toOklch(hex)
+  return [L, C, ((h * 180) / Math.PI + 360) % 360]
+}
+
+/** A warning beside the contrast list (#1211): what the colour guidance warns against, and where it says why. */
+export type Warning = { id: 'saturated-accent' | 'tinted-neutrals' | 'clashing-hues' | 'low-spread'; message: string; href: string }
+const NEUTRALS = ['bg', 'raised', 'overlay', 'border', 'fg', 'muted']
+const HUED = ['accent', 'danger', 'success', 'warning', 'info']
+const COLOR = 'https://inspo.clarusjs.com/learn/color'
+
+/**
+ * One mode's warnings: an accent over 0.25 chroma, a neutral over 0.03, three or more saturated hues (chroma over 0.2,
+ * families 45° apart) among the accent and status colours, and muted text too close to the body text (under 1.5× its
+ * contrast). The presets raise none.
+ */
+export function warnings(set: Record<string, string>): Warning[] {
+  const out: Warning[] = []
+  const hex = (k: string) => (HEX.test(set[k] ?? '') ? set[k]! : undefined)
+  const accent = hex('accent')
+  if (accent && oklch(accent)[1] > 0.25) out.push({ id: 'saturated-accent', message: `The accent is very saturated (chroma ${oklch(accent)[1].toFixed(2)}): spend colour once, on the few things that act.`, href: COLOR })
+  const tinted = NEUTRALS.filter((k) => hex(k) && oklch(hex(k)!)[1] > 0.03)
+  if (tinted.length) out.push({ id: 'tinted-neutrals', message: `Tinted neutrals (${tinted.join(', ')}): keep their chroma between 0 and 0.03, so the accent is the only colour.`, href: COLOR })
+  const families: number[] = []
+  for (const k of HUED) {
+    const v = hex(k)
+    if (!v || oklch(v)[1] <= 0.2) continue
+    const h = oklch(v)[2]
+    if (!families.some((f) => Math.min(Math.abs(f - h), 360 - Math.abs(f - h)) < 45)) families.push(h)
+  }
+  if (families.length >= 3) out.push({ id: 'clashing-hues', message: `${families.length} saturated hues: at high chroma, three or more far-apart hues clash. Lower the status colours' chroma, or bring their hues closer.`, href: COLOR })
+  if (hex('fg') && hex('muted') && hex('bg') && contrast(hex('fg')!, hex('bg')!) / contrast(hex('muted')!, hex('bg')!) < 1.5) {
+    out.push({ id: 'low-spread', message: 'Muted text reads almost like body text: give the text levels more contrast between them.', href: 'https://inspo.clarusjs.com/learn/ui-principles#contrast-and-emphasis' })
+  }
+  return out
+}
+
 const luminance = (hex: string) => {
   const [r, g, b] = hex.slice(1).match(/../g)!.map((x) => lin(parseInt(x, 16) / 255)) as [number, number, number]
   return 0.2126 * r + 0.7152 * g + 0.0722 * b

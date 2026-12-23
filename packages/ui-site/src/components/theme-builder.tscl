@@ -28,6 +28,7 @@
     brandTokens,
     siteCss,
     toCss,
+    warnings,
   } from '~/theme/model.ts'
   import { SCOPE, SOURCE_KEY, STORAGE_KEY, loadFonts } from '~/theme/apply.ts'
   import { DENSITIES, FONTS, HEADINGS, MONOS, SHADOWS, SIZES } from '~/theme/options.ts'
@@ -299,6 +300,13 @@
           </fieldset>
         }
       </details>
+      @if (warnings(theme[mode]).length) {
+        <ul class="tb-warnings" aria-label="Colour warnings">
+          @for (w of warnings(theme[mode]); track w.id) {
+            <li [data-warning]="w.id">{{ w.message }} <a [href]="w.href">Read why</a></li>
+          }
+        </ul>
+      }
     </div>
     <div class="tb-group" role="group" aria-labelledby="tb-g-type">
       <p class="tb-group-title" id="tb-g-type">Type</p>
@@ -548,6 +556,21 @@
   }
   .theme-builder .warn[hidden] {
     display: none;
+  }
+  /* #1211: what the colour guidance warns against, each with a link to why. */
+  .theme-builder .tb-warnings {
+    display: grid;
+    gap: 6px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 12px;
+  }
+  .theme-builder .tb-warnings li {
+    padding: 6px 8px;
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-warning-soft);
+    color: var(--ui-fg);
   }
   /* The footer: stays at the bottom of the sheet. One action, three icon actions (named by aria-label), the preview. */
   .theme-builder .tb-foot {

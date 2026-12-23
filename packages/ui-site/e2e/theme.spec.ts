@@ -181,6 +181,20 @@ test('theme builder: a failing pair shows a warning next to its control, in the 
   await expect(warning).toBeVisible()
 })
 
+test('#1211 theme builder: a saturated accent or tinted background warns, with a link to why; fixing it clears the warning', async ({ page }) => {
+  await openBuilder(page)
+  const list = page.getByRole('list', { name: 'Colour warnings' })
+  await expect(list).toHaveCount(0)
+  await page.getByLabel('Accent', { exact: true }).fill('#ff0055')
+  await expect(list.locator('[data-warning="saturated-accent"]')).toContainText('very saturated')
+  await expect(list.getByRole('link', { name: 'Read why' })).toHaveAttribute('href', 'https://inspo.clarusjs.com/learn/color')
+  await page.getByLabel('Background', { exact: true }).fill('#e8f5d0')
+  await expect(list.locator('[data-warning="tinted-neutrals"]')).toContainText('bg')
+  await page.getByLabel('Accent', { exact: true }).fill('#0b6e70')
+  await page.getByLabel('Background', { exact: true }).fill('#ffffff')
+  await expect(list).toHaveCount(0)
+})
+
 test('theme builder: on a phone the sheet rises from the bottom; Escape closes it and focus returns; no sideways scroll', async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage()
   await page.goto('/components/input') // a short page: this is about the sheet, and axe on a long page is slow
