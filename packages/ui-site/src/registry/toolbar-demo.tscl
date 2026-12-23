@@ -6,7 +6,6 @@
 <script lang="ts">
   let bold = state(false)
   let italic = state(false)
-  let last = state('nothing yet')
 </script>
 
 <div class="demo">
@@ -14,14 +13,11 @@
     <uiToggle aria-label="Bold" [(pressed)]="bold"><b>B</b></uiToggle>
     <uiToggle aria-label="Italic" [(pressed)]="italic"><i>I</i></uiToggle>
     <uiToolbarSeparator />
-    <button type="button" (click)="last = 'Undo'">Undo</button>
-    <button type="button" (click)="last = 'Redo'">Redo</button>
+    <button type="button" (click)="bold = false; italic = false">Clear formatting</button>
     <uiToolbarSeparator />
     <a href="#help">Help</a>
   </uiToolbar>
-  <p>
-    Bold: <span class="out">{{ bold ? 'on' : 'off' }}</span>, italic: <span class="out">{{ italic ? 'on' : 'off' }}</span>, last: <span class="out">{{ last }}</span>
-  </p>
+  <p class="sample" [data-bold]="bold" [data-italic]="italic">The quick brown fox jumps over the lazy dog.</p>
 </div>
 
 <style scoped>
@@ -29,7 +25,13 @@
     display: grid;
     gap: var(--ui-space-3);
   }
-  p {
+  .sample {
     margin: 0;
+  }
+  .sample[data-bold] {
+    font-weight: var(--ui-weight-bold);
+  }
+  .sample[data-italic] {
+    font-style: italic;
   }
 </style>

@@ -609,7 +609,7 @@ export const registry: Entry[] = [
     tailwind: ['menu.tw.css'],
     parts: ['menu.tscl', 'menu-trigger.tscl', 'menu-list.tscl', 'menu-item.tscl', 'menu-checkbox-item.tscl', 'menu-radio-group.tscl', 'menu-radio-item.tscl', 'menu-group.tscl', 'menu-label.tscl', 'menu-separator.tscl', 'menu-sub.tscl', 'menu-sub-trigger.tscl'],
     uses: [],
-    examples: ['app'],
+    examples: ['rows', 'account', 'app'],
     island: true,
     since: '0.1.0',
     sections: ['focus', 'buttons', 'menu', 'motion'],
