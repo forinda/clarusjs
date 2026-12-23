@@ -20,6 +20,7 @@ The inputs are `LayoutInputs`, exported from `@clarusjs/theme-docs/nav.ts`:
 | `description?`, `path?`, `source?`, `url?` | the page's description; its sidebar entry; its own route and address when they differ from that entry |
 | `headings?: Heading[]` | the page's h2 and h3, for "On this page" |
 | `app?: boolean` | a tool rather than a page: no sidebar or footers |
+| `wide?: boolean` {since=0.16.0} | content as wide as the page allows, instead of the reading column: galleries, wide tables |
 
 And the slots: the default one (the page), `header-end`, `sidebar-top`, `sidebar-bottom`, `content-top`, `content-bottom` and `footer`. A theme has them all, even empty: a site that fills one would otherwise fail to render.
 

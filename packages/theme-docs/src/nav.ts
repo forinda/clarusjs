@@ -80,6 +80,8 @@ export type LayoutInputs = {
   headings?: Heading[]
   /** A tool rather than a page: no sidebar, crumb or footers. */
   app?: boolean
+  /** Content as wide as the page allows, instead of the reading column. */
+  wide?: boolean
 }
 
 export type ThemeConfig = {

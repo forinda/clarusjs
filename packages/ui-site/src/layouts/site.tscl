@@ -28,6 +28,7 @@
   [description]="props.description"
   [headings]="props.headings"
   [app]="props.app"
+  [wide]="props.path.startsWith('/components/')"
   >@slot('header-end') {<themeSheet />}<slot /><toastRegion
 /></docsTheme>
 

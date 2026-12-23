@@ -108,6 +108,7 @@ When a `--ui-*` token isn't set (a site without `@clarusjs/ui`), the theme uses 
 | `--callout-info`, `-tip`, `-warning`, `-danger` (each with `-soft`) | the theme's own (info: `--accent`) | a callout's edge, and with `-soft` its background (default `--accent-soft`) |
 | `--table-code-wrap` {since=0.14.0} | the theme's own (`normal`) | code in a table: `nowrap` keeps each on one line, and the table scrolls sideways instead |
 | `--header-height`, `--sidebar-width`, `--toc-width`, `--page-width` | the theme's own | layout sizes (`--page-width`: the widest the page gets; the header lines up with it) |
+| `--td-content-width`, `--td-wide-width` {since=0.16.0} | the theme's own (`760px`, `--page-width`) | the content column's width; a `wide` page's (the layout's `wide` input: the whole column beside the sidebar, or up to `--td-wide-width` without one). Prose lines stay at 70 characters either way |
 
 Corners, shadows, font weights and the focus ring read the same scales (`--ui-radius-sm`, `-md`, `-lg` and `-full`, `--ui-shadow`, `--ui-weight-medium`, `-semibold` and `-bold`, `--ui-focus-width` and `--ui-focus-offset`). Text sizes read `@clarusjs/ui`'s scale (`--ui-text-xs` to `--ui-text-2xl`, one 1.2 ratio) through the theme's `--text-xs` … `--text-4xl`, so the docs and the ui parts on them share it. Prose reads at `--text-body` (1rem). Set `--ui-font-size` or `--ui-type-ratio` to move the whole scale, or a `--text-*` step for the docs alone.
 

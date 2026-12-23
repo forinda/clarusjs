@@ -47,6 +47,8 @@
   --page-width: 1440px; /* the header, sidebar, content and contents columns together */
   --sidebar-width: 260px;
   --toc-width: 220px;
+  --td-content-width: 760px; /* the content column's width: a page's text, demos and code */
+  --td-wide-width: var(--page-width); /* a wide page's (wide: true): galleries, tables, demos that want room */
   --bg: var(--ui-bg, #fbfcfc);
   --fg: var(--ui-fg, #1a2526);
   --muted: var(--ui-muted, #566768);
@@ -191,7 +193,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: var(--ui
 .td-site-header nav a[aria-current] { @apply text-accent font-semibold; }
 
 .td-content {
-  max-width: 760px;
+  max-width: var(--td-content-width);
   margin: 0 auto;
   padding: 32px max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px));
 }
@@ -263,7 +265,9 @@ pre code { background: none; padding: 0; font-size: var(--text-md); line-height:
 
 /* Docs pages: sidebar, content and "On this page" (from 1280px a column, below that a box above the content). */
 .td-docs { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--toc-width); max-width: var(--page-width); margin: 0 auto; }
-.td-docs .td-content { margin: 0; max-width: 760px; min-width: 0; }
+.td-docs .td-content { margin: 0; max-width: var(--td-content-width); min-width: 0; }
+/* wide: the content takes the whole column (and a page without a sidebar, up to --td-wide-width); prose lines stay 70ch. */
+.td-content.td-wide { max-width: var(--td-wide-width); }
 /* Prose lines stay readable (45 to 75 characters); code blocks and tables keep the full column. */
 .td-docs .td-content :is(p, ul, ol, blockquote) { max-width: 70ch; }
 .td-sidebar { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 28px 16px 40px max(16px, env(safe-area-inset-left, 0px)); border-right: 1px solid var(--td-rule); background: var(--td-sidebar-bg); color: var(--td-sidebar-fg); }
