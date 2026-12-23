@@ -88,8 +88,9 @@ An [island](/guide/islands) wraps content too: a tab list or a menu keeps its st
 
 The server renders the content once, in the page's scope; the browser never re-renders it, and the island wires its own parts around it. So in an island:
 
-- **A `<slot />` sits outside `@if`, `@for` and `@await`**, and outside content it gives a child component: the browser re-renders those, and the content only exists on the server. Show and hide it with an attribute instead, like `[hidden]` above.
-- **A slot passes no data and has no fallback content.**
+- **A `<slot />` sits outside `@if`, `@for` and `@await`** (an `@if` on `$slots` alone is the exception), and outside content it gives a child component: the browser re-renders those, and the content only exists on the server. Show and hide it with an attribute instead, like `[hidden]` above.
+- **A slot passes no data.**
+- **Fallback content is fixed** {since=0.38.0}: `<slot><p>Nothing here yet</p></slot>` shows when nothing fills the slot. The server picks it, as it renders a fill, so it holds plain content only: no state, inputs or events. For fallback that changes, put it beside the slot: `@if (!$slots.default) { <p>{{ count }} items</p> }` (see [Is a slot filled?](#is-a-slot-filled)).
 - **The content can come from anywhere,** another island included: its holes and handlers stay that island's, and the receiving island wires only its own. In the HTML, the content sits between `<!--[s-->` and `<!--]s-->`.
 
 Each is an error that names the place.

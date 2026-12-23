@@ -61,10 +61,29 @@ test('in an island, <slot /> inside a block or component content is a located bu
   expect(compileError(`@import card from './card.tscl'\n${s('<card><slot /></card>')}`)).toMatch(/^x\.tscl:5:7 .*outside @if, @for and @await/)
 })
 
-test('in an island, a slot passes no data and has no fallback content', () => {
+test('in an island, a slot passes no data; its fallback content may not change (it is server HTML, as a fill is)', () => {
   const s = (body: string) => `<script>\n  let on = state(true)\n</script>\n${body}\n`
   expect(compileError(s('<slot [on]="on" />'))).toMatch(/^x\.tscl:4:1 .*in an island, a slot passes no data/)
-  expect(compileError(s('<slot>none</slot>'))).toMatch(/^x\.tscl:4:1 .*in an island, a slot has no fallback content/)
+  expect(compileError(s('<slot><b>{{ on }}</b></slot>'))).toMatch(/^x\.tscl:4:1 .*in an island, a slot's fallback content is rendered once, on the server: it can't read state or inputs, or bind events/)
+  expect(compileError(s('<slot><button (click)="on = !on">x</button></slot>'))).toMatch(/in an island, a slot's fallback content is rendered once/)
+  expect(compileError(`<script lang="ts">\n  const { t } = defProps<{ t: string }>()\n  let on = state(true)\n</script>\n<slot>{{ t }}</slot>\n`)).toMatch(/fallback content is rendered once/) // an input can change when a parent island re-renders
+})
+
+// #1263: the server picks the fallback when no fill is given, inside the slot range; the island wires around it.
+test('in an island, a slot\'s fallback renders when no content is given; content replaces it; the island still attaches', async () => {
+  const list = `<script lang="ts">\n  let n = state(0)\n</script>\n<div><button class="more" (click)="n++">{{ n }}</button><slot><p class="none">Nothing here yet</p></slot></div>\n`
+  const page = server(`@import list from './list.tscl'\n<list /><list><p class="mine">mine</p></list>`, 'page.tscl')
+  const p = await importCode(page, 'islslot-fallback', { './list.tscl': server(list, 'list.tscl') })
+  const c = await importCode(client(list, 'list.tscl'), 'islslot-fallback-c')
+  document.body.innerHTML = await p.render({})
+  const [first, second] = [...document.querySelectorAll('cl-island')]
+  expect(first!.querySelector('.none')!.textContent).toBe('Nothing here yet')
+  expect(second!.querySelector('.none')).toBeNull()
+  expect(second!.querySelector('.mine')!.textContent).toBe('mine')
+  await attachAll(document, async () => c)
+  ;(first!.querySelector('.more') as HTMLElement).click()
+  expect(first!.querySelector('.more')!.textContent).toBe('1')
+  expect(first!.querySelector('.none')!.textContent).toBe('Nothing here yet')
 })
 
 test('content that awaits (#430) renders inside an island: the island waits for it', async () => {
