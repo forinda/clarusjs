@@ -11,6 +11,10 @@ description: "A text field that filters a list of options as you type."
 
 <comboboxDemo />
 
+## When to use
+
+<whenToUse name="combobox" />
+
 ## Usage
 
 The parts come from `@clarusjs/ui-primitives`; the look is `combobox.css`, imported once.
@@ -63,6 +67,10 @@ Compose mode: `[options]="[]"` and the rows written as `<li data-part="option" d
 ## API
 
 <componentApi name="combobox" />
+
+## Keyboard
+
+<keyTable name="combobox" />
 
 ## Source
 

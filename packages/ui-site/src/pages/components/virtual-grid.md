@@ -34,6 +34,10 @@ description: "A spreadsheet of 10,000 rows and 26 columns that renders only the 
 | `overscan` | rows and columns rendered past each edge (default 2) |
 | `stickyTop` | the px a sticky header covers |
 
+## Keyboard
+
+<keyTable name="virtual-grid" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `virtual-grid.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `virtual-grid.tw.css`, imported where Tailwind runs.

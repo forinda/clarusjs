@@ -19,6 +19,10 @@ description: "A chart with a range switch and a tooltip that follows the pointer
 
 <componentApi name="chart-interactive" />
 
+## Keyboard
+
+<keyTable name="chart-interactive" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `chart-interactive.tscl`, beside the chart. It takes the chart's inputs and `ranges` (`{ label, last }`: show the last N points). Focus the plot and the arrow keys read each point (Home, End, Escape to hide).

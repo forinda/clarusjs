@@ -32,6 +32,10 @@ description: "Move items between zones with the pointer, touch or the keyboard, 
 | `items`, `zones` | the selectors (default `[data-drag]`, `[data-drop]`) |
 | `announce(message)` | says each step (default: a status region inside `root`) |
 
+## Keyboard
+
+<keyTable name="drag-drop" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `drag-drop.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `drag-drop.tw.css`, imported where Tailwind runs.

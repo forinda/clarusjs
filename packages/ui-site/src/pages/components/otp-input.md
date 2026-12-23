@@ -19,12 +19,7 @@ The part, `otp-field.tscl`, comes from `@clarusjs/ui-primitives`; the look is `o
 
 ## Keyboard
 
-| Key | Does |
-|---|---|
-| a digit | fills the box and moves to the next; on a filled box, replaces its digit |
-| Backspace | empties the box before and moves back |
-| ← / → | the previous or next box |
-| Home / End | the first box, or the one after the last digit |
+<keyTable name="otp-input" />
 
 A paste fills every box from the first; a click puts the caret on the box under the pointer (or the first empty one).
 

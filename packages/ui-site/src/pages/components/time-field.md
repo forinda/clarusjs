@@ -21,15 +21,7 @@ Bind `[(value)]`: always 24-hour, `'HH:MM'` (`'HH:MM:SS'` with seconds) once eve
 
 ## Keyboard
 
-| Key | Does |
-|---|---|
-| ↑ / ↓ | the segment one up or down, wrapping at its ends |
-| PageUp / PageDown | ten up or down |
-| Home / End | the segment's first or last value |
-| digits | fill the segment; focus moves on once it's full |
-| Backspace / Delete | take back a digit / empty the segment |
-| ← / → or Tab | the previous or next segment |
-| `a` / `p` | AM or PM, on that segment |
+<keyTable name="time-field" />
 
 ## API
 

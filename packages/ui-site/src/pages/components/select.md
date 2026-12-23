@@ -11,6 +11,10 @@ description: "A native select with its label, bound two ways."
 
 <selectDemo />
 
+## When to use
+
+<whenToUse name="select" />
+
 ## Usage
 
 The parts come from `@clarusjs/ui-primitives`; the look is `select.css`, imported once.
@@ -30,6 +34,10 @@ A placeholder until something is chosen, an option that can't be picked, and the
 ## API
 
 <componentApi name="select" />
+
+## Keyboard
+
+<keyTable name="select" />
 
 ## Source
 

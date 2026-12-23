@@ -39,6 +39,10 @@ It's `file-drop` from `@clarusjs/ui-primitives` with this look and its messages.
 
 <componentApi name="file-upload" />
 
+## Keyboard
+
+<keyTable name="file-upload" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `file-upload.tscl`.

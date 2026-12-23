@@ -21,12 +21,7 @@ For a plain styled range input with no JavaScript, see [Slider](/components/slid
 
 ## Keyboard
 
-| Key | Does |
-|---|---|
-| ← / → (↓ / ↑) | one step down or up |
-| PageUp / PageDown | a bigger step (the browser's) |
-| Home / End | the smallest or largest value it can take |
-| Tab | the next thumb |
+<keyTable name="range-slider" />
 
 ## API
 

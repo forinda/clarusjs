@@ -39,6 +39,10 @@ The same `data-backdrop` as a dialog: here `blur`.
 
 <componentApi name="sheet" />
 
+## Keyboard
+
+<keyTable name="sheet" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `sheet.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `sheet.tw.css`, imported where Tailwind runs.

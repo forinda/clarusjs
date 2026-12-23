@@ -19,6 +19,10 @@ description: "The bar at the top of a site: logo, links or menus, actions; on ph
 
 <componentApi name="navbar" />
 
+## Keyboard
+
+<keyTable name="navbar" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `navbar.tscl`, with `sheet.css` for its phone sheet. Its `<style global>` holds its rules: change them there to change its look.

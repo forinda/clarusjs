@@ -25,6 +25,10 @@ Bind the checked values with `[(value)]`, a string array. `(change)` comes first
 
 <componentApi name="checkbox-group" />
 
+## Keyboard
+
+<keyTable name="checkbox-group" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `checkbox-group.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `checkbox-group.tw.css`, imported where Tailwind runs.

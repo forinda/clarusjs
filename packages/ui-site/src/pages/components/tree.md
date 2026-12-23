@@ -30,6 +30,10 @@ description: "A file tree or nested navigation: arrows open, close and move thro
 | `onSelect(item)` | Enter, Space or a click selects an item (`aria-selected`, `false` on the others) and calls this with it |
 | `onToggle(item, open)` | a parent opened or closed, by a key or a click |
 
+## Keyboard
+
+<keyTable name="tree" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `tree.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `tree.tw.css`, imported where Tailwind runs.

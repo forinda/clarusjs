@@ -35,6 +35,10 @@ The parts come from `@clarusjs/ui-primitives`; the look is `nav-menu.css`, impor
 
 <componentApi name="nav-menu" />
 
+## Keyboard
+
+<keyTable name="nav-menu" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `nav-menu.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `nav-menu.tw.css`, imported where Tailwind runs.

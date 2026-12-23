@@ -24,6 +24,10 @@ The parts come from `@clarusjs/ui-primitives`; the look is `toolbar.css`, import
 
 <componentApi name="toolbar" />
 
+## Keyboard
+
+<keyTable name="toolbar" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `toolbar.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `toolbar.tw.css`, imported where Tailwind runs.

@@ -11,6 +11,10 @@ description: "A native button in seven variants and three sizes, with icons, loa
 
 <buttonDemo />
 
+## When to use
+
+<whenToUse name="button" />
+
 ## Usage
 
 <<< ../../registry/button-demo.tscl
@@ -84,6 +88,10 @@ One primary action, the rest outline; group related ones with Button group.
 ## API
 
 <componentApi name="button" />
+
+## Keyboard
+
+<keyTable name="button" />
 
 ## Source
 

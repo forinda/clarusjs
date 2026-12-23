@@ -21,6 +21,10 @@ The part comes from `@clarusjs/ui-primitives`; the look is `chip-input.css`, imp
 
 <componentApi name="chip-input" />
 
+## Keyboard
+
+<keyTable name="chip-input" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `chip-input.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `chip-input.tw.css`, imported where Tailwind runs.

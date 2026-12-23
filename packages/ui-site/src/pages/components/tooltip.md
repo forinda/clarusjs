@@ -11,6 +11,10 @@ description: "A short hint on hover and focus."
 
 <tooltipDemo />
 
+## When to use
+
+<whenToUse name="tooltip" />
+
 ## Usage
 
 The parts come from `@clarusjs/ui-primitives`; the look is `tooltip.css`, imported once.
@@ -20,6 +24,10 @@ The parts come from `@clarusjs/ui-primitives`; the look is `tooltip.css`, import
 ## API
 
 <componentApi name="tooltip" />
+
+## Keyboard
+
+<keyTable name="tooltip" />
 
 ## Source
 

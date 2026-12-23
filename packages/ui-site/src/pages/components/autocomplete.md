@@ -25,6 +25,10 @@ The part comes from `@clarusjs/ui-primitives`; the look is `autocomplete.css`, i
 
 <componentApi name="autocomplete" />
 
+## Keyboard
+
+<keyTable name="autocomplete" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `autocomplete.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `autocomplete.tw.css`, imported where Tailwind runs.

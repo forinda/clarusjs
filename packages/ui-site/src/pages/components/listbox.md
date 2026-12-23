@@ -31,13 +31,7 @@ Compose mode: leave out `options` and write the rows yourself, any markup (avata
 
 ## Keyboard
 
-| Key | Does |
-|---|---|
-| ↑ / ↓ | the previous or next option, past disabled ones |
-| Home / End | the first or last option |
-| Enter | picks the option (in a multiple list, picks or unpicks it) |
-| Space | the same, when the list has focus |
-| a letter | the next option starting with what's typed, when the list has focus |
+<keyTable name="listbox" />
 
 ## API
 

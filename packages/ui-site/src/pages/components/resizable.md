@@ -31,6 +31,10 @@ Fill the `start` and `end` slots. `size` is the first panel's share in percent (
 
 <componentApi name="resizable" />
 
+## Keyboard
+
+<keyTable name="resizable" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `resizable.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).

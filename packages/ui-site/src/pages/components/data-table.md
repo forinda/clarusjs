@@ -43,6 +43,10 @@ A checkbox per row, Shift-click for a range, and a header checkbox for them all 
 
 On a server-rendered page, the same functions make a table that works without JavaScript: read the state with `parseTable(url.searchParams, …)`, render the page of rows, and make the headers links (`serializeTable` with `nextSort`'s sort), the search and filters a `<form method="get">`, and the pager links.
 
+## Keyboard
+
+<keyTable name="data-table" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `data-table.ts`.

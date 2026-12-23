@@ -37,6 +37,10 @@ An `<output>` beside the label, kept in step as it moves.
 
 <componentApi name="slider" />
 
+## Keyboard
+
+<keyTable name="slider" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `slider.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).

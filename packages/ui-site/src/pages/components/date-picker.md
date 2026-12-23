@@ -31,6 +31,10 @@ The button names the field and shows the date; it opens the [Calendar](/componen
 
 <componentApi name="date-picker" />
 
+## Keyboard
+
+<keyTable name="date-picker" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `date-picker.tscl`, beside the calendar: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).

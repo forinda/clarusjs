@@ -26,6 +26,10 @@ Put the slides inside, one element each (a `<div>` or an `<article>`: each slide
 
 <componentApi name="carousel" />
 
+## Keyboard
+
+<keyTable name="carousel" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `carousel.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).

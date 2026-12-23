@@ -1,6 +1,7 @@
 // Every component people can copy. src/registry/ is laid out like the components folder they copy into: each
 // entry's files, flat, and next to them its usage example (<name>-demo.tscl), which imports them as ./<file>. The pages' "needs" lists and the home
 // page's list come from here (and, later, the registry JSON a CLI would read).
+import { GUIDE } from './guide.ts'
 /** The component groups, as PrimeVue groups its own, in sidebar order. */
 export const COMPONENT_GROUPS = ['Form', 'Button', 'Data', 'Panel', 'Overlay', 'Menu', 'Chart', 'Messages', 'Media', 'Misc'] as const
 
@@ -51,6 +52,12 @@ export type Entry = {
   examples?: string[]
   /** Other entries its usage example imports (not needed by the component itself). */
   example?: string[]
+  /** What it's for (#1194): 3-5 concrete uses, on its page under When to use. From guide.ts. */
+  useCases?: string[]
+  /** When to pick something else (#1194): [when, the entry to pick], 1-3. From guide.ts. */
+  instead?: [when: string, name: string][]
+  /** Its keyboard model (#1195): [key, what it does]; [] when it has none of its own. From guide.ts. */
+  keys?: [key: string, does: string][]
   /** false: ships no JavaScript. */
   island: boolean
   /** npm packages to install beside it ('zod'). */
@@ -1504,6 +1511,9 @@ export const sectionsOf = (kind: SectionKind): Entry[] => sections.filter((e) =>
  * Every file the Code view of a block shows, as it's copied: the block's own (page first), then each component it
  * uses, under components/ui/. `file` is its path in src/registry/.
  */
+// #1194, #1195: each page's guidance, kept in its own file.
+for (const entry of registry) Object.assign(entry, GUIDE[entry.name])
+
 export function codeFiles(entry: Entry): { path: string; file: string }[] {
   const own = entry.files.map((file) => ({ path: file.slice(file.lastIndexOf('/') + 1), file }))
   const used = entry.uses.flatMap((u) => registry.find((e) => e.name === u)?.files ?? []).map((file) => ({ path: `components/ui/${file}`, file }))

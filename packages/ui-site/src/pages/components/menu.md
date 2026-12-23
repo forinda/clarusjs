@@ -11,6 +11,10 @@ description: "A menu of actions: arrow keys, typeahead, Escape."
 
 <menuDemo />
 
+## When to use
+
+<whenToUse name="menu" />
+
 ## Usage
 
 The parts come from `@clarusjs/ui-primitives`; the look is `menu.css`, imported once.
@@ -32,6 +36,10 @@ Every item has an `icon` slot before its text and a `shortcut`; the check, the d
 ## API
 
 <componentApi name="menu" />
+
+## Keyboard
+
+<keyTable name="menu" />
 
 ## Source
 

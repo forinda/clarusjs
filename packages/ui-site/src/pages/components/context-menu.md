@@ -25,6 +25,10 @@ The parts come from `@clarusjs/ui-primitives`; the look is `context-menu.css`, i
 
 <componentApi name="context-menu" />
 
+## Keyboard
+
+<keyTable name="context-menu" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `context-menu.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `context-menu.tw.css`, imported where Tailwind runs.

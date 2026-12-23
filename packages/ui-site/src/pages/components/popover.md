@@ -11,6 +11,10 @@ description: "A panel anchored to its trigger, on the popover attribute."
 
 <popoverDemo />
 
+## When to use
+
+<whenToUse name="popover" />
+
 ## Usage
 
 The parts come from `@clarusjs/ui-primitives`; the look is `popover.css`, imported once.
@@ -20,6 +24,10 @@ The parts come from `@clarusjs/ui-primitives`; the look is `popover.css`, import
 ## API
 
 <componentApi name="popover" />
+
+## Keyboard
+
+<keyTable name="popover" />
 
 ## Source
 

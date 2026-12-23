@@ -11,6 +11,10 @@ description: "A native checkbox with its label."
 
 <checkboxDemo />
 
+## When to use
+
+<whenToUse name="checkbox" />
+
 ## Usage
 
 <<< ../../registry/checkbox-demo.tscl
@@ -36,6 +40,10 @@ The `indicator` slot takes an icon of yours: the box is drawn plain and the icon
 ## API
 
 <componentApi name="checkbox" />
+
+## Keyboard
+
+<keyTable name="checkbox" />
 
 ## Source
 

@@ -32,6 +32,10 @@ description: "A list of thousands of rows that renders only those in view, with 
 | `size` | a row's height until it's measured, in px (default 40) |
 | `overscan` | rows rendered past each edge (default 4) |
 
+## Keyboard
+
+<keyTable name="virtual-list" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `virtual-list.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `virtual-list.tw.css`, imported where Tailwind runs.

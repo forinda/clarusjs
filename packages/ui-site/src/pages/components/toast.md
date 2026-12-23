@@ -11,6 +11,10 @@ description: "Short messages any island can send, announced politely, gone after
 
 <toastDemo />
 
+## When to use
+
+<whenToUse name="toast" />
+
 ## Usage
 
 The parts come from `@clarusjs/ui-primitives`; the look is `toast.css`, imported once.
@@ -31,6 +35,10 @@ A toast that loads (`type: 'loading'`: its icon turns, and it stays) becomes how
 ## API
 
 <componentApi name="toast" />
+
+## Keyboard
+
+<keyTable name="toast" />
 
 ## Source
 

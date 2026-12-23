@@ -930,3 +930,16 @@ test('stepper (#1219): follows form() steps; complete, current and upcoming, eac
   await expect(step('Contact')).toContainText('complete')
   await expect(step('Contact').locator('[data-part="stepper-marker"]')).toHaveText('✓')
 })
+
+test('#1194 #1195 a component page says when to use it, what to pick instead, and its keys', async ({ page }) => {
+  await page.goto('/components/menu')
+  await expect(page.getByRole('heading', { name: 'When to use', level: 2 })).toBeVisible()
+  await expect(page.locator('.when-to-use .uses li')).toHaveCount(3)
+  await expect(page.locator('.when-to-use').getByRole('link', { name: 'Context menu' })).toHaveAttribute('href', '/components/context-menu')
+  await expect(page.getByRole('heading', { name: 'Keyboard', level: 2 })).toBeVisible()
+  await expect(page.locator('table.keys tbody tr')).toHaveCount(6)
+  await expect(page.locator('table.keys')).toContainText('Escape')
+  await page.goto('/components/tree')
+  await expect(page.getByRole('heading', { name: 'When to use', level: 2 })).toHaveCount(0)
+  await expect(page.locator('table.keys tbody tr')).toHaveCount(6)
+})

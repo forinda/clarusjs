@@ -27,13 +27,7 @@ It's a [Dialog](/components/dialog) holding a search field and a [Listbox](/comp
 
 ## Keyboard
 
-| Key | Does |
-|---|---|
-| ⌘K / Ctrl+K | opens it |
-| ↑ / ↓ | the previous or next command, past disabled ones |
-| Home / End | the first or last command |
-| Enter | runs the command |
-| Escape | closes it |
+<keyTable name="command" />
 
 ## API
 

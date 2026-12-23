@@ -19,6 +19,10 @@ description: "Content that opens and closes under a trigger, on native details."
 
 <componentApi name="collapsible" />
 
+## Keyboard
+
+<keyTable name="collapsible" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `collapsible.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).

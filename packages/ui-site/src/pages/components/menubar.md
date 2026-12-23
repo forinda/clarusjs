@@ -26,6 +26,10 @@ The parts come from `@clarusjs/ui-primitives`; the look is `menubar.css`, import
 
 <componentApi name="menubar" />
 
+## Keyboard
+
+<keyTable name="menubar" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `menubar.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `menubar.tw.css`, imported where Tailwind runs.

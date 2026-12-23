@@ -47,6 +47,10 @@ The `prev-year`, `prev`, `next` and `next-year` slots take icons of yours; a fil
 
 <componentApi name="calendar" />
 
+## Keyboard
+
+<keyTable name="calendar" />
+
 ## Source
 
 Copy both files into `src/components/ui/`: `calendar.tscl` (in plain CSS, or in Tailwind classes: switch below; the Tailwind version needs `tailwind.css`), and `calendar-dates.ts` beside it.

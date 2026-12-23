@@ -25,6 +25,10 @@ The parts come from `@clarusjs/ui-primitives`; the look is `preview-card.css`, i
 
 <componentApi name="preview-card" />
 
+## Keyboard
+
+<keyTable name="preview-card" />
+
 ## Source
 
 Copy it into `src/components/ui/` as `preview-card.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `preview-card.tw.css`, imported where Tailwind runs.

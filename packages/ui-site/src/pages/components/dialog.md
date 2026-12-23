@@ -11,6 +11,10 @@ description: "A modal dialog on native <dialog>: focus kept in it, Escape and a 
 
 <dialogDemo />
 
+## When to use
+
+<whenToUse name="dialog" />
+
 ## Usage
 
 The parts come from `@clarusjs/ui-primitives`; the look is `dialog.css`, imported once.
@@ -30,6 +34,10 @@ The parts come from `@clarusjs/ui-primitives`; the look is `dialog.css`, importe
 ## API
 
 <componentApi name="dialog" />
+
+## Keyboard
+
+<keyTable name="dialog" />
 
 ## Source
 
