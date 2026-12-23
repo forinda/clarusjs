@@ -11,6 +11,10 @@ description: "Grid lines that react to a pointer or finger: a spotlight, a trail
 
 <div class="demo-frame"><gridEffectDemo /></div>
 
+## When to use
+
+<whenToUse name="grid-effect" />
+
 ## Usage
 
 <<< ../../registry/grid-effect-demo.tscl

@@ -11,6 +11,10 @@ description: "A pulsing placeholder while content loads."
 
 <div class="demo-frame"><skeletonDemo /></div>
 
+## When to use
+
+<whenToUse name="skeleton" />
+
 ## Usage
 
 <<< ../../registry/skeleton-demo.tscl

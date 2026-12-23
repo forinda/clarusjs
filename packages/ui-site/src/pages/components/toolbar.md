@@ -11,6 +11,10 @@ description: "A row of buttons, toggles and links that is one Tab stop, with the
 
 <div class="demo-frame"><toolbarDemo /></div>
 
+## When to use
+
+<whenToUse name="toolbar" />
+
 ## Usage
 
 The parts come from `@clarusjs/ui-primitives`; the look is `toolbar.css`, imported once. It's `role="toolbar"`, named by `label`, and one Tab stop: the arrow keys move between its buttons, links, checkboxes and radios (left and right, or up and down with `orientation="vertical"`), Home and End jump to the ends, and Tab leaves it. A control marked `aria-disabled="true"` stays in the arrows' path, so it can be found and its tooltip read; one with `disabled` is skipped. The keys follow the WAI-ARIA toolbar pattern and flip in right-to-left text. `<toolbar-separator>` draws a line between groups of controls.

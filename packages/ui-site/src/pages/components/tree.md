@@ -11,6 +11,10 @@ description: "A file tree or nested navigation: arrows open, close and move thro
 
 <div class="demo-frame"><treeDemo /></div>
 
+## When to use
+
+<whenToUse name="tree" />
+
 ## Usage
 
 `tree(el, options)` from `@clarusjs/ui-primitives/tree.js` (not the package's index, to keep that small) is a behaviour for `[use]` on a `role="tree"`. The markup is yours, rendered on the server: items are `role="treeitem"`, a parent's children sit in a `role="group"` inside it, and `aria-expanded` says whether it's open.

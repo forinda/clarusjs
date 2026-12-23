@@ -11,6 +11,10 @@ description: "A box that keeps its shape as its width changes."
 
 <div class="demo-frame"><aspectRatioDemo /></div>
 
+## When to use
+
+<whenToUse name="aspect-ratio" />
+
 ## Usage
 
 <<< ../../registry/aspect-ratio-demo.tscl

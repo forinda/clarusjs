@@ -11,6 +11,10 @@ description: "The menu for what's under the pointer: right-click, Shift+F10 or a
 
 <div class="demo-frame"><contextMenuDemo /></div>
 
+## When to use
+
+<whenToUse name="context-menu" />
+
 ## Usage
 
 The parts come from `@clarusjs/ui-primitives`; the look is `context-menu.css`, imported once. `<context-menu>` holds its content and a [menu](/components/menu)'s own `<menu-list>` and `<menu-item>`s:

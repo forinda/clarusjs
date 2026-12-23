@@ -11,6 +11,10 @@ description: "Right to left with one attribute: dir=\"rtl\" swaps the arrow keys
 
 <div class="demo-frame"><directionDemo /></div>
 
+## When to use
+
+<whenToUse name="direction" />
+
 ## Usage
 
 The direction provider is HTML's own: the nearest `dir` attribute. Put `dir="rtl"` on `<html>` for a right-to-left site, or on one part of a page, and everything below it follows. It needs no JavaScript and no context to pass down.

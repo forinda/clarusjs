@@ -11,6 +11,10 @@ description: "A line between content, horizontal or vertical."
 
 <div class="demo-frame"><separatorDemo /></div>
 
+## When to use
+
+<whenToUse name="separator" />
+
 ## Usage
 
 <<< ../../registry/separator-demo.tscl

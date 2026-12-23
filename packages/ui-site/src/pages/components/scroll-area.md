@@ -11,6 +11,10 @@ description: "A box that scrolls, with thin themed scrollbars and shadows at an 
 
 <div class="demo-frame"><scrollAreaDemo /></div>
 
+## When to use
+
+<whenToUse name="scroll-area" />
+
 ## Usage
 
 Give it a height (or, horizontal, a width) with `class` or `style`. It's a region named by `label`, and focusable, so the keyboard scrolls it too (arrows, PageUp and PageDown, Space). The scrollbars are the browser's own, thin and in the theme's colours: no JavaScript, and touch, wheel and keyboard all work as they always do. The edge shadows are two backgrounds that scroll with the content: in a box whose background isn't the page's, set `--ui-scroll-cover` to it. They sit behind the content, so opaque content (an image) covers them.

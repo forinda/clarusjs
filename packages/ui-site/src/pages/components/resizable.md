@@ -11,6 +11,10 @@ description: "Two panels and a handle between them, dragged with a pointer or mo
 
 <div class="demo-frame"><resizableDemo /></div>
 
+## When to use
+
+<whenToUse name="resizable" />
+
 ## Usage
 
 Fill the `start` and `end` slots. `size` is the first panel's share in percent (bind it with `[(size)]` to keep it, say, in a cookie), held between `min` and `max`. The handle is a focusable `separator` with its value, named by `label`: the arrow keys move it by `step`, Home and End go to the limits. Give the component a height (or put it in one): it fills its box.

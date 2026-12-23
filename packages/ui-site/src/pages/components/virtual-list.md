@@ -11,6 +11,10 @@ description: "A list of thousands of rows that renders only those in view, with 
 
 <div class="demo-frame"><virtualListDemo /></div>
 
+## When to use
+
+<whenToUse name="virtual-list" />
+
 ## Usage
 
 `virtualList(viewport, options)` from `@clarusjs/ui-primitives/virtual-list.js` (not the package's index, to keep that small) is a behaviour for `[use]` on the scrolling box. It works out which rows are in view and tells you, through `onRange`, as a range: `start` and `end`, and the space `before` and `after` them in px. You render that slice with `@for`, and pad the list by the space, so the scrollbar stays the whole list's.

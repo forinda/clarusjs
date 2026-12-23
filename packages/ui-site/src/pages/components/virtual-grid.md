@@ -11,6 +11,10 @@ description: "A spreadsheet of 10,000 rows and 26 columns that renders only the 
 
 <div class="demo-frame"><virtualGridDemo /></div>
 
+## When to use
+
+<whenToUse name="virtual-grid" />
+
 ## Usage
 
 `virtualGrid(viewport, options)` from `@clarusjs/ui-primitives/virtual-grid.js` (not the package's index, to keep that small) is the two-way [virtual list](/components/virtual-list): a behaviour for `[use]` on the scrolling box that tells you, through `onRange`, which rows and which columns are in view, with the space before and after each. You render those with two `@for`s and pad by the space, so both scrollbars stay the whole grid's.

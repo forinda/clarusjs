@@ -11,6 +11,10 @@ description: "App navigation beside the page that collapses, and opens as a pane
 
 <div class="demo-frame"><sidebarDemo /></div>
 
+## When to use
+
+<whenToUse name="sidebar" />
+
 ## Usage
 
 The parts come from `@clarusjs/ui-primitives`; the look is `sidebar.css`, imported once.
