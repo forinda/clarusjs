@@ -2,21 +2,25 @@
 {{-- A checkout's order summary, folded on small screens: the total is in the trigger, so it's seen without opening. --}}
 
 <div class="summary">
-  <uiCollapsible>
-    @slot('trigger') {
-      Order summary <span class="total">€61.00</span>
-    }
-    <ul aria-label="Order">
-      <li><span>Mug × 2</span><span>€24.00</span></li>
-      <li><span>T-shirt</span><span>€25.00</span></li>
-      <li><span>Delivery</span><span>€12.00</span></li>
-    </ul>
-  </uiCollapsible>
+  <div class="card">
+    <uiCollapsible>
+      @slot('trigger') {
+        Order summary <span class="total">€61.00</span>
+      }
+      <ul aria-label="Order">
+        <li><span>Mug × 2</span><span>€24.00</span></li>
+        <li><span>T-shirt</span><span>€25.00</span></li>
+        <li><span>Delivery</span><span>€12.00</span></li>
+      </ul>
+    </uiCollapsible>
+  </div>
 </div>
 
 <style scoped>
   :scope {
     max-width: 22rem;
+  }
+  .card {
     padding: var(--ui-space-3);
     border: 1px solid var(--ui-border);
     border-radius: var(--ui-radius-md);
