@@ -21,6 +21,24 @@ The parts come from `@clarusjs/ui-primitives`; the look is `popover.css`, import
 
 <<< ../../registry/popover-demo.tscl
 
+## Examples
+
+### Filters
+
+Checkboxes in a popover filter the list beside it as they're ticked. The trigger counts the filters set, so it shows what's hidden while the popover is closed.
+
+<div class="demo-frame"><popoverFiltersDemo /></div>
+
+<<< ../../registry/popover-filters-demo.tscl
+
+### Share
+
+The link to copy, a button that copies it (and says so) and one that opens an email with it. Focusing the field selects the link, for copying by hand where the clipboard isn't allowed.
+
+<div class="demo-frame"><popoverShareDemo /></div>
+
+<<< ../../registry/popover-share-demo.tscl
+
 ## API
 
 <componentApi name="popover" />

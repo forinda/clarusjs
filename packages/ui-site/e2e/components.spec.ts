@@ -29,7 +29,7 @@ for (const entry of registry) {
 
   // An island example (button-loading-demo) renders the component in the browser, so its page carries the component's
   // render code; the component itself compiles to none (test/registry.test.ts).
-  const islandExample = (entry.examples ?? []).some((x) => readFileSync(resolve(import.meta.dirname, '../src/registry', `${entry.name}-${x}-demo.tscl`), 'utf8').includes('<script>'))
+  const islandExample = (entry.examples ?? []).some((x) => readFileSync(resolve(import.meta.dirname, '../src/registry', `${entry.name}-${x}-demo.tscl`), 'utf8').match(/<script[\s>]/))
   if (!entry.island && !islandExample) {
     test(`${entry.name}: no JavaScript of its own`, async ({ page }) => {
       const scripts: string[] = []

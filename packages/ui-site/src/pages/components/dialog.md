@@ -31,6 +31,22 @@ The parts come from `@clarusjs/ui-primitives`; the look is `dialog.css`, importe
 
 <<< ../../registry/dialog-backdrop-demo.tscl
 
+### Rename
+
+A form in the dialog with `method="dialog"`: sending it closes the dialog, so Rename needs no code to close it. Cancel, Escape and a click outside close it too, and the field starts from the file's name the next time it opens.
+
+<div class="demo-frame"><dialogRenameDemo /></div>
+
+<<< ../../registry/dialog-rename-demo.tscl
+
+### Invite
+
+The address is checked when the form is sent. Until it's one not invited yet, `preventDefault()` keeps the dialog open, the error shows and focus goes back to the field.
+
+<div class="demo-frame"><dialogInviteDemo /></div>
+
+<<< ../../registry/dialog-invite-demo.tscl
+
 ## API
 
 <componentApi name="dialog" />
