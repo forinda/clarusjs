@@ -31,7 +31,9 @@ A dot after the event's name adds a modifier. They run before the handler, in th
 | Modifier | What it does |
 |---|---|
 | a key: `.enter`, `.esc` (or `.escape`), `.space`, `.tab`, `.up`, `.down`, `.left`, `.right`, `.delete`, `.backspace`, `.home`, `.end`, `.pageup`, `.pagedown`, or a letter or digit (`.s`) | Runs only for that key (any of them, when there are several). For `(keydown)`, `(keyup)` and `(keypress)`; browsers fire `keypress` only for keys that type a character, so use `(keydown)` or `(keyup)` for `.esc`, the arrows and the other named keys |
-| `.ctrl`, `.shift`, `.alt`, `.meta` | Runs only while that key is held: `(keydown.ctrl.s)` |
+| `.ctrl`, `.shift`, `.alt`, `.meta` | Runs only while that key is held: `(keydown.ctrl.s)`, and on mouse events too: `(click.shift)` {since=0.38.0} |
+| `.exact` {since=0.38.0} | Runs only when the system keys held are exactly those written: `(keydown.ctrl.enter.exact)` skips Ctrl+Shift+Enter, and `(click.exact)` runs only for a click with none held. For key and mouse events |
+| `.left`, `.middle`, `.right` {since=0.38.0} | On mouse events (`(mousedown)`, `(mouseup)`, `(pointerdown)`, `(pointerup)`, `(auxclick)`, `(contextmenu)`), runs only for that button. `(click)` fires for the main button only, so `(click.middle)` and `(click.right)` are errors: use `(auxclick.middle)` and `(contextmenu)`. On key events `.left` and `.right` are still the arrow keys |
 | `.self` | Runs only when the event started on this element, not in a child |
 | `.once` | Runs the first time only |
 | `.prevent` | `$event.preventDefault()`: a form doesn't post, a link doesn't go |
@@ -44,7 +46,7 @@ A dot after the event's name adds a modifier. They run before the handler, in th
 <div class="backdrop" (click.self)="close()">…</div>
 ```
 
-An event a key or `.self` skips isn't prevented or stopped either. Modifiers are the island's. Without JavaScript, a form posts the usual way. Once the island loader is running (a module script: it starts when the page has been read), a submit on an island that hasn't attached yet, or a click on an element in it with a handler or a `[use]` or inside a form, is held (a plain link goes at once) and happens once, after attach, so the modifiers apply then (see [lazy attach](/guide/lazy-attach)); one before that happens the usual way, as without JavaScript. If the island's code fails to load (a deploy removed its file, the visitor went offline), the held submit or click happens without it: the form posts and the link goes, as without JavaScript. A misspelled modifier, or a key on `(click)`, is an error where you wrote it; so are `.capture` and `.exact`, which clarusjs doesn't have.
+An event a key or `.self` skips isn't prevented or stopped either. Modifiers are the island's. Without JavaScript, a form posts the usual way. Once the island loader is running (a module script: it starts when the page has been read), a submit on an island that hasn't attached yet, or a click on an element in it with a handler or a `[use]` or inside a form, is held (a plain link goes at once) and happens once, after attach, so the modifiers apply then (see [lazy attach](/guide/lazy-attach)); one before that happens the usual way, as without JavaScript. If the island's code fails to load (a deploy removed its file, the visitor went offline), the held submit or click happens without it: the form posts and the link goes, as without JavaScript. A misspelled modifier, or a key on `(click)`, is an error where you wrote it; so is `.capture`, which clarusjs doesn't have.
 
 ## $values {since=0.17.0}
 

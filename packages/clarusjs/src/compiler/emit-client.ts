@@ -168,7 +168,7 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
     let body = rewriteClient(e.handler, signals).trim()
     // $values (#444): values() in runtime/dom.ts, unless the handler declares its own.
     if (/\$values\b/.test(e.handler) && !/\b(?:const|let|var)\s+\$values\b/.test(e.handler)) body = `const $values = __cl_values(__cl_el, $event); ${body}`
-    const guard = guardCode(e.mods ?? [])
+    const guard = guardCode(e.mods ?? [], e.type)
     const end = body.includes('//') ? '\n  ' : ' ' // a trailing line comment must not swallow the closing `})`
     const fn = `${handlerAwaits(e.handler) ? 'async ' : ''}(${/__cl_el\b/.test(guard + body) ? '$event, __cl_el' : '$event'}) => { ${guard}${body}${end}}`
     lines.push(`__cl_on(${ctx}, ${e.index}, ${JSON.stringify(e.type + (e.mods?.some((m) => m.toLowerCase() === 'passive') ? '.passive' : ''))}, ${e.mods?.some((m) => m.toLowerCase() === 'once') ? `((__cl_done) => ${fn})(false)` : fn})`)

@@ -1,0 +1,9 @@
+<script lang="ts">
+  let log = state('')
+</script>
+
+<div>
+  <input placeholder="Search" (keydown.enter.exact)="log = 'search'" (keydown.ctrl.enter.exact)="log = 'search all'" />
+  <a href="/doc" (auxclick.middle)="log = 'new tab'" (click.left.exact)="log = 'open'" (contextmenu.right.prevent)="log = 'menu'">doc</a>
+  <output>{{ log }}</output>
+</div>
