@@ -18,6 +18,10 @@ export type ActionOptions<I, R> = {
     timeout?: number;
     concurrency?: 'join' | 'latest';
     invalidates?: KeyPrefix[] | ((input: I) => KeyPrefix[]);
+    optimistic?: {
+        key: CacheKey | ((input: I) => CacheKey);
+        update: (current: any, input: I) => unknown;
+    };
 } & Callbacks<R, I>;
 
 // api

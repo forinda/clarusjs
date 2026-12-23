@@ -1,26 +1,19 @@
-{{-- Fetching recipes: an optimistic update. The count goes up at once; if the server fails, it goes back down. --}}
+{{-- Fetching recipes: an optimistic update. The count goes up at once; if the server fails, it goes back down (#1106). --}}
 
 <script>
   import { action, json, request, resource } from 'clarusjs/fetch'
   let fail = state(false)
-  const likes = resource(({ signal }) => json('/api/demo-likes', { signal }))
-  const like = action(
-    (_, { signal }) => request('/api/demo-likes' + (fail ? '?fail=1' : ''), { method: 'POST', signal }),
-    {
-      onSuccess: (data) => likes.mutate(data), // the server's count
-      onError: () => likes.mutate({ likes: likes.value.likes - 1 }), // roll back
-    },
-  )
+  const likes = resource(({ signal }) => json('/api/demo-likes', { signal }), { key: () => ['demo-likes'] })
+  // Shown at once; the server's count once it answers, or the count before if it fails (#1106)
+  const like = action((_, { signal }) => request('/api/demo-likes' + (fail ? '?fail=1' : ''), { method: 'POST', signal }), {
+    optimistic: { key: ['demo-likes'], update: (current) => ({ likes: current.likes + 1 }) },
+  })
   const why = (e) => e?.data?.error ?? 'It failed.' // the server's message, from a non-2xx answer
-  function tap() {
-    likes.mutate({ likes: likes.value.likes + 1 }) // shown now
-    like.run()
-  }
 </script>
 
 <div id="recipe-optimistic">
   <p>
-    <button type="button" [disabled]="!likes.value || like.pending" (click)="tap()">
+    <button type="button" [disabled]="!likes.value || like.pending" (click)="like.run()">
       ♥ {{ likes.value ? likes.value.likes : '…' }}
     </button>
     <label><input type="checkbox" [(checked)]="fail" /> Make the server fail</label>

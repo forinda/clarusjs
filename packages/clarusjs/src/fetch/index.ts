@@ -344,6 +344,12 @@ export type ActionOptions<I, R> = {
   /** The cache keys the call changes (`[['posts'], ['post', id]]`, or a function of its input): invalidated when it
    * succeeds, before `onSuccess`, as `invalidate()` of each. */
   invalidates?: KeyPrefix[] | ((input: I) => KeyPrefix[])
+  /**
+   * An optimistic edit (#1106): `update` changes the cached entry at `key` at once. Once the last edit of the key
+   * settles, the key is fetched again (the server's answer wins); when every edit since its last confirmed value
+   * failed, that value comes back instead, with no request. A failure never undoes another edit still in flight.
+   */
+  optimistic?: { key: CacheKey | ((input: I) => CacheKey); update: (current: any, input: I) => unknown }
 } & Callbacks<R, I>
 
 /** Rejects with the signal's reason when it aborts: a call ends on cancel or timeout even if it ignores `signal`. */
@@ -386,6 +392,19 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
     const c = new AbortController()
     const signal = within(c.signal, options.timeout)
     const rec: { p?: Promise<R>; c: AbortController } = { c }
+    // #1106: the edit shows now; `done` settles it. The entry keeps its last confirmed value (b) while edits are in
+    // flight (o), and whether one of them worked (k).
+    const opt = options.optimistic
+    let done = (_ok: boolean) => {}
+    if (opt) {
+      const key = typeof opt.key == 'function' ? opt.key(input) : opt.key
+      const e = entryOf(key)
+      if (!e.o) { e.b = e.has ? [e.value] : undefined; e.k = false }
+      e.o = (e.o ?? 0) + 1
+      store(e, opt.update(e.value, input), ++e.seq)
+      release(e)
+      done = (ok) => { e.k ||= ok; if (--e.o!) return; e.k || !e.b ? invalidate(key) : store(e, e.b[0], ++e.seq) }
+    }
     // Registered before fn and subscribers run: an abort() from them (its island going away) finds and cancels it.
     calls.set(h, rec)
     const mine = () => calls.get(h) === rec // not cancelled, nor replaced
@@ -396,11 +415,13 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
         // What it changed is stale even if a newer call replaced this one (#1105); a throw is reported, as a callback's
         const keys = options.invalidates
         call(() => { for (const k of (typeof keys == 'function' ? keys(input) : keys) ?? []) invalidate(k) })
+        done(true)
         if (mine()) { end(() => result.set(v)); settled(options, true, v, undefined, input) }
         return v
       },
       (e) => {
         const err = signal.aborted ? signal.reason : e // a timeout or cancel, whatever the client threw (axios: CanceledError)
+        done(false)
         if (mine()) { end(() => error.set(err)); settled(options, false, undefined, err, input) }
         throw err
       },
@@ -426,6 +447,7 @@ type Entry = {
   seq: number // bumped by each request, invalidate(), setData() and mutate(): only the newest answer is stored
   pending?: Promise<unknown>; users: Set<User>; keep?: number; drop?: ReturnType<typeof setTimeout>
   ac?: AbortController // a resource's request: aborted when no resource waits for it
+  o?: number; b?: [unknown]; k?: boolean // optimistic edits in flight, the value before them, whether one worked (#1106)
 }
 const KEEP = 5 * 60_000
 const cache = new Map<string, Entry>()
