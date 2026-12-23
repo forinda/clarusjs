@@ -15,7 +15,13 @@ export function inputsLine(ir: ComponentIR): string {
     const bound = local === i.name ? local : `${propKey(i.name)}: ${local}`
     return i.default !== undefined ? `${bound} = ${i.default}` : bound
   })
-  return `  ${ir.inputs.some((i) => i.model) ? 'let' : 'const'} { ${parts.join(', ')} } = __cl_props;\n`
+  // defModel(() => d, { get }) (#833·8): the model reads through get, here too; the island is sent the value as it
+  // came (__cl_raw_), which the browser reads through get in its turn
+  const got = ir.inputs.filter((i) => i.options).map((i) => {
+    const local = propLocal(ir, i.name)
+    return `  const __cl_raw_${local} = ${local};\n  { const __cl_o = ${i.options}; if (__cl_o.get) ${local} = __cl_o.get(${local}) }\n`
+  })
+  return `  ${ir.inputs.some((i) => i.model) ? 'let' : 'const'} { ${parts.join(', ')} } = __cl_props;\n${got.join('')}`
 }
 
 /**

@@ -191,6 +191,24 @@ export function factories(code: string, js: string = code, options: { js?: boole
     if (fn.type !== 'ArrowFunctionExpression' || fn.params.length || fn.body.type === 'BlockStatement') fail(`${what}: the default is a function returning it, () => value`, fn.start)
     return fn.body
   }
+  // #833·8: defModel(() => d, { get, set }): an object written there, of get and set only. They run as the model is
+  // made, before the script: a let, const or class of the script isn't set yet (a function is: it's hoisted).
+  // ponytail: a parameter is told from a script name only at get's and set's own parameters, not in functions inside them.
+  const tdz = new Set(body.flatMap((s) => (s.type === 'VariableDeclaration' ? (s.declarations as N[]).flatMap((x) => identifiers(x.id)) : s.type === 'ClassDeclaration' && s.id ? [s.id.name] : [])))
+  const modelOptions = (o: N | undefined): N | undefined => {
+    if (!o) return undefined
+    if (o.type !== 'ObjectExpression') fail('defModel(): its options are an object written here, { get(v) { … }, set(v) { … } }', o.start)
+    for (const p of o.properties as N[]) {
+      const key = p.type === 'Property' && !p.computed ? (p.key.name ?? p.key.value) : undefined
+      if (key !== 'get' && key !== 'set') fail(`defModel(): its options are { get, set }: ${key === undefined ? 'a spread or a computed key' : `"${key}"`} isn't one`, p.start)
+      const fn = p.value as N
+      if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(fn.type)) fail(`defModel(): ${key} is a function of the value, ${key}: (v) => …`, fn.start)
+      const params = new Set((fn.params as N[]).flatMap((x) => identifiers(x)))
+      const late = identifiers(fn.body).find((x) => tdz.has(x) && !params.has(x))
+      if (late) fail(`defModel(): get and set run before the script: "${late}" isn't set yet (use an import, or a constant written in them)`, fn.start)
+    }
+    return o
+  }
   for (const stmt of body) {
     if (stmt.type !== 'VariableDeclaration') continue
     const d = stmt.declarations[0] as N
@@ -263,8 +281,9 @@ export function factories(code: string, js: string = code, options: { js?: boole
     } else if (kind === 'defModel') {
       if (stmt.kind !== 'let' || d.id.type !== 'Identifier') fail('defModel(): let name = defModel<Type>(() => default); the variable is the model, written to update the parent', stmt.start)
       const value = returned(call.arguments[0], 'defModel()')
+      const opts = modelOptions(call.arguments[1] as N | undefined)
       const doc = docBefore(stmt.start)
-      out.inputs.push({ name: d.id.name, nameStart: d.id.start, type: t ? typeText(t) : 'any', typeStart: t?.start ?? d.id.start, start: stmt.start, model: true, ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
+      out.inputs.push({ name: d.id.name, nameStart: d.id.start, type: t ? typeText(t) : 'any', typeStart: t?.start ?? d.id.start, start: stmt.start, model: true, ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(opts ? { options: js.slice(opts.start, opts.end), optionsTs: code.slice(opts.start, opts.end), optionsStart: opts.start } : {}), ...(doc ? { doc } : {}) })
     } else if (kind === 'defContext') {
       if (stmt.kind !== 'const' || d.id.type !== 'Identifier') fail('defContext(): const name = defContext(key, () => fallback)', stmt.start)
       // defContext(tabsKey, …): a typed key (an imported name, or a.b); defContext<T>(…): the variable's name is the context's

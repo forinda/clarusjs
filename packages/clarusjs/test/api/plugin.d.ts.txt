@@ -298,6 +298,9 @@ export type InputDecl = {
     optional?: true;
     bindingStart?: number;
     defaultTs?: string;
+    options?: string;
+    optionsTs?: string;
+    optionsStart?: number;
 };
 
 // Known (not exported here, reached from the exports above)

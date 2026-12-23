@@ -1251,3 +1251,15 @@ test('$slots is typed: a boolean for each of the component\'s slots, a slot it l
   expect(check({ 'src/components/card.tscl': `<div>@if ($slots.foot) {<slot name="head" />}</div>\n` }))
     .toEqual([expect.stringMatching(/^src\/components\/card\.tscl:1:18 Property 'foot' does not exist/)])
 })
+
+test('#833·8: defModel()\'s get and set are checked against the model\'s type, at their place', () => {
+  const stepper = (opts: string) => ({ 'src/stepper.tscl': `<script lang="ts">
+  let count = defModel<number>(() => 0, ${opts})
+</script>
+<button (click)="count = count + 1">{{ count }}</button>
+` })
+  expect(check(stepper('{ get: (v) => Math.max(0, v), set(v) { return Math.round(v) } }'))).toEqual([])
+  const wrong = check(stepper("{ set: (v) => String(v) }")).join('\n')
+  expect(wrong).toMatch(/src\/stepper\.tscl:2:\d+ Type '\(v: number\) => string' is not assignable to type '\(v: number\) => number'/)
+  expect(check(stepper('{ get: (v) => v.toUpperCase() }')).join('\n')).toMatch(/src\/stepper\.tscl:2:\d+ .*toUpperCase/)
+})

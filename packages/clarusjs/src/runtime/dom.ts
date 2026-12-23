@@ -896,19 +896,22 @@ export function prop(ctx: Ctx, index: number, name: string, fn: () => unknown, c
  * it with own().
  * @internal Compiled components call this; apps don't.
  */
-export function modelInput<T>(root: Element, name: string, initial: T): Signal<T> & { own(value: T): void } {
+export function modelInput<T>(root: Element, name: string, initial: T, o: { get?(v: T): T; set?(v: T): T } = {}): Signal<T> & { own(value: T): void } {
   const value = state(initial)
   // #833: follow the prop only when the JSON the parent sent changes
   const sent = () => JSON.stringify(JSON.parse(root.getAttribute('p') ?? '{}')[name])
   let was = sent()
   return {
     initial,
-    get: value.get,
+    // defModel(() => d, { get, set }) (#833·8): what's kept is set(next), here and in the parent; it's read through get.
+    // A set that throws writes nothing.
+    get: o.get ? () => o.get!(value.get()) : value.get,
     own(next) { if (was !== (was = sent())) value.set(next) },
     // It keeps what it wrote whether or not a parent takes it: the parent's new props come after the event's handlers
     // (one batch, #1299), and a second write in the same handler reads this one. The parent's props then win. Its own
     // batch too, for a write with none running (after an await, #1311 review): the parent's answer comes after it.
     set(next) {
+      if (o.set) next = o.set(next)
       batch(() => {
         root.dispatchEvent(new CustomEvent('cl:model', { detail: { name, value: next }, bubbles: true, cancelable: true }))
         value.set(next)

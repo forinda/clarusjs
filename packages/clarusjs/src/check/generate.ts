@@ -430,6 +430,13 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // An input the template doesn't read isn't an unused variable of this generated code.
     emit(`  __cl_use([${list.map((x) => x.name).join(', ')}]);\n`)
   }
+  // defModel(() => d, { get, set }) (#833·8): as written, at its place, each a function of the model's type
+  for (const input of parsed.inputs) {
+    if (input.optionsTs === undefined || input.optionsStart === undefined) continue
+    emit('  __cl_use((')
+    copy(input.optionsTs, input.optionsStart)
+    emit(`) satisfies { get?(v: ${input.type}): ${input.type}; set?(v: ${input.type}): ${input.type} });\n`)
+  }
   if (parsed.props) {
     // defProps<T>(): read as props.name; a prop with a default is always there.
     const defaulted = parsed.inputs.filter((i) => parsed.props!.keys.includes(i.name) && i.default !== undefined).map((i) => JSON.stringify(i.name))

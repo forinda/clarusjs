@@ -1,0 +1,12 @@
+<script lang="ts">
+  // Read never below zero; written rounded, and never past 10
+  let count = defModel<number>(() => 0, {
+    get: (v) => Math.max(0, v),
+    set(v) {
+      if (v > 10) throw new RangeError('at most 10')
+      return Math.round(v)
+    },
+  })
+</script>
+
+<button type="button" (click)="count = count + 1">{{ count }}</button>

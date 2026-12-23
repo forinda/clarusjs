@@ -108,7 +108,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   // A @model input writes to the parent island (a cl:model event); new props set it with own().
   for (const i of inputs) {
     out += i.model
-      ? `  const ${propLocal(ir, i.name)} = __cl_modelInput(__cl_root, ${JSON.stringify(i.name)}, ${value(i, '__cl_props')});\n`
+      ? `  const ${propLocal(ir, i.name)} = __cl_modelInput(__cl_root, ${JSON.stringify(i.name)}, ${value(i, '__cl_props')}${i.options ? `, ${i.options}` : ''});\n`
       : `  const ${propLocal(ir, i.name)} = state(${value(i, '__cl_props')});\n`
   }
   out += inputsLine({ ...ir, inputs: ir.inputs.filter((i) => !inputs.includes(i)) })
