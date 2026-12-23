@@ -11,6 +11,10 @@ description: "A dialog against one side of the screen, for navigation, filters o
 
 <div class="demo-frame"><sheetDemo /></div>
 
+## When to use
+
+<whenToUse name="sheet" />
+
 ## Usage
 
 The parts come from `@clarusjs/ui-primitives`; the look is `sheet.css`, imported once. Without JavaScript it opens and closes (Escape, a click outside, its close button); `swipeToClose(dialog)` from `@clarusjs/ui-primitives/swipe.js` adds dragging it toward its side to close it, as the demo does (see [Swipe](/components/swipe)).

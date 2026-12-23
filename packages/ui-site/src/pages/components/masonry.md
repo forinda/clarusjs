@@ -11,6 +11,10 @@ description: "Photos or cards in columns at their own heights, as many columns a
 
 <div class="demo-frame"><masonryDemo /></div>
 
+## When to use
+
+<whenToUse name="masonry" />
+
 ## Usage
 
 Put anything inside: each child is an item, kept whole in its column. `width` is the narrowest a column gets (`14rem` unless you say): on a wide screen that's several columns, on a phone one. The gap is `--ui-masonry-gap` (the `--ui-space-3` step). It's CSS multi-column, so there's no JavaScript and no measuring: items read down each column, then across, which suits photos and cards; for a list whose order matters across rows, use a grid.

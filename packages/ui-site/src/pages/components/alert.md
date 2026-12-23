@@ -11,6 +11,10 @@ description: "A message box with a title, plain or destructive."
 
 <div class="demo-frame"><alertDemo /></div>
 
+## When to use
+
+<whenToUse name="alert" />
+
 ## Usage
 
 <<< ../../registry/alert-demo.tscl

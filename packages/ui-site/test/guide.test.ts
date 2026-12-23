@@ -15,11 +15,9 @@ test('every interactive component, and every native-behaviour one, has a keyboar
   for (const e of components) for (const [key, does] of e.keys ?? []) expect(key && does, e.name).toBeTruthy()
 })
 
-test('use cases come 3-5 to an entry, alternatives 1-3, each naming another entry', () => {
-  const withUses = components.filter((e) => e.useCases)
-  expect(withUses.length).toBeGreaterThanOrEqual(10)
-  for (const e of withUses) {
-    expect(e.useCases!.length, e.name).toBeGreaterThanOrEqual(3)
+test('every component has 3-5 use cases and 1-3 alternatives, each naming another entry', () => {
+  for (const e of components) {
+    expect(e.useCases?.length ?? 0, e.name).toBeGreaterThanOrEqual(3)
     expect(e.useCases!.length, e.name).toBeLessThanOrEqual(5)
     expect(e.instead?.length ?? 0, e.name).toBeGreaterThanOrEqual(1)
     expect(e.instead!.length, e.name).toBeLessThanOrEqual(3)

@@ -11,6 +11,10 @@ description: "A round picture of someone, or their initials."
 
 <div class="demo-frame"><avatarDemo /></div>
 
+## When to use
+
+<whenToUse name="avatar" />
+
 ## Usage
 
 Without a `src`, or when the picture fails to load (a 404, blocked, offline), the fallback shows: `fallback` (initials) or what fills the `fallback` slot (an icon), with `role="img"` named by `alt`. The root's `data-state` is `loading`, `loaded` or `error`, so your CSS can follow it; `delay` shows the fallback while a slow picture loads, after that many milliseconds. The server renders the picture as before: a working one needs no JavaScript to show.

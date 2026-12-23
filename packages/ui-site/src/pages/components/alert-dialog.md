@@ -11,6 +11,10 @@ description: "A dialog that asks before something can't be undone."
 
 <div class="demo-frame"><alertDialogDemo /></div>
 
+## When to use
+
+<whenToUse name="alert-dialog" />
+
 ## Usage
 
 <<< ../../registry/alert-dialog-demo.tscl

@@ -401,4 +401,53 @@ export const USES: Record<string, Pick<Guide, 'useCases' | 'instead'>> = {
     useCases: ['Search results across pages', 'A blog\'s list of posts', 'A table\'s pages'],
     instead: [['the list should keep growing as it scrolls', 'virtual-list']],
   },
+  // Overlay
+  'preview-card': {
+    useCases: ['A person\'s card over their name in a feed', 'A page\'s summary over a link to it', 'A product\'s picture and price over its name'],
+    instead: [['it is a short label for a control', 'tooltip'], ['it holds controls to use', 'popover']],
+  },
+  sheet: {
+    useCases: ['Navigation on a phone', 'Filters beside a list of results', 'A form or details that slide in without leaving the page'],
+    instead: [['it belongs in the middle of the screen', 'dialog'], ['it stays beside the page on larger screens', 'sidebar']],
+  },
+  'alert-dialog': {
+    useCases: ['Delete a project, an account or a file', 'Leave a page with unsaved changes', 'Cancel a subscription'],
+    instead: [['the step can be undone, so a toast with Undo is enough', 'toast'], ['it has more to show than a question', 'dialog']],
+  },
+  command: {
+    useCases: ['A ⌘K palette to jump to any page or setting', 'Run an action by typing its name', 'Search across an app\'s records from anywhere'],
+    instead: [['it picks a value for one field', 'combobox'], ['there are only a few actions', 'menu']],
+  },
+  // Media
+  carousel: {
+    useCases: ['Product photos on a product page', 'Testimonials one at a time', 'A row of cards that swipes on phones'],
+    instead: [['all the pictures should show at once', 'masonry'], ['the slides are pages of a list', 'pagination']],
+  },
+  avatar: {
+    useCases: ['A person in a comment or a message', 'The signed-in account in a header', 'A team\'s members in a row'],
+    instead: [['it is a status or a count', 'badge']],
+  },
+  masonry: {
+    useCases: ['A photo gallery', 'A board of notes or pins', 'Cards of many heights, such as testimonials'],
+    instead: [['every item has one shape', 'aspect-ratio'], ['the items need a reading order across rows', 'card']],
+  },
+  // Chart
+  chart: {
+    useCases: ['Visits or sales over time on a dashboard', 'A comparison of a few categories', 'A small chart in a report, drawn on the server'],
+    instead: [['the reader should pick a range and read each point', 'chart-interactive'], ['it is one value against a maximum', 'meter']],
+  },
+  'chart-interactive': {
+    useCases: ['A dashboard chart with 7, 30 and 90 day views', 'Read each point\'s value under the pointer or with the arrow keys', 'Compare two series over time'],
+    instead: [['the chart only needs to be seen', 'chart'], ['the exact numbers matter most', 'table']],
+  },
+  // Button
+  'button-group': {
+    useCases: ['Previous and Next together', 'Save with a menu of other ways to save', 'Zoom in and out'],
+    instead: [['one of them stays pressed', 'toggle'], ['it is a longer row of tools', 'toolbar']],
+  },
+  // Messages
+  alert: {
+    useCases: ['An error at the top of a form', 'A notice on a page: maintenance, a trial ending', 'A warning before a risky setting'],
+    instead: [['it comes and goes after an action', 'toast'], ['it needs an answer before anything else', 'alert-dialog']],
+  },
 }

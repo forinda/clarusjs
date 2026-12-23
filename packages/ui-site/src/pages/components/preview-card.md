@@ -11,6 +11,10 @@ description: "A card that opens while a link is hovered or focused: a preview of
 
 <div class="demo-frame"><previewCardDemo /></div>
 
+## When to use
+
+<whenToUse name="preview-card" />
+
 ## Usage
 
 The parts come from `@clarusjs/ui-primitives`; the look is `preview-card.css`, imported once. `<preview-card-trigger>` is the link (`href`) and `<preview-card>` the card it previews, a hint popover placed beside the link by CSS anchor positioning (`side`, flipping when there's no room); it doesn't close other popovers.
