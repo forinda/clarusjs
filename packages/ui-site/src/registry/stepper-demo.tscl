@@ -24,14 +24,14 @@
   <uiStepper label="Checkout" [steps]="names" [current]="at" />
   <fieldset id="order-contact" data-cl-step>
     <legend>Contact</legend>
-    <uiField id="order-name" label="Name" required autocomplete="name" [(value)]="order.name" />
-    <uiField id="order-email" label="Email" type="email" required autocomplete="email" [(value)]="order.email" />
+    <uiField id="order-name" label="Name" required autocomplete="name" placeholder="Ada Lovelace" [(value)]="order.name" />
+    <uiField id="order-email" label="Email" type="email" required autocomplete="email" placeholder="you@example.com" [(value)]="order.email" />
     <div class="actions"><uiButton type="button" (click)="f.next()">Next</uiButton></div>
   </fieldset>
   <fieldset id="order-shipping" data-cl-step>
     <legend>Shipping</legend>
-    <uiField id="order-address" label="Street address" required autocomplete="street-address" [(value)]="order.address" />
-    <uiField id="order-city" label="City" required autocomplete="address-level2" [(value)]="order.city" />
+    <uiField id="order-address" label="Street address" required autocomplete="street-address" placeholder="12 Kimathi Street" [(value)]="order.address" />
+    <uiField id="order-city" label="City" required autocomplete="address-level2" placeholder="Nairobi" [(value)]="order.city" />
     <div class="actions">
       <uiButton type="button" variant="outline" (click)="f.back()">Back</uiButton>
       <uiButton type="button" (click)="f.next()">Next</uiButton>
