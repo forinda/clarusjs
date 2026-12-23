@@ -1,0 +1,28 @@
+@import './sortable-list.css'
+@import uiSortableList from '@clarusjs/ui-primitives/sortable-list.tscl'
+{{-- A survey question, "rank what matters to you": the order is the answer, and the top pick is said back. --}}
+
+<script lang="ts">
+  const names = { offline: 'Works offline', sso: 'Single sign-on', export: 'Export to CSV', themes: 'Dark mode' }
+  let ranking = state(['export', 'offline', 'sso', 'themes'])
+</script>
+
+<div class="survey">
+  <p class="question" id="rank-question">Rank what matters most to your team, the most important first.</p>
+  <uiSortableList label="Features, most important first" [labels]="names" [(value)]="ranking" />
+  <p class="pick">Your top pick: <output>{{ names[ranking[0]] }}</output></p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    max-width: 340px;
+  }
+  .question, .pick {
+    margin: 0;
+  }
+  .pick {
+    color: var(--ui-muted-fg);
+  }
+</style>

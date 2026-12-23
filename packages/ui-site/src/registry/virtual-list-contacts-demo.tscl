@@ -1,0 +1,56 @@
+@import './virtual-list.css'
+{{-- An address book of 5,000 people, A to Z: a letter heads the first name under it, and only the rows in view exist. --}}
+
+<script lang="ts">
+  import { virtualList, type Range } from '@clarusjs/ui-primitives/virtual-list.js'
+  const SIZE = 49 // a row's height, until rows are measured
+  const FIRST = ['Abena', 'Bilal', 'Carmen', 'Dawit', 'Esi', 'Farah', 'Gustavo', 'Hana', 'Imani', 'Jomo', 'Kaito', 'Lerato', 'Mateo', 'Nia', 'Omar', 'Priya', 'Quang', 'Rania', 'Sipho', 'Tariq', 'Uzma', 'Viktor', 'Wanjiru', 'Ximena', 'Yusuf', 'Zainab']
+  const LAST = ['Adeyemi', 'Banda', 'Costa', 'Diallo', 'Eze', 'Fofana', 'Gomez', 'Haddad']
+  const people = Array.from({ length: 5000 }, (_, i) => {
+    const first = FIRST[Math.floor((i / 5000) * FIRST.length)]!
+    return { id: i, name: `${first} ${LAST[i % LAST.length]}`, phone: `+254 7${String(10000000 + i * 7919).slice(-8)}` }
+  })
+  const letter = (i: number) => (i === 0 || people[i]!.name[0] !== people[i - 1]!.name[0] ? people[i]!.name[0] : '')
+  let range = state<Range>({ start: 0, end: 16, before: 0, after: (people.length - 16) * SIZE })
+  const wire = (el: HTMLElement): (() => void) => virtualList(el, { count: () => people.length, size: SIZE, onRange: (r) => { range = r } })
+</script>
+
+<div class="contacts">
+  <div data-part="virtual-list" role="region" aria-label="Contacts" tabindex="0" [use]="wire">
+    <ul [style]="'padding-block: ' + range.before + 'px ' + range.after + 'px'">
+      @for (p of people.slice(range.start, range.end); track p.id) {
+        <li [data-index]="p.id" tabindex="-1" [aria-setsize]="people.length" [aria-posinset]="p.id + 1">
+          @if (letter(p.id)) {
+            <span class="letter" aria-hidden="true">{{ letter(p.id) }}</span>
+          }
+          <span class="name">{{ p.name }}</span> <small>{{ p.phone }}</small>
+        </li>
+      }
+    </ul>
+  </div>
+  <p class="count">5,000 contacts.</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    max-width: 420px;
+  }
+  ul {
+    margin: 0;
+    padding-inline: 0;
+    list-style: none;
+  }
+  .letter {
+    display: block;
+    font-weight: var(--ui-weight-semibold);
+    color: var(--ui-accent);
+  }
+  small, .count {
+    color: var(--ui-muted-fg);
+  }
+  .count {
+    margin: 0;
+  }
+</style>

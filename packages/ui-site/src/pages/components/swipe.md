@@ -26,6 +26,24 @@ description: "Swipe gestures: reveal a row's actions, dismiss a toast, drag a sh
 
 <<< ../../registry/swipe-demo.tscl
 
+## Examples
+
+### Notifications
+
+Swiped left, a notification offers Dismiss; Tab reaches each Dismiss too, and the row slides aside for it.
+
+<div class="demo-frame"><swipeNotificationsDemo /></div>
+
+<<< ../../registry/swipe-notifications-demo.tscl
+
+### Today's tasks
+
+Two actions behind each task: Snooze moves it to tomorrow, Done takes it off.
+
+<div class="demo-frame"><swipeTasksDemo /></div>
+
+<<< ../../registry/swipe-tasks-demo.tscl
+
 ## Options
 
 | Option | What it does |

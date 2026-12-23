@@ -1,0 +1,33 @@
+@import './sortable-list.css'
+@import uiSortableList from '@clarusjs/ui-primitives/sortable-list.tscl'
+{{-- A queue you reorder: what plays next follows the list, and its length stays the same whatever the order. --}}
+
+<script lang="ts">
+  const tracks: Record<string, { title: string; seconds: number }> = {
+    rain: { title: 'Rain on Tin', seconds: 192 },
+    harbour: { title: 'Harbour Lights', seconds: 245 },
+    late: { title: 'Late Train', seconds: 178 },
+    river: { title: 'River Road', seconds: 211 },
+  }
+  const time = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+  const names = Object.fromEntries(Object.entries(tracks).map(([k, t]) => [k, `${t.title} (${time(t.seconds)})`]))
+  let queue = state(['harbour', 'rain', 'river', 'late'])
+  const total = Object.values(tracks).reduce((n, t) => n + t.seconds, 0)
+</script>
+
+<div class="queue">
+  <uiSortableList label="Up next" [labels]="names" [(value)]="queue" />
+  <p class="next">Plays next: <output>{{ tracks[queue[0]].title }}</output> · {{ time(total) }} in all</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    max-width: 340px;
+  }
+  .next {
+    margin: 0;
+    color: var(--ui-muted-fg);
+  }
+</style>
