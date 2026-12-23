@@ -28,7 +28,12 @@
     brandTokens,
     siteCss,
     toCss,
+    toDtcg,
     warnings,
+    oklch,
+    fromLch,
+    tint,
+    tintOf,
   } from '~/theme/model.ts'
   import { SCOPE, SOURCE_KEY, STORAGE_KEY, loadFonts } from '~/theme/apply.ts'
   import { DENSITIES, FONTS, HEADINGS, MONOS, SHADOWS, SIZES } from '~/theme/options.ts'
@@ -124,6 +129,21 @@
     for (const [key, v] of Object.entries(brandTokens(value))) set(key, v)
   }
   const radius = (event) => set('radius', event.target.value + 'px')
+  // #1210: the accent as OKLCH (lightness, chroma, hue), and the neutrals' tint (chroma and hue, each keeping its
+  // lightness). The hex stays what is stored and exported; these edit it.
+  const lch = (i) => oklch(theme[mode].accent)[i]
+  function accentLch(i, value) {
+    const next = oklch(theme[mode].accent)
+    next[i] = Number(value)
+    brand(fromLch(next))
+  }
+  const tinted = (i) => tintOf(theme[mode])[i]
+  function neutrals(i, value) {
+    const [C, h] = tintOf(theme[mode])
+    const next = i === 0 ? tint(theme[mode], Number(value), h) : tint(theme[mode], C, Number(value))
+    for (const k of ['bg', 'raised', 'overlay', 'border', 'fg', 'muted', 'input']) if (next[k] !== theme[mode][k]) set(k, next[k])
+  }
+  const fixed = (v, d) => Number(v).toFixed(d)
   function font(key, value) {
     set(key, value)
     loadFonts(value)
@@ -158,6 +178,14 @@
       await navigator.clipboard.writeText(`${location.origin}/theme?t=${encodeURIComponent(encode(theme, base))}`)
       shared = true
       setTimeout(() => (shared = false), 1500)
+    } catch {}
+  }
+  let exported = state(false)
+  async function exportTokens() {
+    try {
+      await navigator.clipboard.writeText(toDtcg(theme))
+      exported = true
+      setTimeout(() => (exported = false), 1500)
     } catch {}
   }
   async function copy() {
@@ -229,11 +257,20 @@
       const input = el.querySelector('[data-part="slider"]')
       if (input instanceof HTMLInputElement && input.value !== value) input.value = value
     })
+    // The OKLCH sliders, likewise: set in place from the colours they edit (a preset, the mode, another control).
+    const lchSync = effect(() => {
+      const values = { 'accent-0': lch(0), 'accent-1': lch(1), 'accent-2': lch(2), 'tint-0': tinted(0), 'tint-1': tinted(1) }
+      for (const input of el.querySelectorAll('input[data-lch]')) {
+        const v = String(values[input.dataset.lch])
+        if (document.activeElement !== input && input.value !== v) input.value = v
+      }
+    })
     el.setAttribute('data-ready', '')
     return () => {
       stop()
       save()
       slide()
+      lchSync()
       watch.disconnect()
       dark.removeEventListener('change', follow)
     }
@@ -276,6 +313,28 @@
           />
         </span>
       </label>
+      <div class="tb-lch" role="group" aria-label="Brand as OKLCH">
+        <label class="row">
+          <span class="row-label">Lightness</span>
+          <span class="row-end"><span class="row-value">{{ fixed(lch(0), 2) }}</span><input type="range" data-lch="accent-0" min="0.2" max="0.95" step="0.01" aria-label="Brand lightness" (input)="accentLch(0, $event.target.value)" /></span>
+        </label>
+        <label class="row">
+          <span class="row-label">Chroma</span>
+          <span class="row-end"><span class="row-value">{{ fixed(lch(1), 3) }}</span><input type="range" data-lch="accent-1" min="0" max="0.37" step="0.005" aria-label="Brand chroma" (input)="accentLch(1, $event.target.value)" /></span>
+        </label>
+        <label class="row">
+          <span class="row-label">Hue</span>
+          <span class="row-end"><span class="row-value">{{ fixed(lch(2), 0) }}°</span><input type="range" data-lch="accent-2" min="0" max="360" step="1" aria-label="Brand hue" (input)="accentLch(2, $event.target.value)" /></span>
+        </label>
+        <label class="row">
+          <span class="row-label">Neutral tint</span>
+          <span class="row-end"><span class="row-value">{{ fixed(tinted(0), 3) }}</span><input type="range" data-lch="tint-0" min="0" max="0.05" step="0.002" aria-label="Neutral chroma" (input)="neutrals(0, $event.target.value)" /></span>
+        </label>
+        <label class="row">
+          <span class="row-label">Neutral hue</span>
+          <span class="row-end"><span class="row-value">{{ fixed(tinted(1), 0) }}°</span><input type="range" data-lch="tint-1" min="0" max="360" step="1" aria-label="Neutral hue" (input)="neutrals(1, $event.target.value)" /></span>
+        </label>
+      </div>
       <details class="tb-colours">
         <summary><span class="row-label">Every colour ({{ mode }})</span><icon name="lucide:chevron-down" /></summary>
         @for (g of GROUPS; track g.title) {
@@ -342,6 +401,7 @@
   </div>
   <div class="tb-foot">
     <uiButton (click)="copy()"><icon name="lucide:copy" /> {{ copied ? 'Copied' : 'Copy CSS' }}</uiButton>
+    <uiButton variant="ghost" [aria-label]="exported ? 'Tokens copied' : 'Copy design tokens (DTCG JSON)'" (click)="exportTokens()"><icon name="lucide:braces" /></uiButton>
     <uiButton variant="ghost" aria-label="Shuffle" (click)="shuffle()"><icon name="lucide:shuffle" /></uiButton>
     <uiButton variant="ghost" [aria-label]="shared ? 'Link copied' : 'Share link'" (click)="share()"><icon name="lucide:link" /></uiButton>
     <uiButton variant="ghost" aria-label="Reset" (click)="reset()"><icon name="lucide:rotate-ccw" /></uiButton>
@@ -556,6 +616,11 @@
   }
   .theme-builder .warn[hidden] {
     display: none;
+  }
+  /* #1210: the brand's OKLCH channels and the neutrals' tint, under the brand row. */
+  .theme-builder .tb-lch input[type='range'] {
+    width: 120px;
+    accent-color: var(--ui-accent);
   }
   /* #1211: what the colour guidance warns against, each with a link to why. */
   .theme-builder .tb-warnings {

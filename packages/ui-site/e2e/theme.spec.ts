@@ -181,6 +181,26 @@ test('theme builder: a failing pair shows a warning next to its control, in the 
   await expect(warning).toBeVisible()
 })
 
+test('#1210 theme builder: the brand edits as OKLCH, the neutrals take a tint, and the tokens copy as DTCG JSON', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await openBuilder(page)
+  const range = (name: string, value: string) => page.getByLabel(name, { exact: true }).evaluate((el: HTMLInputElement, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })) }, value)
+  const before = await token(page, 'accent')
+  await range('Brand hue', '300')
+  await expect.poll(() => token(page, 'accent')).not.toBe(before)
+  await range('Brand lightness', '0.4')
+  const accent = await token(page, 'accent')
+  await range('Neutral chroma', '0.03')
+  await range('Neutral hue', '80')
+  await expect.poll(() => token(page, 'fg')).not.toBe('#112323')
+  await page.getByRole('button', { name: 'Copy design tokens (DTCG JSON)' }).click()
+  const json = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()))
+  expect(json.light.color.accent.$value.hex).toBe(accent)
+  expect(json.light.color.accent.$value.colorSpace).toBe('oklch')
+  expect(json.light.color.accent.$value.components[0]).toBeCloseTo(0.4, 1)
+  expect(json.radius.md.$type).toBe('dimension')
+})
+
 test('#1211 theme builder: a saturated accent or tinted background warns, with a link to why; fixing it clears the warning', async ({ page }) => {
   await openBuilder(page)
   const list = page.getByRole('list', { name: 'Colour warnings' })

@@ -191,6 +191,58 @@ export function oklch(hex: string): [L: number, C: number, h: number] {
   return [L, C, ((h * 180) / Math.PI + 360) % 360]
 }
 
+/** A colour from OKLCH (lightness 0 to 1, chroma, hue in degrees), as #rrggbb (clamped into sRGB). */
+export const fromLch = ([L, C, h]: [number, number, number]): string => fromOklch([L, C, (h * Math.PI) / 180])
+
+const TINTED = ['bg', 'raised', 'overlay', 'border', 'fg', 'muted', 'input']
+/** The neutrals (surfaces, lines, text, control boundaries) with this chroma and hue, each keeping its lightness (#1210). */
+export function tint(set: Record<string, string>, C: number, h: number): Record<string, string> {
+  const out = { ...set }
+  for (const k of TINTED) if (HEX.test(set[k] ?? '')) out[k] = fromLch([oklch(set[k]!)[0], C, h])
+  return out
+}
+/** The neutrals' tint: the chroma and hue of the most tinted one (a grey has 0 and 0). */
+export function tintOf(set: Record<string, string>): [C: number, h: number] {
+  let best: [number, number] = [0, 0]
+  for (const k of TINTED) if (HEX.test(set[k] ?? '')) { const [, C, h] = oklch(set[k]!); if (C > best[0]) best = [C, h] }
+  return best[0] < 0.002 ? [0, 0] : best
+}
+
+const r = (v: number, digits: number) => Math.round(v * 10 ** digits) / 10 ** digits
+const families = (v: string) => v.split(',').map((f) => f.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean)
+/**
+ * The theme as Design Tokens Community Group JSON (format 2025.10, #1210), for design tools: each mode's colours as
+ * OKLCH with their hex, the radii, space and type steps as dimensions, the fonts, weights and two typography
+ * composites (body and heading) that refer to them.
+ */
+export function toDtcg(theme: Theme): string {
+  const color = (set: Record<string, string>) => Object.fromEntries(Object.entries(set).filter(([k, v]) => !MODELESS.includes(k) && HEX.test(v)).map(([k, v]) => {
+    const [L, C, h] = oklch(v)
+    return [k, { $type: 'color', $value: { colorSpace: 'oklch', components: [r(L, 4), r(C, 4), r(h, 2)], hex: v } }]
+  }))
+  const dim = (value: number, unit: 'px' | 'rem') => ({ $type: 'dimension', $value: { value: r(value, 4), unit } })
+  const l = theme.light
+  const unit = parseFloat(l.space ?? '4px'), radius = parseFloat(l.radius ?? '8px'), base = parseFloat(l['font-size'] ?? '0.875rem'), ratio = 1.2
+  const sizes: Record<string, number> = { xs: base - 0.125, sm: base - 0.0625, md: base }
+  let step = base
+  for (const k of ['lg', 'xl', '2xl', '3xl', '4xl']) sizes[k] = step *= ratio
+  const body = families(l.font ?? 'system-ui, sans-serif')
+  const heading = (l['font-heading'] ?? '').startsWith('var(') ? body : families(l['font-heading']!)
+  return JSON.stringify({
+    light: { color: color(theme.light) },
+    dark: { color: color(theme.dark) },
+    radius: { sm: dim(radius / 2, 'px'), md: dim(radius, 'px'), lg: dim(radius * 1.5, 'px'), full: dim(999, 'px') },
+    space: Object.fromEntries(SPACE_STEPS.map((n) => [String(n), dim(n * unit, 'px')])),
+    font: { body: { $type: 'fontFamily', $value: body }, heading: { $type: 'fontFamily', $value: heading }, mono: { $type: 'fontFamily', $value: families(l['font-mono'] ?? 'ui-monospace, monospace') } },
+    'font-size': Object.fromEntries(Object.entries(sizes).map(([k, v]) => [k, dim(v, 'rem')])),
+    'font-weight': Object.fromEntries([['regular', 400], ['medium', 500], ['semibold', 600], ['bold', 700]].map(([k, v]) => [k, { $type: 'fontWeight', $value: v }])),
+    typography: {
+      body: { $type: 'typography', $value: { fontFamily: '{font.body}', fontSize: '{font-size.md}', fontWeight: '{font-weight.regular}', lineHeight: 1.5, letterSpacing: { value: 0, unit: 'px' } } },
+      heading: { $type: 'typography', $value: { fontFamily: '{font.heading}', fontSize: '{font-size.2xl}', fontWeight: '{font-weight.semibold}', lineHeight: 1.25, letterSpacing: { value: r(-0.01 * sizes['2xl']!, 4), unit: 'rem' } } },
+    },
+  }, null, 2)
+}
+
 /** A warning beside the contrast list (#1211): what the colour guidance warns against, and where it says why. */
 export type Warning = { id: 'saturated-accent' | 'tinted-neutrals' | 'clashing-hues' | 'low-spread'; message: string; href: string }
 const NEUTRALS = ['bg', 'raised', 'overlay', 'border', 'fg', 'muted']

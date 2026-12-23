@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
-import { NON_TEXT, PAIRS, contrast, darkFrom, decode, encode, fromOklch, toCss, warnings, type Theme } from '../src/theme/model.ts'
+import { NON_TEXT, PAIRS, contrast, darkFrom, decode, encode, fromOklch, toCss, warnings, oklch, fromLch, tint, toDtcg, type Theme } from '../src/theme/model.ts'
 import { presets } from '../src/theme/presets.ts'
 import { TOKEN_NAMES } from '../src/theme/names.ts'
 import { collapse, tokenRules } from './css.ts'
@@ -236,4 +236,41 @@ test('warnings: a saturated accent, tinted neutrals, clashing saturated hues and
     expect(w.message.length, w.id).toBeGreaterThan(20)
     expect(w.href, w.id).toMatch(/^https:\/\/inspo\.clarusjs\.com\/learn\//)
   }
+})
+
+// #1210: the accent and the neutrals edited as OKLCH; the theme exported as DTCG tokens (format 2025.10).
+test('oklch() and fromLch() round-trip a colour within a step of each channel', () => {
+  for (const hex of ['#0b6e70', '#b42318', '#ffffff', '#112323', '#4f46e5']) {
+    const back = fromLch(oklch(hex))
+    const d = (a: string, b: string) => Math.max(...[1, 3, 5].map((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16))))
+    expect(d(back, hex), hex).toBeLessThanOrEqual(1)
+  }
+})
+
+test('tint(): every neutral keeps its lightness and takes the chroma and hue; chroma 0 is grey', () => {
+  const set = tint(presets.teal.light, 0.02, 80)
+  for (const k of ['bg', 'raised', 'overlay', 'border', 'fg', 'muted', 'input']) {
+    expect(oklch(set[k]!)[0], k).toBeCloseTo(oklch(presets.teal.light[k]!)[0], 1)
+    if (oklch(set[k]!)[0] < 0.97) expect(Math.abs(oklch(set[k]!)[2] - 80), k).toBeLessThan(15)
+  }
+  expect(set.accent).toBe(presets.teal.light.accent)
+  for (const k of ['bg', 'fg', 'border']) expect(oklch(tint(presets.teal.light, 0, 0)[k]!)[1], k).toBeLessThan(0.005)
+})
+
+test('toDtcg(): colours per mode as OKLCH with hex, radius and space as dimensions, fonts and type steps, every token typed', () => {
+  const json = JSON.parse(toDtcg(presets.teal))
+  expect(json.light.color.accent.$type).toBe('color')
+  expect(json.light.color.accent.$value.colorSpace).toBe('oklch')
+  expect(json.light.color.accent.$value.hex).toBe(presets.teal.light.accent)
+  expect(json.light.color.accent.$value.components).toHaveLength(3)
+  expect(json.dark.color.bg.$value.hex).toBe(presets.teal.dark.bg)
+  expect(json.radius.md).toEqual({ $type: 'dimension', $value: { value: 8, unit: 'px' } })
+  expect(json.space['4']).toEqual({ $type: 'dimension', $value: { value: 16, unit: 'px' } })
+  expect(json.font.body).toEqual({ $type: 'fontFamily', $value: ['system-ui', 'sans-serif'] })
+  expect(json['font-size'].md).toEqual({ $type: 'dimension', $value: { value: 0.875, unit: 'rem' } })
+  expect(json.typography.body.$type).toBe('typography')
+  expect(json.typography.body.$value.fontSize).toBe('{font-size.md}')
+  // Every leaf carries a $type
+  const leaves = (o: Record<string, unknown>): Record<string, unknown>[] => ('$value' in o ? [o] : Object.values(o).flatMap((v) => leaves(v as Record<string, unknown>)))
+  for (const t of leaves(json)) expect(t.$type).toBeTruthy()
 })
