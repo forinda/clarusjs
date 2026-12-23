@@ -59,7 +59,7 @@ function diagnostics(name: string, source: string): string {
 function others(name: string): Record<string, string> {
   const folder = resolve(dir, name, 'components')
   if (!existsSync(folder)) return {}
-  const files = (readdirSync(folder, { recursive: true }) as string[]).filter((f) => f.endsWith('.tscl'))
+  const files = (readdirSync(folder, { recursive: true }) as string[]).filter((f) => /\.(tscl|ts)$/.test(f))
   return Object.fromEntries(files.map((f) => [`src/components/${f.split('\\').join('/')}`, readFileSync(resolve(folder, f), 'utf8')]))
 }
 

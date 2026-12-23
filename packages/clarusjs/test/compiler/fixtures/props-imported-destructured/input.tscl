@@ -1,0 +1,5 @@
+<script lang="ts">
+  import type { Task } from './task'
+  const { title, done = false } = defProps<Task>()
+</script>
+<p>{{ title }}{{ done ? ' (done)' : '' }}</p>

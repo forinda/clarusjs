@@ -383,7 +383,7 @@ The component's inputs, declared in a `<script lang="ts">`: one per member of `T
 
 ### Parameters
 
-- **`T`**: an object type, written inline or declared in the script (an interface or a type alias). The compiler reads its members.
+- **`T`**: an object type, written inline or declared in the script (an interface or a type alias). The compiler reads its members. Destructured, `T` may be imported too {since=0.38.0}: see Caveats.
 - **`defaults`**: a function returning defaults for the optional members.
 
 ### Returns
@@ -394,7 +394,7 @@ Or destructure them by name: `const { name, size = 'sm' } = defProps<Props>()`. 
 
 ### Caveats
 
-- **`T` can't be imported:** the compiler reads its members, so an imported type is an error that says so.
+- **An imported `T` is read only destructured** {since=0.38.0}: the compiler reads this file only, so `const { title, done = false } = defProps<Task>()` takes the prop names from the pattern, and each is typed as the import's member (`Task['title']`), so `clarusjs check` reports a name `Task` lacks and a wrong value from a parent. Not destructured (`const props = defProps<Task>()`), an imported type is an error that says what to write instead. A name the pattern leaves out isn't a prop, even when `Task` has it.
 - **Defaults are for optional members only.** A default for a required prop, or for one that doesn't exist, is an error, as is a default given both in the pattern and in the callback.
 - **Destructuring:** each name is the prop's own: renaming (`{ label: text }`) and `...rest` are errors.
 - **A compile-time declaration:** the call itself is removed; there is no `props` function at runtime.

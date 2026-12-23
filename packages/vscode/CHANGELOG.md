@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `defProps<T>()` with a type imported from another file works when destructured: `const { title, done = false } = defProps<Task>()` names the props by the pattern, and each is typed as `Task['title']` in hovers, completions and errors.
+
 ## 0.10.0
 
 - The bundled compiler's error for an imported type in `defProps<T>()` or `defEvents<T>()` names the import and what to write instead: the members with the imported types (`defProps<{ name: Task['name'] }>()`), or the object as one prop (`defProps<{ task: Task }>()`) (#1716).

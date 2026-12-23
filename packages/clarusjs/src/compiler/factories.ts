@@ -172,7 +172,7 @@ export function factories(code: string, js: string = code, options: { js?: boole
     if (from !== undefined) {
       const n = t.typeName.name as string
       const one = (n[0]!.toLowerCase() + n.slice(1)).replace(/(?<=.)(Type|Props)$/, '')
-      const prop = what === 'defProps' ? `, or take it as one prop (defProps<{ ${one}: ${n} }>())` : ''
+      const prop = what === 'defProps' ? `, take it as one prop (defProps<{ ${one}: ${n} }>()), or destructure it (const { name } = defProps<${n}>()), and the pattern names the props` : ''
       fail(`${what}<${n}>(): ${n} is imported from '${from}', and the compiler reads the members from this file only: write them here with the imported types (${what}<{ name: ${n}['name'] }>())${prop}`, t.start)
     }
     return fail(`${what}<T>(): the compiler reads T's members, so T is written here (${what}<{ … }>()) or declared in this script as an interface or object type, not imported`, t.start)
@@ -182,6 +182,7 @@ export function factories(code: string, js: string = code, options: { js?: boole
   const named = (m: N, what: string) => {
     if (m.type !== 'TSPropertySignature' || m.computed || !(m.key.type === 'Identifier' || (m.key.type === 'Literal' && typeof m.key.value === 'string'))) fail(`${what}: each member is a name and its type (name: Type)`, m.start)
     const type = m.typeAnnotation?.typeAnnotation as N | undefined
+    if (m.typeText) return { name: String(m.key.name ?? m.key.value), nameStart: m.key.start, type: m.typeText as string, typeStart: m.typeStart as number }
     return { name: String(m.key.name ?? m.key.value), nameStart: m.key.start, type: type ? typeText(type) : 'any', typeStart: type?.start ?? m.key.start }
   }
   // () => value, or () => ({ … }): the value's source text.
@@ -238,8 +239,15 @@ export function factories(code: string, js: string = code, options: { js?: boole
         const p = (pattern.properties as N[]).find((x) => x.key?.name === name)!
         return { type: 'TSPropertySignature', start: p.start, end: p.end, key: p.key, optional: !!value || given.has(name), computed: false, jsdoc: true }
       }) : undefined
+      // #1716: an imported type, destructured: the pattern names the props, each typed as the import's member (check
+      // types them; the compiler still reads this file only)
+      const from = !options.js && pattern && t?.type === 'TSTypeReference' && t.typeName.type === 'Identifier' && !t.typeArguments?.params?.length ? importSource(t.typeName.name) : undefined
+      const imported = from !== undefined ? [...bound].map(([name, value]): N => {
+        const p = (pattern.properties as N[]).find((x) => x.key?.name === name)!
+        return { type: 'TSPropertySignature', start: p.start, end: p.end, key: p.key, optional: !!value || given.has(name), computed: false, typeText: `${t.typeName.name}['${name}']`, typeStart: t.start }
+      }) : undefined
       if (options.js && !t && !pattern) fail(`defProps(): its type is the JSDoc ${howTo('defProps')}; or destructure it, const { name } = defProps(), and the pattern names the props`, stmt.start)
-      const list = [...(untyped ?? members(t, 'defProps', stmt.start))].sort((a, b) => rank(a) - rank(b)) // stable: the rest keep the type's order
+      const list = [...(untyped ?? imported ?? members(t, 'defProps', stmt.start))].sort((a, b) => rank(a) - rank(b)) // stable: the rest keep the type's order
       const keys = new Set(list.map((m) => named(m, 'defProps').name))
       for (const [name] of bound) if (!keys.has(name)) fail(`defProps(): "${name}" isn't a prop`, (pattern!.properties as N[]).find((p) => p.key?.name === name)!.start)
       for (const m of list) {

@@ -1331,3 +1331,17 @@ test('#830·P3/P4: check warns where a passed attribute is dropped today (the ro
     ['src/pages/index.tscl', 5, 'warning', "<Inp>'s root has its own [...], so id passed here is dropped; from the next breaking minor it's added after that spread"],
   ])
 })
+
+test('#1716: props destructured from an imported type are typed by it: a misuse inside, a wrong value from a parent, a name it lacks', () => {
+  const root = project({
+    'src/domain/task.ts': 'export interface Task { title: string; done?: boolean }\n',
+    'src/components/item.tscl': `<script lang="ts">\n  import type { Task } from '../domain/task'\n  const { title, done = false } = defProps<Task>()\n</script>\n<p>{{ title.toFixed() }} {{ done }}</p>\n`,
+    'src/components/bad.tscl': `<script lang="ts">\n  import type { Task } from '../domain/task'\n  const { owner } = defProps<Task>()\n</script>\n<p>{{ owner }}</p>\n`,
+    'src/pages/index.tscl': `@import item from '../components/item.tscl'\n<item [title]="1" />\n`,
+  })
+  const result = check({ root, typescript })
+  const at = (file: string) => result.diagnostics.filter((d) => d.file === file).map((d) => `${d.line} ${d.code} ${d.message.split('\n')[0]}`)
+  expect(at('src/components/item.tscl')).toEqual([expect.stringMatching(/^5 TS2551 Property 'toFixed' does not exist on type 'string'/)])
+  expect(at('src/pages/index.tscl')).toEqual([expect.stringMatching(/^2 TS2322 Type 'number' is not assignable to type 'string'/)])
+  expect(at('src/components/bad.tscl')).toEqual([expect.stringMatching(/^3 TS2339 Property 'owner' does not exist on type 'Task'/)])
+})
