@@ -29,6 +29,7 @@ More kinds of fields:
 - **`<select multiple>`** with `[(value)]` binds an array of the selected values. For a long list, the [combobox](#a-combobox) below searches as you type; the demo's Languages uses it.
 - **Number and range inputs** write numbers. A field that isn't a number, such as an empty one, stays a string.
 - **While an input method composes text** (Japanese, Chinese, Korean…), nothing is written; the composed text is, when it's done.
+- **Modifiers** {since=0.38.0} on a text field's or a `<textarea>`'s `[(value)]`, as Vue's: `.trim` writes the text without the spaces around it (what's typed stays as typed, so a space between two words isn't lost), `.number` writes a number from a text field (text that isn't one stays a string, as in a number field), and `.lazy` writes once the field is left (`change`) instead of on each keystroke. They combine: `<textarea [(value.lazy.trim)]="bio">`. A misspelled one, or one elsewhere (a checkbox, a select, a component), is an error where it's written.
 - **A bound `<select>`'s options** (`[(value)]` or `[value]`) render `selected` on the server, so the choice shows before any JavaScript, and in a component without a script. An option without a `value` matches by its text.
 - **Radios, checkboxes and number fields need a static `type`** to bind this way; a field whose `[type]` is bound (text or email) binds as text.
 

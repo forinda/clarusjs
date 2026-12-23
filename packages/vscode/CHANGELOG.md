@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The bundled compiler accepts `[(value.trim)]`, `[(value.number)]` and `[(value.lazy)]` on a text field or a `<textarea>`; a misspelled modifier, or one elsewhere, is an error that says which it takes (#833).
 - The bundled compiler accepts `.exact`, the mouse buttons `.left`, `.middle` and `.right` on mouse events, and `.ctrl`, `.shift`, `.alt` and `.meta` on mouse events too; `(click.right)`, and `.exact` on an event without keys or buttons, are errors that say what to write instead (#832).
 - The bundled compiler accepts `@transition` around an `@await`, and type-checks its name and options as around an `@if` (#909).
 - The bundled compiler wires a component's slot content with the context the component rendered it with: a `@for` row added in the browser that holds a menu (`<uiMenu>` with its trigger and items) no longer fails with `reads context "menu", which no component around it provides` (#1783).
