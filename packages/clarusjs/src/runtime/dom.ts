@@ -2,7 +2,7 @@
 // only @if branches and @for rows that did not exist on the server are rendered here.
 import { attrValue, spreadAttrs } from './attrs.ts'
 import { display, rowKey } from './display.ts'
-import { afterWiring, batch, currentOwner, effect, onDispose, scope, state, untrack, within, type Signal } from './signals.ts'
+import { afterWiring, batch, currentOwner, effect, onDispose, scope, state, untrack, within, type ReadSignal, type Signal } from './signals.ts'
 
 // A branch's, row's or region's scope (#1299): its block disposes it, not the run of the block's effect that made it
 // (an @if re-run that keeps its branch keeps its wiring). Its markers and marked elements are found in one walk, kept
@@ -420,6 +420,28 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
       try { dispose = detached(wire) } finally { rewiring = was }
     })
   })
+}
+
+const selectors = new WeakMap<ReadSignal<unknown>, Map<unknown, Signal<boolean>>>()
+/**
+ * #1301 P6: `key === s.get()`, read so that a change of `s` re-runs only the readers of the old and the new key (the
+ * compiler writes it for a @for row's `row.KEY === S`). One map per signal, from key to a boolean, and one effect
+ * outside any row that flips the two.
+ * ponytail: a key stays in the map after its rows go (bounded by the keys ever compared); count readers if a list
+ * churns through many keys.
+ * @internal
+ */
+export function is(s: ReadSignal<unknown>, key: unknown): boolean {
+  let m = selectors.get(s)
+  if (!m) {
+    const keys = m = new Map()
+    selectors.set(s, m)
+    let was: unknown
+    within(null, () => effect(() => { const v = s.get(); untrack(() => { keys.get(was)?.set(false); keys.get(v)?.set(true) }); was = v }))
+  }
+  let b = m.get(key)
+  if (!b) m.set(key, b = state(untrack(() => s.get()) === key))
+  return b.get()
 }
 
 type Row = Range & { key: unknown; item: Signal<unknown>; index: Signal<number>; dispose: () => void }

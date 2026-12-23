@@ -127,8 +127,28 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   if (hot) out += `\nif (import.meta.hot) { import.meta.hot.accept(); if (import.meta.hot.data.cl) __cl_swap(import.meta.url); import.meta.hot.data.cl = 1 }\n`
   // #1299: a change in place to a state, compiled to a copy along its path (in the script or a handler).
   if (out.includes('__cl_row(')) out = `import { row as __cl_row } from 'clarusjs/runtime'\n${out}`
+  if (out.includes('__cl_is(')) out = `import { is as __cl_is } from 'clarusjs/runtime'\n${out}`
   if (out.includes('__cl_write(')) out = `import { write as __cl_write } from 'clarusjs/runtime'\n${out}`
   return out
+}
+
+const ID = '[A-Za-z_$][\\w$]*'
+/**
+ * #1301 P6: in a row's wiring, `row.KEY === S` (or `S === row.KEY`, or `!==`), S a signal from outside the row, as
+ * `__cl_is(S, row.KEY)`: a change of S re-runs the two rows whose answer changed, not every row. Only where the
+ * comparison is a whole operand (nothing binding tighter on either side: `row.id + 1 === s` stays).
+ */
+function selects(line: string, item: string, outer: Signals): string {
+  const key = `${item}\\.get\\(\\)((?:\\.${ID})+)`
+  const re = new RegExp(`(?:${key} (===|!==) (${ID})\\.get\\(\\)|(${ID})\\.get\\(\\) (===|!==) ${key})`, 'g')
+  return line.replace(re, (all, k1, op1, s1, s2, op2, k2, at: number, src: string) => {
+    const s = s1 ?? s2
+    const before = src.slice(0, at).trimEnd()
+    const after = src.slice(at + all.length).trimStart()
+    const free = (!before || /(?:[(,?:{[]|&&|\|\||=>|\breturn)$/.test(before)) && (!after || /^(?:[),:}\];\n]|\?(?!\.)|&&|\|\|)/.test(after))
+    if (s === item || !outer.has(s) || !free) return all
+    return `${(op1 ?? op2) === '!==' ? '!' : ''}__cl_is(${s}, ${item}.get()${k1 ?? k2})`
+  })
 }
 
 /** Rewrites expressions for the browser: reads of `signals` become `.get()`. */
@@ -247,7 +267,7 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
       const rowSignals: Signals = new Map([...signals, ...loop.map((name) => [name, name === n.item ? 'derived' : 'state'] as const), ...derivedNames.map((name) => [name, 'derived'] as const), ...n.aliases.map((a) => [a.name, aliasKind(a.of)] as const)])
       const plain = rw.without([n.item, ...FOR_IMPLICIT, ...n.aliases.map((a) => a.name)])
       const key = n.track === null ? '$index' : wrapExpr(plain.expr(n.track))
-      const wire = [...rowDerived(n, ir.events), ...wiring(ir, n.nodes, `f${n.block}`, rowCtx, rowSignals, depth + 1)]
+      const wire = [...rowDerived(n, ir.events), ...wiring(ir, n.nodes, `f${n.block}`, rowCtx, rowSignals, depth + 1)].map((l) => selects(l, n.item.trim(), signals))
       const cx = places(n.nodes)
       const row = `{\n    html: ${atPlace(n.nodes, rowParams(n, cx, true), htmlExpr(n.nodes, plain), cx)},\n    wire: ${fn(`${rowCtx}, ${loop.join(', ')}`, wire)},\n  }`
       const empty = n.empty
