@@ -243,8 +243,8 @@ export function factories(code: string, js: string = code, options: { js?: boole
       // types them; the compiler still reads this file only)
       const from = !options.js && pattern && t?.type === 'TSTypeReference' && t.typeName.type === 'Identifier' && !t.typeArguments?.params?.length ? importSource(t.typeName.name) : undefined
       const imported = from !== undefined ? [...bound].map(([name, value]): N => {
-        const p = (pattern.properties as N[]).find((x) => x.key?.name === name)!
-        return { type: 'TSPropertySignature', start: p.start, end: p.end, key: p.key, optional: !!value || given.has(name), computed: false, typeText: `${t.typeName.name}['${name}']`, typeStart: t.start }
+        const p = (pattern!.properties as N[]).find((x) => x.key?.name === name)!
+        return { type: 'TSPropertySignature', start: p.start, end: p.end, key: p.key, optional: !!value || given.has(name), computed: false, typeText: `${t!.typeName.name}['${name}']`, typeStart: t!.start }
       }) : undefined
       if (options.js && !t && !pattern) fail(`defProps(): its type is the JSDoc ${howTo('defProps')}; or destructure it, const { name } = defProps(), and the pattern names the props`, stmt.start)
       const list = [...(untyped ?? imported ?? members(t, 'defProps', stmt.start))].sort((a, b) => rank(a) - rank(b)) // stable: the rest keep the type's order

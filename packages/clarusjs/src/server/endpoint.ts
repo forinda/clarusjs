@@ -45,14 +45,18 @@ export type InferOutput<S> = S extends { readonly '~standard': { readonly types?
  */
 export type EndpointSchemas = { params?: StandardSchemaV1; query?: StandardSchemaV1; body?: StandardSchemaV1; response?: StandardSchemaV1; bodyLimit?: number }
 
+/** A route's params: each a string, an optional catch-all's maybe missing. @stability experimental */
+export type RouteParams = Record<string, string | undefined>
+
 /**
  * What a `defineHandler()` handler gets: the request's context with `params`, `query` and `body` parsed by their schemas
- * (without one: the route's params as strings, the query's values as strings or arrays of them, no body).
+ * (without one: the route's params as strings, the query's values as strings or arrays of them, no body). `P`: the
+ * route's params without a schema, as a route's `./$types` gives them (`Context` there, #1725).
  * @stability experimental
  * @see https://clarusjs.com/reference/server#definehandler
  */
-export type EndpointContext<S extends EndpointSchemas> = Omit<GuardContext, 'params'> & {
-  params: S extends { params: infer P extends StandardSchemaV1 } ? InferOutput<P> : Record<string, string>
+export type EndpointContext<S extends EndpointSchemas, P extends RouteParams = Record<string, string>> = Omit<GuardContext, 'params'> & {
+  params: S extends { params: infer P extends StandardSchemaV1 } ? InferOutput<P> : P
   query: S extends { query: infer Q extends StandardSchemaV1 } ? InferOutput<Q> : Record<string, string | string[]>
   body: S extends { body: infer B extends StandardSchemaV1 } ? InferOutput<B> : undefined
 }
@@ -180,7 +184,7 @@ function counted(request: Request, limit: number): { read: Response; over(): boo
  */
 export function defineHandler<const S extends EndpointSchemas & { response: StandardSchemaV1 }>(schemas: S & StringInputs<S>, handler: (context: EndpointContext<S>) => Returns<InferOutput<S['response']> | Response>): Endpoint<S, InferOutput<S['response']>>
 export function defineHandler<const S extends EndpointSchemas & { response?: undefined }, R>(schemas: S & StringInputs<S>, handler: (context: EndpointContext<S>) => Returns<R>): Endpoint<S, R>
-export function defineHandler<R>(handler: (context: EndpointContext<{}>) => Returns<R>): Endpoint<{}, R>
+export function defineHandler<R, P extends RouteParams = Record<string, string>>(handler: (context: EndpointContext<{}, P>) => Returns<R>): Endpoint<{}, R>
 export function defineHandler(schemas: EndpointSchemas | ((context: never) => unknown), handler?: (context: never) => unknown): RequestHandler {
   if (typeof schemas === 'function') [schemas, handler] = [{}, schemas]
   const answer: RequestHandler = async (context) => {

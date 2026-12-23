@@ -434,7 +434,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
       skipLibCheck: true,
       // Whole types in messages (#1590 review): a component's events are read from one, and a long union is shortened.
       noErrorTruncation: true,
-      rootDirs: ['..', './virtual'],
+      rootDirs: ['..', './virtual', './types'], // ./types: each route's ./$types (#1725)
       paths,
     },
     // env.d.ts: the env option's types (#602), when the app sets it. A missing file here is simply not matched.

@@ -1,10 +1,10 @@
 // .clarusjs/routes.d.ts and .clarusjs/endpoints.d.ts, written by `clarusjs check` and by the dev server as src/pages
 // changes (#1594), so href() and api() are typed in the editor without running check first.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { relative, resolve } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, relative, resolve } from 'node:path'
 import { exportedMethods } from './endpoint-exports.ts'
-import { endpointsDeclaration, routesDeclaration } from './generate.ts'
+import { endpointsDeclaration, routesDeclaration, routeTypesDeclarations } from './generate.ts'
 import { folderOf, PAGES, type Folder } from '../server/folders.ts'
 
 /** A file the server serves as an endpoint, if it exports a method: a .ts in a route folder, not a loader, declaration or +file. */
@@ -28,7 +28,7 @@ export function methodsOf(file: string): string[] | null {
   return methods
 }
 
-/** Writes both files (only those whose text changed); true when one did. */
+/** Writes them (only those whose text changed), and each route folder's .clarusjs/types/…/$types.d.ts (#1725); true when one changed. */
 export function writeRouteTypes(root: string, folders: Folder[] = PAGES): boolean {
   const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)])) : [])
   const files = folders.flatMap((f) => walk(resolve(root, f.dir))).map((f) => relative(root, f).replace(/\\/g, '/'))
@@ -38,6 +38,16 @@ export function writeRouteTypes(root: string, folders: Folder[] = PAGES): boolea
   for (const [name, text] of [['routes.d.ts', routesDeclaration(files, folders)], ['endpoints.d.ts', endpointsDeclaration(endpoints, folders)]] as const) {
     const at = resolve(root, '.clarusjs', name)
     if (existsSync(at) && readFileSync(at, 'utf8') === text) continue
+    writeFileSync(at, text)
+    changed = true
+  }
+  // Each folder's ./$types; one whose folder has no route left goes
+  const types = resolve(root, '.clarusjs/types')
+  const wanted = new Map(routeTypesDeclarations(files, (f) => isEndpointFile(f, folders), folders).map(([file, text]) => [resolve(types, file), text]))
+  for (const old of walk(types)) if (!wanted.has(old)) { rmSync(old); changed = true }
+  for (const [at, text] of wanted) {
+    if (existsSync(at) && readFileSync(at, 'utf8') === text) continue
+    mkdirSync(dirname(at), { recursive: true })
     writeFileSync(at, text)
     changed = true
   }

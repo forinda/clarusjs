@@ -65,6 +65,21 @@ A request its schemas refuse never reaches the handler: it gets a 400 with [prob
 
 Params and query arrive as strings, so their schemas coerce (`z.coerce.number()`). Data the handler returns is sent with `Response.json()`, and nothing at all answers 204. Return a `Response` yourself for another status or headers.
 
+## Typed params: ./$types {since=0.38.0}
+
+`clarusjs check` and the dev server write each route folder a `./$types` with its routes' params, named by their files: `Context` types a handler's context, `Params` the params alone (a `load()`'s, say). With `"rootDirs": [".", ".clarusjs/types"]` in `tsconfig.json` ([Getting started](/guide/getting-started#typescript-or-javascript)), it imports from beside the file:
+
+```ts [src/pages/api/notes/[id].ts]
+import { defineHandler } from 'clarusjs/server'
+import type { Context } from './$types'
+
+export const GET = defineHandler(({ params }: Context) => ({ id: params.id })) // params.slug: an error, the route has only id
+```
+
+- **One route in the folder:** `Params` and `Context` are its. **Several** (`index.tscl` and `[item].ts`): name the one by its file, `Params<'[item]'>`, `Params<'index'>`.
+- **A catch-all** `[...path]` is a string; an optional one, `[[...path]]`, may be missing (`path?: string`).
+- **With a `params` schema,** the schema's output types them instead, and `./$types` isn't needed.
+
 ## Calling it: api()
 
 An island calls an endpoint by its route with [`api()`](/reference/fetch#api) from `clarusjs/fetch`. `clarusjs check` and the dev server write `.clarusjs/endpoints.d.ts`, so a route or method that doesn't exist is a type error, and so is a body the schema doesn't take; the answer is typed as the handler's data. Add the file to your tsconfig's `include` ([Getting started](/guide/getting-started)).
