@@ -1,0 +1,74 @@
+@import uiStepper from './stepper.tscl'
+@import uiField from './field.tscl'
+@import uiButton from './button.tscl'
+
+<script lang="ts">
+  import { form } from 'clarusjs/forms'
+  let order = state({ name: '', email: '', address: '', city: '' })
+  let done = state('')
+  const titles: Record<string, string> = { 'order-contact': 'Contact', 'order-shipping': 'Shipping', 'order-review': 'Review' }
+  const f = form(order, {
+    messages: { name: 'Enter your name', email: 'Enter an email address', address: 'Enter a street address', city: 'Enter a city' },
+    // Replace the wait with your call
+    async submit(values) {
+      await new Promise((ok) => setTimeout(ok, 400))
+      done = 'Ordered for ' + values.name + '.'
+    },
+  })
+  // The stepper's input: the steps' names and where the visitor is, from the form's steps
+  const names = derived(() => f.steps.map((s) => titles[s.id] ?? s.id))
+  const at = derived(() => Math.max(0, f.steps.findIndex((s) => s.current)))
+</script>
+
+<form class="demo" novalidate [engine]="f">
+  <uiStepper label="Checkout" [steps]="names" [current]="at" />
+  <fieldset id="order-contact" data-cl-step>
+    <legend>Contact</legend>
+    <uiField id="order-name" label="Name" required autocomplete="name" [(value)]="order.name" />
+    <uiField id="order-email" label="Email" type="email" required autocomplete="email" [(value)]="order.email" />
+    <div class="actions"><uiButton type="button" (click)="f.next()">Next</uiButton></div>
+  </fieldset>
+  <fieldset id="order-shipping" data-cl-step>
+    <legend>Shipping</legend>
+    <uiField id="order-address" label="Street address" required autocomplete="street-address" [(value)]="order.address" />
+    <uiField id="order-city" label="City" required autocomplete="address-level2" [(value)]="order.city" />
+    <div class="actions">
+      <uiButton type="button" variant="outline" (click)="f.back()">Back</uiButton>
+      <uiButton type="button" (click)="f.next()">Next</uiButton>
+    </div>
+  </fieldset>
+  <fieldset id="order-review" data-cl-step>
+    <legend>Review</legend>
+    <p>{{ order.name }} ({{ order.email }}), to {{ order.address }}, {{ order.city }}.</p>
+    <div class="actions">
+      <uiButton type="button" variant="outline" (click)="f.back()">Back</uiButton>
+      <uiButton type="submit">{{ f.submitting ? 'Ordering…' : 'Order' }}</uiButton>
+    </div>
+  </fieldset>
+  @if (done) {
+    <p role="status">{{ done }}</p>
+  }
+</form>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-4);
+    max-width: 440px;
+  }
+  fieldset {
+    display: grid;
+    gap: var(--ui-space-3);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  legend {
+    margin-bottom: var(--ui-space-2);
+    font-weight: var(--ui-weight-semibold);
+  }
+  .actions {
+    display: flex;
+    gap: var(--ui-space-2);
+  }
+</style>

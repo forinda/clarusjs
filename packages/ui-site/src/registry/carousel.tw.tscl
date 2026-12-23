@@ -1,0 +1,68 @@
+{{-- Carousel, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as carousel.tscl. Copy
+     it into src/components/ui/ as carousel.tscl. --}}
+<script lang="ts">
+  const props = defProps<{
+    /** Names it for screen readers ("Testimonials") */
+    label: string
+    /** How many slides it holds: one dot each */
+    count: number
+    /** Prefixes its ids: unique on the page */
+    id?: string
+  }>(() => ({ id: 'carousel' }))
+  let current = state(0)
+  let track: HTMLElement | undefined
+  const dots = derived(() => Array.from({ length: props.count }, (_, i) => i))
+  const slides = () => [...(track?.children ?? [])] as HTMLElement[]
+  // The slide in view: the one whose edges are nearest the track's (either direction, any slide width)
+  const nearest = () => {
+    const box = track!.getBoundingClientRect()
+    let best = 0, gap = Infinity
+    slides().forEach((s, i) => {
+      const r = s.getBoundingClientRect()
+      const d = Math.abs(r.left - box.left) + Math.abs(r.right - box.right)
+      if (d < gap) { gap = d; best = i }
+    })
+    return best
+  }
+  function go(i: number) {
+    const s = slides()[Math.max(0, Math.min(props.count - 1, i))]
+    s?.scrollIntoView({ block: 'nearest', inline: 'start' }) // smooth unless reduced motion: the track's scroll-behavior
+  }
+  // Each slide is announced as one ("2 of 5"); the dot in view is current, as the track scrolls
+  const wire = (el: HTMLElement): (() => void) => {
+    track = el
+    slides().forEach((s, i) => {
+      s.setAttribute('role', 'group')
+      s.setAttribute('aria-roledescription', 'slide')
+      s.setAttribute('aria-label', `${i + 1} of ${props.count}`)
+    })
+    const on = () => { current = nearest() }
+    el.addEventListener('scroll', on, { passive: true })
+    return () => el.removeEventListener('scroll', on)
+  }
+</script>
+
+<section data-part="carousel" aria-roledescription="carousel" [aria-label]="props.label" class="grid gap-(--ui-space-3) text-(color:--ui-fg) font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font)">
+  <div
+    data-part="carousel-track"
+    [id]="props.id + '-track'"
+    role="group"
+    [aria-label]="props.label + ': slides'"
+    tabindex="0"
+    [use]="wire"
+    class="flex gap-(--ui-space-4) overflow-x-auto overscroll-x-contain snap-x snap-mandatory [scrollbar-width:thin] rounded-(--ui-radius-lg) motion-safe:scroll-smooth *:flex-[0_0_100%] *:snap-start *:min-w-0 focus-visible:outline-(length:--ui-focus-width) focus-visible:outline-solid focus-visible:outline-(color:--ui-ring) focus-visible:outline-offset-(--ui-focus-offset)"
+  ><slot /></div>
+  <div data-part="carousel-controls" class="flex items-center justify-center gap-(--ui-space-3) [@media(scripting:none)]:hidden">
+    <button type="button" data-part="carousel-button" [aria-controls]="props.id + '-track'" aria-label="Previous slide" [disabled]="current === 0" (click)="go(current - 1)" class="inline-grid place-items-center w-(--ui-control-sm) h-(--ui-control-sm) p-0 border border-solid border-(color:--ui-border) rounded-(--ui-radius-full) bg-(color:--ui-bg) text-(color:--ui-fg) cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-(length:--ui-focus-width) focus-visible:outline-solid focus-visible:outline-(color:--ui-ring) focus-visible:outline-offset-(--ui-focus-offset)">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+    <div data-part="carousel-dots" class="flex gap-(--ui-space-1)">
+      @for (i of dots; track i) {
+        <button type="button" data-part="carousel-dot" [aria-controls]="props.id + '-track'" [aria-label]="'Slide ' + (i + 1)" [aria-current]="i === current ? 'true' : undefined" (click)="go(i)" class="inline-grid place-items-center w-6 h-6 p-0 border-0 border-none rounded-(--ui-radius-full) bg-none cursor-pointer focus-visible:outline-(length:--ui-focus-width) focus-visible:outline-solid focus-visible:outline-(color:--ui-ring) focus-visible:outline-offset-(--ui-focus-offset) before:content-[''] before:w-2 before:h-2 before:box-border before:border before:border-solid before:border-(color:--ui-muted) before:rounded-(--ui-radius-full) aria-[current=true]:before:w-[18px] aria-[current=true]:before:border-(color:--ui-accent) aria-[current=true]:before:bg-(color:--ui-accent)"></button>
+      }
+    </div>
+    <button type="button" data-part="carousel-button" [aria-controls]="props.id + '-track'" aria-label="Next slide" [disabled]="current === props.count - 1" (click)="go(current + 1)" class="inline-grid place-items-center w-(--ui-control-sm) h-(--ui-control-sm) p-0 border border-solid border-(color:--ui-border) rounded-(--ui-radius-full) bg-(color:--ui-bg) text-(color:--ui-fg) cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-(length:--ui-focus-width) focus-visible:outline-solid focus-visible:outline-(color:--ui-ring) focus-visible:outline-offset-(--ui-focus-offset)">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+  </div>
+</section>
