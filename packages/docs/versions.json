@@ -5,6 +5,10 @@
   "download": "https://github.com/forinda/clarusjs/releases/download/{tag}/{asset}",
   "versions": [
     {
+      "version": "0.36",
+      "tag": "clarusjs@0.36.0"
+    },
+    {
       "version": "0.35",
       "tag": "clarusjs@0.35.0"
     },
@@ -73,5 +77,5 @@
       "tag": "clarusjs@0.19.1"
     }
   ],
-  "latest": "0.36.0"
+  "latest": "0.37.0"
 }
