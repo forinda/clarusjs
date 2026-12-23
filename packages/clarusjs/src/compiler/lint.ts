@@ -514,7 +514,8 @@ export const lintRules: LintRuleDef[] = [
     check({ parsed, source, reads, report }) {
       // A defProps<T>() prop is read as props.name, or with props as a whole (passed on, spread).
       const via = parsed.props
-      const whole = via && new RegExp(`\\b${via.name}\\b(?!\\s*\\??\\.)`).test(source.replace(/\b(const|let|var)\s+\w+\s*=\s*props\s*</, ''))
+      // its own declaration (const props = defProps<T>(), or defProps() with a JSDoc type) isn't a use
+      const whole = via && new RegExp(`\\b${via.name}\\b(?!\\s*\\??\\.)`).test(source.replace(/\b(const|let|var)\s+\w+\s*=\s*(defProps|props)\s*[<(]/, ''))
       const viaProps = (name: string) => !!via && via.keys.includes(name) && (whole || new RegExp(`\\b${via.name}\\s*\\??\\.\\s*${name}\\b`).test(source))
       for (const i of parsed.inputs) {
         if (reads(i.name) || viaProps(i.name)) continue

@@ -741,3 +741,10 @@ test('#850·5: <title template> and template="false" (the site title template, o
   const messages = lint('<cl-head><title template>A</title><title template="false">B</title></cl-head><h1 template>x</h1>\n', 'src/pages/x.tscl').map((m) => m.message)
   expect(messages).toEqual(['<h1> has no attribute "template": For your own data, use data-template'])
 })
+
+test('unused-input: a defProps<T>() prop never read is reported; its declaration is no use of props as a whole', () => {
+  const unused = (src: string) => lint(src, 'a.tscl').filter((m) => m.rule === 'unused-input').map((m) => m.message)
+  expect(unused('<script lang="ts">\n  const props = defProps<{ name?: string; spare?: number }>()\n</script>\n<p>{{ props.name }}</p>\n')).toEqual(['prop spare is never used'])
+  expect(unused('<script>\n  /** @type {{ name?: string, spare?: number }} */\n  const props = defProps()\n</script>\n<p>{{ props.name }}</p>\n')).toEqual(['prop spare is never used'])
+  expect(unused('<script lang="ts">\n  const props = defProps<{ name?: string; spare?: number }>()\n  const all = () => ({ ...props })\n</script>\n<p>{{ all() }}</p>\n')).toEqual([])
+})
