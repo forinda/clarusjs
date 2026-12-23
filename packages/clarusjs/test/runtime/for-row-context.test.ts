@@ -55,3 +55,18 @@ test('a row added in the browser gives its menu\'s slot content the menu\'s cont
   expect([...document.querySelectorAll('li > span')].map((e) => e.textContent)).toEqual(['a', 'b', 'b2', 'c'])
   expect([...document.querySelectorAll('.trig')].map((e) => e.id)).toEqual(['m1-t', 'm2-t', 'm4-t', 'm3-t'])
 })
+
+test("#1783 review: each fill captures the context it renders with on its own; one fill doesn't overwrite another's", () => {
+  const src = `@import wrap from './wrap.tscl'
+@import trigger from './trigger.tscl'
+<script>let n = state(1)</script>
+<div><wrap><trigger [x]="n" /> @slot('side') { plain } @slot('more') { <trigger [x]="n + 1" /> }</wrap></div>`
+  const code = compile(src, { file: 'fills.tscl', target: 'client' }).code
+  // the default fill and "more" each keep their own; "side", with no component in it, keeps none
+  expect(code).toContain('"default": (_, __cl_cx) => (__cl_f0_0 = __cl_cx,')
+  expect(code).toContain('"more": (_, __cl_cx) => (__cl_f0_2 = __cl_cx,')
+  expect(code).toMatch(/"side": \(_, __cl_cx\) => __cl_untrack/)
+  // each trigger is wired with its own fill's context
+  expect(code).toMatch(/__cl_render_trigger\(\{ x: n\.get\(\) \}[^\n]*, __cl_f0_0 \?\? __cl_cx\);/)
+  expect(code).toMatch(/__cl_render_trigger\(\{ x: n\.get\(\) \+ 1 \}[^\n]*, __cl_f0_2 \?\? __cl_cx\);/)
+})
