@@ -4,11 +4,11 @@
 </script>
 
 <div class="demo example">
-  <uiField id="adorned-price" label="Price" inputmode="decimal" description="Before tax.">
+  <uiField id="adorned-price" label="Price" inputmode="decimal" placeholder="0.00" description="Before tax.">
     @slot('prefix') { <span aria-hidden="true">$</span> }
     @slot('suffix') { <span>USD</span> }
   </uiField>
-  <uiField id="adorned-password" label="Password" [type]="shown ? 'text' : 'password'" autocomplete="current-password">
+  <uiField id="adorned-password" label="Password" [type]="shown ? 'text' : 'password'" autocomplete="current-password" placeholder="Your password">
     @slot('suffix') { <button type="button" [aria-pressed]="shown ? 'true' : 'false'" (click)="shown = !shown">Show</button> }
   </uiField>
 </div>
