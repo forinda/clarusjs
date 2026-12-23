@@ -1,0 +1,36 @@
+@import './time-field.css'
+@import uiTimeField from '@clarusjs/ui-primitives/time-field.tscl'
+{{-- A call's start in Nairobi, and the same moment for the others on it (in January: London UTC+0, New York UTC−5;
+     a real app would use Intl with each time zone). --}}
+
+<script lang="ts">
+  let start = state('16:00')
+  const zones = [
+    { city: 'London', offset: -3 },
+    { city: 'New York', offset: -8 },
+  ]
+  const at = (t: string, h: number) => {
+    const m = (((+t.slice(0, 2) + h) * 60 + +t.slice(3, 5)) % 1440 + 1440) % 1440
+    const day = +t.slice(0, 2) + h < 0 ? ' (the day before)' : +t.slice(0, 2) + h >= 24 ? ' (the next day)' : ''
+    return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') + day
+  }
+</script>
+
+<div class="zones">
+  <uiTimeField id="call-start" label="Call starts (Nairobi)" name="start" locale="en-GB" [(value)]="start" />
+  <ul aria-label="Elsewhere">
+    @for (z of zones; track z.city) {
+      <li>{{ z.city }}: <span class="out">{{ start ? at(start, z.offset) : '–' }}</span></li>
+    }
+  </ul>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  ul {
+    margin: 0;
+  }
+</style>

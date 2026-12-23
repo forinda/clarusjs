@@ -27,6 +27,24 @@ Bind `[(value)]`: always 24-hour, `'HH:MM'` (`'HH:MM:SS'` with seconds) once eve
 
 <keyTable name="time-field" />
 
+## Examples
+
+### Opening hours
+
+Opens and closes, and how long that is; a closing time before the opening one says so instead.
+
+<div class="demo-frame"><timeFieldHoursDemo /></div>
+
+<<< ../../registry/time-field-hours-demo.tscl
+
+### Across time zones
+
+A call's start in Nairobi, and the same moment in London and New York. The offsets are January's; a real app would use `Intl.DateTimeFormat` with each time zone.
+
+<div class="demo-frame"><timeFieldZonesDemo /></div>
+
+<<< ../../registry/time-field-zones-demo.tscl
+
 ## API
 
 <componentApi name="time-field" />

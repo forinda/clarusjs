@@ -1,0 +1,30 @@
+@import './range-slider.css'
+@import uiSlider from '@clarusjs/ui-primitives/slider.tscl'
+{{-- Reading settings: text size and line spacing, each a slider with marks, applied to the passage as they move. --}}
+
+<script lang="ts">
+  let size = state(16)
+  let spacing = state(150)
+</script>
+
+<div class="reading">
+  <uiSlider id="read-size" label="Text size (px)" [min]="12" [max]="24" [step]="2" [marks]="[12, 16, 20, 24]" readout [(value)]="size" />
+  <uiSlider id="read-spacing" label="Line spacing" [min]="100" [max]="200" [step]="25" readout [format]="{ style: 'percent' }" [(value)]="spacing" />
+  <p class="passage" [style]="'font-size: ' + size + 'px; line-height: ' + spacing / 100">
+    The ferry left at dawn. By the time the mist lifted, the island was a green line on the water, and the gulls had
+    given up following.
+  </p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  .passage {
+    margin: 0;
+    padding: var(--ui-space-3);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-md);
+  }
+</style>

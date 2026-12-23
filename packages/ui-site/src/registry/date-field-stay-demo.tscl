@@ -1,0 +1,42 @@
+@import './date-field.css'
+@import uiDateField from '@clarusjs/ui-primitives/date-field.tscl'
+{{-- A stay: check-out can't be before the day after check-in ([min]), and the nights and the price follow the dates. --}}
+
+<script lang="ts">
+  let arrive = state('2026-07-10')
+  let leave = state('2026-07-13')
+  const day = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10))
+  const next = (iso: string) => new Date(day(iso) + 864e5).toISOString().slice(0, 10)
+  const nights = derived(() => (arrive && leave ? Math.round((day(leave) - day(arrive)) / 864e5) : 0))
+</script>
+
+<div class="stay">
+  <div class="row">
+    <uiDateField id="stay-in" label="Check-in" name="checkin" min="2026-01-01" [(value)]="arrive" />
+    <uiDateField id="stay-out" label="Check-out" name="checkout" [min]="arrive ? next(arrive) : undefined" [(value)]="leave" />
+  </div>
+  <p class="out" aria-live="polite">
+    @if (nights > 0) {
+      {{ nights }} {{ nights === 1 ? 'night' : 'nights' }} · €{{ nights * 120 }}
+    } @else if (arrive && leave) {
+      Check-out has to be after check-in.
+    } @else {
+      Pick both dates to see the price.
+    }
+  </p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-4);
+  }
+  p {
+    margin: 0;
+  }
+</style>

@@ -1,0 +1,43 @@
+@import './date-field.css'
+@import uiDateField from '@clarusjs/ui-primitives/date-field.tscl'
+{{-- A task's due date, said the way a task list says it: due today, in so many days, or overdue. "Today" is fixed
+     here (10 March 2026) so the example reads the same every day. --}}
+
+<script lang="ts">
+  const today = '2026-03-10'
+  let due = state('2026-03-14')
+  const day = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10))
+  const left = derived(() => (due ? Math.round((day(due) - day(today)) / 864e5) : null))
+  const days = (n: number) => n + (n === 1 ? ' day' : ' days')
+</script>
+
+<div class="task">
+  <uiDateField id="task-due" label="Due" name="due" [(value)]="due" />
+  <p class="out" [data-late]="left !== null && left < 0 ? '' : false" aria-live="polite">
+    {{ left === null ? 'No due date' : left === 0 ? 'Due today' : left > 0 ? 'Due in ' + days(left) : 'Overdue by ' + days(-left) }}
+  </p>
+  <button type="button" class="link" (click)="due = ''">No due date</button>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: start;
+  }
+  p {
+    margin: 0;
+  }
+  [data-late] {
+    color: var(--ui-danger);
+  }
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ui-primary);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+</style>

@@ -121,3 +121,86 @@ test('number field price range: From and To narrow the list, and either can be l
   await from.blur()
   await expect(d.getByRole('list', { name: 'Bikes' })).toHaveText('No bike in that range.')
 })
+
+test('date field stay: check-out follows check-in, and the nights and price follow both', async ({ page }) => {
+  const d = await ready(page, '/components/date-field', 'date-field-stay')
+  await expect(d.locator('.out')).toHaveText('3 nights · €360')
+  const out = d.getByRole('group', { name: 'Check-out' })
+  await out.getByRole('spinbutton', { name: 'day' }).focus()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await expect(d.locator('.out')).toHaveText('1 night · €120')
+  await page.keyboard.press('ArrowDown')
+  await expect(d.locator('[data-part="date-field"]').nth(1)).toHaveAttribute('data-invalid', '')
+  await expect(d.locator('.out')).toHaveText('Check-out has to be after check-in.')
+})
+
+test('date field due: due in so many days, due today, overdue, or no date', async ({ page }) => {
+  const d = await ready(page, '/components/date-field', 'date-field-due')
+  await expect(d.locator('.out')).toHaveText('Due in 4 days')
+  await d.getByRole('group', { name: 'Due' }).getByRole('spinbutton', { name: 'day' }).focus()
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
+  await expect(d.locator('.out')).toHaveText('Due today')
+  await page.keyboard.press('ArrowDown')
+  await expect(d.locator('.out')).toHaveText('Overdue by 1 day')
+  await d.getByRole('button', { name: 'No due date' }).click()
+  await expect(d.locator('.out')).toHaveText('No due date')
+})
+
+test('time field hours: how long the shop is open, or that it would close first', async ({ page }) => {
+  const d = await ready(page, '/components/time-field', 'time-field-hours')
+  await expect(d.locator('.out')).toHaveText('Open 8 h 30 min a day')
+  await d.getByRole('group', { name: 'Closes' }).getByRole('spinbutton', { name: 'hour' }).focus()
+  await page.keyboard.type('08')
+  await expect(d.locator('.out')).toHaveText('It closes before it opens.')
+})
+
+test('time field zones: the call in Nairobi, and the same moment in London and New York', async ({ page }) => {
+  const d = await ready(page, '/components/time-field', 'time-field-zones')
+  await expect(d.locator('.out')).toHaveText(['13:00', '08:00'])
+  await d.getByRole('group', { name: 'Call starts (Nairobi)' }).getByRole('spinbutton', { name: 'hour' }).focus()
+  await page.keyboard.type('06')
+  await expect(d.locator('.out')).toHaveText(['03:00', '22:00 (the day before)'])
+})
+
+test('range slider filter: the two thumbs narrow the hotels listed', async ({ page }) => {
+  const d = await ready(page, '/components/range-slider', 'range-slider-filter')
+  await expect(d.locator('.out')).toHaveText('3 of 5 hotels')
+  await d.getByRole('slider', { name: 'Highest' }).focus()
+  await page.keyboard.press('End')
+  await expect(d.locator('.out')).toHaveText('4 of 5 hotels')
+  await d.getByRole('slider', { name: 'Lowest' }).focus()
+  await page.keyboard.press('Home')
+  await expect(d.locator('.out')).toHaveText('5 of 5 hotels')
+})
+
+test('range slider reading: text size and line spacing apply to the passage as they move', async ({ page }) => {
+  const d = await ready(page, '/components/range-slider', 'range-slider-reading')
+  const passage = d.locator('.passage')
+  await expect(passage).toHaveCSS('font-size', '16px')
+  await d.getByRole('slider', { name: 'Text size (px)' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(passage).toHaveCSS('font-size', '18px')
+  await d.getByRole('slider', { name: 'Line spacing' }).focus()
+  await page.keyboard.press('End')
+  await expect(passage).toHaveCSS('line-height', '36px')
+})
+
+test('otp verify: a wrong code is cleared with a reason; the right one verifies', async ({ page }) => {
+  const d = await ready(page, '/components/otp-input', 'otp-input-verify')
+  const field = d.getByLabel('Code from the text message')
+  await field.pressSequentially('123456')
+  await expect(d.getByRole('alert')).toHaveText("That code doesn't match. Try again.")
+  await expect(field).toHaveValue('')
+  await field.pressSequentially('424242')
+  await expect(d.getByRole('status')).toHaveText('Phone verified.')
+})
+
+test('otp backup: a backup code takes eight digits; either way signs in', async ({ page }) => {
+  const d = await ready(page, '/components/otp-input', 'otp-input-backup')
+  await d.getByRole('button', { name: 'Use a backup code instead' }).click()
+  const backup = d.getByLabel('Backup code')
+  await expect(d.locator('[data-part="otp-cell"]')).toHaveCount(8)
+  await backup.pressSequentially('12345678')
+  await expect(d.getByRole('status')).toHaveText('Signed in with a backup code.')
+})
