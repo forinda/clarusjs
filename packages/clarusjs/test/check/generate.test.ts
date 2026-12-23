@@ -1260,6 +1260,6 @@ test('#833·8: defModel()\'s get and set are checked against the model\'s type, 
 ` })
   expect(check(stepper('{ get: (v) => Math.max(0, v), set(v) { return Math.round(v) } }'))).toEqual([])
   const wrong = check(stepper("{ set: (v) => String(v) }")).join('\n')
-  expect(wrong).toMatch(/src\/stepper\.tscl:2:\d+ Type '\(v: number\) => string' is not assignable to type '\(v: number\) => number'/)
+  expect(wrong).toMatch(/src\/stepper\.tscl:2:43 Type '\(v: number\) => string' is not assignable to type '\(v: number\) => number'/)
   expect(check(stepper('{ get: (v) => v.toUpperCase() }')).join('\n')).toMatch(/src\/stepper\.tscl:2:\d+ .*toUpperCase/)
 })

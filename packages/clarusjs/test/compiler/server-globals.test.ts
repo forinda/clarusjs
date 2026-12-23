@@ -1,0 +1,34 @@
+// An island's script runs in the browser, so a server-only global (process, Deno, Bun, require) in it is a compile
+// error. The factories' defaults and defModel()'s { get, set } are compiled into the island too: the same check, at
+// their place. A component that isn't an island renders only on the server: its defaults may read them.
+import { expect, test } from 'vitest'
+import { compile } from '../../src/compiler/index.ts'
+import { ClarusError } from '../../src/compiler/errors.ts'
+
+const error = (source: string): ClarusError | undefined => {
+  try { compile(source, { file: 'x.tscl', target: 'client' }) } catch (e) { return e as ClarusError }
+  return undefined
+}
+const island = (decl: string) => `<script lang="ts">\n  ${decl}\n  let n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n`
+
+test('a server-only global in an island\'s defProps(), defModel() or defContext() default, or in defModel()\'s get and set, is a located error', () => {
+  for (const [decl, col] of [
+    ["const { a = process.env.SECRET } = defProps<{ a?: string }>()", 15],
+    ["const props = defProps<{ a?: string }>(() => ({ a: process.env.SECRET }))", 54],
+    ["let v = defModel<string>(() => process.env.SECRET ?? '')", 34],
+    ["let v = defModel<string>(() => '', { get: (x) => x || Deno.env.get('SECRET') })", 57],
+  ] as const) {
+    const e = error(island(decl))
+    expect(e?.message, decl).toMatch(/is server-only: an island's script also runs in the browser/)
+    expect(e && [e.line, e.column], decl).toEqual([2, col])
+  }
+})
+
+test('a component that isn\'t an island may read one in a default: it renders on the server only', () => {
+  expect(error("<script lang=\"ts\">\n  const { a = process.env.SITE } = defProps<{ a?: string }>()\n</script>\n<p>{{ a }}</p>\n")).toBeUndefined()
+  expect(error('@input a: string = process.env.SITE\n<p>{{ a }}</p>\n')).toBeUndefined()
+})
+
+test('an island\'s @input default is checked the same way', () => {
+  expect(error("@input a: string = process.env.SECRET\n<script>let n = state(0)</script>\n<button (click)=\"n++\">{{ a }}</button>\n")?.message).toMatch(/is server-only/)
+})

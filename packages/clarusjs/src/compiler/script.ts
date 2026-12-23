@@ -569,10 +569,7 @@ export function scriptTypeImports(code: string): string[] {
 // are written into the page, so reading these would leak server data (or simply fail in the browser).
 const SERVER_GLOBALS = new Set(['process', 'Deno', 'Bun', 'require'])
 
-export function analyzeScript(code: string, file: string, source: string, offset: number): Signals {
-  const signals: Signals = new Map()
-  const ast = parseScript(code, file, source, offset)
-  const declared = scriptNames(code)
+const serverOnly = (ast: N, code: string, declared: Set<string>, file: string, source: string, offset: number): void => {
   print(ast, code, (node, parent, key) => {
     if (node.type === 'Identifier' && SERVER_GLOBALS.has(node.name) && !declared.has(node.name) && !isBinding(parent, key)) {
       throw new ClarusError(
@@ -581,6 +578,24 @@ export function analyzeScript(code: string, file: string, source: string, offset
     }
     return undefined
   })
+}
+
+/**
+ * The same check for what an island compiles in besides its script: a factory's default, defModel()'s { get, set }
+ * and an @input's default (`expr` at `offset` in the file), which the script check doesn't see (their statements are
+ * blanked in it). One that doesn't parse is left to its own located error.
+ */
+export function checkServerGlobals(expr: string, declared: Set<string>, file: string, source: string, offset: number): void {
+  let ast: N
+  try { ast = parseExpr(expr) } catch { return }
+  serverOnly(ast, expr, declared, file, source, offset)
+}
+
+export function analyzeScript(code: string, file: string, source: string, offset: number): Signals {
+  const signals: Signals = new Map()
+  const ast = parseScript(code, file, source, offset)
+  const declared = scriptNames(code)
+  serverOnly(ast, code, declared, file, source, offset)
   // @for row names ($count, $first…) would be shadowed by a row's own: refused as script names.
   for (const stmt of ast.body as N[]) {
     const ids: N[] = stmt.type === 'VariableDeclaration' ? (stmt.declarations as N[]).map((d) => d.id as N) : stmt.type === 'FunctionDeclaration' && stmt.id ? [stmt.id as N] : []

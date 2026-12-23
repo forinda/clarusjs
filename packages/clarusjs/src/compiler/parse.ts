@@ -199,7 +199,7 @@ export function parse(source: string, file: string): ParsedFile {
   // <script> or <script lang="ts"> (types turned to spaces: the compiler reads JavaScript at the same positions).
   // The declarations the factories make (defProps()/defModel()/defEvents()/defContext()), into the parse, at the file's positions
   const declare = (made: ReturnType<typeof factories>, start: number) => {
-    for (const i of made.inputs) out.inputs.push({ ...i, start: start + i.start, nameStart: start + i.nameStart, typeStart: start + i.typeStart, ...(i.defaultStart !== undefined ? { defaultStart: start + i.defaultStart } : {}), ...(i.bindingStart !== undefined ? { bindingStart: start + i.bindingStart } : {}) })
+    for (const i of made.inputs) out.inputs.push({ ...i, start: start + i.start, nameStart: start + i.nameStart, typeStart: start + i.typeStart, ...(i.defaultStart !== undefined ? { defaultStart: start + i.defaultStart } : {}), ...(i.bindingStart !== undefined ? { bindingStart: start + i.bindingStart } : {}), ...(i.optionsStart !== undefined ? { optionsStart: start + i.optionsStart } : {}) })
     for (const c of made.contexts) out.contexts.push({ ...c, start: start + c.start, nameStart: start + c.nameStart, typeStart: start + c.typeStart, ...(c.defaultStart !== undefined ? { defaultStart: start + c.defaultStart } : {}) })
     for (const e of made.events) out.events.push({ ...e, start: start + e.start, nameStart: start + e.nameStart, typeStart: start + e.typeStart })
     if (made.props) out.props = { ...made.props, nameStart: start + made.props.nameStart }

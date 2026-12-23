@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The bundled compiler reports `process`, `Deno`, `Bun` or `require` in an island's input default or `defModel()` options, where it's written: they would reach the browser.
 - `defModel(() => d, { get, set })`: `clarusjs check` checks `get` and `set` against the model's type, where they're written (#833).
 - The bundled compiler marks a `@for` row whose wiring can wait (`lazy:` in compiled output), so the browser wires a server row only once it's needed (#1301). Nothing changes in the editor.
 - The bundled compiler writes a `@for` row's `row.id === selected` as a read of one flag per key, so the browser re-runs only the rows whose answer changed (#1301). Nothing changes in the editor.
