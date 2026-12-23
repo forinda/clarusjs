@@ -1113,3 +1113,66 @@ test('#1253 field: clicking a prefix or suffix that is text focuses the control;
   show.click()
   expect(document.activeElement).toBe(show)
 })
+
+test('#1257 toast: a loading toast never times out; updateToast changes its text, type and action in place (focus kept) and starts its timer', async () => {
+  const { toast, updateToast, clearToasts } = await import('../src/toast.ts')
+  clearToasts()
+  vi.useFakeTimers()
+  onTestFinished(() => { vi.useRealTimers() })
+  const { attach } = await client('toast-region')
+  document.body.innerHTML = regionHtml
+  attach(document.querySelector('cl-island')!, {})
+  const id = toast('Exporting…', { type: 'loading' })
+  const item = document.querySelector('[data-part="toast"]') as HTMLElement
+  expect(item.dataset.type).toBe('loading')
+  expect(item.querySelector('[data-part="toast-kind"]')!.textContent).toBe('Loading:')
+  expect(item.querySelector('[data-part="toast-action"]')).toBe(null)
+  vi.advanceTimersByTime(60_000)
+  expect(shown()).toEqual(['Exporting…'])
+  item.focus()
+  let got = 0
+  updateToast(id, { message: 'Export ready', type: 'success', action: { label: 'Download', onClick: () => got++ } })
+  expect(document.querySelector('[data-part="toast"]')).toBe(item) // the same element
+  expect(document.activeElement).toBe(item)
+  expect(item.dataset.type).toBe('success')
+  expect(item.querySelector('[data-part="toast-kind"]')!.textContent).toBe('Success:')
+  expect(shown()).toEqual(['Export ready'])
+  byText('Download').click()
+  expect(got).toBe(1)
+  expect(shown()).toEqual([])
+  // a loading toast updated with no action gets the usual 5 s, once the pointer and focus are away
+  const other = toast('Syncing…', { type: 'loading' })
+  updateToast(other, { message: 'Synced', type: 'success' })
+  vi.advanceTimersByTime(5100)
+  expect(shown()).toEqual([])
+})
+
+test('#1257 toast.promise: loading, then success or error from the promise', async () => {
+  const { toast, toasts, clearToasts } = await import('../src/toast.ts')
+  clearToasts()
+  const ok = toast.promise(Promise.resolve(3), { loading: 'Exporting…', success: (n) => `Exported ${n}`, error: 'Failed' })
+  expect(toasts().map((t) => [t.message, t.type])).toEqual([['Exporting…', 'loading']])
+  await ok
+  expect(toasts().map((t) => [t.message, t.type])).toEqual([['Exported 3', 'success']])
+  clearToasts()
+  await toast.promise(Promise.reject(new Error('disk full')), { loading: 'Saving…', success: 'Saved', error: (e) => `Failed: ${(e as Error).message}` }).catch(() => {})
+  expect(toasts().map((t) => [t.message, t.type])).toEqual([['Failed: disk full', 'error']])
+})
+
+test('#1257 createToaster(name): its own queue, shown only by <toast-region toaster="name">', async () => {
+  const { toast, clearToasts, createToaster } = await import('../src/toast.ts')
+  clearToasts()
+  const panel = createToaster('panel')
+  panel.clear()
+  const { attach } = await client('toast-region')
+  document.body.innerHTML = regionHtml + regionHtml
+  const [main, side] = [...document.querySelectorAll('cl-island')]
+  attach(main!, {})
+  attach(side!, { toaster: 'panel' })
+  toast('Everywhere')
+  panel.toast('In the panel')
+  const texts = (r: Element) => [...r.querySelectorAll('[data-part="toast-message"]')].map((m) => m.textContent)
+  expect(texts(main!)).toEqual(['Everywhere'])
+  expect(texts(side!)).toEqual(['In the panel'])
+  expect(createToaster('panel').toasts().map((t) => t.message)).toEqual(['In the panel']) // the same queue by name
+})

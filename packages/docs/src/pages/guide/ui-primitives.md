@@ -37,7 +37,7 @@ Each behaviour is handed its element with [`[use]`](/guide/events#on-an-element-
 
 ## The behaviours
 
-Each is its own module, so an island ships only the ones it imports (the index's, all eight: about 3.1 KB gzip).
+Each is its own module, so an island ships only the ones it imports (the index's, all eight: about 3.4 KB gzip).
 
 ### rovingFocus
 
@@ -131,8 +131,28 @@ toast('Message deleted', { action: { label: 'Undo', onClick: restore } })
 |---|---|
 | `duration` | milliseconds shown, paused while hovered or focused; default 5000, or `Infinity` (until dismissed) for a toast with an `action` |
 | `action` | `{ label, onClick }`: one button; pressing it runs `onClick`, then dismisses the toast |
-| `type` | `'success'`, `'error'`, `'info'` or `'warning'`: the region styles it by `data-type`, with an icon and the kind in words |
+| `type` | `'success'`, `'error'`, `'info'`, `'warning'` or `'loading'` {since=0.8.0}: the region styles it by `data-type`, with an icon and the kind in words; a loading toast stays until it's updated |
 | `icon` | `false`: no icon |
+
+### Loading, then done {since=0.8.0}
+
+`updateToast(id, changes)` changes a toast where it is: its message, type and action, the same element, so focus inside it stays, and its timer starts again. `toast.promise(promise, { loading, success, error })` does it for a promise: a loading toast, then the success message or the error one (each a string, or a function of the value or error).
+
+```ts
+const id = toast('Exporting contacts…', { type: 'loading' })
+updateToast(id, { message: 'Export ready', type: 'success', action: { label: 'Download', onClick: download } })
+
+toast.promise(sync(), { loading: 'Syncing…', success: 'Synced', error: (e) => `Sync failed: ${(e as Error).message}` })
+```
+
+### A queue of its own {since=0.8.0}
+
+`createToaster(name)` is a named queue, with the same functions: `toast`, `updateToast`, `dismissToast`, `toasts`, `subscribe` and `clear`. `<toast-region toaster="panel">` shows only that queue, and the default region never shows it. The name makes the same queue in every island, as the default one is.
+
+```ts
+const panel = createToaster('panel')
+panel.toast('Draft saved')
+```
 
 To show the queue your own way: `toasts()` is every toast, oldest first (`{ id, message, action, duration, type, icon }`); `subscribeToasts(listener)` calls `listener` now and on every change, and returns how to stop; `dismissToast(id)` removes one; `clearToasts()` removes all of them (in tests, or a page that resets).
 

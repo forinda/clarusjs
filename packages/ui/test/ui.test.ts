@@ -519,3 +519,10 @@ test('#1253: a field with a prefix or suffix (a child with no data-part) lays it
   expect(css).toContain(`${adorned} {\n    grid-template-columns: auto 1fr auto;`)
   expect(css).toContain(`${adorned} > :where([data-part='control']) {\n    grid-column: 2;`)
 })
+
+test('#1257: a loading toast spins its icon, and stops under reduced motion', () => {
+  const spin = ":where([data-part='toast'][data-type='loading']) :where([data-part='toast-icon']) > :where(svg) {\n    animation: ui-spin calc(var(--ui-duration-normal) * 5) linear infinite;"
+  expect(css).toContain(spin)
+  expect(css).toMatch(/@keyframes ui-spin \{\s*to \{\s*rotate: 1turn;/)
+  expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:where\(\[data-part='toast'\]\[data-type='loading'\]\) :where\(\[data-part='toast-icon'\]\) > :where\(svg\) \{\s*animation: none;/)
+})

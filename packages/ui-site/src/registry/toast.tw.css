@@ -112,6 +112,9 @@
   :where([data-part='toast'][data-type='info']) :where([data-part='toast-icon']) {
     @apply text-(color:--ui-info);
   }
+  :where([data-part='toast'][data-type='loading']) :where([data-part='toast-icon']) > :where(svg) {
+    @apply motion-safe:animate-spin;
+  }
   :where([data-part='toast-icon']) {
     @apply inline-flex shrink-0 items-center h-[1.4em];
   }

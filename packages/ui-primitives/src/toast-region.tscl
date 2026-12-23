@@ -1,6 +1,6 @@
 {{--
   Toast region: where toast('…') messages appear. Put it once in your layout. Its look is yours: write the markup of
-  a toast in @slot('toast') (one root element: it becomes the toast), and a kind's own in @slot('success' | 'error' | 'info' | 'warning'); the region copies it
+  a toast in @slot('toast') (one root element: it becomes the toast), and a kind's own in @slot('success' | 'error' | 'info' | 'warning' | 'loading'); the region copies it
   for each toast and fills the parts it finds: data-part="toast-message" (the text), "toast-action" (removed when the
   toast has none), "toast-close", "toast-icon" (a default icon when it's empty). Static markup: it's copied, not run. A polite live region: screen readers
   announce new messages without moving focus. Each message stays its duration (paused while hovered or focused);
@@ -8,23 +8,28 @@
 
   <ui-toast-region />   …   import { toast } from '@clarusjs/ui-primitives'; toast('Saved')
   [label] names the region ("Notifications"): give a second region on a page its own.
+  toaster="panel" shows a named toaster's queue (createToaster('panel')) instead of the default one (#1257). A toast
+  changed by updateToast() is filled again in place, so focus and position stay.
 --}}
 
 <script lang="ts">
-  import { dismissToast, subscribeToasts, toasts } from '@clarusjs/ui-primitives'
+  import { createToaster } from '@clarusjs/ui-primitives'
   import { swipe } from './swipe.ts'
   import { exit } from './transition.ts'
   import type { Toast } from './toast.ts'
   const props = defProps<{
     /** Names the region for screen readers; give a second region on a page its own. */
     label?: string
+    /** A named toaster's queue (createToaster(name)) instead of the default one. */
+    toaster?: string
   }>(() => ({ label: 'Notifications' }))
-  const KINDS = { success: 'Success:', error: 'Error:', info: 'Info:', warning: 'Warning:' }
+  const KINDS = { success: 'Success:', error: 'Error:', info: 'Info:', warning: 'Warning:', loading: 'Loading:' }
   const PATHS = {
     success: 'M5 12l5 5 9-10',
     error: 'M6 6l12 12M18 6L6 18',
     info: 'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M12 16v-4M12 8h.01',
     warning: 'M12 4l9 16H3zM12 10v4M12 17h.01',
+    loading: 'M12 3a9 9 0 1 0 9 9',
   }
   function svg(type: keyof typeof PATHS) {
     const ns = 'http://www.w3.org/2000/svg'
@@ -38,9 +43,11 @@
     const path = document.createElementNS(ns, 'path')
     path.setAttribute('d', PATHS[type])
     root.append(path)
+    root.setAttribute('data-default', '')
     return root
   }
   function wire(el: HTMLElement) {
+    const { dismissToast, subscribe, toasts } = createToaster(props.toaster)
     // A toast's markup: its kind's template, else the general one, else the default (icon, message, action, close).
     // A template has one root element, which becomes the toast; one with none or several is ignored.
     const usable = (tpl: Element | null): tpl is HTMLTemplateElement => {
@@ -59,6 +66,32 @@
       if (own && usable(own)) return own
       const general = el.querySelector('template[data-type="toast"]')
       return general && usable(general) ? general : null
+    }
+    const seen = new WeakMap<HTMLElement, Toast>() // the toast each element shows, to see when updateToast() changed it
+    const parked = new WeakMap<HTMLElement, [Element, Comment]>()
+    // Its parts from the toast: kind, type, icon, message, action
+    const fill = (item: HTMLElement, t: Toast) => {
+      const was = seen.get(item)
+      seen.set(item, t)
+      if (t.type) item.dataset.type = t.type
+      else delete item.dataset.type
+      item.querySelector('[data-part="toast-kind"]')!.textContent = t.type ? KINDS[t.type] : ''
+      const icon = item.querySelector('[data-part="toast-icon"]')
+      if (icon) {
+        icon.setAttribute('aria-hidden', 'true')
+        // the default icon follows the type; a template's own icon stays
+        if (t.icon === false) icon.replaceChildren()
+        else if ((!icon.childNodes.length || (was && icon.firstElementChild?.hasAttribute('data-default'))) && t.type) icon.replaceChildren(svg(t.type))
+      }
+      const message = item.querySelector('[data-part="toast-message"]')
+      if (message) message.textContent = t.message
+      const [action, marker] = parked.get(item) ?? []
+      if (action && marker) {
+        if (t.action) {
+          action.textContent = t.action.label
+          marker.replaceWith(action)
+        } else action.replaceWith(marker)
+      }
     }
     const piece = (t: Toast) => {
       const chosen = template(t.type)
@@ -159,37 +192,36 @@
         }
       }
       for (const t of now) {
-        if (list.querySelector(`[data-id="${t.id}"]`)) continue
+        const had = list.querySelector<HTMLElement>(`[data-id="${t.id}"]`)
+        if (had) {
+          // Changed by updateToast(): filled again in place, its timer started again unless it's held
+          if (seen.get(had) !== t) {
+            fill(had, t)
+            if (!had.matches(':hover') && !had.contains(document.activeElement)) start(t, had)
+          }
+          continue
+        }
         const item = piece(t)
         item.dataset.part = 'toast'
         item.dataset.id = String(t.id)
-        if (t.type) item.dataset.type = t.type
         item.tabIndex = 0
         const kind = document.createElement('span')
         kind.dataset.part = 'toast-kind'
-        kind.textContent = t.type ? KINDS[t.type] : ''
         item.prepend(kind)
-        const icon = item.querySelector('[data-part="toast-icon"]')
-        if (icon) {
-          icon.setAttribute('aria-hidden', 'true')
-          if (t.icon === false) icon.replaceChildren()
-          else if (!icon.childNodes.length && t.type) icon.append(svg(t.type))
-        }
-        const message = item.querySelector('[data-part="toast-message"]')
-        if (message) message.textContent = t.message
         const action = item.querySelector('[data-part="toast-action"]')
-        const act = t.action
-        if (action && act) {
-          action.textContent = act.label
+        // The action button stays wired; a toast without one parks it (a marker in its place) until one with one comes
+        if (action) {
+          parked.set(item, [action, document.createComment('')])
           action.addEventListener('click', () => {
-            act.onClick()
+            seen.get(item)?.action?.onClick()
             leave(t.id, item)
           })
-        } else action?.remove()
+        }
+        fill(item, t)
         item.querySelector('[data-part="toast-close"]')?.addEventListener('click', () => leave(t.id, item))
         const hold = () => pause(t.id, item)
         const resume = () => {
-          if (!item.matches(':hover') && !item.contains(document.activeElement)) start(t, item)
+          if (!item.matches(':hover') && !item.contains(document.activeElement)) start(seen.get(item)!, item)
         }
         item.addEventListener('pointerenter', hold)
         item.addEventListener('focusin', (event) => {
@@ -211,7 +243,7 @@
       }
       place() // a dialog opened without a toggle event (older browsers)
     }
-    unsubscribe = subscribeToasts(render)
+    unsubscribe = subscribe(render)
     return () => {
       stop()
       for (const id of timers.values()) clearTimeout(id)
@@ -225,5 +257,6 @@
   <template data-type="error"><slot name="error" /></template>
   <template data-type="info"><slot name="info" /></template>
   <template data-type="warning"><slot name="warning" /></template>
+  <template data-type="loading"><slot name="loading" /></template>
   <div aria-live="polite" data-part="toast-list"></div>
 </section>

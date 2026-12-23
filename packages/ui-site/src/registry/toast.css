@@ -160,6 +160,20 @@
   :where([data-part='toast'][data-type='info']) :where([data-part='toast-icon']) {
     color: var(--ui-info);
   }
+  /* Loading (#1257): the icon, an arc, turns until the toast changes to another kind; still under reduced motion */
+  :where([data-part='toast'][data-type='loading']) :where([data-part='toast-icon']) > :where(svg) {
+    animation: ui-spin calc(var(--ui-duration-normal) * 5) linear infinite;
+  }
+  @keyframes ui-spin {
+    to {
+      rotate: 1turn;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part='toast'][data-type='loading']) :where([data-part='toast-icon']) > :where(svg) {
+      animation: none;
+    }
+  }
   :where([data-part='toast-icon']) {
     display: inline-flex;
     flex-shrink: 0;

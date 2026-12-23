@@ -17,6 +17,17 @@ The parts come from `@clarusjs/ui-primitives`; the look is `toast.css`, imported
 
 <<< ../../registry/toast-demo.tscl
 
+
+## Examples
+
+### Loading, then done
+
+A toast that loads (`type: 'loading'`: its icon turns, and it stays) becomes how it went, where it is: `updateToast(id, …)` changes its message, type and action, and `toast.promise()` does that for a promise.
+
+<toastLoadingDemo />
+
+<<< ../../registry/toast-loading-demo.tscl
+
 ## API
 
 <componentApi name="toast" />
