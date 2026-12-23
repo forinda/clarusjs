@@ -20,7 +20,8 @@ test('from a search field: typing filters (descriptions too), the keys move past
   await search.fill('dark') // only in "Toggle theme"'s description
   await expect(commands.getByRole('option')).toHaveCount(1)
   await page.keyboard.press('Enter')
-  await expect(demo.locator('.out').first()).toHaveText('theme')
+  await expect(demo.locator('.out').first()).toHaveText('Dark theme') // #1197: it did, to the palette
+  await expect(demo.locator('.out').first()).toHaveAttribute('data-theme', 'dark')
   await expect(search).toBeFocused()
   await search.fill('zzz')
   await expect(demo.getByRole('status').first()).toHaveText('No command matches')
@@ -33,11 +34,11 @@ test('on its own: one Tab stop; Space toggles in a multiple list; typeahead; a c
   await page.keyboard.press('p')
   await expect(toppings).toHaveAttribute('aria-activedescendant', 'demo-toppings-peppers')
   await page.keyboard.press(' ')
-  await expect(demo.locator('.out').nth(1)).toHaveText('cheese, peppers')
+  await expect(demo.locator('.out').nth(1)).toHaveText('Pizza with cheese, peppers: $9.75')
   await toppings.getByRole('option', { name: 'Olives' }).click({ force: true }) // aria-disabled: Playwright won't click it unforced
-  await expect(demo.locator('.out').nth(1)).toHaveText('cheese, peppers')
+  await expect(demo.locator('.out').nth(1)).toHaveText('Pizza with cheese, peppers: $9.75')
   await toppings.getByRole('option', { name: 'Ham' }).click()
-  await expect(demo.locator('.out').nth(1)).toHaveText('cheese, peppers, ham')
+  await expect(demo.locator('.out').nth(1)).toHaveText('Pizza with cheese, peppers, ham: $11.25')
 })
 
 for (const mode of modes) {

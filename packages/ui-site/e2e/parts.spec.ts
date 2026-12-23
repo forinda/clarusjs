@@ -157,7 +157,7 @@ test('select: changes its value', async ({ page }) => {
   await page.goto('/components/select')
   await page.locator('.demo:not(.example) cl-island[data-cl-ready]').first().waitFor()
   await page.locator('.demo:not(.example) select').selectOption('l')
-  await expect(page.locator('.demo:not(.example) .out')).toHaveText('l')
+  await expect(page.locator('.demo:not(.example) .out')).toHaveText('Fits a chest of 104–109 cm')
 })
 
 test('combobox: filters as you type, and Enter picks', async ({ page }) => {
@@ -168,7 +168,11 @@ test('combobox: filters as you type, and Enter picks', async ({ page }) => {
   await expect(page.locator('.demo:not(.example)').getByRole('option')).toHaveText(['Banana'])
   await input.press('ArrowDown')
   await input.press('Enter')
-  await expect(page.locator('.demo:not(.example) .out')).toHaveText('banana')
+  await expect(input).toHaveValue('Banana')
+  const out = page.locator('.demo:not(.example) .out')
+  await expect(out).toHaveText('The basket is empty')
+  await page.locator('.demo:not(.example)').getByRole('button', { name: 'Add to basket' }).click()
+  await expect(out).toHaveText('Basket: Banana')
 })
 
 test('sheet: slides in from its side; Escape closes it and focus returns', async ({ page }) => {

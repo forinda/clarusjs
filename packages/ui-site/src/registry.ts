@@ -653,6 +653,7 @@ export const registry: Entry[] = [
     parts: ['combobox.tscl'],
     uses: [],
     examples: ['multiple', 'remote', 'search', 'compose'],
+    example: ['button'],
     island: true,
     since: '0.1.0',
     sections: ['focus', 'field-select', 'chips', 'combobox', 'motion'],

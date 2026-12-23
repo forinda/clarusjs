@@ -8,13 +8,13 @@
     { value: 'm', label: 'Medium' },
     { value: 'l', label: 'Large' },
   ]
+  // What the size means, as a shop's size chart says it.
+  const chest = { s: '88–93 cm', m: '96–101 cm', l: '104–109 cm' }
 </script>
 
 <div class="demo">
   <uiSelect id="demo-size" label="Size" [options]="sizes" [(value)]="size" />
-  <p>
-    Size: <span class="out">{{ size }}</span>
-  </p>
+  <p class="out">Fits a chest of {{ chest[size] }}</p>
 </div>
 
 <style scoped>
