@@ -6,9 +6,9 @@
 import { effect, onDispose, state, untrack, type Ctx, type Signal } from '../runtime/index.ts'
 import { keepSlots, marked, openSlots, owner } from '../runtime/dom.ts'
 import { browser } from '../runtime/env.ts'
-import type { Form, FormError, FormOptions, NoSchema } from './types.ts'
+import type { Check, Form, FormError, FormOptions, NoSchema } from './types.ts'
 
-export type { Form, FormError, FormOptions, Path, StandardSchema, Typed } from './types.ts'
+export type { Check, Form, FormError, FormOptions, Path, StandardSchema, Typed } from './types.ts'
 
 type Engine<T> = Form<T> & { connect(el: Element): () => void }
 
@@ -91,7 +91,7 @@ function pathOf(field: Element, root: Element): string {
  */
 export function form<T extends object, Out = NoSchema, Y extends boolean = false>(values: Signal<T> | T, options: FormOptions<T, Out, Y> = {}): Form<T> {
   // On the server (a plain value from the compiler, or a store's signal in a module) it only renders.
-  if (!browser || !values || typeof (values as Signal<T>).get !== 'function') return inert<T>()
+  if (!browser || !values || typeof (values as Signal<T>).get !== 'function') return inert<T>((path) => checklistOf(options, (values as Signal<T>)?.get?.() ?? values, path))
   const signal = values as Signal<T>
   let initial = untrack(() => signal.get())
   const show = options.show ?? 'blur'
@@ -162,9 +162,9 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       const flag = FLAGS.find((f) => el.validity[f])
       native = options.messages?.[path] ?? (flag && options.messages?.[flag]) ?? el.validationMessage
     }
-    const message = server[path] || schemaIssues[path]?.[0] || native || before
+    const message = server[path] || schemaIssues[path]?.[0] || native || checklistOf(options, untrack(() => signal.get()), path).find((r) => !r.met)?.message || before
     // The browser agrees (and :invalid matches) when the message isn't its own.
-    if (server[path] || schemaIssues[path]) el.setCustomValidity(message)
+    if (message && message !== native && message !== before) el.setCustomValidity(message)
     return message
   }
   const boxes = new WeakMap<Element, [HTMLElement | undefined, string]>() // each field's message element and path, as the last refresh found them
@@ -530,6 +530,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     error(path) { version.get(); return shown(path) ? errorsNow[path] ?? '' : '' },
     // A server error replaces the schema's list; a native message is one
     issues(path) { const e = engine.error(path); return !e ? [] : server[path] ? [e] : schemaIssues[path] ?? [e] },
+    checklist: (path) => checklistOf(options, signal.get(), path),
     get errors(): FormError<T>[] {
       version.get()
       const out: FormError[] = []
@@ -680,10 +681,14 @@ export function connect(ctx: Ctx, index: number, get: () => Form<any>): void {
   if (el && typeof engine.connect === 'function') onDispose(engine.connect(el))
 }
 
-/** A form while rendering on the server: nothing to show yet. */
-function inert<T>(): Form<T> {
+/** A field's rules, each met or not by the values (#1107). */
+const checklistOf = (options: FormOptions<any, any, any>, values: any, path: string): Check[] =>
+  (options.rules?.[path] ?? []).map(([message, test]) => ({ message, met: test(read(values, path), values) }))
+
+/** A form while rendering on the server: nothing to show yet, but its requirement lists. */
+function inert<T>(checklist: Form<T>['checklist']): Form<T> {
   return {
-    error: () => '', issues: () => [], errors: [], touched: () => false, changed: () => false, dirty: false, shown: () => false, valid: true, pending: false,
+    error: () => '', issues: () => [], checklist, errors: [], touched: () => false, changed: () => false, dirty: false, shown: () => false, valid: true, pending: false,
     setErrors() {}, focus() {}, reset() {}, step: '', steps: [], next: async () => false, back() {}, go() {},
     submitting: false, submitted: false, submit: async () => false,
   }

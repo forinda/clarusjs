@@ -1,3 +1,9 @@
+// Check
+export type Check = {
+    message: string;
+    met: boolean;
+};
+
 // form
 export declare function form<T extends object, Out = NoSchema, Y extends boolean = false>(values: Signal<T> | T, options?: FormOptions<T, Out, Y>): Form<T>;
 
@@ -5,6 +11,7 @@ export declare function form<T extends object, Out = NoSchema, Y extends boolean
 export type Form<T> = {
     error(path: Path<T>): string;
     issues(path: Path<T>): string[];
+    checklist(path: Path<T>): Check[];
     readonly errors: FormError<T>[];
     touched(path: Path<T>): boolean;
     changed(path: Path<T>): boolean;
@@ -77,6 +84,10 @@ type FormBase<T, Out> = {
         signal: AbortSignal;
     }) => StepErrors | Promise<StepErrors>>;
     messages?: Record<string, string>;
+    rules?: Record<string, ReadonlyArray<readonly [
+        message: string,
+        test: (value: any, values: T) => boolean
+    ]>>;
 };
 
 // PathOf (not exported here, reached from the exports above)

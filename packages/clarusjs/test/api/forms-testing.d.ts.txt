@@ -14,10 +14,17 @@ export type MountedForm<T> = {
 // mountForm
 export declare function mountForm<T extends object, Out = NoSchema, Y extends boolean = false>(html: string, values: T | Signal<T>, options?: FormOptions<T, Out, Y>): MountedForm<T>;
 
+// Check (not exported here, reached from the exports above)
+export type Check = {
+    message: string;
+    met: boolean;
+};
+
 // Form (not exported here, reached from the exports above)
 export type Form<T> = {
     error(path: Path<T>): string;
     issues(path: Path<T>): string[];
+    checklist(path: Path<T>): Check[];
     readonly errors: FormError<T>[];
     touched(path: Path<T>): boolean;
     changed(path: Path<T>): boolean;
@@ -55,6 +62,10 @@ type FormBase<T, Out> = {
         signal: AbortSignal;
     }) => StepErrors | Promise<StepErrors>>;
     messages?: Record<string, string>;
+    rules?: Record<string, ReadonlyArray<readonly [
+        message: string,
+        test: (value: any, values: T) => boolean
+    ]>>;
 };
 
 // FormError (not exported here, reached from the exports above)
