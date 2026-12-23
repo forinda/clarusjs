@@ -1,4 +1,4 @@
-// position: place a floating element (a popover, a menu, a tooltip) next to its anchor, inside the window. Sets Base
+// position: place a floating element (a popover, a menu, a tooltip) next to its anchor, inside the window or a boundary. Sets Base
 // UI's data-side and data-align and CSS variables for styling: --anchor-width, --anchor-height, --available-width,
 // --available-height, --transform-origin.
 // ponytail: JavaScript always; CSS anchor positioning (position-anchor, position-try) where supported would need none.
@@ -14,6 +14,10 @@ export interface PositionOptions {
   offset?: number
   /** The other side when there's no room on this one. Default true. */
   flip?: boolean
+  /** What to flip and clamp within: an element (a scrolling panel, a dialog) or a function giving its rect. Default the window. */
+  boundary?: Element | (() => DOMRect)
+  /** A gap kept from the boundary's edges, in px. Default 0. */
+  padding?: number
 }
 
 /**
@@ -24,14 +28,17 @@ export interface PositionOptions {
  * @see https://clarusjs.com/guide/ui-primitives#position
  */
 export function position(floating: HTMLElement, anchor: Element, options: PositionOptions = {}): () => void {
-  const { align = 'center', offset = 4, flip = true } = options
+  const { align = 'center', offset = 4, flip = true, boundary, padding: p = 0 } = options
   const opposite = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' } as const
   const place = () => {
     const a = anchor.getBoundingClientRect()
     const f = floating.getBoundingClientRect()
-    const vw = window.innerWidth
-    const vh = window.innerHeight
-    const room = { top: a.top - offset, bottom: vh - a.bottom - offset, left: a.left - offset, right: vw - a.right - offset }
+    const b = typeof boundary === 'function' ? boundary() : boundary?.getBoundingClientRect() ?? { top: 0, left: 0, right: innerWidth, bottom: innerHeight }
+    // The boundary's edges inside its padding
+    const t = b.top + p, l = b.left + p, r = b.right - p, d = b.bottom - p
+    const vw = r - l
+    const vh = d - t
+    const room = { top: a.top - t - offset, bottom: d - a.bottom - offset, left: a.left - l - offset, right: r - a.right - offset }
     let side = options.side ?? 'bottom'
     const size = side === 'top' || side === 'bottom' ? f.height : f.width
     if (flip && room[side] < size && room[opposite[side]] > room[side]) side = opposite[side]
@@ -45,7 +52,8 @@ export function position(floating: HTMLElement, anchor: Element, options: Positi
     const s = floating.style
     s.position = 'fixed'
     s.top = `${Math.round(top)}px`
-    s.left = `${Math.round(Math.min(Math.max(left, 0), Math.max(vw - f.width, 0)))}px`
+    // ponytail: clamped across a top or bottom side only (left), as before; a left or right side's top isn't
+    s.left = `${Math.round(Math.min(Math.max(left, l), Math.max(r - f.width, l)))}px`
     floating.dataset.side = side
     floating.dataset.align = align
     s.setProperty('--anchor-width', `${a.width}px`)

@@ -310,3 +310,31 @@ test('#689 position, right to left: align start lines the floating element up wi
   expect(floating.style.left).toBe('260px') // 380 − 120: right edges together
   expect(floating.style.getPropertyValue('--transform-origin')).toBe('right top')
 })
+
+test('#1258 position: a boundary to flip and clamp within, with padding; without one, the window as before', () => {
+  document.body.innerHTML = '<div id="stage"><button id="a">a</button><div id="f">f</div></div>'
+  const anchor = document.getElementById('a')!
+  const floating = document.getElementById('f')!
+  const stage = document.getElementById('stage')!
+  const rect = (x: number, y: number, w: number, h: number) => () => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h, toJSON() {} }) as DOMRect
+  Object.defineProperty(window, 'innerHeight', { value: 1000, configurable: true })
+  Object.defineProperty(window, 'innerWidth', { value: 1000, configurable: true })
+  stage.getBoundingClientRect = rect(50, 50, 300, 300) // 50..350 both ways
+  anchor.getBoundingClientRect = rect(60, 280, 40, 20) // near the stage's bottom and left edges
+  floating.getBoundingClientRect = rect(0, 0, 120, 100)
+  position(floating, anchor, { boundary: stage, padding: 8 })()
+  expect(floating.dataset.side).toBe('top') // 350 − 300 − 4 − 8 = 38 below: too little, though the window has room
+  expect(floating.style.top).toBe('176px') // 280 − 4 − 100
+  expect(floating.style.left).toBe('58px') // centred would be 20: clamped to 50 + 8
+  expect(floating.style.getPropertyValue('--available-height')).toBe('218px') // 280 − 50 − 4 − 8
+  expect(floating.style.getPropertyValue('--available-width')).toBe('284px') // 300 − 2 × 8
+  // a function gives the rect (a scrolling panel's, say)
+  position(floating, anchor, { boundary: () => stage.getBoundingClientRect() })()
+  expect(floating.dataset.side).toBe('top')
+  expect(floating.style.left).toBe('50px')
+  // without a boundary: the window, unchanged
+  position(floating, anchor)()
+  expect(floating.dataset.side).toBe('bottom')
+  expect(floating.style.left).toBe('20px')
+  expect(floating.style.getPropertyValue('--available-width')).toBe('1000px')
+})

@@ -37,7 +37,7 @@ Each behaviour is handed its element with [`[use]`](/guide/events#on-an-element-
 
 ## The behaviours
 
-Each is its own module, so an island ships only the ones it imports (the index's, all eight: about 3.0 KB gzip).
+Each is its own module, so an island ships only the ones it imports (the index's, all eight: about 3.1 KB gzip).
 
 ### rovingFocus
 
@@ -72,6 +72,13 @@ One state attribute across the parts that open and close in JavaScript {since=0.
 
 `position(floating, anchor, { side, align, offset, flip })` places `floating` next to `anchor` (fixed), inside the window, on scroll and resize too, and flips to the other side when there's no room. It sets `data-side` and `data-align`, and the CSS variables `--anchor-width`, `--anchor-height`, `--available-width`, `--available-height` and `--transform-origin`.
 
+Inside a scrolling panel, a dialog or a demo stage, give it a `boundary` {since=0.8.0}: an element, or a function that returns a rect. It flips, clamps and sizes `--available-*` within that box instead of the window, keeping `padding` px from its edges:
+
+```ts
+position(popover, trigger, { side: 'bottom', boundary: stage, padding: 8 })
+position(menu, button, { boundary: () => button.closest('[data-scroll]')!.getBoundingClientRect() })
+```
+
 ### resizeColumn
 
 `resizeColumn(handle, { min, max, step, target, onResize })` makes `handle`, inside a `<th>`, the column's resize handle: a focusable vertical `separator` with the width as its value. Drag it, or use the arrow keys (by `step`, 16 px), Home and End (to `min` and `max`); right to left, they follow the line. It sets the column's `style.width` as it goes (`target` sizes another element), and `onResize(width)` gets the width to keep at the end of a drag and on each key. Name the handle (`aria-label="Resize Name"`). It isn't in the package's index, to keep that small: import it as `@clarusjs/ui-primitives/resize-column.js`.
@@ -86,6 +93,15 @@ One state attribute across the parts that open and close in JavaScript {since=0.
 ```
 
 Import it as `@clarusjs/ui-primitives/tooltip-trigger.js`.
+
+In a toolbar, wrap the triggers in an element with `data-tooltip-group` {since=0.8.0}. Once one tooltip has shown, the others open without the delay while it's open and for 300 ms after it closes (the attribute's value sets that time in ms). Moving along a row of icon buttons then shows each hint at once, as desktop toolbars do. `<tooltip-trigger [delay]="500">` sets one trigger's delay. Browsers with `interestfor` show `<tooltip-trigger>`'s tooltips themselves, with their own delay, so there the group changes nothing.
+
+```tscl
+<div role="toolbar" aria-label="Format" data-tooltip-group="400">
+  <tooltip-trigger target="tip-bold">B</tooltip-trigger>
+  <tooltip-trigger target="tip-italic">I</tooltip-trigger>
+</div>
+```
 
 ### The others
 
