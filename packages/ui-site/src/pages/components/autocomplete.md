@@ -25,6 +25,24 @@ The part comes from `@clarusjs/ui-primitives`; the look is `autocomplete.css`, i
 
 <<< ../../registry/autocomplete-demo.tscl
 
+## Examples
+
+### Search box
+
+The page titles are suggestions, but any text searches: sending the form lists the pages that match what was typed, or says none do.
+
+<div class="demo-frame"><autocompleteSearchDemo /></div>
+
+<<< ../../registry/autocomplete-search-demo.tscl
+
+### Delivery city
+
+`[inline]` completes a city shipped to in place, and the delivery time follows it. A city not listed is still taken, with a note that the date comes by email.
+
+<div class="demo-frame"><autocompleteAddressDemo /></div>
+
+<<< ../../registry/autocomplete-address-demo.tscl
+
 ## API
 
 <componentApi name="autocomplete" />

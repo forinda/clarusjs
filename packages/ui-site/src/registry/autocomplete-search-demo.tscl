@@ -1,0 +1,53 @@
+@import './autocomplete.css'
+@import uiAutocomplete from '@clarusjs/ui-primitives/autocomplete.tscl'
+@import uiButton from './button.tscl'
+{{-- A search box over a site's pages: the titles are suggestions, but any text searches. Sending the form lists the
+     pages that match what was typed. --}}
+
+<script lang="ts">
+  const pages = ['Getting started', 'Installation', 'Islands', 'Signals', 'Slots', 'Forms', 'Fetching data', 'Routing', 'Deploying to Netlify', 'Deploying to Cloudflare', 'Testing', 'Styling']
+  let query = state('')
+  let searched = state<string | null>(null)
+  const results = derived(() => (searched === null ? [] : pages.filter((p) => p.toLowerCase().includes(searched!.toLowerCase()))))
+  function search(event: SubmitEvent) {
+    event.preventDefault()
+    searched = query.trim()
+  }
+</script>
+
+<form class="search" role="search" (submit)="search($event)">
+  <div class="row">
+    <uiAutocomplete id="docs-search" label="Search the docs" placeholder="Signals" [suggestions]="pages" [(value)]="query" />
+    <uiButton type="submit">Search</uiButton>
+  </div>
+  @if (searched !== null) {
+    <p class="out" aria-live="polite">{{ results.length ? results.length + (results.length === 1 ? ' page' : ' pages') + ' for “' + searched + '”' : 'No pages for “' + searched + '”' }}</p>
+    @if (results.length) {
+      <ul aria-label="Results">
+        @for (p of results; track p) {
+          <li><a href="#docs-search">{{ p }}</a></li>
+        }
+      </ul>
+    }
+  }
+</form>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-2);
+    align-items: end;
+  }
+  .row > :first-child {
+    flex: 1 1 14rem;
+  }
+  p,
+  ul {
+    margin: 0;
+  }
+</style>

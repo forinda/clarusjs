@@ -1,0 +1,39 @@
+@import './checkbox-group.css'
+@import uiCheckboxGroup from '@clarusjs/ui-primitives/checkbox-group.tscl'
+@import uiCheckboxItem from '@clarusjs/ui-primitives/checkbox-item.tscl'
+@import uiButton from './button.tscl'
+{{-- Notification settings: the channels to hear on, with All for every one. Save keeps them; until then the page
+     says what would change. --}}
+
+<script lang="ts">
+  const names: Record<string, string> = { email: 'email', push: 'push', sms: 'text message' }
+  let channels = state<string[]>(['email'])
+  let saved = state<string[]>(['email'])
+  const dirty = derived(() => channels.slice().sort().join() !== saved.slice().sort().join())
+  const say = (list: string[]) => (list.length ? 'You hear about replies by ' + new Intl.ListFormat('en').format(list.map((c) => names[c]!)) + '.' : "You won't hear about replies.")
+</script>
+
+<div class="settings">
+  <uiCheckboxGroup name="channel" label="Tell me about replies by" all="Every channel" [allValues]="['email', 'push', 'sms']" [(value)]="channels">
+    <uiCheckboxItem value="email" label="Email" />
+    <uiCheckboxItem value="push" label="Push notification" />
+    <uiCheckboxItem value="sms" label="Text message" />
+  </uiCheckboxGroup>
+  <div class="row">
+    <uiButton [disabled]="!dirty" (click)="saved = channels">Save</uiButton>
+    <span class="out" aria-live="polite">{{ dirty ? 'Not saved' : say(saved) }}</span>
+  </div>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-3);
+    align-items: center;
+  }
+</style>

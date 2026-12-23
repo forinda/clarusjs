@@ -1,0 +1,51 @@
+@import './chip-input.css'
+@import uiChipInput from '@clarusjs/ui-primitives/chip-input.tscl'
+@import uiButton from './button.tscl'
+{{-- Who a message goes to: each address becomes a chip, and one that isn't an email address is refused with a reason
+     ($info.cancel()). Send needs someone to send to. --}}
+
+<script lang="ts">
+  let to = state(['ada@example.com'])
+  let refused = state('')
+  let sent = state('')
+  const valid = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
+  function check(e: { value: string; added: boolean }, info: { cancel(): void }) {
+    sent = ''
+    if (e.added && !valid(e.value)) {
+      info.cancel()
+      refused = `“${e.value}” isn't an email address.`
+    } else refused = ''
+  }
+  function send() {
+    sent = `Sent to ${to.length} ${to.length === 1 ? 'person' : 'people'}.`
+    to = []
+  }
+</script>
+
+<div class="compose">
+  <uiChipInput id="compose-to" label="To" placeholder="name@example.com" hint="Enter or a comma adds an address." [(values)]="to" (change)="check($event, $info)" />
+  @if (refused) {
+    <p class="refused" role="alert">{{ refused }}</p>
+  }
+  <div class="row">
+    <uiButton [disabled]="!to.length" (click)="send()">Send</uiButton>
+    <span class="out" aria-live="polite">{{ sent }}</span>
+  </div>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    max-width: 28rem;
+  }
+  .row {
+    display: flex;
+    gap: var(--ui-space-3);
+    align-items: center;
+  }
+  .refused {
+    margin: 0;
+    color: var(--ui-danger);
+  }
+</style>

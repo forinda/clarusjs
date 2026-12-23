@@ -1,0 +1,47 @@
+@import './number-field.css'
+@import uiNumberField from '@clarusjs/ui-primitives/number-field.tscl'
+{{-- A price filter: from and to, each bounded by the other, narrowing the list below. Either can be left empty. --}}
+
+<script lang="ts">
+  const bikes = [
+    { name: 'City', price: 420 },
+    { name: 'Gravel', price: 1150 },
+    { name: 'Road', price: 1890 },
+    { name: 'Cargo', price: 2600 },
+    { name: 'Folding', price: 780 },
+  ]
+  let lo = state<number | null>(500)
+  let hi = state<number | null>(2000)
+  const shown = derived(() => bikes.filter((b) => (lo === null || b.price >= lo) && (hi === null || b.price <= hi)))
+</script>
+
+<div class="range">
+  <div class="row">
+    <uiNumberField id="price-from" label="From (€)" placeholder="0" [min]="0" [max]="hi ?? undefined" [step]="50" [(value)]="lo" />
+    <uiNumberField id="price-to" label="To (€)" placeholder="Any" [min]="lo ?? 0" [step]="50" [(value)]="hi" />
+  </div>
+  <p class="out" aria-live="polite">{{ shown.length }} of {{ bikes.length }} bikes</p>
+  <ul aria-label="Bikes">
+    @for (b of shown; track b.name) {
+      <li>{{ b.name }}: €{{ b.price }}</li>
+    } @empty {
+      <li>No bike in that range.</li>
+    }
+  </ul>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-3);
+  }
+  p,
+  ul {
+    margin: 0;
+  }
+</style>

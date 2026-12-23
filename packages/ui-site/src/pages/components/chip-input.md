@@ -21,6 +21,24 @@ The part comes from `@clarusjs/ui-primitives`; the look is `chip-input.css`, imp
 
 <<< ../../registry/chip-input-demo.tscl
 
+## Examples
+
+### Recipients
+
+Each address becomes a chip. One that isn't an email address is refused in `(change)` with `$info.cancel()`, and the reason shows under the field. Send needs at least one recipient.
+
+<div class="demo-frame"><chipInputRecipientsDemo /></div>
+
+<<< ../../registry/chip-input-recipients-demo.tscl
+
+### Filter by tags
+
+The tags filter a list: the posts shown carry every tag in the field, and removing a chip (Backspace in the empty field, or its ×) widens the list again.
+
+<div class="demo-frame"><chipInputFilterDemo /></div>
+
+<<< ../../registry/chip-input-filter-demo.tscl
+
 ## API
 
 <componentApi name="chip-input" />
