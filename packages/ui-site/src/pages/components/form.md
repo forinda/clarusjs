@@ -29,6 +29,24 @@ The engine is `form()` from `clarusjs/forms`, on the `<form>` with `[engine]`. I
 
 <<< ../../registry/form-demo.tscl
 
+## Examples
+
+### Create an account
+
+The password's rule is said before it's broken; on submit, the errors are listed and each lands on its field.
+
+<div class="demo-frame"><formSignupDemo /></div>
+
+<<< ../../registry/form-signup-demo.tscl
+
+### Contact form
+
+Three fields, the message in a textarea, and what happens next said once it's sent.
+
+<div class="demo-frame"><formContactDemo /></div>
+
+<<< ../../registry/form-contact-demo.tscl
+
 ## API
 
 <componentApi name="form" />

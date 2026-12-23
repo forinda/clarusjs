@@ -64,7 +64,7 @@ export type Script = { code: string; start: number; ts?: string; typeImports?: {
  * @stability experimental
  * @see https://clarusjs.com/reference/compiler#parse
  */
-export type InputDecl = { name: string; type: string; default?: string; start: number; nameStart: number; typeStart: number; defaultStart?: number; model?: true; /** The `/** … *\/` right before it, as written: what editors show for it. */ doc?: string; /** A context read with a typed key: the key's expression (defContext(tabsKey)). */ key?: string; /** defProps<{ a?: T }>() without a default: optional all the same. */ optional?: true; /** Destructured, const { name } = defProps<T>(): where the pattern names it. */ bindingStart?: number; /** A factory default as written, TypeScript (`default` is it stripped, for the compiler). */ defaultTs?: string }
+export type InputDecl = { name: string; type: string; default?: string; start: number; nameStart: number; typeStart: number; defaultStart?: number; model?: true; /** The `/** … *\/` right before it, as written: what editors show for it. */ doc?: string; /** A context read with a typed key: the key's expression (defContext(tabsKey)). */ key?: string; /** defProps<{ a?: T }>() without a default: optional all the same. */ optional?: true; /** Destructured, const { name } = defProps<T>(): where the pattern names it. */ bindingStart?: number; /** A factory default as written, TypeScript (`default` is it stripped, for the compiler). */ defaultTs?: string; /** defModel(() => d, { get, set }) (#833·8): the options object, stripped; as written; where it is. */ options?: string; optionsTs?: string; optionsStart?: number }
 // @import type { A, B } from '…': types for @input declarations (erased from compiled output, used by type checking).
 export type TypeImport = { clause: string; from: string; start: number; clauseStart: number }
 // @import { a, b } from '…' or @import data from './x.json': values a template uses. Server-only in components
@@ -199,7 +199,7 @@ export function parse(source: string, file: string): ParsedFile {
   // <script> or <script lang="ts"> (types turned to spaces: the compiler reads JavaScript at the same positions).
   // The declarations the factories make (defProps()/defModel()/defEvents()/defContext()), into the parse, at the file's positions
   const declare = (made: ReturnType<typeof factories>, start: number) => {
-    for (const i of made.inputs) out.inputs.push({ ...i, start: start + i.start, nameStart: start + i.nameStart, typeStart: start + i.typeStart, ...(i.defaultStart !== undefined ? { defaultStart: start + i.defaultStart } : {}), ...(i.bindingStart !== undefined ? { bindingStart: start + i.bindingStart } : {}) })
+    for (const i of made.inputs) out.inputs.push({ ...i, start: start + i.start, nameStart: start + i.nameStart, typeStart: start + i.typeStart, ...(i.defaultStart !== undefined ? { defaultStart: start + i.defaultStart } : {}), ...(i.bindingStart !== undefined ? { bindingStart: start + i.bindingStart } : {}), ...(i.optionsStart !== undefined ? { optionsStart: start + i.optionsStart } : {}) })
     for (const c of made.contexts) out.contexts.push({ ...c, start: start + c.start, nameStart: start + c.nameStart, typeStart: start + c.typeStart, ...(c.defaultStart !== undefined ? { defaultStart: start + c.defaultStart } : {}) })
     for (const e of made.events) out.events.push({ ...e, start: start + e.start, nameStart: start + e.nameStart, typeStart: start + e.typeStart })
     if (made.props) out.props = { ...made.props, nameStart: start + made.props.nameStart }

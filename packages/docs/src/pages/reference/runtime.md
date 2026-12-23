@@ -416,14 +416,24 @@ Or destructure them by name: `const { name, size = 'sm' } = defProps<Props>()`. 
 ## defModel() {since=0.25.0}
 
 ```ts
-defModel<T>(fallback?: () => T): T
+defModel<T>(fallback?: () => T, options?: { get?(value: T): T; set?(value: T): T }): T
 ```
 
 A two-way input, named like the variable: `let open = defModel<boolean>(() => false)` is the model `open`, which a parent binds with `[(open)]`. Assigning to it updates the parent. The same as `@model open: boolean = false`.
 
+### Options {since=0.38.0}
+
+- **`get(value)`:** what the component reads, from the parent's value or its own. It runs on the server too, so the first HTML shows it.
+- **`set(value)`:** what an assignment keeps. The component stores it and sends it to the parent. One that throws writes nothing, and its error is reported.
+
+A component shows the same value whether a parent binds it or not: what it reads is always `get()` of what was kept.
+
 ### Caveats
 
 - **Declare it with `let`:** it's written to.
+- **`get` and `set` run before the script,** as the model is made: they can use imports and constants written in them, not a `let`, `const` or class the script declares, nor a function of the script's that reads one (a compile error says so).
+- **An assignment goes through `set` and `get`** wherever it's written, the script's first lines included: the server shows what the browser will.
+- **No fallback:** `defModel<number>(undefined, { get, set })` keeps the model required.
 
 ### Usage
 
@@ -433,6 +443,25 @@ A two-way input, named like the variable: `let open = defModel<boolean>(() => fa
 </script>
 <button (click)="open = !open">{{ open ? 'Hide' : 'Show' }}</button>
 ```
+
+A quantity that never reads below zero, and is kept rounded up to 10:
+
+```tscl
+<script lang="ts">
+  let count = defModel<number>(() => 0, {
+    get: (v) => Math.max(0, v),
+    set(v) {
+      if (v > 10) throw new RangeError('at most 10')
+      return Math.round(v)
+    },
+  })
+</script>
+<button type="button" (click)="count = count + 1">{{ count }}</button>
+```
+
+Bound to a parent that holds -3: the quantity reads 0, an assignment keeps a whole number, and one past 10 is refused, so the parent keeps what it had.
+
+<modelOptionsDemo />
 
 ## defEvents() {since=0.25.0}
 

@@ -93,7 +93,7 @@ The comment is for editors and `clarusjs check`; it never reaches the page.
 
 A component's script declares the rest of its API the same way, one factory each:
 
-- **`defModel<T>(default?)`:** a two-way input, written back to the parent: `let open = defModel<boolean>(() => false)` is bound by a parent with `[(open)]`. See [Forms](./forms.md).
+- **`defModel<T>(default?)`:** a two-way input, written back to the parent: `let open = defModel<boolean>(() => false)` is bound by a parent with `[(open)]`. See [Forms](./forms.md). Its options `{ get, set }` change what it reads and what it keeps ([reference](/reference/runtime#defmodel)).
 - **`defEvents<T>()`:** what it sends its parent: `const emit = defEvents<{ pick: string }>()`, then `emit('pick', id)`. See [Events](./events.md).
 - **`defContext(key)`:** a value a component around it provides. See [Context](./context.md).
 

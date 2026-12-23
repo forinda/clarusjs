@@ -1,0 +1,37 @@
+@import './form.css'
+@import uiField from './field.tscl'
+@import uiButton from './button.tscl'
+@import uiFormErrors from '@clarusjs/ui-primitives/form-errors.tscl'
+{{-- A contact form: three fields, the message as a textarea, and what happens next said once it's sent. --}}
+
+<script lang="ts">
+  import { form } from 'clarusjs/forms'
+  let message = state({ name: '', email: '', body: '' })
+  let tried = state(false)
+  /** What was sent: the fields stay editable while it goes. */
+  let sent = state<{ name: string; email: string } | null>(null)
+  const f = form(message, {
+    show: 'submit',
+    messages: { name: 'Enter your name', email: 'Enter an email address to reply to', body: 'Write your message' },
+    async submit(values) {
+      await new Promise((done) => setTimeout(done, 500))
+      sent = { name: values.name, email: values.email }
+    },
+  })
+</script>
+
+@if (sent) {
+  <p class="sent" role="status">Thanks, {{ sent.name }}. We reply within one working day, to {{ sent.email }}.</p>
+} @else {
+  <form class="contact" novalidate [engine]="f" (submit)="tried = true">
+    @if (tried) {
+      <uiFormErrors [errors]="f.errors" />
+    }
+    <uiField id="contact-name" label="Name" required autocomplete="name" placeholder="Zuri Wambui" [(value)]="message.name" />
+    <uiField id="contact-email" label="Email" type="email" required autocomplete="email" placeholder="you@example.com" [(value)]="message.email" />
+    <uiField id="contact-body" label="Message" control="textarea" [rows]="4" placeholder="How can we help?" required [(value)]="message.body" />
+    <div class="actions">
+      <uiButton type="submit">{{ f.submitting ? 'Sending…' : 'Send message' }}</uiButton>
+    </div>
+  </form>
+}

@@ -1,0 +1,47 @@
+@import uiNavbar from './navbar.tscl'
+{{-- A docs site's header: its version beside the name, the sections, and the source one click away. --}}
+
+<div class="docs">
+  <uiNavbar label="Docs" menuId="navbar-docs-menu">
+    @slot('logo') {
+      <a href="#" class="brand">Orbit <span class="version">v3.2</span></a>
+    }
+    <a href="#guide">Guide</a>
+    <a href="#api">API</a>
+    <a href="#blog">Blog</a>
+    @slot('actions') {
+      <a href="#source">Source</a>
+    }
+    @slot('mobile') {
+      <a href="#guide">Guide</a>
+      <a href="#api">API</a>
+      <a href="#blog">Blog</a>
+      <a href="#source">Source</a>
+    }
+  </uiNavbar>
+</div>
+
+<style scoped>
+  @layer theme, base, components, utilities;
+  @layer components {
+    :where(:scope) {
+      border: 1px solid var(--ui-border);
+      border-radius: var(--ui-radius);
+      overflow: hidden;
+    }
+    :where(.brand) {
+      font-weight: var(--ui-weight-bold);
+      color: var(--ui-fg);
+      text-decoration: none;
+    }
+    :where(.version) {
+      margin-inline-start: var(--ui-space-1);
+      padding: 0 var(--ui-space-2);
+      border-radius: var(--ui-radius-full);
+      background: var(--ui-muted-bg);
+      color: var(--ui-muted);
+      font-size: var(--ui-text-sm);
+      font-weight: var(--ui-weight-regular);
+    }
+  }
+</style>

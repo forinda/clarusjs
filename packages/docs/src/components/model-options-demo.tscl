@@ -1,0 +1,12 @@
+{{-- The Runtime reference's defModel() options (#833): the parent's value starts at -3, the quantity reads 0; an
+     assignment keeps a whole number; one past 10 is refused, and the parent keeps what it had. --}}
+@import modelOptionsQuantity from './model-options-quantity.tscl'
+
+<script lang="ts">
+  let qty = state(-3)
+</script>
+
+<div class="model-options-demo" id="model-options-demo">
+  <modelOptionsQuantity [(count)]="qty" />
+  <p>The parent holds <output class="parent">{{ qty }}</output>.</p>
+</div>

@@ -126,6 +126,9 @@ export type InputDecl = {
     optional?: true;
     bindingStart?: number;
     defaultTs?: string;
+    options?: string;
+    optionsTs?: string;
+    optionsStart?: number;
 };
 
 // Library

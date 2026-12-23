@@ -25,6 +25,24 @@ The parts come from `@clarusjs/ui-primitives`; the look is `preview-card.css`, i
 
 <<< ../../registry/preview-card-demo.tscl
 
+## Examples
+
+### Mentions
+
+Resting on a name in a comment shows who they are and the time where they are, before you write back.
+
+<div class="demo-frame"><previewCardMentionDemo /></div>
+
+<<< ../../registry/preview-card-mention-demo.tscl
+
+### Issue links
+
+Release notes that link to issues: each card says what the issue was and that it's closed, without leaving the page.
+
+<div class="demo-frame"><previewCardIssueDemo /></div>
+
+<<< ../../registry/preview-card-issue-demo.tscl
+
 ## API
 
 <componentApi name="preview-card" />

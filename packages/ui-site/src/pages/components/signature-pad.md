@@ -21,6 +21,24 @@ The signature is a PNG data URL (`data:image/png;base64,…`) in a hidden input 
 
 <<< ../../registry/signature-pad-demo.tscl
 
+## Examples
+
+### Proof of delivery
+
+Who took the parcel, and their signature: both sent with the form, the signature as a PNG under its name.
+
+<div class="demo-frame"><signaturePadDeliveryDemo /></div>
+
+<<< ../../registry/signature-pad-delivery-demo.tscl
+
+### Consent form
+
+What is agreed to in plain words, then the box to tick and the signature that goes with it.
+
+<div class="demo-frame"><signaturePadConsentDemo /></div>
+
+<<< ../../registry/signature-pad-consent-demo.tscl
+
 ## API
 
 <componentApi name="signature-pad" />

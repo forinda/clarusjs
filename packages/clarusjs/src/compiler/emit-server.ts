@@ -2,7 +2,7 @@
 import type { ComponentIR, IRNode } from './ir.ts'
 import { asWritten, htmlExpr, slotsObject, walk } from './html-expr.ts'
 import { valueClause } from './parse.ts'
-import { rewriteServer, useIdNames } from './script.ts'
+import { modelWrites, rewriteServer, useIdNames } from './script.ts'
 import { contextLines, contextName, indentScript, inputsLine, propKey, propLocal, renderName } from './shared.ts'
 
 export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = false, loader?: string): string {
@@ -13,7 +13,9 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   const all = walk([...ir.nodes, ...given])
   const html = htmlExpr(ir.nodes, asWritten, { island: ir.stateful ? ir.name : null, top: true })
   const used = html + fills
-  const script = ir.script ? rewriteServer(ir.script, renderImports) : ''
+  // A model with options the script writes: its writes go through __cl_m_ (#1788 review)
+  const writes = modelWrites(ir.script ?? '', new Set(ir.inputs.filter((i) => i.options).map((i) => i.name)), (n) => propLocal(ir, n))
+  const script = ir.script ? rewriteServer(writes.code, renderImports) : ''
   const runtime = [
     script.includes('__cl_at(') && 'at as __cl_at',
     'escape as __cl_escape',
@@ -56,7 +58,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   const notPublic = (c: { name: string; key?: string }) => `(() => { throw new Error("[clarusjs] <${ir.name}> is an island and reads context \\"" + ${contextName(c)} + "\\", which isn't public: its value would be written into the page. The key it's read with and the key it's provided with must both be contextKey(name, { public: true })") })()`
   const sendable = (c: { name: string; key?: string }) => `${c.key}.public === true && (!__cl_cx || !{}.hasOwnProperty.call(__cl_cx, ${contextName(c)}) || __cl_cx[Symbol.for("clarusjs.publicContext")]?.has(${contextName(c)}) === true)`
   const cx = ir.contexts.length ? [`__cl_cx: { ${ir.contexts.map((c) => (c.key ? `[${contextName(c)}]: ${sendable(c)} ? ${c.name} : ${notPublic(c)}` : `[${contextName(c)}]: ${c.name}`)).join(', ')} }`] : []
-  const props = `{ ${[...ir.inputs.map((i) => (propLocal(ir, i.name) === i.name ? i.name : `${propKey(i.name)}: ${propLocal(ir, i.name)}`)), ...cx, '...(__cl_opts?.class && { __cl_class: __cl_opts.class })'].join(', ')} }`
+  const props = `{ ${[...ir.inputs.map((i) => (i.options ? `${propKey(i.name)}: __cl_raw_${propLocal(ir, i.name)}` : propLocal(ir, i.name) === i.name ? i.name : `${propKey(i.name)}: ${propLocal(ir, i.name)}`)), ...cx, '...(__cl_opts?.class && { __cl_class: __cl_opts.class })'].join(', ')} }`
 
   // A <script server> that awaits makes render async (#430): its parents join what it returns.
   const head = `\nexport ${ir.server?.awaits ? 'async ' : ''}function render(__cl_props = {}, __cl_slots, __cl_opts) {\n`
@@ -72,7 +74,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   let pre = ''
   // A component loader (#97): the data it loaded for this render fills the inputs; the parent's props win.
   if (loader) pre += `  __cl_props = { ...__cl_loaded(${JSON.stringify(loader)}), ...__cl_props };\n`
-  pre += inputsLine(ir)
+  pre += inputsLine(ir, writes.written)
   if (ir.props) pre += `  const ${ir.props.name} = { ${ir.props.keys.map((k) => (propLocal(ir, k) === k ? k : `${propKey(k)}: ${propLocal(ir, k)}`)).join(', ')} };\n` // defProps<T>(): read as props.name
   pre += `  const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";\n`
   // What the parent passed as attributes (#463), for the root element.

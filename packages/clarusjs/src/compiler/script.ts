@@ -1,4 +1,5 @@
 // <script> analysis and signal rewrites. Reads `count` → `count.get()`, writes `count++` → `count.set(count.get() + 1)`.
+import { freeNames, resolve } from './free-names.ts'
 import { tokenizer, parse as acornParse, parseExpressionAt } from 'acorn'
 import { FOR_IMPLICIT } from './parse.ts'
 import { ClarusError } from './errors.ts'
@@ -569,18 +570,33 @@ export function scriptTypeImports(code: string): string[] {
 // are written into the page, so reading these would leak server data (or simply fail in the browser).
 const SERVER_GLOBALS = new Set(['process', 'Deno', 'Bun', 'require'])
 
+const serverOnly = (ast: N, _code: string, declared: Set<string>, file: string, source: string, offset: number): void => {
+  // A read of the global: by scope, so a parameter or local of that name is the code's own, and { process } reads it
+  // (free-names.ts, #1788 review)
+  const id = freeNames(ast).filter((x) => SERVER_GLOBALS.has(x.name) && !declared.has(x.name)).sort((a, b) => a.start - b.start)[0]
+  if (id) {
+    throw new ClarusError(
+      `\`${id.name}\` is server-only: an island's script also runs in the browser, and its state and props are sent to the browser in the page`,
+      file, source, offset + id.start)
+  }
+}
+
+/**
+ * The same check for what an island compiles in besides its script: a factory's default, defModel()'s { get, set }
+ * and an @input's default (`expr` at `offset` in the file), which the script check doesn't see (their statements are
+ * blanked in it). One that doesn't parse is left to its own located error.
+ */
+export function checkServerGlobals(expr: string, declared: Set<string>, file: string, source: string, offset: number): void {
+  let ast: N
+  try { ast = parseExpr(expr) } catch { return }
+  serverOnly(ast, expr, declared, file, source, offset)
+}
+
 export function analyzeScript(code: string, file: string, source: string, offset: number): Signals {
   const signals: Signals = new Map()
   const ast = parseScript(code, file, source, offset)
   const declared = scriptNames(code)
-  print(ast, code, (node, parent, key) => {
-    if (node.type === 'Identifier' && SERVER_GLOBALS.has(node.name) && !declared.has(node.name) && !isBinding(parent, key)) {
-      throw new ClarusError(
-        `\`${node.name}\` is server-only: an island's script also runs in the browser, and its state and props are sent to the browser in the page`,
-        file, source, offset + node.start)
-    }
-    return undefined
-  })
+  serverOnly(ast, code, declared, file, source, offset)
   // @for row names ($count, $first…) would be shadowed by a row's own: refused as script names.
   for (const stmt of ast.body as N[]) {
     const ids: N[] = stmt.type === 'VariableDeclaration' ? (stmt.declarations as N[]).map((d) => d.id as N) : stmt.type === 'FunctionDeclaration' && stmt.id ? [stmt.id as N] : []
@@ -1074,6 +1090,37 @@ export function provideGetters(code: string): string {
 }
 
 /** `browser`: a render module that runs in the browser (a client route, a child an island re-renders). */
+/**
+ * The server's script with each write to a model with options (`names`) sent through its __cl_m_ box (inputsLine in
+ * shared.ts): `count = 3`, `count++`, `[count] = xs`, `({ count } = o)`, `for (count of xs)`, wherever it runs, by
+ * scope (a parameter or local of that name is left alone). Returns the code and the names it found written.
+ */
+export function modelWrites(code: string, names: Set<string>, local: (name: string) => string = (n) => n): { code: string; written: Set<string> } {
+  const written = new Set<string>()
+  if (!names.size) return { code, written }
+  const ast = parseScript(code)
+  const at = resolve(ast).filter((x) => x.write && names.has(x.id.name))
+  // ++count gives what the browser's model reads after (get(set(…))), so the whole expression is rewritten; count++
+  // gives the value before, as the box's does
+  const ids = new Set(at.map((x) => x.id))
+  const prefix = new Map<N, N>()
+  const find = (n: N): void => {
+    if (!n || typeof n !== 'object' || typeof n.type !== 'string') return
+    if (n.type === 'UpdateExpression' && n.prefix && ids.has(n.argument)) prefix.set(n.argument, n)
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc') Array.isArray(v) ? v.forEach(find) : v && typeof v === 'object' && find(v as N)
+  }
+  find(ast)
+  const edits = at.map((x) => {
+    written.add(x.id.name)
+    const box = `__cl_m_${local(x.id.name)}.v`
+    const p = prefix.get(x.id)
+    return p ? { start: p.start, end: p.end, text: `(${p.operator}${box}, ${local(x.id.name)})` } : { start: x.id.start, end: x.id.end, text: (x.shorthand ? `${x.id.name}: ` : '') + box }
+  }).sort((a, b) => b.start - a.start)
+  let out = code
+  for (const e of edits) out = out.slice(0, e.start) + e.text + out.slice(e.end)
+  return { code: out, written }
+}
+
 export function rewriteServer(code: string, browser = false): string {
   const ast = parseScript(code)
   // A top-level derived is computed again once the script has run, from the final state (#883): at its own line it

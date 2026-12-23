@@ -1,0 +1,49 @@
+@import uiNavbar from './navbar.tscl'
+{{-- An app's top bar: the page you're on is marked, and on a phone the links fold into the menu sheet. --}}
+
+<div class="app">
+  <uiNavbar label="App" menuId="navbar-app-menu">
+    @slot('logo') {
+      <a href="#" class="brand">Tally</a>
+    }
+    <a href="#dashboard" aria-current="page">Dashboard</a>
+    <a href="#projects">Projects</a>
+    <a href="#reports">Reports</a>
+    @slot('actions') {
+      <a href="#account" class="me" aria-label="AO, your account">AO</a>
+    }
+    @slot('mobile') {
+      <a href="#dashboard" aria-current="page">Dashboard</a>
+      <a href="#projects">Projects</a>
+      <a href="#reports">Reports</a>
+      <a href="#account">Your account</a>
+    }
+  </uiNavbar>
+</div>
+
+<style scoped>
+  @layer theme, base, components, utilities;
+  @layer components {
+    :where(:scope) {
+      border: 1px solid var(--ui-border);
+      border-radius: var(--ui-radius);
+      overflow: hidden;
+    }
+    :where(.brand) {
+      font-weight: var(--ui-weight-bold);
+      color: var(--ui-fg);
+      text-decoration: none;
+    }
+    :where(.me) {
+      display: inline-grid;
+      place-items: center;
+      inline-size: 2rem;
+      block-size: 2rem;
+      border-radius: 50%;
+      background: var(--ui-accent);
+      color: var(--ui-accent-fg);
+      font-size: var(--ui-text-sm);
+      text-decoration: none;
+    }
+  }
+</style>

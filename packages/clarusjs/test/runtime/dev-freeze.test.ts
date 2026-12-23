@@ -26,3 +26,25 @@ test('a Map, a Set, a Date and a class instance are left as they are; primitives
   expect(() => state(loop)).not.toThrow()
   expect(state(5).get()).toBe(5)
 })
+
+test('a signal held in a state stays writable: it is the state\'s own node (#1788 review)', () => {
+  const inner = state(0)
+  const outer = state({ inner })
+  inner.set(1)
+  expect(inner.get()).toBe(1)
+  outer.set({ inner })
+  inner.set(2)
+  expect(inner.get()).toBe(2)
+})
+
+test('a class instance is left alone before anything of it is read; an object only shaped like a signal is frozen (#1788 review)', () => {
+  class Box { get set(): never { throw new Error('not ready') } }
+  expect(() => state(new Box())).not.toThrow()
+  const s = state({ initial: 0, set() {}, items: [] as number[] })
+  expect(() => s.get().items.push(1)).toThrow()
+})
+
+test('a value is told from a signal without calling its accessors (#1788 review)', () => {
+  const value = Object.defineProperty({ items: [] as number[] }, 'get', { get() { throw new Error('not ready') } })
+  expect(() => state(value)).not.toThrow()
+})

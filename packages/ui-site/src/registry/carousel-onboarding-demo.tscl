@@ -1,0 +1,43 @@
+@import uiCarousel from './carousel.tscl'
+{{-- First-run tips as cards: swipe or use the dots, and each card says one thing to do next. --}}
+
+<script lang="ts">
+  const tips = [
+    { id: 'welcome', title: 'Welcome to Ledger', text: 'Your accounts and cards in one place. It takes two minutes to set up.' },
+    { id: 'invite', title: 'Invite your accountant', text: 'They see your books but can\'t move money. You can remove them any time.' },
+    { id: 'connect', title: 'Connect your bank', text: 'Transactions arrive every morning, sorted into categories you can change.' },
+  ]
+</script>
+
+<div class="onboarding">
+  <uiCarousel id="onboarding" label="Getting started" [count]="tips.length">
+    @for (t of tips; track t.id) {
+      <div class="tip">
+        <h3>{{ t.title }}</h3>
+        <p>{{ t.text }}</p>
+      </div>
+    }
+  </uiCarousel>
+</div>
+
+<style scoped>
+  :scope {
+    max-width: 420px;
+  }
+  .tip {
+    display: grid;
+    gap: var(--ui-space-2);
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-lg);
+    background: var(--ui-card);
+  }
+  h3 {
+    margin: 0;
+    font-size: var(--ui-text-lg);
+  }
+  p {
+    margin: 0;
+    color: var(--ui-muted);
+  }
+</style>

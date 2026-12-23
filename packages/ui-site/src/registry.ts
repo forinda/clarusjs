@@ -132,6 +132,7 @@ export const registry: Entry[] = [
     parts: [],
     uses: [],
     island: true,
+    examples: ['delivery', 'consent'],
   },
   {
     name: 'otp-input',
@@ -231,6 +232,7 @@ export const registry: Entry[] = [
     uses: [],
     example: ['sheet'],
     island: true,
+    examples: ['review', 'search'],
   },
   {
     name: 'swipe',
@@ -242,6 +244,7 @@ export const registry: Entry[] = [
     parts: ['swipe.js'],
     uses: [],
     island: true,
+    examples: ['notifications', 'tasks'],
     since: '0.4.0',
     sections: ['focus', 'swipe', 'motion'],
   },
@@ -255,6 +258,7 @@ export const registry: Entry[] = [
     parts: ['sortable-list.tscl', 'drag-drop.js'],
     uses: [],
     island: true,
+    examples: ['priorities', 'playlist'],
     since: '0.4.0',
     sections: ['focus', 'drag-drop', 'sortable-list', 'motion'],
   },
@@ -268,6 +272,7 @@ export const registry: Entry[] = [
     parts: ['drag-drop.js'],
     uses: [],
     island: true,
+    examples: ['shifts', 'sprint'],
     since: '0.4.0',
     sections: ['focus', 'drag-drop', 'motion'],
   },
@@ -304,6 +309,7 @@ export const registry: Entry[] = [
     parts: [],
     uses: [],
     island: true,
+    examples: ['gallery', 'onboarding'],
   },
   {
     name: 'stepper',
@@ -316,6 +322,7 @@ export const registry: Entry[] = [
     uses: [],
     example: ['field', 'button'],
     island: false,
+    examples: ['tracking', 'setup'],
   },
   {
     name: 'card',
@@ -422,6 +429,7 @@ export const registry: Entry[] = [
     parts: ['virtual-list.js'],
     uses: [],
     island: true,
+    examples: ['contacts', 'log'],
     since: '0.4.0',
     sections: ['focus', 'virtual-list', 'motion'],
   },
@@ -435,6 +443,7 @@ export const registry: Entry[] = [
     parts: ['virtual-grid.js'],
     uses: [],
     island: true,
+    examples: ['stock', 'rates'],
     since: '0.4.0',
     sections: ['focus', 'virtual-grid', 'motion'],
   },
@@ -532,6 +541,7 @@ export const registry: Entry[] = [
     uses: [],
     example: ['field', 'button'],
     island: true,
+    examples: ['signup', 'contact'],
     since: '0.4.0',
     sections: ['focus', 'form-errors', 'motion'],
   },
@@ -560,6 +570,7 @@ export const registry: Entry[] = [
     parts: ['preview-card.tscl', 'preview-card-trigger.tscl'],
     uses: [],
     island: true,
+    examples: ['mention', 'issue'],
     since: '0.4.0',
     sections: ['focus', 'preview-card', 'motion'],
   },
@@ -844,6 +855,7 @@ export const registry: Entry[] = [
     parts: [],
     uses: ['chart'],
     island: true,
+    examples: ['revenue', 'latency'],
   },
   {
     name: 'spinner',
@@ -984,6 +996,7 @@ export const registry: Entry[] = [
     uses: [],
     example: ['button'],
     island: false,
+    examples: ['view', 'zoom'],
   },
   {
     name: 'input-group',
@@ -996,6 +1009,7 @@ export const registry: Entry[] = [
     uses: [],
     example: ['input'],
     island: false,
+    examples: ['price', 'handle'],
   },
   {
     name: 'aspect-ratio',
@@ -1045,6 +1059,7 @@ export const registry: Entry[] = [
     parts: ['dialog.tscl', 'dialog-trigger.tscl', 'dialog-close.tscl'],
     uses: ['dialog'],
     island: false,
+    examples: ['discard', 'member'],
     since: '0.1.0',
   },
   {
@@ -1169,6 +1184,7 @@ export const registry: Entry[] = [
     parts: ['dialog-trigger.tscl'],
     uses: ['sheet'],
     island: true,
+    examples: ['app', 'docs'],
     since: '0.2.0',
   },
   {

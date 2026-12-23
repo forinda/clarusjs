@@ -1,0 +1,81 @@
+@import './swipe.css'
+{{-- Notifications you clear by swiping one left and tapping Dismiss; Tab reaches each Dismiss too. --}}
+
+<script lang="ts">
+  import { swipe } from '@clarusjs/ui-primitives/swipe.js'
+  let notes = state([
+    { id: 'pay', text: 'Payment of KES 4,500 received' },
+    { id: 'login', text: 'New sign-in from Chrome on Windows' },
+    { id: 'share', text: 'Halima shared "Q4 budget" with you' },
+  ])
+  let open = state('')
+  function wire(el: HTMLElement): () => void {
+    return swipe(el, { onSwipe: (way) => { open = way === 'left' ? el.dataset.id! : '' } })
+  }
+  let list: HTMLElement | undefined
+  const keep = (el: HTMLElement): (() => void) => { list = el; return () => { list = undefined } }
+  // the focused row goes: focus moves to the next row's Dismiss, or the one before, or the list when none is left
+  const dismiss = (id: string) => {
+    const at = notes.findIndex((n) => n.id === id)
+    notes = notes.filter((n) => n.id !== id)
+    requestAnimationFrame(() => ((list?.querySelectorAll('button')[Math.min(at, notes.length - 1)] as HTMLElement | undefined) ?? list)?.focus())
+  }
+</script>
+
+<div class="notes">
+  <ul aria-label="Notifications" tabindex="-1" [use]="keep">
+    @for (n of notes; track n.id) {
+      <li class="note" [data-open]="open === n.id ? '' : false">
+        <div class="actions"><button type="button" [aria-label]="'Dismiss: ' + n.text" (click)="dismiss(n.id)">Dismiss</button></div>
+        <div class="content" [data-id]="n.id" [use]="wire">{{ n.text }}</div>
+      </li>
+    } @empty {
+      <li class="done">No notifications.</li>
+    }
+  </ul>
+</div>
+
+<style scoped>
+  :scope {
+    max-width: 360px;
+  }
+  ul {
+    display: grid;
+    gap: var(--ui-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .note {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-sm);
+  }
+  .actions {
+    position: absolute;
+    inset: 0 0 0 auto;
+    display: flex;
+  }
+  .actions button {
+    width: 6rem;
+    border: 0;
+    background: var(--ui-accent);
+    color: var(--ui-accent-fg);
+    font: inherit;
+    cursor: pointer;
+  }
+  .content {
+    position: relative;
+    padding: var(--ui-space-3);
+    background: var(--ui-bg);
+  }
+  /* Swiped open, or its button focused (the keyboard's way to it): the row slides aside */
+  .note[data-open] .content,
+  .note:focus-within .content {
+    translate: -6rem;
+  }
+  .done {
+    color: var(--ui-muted-fg);
+  }
+</style>

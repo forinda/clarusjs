@@ -24,6 +24,24 @@ The part comes from `@clarusjs/ui-primitives`; the look is `sortable-list.css`, 
 
 <<< ../../registry/sortable-list-demo.tscl
 
+## Examples
+
+### Rank the features
+
+A survey question where the order is the answer: drag a row, or pick it up with Space and move it with the arrows. The top pick is said back.
+
+<div class="demo-frame"><sortableListPrioritiesDemo /></div>
+
+<<< ../../registry/sortable-list-priorities-demo.tscl
+
+### Up next
+
+A queue you reorder: what plays next follows the list.
+
+<div class="demo-frame"><sortableListPlaylistDemo /></div>
+
+<<< ../../registry/sortable-list-playlist-demo.tscl
+
 ## API
 
 <componentApi name="sortable-list" />

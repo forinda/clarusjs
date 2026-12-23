@@ -1,0 +1,39 @@
+@import './form.css'
+@import uiField from './field.tscl'
+@import uiButton from './button.tscl'
+@import uiFormErrors from '@clarusjs/ui-primitives/form-errors.tscl'
+{{-- Creating an account: the password's rule is said before it's broken, and the errors are listed on submit. --}}
+
+<script lang="ts">
+  import { form } from 'clarusjs/forms'
+  let signup = state({ name: '', email: '', password: '' })
+  let tried = state(false)
+  let note = state('')
+  const f = form(signup, {
+    show: 'submit',
+    messages: { name: 'Enter your name', email: 'Enter an email address, like you@example.com', password: 'Choose a password' },
+    // Replace the wait with your call: errors it returns land on their fields
+    async submit(values) {
+      const errors: Partial<Record<keyof typeof values, string>> = {}
+      if (values.password.length < 10) errors.password = 'Use at least 10 characters'
+      await new Promise((done) => setTimeout(done, 500))
+      if (values.email.trim().toLowerCase() === 'taken@example.com') errors.email = 'That email has an account: sign in instead'
+      if (Object.keys(errors).length) return { errors }
+      note = 'Account created for ' + values.email + '.'
+      tried = false
+    },
+  })
+</script>
+
+<form class="signup" novalidate [engine]="f" (submit)="tried = true; note = ''">
+  @if (tried) {
+    <uiFormErrors [errors]="f.errors" />
+  }
+  <uiField id="signup-name" label="Name" required autocomplete="name" placeholder="Ada Lovelace" [(value)]="signup.name" />
+  <uiField id="signup-email" label="Email" type="email" description="Try taken@example.com." required autocomplete="email" placeholder="you@example.com" [(value)]="signup.email" />
+  <uiField id="signup-password" label="Password" type="password" description="At least 10 characters." required autocomplete="new-password" placeholder="At least 10 characters" [(value)]="signup.password" />
+  <div class="actions">
+    <uiButton type="submit">{{ f.submitting ? 'Creating…' : 'Create account' }}</uiButton>
+  </div>
+  <p class="note" role="status">{{ note }}</p>
+</form>

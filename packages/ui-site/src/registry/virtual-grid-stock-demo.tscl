@@ -1,0 +1,38 @@
+@import './virtual-grid.css'
+{{-- Stock of 3,000 products in eight warehouses: the names stay as you scroll across, and the header as you scroll down. --}}
+
+<script lang="ts">
+  import { virtualGrid, type GridRange, type Span } from '@clarusjs/ui-primitives/virtual-grid.js'
+  const ROWS = 3000
+  const ROW = 36 // the rows' height in virtual-grid.css
+  const WIDTHS = [220, ...Array.from({ length: 8 }, () => 104)]
+  const NAMES = ['Product', 'Nairobi', 'Mombasa', 'Kisumu', 'Kampala', 'Kigali', 'Dar es Salaam', 'Addis Ababa', 'Lagos']
+  const cell = (r: number, c: number) => (c === 0 ? `SKU-${String(r + 1).padStart(4, '0')} desk lamp` : String((r * 13 + c * 29) % 240))
+  const indices = (s: Span) => Array.from({ length: s.end - s.start }, (_, i) => s.start + i)
+  const pad = (s: Span) => `padding-left: ${s.before}px; padding-right: ${s.after}px`
+  let range = state<GridRange>({ rows: { start: 0, end: 12, before: 0, after: (ROWS - 12) * ROW }, cols: { start: 0, end: 6, before: 0, after: WIDTHS.slice(6).reduce((a, b) => a + b, 0) } })
+  const wire = (el: HTMLElement): (() => void) =>
+    virtualGrid(el, { rows: () => ROWS, cols: WIDTHS.length, rowSize: ROW, colSize: WIDTHS, stickyTop: ROW, onRange: (r) => { range = r } })
+</script>
+
+<div class="stock">
+  <div data-part="virtual-grid" role="grid" aria-label="Stock by warehouse" [aria-rowcount]="ROWS + 1" [aria-colcount]="WIDTHS.length" tabindex="0" [use]="wire">
+    <div role="rowgroup" data-part="grid-header">
+      <div role="row" aria-rowindex="1" [style]="pad(range.cols)">
+        @for (c of indices(range.cols); track c) {
+          <div role="columnheader" [aria-colindex]="c + 1" [style]="'width: ' + WIDTHS[c] + 'px'">{{ NAMES[c] }}</div>
+        }
+      </div>
+    </div>
+    <div role="rowgroup" [style]="'padding-top: ' + range.rows.before + 'px; padding-bottom: ' + range.rows.after + 'px'">
+      @for (r of indices(range.rows); track r) {
+        <div role="row" [aria-rowindex]="r + 2" [style]="pad(range.cols)">
+          @for (c of indices(range.cols); track c) {
+            <div role="gridcell" [aria-colindex]="c + 1" [data-row]="r" [data-col]="c" tabindex="-1" [style]="'width: ' + WIDTHS[c] + 'px'">{{ cell(r, c) }}</div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</div>
+

@@ -1,0 +1,87 @@
+@import './drag-drop.css'
+{{-- Planning a sprint: drag stories from the backlog into it; the points add up, and going past capacity says so. --}}
+
+<script lang="ts">
+  import { dragDrop } from '@clarusjs/ui-primitives/drag-drop.js'
+  type List = 'backlog' | 'sprint'
+  const LISTS: List[] = ['backlog', 'sprint']
+  const NAMES: Record<List, string> = { backlog: 'Backlog', sprint: 'This sprint' }
+  const POINTS: Record<string, number> = { 'Password reset email': 3, 'Invoice PDF': 5, 'Search filters': 8, 'Audit log': 5 }
+  const CAPACITY = 13
+  let plan = state<Record<List, string[]>>({ backlog: ['Invoice PDF', 'Search filters', 'Audit log'], sprint: ['Password reset email'] })
+  const planned = derived(() => plan.sprint.reduce((n, s) => n + POINTS[s]!, 0))
+  function wire(el: HTMLElement): () => void {
+    return dragDrop(el, {
+      onDrop: ({ item, from, to, index }) => {
+        const story = item.dataset.drag!
+        const next = { ...plan, [from.dataset.drop as List]: plan[from.dataset.drop as List].filter((s) => s !== story) }
+        const into = [...next[to.dataset.drop as List]]
+        into.splice(index, 0, story)
+        plan = { ...next, [to.dataset.drop as List]: into }
+        queueMicrotask(() => el.querySelector<HTMLElement>(`[data-drag="${CSS.escape(story)}"]`)?.focus())
+      },
+    })
+  }
+</script>
+
+<div class="sprint">
+  <div class="lists" [use]="wire">
+    @for (l of LISTS; track l) {
+      <section>
+        <p class="title">{{ NAMES[l] }}</p>
+        <ul [data-drop]="l" [aria-label]="NAMES[l]">
+          @for (s of plan[l]; track s) {
+            <li [data-drag]="s" tabindex="0">{{ s }} <span class="pts">{{ POINTS[s] }} pts</span></li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
+  <p class="out" [class.over]="planned > CAPACITY">{{ planned }} of {{ CAPACITY }} points{{ planned > CAPACITY ? ': over capacity' : '' }}</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  .lists {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: var(--ui-space-4);
+  }
+  .title {
+    margin: 0 0 var(--ui-space-2);
+    font-weight: var(--ui-weight-semibold);
+  }
+  ul {
+    display: grid;
+    align-content: start;
+    gap: var(--ui-space-2);
+    min-height: 110px;
+    margin: 0;
+    padding: var(--ui-space-2);
+    list-style: none;
+    border-radius: var(--ui-radius);
+    background: var(--ui-muted-bg);
+  }
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--ui-space-2);
+    padding: var(--ui-space-2) var(--ui-space-3);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-bg);
+  }
+  .pts, .out {
+    color: var(--ui-muted-fg);
+  }
+  .out {
+    margin: 0;
+  }
+  .out.over {
+    color: var(--ui-danger);
+    font-weight: var(--ui-weight-medium);
+  }
+</style>

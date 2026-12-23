@@ -19,6 +19,24 @@ description: "A dialog that asks before something can't be undone."
 
 <<< ../../registry/alert-dialog-demo.tscl
 
+## Examples
+
+### Discard changes
+
+Leaving a reply with changes not saved: the alert asks first, and Keep editing, the safe answer, comes first. Discard only shows once something changed.
+
+<div class="demo-frame"><alertDialogDiscardDemo /></div>
+
+<<< ../../registry/alert-dialog-discard-demo.tscl
+
+### Remove a member
+
+One alert for the whole list: the row's Remove says who, and the alert names them, so the wrong person isn't removed.
+
+<div class="demo-frame"><alertDialogMemberDemo /></div>
+
+<<< ../../registry/alert-dialog-member-demo.tscl
+
 ## API
 
 <componentApi name="alert-dialog" />

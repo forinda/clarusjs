@@ -1,0 +1,63 @@
+@import './virtual-list.css'
+{{-- A build's log, 20,000 lines: errors and warnings say so in words as well as colour, and End goes to the last line. --}}
+
+<script lang="ts">
+  import { virtualList, type Range } from '@clarusjs/ui-primitives/virtual-list.js'
+  const SIZE = 29
+  const STEPS = ['resolve', 'compile', 'bundle', 'minify', 'upload']
+  const lines = Array.from({ length: 20000 }, (_, i) => {
+    const level = i % 997 === 0 ? 'error' : i % 211 === 0 ? 'warn' : 'info'
+    const text = level === 'error' ? 'could not read src/legacy/date.ts' : level === 'warn' ? 'a chunk is over 500 KB' : `${STEPS[i % STEPS.length]} module ${i}`
+    return { id: i, level, text }
+  })
+  const errors = lines.filter((l) => l.level === 'error').length
+  let range = state<Range>({ start: 0, end: 24, before: 0, after: (lines.length - 24) * SIZE })
+  const wire = (el: HTMLElement): (() => void) => virtualList(el, { count: () => lines.length, size: SIZE, onRange: (r) => { range = r } })
+</script>
+
+<div class="log">
+  <div data-part="virtual-list" role="region" aria-label="Build log" tabindex="0" [use]="wire">
+    <ol [style]="'padding-block: ' + range.before + 'px ' + range.after + 'px'">
+      @for (l of lines.slice(range.start, range.end); track l.id) {
+        <li [data-index]="l.id" tabindex="-1" [aria-setsize]="lines.length" [aria-posinset]="l.id + 1" [class]="l.level">
+          <span class="n">{{ l.id + 1 }}</span>
+          @if (l.level !== 'info') {
+            <strong>{{ l.level === 'error' ? 'Error:' : 'Warning:' }}</strong>
+          }
+          {{ l.text }}
+        </li>
+      }
+    </ol>
+  </div>
+  <p class="count">20,000 lines, {{ errors }} errors.</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    max-width: 520px;
+  }
+  ol {
+    margin: 0;
+    padding-inline: 0;
+    list-style: none;
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-sm);
+  }
+  .n {
+    display: inline-block;
+    min-inline-size: 3.5rem;
+    color: var(--ui-muted-fg);
+  }
+  .error strong {
+    color: var(--ui-danger);
+  }
+  .warn strong {
+    color: var(--ui-warning-soft-fg);
+  }
+  .count {
+    margin: 0;
+    color: var(--ui-muted-fg);
+  }
+</style>

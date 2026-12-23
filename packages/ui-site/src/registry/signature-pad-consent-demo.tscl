@@ -1,0 +1,44 @@
+@import uiSignaturePad from './signature-pad.tscl'
+@import uiButton from './button.tscl'
+{{-- A consent form: what is agreed to, in plain words, then the box to tick and the signature that goes with it. --}}
+
+<script lang="ts">
+  // a real page posts it; here, it's sent nowhere
+  let done = state(false)
+</script>
+
+<form class="consent" method="post" action="#" (submit.prevent)="done = true">
+  <h3>Photo consent</h3>
+  <p>Photos from the open day may appear on the school's website and newsletter. They're never sold, and you can withdraw consent at any time.</p>
+  <label class="agree"><input type="checkbox" name="consent" required /> I agree to my child appearing in these photos</label>
+  <uiSignaturePad name="consent_signature" label="Parent or guardian's signature" [height]="120" />
+  <uiButton type="submit">Send consent</uiButton>
+  <p class="out" role="status">{{ done ? 'Consent sent.' : '' }}</p>
+</form>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: start;
+    max-width: 30rem;
+  }
+  :scope > :not(button) {
+    justify-self: stretch;
+  }
+  h3, p {
+    margin: 0;
+  }
+  h3 {
+    font-size: var(--ui-text-base);
+  }
+  .agree {
+    display: flex;
+    gap: var(--ui-space-2);
+    align-items: center;
+  }
+  .out {
+    margin: 0;
+    color: var(--ui-muted);
+  }
+</style>

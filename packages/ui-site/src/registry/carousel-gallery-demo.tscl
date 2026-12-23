@@ -1,0 +1,42 @@
+@import uiCarousel from './carousel.tscl'
+{{-- A product's photos: one at a time on a phone, each with a caption that says what it shows. --}}
+
+<script lang="ts">
+  const photos = [
+    { id: 'front', caption: 'Front: the lid closes with a magnet', tone: 'oklch(0.78 0.08 60)' },
+    { id: 'open', caption: 'Open: two compartments and a pen loop', tone: 'oklch(0.72 0.07 160)' },
+    { id: 'side', caption: 'Side: 4 cm deep, fits a laptop sleeve', tone: 'oklch(0.7 0.06 250)' },
+    { id: 'colors', caption: 'Also in sand, forest and slate', tone: 'oklch(0.74 0.05 30)' },
+  ]
+</script>
+
+<div class="gallery">
+  <uiCarousel id="gallery" label="Desk organiser photos" [count]="photos.length">
+    @for (p of photos; track p.id) {
+      <div class="slide">
+        <figure>
+          <div class="photo" role="img" [aria-label]="p.caption" [style.background]="p.tone"></div>
+          <figcaption>{{ p.caption }}</figcaption>
+        </figure>
+      </div>
+    }
+  </uiCarousel>
+</div>
+
+<style scoped>
+  :scope {
+    max-width: 420px;
+  }
+  figure {
+    display: grid;
+    gap: var(--ui-space-2);
+    margin: 0;
+  }
+  .photo {
+    aspect-ratio: 4 / 3;
+    border-radius: var(--ui-radius-lg);
+  }
+  figcaption {
+    color: var(--ui-muted);
+  }
+</style>

@@ -27,6 +27,24 @@ description: "Move items between zones with the pointer, touch or the keyboard, 
 
 <<< ../../registry/drag-drop-demo.tscl
 
+## Examples
+
+### Shift rota
+
+Drag a person onto a shift, or pick them up with Space; each shift says how many people it still needs.
+
+<div class="demo-frame"><dragDropShiftsDemo /></div>
+
+<<< ../../registry/drag-drop-shifts-demo.tscl
+
+### Sprint planning
+
+Stories move from the backlog into the sprint; the points add up, and going past capacity says so in words.
+
+<div class="demo-frame"><dragDropSprintDemo /></div>
+
+<<< ../../registry/drag-drop-sprint-demo.tscl
+
 ## Options
 
 | Option | What it does |

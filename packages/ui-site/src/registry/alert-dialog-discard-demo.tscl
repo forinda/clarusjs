@@ -1,0 +1,64 @@
+@import './dialog.css'
+@import uiAlertDialog from './alert-dialog.tscl'
+@import uiDialogTrigger from '@clarusjs/ui-primitives/dialog-trigger.tscl'
+@import uiDialogClose from '@clarusjs/ui-primitives/dialog-close.tscl'
+{{-- Leaving an editor with changes not saved: the alert asks first, and Keep editing is the safe answer. --}}
+
+<script lang="ts">
+  const saved = 'Thanks for the call today. Here are the next steps we agreed on.'
+  let text = state(saved)
+  let status = state('')
+  const changed = derived(() => text !== saved)
+  function discard() {
+    text = saved
+    status = 'Changes discarded.'
+    // the trigger that opened the alert goes with the changes: focus returns to the reply, not to nothing
+    requestAnimationFrame(() => document.getElementById('discard-reply')?.focus())
+  }
+</script>
+
+<div class="editor">
+  <label for="discard-reply">Reply</label>
+  <textarea id="discard-reply" rows="3" placeholder="Write a reply" [(value)]="text" (input)="status = ''"></textarea>
+  <div class="actions">
+    @if (changed) {
+      <uiDialogTrigger target="discard-confirm">Discard changes…</uiDialogTrigger>
+    } @else {
+      <span class="hint">No changes</span>
+    }
+  </div>
+  <p class="out" role="status">{{ status }}</p>
+  <uiAlertDialog id="discard-confirm">
+    @slot('title') {
+      Discard your changes?
+    }
+    Your reply goes back to what was last saved.
+    @slot('actions') {
+      <uiDialogClose target="discard-confirm">Keep editing</uiDialogClose>
+      <button type="button" commandfor="discard-confirm" command="close" data-part="close" (click)="discard()">Discard</button>
+    }
+  </uiAlertDialog>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-2);
+    max-width: 28rem;
+  }
+  label {
+    font-weight: var(--ui-weight-medium);
+  }
+  textarea {
+    font: inherit;
+    padding: var(--ui-space-2);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+  .hint, .out {
+    margin: 0;
+    color: var(--ui-muted);
+  }
+</style>

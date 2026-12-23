@@ -1,0 +1,31 @@
+@import uiInputGroup from './input-group.tscl'
+@import uiInput from './input.tscl'
+{{-- A profile's handle and its link: the @ and the domain are shown, not typed, in the filled look. --}}
+
+<div class="handle">
+  <label for="handle-name">Username</label>
+  <uiInputGroup variant="filled">
+    @slot('start') {
+      {{ '@' }}
+    }
+    <uiInput id="handle-name" autocomplete="username" placeholder="wanjiru" />
+  </uiInputGroup>
+  <label for="handle-site">Shop address</label>
+  <uiInputGroup variant="filled">
+    <uiInput id="handle-site" placeholder="wanjiru-crafts" />
+    @slot('end') {
+      .shop.example
+    }
+  </uiInputGroup>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-1);
+    max-width: 22rem;
+  }
+  label:not(:first-child) {
+    margin-top: var(--ui-space-2);
+  }
+</style>

@@ -1,0 +1,74 @@
+@import './drag-drop.css'
+{{-- Who works when: drag a person onto a shift (or pick them up with Space); each shift says how many it still needs. --}}
+
+<script lang="ts">
+  import { dragDrop } from '@clarusjs/ui-primitives/drag-drop.js'
+  type Shift = 'open' | 'morning' | 'evening'
+  const SHIFTS: Shift[] = ['open', 'morning', 'evening']
+  const NAMES: Record<Shift, string> = { open: 'Not on a shift', morning: 'Morning shift', evening: 'Evening shift' }
+  const NEEDS: Record<Shift, number> = { open: 0, morning: 3, evening: 2 }
+  let rota = state<Record<Shift, string[]>>({ open: ['Achieng', 'Baraka', 'Chidi'], morning: ['Dalia'], evening: ['Emeka'] })
+  const short = (s: Shift) => Math.max(0, NEEDS[s] - rota[s].length)
+  function wire(el: HTMLElement): () => void {
+    return dragDrop(el, {
+      onDrop: ({ item, from, to, index }) => {
+        const who = item.dataset.drag!
+        const next = { ...rota, [from.dataset.drop as Shift]: rota[from.dataset.drop as Shift].filter((p) => p !== who) }
+        const into = [...next[to.dataset.drop as Shift]]
+        into.splice(index, 0, who)
+        rota = { ...next, [to.dataset.drop as Shift]: into }
+        queueMicrotask(() => el.querySelector<HTMLElement>(`[data-drag="${CSS.escape(who)}"]`)?.focus())
+      },
+    })
+  }
+</script>
+
+<div class="shifts" [use]="wire">
+  @for (s of SHIFTS; track s) {
+    <section>
+      <p class="title">{{ NAMES[s] }}</p>
+      @if (s !== 'open') {
+        <p class="need">{{ short(s) ? 'Needs ' + short(s) + ' more' : 'Covered' }}</p>
+      }
+      <ul [data-drop]="s" [aria-label]="NAMES[s]">
+        @for (p of rota[s]; track p) {
+          <li [data-drag]="p" tabindex="0">{{ p }}</li>
+        }
+      </ul>
+    </section>
+  }
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: var(--ui-space-4);
+  }
+  .title, .need {
+    margin: 0 0 var(--ui-space-2);
+  }
+  .title {
+    font-weight: var(--ui-weight-semibold);
+  }
+  .need {
+    color: var(--ui-muted-fg);
+  }
+  ul {
+    display: grid;
+    align-content: start;
+    gap: var(--ui-space-2);
+    min-height: 110px;
+    margin: 0;
+    padding: var(--ui-space-2);
+    list-style: none;
+    border-radius: var(--ui-radius);
+    background: var(--ui-muted-bg);
+  }
+  li {
+    padding: var(--ui-space-2) var(--ui-space-3);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-bg);
+  }
+</style>

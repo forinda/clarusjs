@@ -1,0 +1,49 @@
+@import './sheet.css'
+@import uiDialog from '@clarusjs/ui-primitives/dialog.tscl'
+@import uiDialogTrigger from '@clarusjs/ui-primitives/dialog-trigger.tscl'
+@import uiDialogClose from '@clarusjs/ui-primitives/dialog-close.tscl'
+{{-- Search in a bottom sheet: the results under the field stay above the keyboard as you type. --}}
+
+<script lang="ts">
+  import { keyboardInset } from '@clarusjs/ui-primitives/virtual-keyboard.js'
+  const follow = (): (() => void) => keyboardInset()
+  const stops = ['Kencom', 'Kenyatta Avenue', 'Kilimani', 'Kileleshwa', 'Kasarani', 'Karen', 'Westlands', 'Upper Hill']
+  let q = state('')
+  const found = derived(() => (q.trim() ? stops.filter((s) => s.toLowerCase().includes(q.trim().toLowerCase())) : []))
+</script>
+
+<div class="search" [use]="follow">
+  <uiDialogTrigger target="stop-search">Find a stop</uiDialogTrigger>
+  <uiDialog id="stop-search" data-side="bottom">
+    @slot('title') {
+      Find a stop
+    }
+    <label for="stop-q">Stop name</label>
+    <input id="stop-q" type="search" autocomplete="off" placeholder="Kilimani" [(value)]="q" />
+    <ul aria-label="Stops found">
+      @for (s of found; track s) {
+        <li>{{ s }}</li>
+      }
+    </ul>
+    <p class="count" role="status">{{ q.trim() ? found.length + (found.length === 1 ? ' stop' : ' stops') : '' }}</p>
+    <uiDialogClose target="stop-search">Close</uiDialogClose>
+  </uiDialog>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    justify-items: start;
+  }
+  input {
+    font: inherit;
+  }
+  ul {
+    margin: 0;
+    padding-inline-start: var(--ui-space-5);
+  }
+  .count {
+    margin: 0;
+    color: var(--ui-muted);
+  }
+</style>

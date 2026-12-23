@@ -95,6 +95,11 @@ Revisit an entry only with a new reason (a new tool version, a changed constrain
   `Set`, no key map, no reorder pass), 0.7 ms and 0.5 ms. What's left is one `keyOf` and one `Object.is` per row, so
   descriptors could save at most about 0.5 ms at 10,000 rows, for their bytes and a second argument on `set()` that
   every signal would carry. Not built; the benchmark is in the #1299 batch's PR.
+- **A fast path for clearing a `@for`** (#1301 P8). When every row goes and none leaves with a transition, disposing
+  the rows and then deleting their nodes in one `Range` instead of one by one cost 65 B gzip on a page with a `@for`.
+  Clearing 10,000 rows took 51 to 58 ms against 56 to 58 ms without it (Chromium, three runs each): within noise,
+  because disposing the rows' effects and handlers is most of the work, not removing nodes. Parsing the rows an update
+  adds in one go (P10) did pay: 277 to 207 ms for 10,000 new rows, so that one shipped.
 
 ## TypeScript in scripts
 

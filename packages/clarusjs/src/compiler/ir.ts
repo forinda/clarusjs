@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, importedAs, lensesOfState, sharedStore, exprKind, firstStatement, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, useIds, type Signals } from './script.ts'
+import { analyzeScript, checkServerGlobals, importedAs, lensesOfState, sharedStore, exprKind, firstStatement, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, useIds, type Signals } from './script.ts'
 import { propLocal } from './shared.ts'
 
 export type IRNode =
@@ -219,6 +219,14 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // This component's @model inputs: fields bound to them take their path from the parent (see modelPath).
   const modelNames = new Set(parsed.inputs.filter((i) => i.model).map((i) => i.name))
   const signals: Signals = parsed.script ? analyzeScript(split.body, file, source, parsed.script.start) : new Map()
+  // An island compiles its inputs' defaults and defModel()'s { get, set } in too: no server-only global in them either
+  if (stateful) {
+    const declared = parsed.script ? scriptNames(parsed.script.code) : new Set<string>()
+    for (const i of [...parsed.inputs, ...parsed.contexts]) {
+      if (i.default !== undefined && i.defaultStart !== undefined) checkServerGlobals(i.default, declared, file, source, i.defaultStart)
+      if (i.options !== undefined && i.optionsStart !== undefined) checkServerGlobals(i.options, declared, file, source, i.optionsStart)
+    }
+  }
   // provide() in the script, or in a <script server> (where a session or other server-only value belongs)
   const serverProvides = ss ? providesIn(splitImports(ss.code, file, source, ss.start, true), file, source, ss.start).length > 0 : false
   if (server && serverProvides) server.body = provideGetters(server.body)

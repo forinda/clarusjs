@@ -1,0 +1,41 @@
+@import './virtual-grid.css'
+{{-- A year of daily exchange rates, one row a day and one column a currency: arrows and Ctrl+End move through all of it. --}}
+
+<script lang="ts">
+  import { virtualGrid, type GridRange, type Span } from '@clarusjs/ui-primitives/virtual-grid.js'
+  const ROWS = 365
+  const ROW = 36 // the rows' height in virtual-grid.css
+  const WIDTHS = [120, ...Array.from({ length: 12 }, () => 92)]
+  const NAMES = ['Date', 'USD', 'EUR', 'GBP', 'JPY', 'CNY', 'INR', 'ZAR', 'NGN', 'UGX', 'TZS', 'RWF', 'ETB']
+  const day = (r: number) => new Date(Date.UTC(2026, 0, 1 + r)).toISOString().slice(0, 10)
+  // Shillings for one unit of each, moving a little from day to day
+  const BASE = [0, 129, 140, 163, 0.86, 17.9, 1.55, 7.1, 0.085, 0.035, 0.05, 0.098, 1.05]
+  const cell = (r: number, c: number) => (c === 0 ? day(r) : (BASE[c]! * (1 + (((r * 7 + c * 31) % 50) - 25) / 1000)).toFixed(BASE[c]! < 1 ? 3 : 2))
+  const indices = (s: Span) => Array.from({ length: s.end - s.start }, (_, i) => s.start + i)
+  const pad = (s: Span) => `padding-left: ${s.before}px; padding-right: ${s.after}px`
+  let range = state<GridRange>({ rows: { start: 0, end: 12, before: 0, after: (ROWS - 12) * ROW }, cols: { start: 0, end: 6, before: 0, after: WIDTHS.slice(6).reduce((a, b) => a + b, 0) } })
+  const wire = (el: HTMLElement): (() => void) =>
+    virtualGrid(el, { rows: () => ROWS, cols: WIDTHS.length, rowSize: ROW, colSize: WIDTHS, stickyTop: ROW, onRange: (r) => { range = r } })
+</script>
+
+<div class="rates">
+  <div data-part="virtual-grid" role="grid" aria-label="Rates against the shilling" [aria-rowcount]="ROWS + 1" [aria-colcount]="WIDTHS.length" tabindex="0" [use]="wire">
+    <div role="rowgroup" data-part="grid-header">
+      <div role="row" aria-rowindex="1" [style]="pad(range.cols)">
+        @for (c of indices(range.cols); track c) {
+          <div role="columnheader" [aria-colindex]="c + 1" [style]="'width: ' + WIDTHS[c] + 'px'">{{ NAMES[c] }}</div>
+        }
+      </div>
+    </div>
+    <div role="rowgroup" [style]="'padding-top: ' + range.rows.before + 'px; padding-bottom: ' + range.rows.after + 'px'">
+      @for (r of indices(range.rows); track r) {
+        <div role="row" [aria-rowindex]="r + 2" [style]="pad(range.cols)">
+          @for (c of indices(range.cols); track c) {
+            <div role="gridcell" [aria-colindex]="c + 1" [data-row]="r" [data-col]="c" tabindex="-1" [style]="'width: ' + WIDTHS[c] + 'px'">{{ cell(r, c) }}</div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</div>
+

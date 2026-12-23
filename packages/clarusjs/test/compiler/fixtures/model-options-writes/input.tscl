@@ -1,0 +1,8 @@
+<script lang="ts">
+  // Kept rounded; the script writes it as it starts, so the server sends it through set and get too
+  let count = defModel<number>(() => 0, { get: (v) => Math.max(0, v), set: (v) => Math.round(v) })
+  count = 2.6
+  const reset = (count: number) => count
+</script>
+
+<button type="button" (click)="count = count + 1">{{ count }}</button>

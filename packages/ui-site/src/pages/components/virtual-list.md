@@ -27,6 +27,24 @@ description: "A list of thousands of rows that renders only those in view, with 
 
 <<< ../../registry/virtual-list-demo.tscl
 
+## Examples
+
+### Address book
+
+5,000 people from A to Z: a letter heads the first name under it, and only the rows in view exist.
+
+<div class="demo-frame"><virtualListContactsDemo /></div>
+
+<<< ../../registry/virtual-list-contacts-demo.tscl
+
+### Build log
+
+20,000 lines of a build: errors and warnings say so in words as well as colour; End goes to the last line.
+
+<div class="demo-frame"><virtualListLogDemo /></div>
+
+<<< ../../registry/virtual-list-log-demo.tscl
+
 ## Options
 
 | Option | What it does |

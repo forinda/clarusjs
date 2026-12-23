@@ -1,0 +1,38 @@
+{{-- The Runtime reference's defModel() options: a quantity that reads at least 0 and keeps whole numbers up to 10. --}}
+<script lang="ts">
+  let count = defModel<number>(() => 0, {
+    get: (v) => Math.max(0, v),
+    set(v) {
+      if (v > 10) throw new RangeError('At most 10')
+      return Math.round(v)
+    },
+  })
+  let note = state('')
+  const add = (n: number) => {
+    note = ''
+    try { count = count + n } catch (e) { note = (e as Error).message }
+  }
+</script>
+
+<div class="quantity">
+  <button type="button" (click)="add(1.4)">Add 1.4</button>
+  <button type="button" (click)="add(20)">Add 20</button>
+  <output class="count">{{ count }}</output>
+  <span class="note" role="status">{{ note }}</span>
+</div>
+
+<style scoped>
+  :scope {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .count {
+    min-width: 2ch;
+    font-weight: 600;
+  }
+  .note {
+    color: var(--td-danger, #b42318);
+  }
+</style>

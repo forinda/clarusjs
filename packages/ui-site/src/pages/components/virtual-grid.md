@@ -26,6 +26,24 @@ description: "A spreadsheet of 10,000 rows and 26 columns that renders only the 
 
 <<< ../../registry/virtual-grid-demo.tscl
 
+## Examples
+
+### Stock by warehouse
+
+3,000 products in eight warehouses: the header stays as you scroll down.
+
+<div class="demo-frame"><virtualGridStockDemo /></div>
+
+<<< ../../registry/virtual-grid-stock-demo.tscl
+
+### Exchange rates
+
+A year of daily rates, one row a day: arrows and Ctrl+End move through all of it.
+
+<div class="demo-frame"><virtualGridRatesDemo /></div>
+
+<<< ../../registry/virtual-grid-rates-demo.tscl
+
 ## Options
 
 | Option | What it does |
