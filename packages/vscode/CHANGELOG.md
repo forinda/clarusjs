@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The bundled compiler marks a `@for` row whose wiring can wait (`lazy:` in compiled output), so the browser wires a server row only once it's needed (#1301). Nothing changes in the editor.
 - The bundled compiler writes a `@for` row's `row.id === selected` as a read of one flag per key, so the browser re-runs only the rows whose answer changed (#1301). Nothing changes in the editor.
 - The bundled compiler accepts `[(value.trim)]`, `[(value.number)]` and `[(value.lazy)]` on a text field or a `<textarea>`; a misspelled modifier, or one elsewhere, is an error that says which it takes (#833).
 - The bundled compiler accepts `.exact`, the mouse buttons `.left`, `.middle` and `.right` on mouse events, and `.ctrl`, `.shift`, `.alt` and `.meta` on mouse events too; `(click.right)`, and `.exact` on an event without keys or buttons, are errors that say what to write instead (#832).

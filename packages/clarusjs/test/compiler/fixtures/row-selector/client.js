@@ -16,5 +16,6 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
       __cl_attr(__cl_c1, 0, "class", () => (__cl_classValue([{ "selected": (__cl_is(selected, row.get().id)) }])));
       __cl_on(__cl_c1, 0, "click", ($event) => { selected.set(row.get().id) });
     },
+    lazy: { on: ["click"], deps: () => { }, sel: [[selected, (row) => row.id]] },
   }, null);
 }

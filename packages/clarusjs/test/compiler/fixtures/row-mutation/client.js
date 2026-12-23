@@ -13,5 +13,6 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
       __cl_text(__cl_h[0], () => t.get().done);
       __cl_on(__cl_c1, 0, "click", ($event) => { __cl_write(todos, [__cl_row(() => [todos.get(), $index.get(), t.get()], (t) => (t.id))], (__cl_o) => __cl_o.done = true); __cl_write(todos, [__cl_row(() => [todos.get(), $index.get(), t.get()], (t) => (t.id)), "tags"], (__cl_o) => __cl_o.push(1)) });
     },
+    lazy: { on: ["click"], deps: () => { }, sel: [] },
   }, null);
 }

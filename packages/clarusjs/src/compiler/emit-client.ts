@@ -132,6 +132,37 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   return out
 }
 
+// Events that bubble: a row's handler for one is found once the row is wired on the way down (capture), lazily
+const BUBBLING = new Set('click dblclick auxclick contextmenu input change submit reset keydown keyup keypress pointerdown pointerup pointerover pointerout mousedown mouseup mouseover mouseout focusin focusout wheel touchstart touchend touchmove dragstart dragend dragover dragenter dragleave drop beforeinput copy cut paste'.split(' '))
+// Globals a row's hole may read without making its reads unknown
+const PURE = new Set('Math Number String Boolean JSON Intl Date Array Object undefined NaN Infinity isNaN isFinite parseInt parseFloat encodeURIComponent'.split(' '))
+/**
+ * #1301 P9: a @for row the server rendered can wait to be wired when its wiring is only holes, attributes and events
+ * of bubbling types, and its holes and attributes read only the row, outer signals and plain globals: what then wires
+ * it is known. `{ on, deps, sel }`: the event types, the outer reads, and the `__cl_is(S, row.KEY)` ones (only the
+ * rows with S's old and new value wire). Null: wired at once.
+ */
+function lazyRow(wire: string[], item: string, local: Set<string>, outer: Signals): string | null {
+  const on = new Set<string>(), deps = new Set<string>(), sel = new Map<string, string>()
+  for (const line of wire) {
+    const l = line.trim()
+    const ev = /^__cl_on\(__cl_c\d+, \d+, "([\w.]+)"/.exec(l)
+    if (ev) { const t = ev[1]!.split('.')[0]!; if (!BUBBLING.has(t)) return null; on.add(t); continue }
+    if (/^const __cl_h = __cl_holes\(__cl_c\d+\);?$/.test(l)) continue
+    const fx = /^(?:__cl_text\(__cl_h\[\d+\]|__cl_attr\(__cl_c\d+, \d+, "[^"]+"), \(\) => ([\s\S]*)\);?$/.exec(l) ?? /^const \$\w+ = __cl_derived\(\(\) => ([\s\S]*)\);?$/.exec(l)
+    if (!fx) return null
+    let body = fx[1]!.replace(new RegExp(`__cl_is\\((${ID}), ${item}\\.get\\(\\)((?:\\.${ID})+)\\)`, 'g'), (_, s: string, k: string) => { if (!outer.has(s)) return _; sel.set(s, k); return 'false' })
+    body = body.replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, '""') // strings say nothing about reads
+    for (const [, name] of body.matchAll(new RegExp(`(?<![\\w$.])(${ID})`, 'g'))) {
+      if (name!.startsWith('__cl_') && ['__cl_classValue', '__cl_styleValue'].includes(name!) || local.has(name!) || PURE.has(name!) || /^(true|false|null|typeof|void|in|of|instanceof|new)$/.test(name!)) continue
+      if (!outer.has(name!) || !body.includes(`${name}.get()`)) return null
+      deps.add(name!)
+    }
+  }
+  if (!on.size && !deps.size && !sel.size) return null
+  return `{ on: ${JSON.stringify([...on])}, deps: () => { ${[...deps].map((d) => `${d}.get(); `).join('')}}, sel: [${[...sel].map(([s, k]) => `[${s}, (${item}) => ${item}${k}]`).join(', ')}] }`
+}
+
 const ID = '[A-Za-z_$][\\w$]*'
 /**
  * #1301 P6: in a row's wiring, `row.KEY === S` (or `S === row.KEY`, or `!==`), S a signal from outside the row, as
@@ -269,7 +300,8 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
       const key = n.track === null ? '$index' : wrapExpr(plain.expr(n.track))
       const wire = [...rowDerived(n, ir.events), ...wiring(ir, n.nodes, `f${n.block}`, rowCtx, rowSignals, depth + 1)].map((l) => selects(l, n.item.trim(), signals))
       const cx = places(n.nodes)
-      const row = `{\n    html: ${atPlace(n.nodes, rowParams(n, cx, true), htmlExpr(n.nodes, plain), cx)},\n    wire: ${fn(`${rowCtx}, ${loop.join(', ')}`, wire)},\n  }`
+      const later = n.transition ? null : lazyRow(wire, n.item.trim(), new Set([...rowSignals.keys()].filter((x) => !signals.has(x) || loop.includes(x) || derivedNames.includes(x))), signals)
+      const row = `{\n    html: ${atPlace(n.nodes, rowParams(n, cx, true), htmlExpr(n.nodes, plain), cx)},\n    wire: ${fn(`${rowCtx}, ${loop.join(', ')}`, wire)},${later ? `\n    lazy: ${later},` : ''}\n  }`
       const empty = n.empty
         ? `{\n    html: ${atPlace(n.empty, '', htmlExpr(n.empty, rw))},\n    wire: ${fn(rowCtx, wiring(ir, n.empty, `f${n.block}e`, rowCtx, signals, depth + 1))},\n  }`
         : 'null'

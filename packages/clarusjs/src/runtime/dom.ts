@@ -466,7 +466,7 @@ export function forBlock(
   index: number,
   list: () => unknown,
   keyOf: (item: any, i: number) => unknown,
-  row: { html: (item: any, i: number, list: unknown[], at: Node) => string; wire: (ctx: Ctx, item: Signal<any>, index: Signal<number>, count: Signal<number>) => void },
+  row: { html: (item: any, i: number, list: unknown[], at: Node) => string; wire: (ctx: Ctx, item: Signal<any>, index: Signal<number>, count: Signal<number>) => void; lazy?: Lazy },
   empty: { html: (at: Node) => string; wire: (ctx: Ctx) => void } | null,
   t?: ForTransition,
 ): void {
@@ -478,15 +478,20 @@ export function forBlock(
   let first = true
   const count = state(0) // the list's length, for rows using $count, $last…
 
-  const wireRow = (range: Range, key: unknown, item: unknown, i: number): Row => {
-    const itemS = state(item)
-    const indexS = state(i)
-    const dispose = detached(() => row.wire({ root, ...range }, itemS, indexS, count))
-    return { ...range, key, item: itemS, index: indexS, dispose }
+  // #1301 P9: server rows the compiler marks lazy wait here, by their start marker, until something needs them
+  const waiting = new Map<Node, Row>()
+  const wake = (r?: Row) => r && waiting.delete(r.start) && (r.dispose = detached(() => row.wire({ root, ...r }, r.item, r.index, count)))
+  const wakeAll = () => waiting.forEach(wake)
+  const wireRow = (range: Range, key: unknown, item: unknown, i: number, later?: unknown): Row => {
+    const r = { ...range, key, item: state(item), index: state(i), dispose: () => {} }
+    waiting.set(r.start, r)
+    if (!later) wake(r)
+    return r
   }
   const wireEmpty = (range: Range) => ({ ...range, dispose: empty ? detached(() => empty.wire({ root, ...range })) : () => {} })
 
   onDispose(() => {
+    waiting.clear()
     for (const r of rows) r.dispose()
     emptyRange?.dispose()
   })
@@ -496,6 +501,7 @@ export function forBlock(
     // read, never changed: an array as it is, unless it has a hole (delete rows[i]), which a copy makes undefined
     const items = Array.isArray(l) && !l.includes(undefined) ? l : [...l]
     untrack(() => batch(() => {
+      wakeAll() // a change to the list: every row waiting is wired first, and then updated as any other
       count.set(items.length) // with the rows' new indices below, in one batch: $last doesn't flip on the way
       let keys = items.map((item, i) => keyOf(item, i))
       // The same keys in the same order as the rows (an item changed, as a path write does): unique already, and each
@@ -533,7 +539,8 @@ export function forBlock(
           f.rows.forEach((range, i) => {
             const key = range.start.data.slice(3)
             if (!all && (i = at.get(key)!, !at.delete(key))) for (const node of rangeNodes(range.start, range.end)) node.parentNode?.removeChild(node)
-            else rows.push(wireRow(range, keys[i], items[i], i))
+            // #1301 P9: a row waits only when it's surely the server's (all there, its track key on its marker)
+            else rows.push(wireRow(range, keys[i], items[i], i, row.lazy && all && key && key == rowKey(keys[i])))
           })
         } catch (x) { for (const r of rows) r.dispose(); throw x }
         if (f.empty) emptyRange = wireEmpty(f.empty)
@@ -616,7 +623,33 @@ export function forBlock(
       }
     }))
   })
+
+  // #1301 P9: what wires a waiting row: an outer state its holes read (all of them; for `row.KEY === S` only those
+  // with S's old and new value), an event inside one (on its way down, before the handlers are looked for), a change
+  // to the list. Until then the server's HTML is right: the island's state is the server's.
+  const lazy = row.lazy
+  if (!lazy || !waiting.size) return
+  let ready: unknown
+  effect(() => { lazy.deps(); ready && untrack(wakeAll); ready = 1 })
+  for (const [s, k] of lazy.sel) {
+    let was = untrack(() => s.get())
+    effect(() => { const v = s.get(); untrack(() => waiting.forEach((r) => { const x = k(r.item.get()); if (x === v || x === was) wake(r) })); was = v })
+  }
+  const p = f.start.parentNode
+  const find = (e: Event) => {
+    let n = e.target as Node | null
+    while (n && n.parentNode != p) n = n.parentNode
+    // back to the row's start marker: the nearest one, waiting or wired (a wired row's wakes no other)
+    for (; n && !(n.nodeType == 8 && (n as Comment).data.startsWith('[r')); n = n.previousSibling);
+    n && wake(waiting.get(n))
+  }
+  // passive: it never cancels, so a wheel or touch listener here doesn't hold up scrolling
+  for (const t of lazy.on) root.addEventListener(t, find, { capture: true, passive: true })
+  onDispose(() => { for (const t of lazy.on) root.removeEventListener(t, find, true) })
 }
+
+/** @internal What the compiler says wires a @for row's server copy later (#1301 P9): see forBlock. */
+export type Lazy = { on: string[]; deps: () => void; sel: [ReadSignal<unknown>, (item: any) => unknown][] }
 
 /** Keep exactly one text node between the hole's markers, set to `fn()`. @internal */
 export function text(hole: Hole, fn: () => unknown): void {
