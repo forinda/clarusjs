@@ -4,6 +4,7 @@ import type { InputRule } from 'prosemirror-inputrules'
 import type { DOMOutputSpec, MarkSpec as PMMarkSpec, Mark, Node, NodeSpec as PMNodeSpec, Schema } from 'prosemirror-model'
 import type { Command, EditorState, Plugin } from 'prosemirror-state'
 import type { NodeViewConstructor } from 'prosemirror-view'
+import type { EditorPlugin } from './plugin.ts'
 
 /**
  * A node type: ProseMirror's NodeSpec, with `render` (a DOM-free description of its HTML, used in the browser and to
@@ -54,6 +55,8 @@ export type Extension = {
   keys?: (schema: Schema) => Record<string, Command>
   inputRules?: (schema: Schema) => InputRule[]
   plugins?: (schema: Schema) => Plugin[]
+  /** Plugins made with `definePlugin()`, added to each editor as `editor.use()` adds them. */
+  use?: EditorPlugin[]
   /**
    * States by name, for `editor.active(name, ...args)` and a toolbar's aria-pressed: asked before the built-in check
    * (a mark at the selection, or a node around it). `heading: (state, level) => …` answers `active('heading', 2)`.

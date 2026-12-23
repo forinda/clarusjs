@@ -10,6 +10,7 @@ import { EditorView } from 'prosemirror-view'
 import type { Extension } from './extension.ts'
 import { docLength } from './length.ts'
 import { fromText, posAtOffset } from './from-text.ts'
+import { composing, toPlugins, type EditorPlugin } from './plugin.ts'
 import { buildSchema } from './schema.ts'
 
 /**
@@ -74,6 +75,8 @@ export type Editor = {
   active(name: string, ...args: unknown[]): boolean
   /** Adds a ProseMirror plugin, before the editor's own (its keys come first); returns how to remove it. */
   addPlugin(spec: PluginSpec<any>): () => void
+  /** Adds a plugin made with `definePlugin()`, in its priority's place; returns how to remove it. */
+  use(plugin: EditorPlugin): () => void
   focus(): void
   /** Selects text from `from` to `to` (a caret at `from` without it), kept inside the document, and focuses. */
   select(from: number, to?: number): void
@@ -131,8 +134,6 @@ export function createEditor(options: EditorOptions & { element: HTMLElement }):
   }
   const newLine = chainCommands(newlineInCode, hardBreak)
   let compositionEnd = 0
-  // an input method confirming a word: no key binding's (Chrome sends keyCode 229; Safari a plain Enter just after)
-  const composing = (view: EditorView, event: KeyboardEvent) => event.isComposing || event.keyCode === 229 || view.composing
   // First: input-method Enters, before any binding (an extension's keys included)
   const ime = new Plugin({
     props: {
@@ -257,6 +258,24 @@ export function createEditor(options: EditorOptions & { element: HTMLElement }):
     })
   })
 
+  // The plugins around the editor's own: addPlugin's (the latest first), then use()'s before-editor ones, in the order
+  // used; use()'s after-editor ones after them (#1515).
+  const added: Plugin[] = [], before: Plugin[] = [], after: Plugin[] = []
+  const reconfigure = () => {
+    view.updateState(view.state.reconfigure({ plugins: [...added, ...before, ...plugins, ...after] }))
+    current.set(view.state)
+  }
+  const add = (list: Plugin[], to: Plugin[], last?: boolean) => {
+    if (last) to.push(...list)
+    else to.unshift(...list)
+    reconfigure()
+    return () => {
+      if (view.isDestroyed) return
+      for (const p of list) to.splice(to.indexOf(p), 1)
+      reconfigure()
+    }
+  }
+
   const editor: Editor = {
     value,
     length,
@@ -287,16 +306,8 @@ export function createEditor(options: EditorOptions & { element: HTMLElement }):
       }
       return false
     },
-    addPlugin(spec) {
-      const plugin = new Plugin(spec)
-      view.updateState(view.state.reconfigure({ plugins: [plugin, ...view.state.plugins] }))
-      current.set(view.state)
-      return () => {
-        if (view.isDestroyed) return
-        view.updateState(view.state.reconfigure({ plugins: view.state.plugins.filter((p) => p !== plugin) }))
-        current.set(view.state)
-      }
-    },
+    addPlugin: (spec) => add([new Plugin(spec)], added),
+    use: (plugin) => add(toPlugins(plugin, () => editor), plugin.priority === 'after-editor' ? after : before, true),
     focus: () => view.focus(),
     select: (from, to = from) => {
       const size = view.state.doc.content.size
@@ -308,5 +319,6 @@ export function createEditor(options: EditorOptions & { element: HTMLElement }):
     send,
     destroy() { stop(); stopEditable(); view.destroy() },
   }
+  for (const e of extensions) for (const p of e.use ?? []) editor.use(p)
   return editor
 }
