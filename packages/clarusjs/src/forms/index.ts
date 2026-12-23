@@ -14,8 +14,9 @@ type Engine<T> = Form<T> & { connect(el: Element): () => void }
 
 const CONTAINERS = 'label, [data-cl-field], fieldset, cl-island'
 const FIELDS = 'input[data-cl-path],select[data-cl-path],textarea[data-cl-path]'
-// The form's own message element: errors no field shows (#857)
-const FORM_BOX = '[data-cl-message=form]'
+// The form's own message element, errors no field shows (#857), and those named by a path a value computed from the
+// others has (#1011): [data-cl-message="total"]. A field's own is unnamed.
+const FORM_BOX = '[data-cl-message]:not([data-cl-message=""])'
 const FLAGS = ['valueMissing', 'typeMismatch', 'patternMismatch', 'tooLong', 'tooShort', 'rangeUnderflow', 'rangeOverflow', 'stepMismatch', 'badInput'] as const
 let ids = 0
 // #1755: the page's polite status region, made when the first form connects (there before anything is said, so it's
@@ -33,6 +34,8 @@ const dotted = (path: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }>
  */
 /** Equal plain values, compared through objects and arrays: a form typed into and back is not dirty. */
 // #1012: the value with the one at `keys` replaced by undefined, copied along the path (the original stays as it is)
+/** A copy of `v` with `to` at the path (#1011): objects made along it where there are none. */
+const put = (v: any, [k, ...rest]: string[], to: unknown): any => Object.assign(Array.isArray(v) ? [...v] : { ...v }, { [k!]: rest.length ? put(v?.[k!], rest, to) : to })
 const blank = (v: any, [k, ...rest]: string[]): unknown =>
   v == null || typeof v != 'object' ? v : Object.assign(Array.isArray(v) ? [...v] : { ...v }, { [k!]: rest.length ? blank(v[k!], rest) : undefined })
 const same = (a: unknown, b: unknown): boolean =>
@@ -137,7 +140,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
    */
   const boxOf = (el: Element, path: string, paths: Map<Element, string>) => {
     for (let c = el.closest(CONTAINERS); c; c = c.parentElement?.closest(CONTAINERS) ?? null) {
-      const box = c.querySelector<HTMLElement>(`[data-cl-message]:not(${FORM_BOX})`)
+      const box = c.querySelector<HTMLElement>('[data-cl-message=""]')
       if (!box) continue
       return [...c.querySelectorAll(FIELDS)].every((x) => x === el || paths.get(x) === path) ? box : undefined
     }
@@ -199,10 +202,14 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     // Errors no field shows (a whole-object rule, a parent path, a schema that failed): the form's own message
     // element, [data-cl-message="form"], announced when it changes (#857)
     const have = new Set(list.map((f) => f.path))
-    const loose = Object.keys(next).filter((p) => shown(p) && !have.has(p)).map((p) => next[p]).join(' ')
+    const named = formBoxes().map((b) => b.getAttribute('data-cl-message'))
+    const loose = Object.keys(next).filter((p) => shown(p) && !have.has(p) && !named.includes(p)).map((p) => next[p]).join(' ')
     for (const box of formBoxes()) {
-      box.textContent = loose
-      box.hidden = !loose
+      const p = box.getAttribute('data-cl-message')!
+      const text = p == 'form' ? loose : shown(p) ? next[p] ?? '' : ''
+      if (!box.id) box.id = `cl-msg-${++ids}`
+      box.textContent = text
+      box.hidden = !text
       box.tabIndex = -1
       box.setAttribute('role', 'alert')
     }
@@ -233,12 +240,14 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
   // them, and their own errors don't count (#1777 review)
   const skipped = () => new Set(fields().filter((f) => f.el.closest('[data-cl-step][disabled]')).map((f) => f.path))
   const typed = (v: T): T => (options.typed ? fields().reduce((o, { path }) => (read(o, path) === '' ? blank(o, path.split('.')) : o), v as unknown) : v) as T
+  /** The values with the computed ones (#1011) at their paths, each computed from the values without them. */
+  const computed = (v: T): T => Object.entries(options.computed ?? {}).reduce((o, [path, fn]) => put(o, path.split('.'), fn(v)), v)
   async function check(): Promise<void> {
     const schema = options.schema
     if (!schema) return
     const seq = ++checkSeq
     try {
-      const input = [...skipped()].reduce((v, path) => blank(v, path.split('.')), typed(untrack(() => signal.get())) as unknown)
+      const input = computed([...skipped()].reduce((v, path) => blank(v, path.split('.')), typed(untrack(() => signal.get())) as unknown) as T)
       let result = schema['~standard'].validate(input)
       // A sync schema's result applies now; an async one's when it answers.
       if (result instanceof Promise) { pending.set(true); result = await result }
@@ -542,7 +551,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       }
       // Errors no field shows, after the rest.
       for (const [path, message] of Object.entries(errorsNow)) {
-        if (!all.some((f) => f.path === path) && (shownAll.on || forced.has(path))) out.push({ path, message, id: '', step: null })
+        if (!all.some((f) => f.path === path) && (shownAll.on || forced.has(path))) out.push({ path, message, id: formBoxes().find((b) => b.getAttribute('data-cl-message') == path)?.id ?? '', step: null })
       }
       return out as FormError<T>[]
     },
@@ -613,7 +622,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
           if (!toFirstError()) return false
         }
         const sent = untrack(() => signal.get())
-        const values = typed(sent)
+        const values = computed(typed(sent))
         const answer = await options.submit?.(values as never, (parsed ? parsed[1] : values) as never)
         // Errors for values changed while the server answered are about values no longer there: dropped.
         const now = untrack(() => signal.get())

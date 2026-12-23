@@ -76,6 +76,12 @@ type FormBase<T, Out> = {
    * step couldn't be checked. Try again.") as a form-level error.
    */
   steps?: Record<string, (values: T, context: { signal: AbortSignal }) => StepErrors | Promise<StepErrors>>
+  /**
+   * Values computed from the others (#1011), by path: `{ total: (v) => v.qty * v.price }`. Each is put in what the
+   * schema checks and `submit` gets (the state isn't written, so `dirty` and `changed()` ignore it), and its error
+   * shows in a `[data-cl-message="total"]` element. A native post doesn't send it: give it a hidden input.
+   */
+  computed?: Record<string, (values: T) => unknown>
   /** Messages for native constraints, by path (`'customer.email'`) or by constraint (`valueMissing`, `typeMismatch`…). */
   messages?: Record<string, string>
   /**
