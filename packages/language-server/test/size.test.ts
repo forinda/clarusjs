@@ -5,10 +5,10 @@ import { execSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
 
-test('size budget: the published package stays within 604 KB packed, 2.8 MB unpacked, with no dependencies', () => {
+test('size budget: the published package stays within 608 KB packed, 2.8 MB unpacked, with no dependencies', () => {
   const pkgDir = resolve(import.meta.dirname, '..')
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
-  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(604 * 1024) // 604 KB (was 600), batch 46, approved 2026-12-22: CI measured 615,236 B; the bundled compiler grew (layout fills to parent layouts, the context-provider check, the shared compile front)
+  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(608 * 1024) // 608 KB (was 604), batch 51, approved by the maintainer, 2026-12-23: measures 618,750 B; the bundled compiler's $slots (#1779). 604 KB (was 600), batch 46, approved 2026-12-22: CI measured 615,236 B; the bundled compiler grew (layout fills to parent layouts, the context-provider check, the shared compile front)
   expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(2.8 * 1024 * 1024)
   expect(info.files.map((f: { path: string }) => f.path).sort()).toEqual(['LICENSE', 'README.md', 'bin/clarusjs-ls.js', 'dist/server.js', 'package.json'])
 }, 30_000)
