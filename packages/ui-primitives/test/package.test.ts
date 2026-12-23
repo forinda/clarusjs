@@ -28,7 +28,7 @@ test('no dependencies: clarusjs is a peer, and nothing else is needed at runtime
   expect(Object.keys(pkg.peerDependencies)).toEqual(['clarusjs'])
 })
 
-test('size budget: each behaviour ≤ 1 KB gzip (drag-drop 1.5 KB, virtual-grid 1.25 KB), all of them ≤ 3 KB + 160 B', async () => {
+test('size budget: each behaviour ≤ 1 KB gzip (drag-drop 1.5 KB, virtual-grid 1.25 KB), all of them ≤ 3.5 KB', async () => {
   const each = Object.fromEntries(await Promise.all(modules.map(async (m) => [m, await size(`../src/${m}.ts`)])))
   for (const [m, bytes] of Object.entries(each)) expect(bytes, `${m}: ${bytes} B gzip`).toBeLessThanOrEqual(BUDGET[m] ?? KB)
   const all = await size('../src/index.ts')
@@ -36,7 +36,9 @@ test('size budget: each behaviour ≤ 1 KB gzip (drag-drop 1.5 KB, virtual-grid 
   // maintainer, 2026-12-17; the batch measures 3,108 B.
   // 3 KB + 160 (was 3 KB + 64): batch 50, position()'s boundary and padding (#1258), approved by the maintainer,
   // 2026-12-23; measured at 3,211 B.
-  expect(all, `all: ${all} B gzip`).toBeLessThanOrEqual(3 * KB + 160)
+  // 3.5 KB (was 3 KB + 160): batch 50, toasts that load and change in place, toast.promise and named toasters (#1257),
+  // approved by the maintainer, 2026-12-23; measured at 3,483 B.
+  expect(all, `all: ${all} B gzip`).toBeLessThanOrEqual(3.5 * KB)
   console.log('ui-primitives sizes (B gzip):', JSON.stringify({ ...each, all }))
   // The guide and the README state how many the index holds and their size together: measured here, so they stay true.
   const index = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8').match(/^export /gm)!.length
