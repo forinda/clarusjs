@@ -572,10 +572,14 @@ export function forBlock(
         if (html) {
           islands ||= html.includes('<cl-island')
           // not insertHtml: a row's [s and ]s balance, and forBlock attaches islands (#908)
-          const c = parse(html, f.end.parentNode!), ends: Node[] = []
+          let c = parse(html, f.end.parentNode!), ends: Node[] = []
+          // inside <svg>, the rows parsed inside an <svg> of its own: out of it, as one piece (#1788 review)
+          if (c.nodeType != 11) { const g = document.createRange(); g.selectNodeContents(c); c = g.extractContents() }
           let d = 0, j = 0
-          for (const n of c.childNodes) if (n.nodeType == 8) (n as Comment).data[0] == '[' ? d++ || ends.push(n) : (n as Comment).data[0] == ']' && !--d && ends.push(n)
-          f.end.before(...c.childNodes)
+          // only the compiler's markers count (as scan() takes them), not an author's <!--[note--> (#1788 review)
+          for (const n of c.childNodes) if (n.nodeType == 8) /^\[(b\d|[fc]?\d|r(:|$)|e$)/.test((n as Comment).data) ? d++ || ends.push(n) : (n as Comment).data == ']' && !--d && ends.push(n)
+          // in one piece: spread, a big update would pass the engine's argument limit (#1788 review)
+          f.end.parentNode!.insertBefore(c, f.end)
           items.forEach((item, i) => typeof next[i] == 'number' && added.push((next[i] = wireRow({ start: ends[j++] as Comment, end: ends[j++] as Comment }, keys[i], item, i))))
         }
         for (const r of old.values()) {

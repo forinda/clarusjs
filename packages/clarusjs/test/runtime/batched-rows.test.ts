@@ -31,3 +31,51 @@ test('rows added in one update are parsed once, each still its own row: in order
   await Promise.resolve()
   expect(document.querySelector('.out')!.textContent).toBe('b')
 })
+
+test('an author\'s comment like <!--[note--> in a row isn\'t taken for a marker when new rows are split (#1788 review)', async () => {
+  const src2 = `<script>let rows = state([1])</script>
+<ul>@for (r of rows; track r) {<!--[note--><li>{{ r }}</li>}</ul>
+<button class="add" (click)="rows = [...rows, 2, 3]">add</button>`
+  const s = await importCode(compile(src2, { file: 'n.tscl', target: 'server', clientUrl: '/n.js' }).code, 'note-s')
+  const c = await importCode(compile(src2, { file: 'n.tscl', target: 'client' }).code, 'note-c')
+  document.body.innerHTML = s.render({})
+  await attachAll(document, async () => c)
+  ;(document.querySelector('.add') as HTMLElement).click()
+  await Promise.resolve()
+  expect([...document.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['1', '2', '3'])
+})
+
+test('many new rows go in at once, past the engine\'s argument limit for a spread (#1788 review)', async () => {
+  const src3 = `<script>let rows = state([])</script>
+<ul>@for (r of rows; track r) {<li>{{ r }}</li>}</ul>
+<button class="add" (click)="rows = Array.from({ length: 2000 }, (_, i) => i)">add</button>`
+  const s = await importCode(compile(src3, { file: 'm.tscl', target: 'server', clientUrl: '/m.js' }).code, 'many-s')
+  const c = await importCode(compile(src3, { file: 'm.tscl', target: 'client' }).code, 'many-c')
+  document.body.innerHTML = s.render({})
+  await attachAll(document, async () => c)
+  const before = Element.prototype.before
+  let args = 0
+  Element.prototype.before = function (...n) { args = Math.max(args, n.length); return before.apply(this, n) }
+  Comment.prototype.before = Element.prototype.before
+  try {
+    ;(document.querySelector('.add') as HTMLElement).click()
+    await Promise.resolve()
+  } finally { Element.prototype.before = before; delete (Comment.prototype as { before?: unknown }).before }
+  expect(args).toBeLessThan(10)
+}, 60000)
+
+test('rows added inside an <svg> are SVG elements, in order (#831, #1788 review)', async () => {
+  const src4 = `<script>let pts = state([1])</script>
+<svg viewBox="0 0 10 10">@for (p of pts; track p) {<circle [cx]="p" cy="1" r="1"></circle>}</svg>
+<button class="add" (click)="pts = [...pts, 2, 3]">add</button>`
+  const s = await importCode(compile(src4, { file: 's.tscl', target: 'server', clientUrl: '/s.js' }).code, 'svg4-s')
+  const c = await importCode(compile(src4, { file: 's.tscl', target: 'client' }).code, 'svg4-c')
+  document.body.innerHTML = s.render({})
+  await attachAll(document, async () => c)
+  ;(document.querySelector('.add') as HTMLElement).click()
+  await Promise.resolve()
+  const circles = [...document.querySelectorAll('svg > circle')]
+  expect(circles.map((e) => e.getAttribute('cx'))).toEqual(['1', '2', '3'])
+  for (const e of circles) expect(e.namespaceURI).toBe('http://www.w3.org/2000/svg')
+  expect(document.querySelector('svg > svg')).toBeNull()
+})

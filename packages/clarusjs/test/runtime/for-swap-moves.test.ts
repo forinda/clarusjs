@@ -27,7 +27,8 @@ function moves(f: (xs: number[]) => number[]): number {
   let count = 0
   const proto = Node.prototype as Node & { moveBefore?: unknown }
   const insert = proto.insertBefore
-  proto.insertBefore = function <T extends Node>(this: Node, n: T, ref: Node | null) { if ((n as Node).nodeName === 'LI') count++; return insert.call(this, n, ref) as T }
+  // the <li>s going in, one by one or (new rows) in one fragment
+  proto.insertBefore = function <T extends Node>(this: Node, n: T, ref: Node | null) { if ((n as Node).nodeName === 'LI') count++; else if ((n as Node).nodeType === 11) count += [...(n as Node).childNodes].filter((c) => c.nodeName === 'LI').length; return insert.call(this, n, ref) as T }
   try { g.__order!(f) } finally { proto.insertBefore = insert }
   expect([...ul.querySelectorAll('li')].map((li) => Number(li.textContent))).toEqual(f(before))
   return count

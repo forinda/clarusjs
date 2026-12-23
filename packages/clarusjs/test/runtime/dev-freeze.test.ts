@@ -26,3 +26,13 @@ test('a Map, a Set, a Date and a class instance are left as they are; primitives
   expect(() => state(loop)).not.toThrow()
   expect(state(5).get()).toBe(5)
 })
+
+test('a signal held in a state stays writable: it is the state\'s own node (#1788 review)', () => {
+  const inner = state(0)
+  const outer = state({ inner })
+  inner.set(1)
+  expect(inner.get()).toBe(1)
+  outer.set({ inner })
+  inner.set(2)
+  expect(inner.get()).toBe(2)
+})

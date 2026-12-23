@@ -274,9 +274,10 @@ export function batch<T>(fn: () => T): T {
 
 // Development only (#1299, #839 C2): a state's plain objects and arrays, frozen deeply, so a change in place (which
 // updates nothing) throws where it's written. Vite replaces import.meta.env.DEV, so a production build drops it. Maps,
-// Sets, Dates and class instances are left alone: freezing them breaks their own methods' callers.
+// Sets, Dates and class instances are left alone: freezing them breaks their own methods' callers. So is a signal held
+// in one: a state is its own node, written when set (#1788 review).
 const freeze = <T>(v: T, seen = new Set<object>()): T => {
-  if (v && typeof v == 'object' && !seen.has(v) && [Object.prototype, Array.prototype, null].includes(Object.getPrototypeOf(v))) {
+  if (v && typeof v == 'object' && !seen.has(v) && !(typeof (v as { set?: unknown }).set == 'function' && 'initial' in v) && [Object.prototype, Array.prototype, null].includes(Object.getPrototypeOf(v))) {
     seen.add(v)
     for (const k of Object.keys(v)) freeze((v as Record<string, unknown>)[k], seen)
     Object.freeze(v)
