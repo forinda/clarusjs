@@ -11,6 +11,10 @@ description: "A time typed in segments, hour, minute and AM/PM where the locale 
 
 <div class="demo-frame"><timeFieldDemo /></div>
 
+## When to use
+
+<whenToUse name="time-field" />
+
 ## Usage
 
 The part comes from `@clarusjs/ui-primitives`; the look is `time-field.css`, imported once. It's the [date field](/components/date-field)'s behaviour for times: hour and minute (and second, with `[seconds]`), plus AM/PM where the `locale` uses a 12-hour clock (`'en-US'`), not where it doesn't (`'en-GB'`, `'de-DE'`). On AM/PM, ↑ and ↓ switch it and `a` or `p` set it.

@@ -11,6 +11,10 @@ description: "A list to pick one or several from, in groups, filtered by a searc
 
 <div class="demo-frame"><listboxDemo /></div>
 
+## When to use
+
+<whenToUse name="listbox" />
+
 ## Usage
 
 The part, `listbox.tscl`, comes from `@clarusjs/ui-primitives`; the look is `listbox.css`, imported once. It's the list a [combobox](/components/combobox) opens, on its own in the page: a command palette, a filterable list in a panel, one side of a transfer list. Each option is `{ value, label }`, with an optional `description` (a second line, matched by the search too), `disabled` (shown, skipped by the keys, never picked) and `group` (options in a row with the same group sit under its label).

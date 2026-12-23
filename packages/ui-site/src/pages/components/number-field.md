@@ -11,6 +11,10 @@ description: "A number input with − and + buttons, min, max and step, keys to 
 
 <div class="demo-frame"><numberFieldDemo /></div>
 
+## When to use
+
+<whenToUse name="number-field" />
+
 ## Usage
 
 The part comes from `@clarusjs/ui-primitives`; the look is `number-field.css`, imported once. The field is the browser's own `<input type="number">`: typing, ↑ and ↓, `min`/`max`/`step` validation and the form value work before any JavaScript. The island adds − and +, PageUp and PageDown (ten steps), Home and End (to `min` and `max`), and, with `[wheel]`, the mouse wheel while the field has focus. Every step lands on the step grid, counted from `min`, and stays between `min` and `max`; a button that would cross one is disabled. Bind the number with `[(value)]`: it's `null` when the field is empty.

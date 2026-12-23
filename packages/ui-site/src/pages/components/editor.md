@@ -11,6 +11,10 @@ description: "A rich text field in parts you put together: the field, a toolbar,
 
 <div class="demo-frame"><editorDemo /></div>
 
+## When to use
+
+<whenToUse name="editor" />
+
 ## Usage
 
 The parts come from `@clarusjs/editor` (install it); the look is `editor.css`, imported once. `<editor-field>` is a plain textarea until its code loads (with `attach="interaction"`, on first focus): typing, and posting a form through `[name]`, work with no JavaScript. Then the editor takes over with what was typed. The other parts name it with `field="its id"`, and wire up when it does.

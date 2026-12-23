@@ -145,3 +145,112 @@ export const GUIDE: Record<string, Guide> = {
   swipe: { keys: [] },
   'virtual-keyboard': { keys: [] },
 }
+
+/** #1194, the rest: use cases and alternatives by group, merged after GUIDE (registry.ts). */
+export const USES: Record<string, Pick<Guide, 'useCases' | 'instead'>> = {
+  // Form
+  input: {
+    useCases: ['A name, an email address or a search term', 'A URL, a phone number or a password, with the matching type', 'A value with an icon or a unit beside it'],
+    instead: [['the answer runs to several lines', 'textarea'], ['it is a number with steps and limits', 'number-field'], ['it picks from a known list as the person types', 'autocomplete']],
+  },
+  textarea: {
+    useCases: ['A message, a comment or a description', 'Notes or an address over several lines', 'Pasted text: a list, a key, a log'],
+    instead: [['the answer fits one line', 'input'], ['it needs bold, links or mentions', 'editor']],
+  },
+  'file-upload': {
+    useCases: ['Attach documents to a form', 'Upload a profile picture or a few photos, with previews', 'Drop files in, checked by type, size and count before sending'],
+    instead: [['it is a signature drawn on screen', 'signature-pad'], ['the files go into a message as it is written', 'editor']],
+  },
+  'signature-pad': {
+    useCases: ['Sign a delivery, a consent form or a contract', 'Accept terms with a signature that the form sends as a picture', 'Sign on a tablet at a counter'],
+    instead: [['a ticked box is enough to agree', 'checkbox'], ['it is a file the person already has', 'file-upload']],
+  },
+  'otp-input': {
+    useCases: ['A sign-in code sent by text or email', 'A two-factor code from an authenticator app', 'A short pairing or invite code'],
+    instead: [['the code is long or has letters and dashes', 'input']],
+  },
+  calendar: {
+    useCases: ['Pick a day or a range shown on the page, not in a popup', 'A booking page where the month is the main thing', 'Show which days are available and which are not'],
+    instead: [['the date opens from a field in a form', 'date-picker'], ['the date is typed, such as a birth date', 'date-field'], ['it is a date and a time together', 'appointment-picker']],
+  },
+  'date-picker': {
+    useCases: ['A date in a form: a due date, a start date', 'A range: check-in and check-out', 'A date within limits, such as no day in the past'],
+    instead: [['the date is known and typed faster, such as a birth date', 'date-field'], ['a time goes with it', 'appointment-picker'], ['the month should stay on the page', 'calendar']],
+  },
+  'appointment-picker': {
+    useCases: ['Book a meeting or a call', 'Schedule a post or a reminder', 'Pick a delivery slot'],
+    instead: [['only a date is needed', 'date-picker'], ['only a time is needed', 'time-field']],
+  },
+  label: {
+    useCases: ['Name a field so a click on the name focuses it', 'Name a checkbox, a radio or a switch', 'Give a screen reader the field\'s name'],
+    instead: [['a description and an error go with it', 'field'], ['it names a group of fields', 'fieldset']],
+  },
+  switch: {
+    useCases: ['A setting that applies at once: notifications, dark mode', 'Turn a feature on or off in a list of settings', 'Show a setting\'s state at a glance'],
+    instead: [['it is confirmed with a Save button', 'checkbox'], ['it is a button in a toolbar that stays pressed', 'toggle']],
+  },
+  'radio-group': {
+    useCases: ['One choice from two to five, all shown: a plan, a shipping speed', 'An answer the person should compare before picking', 'A setting with a few named options'],
+    instead: [['there are many options', 'select'], ['several can be chosen', 'checkbox-group'], ['the options are buttons in a row', 'toggle']],
+  },
+  form: {
+    useCases: ['Sign-up, sign-in and settings forms', 'A form whose errors show on their fields and in a summary', 'A submit that waits for the server and shows its errors'],
+    instead: [['it is one field and a button, such as a search', 'input-group'], ['it is a few steps long', 'stepper']],
+  },
+  field: {
+    useCases: ['A field with a label, a hint and an error, wired for screen readers', 'Any field in a form that checks what was typed', 'A required field, marked so'],
+    instead: [['it only needs a name', 'label'], ['several fields share one name', 'fieldset']],
+  },
+  listbox: {
+    useCases: ['Pick several from a list that stays in view', 'A list in groups with a search field over it', 'A list beside the content, such as a filter panel'],
+    instead: [['the list should open from a button', 'select'], ['the person types to find the value', 'combobox'], ['there are only a few options', 'checkbox-group']],
+  },
+  autocomplete: {
+    useCases: ['A search box with suggestions', 'A city or a company typed, with matches offered', 'Any text where a suggestion helps but anything typed is allowed'],
+    instead: [['the value must be one of the options', 'combobox'], ['each value typed becomes a chip', 'chip-input']],
+  },
+  'chip-input': {
+    useCases: ['Tags on a post', 'Email addresses to invite', 'Keywords for a search filter'],
+    instead: [['the values come only from a list', 'listbox'], ['there is one value', 'input']],
+  },
+  'checkbox-group': {
+    useCases: ['Several choices from a short list: interests, days of the week', 'Permissions or features to turn on', 'Filters with a box that checks them all'],
+    instead: [['only one can be chosen', 'radio-group'], ['the list is long or needs a search', 'listbox']],
+  },
+  fieldset: {
+    useCases: ['An address: street, city and postcode together', 'A section of a long form with its own heading', 'Fields that are turned off together'],
+    instead: [['it is one field with its label and error', 'field'], ['the sections are steps', 'stepper']],
+  },
+  'date-field': {
+    useCases: ['A birth date or an expiry date, typed', 'A date the person knows without a calendar', 'A date in the locale\'s order, read out segment by segment'],
+    instead: [['seeing the month helps to choose', 'date-picker'], ['a time goes with it', 'appointment-picker']],
+  },
+  'time-field': {
+    useCases: ['An opening or closing time', 'A time of day for a reminder', 'A time in the locale\'s 12- or 24-hour format'],
+    instead: [['it comes with a date and set slots', 'appointment-picker']],
+  },
+  'number-field': {
+    useCases: ['A quantity in a cart', 'A number of guests or seats', 'A price or a percentage, shown formatted'],
+    instead: [['the exact number matters less than where it sits in a range', 'slider'], ['it is a range with two ends', 'range-slider']],
+  },
+  'range-slider': {
+    useCases: ['A price range in a shop\'s filters', 'An age or a date range', 'A minimum and a maximum together'],
+    instead: [['it is one value', 'slider'], ['the exact numbers should be typed', 'number-field']],
+  },
+  editor: {
+    useCases: ['A chat composer with mentions, emoji and Send', 'A comment box with bold, links and lists', 'Notes or a document with headings and blocks'],
+    instead: [['plain text is enough', 'textarea']],
+  },
+  slider: {
+    useCases: ['Volume or brightness', 'A setting where a rough value is fine', 'A value seen change as it moves, such as a preview'],
+    instead: [['the exact number matters', 'number-field'], ['it is a range with two ends', 'range-slider']],
+  },
+  'input-group': {
+    useCases: ['A search field with its button', 'A price with its currency', 'A URL with its https:// prefix'],
+    instead: [['it needs a label, a hint and an error', 'field']],
+  },
+  toggle: {
+    useCases: ['Bold, italic and underline in a toolbar', 'A view switch: list or grid', 'Mute or pin, pressed until pressed again'],
+    instead: [['it is a setting that applies at once', 'switch'], ['it runs an action and doesn\'t stay pressed', 'button']],
+  },
+}

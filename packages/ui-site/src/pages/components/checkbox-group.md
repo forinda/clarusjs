@@ -11,6 +11,10 @@ description: "Several checkboxes as one value, a list of the checked ones, with 
 
 <div class="demo-frame"><checkboxGroupDemo /></div>
 
+## When to use
+
+<whenToUse name="checkbox-group" />
+
 ## Usage
 
 The parts come from `@clarusjs/ui-primitives`; the look is `checkbox-group.css`, imported once. The boxes are native checkboxes in a `<fieldset>` with its `<legend>`: Tab reaches each one and Space toggles it, as the browser does, and with a `name` a form sends every checked one under it. The group is a small island; each `<checkbox-item>` has no script and reads the group's name and value from context, so the server writes which are checked.

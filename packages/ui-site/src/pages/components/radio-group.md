@@ -11,6 +11,10 @@ description: "Native radios in a fieldset: one choice from a few."
 
 <div class="demo-frame"><radioGroupDemo /></div>
 
+## When to use
+
+<whenToUse name="radio-group" />
+
 ## Usage
 
 <<< ../../registry/radio-group-demo.tscl

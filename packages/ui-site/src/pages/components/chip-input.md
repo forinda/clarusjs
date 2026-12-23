@@ -11,6 +11,10 @@ description: "A field where each value typed becomes a chip: tags, email address
 
 <div class="demo-frame"><chipInputDemo /></div>
 
+## When to use
+
+<whenToUse name="chip-input" />
+
 ## Usage
 
 The part comes from `@clarusjs/ui-primitives`; the look is `chip-input.css`, imported once. Enter or a comma adds what's typed (a pasted list too), Backspace in the empty field removes the last chip, and each chip's × removes it. Bind the list with `[(values)]`; with `[name]`, a hidden input per value sends them with a form. `(change)` comes first, with `$info.cancel()` to refuse a value (a malformed email address, say). For values picked from a list instead, use the [combobox](/components/combobox) with `[multiple]`.

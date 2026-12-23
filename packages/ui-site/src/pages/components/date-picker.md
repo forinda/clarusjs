@@ -11,6 +11,10 @@ description: "A button that opens a calendar to pick a date or a range; the date
 
 <div class="demo-frame"><datePickerDemo /></div>
 
+## When to use
+
+<whenToUse name="date-picker" />
+
 ## Usage
 
 The button names the field and shows the date; it opens the [Calendar](/components/calendar) in a popover, on the chosen day (or today), where the keyboard works as the calendar's. Picking a day closes it and puts the focus back on the button; so do Escape and a click outside. **Clear** empties the date (both, for a range). The date is `'YYYY-MM-DD'` in a hidden input named `name`, so a form sends it; bind it with `[(value)]`.

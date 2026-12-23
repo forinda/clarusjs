@@ -11,6 +11,10 @@ description: "Related fields in one labelled group, disabled together, marked wh
 
 <div class="demo-frame"><fieldsetDemo /></div>
 
+## When to use
+
+<whenToUse name="fieldset" />
+
 ## Usage
 
 The part comes from `@clarusjs/ui-primitives`; the look is `fieldset.css`, imported once. It's the browser's own `<fieldset>` and `<legend>`, so screen readers name the group by its legend, and it ships no JavaScript:

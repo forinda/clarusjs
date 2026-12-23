@@ -11,6 +11,10 @@ description: "One thumb or two for a range: native range inputs, kept apart, wit
 
 <div class="demo-frame"><rangeSliderDemo /></div>
 
+## When to use
+
+<whenToUse name="range-slider" />
+
 ## Usage
 
 The part, `slider.tscl`, comes from `@clarusjs/ui-primitives`; the look is `range-slider.css`, imported once. Each thumb is the browser's own `<input type="range">`, so the keys, dragging, what screen readers hear and the form value work before any JavaScript. Bind `[(value)]` for one thumb, or `[(range)]` (`[low, high]`) for two: the island keeps them `gap` apart and never crossed, and a press on the track between them moves the nearer one there. `readout` shows the value beside the label, `marks` writes values under the track, and `[format]` (`Intl.NumberFormat` options, with `[locale]`) writes all of them and each thumb's `aria-valuetext`. `(change)` sends the value, or the pair, when a thumb is let go of. A range's two values go to the form under the same `name`.

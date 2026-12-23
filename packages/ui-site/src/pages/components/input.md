@@ -11,6 +11,10 @@ description: "A native text field in four variants and three sizes, with icons, 
 
 <div class="demo-frame"><inputDemo /></div>
 
+## When to use
+
+<whenToUse name="input" />
+
 ## Usage
 
 <<< ../../registry/input-demo.tscl

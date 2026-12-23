@@ -11,6 +11,10 @@ description: "A button that is on or off, alone or in a group with one Tab stop.
 
 <div class="demo-frame"><toggleDemo /></div>
 
+## When to use
+
+<whenToUse name="toggle" />
+
 ## Usage
 
 The parts come from `@clarusjs/ui-primitives`; the look is `toggle.css`, imported once.
