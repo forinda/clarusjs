@@ -1,10 +1,11 @@
-// #1610: defineHandler({ onFile }) reads a multipart body as it arrives: each file part goes to onFile() as a stream,
-// what it returns takes the file's place in the body, and the text fields are checked by the schema as before.
+// #1610: defineHandler({ files }) reads a multipart body as it arrives: each file goes to its field's handler as a
+// stream, what that returns takes the file's place in the body, and the text fields are checked by the schema as before.
+// Only a handler gives a file field its value: text there (forged) is refused.
 import { expect, test } from 'vitest'
 import v8 from 'node:v8'
 import vm from 'node:vm'
 import { z } from 'zod'
-import { createHandler, defineHandler } from '../../src/server/handler.ts'
+import { createHandler, defineHandler, type FilePart } from '../../src/server/handler.ts'
 import { parts } from '../../src/server/multipart.ts'
 
 const B = 'XyZ'
@@ -47,12 +48,13 @@ test('parts(): a part not read is skipped; a body without its closing boundary f
   await expect((async () => { for await (const p of parts(stream([cut], 4), B)) void p })()).rejects.toThrow(/multipart/)
 })
 
-const handlerWith = (onFile: Parameters<typeof defineHandler>[0] extends infer S ? S extends { onFile?: infer F } ? F : never : never, bodyLimit?: number) => createHandler({}, {
+type OnFile = (file: FilePart) => unknown
+const handlerWith = (onFile: OnFile, bodyLimit?: number) => createHandler({}, {
   endpoints: {
     '/src/pages/api/up.ts': async () => ({
       POST: defineHandler({
         body: z.object({ title: z.string().min(1), video: z.object({ bytes: z.number(), name: z.string() }).optional() }),
-        onFile, bodyLimit,
+        files: { video: onFile }, bodyLimit,
       }, ({ body }) => body),
     }),
   },
@@ -61,7 +63,7 @@ const post = (h: ReturnType<typeof createHandler>, chunks: Uint8Array[]) => h.fe
   method: 'POST', body: stream(chunks, 1024), headers: { 'content-type': `multipart/form-data; boundary=${B}`, origin: 'http://x' }, duplex: 'half',
 } as RequestInit))
 
-test('onFile gets each file as a stream; what it returns is the field\'s value, checked by the schema', async () => {
+test('a file field\'s handler gets each file as a stream; what it returns is the field\'s value, checked by the schema', async () => {
   const h = handlerWith(async (part) => {
     let bytes = 0
     for await (const c of part.stream) bytes += c.length
@@ -74,7 +76,7 @@ test('onFile gets each file as a stream; what it returns is the field\'s value, 
   expect(bad.status).toBe(400)
 })
 
-test('a Response from onFile answers, and the rest of the body is never read', async () => {
+test('a Response from a file handler answers, and the rest of the body is never read', async () => {
   let pulled = 0
   const h = handlerWith((part) => part.type.startsWith('video/') ? undefined : new Response('Upload a video', { status: 415 }))
   const chunks = multipart(['title', 'T'], ['video', 'x.txt', 'text/plain', new Uint8Array(200_000)])
@@ -95,7 +97,7 @@ test('an empty file input (no file chosen) is left out; the body limit still cou
   expect(big.status).toBe(413)
 })
 
-test('a 50 MB upload streams through onFile without the body held in memory', async () => {
+test('a 50 MB upload streams through its handler without the body held in memory', async () => {
   const size = 50 * 1024 * 1024
   const chunk = new Uint8Array(64 * 1024).fill(7)
   const head = enc.encode(`--${B}\r\nContent-Disposition: form-data; name="title"\r\n\r\nBig\r\n--${B}\r\nContent-Disposition: form-data; name="video"; filename="big.bin"\r\nContent-Type: video/mp4\r\n\r\n`)
@@ -125,3 +127,31 @@ test('a 50 MB upload streams through onFile without the body held in memory', as
   expect(await res.json()).toEqual({ title: 'Big', video: { bytes: size, name: 'big.bin' } })
   expect(peak).toBeLessThan(4 * 1024 * 1024) // a few chunks in flight, never the 50 MB
 }, 60_000)
+
+test('a file field only takes a file: text at or under it, a file for another field, or a body that isn\'t multipart is refused', async () => {
+  const h = handlerWith(async (part) => { for await (const c of part.stream) void c; return { bytes: 1, name: part.filename } })
+  // The forgery: the handler's value written by the client, the file left out
+  for (const forged of [[['title', 'T'], ['video.bytes', '1'], ['video.name', '/etc/passwd']], [['title', 'T'], ['video', 'x']]] as [string, string][][]) {
+    const res = await post(h, multipart(...forged))
+    expect(res.status, JSON.stringify(forged)).toBe(400)
+  }
+  expect((await post(h, multipart(['title', 'T'], ['other', 'a.txt', 'text/plain', 'x']))).status).toBe(400)
+  const json = await h.fetch(new Request('http://x/api/up', { method: 'POST', body: JSON.stringify({ title: 'T', video: { bytes: 1, name: 'x' } }), headers: { 'content-type': 'application/json', origin: 'http://x' } }))
+  expect(json.status).toBe(415)
+  const form = await h.fetch(new Request('http://x/api/up', { method: 'POST', body: 'title=T&video.bytes=1&video.name=x', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'http://x' } }))
+  expect(form.status).toBe(415)
+})
+
+test('text fields have their own cap, and a body a most 1,000 parts, whatever the body limit (413)', async () => {
+  const h = handlerWith(() => undefined, 50 * 1024 * 1024)
+  expect((await post(h, multipart(['title', 'x'.repeat(1024 * 1024 + 1)]))).status).toBe(413)
+  expect((await post(h, multipart(...Array.from({ length: 1001 }, (_, i) => [`f${i}`, 'x'] as [string, string])))).status).toBe(413)
+  expect((await post(h, multipart(['title', 'x'.repeat(1000)]))).status).toBe(200)
+})
+
+test('parts(): a boundary RFC 2046 doesn\'t allow, or a part header past 16 KB, is malformed', async () => {
+  const run = async (body: Uint8Array[], boundary: string) => { for await (const p of parts(stream(body, 4096), boundary)) void p }
+  await expect(run([enc.encode('--x')], 'x'.repeat(71))).rejects.toThrow(/malformed/)
+  const head = enc.encode(`--${B}\r\nContent-Disposition: form-data; name="a"\r\nX: ${'y'.repeat(17 * 1024)}\r\n\r\nv\r\n--${B}--\r\n`)
+  await expect(run([head], B)).rejects.toThrow(/malformed/)
+})

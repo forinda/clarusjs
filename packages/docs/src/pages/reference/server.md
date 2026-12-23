@@ -277,7 +277,7 @@ export const POST: RequestHandler = async ({ request }) => { /* verify the signa
 ```ts
 function defineHandler(schemas: EndpointSchemas, handler: (context: EndpointContext) => Data | Response | Promise<Data | Response>): RequestHandler
 function defineHandler(handler: (context: EndpointContext) => Data | Response | Promise<Data | Response>): RequestHandler
-type EndpointSchemas = { params?: StandardSchemaV1; query?: StandardSchemaV1; body?: StandardSchemaV1; response?: StandardSchemaV1; bodyLimit?: number; onFile?: OnFile }
+type EndpointSchemas = { params?: StandardSchemaV1; query?: StandardSchemaV1; body?: StandardSchemaV1; response?: StandardSchemaV1; bodyLimit?: number; files?: FileHandlers }
 ```
 
 An [endpoint](#endpoints) whose params, query and body are checked and parsed by [Standard Schemas](https://standardschema.dev) (Zod, Valibot, ArkType…) before its handler runs. The handler gets them typed, with the rest of an endpoint's context (the request, `url`, cookies and locals), and returns a `Response` or data to send as JSON. Without schemas (`defineHandler(handler)`), nothing is checked: the handler gets the params and query as strings, and its data is typed for [`api()`](/reference/fetch#api) all the same.
@@ -327,16 +327,16 @@ There is no need for an empty schemas object: `defineHandler({}, handler)` is th
 - **`body`:** the request's body, read by its `Content-Type`: JSON (`application/json` or `…+json`), or form data (`application/x-www-form-urlencoded`, `multipart/form-data`), where a repeated key gives an array, a file a `File`, and dotted names nested data (`rows.0.name=x` as `{ rows: [{ name: 'x' }] }`: keys `0` to `n-1` make an array, the whole body's too) {since=0.38.0}. A dotted name stays as sent when it collides with another (`a` and `a.b`, or `a.b` and `a.b.c`: both, sent in either order), has an empty part, a `__proto__`, `constructor` or `prototype` part, or more than 32 parts. A `GET` or `HEAD` has no body: its schema sees `undefined`.
 - **`response`:** what the handler returns. Not checked when the endpoint runs: it types the handler's data, so returning something else is a type error.
 - **`bodyLimit`:** the most bytes a body may have, which may be above the site's limit (the server lets this route's body through); by default the site's limit (`BODY_LIMIT`, else [`api.bodyLimit`](/reference/vite-plugin#apibodylimit), else 1 MB).
-- **`onFile`:** reads a `multipart/form-data` body's files as they arrive; see [onFile](#onfile).
+- **`files`:** a handler per file field, reading a `multipart/form-data` body's files as they arrive; see [files](#files).
 
-### onFile {since=0.38.0}
+### files {since=0.38.0}
 
 ```ts
 type FilePart = { field: string; filename: string; type: string; stream: ReadableStream<Uint8Array> }
-type OnFile = (part: FilePart) => unknown
+type FileHandlers = Record<string, (file: FilePart) => unknown>
 ```
 
-Without `onFile`, a form's body is read whole, files included, before the schema sees it. With it, each file of a `multipart/form-data` body goes to `onFile` as it arrives, before the rest is read, so a large upload never sits in memory: send `stream` to disk or object storage.
+Without `files`, a form's body is read whole, files included, before the schema sees it. With it, each file of a `multipart/form-data` body goes to its field's handler as it arrives, before the rest is read, so a large upload never sits in memory: send `stream` to disk or object storage.
 
 ```ts
 // src/pages/api/talks.ts
@@ -348,24 +348,26 @@ import { createWriteStream } from 'node:fs'
 export const POST = defineHandler({
   body: z.object({ title: z.string(), video: z.object({ path: z.string(), name: z.string() }) }),
   bodyLimit: 2 * 1024 ** 3, // 2 GB
-  async onFile({ field, filename, type, stream }) {
-    if (!type.startsWith('video/')) return fail(415, { errors: { [field]: 'Upload a video' } })
-    const path = `/uploads/${crypto.randomUUID()}`
-    await stream.pipeTo(Writable.toWeb(createWriteStream(path)))
-    return { path, name: filename }
+  files: {
+    async video({ filename, type, stream }) {
+      if (!type.startsWith('video/')) return fail(415, { errors: { video: 'Upload a video' } })
+      const path = `/uploads/${crypto.randomUUID()}`
+      await stream.pipeTo(Writable.toWeb(createWriteStream(path)))
+      return { path, name: filename }
+    },
   },
 }, async ({ body }) => {
-  await talks.add(body) // body.video is what onFile returned
+  await talks.add(body) // body.video is what files.video returned
   return Response.redirect(new URL('/talks', 'http://localhost'), 303)
 })
 ```
 
-- **What it returns** is the field's value in the body the schema checks (`undefined` leaves it out); a repeated field gives an array, as other fields do.
+- **What a handler returns** is its field's value in the body the schema checks (`undefined` leaves it out); several files in one field give an array, as other repeated fields do.
 - **A `Response`** (such as [`fail()`](#fail)) answers the request at once; the rest of the body is never read.
 - **The text fields** are read as before, and checked with the files' values by `body`.
-- **Unread:** a file `onFile` doesn't read is skipped. A file input left empty never reaches it.
-- **Limits:** `bodyLimit` counts every byte as it streams past (413 past it), so raise it for large files. An error `onFile` throws answers 500, through [`handleError()`](#handleerror).
-- **Only multipart:** a JSON or URL-encoded body is read as without it.
+- **Only a handler fills a file field:** the client can't write its value. A text field at or under a file field's name (`video`, `video.path`) or a file for a field without a handler answers 400, and a body that isn't `multipart/form-data` answers 415.
+- **Unread:** a file its handler doesn't read is skipped. A file input left empty never reaches it.
+- **Limits:** `bodyLimit` counts every byte as it streams past (413 past it), so raise it for large files. Text fields have their own cap of 1 MB in all, and a body at most 1,000 parts (413 past either). An error a handler throws answers 500, through [`handleError()`](#handleerror).
 
 ### Returns
 

@@ -308,7 +308,7 @@ Pointing at a link is a good guess that it's next. `prefetch()` fetches it into 
 
 <recipeUpload />
 
-On the server, [`onFile`](/reference/server#onfile) reads each file as it arrives, so a large one is never held in memory: send its stream to disk or object storage, and what you return stands in for the file in the checked body. {since=0.38.0}
+On the server, [`files`](/reference/server#files) reads each file as it arrives, so a large one is never held in memory: send its stream to disk or object storage, and what you return stands in for the file in the checked body. {since=0.38.0}
 
 ```ts
 // src/pages/api/upload.ts
@@ -318,8 +318,10 @@ import { z } from 'zod'
 export const POST = defineHandler({
   body: z.object({ file: z.object({ key: z.string(), name: z.string() }) }),
   bodyLimit: 100 * 1024 * 1024, // 100 MB
-  async onFile({ filename, stream }) {
-    return { key: await storage.put(stream), name: filename }
+  files: {
+    async file({ filename, stream }) {
+      return { key: await storage.put(stream), name: filename }
+    },
   },
 }, ({ body }) => body.file)
 ```
