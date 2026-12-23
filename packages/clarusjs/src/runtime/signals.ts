@@ -303,26 +303,29 @@ const freeze = <T>(v: T, seen = new Set<object>()): T => {
  */
 export function state<T>(initial: T): Signal<T> {
   if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) freeze(initial)
-  const n: Node = { s: undefined, v: initial } as Node // a source only: nothing marks or updates it; v is its value
   // A store (made outside any request: a module's top level) is scoped per request on the server; state made while
   // answering one (a component's) is that request's own already, and keeps its identity.
   const scope = server && !g.__clScope?.busy() ? g.__clScope : undefined
-  const s: Signal<T> = {
+  // The signal is its own node (#1301 P4: one object a state, not two): a source only, nothing marks or updates it;
+  // v is its value, s what reads it
+  const s: Signal<T> & Node = {
+    s: undefined,
+    v: initial,
     initial, // what the server renders for a shared store: never a value another request set
     get() {
-      read(n, n.v)
-      return (scope ? scope.get(s, n.v) : n.v) as T
+      read(s, s.v)
+      return (scope ? scope.get(s, s.v) : s.v) as T
     },
     set(v) {
       if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) freeze(v)
-      if (scope?.set(s, v) || Object.is(v, n.v)) return
-      n.v = v
+      if (scope?.set(s, v) || Object.is(v, s.v)) return
+      s.v = v
       // Its effects run once the batch (this one, or the one running) ends; one running now that has read it already
       // runs again after (#885 review), and one that read it only last run, not (mark() asks its d, this run's). They're
       // asked to check: written back before they look, it's no change (#885 C8).
-      batch(() => n.s?.forEach((x) => x.d.has(n) && mark(x, 1)))
+      batch(() => s.s?.forEach((x) => x.d.has(s) && mark(x, 1)))
     },
-  }
+  } as Signal<T> & Node
   return s
 }
 
