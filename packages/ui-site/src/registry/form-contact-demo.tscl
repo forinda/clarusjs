@@ -26,9 +26,9 @@
     @if (tried) {
       <uiFormErrors [errors]="f.errors" />
     }
-    <uiField id="contact-name" label="Name" required autocomplete="name" [(value)]="message.name" />
-    <uiField id="contact-email" label="Email" type="email" required autocomplete="email" [(value)]="message.email" />
-    <uiField id="contact-body" label="Message" control="textarea" [rows]="4" required [(value)]="message.body" />
+    <uiField id="contact-name" label="Name" required autocomplete="name" placeholder="Zuri Wambui" [(value)]="message.name" />
+    <uiField id="contact-email" label="Email" type="email" required autocomplete="email" placeholder="you@example.com" [(value)]="message.email" />
+    <uiField id="contact-body" label="Message" control="textarea" [rows]="4" placeholder="How can we help?" required [(value)]="message.body" />
     <div class="actions">
       <uiButton type="submit">{{ f.submitting ? 'Sending…' : 'Send message' }}</uiButton>
     </div>

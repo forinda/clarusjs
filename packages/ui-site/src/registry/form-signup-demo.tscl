@@ -31,7 +31,7 @@
   }
   <uiField id="signup-name" label="Name" required autocomplete="name" placeholder="Ada Lovelace" [(value)]="signup.name" />
   <uiField id="signup-email" label="Email" type="email" description="Try taken@example.com." required autocomplete="email" placeholder="you@example.com" [(value)]="signup.email" />
-  <uiField id="signup-password" label="Password" type="password" description="At least 10 characters." required autocomplete="new-password" [(value)]="signup.password" />
+  <uiField id="signup-password" label="Password" type="password" description="At least 10 characters." required autocomplete="new-password" placeholder="At least 10 characters" [(value)]="signup.password" />
   <div class="actions">
     <uiButton type="submit">{{ f.submitting ? 'Creating…' : 'Create account' }}</uiButton>
   </div>

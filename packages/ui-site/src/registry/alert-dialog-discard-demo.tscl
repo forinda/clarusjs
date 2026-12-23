@@ -17,7 +17,7 @@
 
 <div class="editor">
   <label for="discard-reply">Reply</label>
-  <textarea id="discard-reply" rows="3" [(value)]="text" (input)="status = ''"></textarea>
+  <textarea id="discard-reply" rows="3" placeholder="Write a reply" [(value)]="text" (input)="status = ''"></textarea>
   <div class="actions">
     @if (changed) {
       <uiDialogTrigger target="discard-confirm">Discard changes…</uiDialogTrigger>
