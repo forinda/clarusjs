@@ -1,0 +1,18 @@
+{{-- The Slots guide's $slots demo: the same island twice, once with its actions slot filled. --}}
+<section class="slots-filled-demo" id="slots-filled-demo">
+  <notice-box label="With actions">
+    <p>Your draft was saved.</p>
+    @slot('actions') { <a href="/guide/slots">Open it</a> }
+  </notice-box>
+  <notice-box label="Without actions">
+    <p>Nothing to do here.</p>
+  </notice-box>
+</section>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: 12px;
+    margin: 16px 0;
+  }
+</style>

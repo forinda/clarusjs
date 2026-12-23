@@ -5592,3 +5592,18 @@ test('#1708: opening and closing the phone drawer leaves the page where it was (
   await expect(page.locator('#sidebar')).toBeVisible()
   expect(await page.evaluate(() => Math.round(scrollY))).toBe(3000)
 })
+
+test('$slots: an island\'s actions row exists only where its slot is filled, and the island still works', async ({ page }) => {
+  const html = await (await page.request.get('/guide/slots')).text()
+  expect(html.match(/class="actions[^"]*"/g)).toHaveLength(1) // chosen on the server
+  await page.goto('/guide/slots#is-a-slot-filled')
+  const demo = page.locator('#slots-filled-demo')
+  const withActions = demo.getByRole('region', { name: 'With actions' })
+  const without = demo.getByRole('region', { name: 'Without actions' })
+  await expect(withActions.getByRole('link', { name: 'Open it' })).toBeVisible()
+  await expect(without.locator('.actions')).toHaveCount(0)
+  for (const island of await demo.locator('cl-island').all()) await expect(island).toHaveAttribute('data-cl-ready', '')
+  await without.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(without).toBeHidden()
+  await expect(withActions).toBeVisible()
+})

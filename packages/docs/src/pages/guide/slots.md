@@ -93,3 +93,29 @@ The server renders the content once, in the page's scope; the browser never re-r
 - **The content can come from anywhere,** another island included: its holes and handlers stay that island's, and the receiving island wires only its own. In the HTML, the content sits between `<!--[s-->` and `<!--]s-->`.
 
 Each is an error that names the place.
+
+## Is a slot filled?
+
+`$slots` says which of a component's slots were given content, one boolean per slot: `$slots.default`, `$slots.actions`. Use it for markup that only makes sense around content, like a wrapper, a rule or a heading.
+
+```tscl
+{{-- components/notice-box.tscl --}}
+<script lang="ts">
+  const { label } = defProps<{ label: string }>()
+  let open = state(true)
+</script>
+<section role="region" [aria-label]="label" [hidden]="!open">
+  <slot />
+  @if ($slots.actions) {
+    <div class="actions"><slot name="actions" /></div>
+  }
+  <button type="button" (click)="open = false">Dismiss</button>
+</section>
+```
+
+<slotsFilledDemo />
+
+The content is fixed for a render, so `$slots` is too. In an island, an `@if` that reads only `$slots` is chosen on the server and never re-rendered: it may hold a `<slot />`, and the browser wires only the branch that was rendered. An `@if` that also reads state is an ordinary block, where a `<slot />` is still an error.
+
+`clarusjs check` types `$slots` from the component's slots, so `$slots.footer` on a component without a footer slot is an error. A script that declares its own `$slots` keeps it.
+

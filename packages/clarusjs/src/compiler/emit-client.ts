@@ -93,6 +93,8 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   // changes don't reach it). The children it re-renders get those and what it provides itself (#465).
   // ponytail: context it doesn't read itself isn't sent, so it can't pass that on to children it re-renders.
   out += contextLines(ir, '__cl_props.__cl_cx')
+  // $slots: the server's, sent with the state (the browser has no slot content of its own).
+  if (ir.slots) out += `  const $slots = __cl_state?.$slots ?? {};\n`
   // What it provides, for content another island re-renders inside it (#465).
   if (ir.provides) out += `  __cl_provideOn(__cl_root, __cl_cx);\n`
   // Its own context, for rows and branches it renders: they add what islands around them provide (#864).
@@ -187,6 +189,14 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
         const bound = (from.split(/[\\/]/).pop() ?? '').replace(/\.tscl$/, '').replace(/[^\w-]/g, '')
         lines.push(`__cl_listen(${ctx}, ${n.region}, ${JSON.stringify(l.name)}, ${handlerAwaits(l.handler) ? 'async ' : ''}($event, $info) => { ${body}${body.includes('//') ? '\n  ' : ' '}}, ${JSON.stringify(bound)})`)
       }
+    }
+    // An @if on $slots alone (fixed): the server chose its branch, so only that branch's parts are wired.
+    if (n.kind === 'if' && n.fixed) {
+      const wired = n.branches.map((b, i) => wiring(ir, b.nodes, `${n.fixed}.${i}`, ctx, signals, depth))
+      if (wired.some((w) => w.length)) lines.push(n.branches.map((b, i) => {
+        const body = `{\n${wired[i]!.map((l) => `      ${l};`).join('\n')}\n    }`
+        return b.cond === null ? body : `if (${wrapExpr(rw.expr(b.cond))}) ${body}`
+      }).join(' else '))
     }
     if (n.kind === 'if' && n.block >= 0) {
       const branches = n.branches.map((b, i) =>

@@ -37,7 +37,9 @@ export type IRNode =
   // [use]="behaviour" (#464): an element handed to a function in the browser (marked data-cl-u="index").
   | { kind: 'use'; expr: string; index: number }
   // @if / @else. block = -1 outside islands (plain server-side choice); inside an island, the block's marker index.
-  | { kind: 'if'; branches: { cond: string | null; nodes: IRNode[] }[]; block: number; transition?: { name: string | null; options: string | null } }
+  // fixed: in an island, an @if that reads only $slots (fixed for a render): chosen on the server, no markers; the
+  // browser wires the branch it was given (`fixed` is its events' scope prefix, `s<n>`).
+  | { kind: 'if'; branches: { cond: string | null; nodes: IRNode[] }[]; block: number; transition?: { name: string | null; options: string | null }; fixed?: string }
   // @await (#430): `block` shares @if's markers (<!--[bN:K-->, K = 0 pending, 1 then, 2 catch); -1 outside islands.
   | { kind: 'await'; expr: string; pending: IRNode[]; then: { name: string; nodes: IRNode[] } | null; catch: { name: string; nodes: IRNode[] } | null; block: number }
   // @for / @empty. block = -1 outside islands; inside an island, the list's marker index. `item` and `$index` are in
@@ -74,6 +76,8 @@ export type ComponentIR = {
   contexts: InputDecl[]
   /** The script calls provide() (#465): this component adds to the context its children render with. */
   provides: boolean
+  /** The template reads $slots (which slots were given content): the names of its slots, for the $slots object. */
+  slots?: string[]
   /** Things that compile but likely aren't meant (located, not thrown). */
   warnings: ClarusError[]
 }
@@ -428,6 +432,13 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     if (names.size) for (const m of mutationsOf(handler, names, lists)) warnings.push(new ClarusError(m.message, file, source, at + m.start))
   }
   let scopeKey: string | undefined // the @if branch being lowered, for events
+  // $slots: which slots were given content, unless the script names its own $slots. Fixed for a render, so an island's
+  // @if that reads nothing else is chosen on the server (`fixed`); `realScope` is the scope around such @ifs, where a
+  // <slot /> is checked.
+  const slotsMagic = !scriptScope.has('$slots')
+  let fixedCount = 0
+  let realScope: string | undefined
+  let readsSlots = false
 
   const emitStatic = (html: string) => {
     const last = out[out.length - 1]
@@ -487,20 +498,29 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         if (tr.options !== null) readExpr(tr.options, tr.optionsStart)
       }
       blockInRawText('if', rawText, node.start)
-      const block = stateful ? blockCount++ : -1
+      const SLOTS = new Set(['$slots'])
+      const locals = () => new Set([...scriptScope, ...loopNames, ...parsed.inputs.map((i) => i.name), ...parsed.contexts.map((c) => c.name)])
+      if (slotsMagic && node.branches.some((b) => b.cond !== null && referencesNames(b.cond, SLOTS))) readsSlots = true
+      const fixed = stateful && slotsMagic && !tr && node.branches.every((b) => b.cond === null || (referencesNames(b.cond, SLOTS) && !referencesNames(b.cond, locals())))
+        ? `s${fixedCount++}` : undefined
+      const block = stateful && !fixed ? blockCount++ : -1
       const parent = out
       const parentScope = scopeKey
-      const branches = inBlock('if', node.start, () => node.branches.map((b, i) => {
+      const parentReal = realScope
+      if (fixed && !scopeKey?.startsWith('s')) realScope = scopeKey
+      const lower = () => node.branches.map((b, i) => {
         if (b.cond !== null) readExpr(b.cond, b.condStart)
         const branchNodes: IRNode[] = []
         out = branchNodes
-        if (stateful) scopeKey = `${block}.${i}`
+        if (stateful) scopeKey = fixed ? `${fixed}.${i}` : `${block}.${i}`
         b.children.forEach((child) => visit(child, rawText))
         return { cond: b.cond === null ? null : rowReadsFor(b.cond), nodes: branchNodes }
-      }))
+      })
+      const branches = fixed ? lower() : inBlock('if', node.start, lower)
       out = parent
       scopeKey = parentScope
-      out.push({ kind: 'if', branches, block, ...(tr ? { transition: { name: tr.name, options: tr.options } } : {}) })
+      realScope = parentReal
+      out.push({ kind: 'if', branches, block, ...(tr ? { transition: { name: tr.name, options: tr.options } } : {}), ...(fixed ? { fixed } : {}) })
       return
     }
     if (node.type === 'await') {
@@ -730,7 +750,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     }
     if (node.tag === 'slot') {
       // In an island (#465) the content is server HTML the browser never re-renders: so not where the browser re-renders.
-      if (stateful && scopeKey !== undefined) fail('in an island, <slot /> goes outside @if, @for and @await blocks and component content: the browser re-renders those, and slot content only exists on the server', node.start)
+      if (stateful && (scopeKey?.startsWith('s') ? realScope : scopeKey) !== undefined) fail('in an island, <slot /> goes outside @if, @for and @await blocks and component content: the browser re-renders those, and slot content only exists on the server', node.start)
       let name = 'default'
       const props: { name: string; expr: string }[] = []
       for (const a of node.attrs) {
@@ -1077,6 +1097,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     sendNames: parsed.events.map((e) => e.name),
     contexts: parsed.contexts,
     provides,
+    ...(slotsMagic && (readsSlots || templateReadsSlots(nodes) || events.some((e) => /\$slots\b/.test(e.handler))) ? { slots: [...new Set(walkSlots(nodes))] } : {}),
     warnings,
   }
 }
@@ -1210,4 +1231,35 @@ function decodeText(text: string): string | undefined {
     return ref
   })
   return sure ? out : undefined
+}
+
+/** Every node, nested ones included (a local walk: html-expr.ts builds on this module). */
+function everyNode(nodes: IRNode[]): IRNode[] {
+  return nodes.flatMap((n) => [n, ...everyNode(
+    n.kind === 'if' ? n.branches.flatMap((b) => b.nodes)
+      : n.kind === 'await' ? [...n.pending, ...(n.then?.nodes ?? []), ...(n.catch?.nodes ?? [])]
+      : n.kind === 'for' ? [...n.nodes, ...(n.empty ?? [])]
+      : n.kind === 'component' ? [...n.children, ...n.fills.flatMap((f) => f.nodes)]
+      : n.kind === 'slot' ? n.fallback
+      : n.kind === 'let' || n.kind === 'ids' ? n.nodes
+      : [])])
+}
+
+/** The names of the component's own slots, in template order. */
+function walkSlots(nodes: IRNode[]): string[] {
+  return everyNode(nodes).flatMap((n) => (n.kind === 'slot' ? [n.name] : []))
+}
+
+/** Does an expression in the template read $slots? */
+function templateReadsSlots(nodes: IRNode[]): boolean {
+  const SLOTS = new Set(['$slots'])
+  const exprs = everyNode(nodes).flatMap((n): string[] => {
+    if (n.kind === 'hole' || n.kind === 'connect' || n.kind === 'use' || n.kind === 'let' || n.kind === 'await') return [n.expr]
+    if (n.kind === 'attr') return 'expr' in n.value ? [n.value.expr] : n.value.parts.flatMap((p) => (typeof p === 'string' ? [] : [p.expr]))
+    if (n.kind === 'component') return [...n.props.map((p) => p.expr), ...(n.marks ?? []).map((m) => m.expr)]
+    if (n.kind === 'for') return [n.list]
+    if (n.kind === 'slot') return n.props.map((p) => p.expr)
+    return []
+  })
+  return exprs.some((e) => e.includes('$slots') && referencesNames(e, SLOTS))
 }
