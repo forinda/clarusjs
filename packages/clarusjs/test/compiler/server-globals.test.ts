@@ -44,3 +44,11 @@ test('a shorthand property ({ process }) is a read too, in an island\'s script a
   }
   expect(error(island('const { process: p } = { process: 1 }; const { require } = { require: 2 }'))).toBeUndefined()
 })
+
+test('a parameter or local named like a server-only global is the code\'s own, not the global (#1788 review, round 2)', () => {
+  expect(error(island("let v = defModel<number>(() => 0, { get: (process) => process + 1 })"))).toBeUndefined()
+  expect(error(island('const f = (require: (x: string) => number) => require("a")'))).toBeUndefined()
+  expect(error(island('function g() { const Bun = 1; return Bun }'))).toBeUndefined()
+  // but one outside that scope is still the global
+  expect(error(island('function g() { { const Bun = 1 } return Bun.env }'))?.message).toMatch(/`Bun` is server-only/)
+})

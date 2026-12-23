@@ -106,6 +106,10 @@ test('the options are an object of get and set, which use no name the script dec
   expect(compileError(m('{ get: (v, { [key]: k } = {}) => v }', "const key = 'a'")).message).toMatch(/"key" isn't set yet/)
   for (const opts of ['{ get(v) { const limit = 5; return Math.min(v, limit) } }', '{ get: (v) => [v].map((limit) => limit)[0] }', '{ set(v) { try { return v } catch (limit) { return limit } } }'])
     expect(() => compile(m(opts, 'const limit = 10'), { file: 'x.tscl', target: 'client' }), opts).not.toThrow()
+  // by scope: a name declared in the body or in an inner block doesn't hide the script's elsewhere (#1788 review, round 2)
+  for (const opts of ['{ get(v, extra = limit) { const limit = 2; return v + extra } }', '{ get(v) { if (v > 0) { const limit = 5 } return Math.min(v, limit) } }'])
+    expect(compileError(m(opts, 'const limit = 10')).message, opts).toMatch(/"limit" isn't set yet/)
+  expect(() => compile(m('{ get(v) { for (const limit of [v]) return limit; return v } }', 'const limit = 10'), { file: 'x.tscl', target: 'client' })).not.toThrow()
 })
 
 test('defModel(undefined, { get }): options without a fallback, the model still required (#1788 review)', async () => {
@@ -125,4 +129,7 @@ test('a model with options isn\'t assigned at the script\'s top level: the serve
   }
   for (const line of ['const reset = () => { count = 0 }', 'function bump() { count++ }', "effect(() => { if (count < 0) count = 0 })"])
     expect(() => compile(m(line), { file: 'x.tscl', target: 'client' }), line).not.toThrow()
+  // nor in a function the script calls as it starts, however deep (#1788 review, round 2)
+  for (const line of ['function init() { count = 3 }\n  init()', 'const set3 = () => { count = 3 }\n  const init = () => set3()\n  init()', ';(() => { count = 3 })()'])
+    expect(compileError(m(line)).message, line).toMatch(/"count" has get or set/)
 })

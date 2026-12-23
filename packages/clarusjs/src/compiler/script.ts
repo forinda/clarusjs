@@ -1,4 +1,5 @@
 // <script> analysis and signal rewrites. Reads `count` → `count.get()`, writes `count++` → `count.set(count.get() + 1)`.
+import { freeNames } from './free-names.ts'
 import { tokenizer, parse as acornParse, parseExpressionAt } from 'acorn'
 import { FOR_IMPLICIT } from './parse.ts'
 import { ClarusError } from './errors.ts'
@@ -569,18 +570,15 @@ export function scriptTypeImports(code: string): string[] {
 // are written into the page, so reading these would leak server data (or simply fail in the browser).
 const SERVER_GLOBALS = new Set(['process', 'Deno', 'Bun', 'require'])
 
-const serverOnly = (ast: N, code: string, declared: Set<string>, file: string, source: string, offset: number): void => {
-  print(ast, code, (node, parent, key) => {
-    // { process } reads it: the printer visits a shorthand's key only (they share a range), so its value is taken
-    // here; in a pattern ({ process } = x) it's a name being bound (#1788 review)
-    if (node.type === 'Property' && node.shorthand && parent?.type === 'ObjectExpression') node = node.value as N, parent = null
-    if (node.type === 'Identifier' && SERVER_GLOBALS.has(node.name) && !declared.has(node.name) && !isBinding(parent, key)) {
-      throw new ClarusError(
-        `\`${node.name}\` is server-only: an island's script also runs in the browser, and its state and props are sent to the browser in the page`,
-        file, source, offset + node.start)
-    }
-    return undefined
-  })
+const serverOnly = (ast: N, _code: string, declared: Set<string>, file: string, source: string, offset: number): void => {
+  // A read of the global: by scope, so a parameter or local of that name is the code's own, and { process } reads it
+  // (free-names.ts, #1788 review)
+  const id = freeNames(ast).filter((x) => SERVER_GLOBALS.has(x.name) && !declared.has(x.name)).sort((a, b) => a.start - b.start)[0]
+  if (id) {
+    throw new ClarusError(
+      `\`${id.name}\` is server-only: an island's script also runs in the browser, and its state and props are sent to the browser in the page`,
+      file, source, offset + id.start)
+  }
 }
 
 /**
