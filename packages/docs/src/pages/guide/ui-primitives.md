@@ -37,7 +37,7 @@ Each behaviour is handed its element with [`[use]`](/guide/events#on-an-element-
 
 ## The behaviours
 
-Each is its own module, so an island ships only the ones it imports (the index's, all eight: about 3.0 KB gzip).
+Each is its own module, so an island ships only the ones it imports (the index's, all eight: about 3.4 KB gzip).
 
 ### rovingFocus
 
@@ -72,6 +72,13 @@ One state attribute across the parts that open and close in JavaScript {since=0.
 
 `position(floating, anchor, { side, align, offset, flip })` places `floating` next to `anchor` (fixed), inside the window, on scroll and resize too, and flips to the other side when there's no room. It sets `data-side` and `data-align`, and the CSS variables `--anchor-width`, `--anchor-height`, `--available-width`, `--available-height` and `--transform-origin`.
 
+Inside a scrolling panel, a dialog or a demo stage, give it a `boundary` {since=0.8.0}: an element, or a function that returns a rect. It flips, clamps and sizes `--available-*` within that box instead of the window, keeping `padding` px from its edges:
+
+```ts
+position(popover, trigger, { side: 'bottom', boundary: stage, padding: 8 })
+position(menu, button, { boundary: () => button.closest('[data-scroll]')!.getBoundingClientRect() })
+```
+
 ### resizeColumn
 
 `resizeColumn(handle, { min, max, step, target, onResize })` makes `handle`, inside a `<th>`, the column's resize handle: a focusable vertical `separator` with the width as its value. Drag it, or use the arrow keys (by `step`, 16 px), Home and End (to `min` and `max`); right to left, they follow the line. It sets the column's `style.width` as it goes (`target` sizes another element), and `onResize(width)` gets the width to keep at the end of a drag and on each key. Name the handle (`aria-label="Resize Name"`). It isn't in the package's index, to keep that small: import it as `@clarusjs/ui-primitives/resize-column.js`.
@@ -86,6 +93,15 @@ One state attribute across the parts that open and close in JavaScript {since=0.
 ```
 
 Import it as `@clarusjs/ui-primitives/tooltip-trigger.js`.
+
+In a toolbar, wrap the triggers in an element with `data-tooltip-group` {since=0.8.0}. Once one tooltip has shown, the others open without the delay while it's open and for 300 ms after it closes (the attribute's value sets that time in ms). Moving along a row of icon buttons then shows each hint at once, as desktop toolbars do. `<tooltip-trigger [delay]="500">` sets one trigger's delay. Browsers with `interestfor` show `<tooltip-trigger>`'s tooltips themselves, with their own delay, so there the group changes nothing.
+
+```tscl
+<div role="toolbar" aria-label="Format" data-tooltip-group="400">
+  <tooltip-trigger target="tip-bold">B</tooltip-trigger>
+  <tooltip-trigger target="tip-italic">I</tooltip-trigger>
+</div>
+```
 
 ### The others
 
@@ -115,8 +131,28 @@ toast('Message deleted', { action: { label: 'Undo', onClick: restore } })
 |---|---|
 | `duration` | milliseconds shown, paused while hovered or focused; default 5000, or `Infinity` (until dismissed) for a toast with an `action` |
 | `action` | `{ label, onClick }`: one button; pressing it runs `onClick`, then dismisses the toast |
-| `type` | `'success'`, `'error'`, `'info'` or `'warning'`: the region styles it by `data-type`, with an icon and the kind in words |
+| `type` | `'success'`, `'error'`, `'info'`, `'warning'` or `'loading'` {since=0.8.0}: the region styles it by `data-type`, with an icon and the kind in words; a loading toast stays until it's updated |
 | `icon` | `false`: no icon |
+
+### Loading, then done {since=0.8.0}
+
+`updateToast(id, changes)` changes a toast where it is: its message, type and action, the same element, so focus inside it stays, and its timer starts again. `toast.promise(promise, { loading, success, error })` does it for a promise: a loading toast, then the success message or the error one (each a string, or a function of the value or error).
+
+```ts
+const id = toast('Exporting contacts…', { type: 'loading' })
+updateToast(id, { message: 'Export ready', type: 'success', action: { label: 'Download', onClick: download } })
+
+toast.promise(sync(), { loading: 'Syncing…', success: 'Synced', error: (e) => `Sync failed: ${(e as Error).message}` })
+```
+
+### A queue of its own {since=0.8.0}
+
+`createToaster(name)` is a named queue, with the same functions: `toast`, `updateToast`, `dismissToast`, `toasts`, `subscribe` and `clear`. `<toast-region toaster="panel">` shows only that queue, and the default region never shows it. The name makes the same queue in every island, as the default one is.
+
+```ts
+const panel = createToaster('panel')
+panel.toast('Draft saved')
+```
 
 To show the queue your own way: `toasts()` is every toast, oldest first (`{ id, message, action, duration, type, icon }`); `subscribeToasts(listener)` calls `listener` now and on every change, and returns how to stop; `dismissToast(id)` removes one; `clearToasts()` removes all of them (in tests, or a page that resets).
 
@@ -164,7 +200,7 @@ Headless components in the same package, as `.tscl` files: they render the platf
 | `tabs.tscl`, `tab-list.tscl`, `tab.tscl`, `tab-panel.tscl` | Radix-shaped tabs: the parts read the selection from [context](/guide/context), so the server writes their ARIA and `hidden`; arrow keys, Home and End (`rovingFocus`); `[(value)]`, `(change)` ([Tabs](/components/tabs)) | a small island (the root) |
 | `radio-group.tscl`, `radio.tscl` | native radios in a fieldset (arrow keys and one Tab stop from the browser); the radios read the group from [context](/guide/context); `[(value)]`, `(change)` ([Radio group](/components/radio)) | a small island (the group) |
 | `switch.tscl`, `checkbox.tscl` | a native checkbox in its label (`role="switch"` for the switch), `[(checked)]`; the checkbox's `[indeterminate]` is the mixed state (`data-state="indeterminate"`), cleared by a click; the checkbox's `indicator` slot takes your own check icon | a small island |
-| `field.tscl` | label, input, description and error wired by id; the error shows once left, or with `[show]` | a small island |
+| `field.tscl` | label, input, description and error wired by id; the error shows once left, or with `[show]`; a `prefix` and `suffix` slot beside the input (a click on text there focuses it), and `control="textarea"` with `[rows]` {since=0.8.0} | a small island |
 | `select.tscl` | a native `<select>`, the customizable one (`appearance: base-select`) where the browser has it; `[(value)]`, `(change)` | a small island |
 | `combobox.tscl` | an input that filters a list as you type: one pick or several, options from the server, options with a `description` (matched too) or `disabled` (skipped by the keys), `(change)` that a parent can cancel ([Forms](/guide/forms#a-combobox)); compose mode (your own `<li data-part="option" data-value>` rows, wired in place, never re-rendered); a `chevron` slot | an island |
 | `listbox.tscl` | `role="listbox"` on its own: options in groups (`group`), with descriptions, disabled; `[(value)]` or `[(values)]`; ↑ ↓ Home End, typeahead, Enter picks; the active option by `aria-activedescendant`, from the list or from an `[input]` that keeps focus while `[query]` filters; compose mode (your own `data-part="option"` rows, wired in place, never re-rendered); an `empty` slot ([Listbox on ui.clarusjs.com](https://ui.clarusjs.com/components/listbox)) | an island |
@@ -188,6 +224,12 @@ Headless components in the same package, as `.tscl` files: they render the platf
 | `sortable-list.tscl` | reorder by dragging or by keyboard (Space picks up, ↑ ↓ move, Space drops, Escape cancels), each step announced; `[(value)]` the order | an island |
 | `sidebar.tscl`, `sidebar-trigger.tscl` | the app's navigation beside the page: inline and collapsible (remembered) on a wide screen, a popover on a phone | none (the trigger: a small island) |
 | `toast-region.tscl` | where `toast('…')` messages appear; your markup in `@slot('toast')` (and per kind), copied for each | a small island |
+
+A label with more than text, a chip, a price or a second line, goes in the `label` slot of `radio`, `checkbox-item` and `switch`, and the `legend` slot of `fieldset`, inside the same `data-part="label"` (`"legend"`) element, so a click anywhere on it still toggles the control {since=0.8.0}. Leave the `label` (`legend`) prop out then:
+
+```tscl
+<radio value="year">@slot('label') { Yearly <span class="chip">Save 20%</span> }</radio>
+```
 
 Every part's inputs, models, events, slots, `data-part` names and state attributes, read from its file: the [ui-primitives reference](/reference/ui-primitives).
 

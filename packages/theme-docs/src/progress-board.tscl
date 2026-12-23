@@ -6,13 +6,17 @@
 <script lang="ts">
   import { load, reset, save, stats } from './progress.ts'
   import { browser } from 'clarusjs/runtime'
+  import { en, say, type LabelsOf } from './nav.ts'
   interface Lesson { title: string; href: string }
   const props = defProps<{
     lessons: Lesson[]
+    /** The site's language and labels (#1776), as labelsOf(config) gives them; none: English. */
+    labels?: LabelsOf
   }>()
   let xp = state(0)
   let done = state(0)
   let accuracy = state('')
+  let answered = state(false)
   let badges = state([])
   let statuses = state(Object.create(null)) // lesson href → its status
   let mode = state('waiting')
@@ -24,9 +28,10 @@
     )
     xp = s.xp
     done = s.done
+    answered = s.answered > 0
     accuracy = s.answered
-      ? Math.round((s.right / s.answered) * 100) + '% (' + s.right + ' of ' + s.answered + ')'
-      : 'no quizzes answered yet'
+      ? say(props.labels, 'quizzesScore', { percent: Math.round((s.right / s.answered) * 100), right: s.right, answered: s.answered })
+      : say(props.labels, 'quizzesNone')
     badges = s.badges
     statuses = Object.fromEntries(props.lessons.map((l) => [l.href, s.status(l.href)]))
   }
@@ -49,12 +54,10 @@
 
 <div class="td-progress-board">
   @if (mode === 'waiting') {
-    <p class="td-progress-note">Your progress is kept in this browser and shows here with JavaScript on.</p>
+    <p class="td-progress-note" [lang]="en(props.labels, 'progressWaiting')">{{ say(props.labels, 'progressWaiting') }}</p>
   } @else {
     @if (mode === 'blocked') {
-      <p class="td-progress-note">
-        This browser isn't keeping your progress (storage is blocked), so it lasts until you leave the page.
-      </p>
+      <p class="td-progress-note" [lang]="en(props.labels, 'progressBlocked')">{{ say(props.labels, 'progressBlocked') }}</p>
     }
     <dl class="td-progress-stats">
       <div>
@@ -62,36 +65,36 @@
         <dd>{{ xp }}</dd>
       </div>
       <div>
-        <dt>Lessons</dt>
-        <dd>{{ done }} of {{ props.lessons.length }}</dd>
+        <dt [lang]="en(props.labels, 'lessons')">{{ say(props.labels, 'lessons') }}</dt>
+        <dd [lang]="en(props.labels, 'doneOf')">{{ say(props.labels, 'doneOf', { done, total: props.lessons.length }) }}</dd>
       </div>
       <div>
-        <dt>Quizzes right</dt>
-        <dd>{{ accuracy }}</dd>
+        <dt [lang]="en(props.labels, 'quizzesRight')">{{ say(props.labels, 'quizzesRight') }}</dt>
+        <dd [lang]="en(props.labels, answered ? 'quizzesScore' : 'quizzesNone')">{{ accuracy }}</dd>
       </div>
     </dl>
-    <h2>Badges</h2>
+    <h2 [lang]="en(props.labels, 'badges')">{{ say(props.labels, 'badges') }}</h2>
     <ul class="td-badges">
       @for (badge of badges; track badge.id) {
         <li [class]="badge.earned ? 'earned' : false">
           <strong>{{ badge.title }}</strong> <span>{{ badge.text }}</span>
-          <em>{{ badge.earned ? 'Earned' : 'Not yet' }}</em>
+          <em [lang]="en(props.labels, badge.earned ? 'earned' : 'notYet')">{{ say(props.labels, badge.earned ? 'earned' : 'notYet') }}</em>
         </li>
       }
     </ul>
   }
-  <h2>Lessons</h2>
+  <h2 [lang]="en(props.labels, 'lessons')">{{ say(props.labels, 'lessons') }}</h2>
   <ol class="td-progress-lessons">
     @for (lesson of props.lessons; track lesson.href) {
       <li [data-status]="statuses[lesson.href] ?? false">
         <a [href]="lesson.href">{{ lesson.title }}</a
-        >@if (statuses[lesson.href]) { <span class="td-status-note">({{ statuses[lesson.href] === 'current' ? 'up next' : statuses[lesson.href] === 'done' ? 'done' : 'not started' }})</span>}
+        >@if (statuses[lesson.href]) { <span class="td-status-note" [lang]="en(props.labels, statuses[lesson.href] === 'current' ? 'upNext' : statuses[lesson.href] === 'done' ? 'statusDone' : 'notStarted')">({{ say(props.labels, statuses[lesson.href] === 'current' ? 'upNext' : statuses[lesson.href] === 'done' ? 'statusDone' : 'notStarted') }})</span>}
       </li>
     }
   </ol>
   @if (mode !== 'waiting') {
-    <button type="button" class="td-progress-reset" (click)="wipe()">
-      {{ confirming ? 'Click again to erase your progress' : 'Reset progress' }}
+    <button type="button" class="td-progress-reset" (click)="wipe()" [lang]="en(props.labels, confirming ? 'resetConfirm' : 'resetProgress')">
+      {{ say(props.labels, confirming ? 'resetConfirm' : 'resetProgress') }}
     </button>
   }
 </div>

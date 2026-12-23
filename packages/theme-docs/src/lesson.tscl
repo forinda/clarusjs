@@ -73,7 +73,7 @@
           <learnPath
             [lessons]="lessonsOf(props.config)"
             [path]="props.path"
-            [eyebrow]="props.config.sections.find((s) => s.key === props.config.learn?.section)?.title ?? 'Learn'"
+            [eyebrow]="props.config.sections.find((s) => s.key === props.config.learn?.section)?.title"
             [course]="
               props.config.sections
                 .find((s) => s.key === props.config.learn?.section)
@@ -81,6 +81,7 @@
             "
             [steps]="props.headings.filter((h) => h.level === 2)"
             [progress]="props.config.learn.progress"
+            [labels]="labelsOf(props.config)"
           />
         </aside>
       }

@@ -6,8 +6,8 @@ import { expect, test } from 'vitest'
 const pkg = JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8'))
 
 test('exports list only the platform subpaths: no root index or barrel', () => {
-  expect(Object.keys(pkg.exports)).toEqual(['./netlify', './vercel', './cloudflare'])
-  expect(Object.keys(pkg.publishConfig.exports)).toEqual(['./netlify', './vercel', './cloudflare'])
+  expect(Object.keys(pkg.exports)).toEqual(['./netlify', './vercel', './cloudflare', './cpanel'])
+  expect(Object.keys(pkg.publishConfig.exports)).toEqual(['./netlify', './vercel', './cloudflare', './cpanel'])
 })
 
 test('no dependencies; each adapter imports only Node and clarusjs types, never another adapter', () => {

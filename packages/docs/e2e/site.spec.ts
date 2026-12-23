@@ -599,7 +599,7 @@ test('the generated Netlify function serves only the server routes', async () =>
   const fn = readFileSync(new URL('../.netlify/v1/functions/clarusjs-server.mjs', import.meta.url), 'utf8')
   expect(fn).toContain('import handler from "../../../dist/server/index.mjs"')
   // The pages and endpoints, each with its fragment path (endpoints have none: a 404).
-  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-bucket/:key","/api/demo-bucket/:key/","/api/demo-bucket/:key/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-events","/api/demo-events/","/api/demo-events/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-file","/api/demo-file/","/api/demo-file/index.frag.html","/api/demo-greet","/api/demo-greet/","/api/demo-greet/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-presign","/api/demo-presign/","/api/demo-presign/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-report-run","/api/demo-report-run/","/api/demo-report-run/index.frag.html","/api/demo-rest/:path+","/api/demo-rest/:path+/","/api/demo-rest/:path+/index.frag.html","/api/demo-rows","/api/demo-rows/","/api/demo-rows/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/demos/client-members/__data.json","/demos/sign-in-elsewhere","/demos/sign-in-elsewhere/","/demos/sign-in-elsewhere/index.frag.html","/demos/slow-report","/demos/slow-report/","/demos/slow-report/index.frag.html","/members","/members/","/members/index.frag.html","/server-demo","/server-demo/","/server-demo/index.frag.html"],"preferStatic":true}')
+  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-bucket/:key","/api/demo-bucket/:key/","/api/demo-bucket/:key/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-events","/api/demo-events/","/api/demo-events/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-file","/api/demo-file/","/api/demo-file/index.frag.html","/api/demo-greet","/api/demo-greet/","/api/demo-greet/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-order","/api/demo-order/","/api/demo-order/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-presign","/api/demo-presign/","/api/demo-presign/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-report-run","/api/demo-report-run/","/api/demo-report-run/index.frag.html","/api/demo-rest/:path+","/api/demo-rest/:path+/","/api/demo-rest/:path+/index.frag.html","/api/demo-rows","/api/demo-rows/","/api/demo-rows/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/demos/client-members/__data.json","/demos/sign-in-elsewhere","/demos/sign-in-elsewhere/","/demos/sign-in-elsewhere/index.frag.html","/demos/slow-report","/demos/slow-report/","/demos/slow-report/index.frag.html","/members","/members/","/members/index.frag.html","/server-demo","/server-demo/","/server-demo/index.frag.html"],"preferStatic":true}')
 })
 
 test('client tour: rendered in the browser, navigated without reloads, islands attached', async ({ page }) => {
@@ -2191,6 +2191,23 @@ async function stepsDemo(page: import('@playwright/test').Page, path = '/guide/f
   await expect(demo).toHaveAttribute('data-cl-ready', '')
   return demo
 }
+
+test('a requirements list (#1107): form.checklist() ticks each rule as it is typed, rendered before JavaScript, and the first unmet rule is the error', async ({ page }) => {
+  await page.goto('/guide/form-validation')
+  const demo = page.locator('cl-island[c="password-rules"]')
+  const rules = demo.locator('#password-rules li')
+  await expect(rules).toHaveText(['At least 8 characters to do', 'One number to do', 'Not your username done']) // server HTML
+  await expect(demo).toHaveAttribute('data-cl-ready', '')
+  const password = demo.getByLabel('Password')
+  await expect(password).toHaveAttribute('aria-describedby', /^password-rules\b/) // and the engine's message element after it
+  await password.fill('abcdefgh')
+  await expect(rules).toHaveText(['At least 8 characters done', 'One number to do', 'Not your username done'])
+  await password.blur()
+  await expect(demo.locator('[data-cl-message]')).toHaveText('One number')
+  await password.fill('abcdefg1')
+  await expect(rules.filter({ hasText: 'One number' })).toHaveAttribute('data-met', '')
+  await expect(demo.locator('[data-cl-message]')).toHaveText('')
+})
 
 test('forms without a submit option (#859): the engine checks, then the browser sends the form to its action', async ({ page }) => {
   await page.goto('/reference/forms')

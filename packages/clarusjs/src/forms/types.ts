@@ -78,7 +78,19 @@ type FormBase<T, Out> = {
   steps?: Record<string, (values: T, context: { signal: AbortSignal }) => StepErrors | Promise<StepErrors>>
   /** Messages for native constraints, by path (`'customer.email'`) or by constraint (`valueMissing`, `typeMismatch`…). */
   messages?: Record<string, string>
+  /**
+   * Rules a field's value keeps, by path (#1107): `[message, test]` pairs, such as `['One number', (v) => /\d/.test(v)]`.
+   * The first one it fails is its error (after its native constraint's); `checklist(path)` lists them all, met or not.
+   */
+  rules?: Record<string, ReadonlyArray<readonly [message: string, test: (value: any, values: T) => boolean]>>
 }
+
+/**
+ * A field's rule and whether its value keeps it now, as `checklist(path)` lists them.
+ * @stability stable
+ * @see https://clarusjs.com/reference/forms#check
+ */
+export type Check = { message: string; met: boolean }
 
 /** What a step check returns: errors by path, or nothing when the step is fine. */
 export type StepErrors = Record<string, string> | void | undefined
@@ -100,6 +112,8 @@ export type Form<T> = {
   error(path: Path<T>): string
   /** Every message shown for a field now: the schema's issues for it, else its one error; [] when none is shown. */
   issues(path: Path<T>): string[]
+  /** Every rule of a field (`options.rules`), each met or not, live as its value changes, shown or not: a requirements list. */
+  checklist(path: Path<T>): Check[]
   /** Every error being shown, in document order. */
   readonly errors: FormError<T>[]
   /** Left at least once. */

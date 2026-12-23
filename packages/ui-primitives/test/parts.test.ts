@@ -567,3 +567,40 @@ test('#910·7: the combobox and autocomplete roots render data-state="closed" (o
   expect(await render('combobox', { id: 'c', label: 'Fruit', options: [{ value: 'a', label: 'Apple' }] })).toMatch(/data-part="combobox"[^>]* data-state="closed"/)
   expect(await render('autocomplete', { id: 'a', label: 'Search', options: [] })).toMatch(/data-part="autocomplete"[^>]* data-state="closed"/)
 })
+
+test('#1253 field: prefix and suffix slots sit beside the control; with neither, the markup is what it was', async () => {
+  const plain = await render('field', { id: 'price', label: 'Price' })
+  expect(plain).toMatch(/<label for="price" data-part="label">Price<\/label><input id="price"/) // nothing between
+  expect(plain).toMatch(/data-part="control"[^>]*><p id="price-message"/)
+  const adorned = await render('field', { id: 'price', label: 'Price' }, { prefix: '<span>$</span>', suffix: '<button type="button">Clear</button>' })
+  expect(adorned).toMatch(/<\/label><span>\$<\/span><input id="price"[^>]*data-part="control"[^>]*><button type="button">Clear<\/button><p id="price-message"/)
+})
+
+test('#1253 field: control="textarea" is a <textarea> with the same wiring (ids, description, error, rows)', async () => {
+  const html = await render('field', { id: 'bio', label: 'Bio', control: 'textarea', rows: 3, description: 'A line or two.', error: 'Too long', show: true, value: 'Hi' })
+  expect(html).not.toContain('<input')
+  expect(html).toMatch(/<textarea id="bio"[^>]* rows="3"[^>]* aria-invalid="true" aria-describedby="bio-description bio-error"[^>]* data-part="control">Hi<\/textarea>/)
+  expect(html).toContain('<p id="bio-description" data-part="description">A line or two.</p>')
+})
+
+test('#1252: checkbox-item, radio, switch and fieldset take a label (legend) slot inside the same part; the string prop still works', async () => {
+  const radios = await renderPage(`@import radioGroup from './radio-group.tscl'
+@import radio from './radio.tscl'
+<radioGroup name="plan" label="Plan" value="year">
+  <radio value="year">@slot('label') { Yearly <span class="chip">Save 20%</span> }</radio><radio value="month" label="Monthly" />
+</radioGroup>
+`, ['radio-group', 'radio'])
+  expect(radios).toContain('<span data-part="label">Yearly<span class="chip">Save 20%</span></span>')
+  expect(radios).toContain('<span data-part="label">Monthly</span>')
+  const boxes = await renderPage(`@import checkboxGroup from './checkbox-group.tscl'
+@import checkboxItem from './checkbox-item.tscl'
+<checkboxGroup name="f" label="Filters" [value]="[]">
+  <checkboxItem value="new">@slot('label') { New <span class="count">12</span> }</checkboxItem>
+</checkboxGroup>
+`, ['checkbox-group', 'checkbox-item'])
+  expect(boxes).toContain('<span data-part="label">New<span class="count">12</span></span>')
+  expect(await render('switch', { name: 'wifi' }, { label: 'Wi-Fi <small>5 GHz</small>' })).toMatch(/<span data-part="label">Wi-Fi<small>5 GHz<\/small><\/span>/)
+  expect(await render('switch', { label: 'Wi-Fi' })).toMatch(/<span data-part="label">Wi-Fi<\/span>/)
+  expect(await render('fieldset', {}, { legend: 'Single sign-on <span class="chip">Enterprise</span>', default: '<input>' }))
+    .toContain('<legend data-part="legend">Single sign-on<span class="chip">Enterprise</span></legend>')
+})

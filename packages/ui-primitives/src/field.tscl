@@ -11,6 +11,12 @@
   <field id="email" label="Email" type="email" [(value)]="form.email" />
   <field id="email" label="Email" type="email" [error]="errors.email" [(value)]="email" />
   autocomplete and inputmode go on the input: autocomplete="cc-number" inputmode="numeric" for a card number.
+
+  A prefix or suffix (#1253): fill the prefix or suffix slot, a currency sign, a unit, a "Show" button; they sit right
+  before and after the control, and a click on one that isn't a control of its own (text, an icon) focuses it.
+  control="textarea" makes the control a <textarea>, with the same wiring ([rows] its height).
+  ponytail: no wrapper around the control and its slots (a template can't tell whether a slot is filled, #862), so a
+  plain field's markup is unchanged; ui.css lays them out in a row with the control.
 --}}
 
 <script lang="ts">
@@ -37,7 +43,11 @@
     autocomplete?: string
     /** Which on-screen keyboard to show (e.g. 'numeric', 'email'). */
     inputmode?: string
-  }>(() => ({ description: '', error: '', show: false, type: 'text', name: '', placeholder: '', required: false, autocomplete: '', inputmode: '' }))
+    /** The control: an input, or a textarea for text of several lines. Default 'input'. */
+    control?: 'input' | 'textarea'
+    /** A textarea's height, in lines. */
+    rows?: number
+  }>(() => ({ description: '', error: '', show: false, type: 'text', name: '', placeholder: '', required: false, autocomplete: '', inputmode: '', control: 'input' }))
   /** The field's text, bound two ways with [(value)]. */
   let value = defModel<string>(() => '')
   const emit = defEvents<{ blur: void }>()
@@ -45,6 +55,12 @@
   let touched = state(false)
   const initial = value
   const invalid = derived(() => !!props.error && (touched || props.show))
+  const describedby = () => [props.description ? props.id + '-description' : '', invalid ? props.id + '-error' : ''].filter(Boolean).join(' ') || false
+  // A click on a prefix or suffix that isn't a control of its own focuses the field's control
+  function toControl(event: MouseEvent) {
+    const at = event.target as Element
+    if (at.closest('[data-part=field] > :not([data-part], [data-cl-message])') && !at.closest('a, button, input, label, select, textarea')) document.getElementById(props.id)?.focus()
+  }
 </script>
 
 <div
@@ -54,8 +70,25 @@
   [data-dirty]="value !== initial ? '' : false"
   [data-filled]="value ? '' : false"
   [data-invalid]="invalid ? '' : false"
+  (click)="toControl($event)"
 >
   <label [for]="props.id" data-part="label">{{ props.label }}</label>
+  <slot name="prefix" />
+  @if (props.control === 'textarea') {
+    <textarea
+      [id]="props.id"
+      [name]="props.name || false"
+      [placeholder]="props.placeholder || false"
+      [required]="props.required"
+      [autocomplete]="props.autocomplete || false"
+      [rows]="props.rows || false"
+      [(value)]="value"
+      [aria-invalid]="invalid ? 'true' : false"
+      [aria-describedby]="describedby()"
+      (blur)="touched = true; emit('blur')"
+      data-part="control"
+    ></textarea>
+  } @else {
   <input
     [id]="props.id"
     [type]="props.type"
@@ -66,10 +99,12 @@
     [inputmode]="props.inputmode || false"
     [(value)]="value"
     [aria-invalid]="invalid ? 'true' : false"
-    [aria-describedby]="[props.description ? props.id + '-description' : '', invalid ? props.id + '-error' : ''].filter(Boolean).join(' ') || false"
+    [aria-describedby]="describedby()"
     (blur)="touched = true; emit('blur')"
     data-part="control"
   />
+  }
+  <slot name="suffix" />
   @if (props.description) {
     <p [id]="props.id + '-description'" data-part="description">{{ props.description }}</p>
   }

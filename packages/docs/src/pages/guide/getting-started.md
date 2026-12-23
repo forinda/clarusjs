@@ -97,6 +97,7 @@ Both work: island scripts are JavaScript either way, and `@input` types are chec
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "skipLibCheck": true,
+    "rootDirs": [".", ".clarusjs/types"],
     "paths": { "~/*": ["./src/*"] }
   },
   "include": ["src", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts", ".clarusjs/endpoints.d.ts", ".clarusjs/plugins.d.ts"]
@@ -111,6 +112,7 @@ Both work: island scripts are JavaScript either way, and `@input` types are chec
     "moduleResolution": "Bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "skipLibCheck": true,
+    "rootDirs": [".", ".clarusjs/types"],
     "paths": { "~/*": ["./src/*"] }
   },
   "include": ["src", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts", ".clarusjs/endpoints.d.ts", ".clarusjs/plugins.d.ts"]
@@ -120,7 +122,7 @@ Both work: island scripts are JavaScript either way, and `@input` types are chec
 
 - **`moduleResolution: "Bundler"`** resolves imports the way Vite does, including `clarusjs/navigation` and the other entry points.
 - **`allowImportingTsExtensions`** lets a page or component import `../data.ts` with its extension, as Vite allows. A JavaScript project imports `.js` files and doesn't need it.
-- **`.clarusjs/`** holds the types `clarusjs check` writes: `views.d.ts` (for [`render()`](/reference/runtime)) and `routes.d.ts` (for [`href()`](./navigation.md#typed-routes)) and `endpoints.d.ts` (for [`api()`](/guide/api-routes#calling-it-api)) and `plugins.d.ts` (what [plugins provide](/reference/plugins#provide)). Including them gives your editor the same errors as the checker. Run `clarusjs check` once to create them, and add the folder to `.gitignore`:
+- **`.clarusjs/`** holds the types `clarusjs check` writes: `views.d.ts` (for [`render()`](/reference/runtime)) and `routes.d.ts` (for [`href()`](./navigation.md#typed-routes)) and `endpoints.d.ts` (for [`api()`](/guide/api-routes#calling-it-api)) and `plugins.d.ts` (what [plugins provide](/reference/plugins#provide)), and `types/`, each route folder's `./$types` (its [params](/guide/api-routes#typed-params-types) {since=0.38.0}), which `rootDirs` joins to `src`. Including them gives your editor the same errors as the checker. Run `clarusjs check` once to create them, and add the folder to `.gitignore`:
 
 ```sh
 # .gitignore

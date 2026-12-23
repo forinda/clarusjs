@@ -29,6 +29,7 @@ The engine for a form. Connect it to a `<form>` with `[engine]="f"`. It validate
   - **`typed`** {since=0.35.0} (default `false`): an empty field reaches the schema and `submit` as `undefined`, not `''`; the state keeps `''`. Number and range fields write numbers and date fields ISO strings either way ([Forms](/guide/forms)). `submit` then gets `Typed<T>`: a string may be `undefined`, `number | ''` is `number | undefined`, nested fields and rows too.
   - **`show`** (default `'blur'`): when a field's error appears: after the field is left once (`'blur'`), as you type (`'input'`), or on submit (`'submit'`).
   - **`messages`**: messages for native constraints, by path (`'customer.email'`) or by constraint (`valueMissing`, `typeMismatch`, …); `schema` for a [schema that failed](#the-form-couldnt-be-checked), `step` for a [step check](#step-checks) that failed. See [Rules](#rules).
+  - **`rules`** {since=0.38.0}: a field's rules, by path: `[message, test]` pairs, `test(value, values)` true when the value keeps it. The first it fails is the field's error, after its native constraint's; [`checklist(path)`](#returns) lists them all. See [Rules](#rules).
   - **`steps`**: remote checks by step id, `(values, { signal }) => errors`, sync or async: run when `next()` leaves that step (once its fields are valid) and once per step on submit, never per keystroke. Errors by path land like the server's; a move to another step aborts the check through `signal`; one that throws keeps the step, with a form-level error. See [Checking a step on the server](/guide/multistep-forms#checking-a-step-on-the-server).
   - **`submit(values, parsed)`**: called with the values once everything is valid, and `parsed` {since=0.35.0}: the schema's output for them, what its `.trim()`, coercions and defaults made of them, typed as the schema's output (without a schema, the values again). Send `parsed` when the server should get clean data. It may return `{ errors }` from the server, by path; they show on their fields. Without it, a valid form is submitted as usual: to its `action`, with its `method` and the button that sent it.
 
@@ -39,6 +40,7 @@ A `Form<T>`:
 - **Errors:**
   - **`error(path)`**: the message shown for a field now, or `''`.
   - **`issues(path)`** {since=0.32.0}: every message shown for a field now: all the schema's issues for it (`['At least 8 characters.', 'A digit.']`), a server error alone (it replaces them), or its native message; `[]` when none is shown. `error(path)` is the first.
+  - **`checklist(path)`** {since=0.38.0}: every one of a field's [`rules`](#parameters), `{ message, met }` (see [Check](#check)), live as its value changes, shown or not: a requirements list. `[]` for a field with none. On the server it's the rules against the starting values, so the list renders without JavaScript.
   - **`errors`**: every error being shown, in document order (see [FormError](#formerror)), for a summary.
   - **`valid`**: no errors at all, shown or not.
   - **`pending`**: an async schema check or a [step check](#form) is running.
@@ -126,12 +128,13 @@ The current step is also in the URL hash (`#plan`): Back and Forward move betwee
 
 ## Rules
 
-Where a field's error comes from. Each field has one error at a time: the [server's](#server-errors) (or a [step check's](#step-checks)) wins, then the [schema's](#schema), then the [native constraint's](#native-constraints).
+Where a field's error comes from. Each field has one error at a time: the [server's](#server-errors) (or a [step check's](#step-checks)) wins, then the [schema's](#schema), then the [native constraint's](#native-constraints), then the field's own [`rules`](#field-rules)'.
 
 | Rule | Message key | Runs | Without JavaScript | Error goes |
 |---|---|---|---|---|
 | Native constraints | the path, or the `ValidityState` key | on every input, leaving a field, `next()`, submit | yes, by the browser | when the value is valid |
 | Schema | none (its own messages) | 300 ms after input, on leaving a field, `next()`, submit | no | on the next check that passes |
+| Field rules | none (each rule's message) | on every change of the values | no | when the value keeps every rule |
 | Server errors | none (the server's messages) | when set (`submit` or `setErrors`) | no | when that path's value changes, or `reset()` |
 | Step checks | `step` (when one fails) | `next()` leaving its step, submit | no | like server errors |
 | Schema failure | `schema` | when the schema throws or rejects | no | on the next check that passes |
@@ -158,6 +161,14 @@ When several are set, the first in this order names the message. `tooShort` and 
 
 ```ts
 form(signup, { messages: { valueMissing: 'Required.', 'customer.email': 'Enter your email.' } })
+```
+
+### Field rules {since=0.38.0}
+
+The [`rules`](#parameters) option: per field, a list of `[message, test]`, checked in order on every change of the values; the first one the value fails is the field's error. Unlike a schema, every rule's state is known, met or not, so [`checklist(path)`](#returns) can list them: "At least 8 characters", "One number", each ticked as it's met ([Requirement lists](/guide/form-validation#requirement-lists)).
+
+```ts
+form(account, { rules: { password: [['At least 8 characters', (v) => v.length >= 8], ['Not your username', (v, all) => v !== all.username]] } })
 ```
 
 ### Schema
@@ -254,6 +265,14 @@ In a summary, each link focuses its field with [`focus(path)`](#returns), which 
 ```tscl
 <ul>@for (e of f.errors; track e.path) { <li><a [href]="'#' + e.id" (click.prevent)="f.focus(e.path)">{{ e.message }}</a></li> }</ul>
 ```
+
+### Check {since=0.38.0}
+
+```ts
+type Check = { message: string; met: boolean }
+```
+
+A field's rule and whether its value keeps it now, as [`checklist(path)`](#returns) lists them.
 
 ### Path
 

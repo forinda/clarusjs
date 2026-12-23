@@ -31,7 +31,7 @@ export declare function defineHandler<const S extends EndpointSchemas & {
 export declare function defineHandler<const S extends EndpointSchemas & {
     response?: undefined;
 }, R>(schemas: S & StringInputs<S>, handler: (context: EndpointContext<S>) => Returns<R>): Endpoint<S, R>;
-export declare function defineHandler<R>(handler: (context: EndpointContext<{}>) => Returns<R>): Endpoint<{}, R>;
+export declare function defineHandler<R, P extends RouteParams = Record<string, string>>(handler: (context: EndpointContext<{}, P>) => Returns<R>): Endpoint<{}, R>;
 
 // Endpoint
 export type Endpoint<S extends EndpointSchemas, R> = RequestHandler & {
@@ -47,10 +47,10 @@ export type EndpointConfig = {
 };
 
 // EndpointContext
-export type EndpointContext<S extends EndpointSchemas> = Omit<GuardContext, 'params'> & {
+export type EndpointContext<S extends EndpointSchemas, P extends RouteParams = Record<string, string>> = Omit<GuardContext, 'params'> & {
     params: S extends {
         params: infer P extends StandardSchemaV1;
-    } ? InferOutput<P> : Record<string, string>;
+    } ? InferOutput<P> : P;
     query: S extends {
         query: infer Q extends StandardSchemaV1;
     } ? InferOutput<Q> : Record<string, string | string[]>;
@@ -155,6 +155,9 @@ export type RequestMakers = Record<string, (context: {
     platform?: Platform;
     env: Env;
 }) => unknown>;
+
+// RouteParams
+export type RouteParams = Record<string, string | undefined>;
 
 // ServerEvent
 export type ServerEvent = {

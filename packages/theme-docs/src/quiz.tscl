@@ -5,21 +5,24 @@
 --}}
 @import quizChoices from './quiz-choices.tscl'
 <script lang="ts">
+  import { en, say, type LabelsOf } from './nav.ts'
   const props = defProps<{
     name: string
     question: string
     options: string[]
     answer: number
+    /** The site's language and labels (#1776), as labelsOf(config) gives them; none: English. */
+    labels?: LabelsOf
   }>()
 </script>
 
 <div class="quiz" [data-quiz]="props.name">
   {{-- the question slot: its inline Markdown, as @clarusjs/content passes it (#1190); else the plain text --}}
   <p class="quiz-question" [id]="props.name + '-q'"><slot name="question">{{ props.question }}</slot></p>
-  <quizChoices [name]="props.name" [options]="props.options" [answer]="props.answer" />
+  <quizChoices [name]="props.name" [options]="props.options" [answer]="props.answer" [labels]="props.labels" />
   <details class="quiz-answer">
-    <summary>Show the answer</summary>
-    <p class="quiz-correct">Answer: {{ props.options[props.answer] }}</p>
+    <summary [lang]="en(props.labels, 'showAnswer')">{{ say(props.labels, 'showAnswer') }}</summary>
+    <p class="quiz-correct" [lang]="en(props.labels, 'answerShown')">{{ say(props.labels, 'answerShown', { answer: props.options[props.answer] }) }}</p>
     <slot />
   </details>
 </div>

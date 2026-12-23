@@ -51,3 +51,20 @@ test("href() refuses '.' and '..' as a param value", () => {
   expect(href('/users/[id]', { id: '...' })).toBe('/users/...')
   expect(href('/users/[id]', { id: '../x' })).toBe('/users/..%2Fx')
 })
+
+test('#1725: each route folder gets a ./$types; one whose folder loses its routes is removed', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { resolve } = await import('node:path')
+  const { writeRouteTypes } = await import('../../src/check/route-types.ts')
+  const root = mkdtempSync(resolve(tmpdir(), 'cl-1725-'))
+  mkdirSync(resolve(root, 'src/pages/blog'), { recursive: true })
+  writeFileSync(resolve(root, 'src/pages/blog/[slug].tscl'), '<h1>post</h1>\n')
+  const types = resolve(root, '.clarusjs/types/src/pages/blog/$types.d.ts')
+  expect(writeRouteTypes(root)).toBe(true)
+  expect(existsSync(types)).toBe(true)
+  expect(writeRouteTypes(root)).toBe(false) // nothing changed
+  rmSync(resolve(root, 'src/pages/blog/[slug].tscl'))
+  expect(writeRouteTypes(root)).toBe(true)
+  expect(existsSync(types)).toBe(false)
+})

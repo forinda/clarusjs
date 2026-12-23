@@ -611,7 +611,8 @@ Types these entry points export for your own code to use, beside the ones above.
 | `IslandInfo` | `clarusjs/manifest` | An island on a page, in the manifest: its component, chunk, attach mode, how many, and its gzip size. |
 | `RouteInfo` | `clarusjs/manifest` | A route in the manifest: its mode, islands, JavaScript and CSS. |
 | `Cookies` | `clarusjs/server` | A request's cookies, as `load()`, guards and endpoints get them: `get()` and `getAll()` read them; `set()` and `delete()` add `Set-Cookie` headers to the response. |
-| `EndpointContext` | `clarusjs/server` | What a `defineHandler()` handler gets: the request's context with `params`, `query` and `body` parsed by their schemas (without one: the route's params as strings, the query's values as strings or arrays of them, no body). |
+| `EndpointContext` | `clarusjs/server` | What a `defineHandler()` handler gets: the request's context with `params`, `query` and `body` parsed by their schemas (without one: the route's params as strings, the query's values as strings or arrays of them, no body). Its second parameter types the params without a schema, as a route's [`./$types`](/guide/api-routes#typed-params-types) `Context` does {since=0.38.0}. |
+| `RouteParams` {since=0.38.0} | `clarusjs/server` | A route's params: `Record<string, string \| undefined>` (an optional catch-all may be missing). |
 | `StandardSchemaV1` | `clarusjs/server` | A [Standard Schema](https://standardschema.dev) (Zod, Valibot, ArkType…) with its input and output types, and Standard JSON Schema's converters where the library has them (for OpenAPI). Declared by clarusjs, so there's no dependency. |
 | `Children` | `clarusjs/views` | What `h()` takes as children: text (escaped), `h()` results, numbers, nothing (`null`, `false`), and lists of these. |
 | `Manifest` | `clarusjs/manifest` | The built site's route manifest (`dist/clarusjs-manifest.json`). |

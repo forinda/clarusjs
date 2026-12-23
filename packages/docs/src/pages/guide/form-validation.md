@@ -37,12 +37,28 @@ It's headless: the engine finds fields, decides errors and moves focus; how fiel
 1. **The fields' own constraints:** `required`, `type`, `min`/`max`, `minlength`, `pattern`. The message is the browser's own, in the visitor's language, unless you give one: `form(values, { messages: { valueMissing: 'Required.', 'email': 'Enter your email.' } })` (by constraint, or by path). A `pattern` deserves its own: the browser's "Please match the requested format." doesn't say which format, so say how to fix it, by path: `messages: { 'address.postcode': 'Enter a postcode like SW1A 1AA.' }` (a path's message is used for every constraint that field fails).
 2. **A [Standard Schema](https://standardschema.dev)** (Zod, Valibot, ArkType…) for the whole object: `form(values, { schema })`. Its issues land on their fields by path. It may be async (a username check against a server): the latest check wins, and `f.pending` is true meanwhile.
 3. **The server:** errors returned from `submit`, or set with `f.setErrors({ email: 'Already registered.' })`. They show until that field's value changes.
+4. **A field's rules** {since=0.38.0}: `form(values, { rules: { password: [['One number', (v) => /\d/.test(v)], …] } })`, each a message and a test of the value (and all the values). The first it fails is the field's error. See [Requirement lists](#requirement-lists).
 
-When several apply to a field, the server's wins, then the schema's, then the constraint's.
+When several apply to a field, the server's wins, then the schema's, then the constraint's, then the field's rules.
 
 The schema lives where `form()` is called; for a form split into steps, see [where the schema lives](/guide/multistep-forms#where-the-schema-lives).
 
 Give the message element its space even when it's empty, so a message appearing as a field is left doesn't move the buttons under the pointer: `[data-cl-message] { display: block; min-height: 1.4em } [data-cl-message][hidden] { visibility: hidden }`.
+
+## Requirement lists {since=0.38.0}
+
+A sign-up form often lists a password's requirements, each ticked as it's met. Write the rules once, in `rules`, and `f.checklist(path)` lists them, `{ message, met }` each, live as the value changes, shown or not; the first one unmet is the field's error. Link the list to the field with `aria-describedby`, and say each state in words, not colour alone. A schema reports only what fails, so it can't list what's met: keep a field's list in `rules`.
+
+```tscl
+<input type="password" aria-describedby="password-rules" [(value)]="account.password" />
+<ul id="password-rules">
+  @for (rule of f.checklist('password'); track rule.message) {
+    <li [data-met]="rule.met ? '' : false">{{ rule.message }}: {{ rule.met ? 'done' : 'to do' }}</li>
+  }
+</ul>
+```
+
+<passwordRules />
 
 ## When errors show
 

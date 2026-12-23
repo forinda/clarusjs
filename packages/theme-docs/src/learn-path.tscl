@@ -7,7 +7,7 @@
 
 <script lang="ts">
   import { load, stats } from './progress.ts'
-  import type { Heading } from './nav.ts'
+  import { en, say, type Heading, type LabelsOf } from './nav.ts'
   import { browser } from 'clarusjs/runtime'
   interface Lesson { title: string; href: string; xp?: number; minutes?: number }
   const props = defProps<{
@@ -17,7 +17,9 @@
     course?: string
     steps?: Heading[]
     progress?: string
-  }>(() => ({ eyebrow: 'Learn', course: '', steps: [], progress: '' }))
+    /** The site's language and labels (#1776), as labelsOf(config) gives them; none: English. */
+    labels?: LabelsOf
+  }>(() => ({ eyebrow: '', course: '', steps: [], progress: '' }))
   let ready = state(false)
   let statuses = state(Object.create(null)) // lesson href → done, current, next or locked
   let done = state(0)
@@ -40,7 +42,7 @@
   }
   // A lesson not started is still open: its minutes, never "finish N first" (#1189)
   const note = (lesson: Lesson) =>
-    ready && statuses[lesson.href] === 'done' ? 'Done' : lesson.minutes ? lesson.minutes + ' min' : ''
+    ready && statuses[lesson.href] === 'done' ? say(props.labels, 'lessonDone') : lesson.minutes ? say(props.labels, 'minutes', { n: lesson.minutes }) : ''
   if (browser) {
     refresh()
     window.addEventListener('learn:progress', refresh)
@@ -50,18 +52,19 @@
   }
 </script>
 
-<nav class="td-learn-path flex flex-col" aria-label="Lessons">
+<nav class="td-learn-path flex flex-col" [aria-label]="say(props.labels, 'lessons')">
   <div class="border-b border-rule px-4 pt-5 pb-4">
-    <p class="m-0 text-[length:var(--text-xs)] font-bold tracking-wider text-accent uppercase">{{ props.eyebrow }}</p>
+    <p class="m-0 text-[length:var(--text-xs)] font-bold tracking-wider text-accent uppercase" [lang]="props.eyebrow ? false : en(props.labels, 'learn')">{{ props.eyebrow || say(props.labels, 'learn') }}</p>
     <p class="m-0 mt-0.5 text-[length:var(--text-lg)] font-bold text-fg">{{ props.course }}</p>
     <div class="mt-3 flex items-center gap-2.5">
       <progress
         class="td-path-progress h-1.5 flex-1"
         [value]="done"
         [max]="props.lessons.length"
-        aria-label="Lessons done"
+        [aria-label]="say(props.labels, 'lessonsDone')"
+        [lang]="en(props.labels, 'lessonsDone')"
       ></progress>
-      <span class="text-[length:var(--text-sm)] font-semibold text-fg">{{ done }} of {{ props.lessons.length }}</span>
+      <span class="text-[length:var(--text-sm)] font-semibold text-fg" [lang]="en(props.labels, 'doneOf')">{{ say(props.labels, 'doneOf', { done, total: props.lessons.length }) }}</span>
     </div>
   </div>
   <ol class="m-0 flex-1 list-none overflow-y-auto p-3">
@@ -102,7 +105,7 @@
           }
         </a>
         @if (lesson.href === props.path && props.steps.length) {
-          <ol class="td-path-steps my-1.5 ml-[46px] list-none p-0" aria-label="Steps">
+          <ol class="td-path-steps my-1.5 ml-[46px] list-none p-0" [aria-label]="say(props.labels, 'steps')" [lang]="en(props.labels, 'steps')">
             @for (s of props.steps; track s.id) {
               <li class="m-0" [data-step]="$index < step ? 'done' : $index === step ? 'current' : 'next'">
                 <a
@@ -125,8 +128,8 @@
     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M13 2L4 14h7l-1 8 9-12h-7z"></path>
     </svg>
-    <span class="flex-1" [hidden]="!ready">{{ xp }} XP · {{ earned }} {{ earned === 1 ? 'badge' : 'badges' }}</span>
-    <span class="flex-1" [hidden]="ready">Your progress</span>
+    <span class="flex-1" [hidden]="!ready" [lang]="en(props.labels, earned === 1 ? 'xpBadge' : 'xpBadges')">{{ say(props.labels, earned === 1 ? 'xpBadge' : 'xpBadges', { xp, n: earned }) }}</span>
+    <span class="flex-1" [hidden]="ready" [lang]="en(props.labels, 'yourProgress')">{{ say(props.labels, 'yourProgress') }}</span>
     <span aria-hidden="true">→</span>
   </a>
 </nav>

@@ -10,7 +10,7 @@ pnpm add -D @clarusjs/deploy
 // vite.config.ts
 import { defineConfig } from 'vite'
 import clarusjs from 'clarusjs/vite'
-import netlify from '@clarusjs/deploy/netlify' // or vercel from '@clarusjs/deploy/vercel', cloudflare from '@clarusjs/deploy/cloudflare'
+import netlify from '@clarusjs/deploy/netlify' // or vercel from '@clarusjs/deploy/vercel', cloudflare from '@clarusjs/deploy/cloudflare', cpanel from '@clarusjs/deploy/cpanel'
 
 export default defineConfig({ plugins: [clarusjs({ routes: { '/account/*': 'server' } }), netlify()] })
 ```
@@ -18,5 +18,6 @@ export default defineConfig({ plugins: [clarusjs({ routes: { '/account/*': 'serv
 - `netlify()`: server routes as one Netlify Function (Frameworks API), static files served first.
 - `vercel()`: the Build Output API in `.vercel/output`, with the server bundled.
 - `cloudflare()`: a worker in `dist/client/_worker.js/` and `_routes.json`, for Pages or a Worker with static assets.
+- `cpanel()`: shared hosting run by cPanel, on Apache or LiteSpeed: `dist/client/.htaccess` (headers, redirects, pretty URLs, the 404 page), and, with server routes, `dist/app.cjs`, the startup file of cPanel's Node.js app.
 
 The adapters run only during `vite build`: nothing from this package reaches the browser. They are written on clarusjs's plugin API, which is experimental. See the [deploy guide](https://clarusjs.com/guide/deploy) and the [plugin reference](https://clarusjs.com/reference/plugins).

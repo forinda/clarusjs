@@ -1,0 +1,38 @@
+{{-- A toast that loads, then says how it went, in place: updateToast() changes it, toast.promise() does it for a promise. --}}
+@import './toast.css'
+@import uiButton from './button.tscl'
+
+<script>
+  import { toast, updateToast } from '@clarusjs/ui-primitives'
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+  async function exportContacts() {
+    const id = toast('Exporting contacts…', { type: 'loading' })
+    await wait(1500)
+    updateToast(id, { message: 'Export ready', type: 'success', action: { label: 'Download', onClick: () => {} } })
+  }
+  const sync = () =>
+    toast.promise(wait(1500).then(() => { throw new Error('the CRM is offline') }), {
+      loading: 'Syncing to the CRM…',
+      success: 'Synced',
+      error: (e) => 'Sync failed: ' + (e instanceof Error ? e.message : e),
+    }).catch(() => {})
+</script>
+
+<div class="demo">
+  <uiButton (click)="exportContacts()">Export contacts</uiButton>
+  <uiButton variant="outline" (click)="sync()">Sync</uiButton>
+</div>
+
+<style scoped>
+  :scope {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-3);
+    align-items: center;
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+</style>

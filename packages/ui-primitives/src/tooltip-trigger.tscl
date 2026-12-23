@@ -12,6 +12,8 @@
     target: string
     /** The button's type: 'submit' or 'reset' in a form (#1256). Default 'button'. */
     type?: 'button' | 'submit' | 'reset'
+    /** How long hovering waits before the tooltip shows, in ms (#1255). Default 300; none in a warm data-tooltip-group. */
+    delay?: number
   }>()
 </script>
 
@@ -21,7 +23,7 @@
   [aria-describedby]="props.target"
   [style]="'anchor-name: --' + props.target"
   data-part="trigger"
-  [use]="(el) => tooltipTrigger(el, { get target() { return props.target } })"
+  [use]="(el) => tooltipTrigger(el, { get target() { return props.target }, delay: props.delay })"
 >
   <slot />
 </button>

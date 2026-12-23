@@ -1,11 +1,11 @@
 {{-- The progress page's board (put it on the page at config.learn.progress): XP, lessons, quiz accuracy, badges, Reset. --}}
 @import progressBoard from './progress-board.tscl'
 <script lang="ts">
-  import { lessonsOf } from './nav.ts'
+  import { labelsOf, lessonsOf } from './nav.ts'
   import type { ThemeConfig } from './nav.ts'
   const props = defProps<{
     config: ThemeConfig
   }>()
 </script>
 
-<progressBoard [lessons]="lessonsOf(props.config)" />
+<progressBoard [lessons]="lessonsOf(props.config)" [labels]="labelsOf(props.config)" />

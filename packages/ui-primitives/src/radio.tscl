@@ -1,17 +1,18 @@
-{{-- Radio (#465): one native radio and its label, inside <radio-group>, which names it and says whether it's checked. --}}
+{{-- Radio (#465): one native radio and its label, inside <radio-group>, which names it and says whether it's checked.
+     A label with more than text (a price, a chip, a second line): the label slot instead (#1252). --}}
 @context radio: { name: string; value: string }
 <script lang="ts">
   const props = defProps<{
     /** What the group's value becomes when it's selected. */
     value: string
-    /** The radio's label. */
-    label: string
+    /** The radio's label: text; the label slot for more. */
+    label?: string
     /** Can't be used or focused. */
     disabled?: boolean
-  }>(() => ({ disabled: false }))
+  }>(() => ({ label: '', disabled: false }))
 </script>
 
 <label data-part="radio" [data-checked]="props.value === radio.value ? '' : false" [data-disabled]="props.disabled ? '' : false">
   <input type="radio" [name]="radio.name" [value]="props.value" [checked]="props.value === radio.value" [disabled]="props.disabled" />
-  <span data-part="label">{{ props.label }}</span>
+  <span data-part="label"><slot name="label">{{ props.label }}</slot></span>
 </label>

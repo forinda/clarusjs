@@ -178,3 +178,47 @@ test('#1777 review: tooltipTrigger() reads its target when it shows, so a trigge
   button.blur()
   expect(b.open).toBe(false)
 })
+
+test('#1255: triggers in a data-tooltip-group skip the delay while the group is warm, until skipDelay passes with none open', async () => {
+  const { tooltipTrigger } = await import('../src/tooltip-trigger.ts')
+  document.body.innerHTML = '<div data-tooltip-group="200"><button id="ba">B</button><button id="bb">I</button></div><button id="bc">U</button>'
+    + ['a', 'b', 'c'].map((x) => `<div id="t${x}" popover="hint" role="tooltip">${x}</div>`).join('')
+  const [ta, tb, tc] = [fakeTip('ta'), fakeTip('tb'), fakeTip('tc')]
+  const [a, b, c] = ['ba', 'bb', 'bc'].map((id) => document.getElementById(id)!)
+  vi.useFakeTimers()
+  const stops = [tooltipTrigger(a, { target: 'ta' }), tooltipTrigger(b, { target: 'tb' }), tooltipTrigger(c, { target: 'tc' })]
+  onTestFinished(() => { vi.useRealTimers(); stops.forEach((s) => s()) })
+  const hover = (el: HTMLElement) => el.dispatchEvent(new PointerEvent('pointerenter'))
+  const away = (el: HTMLElement) => el.dispatchEvent(new PointerEvent('pointerleave'))
+  hover(a)
+  vi.advanceTimersByTime(299)
+  expect(ta.open).toBe(false) // the first waits the delay
+  vi.advanceTimersByTime(1)
+  expect(ta.open).toBe(true)
+  away(a)
+  hover(b) // while a's is still open
+  vi.advanceTimersByTime(0)
+  expect(tb.open).toBe(true) // at once
+  vi.advanceTimersByTime(100)
+  expect(ta.open).toBe(false)
+  away(b)
+  vi.advanceTimersByTime(100) // b's closes
+  expect(tb.open).toBe(false)
+  vi.advanceTimersByTime(150)
+  hover(a) // 150 ms after the last closed: still warm
+  vi.advanceTimersByTime(0)
+  expect(ta.open).toBe(true)
+  away(a)
+  vi.advanceTimersByTime(100 + 201) // closed, then cold again
+  hover(b)
+  vi.advanceTimersByTime(299)
+  expect(tb.open).toBe(false)
+  vi.advanceTimersByTime(1)
+  expect(tb.open).toBe(true)
+  // outside the group: its own delay, warm or not
+  hover(c)
+  vi.advanceTimersByTime(299)
+  expect(tc.open).toBe(false)
+  vi.advanceTimersByTime(1)
+  expect(tc.open).toBe(true)
+})

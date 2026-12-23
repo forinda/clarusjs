@@ -499,7 +499,7 @@ export const registry: Entry[] = [
     parts: ['field.tscl'],
     uses: [],
     example: ['button'],
-    examples: ['description', 'error', 'reserve', 'types'],
+    examples: ['description', 'error', 'adorned', 'textarea', 'reserve', 'types'],
     island: true,
     since: '0.1.0',
     sections: ['focus', 'field-select', 'motion'],
@@ -1021,6 +1021,7 @@ export const registry: Entry[] = [
     parts: ['toast-region.tscl'],
     uses: [],
     example: ['button'],
+    examples: ['loading'],
     island: true,
     since: '0.2.0',
     sections: ['focus', 'swipe', 'toast', 'motion'], // ui.css's order: the toast's transition, swipe's included, comes last

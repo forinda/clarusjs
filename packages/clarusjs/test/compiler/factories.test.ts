@@ -195,12 +195,23 @@ test('a prop name that is not a JavaScript name is read as props.x, and an error
   expect(at(`<script lang="ts">\n  const emit = defEvents<{ 'my-ev': [] }>()\n</script>\n<button (click)="emit('my-ev')"></button>`)).toBe('compiled') // events are strings
 })
 
-test('#1716: an imported props type is an error that says what to write instead; both ways it suggests compile', () => {
+test('#1716: an imported props type, not destructured, is an error that says what to write instead; the ways it suggests compile', () => {
   const at = (script: string) => { try { compile(`<script lang="ts">\n${script}\n</script>\n<p>{{ props }}</p>`, { file: 'a.tscl', target: 'server' }); return 'compiled' } catch (e) { return (e as Error).message } }
   const imp = "  import type { TaskType } from '~/lib/schema/task'\n"
   expect(at(`${imp}  const props = defProps<TaskType>()`)).toBe(
-    "a.tscl:3:26 defProps<TaskType>(): TaskType is imported from '~/lib/schema/task', and the compiler reads the members from this file only: write them here with the imported types (defProps<{ name: TaskType['name'] }>()), or take it as one prop (defProps<{ task: TaskType }>())",
+    "a.tscl:3:26 defProps<TaskType>(): TaskType is imported from '~/lib/schema/task', and the compiler reads the members from this file only: write them here with the imported types (defProps<{ name: TaskType['name'] }>()), take it as one prop (defProps<{ task: TaskType }>()), or destructure it (const { name } = defProps<TaskType>()), and the pattern names the props",
   )
   expect(at(`${imp}  const props = defProps<{ name: TaskType['name']; task?: TaskType }>()`)).toBe('compiled')
   expect(at("  import type { Picks } from './events.ts'\n  const emit = defEvents<Picks>()")).toBe("a.tscl:3:26 defEvents<Picks>(): Picks is imported from './events.ts', and the compiler reads the members from this file only: write them here with the imported types (defEvents<{ name: Picks['name'] }>())")
+})
+
+test('#1716: destructured, an imported props type names its props by the pattern, each typed by the import', () => {
+  const p = parse(`<script lang="ts">\n  import type { TaskType } from '~/lib/schema/task'\n  const { title, done = false } = defProps<TaskType>()\n</script>\n<p>{{ title }} {{ done }}</p>\n`, 'a.tscl')
+  expect(p.inputs.map((i) => [i.name, i.type, i.default, i.optional ?? false])).toEqual([
+    ['title', "TaskType['title']", undefined, false],
+    ['done', "TaskType['done']", 'false', false],
+  ])
+  const at = (script: string) => { try { compile(`<script lang="ts">\n${script}\n</script>\n<p>{{ props }}</p>`, { file: 'a.tscl', target: 'server' }); return 'compiled' } catch (e) { return (e as Error).message } }
+  // Not destructured: the error says so too
+  expect(at("  import type { TaskType } from '~/lib/schema/task'\n  const props = defProps<TaskType>()")).toContain('or destructure it (const { name } = defProps<TaskType>()), and the pattern names the props')
 })

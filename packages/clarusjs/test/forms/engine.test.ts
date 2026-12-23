@@ -493,3 +493,28 @@ test('#1755: an error shown on blur is said once in the page\'s polite status re
   expect(live()!.textContent).toBe('')
   expect(document.querySelectorAll('[data-cl-live]').length).toBe(1)
 })
+
+test('#1107 rules: checklist(path) lists every rule of a field, met or not, live; the first unmet one is its error', async () => {
+  const rules = { password: [['At least 8 characters', (v: string) => v.length >= 8], ['One number', (v: string) => /\d/.test(v)], ['Not your username', (v: string, all: any) => v !== all.username]] as const }
+  const { el, f, v } = mount(`<form data-cl-form="0"><input data-cl-path="username"><label>Password <input data-cl-path="password"> <small data-cl-message></small></label></form>`, { username: 'ada', password: '' }, { rules: rules as any })
+  const list = () => f.checklist('password').map((r) => `${r.met ? '✓' : '✗'} ${r.message}`)
+  expect(list()).toEqual(['✗ At least 8 characters', '✗ One number', '✓ Not your username'])
+  const input = el('[data-cl-path="password"]')
+  v.set({ username: 'ada', password: 'abcdefgh' }) // as [(value)] does when it's typed
+  type(input, 'abcdefgh')
+  expect(list()).toEqual(['✓ At least 8 characters', '✗ One number', '✓ Not your username'])
+  leave(input)
+  await tick()
+  expect(f.error('password')).toBe('One number') // the first unmet rule
+  expect(el('[data-cl-message]').textContent).toBe('One number')
+  v.set({ username: 'abcdefg1', password: 'abcdefg1' })
+  await tick()
+  expect(list()).toEqual(['✓ At least 8 characters', '✓ One number', '✗ Not your username'])
+  expect(f.error('password')).toBe('Not your username')
+  expect(f.checklist('username')).toEqual([]) // no rules: an empty list
+})
+
+test('#1107 checklist on the server (a plain value): the rules against the starting values, so the list renders without JavaScript', () => {
+  const f = form({ password: 'abc1' }, { rules: { password: [['At least 8 characters', (v: string) => v.length >= 8], ['One number', (v: string) => /\d/.test(v)]] } })
+  expect(f.checklist('password')).toEqual([{ message: 'At least 8 characters', met: false }, { message: 'One number', met: true }])
+})

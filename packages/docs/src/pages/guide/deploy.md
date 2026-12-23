@@ -44,6 +44,7 @@ A URL already under the base is left as it is, so `href()` and hand-written `/do
 | [Netlify](#netlify) | yes | `netlify()` | `netlify.toml` |
 | [Vercel](#vercel) | yes | `vercel()` | build command only |
 | [Cloudflare](#cloudflare) | yes | `cloudflare()` | Pages, or `wrangler.jsonc` |
+| [cPanel](#cpanel) (shared hosting, Apache or LiteSpeed) | yes | `cpanel()` | upload; a Node.js app for server routes |
 | [Node](#node) (VPS, Fly.io, Render, Railway) | yes | yes | `clarusjs serve` |
 | [Docker](#docker) | yes | yes | the Dockerfile below |
 
@@ -51,7 +52,7 @@ A site's pages are static unless the [`routes`](/reference/vite-plugin#routes) o
 
 ### Adapters {since=0.34.0}
 
-The Netlify, Vercel and Cloudflare adapters are in `@clarusjs/deploy`, one import per host. Each is a Vite plugin: add it next to `clarusjs()`. A build takes one adapter.
+The Netlify, Vercel, Cloudflare and cPanel adapters are in `@clarusjs/deploy`, one import per host. Each is a Vite plugin: add it next to `clarusjs()`. A build takes one adapter.
 
 ```sh
 pnpm add -D @clarusjs/deploy
@@ -214,6 +215,38 @@ Under a base (`base: '/docs/'`), Cloudflare serves the folder at the site's root
  The same happens when a site has more server routes than Pages' 100 routing rules allow: the worker then takes every request.
 
 On Cloudflare, `process.env` holds the project's variables and secrets (with `nodejs_compat` and a compatibility date from 2025-04-01 on), so server code reads them as on any host. See [Environment variables](/guide/environment-variables). Bindings that aren't strings (an R2 bucket, KV, D1) reach a `load()`, a guard or an endpoint as [`platform.env`](/reference/server#platform), and `platform.ctx.waitUntil()` keeps work going after the answer is sent.
+
+## cPanel
+
+Shared hosting run by cPanel serves `public_html` with Apache or LiteSpeed. Add the adapter:
+
+```ts [vite.config.ts]
+import { defineConfig } from 'vite'
+import clarusjs from 'clarusjs/vite'
+import cpanel from '@clarusjs/deploy/cpanel'
+
+export default defineConfig({ plugins: [clarusjs(), cpanel()] })
+```
+
+**A static site:** `vite build` writes `dist/client/.htaccess`. Upload what's in `dist/client` (the `.htaccess` too: file managers hide dot files) to `public_html`, or under a [base](#a-site-under-a-path) to its folder (`public_html/docs` for `/docs/`). The `.htaccess` carries:
+
+- your [headers](#headers) and the defaults, and your static [redirects](/reference/vite-plugin#redirects) as 301s (a `public/_redirects` line with `*` or `:name` is left out);
+- pretty URLs: `/about` serves `about/index.html`, and `/about/` redirects to `/about`;
+- the 404 page, when the site has one.
+
+It uses only what Apache 2.4 and LiteSpeed share: `mod_rewrite`, `mod_headers` and `ErrorDocument`.
+
+**A site with server routes or endpoints** runs as a Node app: the build also writes `dist/app.cjs`, which serves the whole site as [`clarusjs serve`](#node) does. In cPanel, open **Setup Node.js App** and create an application:
+
+1. **Application root:** the folder you upload the project to (with `package.json` and `dist/`; leave out `node_modules`).
+2. **Application URL:** the domain, and the base's path if the site has one.
+3. **Application startup file:** `dist/app.cjs`.
+4. Add the environment variable `ORIGIN` with the site's address (`https://example.com`): requests reach the app through Apache, so the [`Host` header](#node) isn't to be trusted.
+5. Press **Run NPM Install**, then **Restart**. Do both again after uploading a new build.
+
+In production mode, cPanel's install leaves out `devDependencies`: keep `clarusjs` (where [Getting started](/guide/getting-started) adds it) and the packages your server code imports in `dependencies`.
+
+cPanel writes its own Passenger lines into `public_html/.htaccess` for the app; the app serves the static files too, so don't upload `dist/client` there.
 
 ## Node {since=0.17.0}
 

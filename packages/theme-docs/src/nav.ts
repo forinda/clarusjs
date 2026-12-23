@@ -223,6 +223,37 @@ export const LABELS = {
   pickAnswer: 'Pick an answer',
   correct: 'Correct!',
   notQuite: 'Not quite',
+  // A quiz, the learn path and the progress board (#1776): page content, each given labelsOf(config)
+  showAnswer: 'Show the answer',
+  answerShown: 'Answer: {answer}',
+  quizPick: 'Pick an answer first.',
+  quizRight: 'Correct.',
+  quizWrong: 'Not quite. The answer is: {answer}.',
+  quizAnswer: 'The answer is: {answer}.',
+  rightAnswer: 'Right answer',
+  yourPick: 'Your pick',
+  learn: 'Learn',
+  lessons: 'Lessons',
+  lessonsDone: 'Lessons done',
+  doneOf: '{done} of {total}',
+  lessonDone: 'Done',
+  minutes: '{n} min',
+  yourProgress: 'Your progress',
+  xpBadge: '{xp} XP · {n} badge',
+  xpBadges: '{xp} XP · {n} badges',
+  progressWaiting: 'Your progress is kept in this browser and shows here with JavaScript on.',
+  progressBlocked: "This browser isn't keeping your progress (storage is blocked), so it lasts until you leave the page.",
+  quizzesRight: 'Quizzes right',
+  quizzesScore: '{percent}% ({right} of {answered})',
+  quizzesNone: 'no quizzes answered yet',
+  badges: 'Badges',
+  earned: 'Earned',
+  notYet: 'Not yet',
+  upNext: 'up next',
+  statusDone: 'done',
+  notStarted: 'not started',
+  resetProgress: 'Reset progress',
+  resetConfirm: 'Click again to erase your progress',
 }
 export type LabelKey = keyof typeof LABELS
 export type Labels = Record<LabelKey, string>
@@ -242,8 +273,7 @@ export function say(of: LabelsOf | undefined, key: LabelKey, values: Record<stri
 /**
  * `'en'` for the `lang` of the theme's English text on a site in another language (#1671), so screen readers read it as
  * English: with a key, only while the site hasn't translated that label. Nothing on an English site.
- * ponytail: the quiz, learn path and progress board aren't in LABELS yet (English on every site): page content, which
- * no layout prop reaches, and a layout that provided them by context would ship JavaScript; a follow-up to #1727.
+ * ponytail: badge titles and texts (progress.ts) stay English: they're the theme's own content, not labels.
  * ponytail: a site value inside an untranslated template ({section} of lessonOf, {name} of stepOf) is read as
  * English with it: a sentence isn't split into spans per language; translating the template (config.labels) fixes both.
  */
