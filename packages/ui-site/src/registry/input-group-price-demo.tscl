@@ -1,0 +1,29 @@
+@import uiInputGroup from './input-group.tscl'
+@import uiInput from './input.tscl'
+{{-- A price with its currency and period around it: what's typed is only the number, and the unit can't be lost. --}}
+
+<div class="price">
+  <label for="price-amount">Monthly rent</label>
+  <uiInputGroup>
+    @slot('start') {
+      KES
+    }
+    <uiInput id="price-amount" inputmode="numeric" placeholder="45,000" aria-describedby="price-hint" />
+    @slot('end') {
+      per month
+    }
+  </uiInputGroup>
+  <p id="price-hint" class="hint">Before service charge.</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-1);
+    max-width: 22rem;
+  }
+  .hint {
+    margin: 0;
+    color: var(--ui-muted);
+  }
+</style>

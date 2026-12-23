@@ -19,6 +19,24 @@ description: "Buttons that belong together, joined into one row."
 
 <<< ../../registry/button-group-demo.tscl
 
+## Examples
+
+### Calendar view
+
+One button pressed at a time, said with `aria-pressed`; the heading follows.
+
+<div class="demo-frame"><buttonGroupViewDemo /></div>
+
+<<< ../../registry/button-group-view-demo.tscl
+
+### Zoom
+
+Out, the current level (which resets it) and in; the ends are off at the limits.
+
+<div class="demo-frame"><buttonGroupZoomDemo /></div>
+
+<<< ../../registry/button-group-zoom-demo.tscl
+
 ## API
 
 <componentApi name="button-group" />

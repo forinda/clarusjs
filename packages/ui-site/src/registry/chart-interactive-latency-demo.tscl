@@ -1,0 +1,27 @@
+@import uiChartInteractive from './chart-interactive.tscl'
+{{-- An API's response time over two days, as a line: narrow it to the last day or six hours to see a spike. --}}
+
+<script server>
+  // 48 hours of made-up response times (ms): busier by day, one spike, the same on every build
+  const labels = Array.from({ length: 48 }, (_, i) => `${String(i % 24).padStart(2, '0')}:00${i < 24 ? ' (Mon)' : ' (Tue)'}`)
+  const ms = (i, base) => Math.round(base + 40 * Math.max(0, Math.sin(((i % 24) - 6) / 24 * Math.PI * 2)) + ((i * 17) % 11) + (i === 41 ? 260 : 0))
+  const series = [
+    { name: 'Median', values: labels.map((_, i) => ms(i, 80)) },
+    { name: 'Slowest 5%', values: labels.map((_, i) => ms(i, 190)) },
+  ]
+</script>
+
+<div class="latency">
+  <uiChartInteractive
+    label="API response time, in milliseconds"
+    type="line"
+    [labels]="labels"
+    [series]="series"
+    [ranges]="[
+      { label: '48 hours', last: 48 },
+      { label: '24 hours', last: 24 },
+      { label: '6 hours', last: 6 },
+    ]"
+  />
+</div>
+

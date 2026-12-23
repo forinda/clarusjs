@@ -1,0 +1,41 @@
+@import './sheet.css'
+@import uiDialog from '@clarusjs/ui-primitives/dialog.tscl'
+@import uiDialogTrigger from '@clarusjs/ui-primitives/dialog-trigger.tscl'
+@import uiDialogClose from '@clarusjs/ui-primitives/dialog-close.tscl'
+{{-- Writing a review on a phone: the sheet's Post button stays above the keyboard, so it can be pressed without closing it. --}}
+
+<script lang="ts">
+  import { keyboardInset } from '@clarusjs/ui-primitives/virtual-keyboard.js'
+  const follow = (): (() => void) => keyboardInset()
+  let posted = state('')
+  let text = state('')
+</script>
+
+<div class="review" [use]="follow">
+  <uiDialogTrigger target="review-sheet">Write a review</uiDialogTrigger>
+  <p class="out" role="status">{{ posted }}</p>
+  <uiDialog id="review-sheet" data-side="bottom">
+    @slot('title') {
+      Review: Tuk-tuk city tour
+    }
+    <label for="review-text">Your review</label>
+    <textarea id="review-text" rows="4" placeholder="What was it like?" [(value)]="text"></textarea>
+    <button type="button" commandfor="review-sheet" command="close" data-part="close" (click)="posted = text.trim() ? 'Thanks: your review is posted.' : ''">Post</button>
+    <uiDialogClose target="review-sheet">Cancel</uiDialogClose>
+  </uiDialog>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: start;
+  }
+  textarea {
+    font: inherit;
+  }
+  .out {
+    margin: 0;
+    color: var(--ui-muted);
+  }
+</style>

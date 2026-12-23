@@ -34,6 +34,24 @@ Call it once per page: in a layout's island, or as `[use]` on any element, as th
 
 <<< ../../registry/virtual-keyboard-demo.tscl
 
+## Examples
+
+### Write a review
+
+A review written in a bottom sheet: on a phone, Post stays above the keyboard, so it can be pressed without closing it.
+
+<div class="demo-frame"><virtualKeyboardReviewDemo /></div>
+
+<<< ../../registry/virtual-keyboard-review-demo.tscl
+
+### Find a stop
+
+Search in a bottom sheet: the results under the field stay above the keyboard as you type.
+
+<div class="demo-frame"><virtualKeyboardSearchDemo /></div>
+
+<<< ../../registry/virtual-keyboard-search-demo.tscl
+
 ## Source
 
 There's nothing to copy for it: the rules that read `--ui-keyboard-inset` are part of `sheet.css`, `dialog.css` and `toast.css`, with a fallback of 0, so they change nothing until `keyboardInset()` runs.

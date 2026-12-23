@@ -19,6 +19,24 @@ description: "A chart with a range switch and a tooltip that follows the pointer
 
 <<< ../../registry/chart-interactive-demo.tscl
 
+## Examples
+
+### Revenue by month
+
+Bars for a year of revenue; the range buttons narrow it to the last half or quarter.
+
+<div class="demo-frame"><chartInteractiveRevenueDemo /></div>
+
+<<< ../../registry/chart-interactive-revenue-demo.tscl
+
+### Response time
+
+Two days of response times as lines; narrow it to the last day or six hours to see the spike.
+
+<div class="demo-frame"><chartInteractiveLatencyDemo /></div>
+
+<<< ../../registry/chart-interactive-latency-demo.tscl
+
 ## API
 
 <componentApi name="chart-interactive" />

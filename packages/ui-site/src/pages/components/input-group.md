@@ -19,6 +19,24 @@ description: "A field with text or icons before and after it."
 
 <<< ../../registry/input-group-demo.tscl
 
+## Examples
+
+### Price
+
+The currency and period around the field: only the number is typed, and the unit can't be lost. A hint under it says what the price leaves out.
+
+<div class="demo-frame"><inputGroupPriceDemo /></div>
+
+<<< ../../registry/input-group-price-demo.tscl
+
+### Username and address
+
+The @ and the domain shown, not typed, in the filled look.
+
+<div class="demo-frame"><inputGroupHandleDemo /></div>
+
+<<< ../../registry/input-group-handle-demo.tscl
+
 ## API
 
 <componentApi name="input-group" />

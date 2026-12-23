@@ -132,6 +132,7 @@ export const registry: Entry[] = [
     parts: [],
     uses: [],
     island: true,
+    examples: ['delivery', 'consent'],
   },
   {
     name: 'otp-input',
@@ -231,6 +232,7 @@ export const registry: Entry[] = [
     uses: [],
     example: ['sheet'],
     island: true,
+    examples: ['review', 'search'],
   },
   {
     name: 'swipe',
@@ -539,6 +541,7 @@ export const registry: Entry[] = [
     uses: [],
     example: ['field', 'button'],
     island: true,
+    examples: ['signup', 'contact'],
     since: '0.4.0',
     sections: ['focus', 'form-errors', 'motion'],
   },
@@ -852,6 +855,7 @@ export const registry: Entry[] = [
     parts: [],
     uses: ['chart'],
     island: true,
+    examples: ['revenue', 'latency'],
   },
   {
     name: 'spinner',
@@ -992,6 +996,7 @@ export const registry: Entry[] = [
     uses: [],
     example: ['button'],
     island: false,
+    examples: ['view', 'zoom'],
   },
   {
     name: 'input-group',
@@ -1004,6 +1009,7 @@ export const registry: Entry[] = [
     uses: [],
     example: ['input'],
     island: false,
+    examples: ['price', 'handle'],
   },
   {
     name: 'aspect-ratio',

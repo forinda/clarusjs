@@ -1,0 +1,26 @@
+@import uiChartInteractive from './chart-interactive.tscl'
+{{-- A shop's revenue by month, as bars: the range buttons narrow it to the last half or quarter. --}}
+
+<script server>
+  // A year of made-up monthly revenue (in thousands), the same on every build
+  const labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const series = [
+    { name: 'Online', values: [42, 38, 51, 47, 55, 60, 58, 63, 61, 70, 82, 96] },
+    { name: 'In store', values: [30, 28, 33, 35, 34, 37, 36, 39, 38, 41, 47, 58] },
+  ]
+</script>
+
+<div class="revenue">
+  <uiChartInteractive
+    label="Revenue by month, in thousands of shillings"
+    type="bar"
+    [labels]="labels"
+    [series]="series"
+    [ranges]="[
+      { label: 'Year', last: 12 },
+      { label: '6 months', last: 6 },
+      { label: 'Quarter', last: 3 },
+    ]"
+  />
+</div>
+

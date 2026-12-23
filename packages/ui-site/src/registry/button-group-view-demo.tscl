@@ -1,0 +1,29 @@
+@import uiButtonGroup from './button-group.tscl'
+@import uiButton from './button.tscl'
+{{-- A calendar's view switch: one button pressed at a time, said with aria-pressed, and the heading follows. --}}
+
+<script lang="ts">
+  const views = ['Day', 'Week', 'Month']
+  let view = state('Week')
+</script>
+
+<div class="views">
+  <uiButtonGroup label="Calendar view">
+    @for (v of views; track v) {
+      <uiButton variant="outline" [aria-pressed]="view === v ? 'true' : 'false'" (click)="view = v">{{ v }}</uiButton>
+    }
+  </uiButtonGroup>
+  <p class="out">Showing the {{ view.toLowerCase() }} of 21 December.</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: start;
+  }
+  .out {
+    margin: 0;
+    color: var(--ui-muted);
+  }
+</style>

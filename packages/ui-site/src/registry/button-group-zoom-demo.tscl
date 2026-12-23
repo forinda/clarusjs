@@ -1,0 +1,30 @@
+@import uiButtonGroup from './button-group.tscl'
+@import uiButton from './button.tscl'
+{{-- Zoom for a document: out, the current level (which resets it), and in; the ends are off at the limits. --}}
+
+<script lang="ts">
+  const LEVELS = [50, 75, 100, 125, 150, 200]
+  let at = state(2)
+</script>
+
+<div class="zoom">
+  <uiButtonGroup label="Zoom">
+    <uiButton variant="outline" aria-label="Zoom out" [disabled]="at === 0" (click)="at = at - 1">−</uiButton>
+    <uiButton variant="outline" [aria-label]="LEVELS[at] + '%, reset zoom'" (click)="at = 2"><output>{{ LEVELS[at] }}%</output></uiButton>
+    <uiButton variant="outline" aria-label="Zoom in" [disabled]="at === LEVELS.length - 1" (click)="at = at + 1">+</uiButton>
+  </uiButtonGroup>
+  <div class="page" [style.font-size]="LEVELS[at] / 100 + 'em'">Quarterly report</div>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: start;
+  }
+  .page {
+    padding: var(--ui-space-3);
+    border: 1px dashed var(--ui-border);
+    border-radius: var(--ui-radius);
+  }
+</style>
