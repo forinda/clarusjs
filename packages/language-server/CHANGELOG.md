@@ -1,5 +1,13 @@
 # @clarusjs/language-server
 
+## 0.9.1
+
+### Patch Changes
+
+- [#1772](https://github.com/forinda/clarusjs/pull/1772) [`95db4e0`](https://github.com/forinda/clarusjs/commit/95db4e0d5d897e269091d245848025f0966e8032) Thanks [@forinda](https://github.com/forinda)! - A component's kebab-case tag is coloured as a component, and a default import of a `.tscl` file in `<script>` is indexed as `@import` is: its tags are coloured, hovered, followed and renamed, and its path follows file moves and is completed.
+
+- [#1774](https://github.com/forinda/clarusjs/pull/1774) [`3216059`](https://github.com/forinda/clarusjs/commit/3216059f6ae959c014123463534e2b1554312bd3) Thanks [@forinda](https://github.com/forinda)! - A folder layout's own top-level `@slot('x')` fills are checked against the layouts around it, as the build checks them: a fill naming a slot none of them has is reported in the editor ([#1746](https://github.com/forinda/clarusjs/issues/1746)).
+
 ## 0.9.0
 
 ### Minor Changes
