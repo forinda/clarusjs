@@ -22,6 +22,7 @@
 @import '~/registry/swipe.css'
 @import '~/registry/virtual-list.css'
 @import '~/registry/virtual-grid.css'
+@import '~/registry/tree.css'
 @import '~/registry/form.css'
 @import '~/registry/context-menu.css'
 @import '~/registry/editor.css'
@@ -134,6 +135,7 @@
   <div data-sample="chip-input"><uiChipInput id="p-tags" label="Tags" [values]="['css', 'html']" /></div>
   <div data-sample="form"><uiFormErrors [errors]="[{ path: 'a', message: 'Enter a' }]" /></div>
   <div data-sample="virtual-grid"><div data-part="virtual-grid" role="grid" aria-label="Sample" tabindex="0"><div role="rowgroup" data-part="grid-header"><div role="row"><div role="columnheader" style="width: 96px">A</div></div></div><div role="rowgroup"><div role="row"><div role="gridcell" data-row="0" data-col="0" tabindex="-1" style="width: 96px">1</div></div></div></div></div>
+  <div data-sample="tree"><ul data-part="tree" role="tree" aria-label="Sample"><li role="treeitem" aria-expanded="true" aria-level="1" tabindex="0"><span data-part="tree-label">src</span><ul role="group"><li role="treeitem" aria-level="2" aria-selected="true" tabindex="-1"><span data-part="tree-label">app.ts</span></li></ul></li><li role="treeitem" aria-expanded="false" aria-level="1" tabindex="-1"><span data-part="tree-label">lib</span></li></ul></div>
   <div data-sample="virtual-list"><div data-part="virtual-list" role="region" aria-label="Sample" tabindex="0"><ul><li data-index="0" tabindex="-1">One</li><li data-index="1" tabindex="-1">Two</li></ul></div></div>
   <div data-sample="swipe"><div data-swipe="x">Row</div><div data-swipe="y" data-swiping="">Sheet</div></div>
   <div data-sample="sortable-list"><uiSortableList label="Sample" [value]="['a', 'b']" /></div>

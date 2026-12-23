@@ -127,6 +127,7 @@ These aren't in the index either: import each from its own path. Their pages on 
 | [`virtualGrid(viewport, { rows, cols, onRange, rowSize, colSize, overscan, stickyTop })`](https://ui.clarusjs.com/components/virtual-grid) | `virtual-grid.js` | the same for rows and columns, with the grid's keyboard |
 | [`keyboardInset()`](https://ui.clarusjs.com/components/virtual-keyboard) | `virtual-keyboard.js` | sets `--ui-keyboard-inset` and `data-keyboard` on `<html>` while a phone's on-screen keyboard is open |
 | [`calendarGrid(grid, { focus, onFocus, firstDay, min, max })`](https://ui.clarusjs.com/components/calendar) | `calendar-grid.js` | a month of days' keys: ← → a day (swapped right to left), ↑ ↓ a week, PageUp / PageDown a month (Shift: a year), Home / End the week's ends; `onFocus(day)` shows that day, then its `data-date` cell gets focus. `addDays` and `addMonths` come with it |
+| [`tree(el, { onSelect, onToggle })`](https://ui.clarusjs.com/components/tree) {since=0.8.0} | `tree.js` | a `role="tree"`: each item's `aria-level`, closed items' groups hidden, one Tab stop; ↓ ↑ Home End through the items in view, → opens an item or goes to its first child, ← closes it or goes to its parent (mirrored right to left), a letter jumps to the next item starting with it, Enter, Space or a click selects (`aria-selected`, `onSelect`) |
 
 ## Toasts
 

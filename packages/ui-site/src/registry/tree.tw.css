@@ -1,0 +1,79 @@
+/*
+  The Tailwind version of tree's styles: the same selectors and look as its CSS, written with Tailwind (v4) utilities.
+  Import it where Tailwind runs, e.g. after tailwind.css. The --ui- tokens still set every colour, size and font.
+*/
+@reference "tailwindcss";
+/*
+  Tree: the same rules as @clarusjs/ui's ui.css for tree.js from @clarusjs/ui-primitives.
+  Copy it into src/components/ui/, @import it once, and change it to change the look.
+*/
+
+@layer theme, base, components, utilities;
+@layer components {
+  /* Focus is always visible, on every part and what's inside it: one ring per focus. A box that holds a text entry
+     (a combobox's or chip input's control, a number field's group, a date's segments, the editor, or an element marked data-focus-box, as an input group is)
+     rings for it, so the entry draws none; a button inside such a box rings itself, and the box doesn't. The
+     entries are left out here, in the rule itself, so another copy of it loaded later can't bring their ring back
+     (~=: another part's name, not this one's). */
+  :where([data-part]:not([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input'], [data-part~='number-field'] [data-part~='input'], [data-part~='segment'], [data-part~='editor'] > [role='textbox'], [data-focus-box] :is(input, textarea))):focus-visible,
+  :where([data-part]) :where(:not([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input'], [data-part~='number-field'] [data-part~='input'], [data-part~='segment'], [data-part~='editor'] > [role='textbox'], [data-focus-box] :is(input, textarea))):focus-visible {
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset) forced-colors:outline-[CanvasText];
+  }
+  /* The entries themselves: no ring of their own (the browser's either); their box has it. */
+  :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input'], [data-part~='number-field'] [data-part~='input'], [data-part~='segment'], [data-part~='editor'] > [role='textbox'], [data-focus-box] :is(input, textarea)):focus-visible {
+    @apply outline-none;
+  }
+
+  /* Tree: items one under another, each level's group indented. An item's row is its first child, the
+     data-part='tree-label'; a parent's row starts with a chevron that turns down when it opens (and points the
+     other way right to left), a leaf's with a space as wide. The item in focus rings its row, not its whole branch;
+     the selected one is tinted and bold, so the state isn't colour alone. */
+  :where([data-part='tree']) {
+    @apply m-0 p-(--ui-space-1) list-none text-(color:--ui-fg) font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font);
+  }
+  :where([data-part='tree']) :where([role='group']) {
+    @apply m-0 p-0 ps-(--ui-space-4) list-none;
+  }
+  :where([data-part='tree']) :where([role='treeitem']):focus-visible {
+    @apply outline-none;
+  }
+  :where([data-part='tree']) :where([data-part='tree-label']) {
+    @apply flex items-center gap-(--ui-space-2) min-h-8 px-(--ui-space-2) rounded-(--ui-radius) cursor-pointer select-none;
+  }
+  :where([data-part='tree']) :where([data-part='tree-label'])::before {
+    @apply content-[''] flex-none box-border w-[0.5em] h-[0.5em];
+  }
+  :where([data-part='tree']) :where([role='treeitem'][aria-expanded]) > :where([data-part='tree-label'])::before {
+    @apply border-solid border-current [border-width:0_2px_2px_0] rotate-[-45deg] [transition:rotate_var(--ui-duration-fast)_var(--ui-ease-standard)];
+  }
+  /* Under reduced motion it turns at once: the motion part's rule for parts doesn't reach a ::before. */
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part='tree']) :where([role='treeitem'][aria-expanded]) > :where([data-part='tree-label'])::before {
+      @apply transition-none;
+    }
+  }
+  :where([data-part='tree']:dir(rtl)) :where([role='treeitem'][aria-expanded]) > :where([data-part='tree-label'])::before {
+    @apply rotate-[135deg];
+  }
+  :where([data-part='tree']) :where([role='treeitem'][aria-expanded='true']) > :where([data-part='tree-label'])::before {
+    @apply rotate-45;
+  }
+  :where([data-part='tree']) :where([data-part='tree-label']):hover {
+    @apply bg-(color:--ui-accent-soft);
+  }
+  :where([data-part='tree']) :where([role='treeitem']:focus-visible) > :where([data-part='tree-label']) {
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-[calc(var(--ui-focus-width)_*_-1)] forced-colors:outline-[CanvasText];
+  }
+  :where([data-part='tree']) :where([role='treeitem'][aria-selected='true']) > :where([data-part='tree-label']) {
+    @apply bg-(color:--ui-accent-soft) font-(--ui-weight-semibold) forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText];
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part]),
+    :where([data-part]) *,
+    :where([data-part])::backdrop,
+    :where([data-part])::details-content {
+      @apply transition-none!;
+    }
+  }
+}

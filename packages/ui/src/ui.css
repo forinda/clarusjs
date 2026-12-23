@@ -2093,6 +2093,85 @@
     outline-offset: calc(var(--ui-focus-width) * -1);
   }
   /* end part */
+  /* part: tree */
+  /* Tree: items one under another, each level's group indented. An item's row is its first child, the
+     data-part='tree-label'; a parent's row starts with a chevron that turns down when it opens (and points the
+     other way right to left), a leaf's with a space as wide. The item in focus rings its row, not its whole branch;
+     the selected one is tinted and bold, so the state isn't colour alone. */
+  :where([data-part='tree']) {
+    margin: 0;
+    padding: var(--ui-space-1);
+    list-style: none;
+    color: var(--ui-fg);
+    font: var(--ui-font-size) var(--ui-font);
+  }
+  :where([data-part='tree']) :where([role='group']) {
+    margin: 0;
+    padding: 0;
+    padding-inline-start: var(--ui-space-4);
+    list-style: none;
+  }
+  :where([data-part='tree']) :where([role='treeitem']):focus-visible {
+    outline: none;
+  }
+  :where([data-part='tree']) :where([data-part='tree-label']) {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2);
+    min-height: 2rem;
+    padding-inline: var(--ui-space-2);
+    border-radius: var(--ui-radius);
+    cursor: pointer;
+    user-select: none;
+  }
+  :where([data-part='tree']) :where([data-part='tree-label'])::before {
+    content: '';
+    flex: none;
+    box-sizing: border-box;
+    width: 0.5em;
+    height: 0.5em;
+  }
+  :where([data-part='tree']) :where([role='treeitem'][aria-expanded]) > :where([data-part='tree-label'])::before {
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    rotate: -45deg;
+    transition: rotate var(--ui-duration-fast) var(--ui-ease-standard);
+  }
+  /* Under reduced motion it turns at once: the motion part's rule for parts doesn't reach a ::before. */
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part='tree']) :where([role='treeitem'][aria-expanded]) > :where([data-part='tree-label'])::before {
+      transition: none;
+    }
+  }
+  :where([data-part='tree']:dir(rtl)) :where([role='treeitem'][aria-expanded]) > :where([data-part='tree-label'])::before {
+    rotate: 135deg;
+  }
+  :where([data-part='tree']) :where([role='treeitem'][aria-expanded='true']) > :where([data-part='tree-label'])::before {
+    rotate: 45deg;
+  }
+  :where([data-part='tree']) :where([data-part='tree-label']):hover {
+    background: var(--ui-accent-soft);
+  }
+  :where([data-part='tree']) :where([role='treeitem']:focus-visible) > :where([data-part='tree-label']) {
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: calc(var(--ui-focus-width) * -1);
+  }
+  :where([data-part='tree']) :where([role='treeitem'][aria-selected='true']) > :where([data-part='tree-label']) {
+    background: var(--ui-accent-soft);
+    font-weight: var(--ui-weight-semibold);
+  }
+  /* Forced colours drop the tint: the selected row is a Highlight fill, like a native list's. */
+  @media (forced-colors: active) {
+    :where([data-part='tree']) :where([role='treeitem'][aria-selected='true']) > :where([data-part='tree-label']) {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+    :where([data-part='tree']) :where([role='treeitem']:focus-visible) > :where([data-part='tree-label']) {
+      outline-color: CanvasText;
+    }
+  }
+  /* end part */
   /* part: form-errors */
   /* Form errors: the summary after a failed submit, edged in the danger colour; each message a link to its field. */
   :where([data-part='form-errors']) {
