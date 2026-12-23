@@ -34,23 +34,24 @@ async function mount(source: string, id: string) {
   document.body.innerHTML = s.render({})
   c.attach(document.querySelector('cl-island')!, {})
 }
-const click = (sel: string) => {
+const click = async (sel: string) => {
   const el = document.querySelector(sel) as HTMLElement
   el.focus()
   el.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  await new Promise((r) => setTimeout(r)) // focus moves once the event is handled
 }
 
 test('the focused button\'s branch goes: focus moves to the first focusable of the branch that replaces it', async () => {
   await mount(plain, 'lf1')
-  click('.close')
+  await click('.close')
   expect(document.activeElement?.className).toBe('reopen')
-  click('.reopen')
+  await click('.reopen')
   expect(document.activeElement?.className).toBe('close')
 })
 
 test('no branch comes instead: focus moves to the next focusable after the block', async () => {
   await mount(bare, 'lf2')
-  click('.close')
+  await click('.close')
   expect(document.querySelector('.close')).toBe(null)
   expect(document.activeElement?.className).toBe('next')
 })
@@ -60,13 +61,23 @@ test('focus elsewhere stays where it is', async () => {
   const after = document.querySelector('.after') as HTMLElement
   after.focus()
   ;(document.querySelector('.close') as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  await new Promise((r) => setTimeout(r))
   expect(document.activeElement).toBe(after)
 })
 
-test('@transition: focus leaves the branch at once, not after its leave, and never lands in a leaving copy', async () => {
+test('a focus the app sets before then wins (a handler focusing a field after tick())', async () => {
+  await mount(plain, 'lf5')
+  const before = document.querySelector('.before') as HTMLElement
+  const close = document.querySelector('.close') as HTMLElement
+  close.focus()
+  close.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  before.focus()
+  await new Promise((r) => setTimeout(r))
+  expect(document.activeElement).toBe(before)
+})
+
+test('@transition: focus moves to what follows the block, never into a leaving copy', async () => {
   await mount(moved, 'lf4')
-  click('.close')
-  // At once: before the leave ends (the next frame at the earliest), the old button still there, inert.
-  expect(document.querySelector('.close')?.hasAttribute('inert')).toBe(true)
+  await click('.close')
   expect(document.activeElement?.className).toBe('next')
 })

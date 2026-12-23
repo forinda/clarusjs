@@ -224,16 +224,21 @@ function rangeNodes(start: Node, end: Node): Node[] {
 }
 
 /**
- * #909: the branch holding focus went. Focus moves to the first focusable element after the block's start (the new
+ * #909: the branch holding focus went. Once the event that removed it is handled, focus moves to the first focusable element after the block's start (the new
  * branch's first, else what follows it), so it neither drops to <body> nor stays on a node that's leaving (inert).
  * @internal
  */
 export function refocus(start: Node, held: unknown): void {
   // Every element after it whose tabIndex says the keyboard reaches it; ponytail: a hidden one (display: none) isn't skipped
   // and takes no focus, leaving it on <body> as before.
-  if (held) for (const el of (start.getRootNode() as ParentNode).querySelectorAll<HTMLElement>('*')) {
-    if (start.compareDocumentPosition(el) & 4 && el.tabIndex >= 0 && !el.matches(':disabled,[inert],[inert] *')) return el.focus()
-  }
+  // In a task of its own: moved during a keydown, focus would take the key's click (Enter in a field pressing the button
+  // that replaced it). Only if nothing took focus meanwhile (the app's own focus() after tick() wins).
+  const off = ':disabled,[inert],[inert] *'
+  if (held) setTimeout(() => {
+    if ((document.activeElement ?? document.body).matches('body,' + off)) for (const el of (start.getRootNode() as ParentNode).querySelectorAll<HTMLElement>('*')) {
+      if (start.compareDocumentPosition(el) & 4 && el.tabIndex >= 0 && !el.matches(off)) return el.focus()
+    }
+  })
 }
 
 /**

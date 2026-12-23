@@ -104,7 +104,7 @@ SVG references need page-unique ids too: two copies of an icon with its own `<li
 
 ## When a branch goes {since=0.38.0}
 
-When an `@if` branch that holds focus is removed (a panel closed with its own Close button, an edit field left with Enter, a step's Next), focus moves to the first focusable element after the block: the replacing branch's, if it has one, else what follows. Without it, focus would drop to `<body>` and a keyboard user would start again from the top of the page. With `@transition`, focus moves at once and never into the copy still leaving. A focus you set yourself after the change (in a handler, after `await tick()`) still wins.
+When an `@if` branch that holds focus is removed (a panel closed with its own Close button, an edit field left with Enter, a step's Next), focus moves to the first focusable element after the block: the replacing branch's, if it has one, else what follows. Without it, focus would drop to `<body>` and a keyboard user would start again from the top of the page. Focus moves once the event that removed the branch is handled, so the key that closed it (Enter in a field) doesn't also press what replaced it. With `@transition`, it never lands in the copy still leaving. A focus you set yourself after the change (in a handler, after `await tick()`) wins.
 
 ## After navigation
 

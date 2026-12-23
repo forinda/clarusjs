@@ -5316,7 +5316,7 @@ test('#1376: the home mixes layouts: a number strip, a bento sized by importance
   expect(await page.evaluate(() => document.querySelector('.hero')!.nextElementSibling!.matches('.proof'))).toBe(true)
   const figures = strip.locator('dd')
   expect(await figures.count()).toBeGreaterThanOrEqual(3)
-  await expect(figures.first()).toHaveText('6.6 KB')
+  await expect(figures.first()).toHaveText('6.7 KB')
   for (const item of await strip.locator('dl > div').all()) {
     expect(await item.evaluate((el) => getComputedStyle(el).borderTopWidth + getComputedStyle(el).borderBottomWidth)).toBe('0px0px')
     expect(await item.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
