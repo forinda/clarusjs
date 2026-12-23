@@ -45,7 +45,11 @@ export type InferOutput<S> = S extends { readonly '~standard': { readonly types?
  */
 export type EndpointSchemas = { params?: StandardSchemaV1; query?: StandardSchemaV1; body?: StandardSchemaV1; response?: StandardSchemaV1; bodyLimit?: number }
 
-/** A route's params: each a string, an optional catch-all's maybe missing. @stability experimental */
+/**
+ * A route's params: each a string, an optional catch-all's maybe missing.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/server#types
+ */
 export type RouteParams = Record<string, string | undefined>
 
 /**
