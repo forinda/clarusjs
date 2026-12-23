@@ -100,6 +100,14 @@ Revisit an entry only with a new reason (a new tool version, a changed constrain
   Clearing 10,000 rows took 51 to 58 ms against 56 to 58 ms without it (Chromium, three runs each): within noise,
   because disposing the rows' effects and handlers is most of the work, not removing nodes. Parsing the rows an update
   adds in one go (P10) did pay: 277 to 207 ms for 10,000 new rows, so that one shipped.
+- **Keeping an effect's dependencies across runs** (#1301 P11, the audit's S3). An effect that reads what it read last
+  run skipped re-adding itself to each source's set of readers (the previous run's map kept for the check). Node,
+  median of five runs: one write to one effect 299 → 313 ns, a write to an effect of 10 dependencies 800 → 778 ns, a
+  write through a derived 459 → 475 ns: within noise, so not shipped. Adding to a `Set` that already holds the effect
+  is cheap; the run itself is most of the cost. The full version (versioned edges compared in order, as Preact's and
+  alien-signals' are) was estimated at +40-80 B against 25 B of room, for a gain this measurement doesn't show. P11's
+  other two items were in already: handlers' writes are one batch (#1299), and a write walks the readers' set without
+  copying it.
 
 ## TypeScript in scripts
 
