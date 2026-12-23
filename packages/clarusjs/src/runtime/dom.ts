@@ -380,12 +380,15 @@ export function awaited(fn: () => unknown, ctx?: Ctx): { k(): number; v(): unkno
   return { k: () => k.get(), v: () => v }
 }
 
+// True while an updated region wires its content again: a region made then has no server HTML to keep, so its first
+// render is an update (attributes it no longer has go), not an attach (ui-site's access example: View stayed disabled).
+let rewiring = false
 /** @internal Compiled components call this; apps don't. */
 export function region(ctx: Ctx, index: number, html: (cx?: object) => string, wire: () => void, cx?: object): void {
   const r = scan(ctx).regions[index]
   if (!r) return
   let dispose: (() => void) | null = null
-  let first = true
+  let first = !rewiring
   let last: string
   onDispose(() => dispose?.())
   effect(() => {
@@ -411,8 +414,10 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
         reshaped()
         if (changed) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p as ParentNode)
       } else if (island && old.getAttribute('p') != island.getAttribute('p')) update?.(old, island)
+      const was = rewiring
+      rewiring = !first
       first = false
-      dispose = detached(wire)
+      try { dispose = detached(wire) } finally { rewiring = was }
     })
   })
 }
