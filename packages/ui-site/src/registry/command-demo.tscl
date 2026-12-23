@@ -2,24 +2,46 @@
 @import './listbox.css'
 @import uiCommand from './command.tscl'
 @import uiDialogTrigger from '@clarusjs/ui-primitives/dialog-trigger.tscl'
+{{-- Each command does what it says to the panel below it. --}}
 
 <script lang="ts">
-  const actions = [
+  let open = state(0)
+  let mine = state(false)
+  let dark = state(false)
+  let signedIn = state(true)
+  let said = state('')
+  const actions = derived(() => [
     { value: 'new-issue', label: 'New issue', group: 'Issues', description: 'In the current project' },
     { value: 'assign', label: 'Assign to me', group: 'Issues' },
-    { value: 'close-issue', label: 'Close issue', group: 'Issues', description: 'Open an issue first', disabled: true },
+    { value: 'close-issue', label: 'Close issue', group: 'Issues', description: open ? 'The newest open one' : 'Open an issue first', disabled: !open },
     { value: 'theme', label: 'Toggle theme', group: 'Settings', description: 'Light or dark' },
     { value: 'shortcuts', label: 'Keyboard shortcuts', group: 'Settings' },
-    { value: 'sign-out', label: 'Sign out', group: 'Account' },
-  ]
-  let ran = state('')
+    { value: signedIn ? 'sign-out' : 'sign-in', label: signedIn ? 'Sign out' : 'Sign in', group: 'Account' },
+  ])
+  function run(value: string) {
+    if (value === 'new-issue') said = `Opened issue #${++open}`
+    if (value === 'close-issue') said = `Closed issue #${open--}`
+    if (value === 'assign') said = (mine = true) && 'Assigned to you'
+    if (value === 'theme') said = (dark = !dark) ? 'Dark theme' : 'Light theme'
+    if (value === 'shortcuts') said = 'Ctrl+J or ⌘J opens this; ↑ ↓ move; Enter runs; Escape closes'
+    if (value === 'sign-out') { signedIn = false; said = 'Signed out' }
+    if (value === 'sign-in') { signedIn = true; said = 'Signed in' }
+  }
 </script>
 
 <div class="demo">
   <uiDialogTrigger target="demo-command">Run an action…</uiDialogTrigger>
   {{-- ⌘J here: this site keeps ⌘K for its own search. --}}
-  <uiCommand id="demo-command" label="Run an action" shortcut="j" [commands]="actions" [recent]="['assign']" (select)="ran = $event" />
-  <p>Ran: <span class="out">{{ ran || 'nothing yet' }}</span></p>
+  <uiCommand id="demo-command" label="Run an action" shortcut="j" [commands]="actions" [recent]="['assign']" (select)="run($event)" />
+  <div class="panel" [data-theme]="dark ? 'dark' : 'light'">
+    <dl>
+      <div><dt>Open issues</dt><dd>{{ open }}</dd></div>
+      <div><dt>Assignee</dt><dd>{{ mine ? 'you' : 'nobody' }}</dd></div>
+      <div><dt>Theme</dt><dd>{{ dark ? 'dark' : 'light' }}</dd></div>
+      <div><dt>Account</dt><dd>{{ signedIn ? 'signed in' : 'signed out' }}</dd></div>
+    </dl>
+    <p class="out" role="status">{{ said }}</p>
+  </div>
 </div>
 
 <style scoped>
@@ -28,7 +50,33 @@
     gap: var(--ui-space-3);
     justify-items: start;
   }
+  .panel {
+    display: grid;
+    gap: var(--ui-space-2);
+    padding: var(--ui-space-3);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+  dl {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: var(--ui-space-1) var(--ui-space-4);
+    margin: 0;
+  }
+  dl div {
+    display: flex;
+    gap: var(--ui-space-2);
+  }
+  dt {
+    color: var(--ui-muted);
+  }
+  dd {
+    margin: 0;
+  }
   p {
     margin: 0;
+    min-height: 1.5em;
   }
 </style>

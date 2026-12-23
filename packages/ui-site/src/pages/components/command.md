@@ -19,6 +19,8 @@ description: "A dialog with a search field over grouped commands: ⌘K opens it,
 
 It's a [Dialog](/components/dialog) holding a search field and a [Listbox](/components/listbox) driven from it. ⌘K, or Ctrl+K, opens it from anywhere on the page (`shortcut` changes the key; `''` turns it off), and so does a `dialog-trigger` aimed at its `id`. (The demo here uses ⌘J: this site keeps ⌘K for its own search.) Each command is `{ value, label }`, with an optional `description` (matched by the search), `disabled` and `group`. Typing filters them, ↑ ↓ move through what's left, and Enter or a click runs one: `(select)` sends its value, the palette closes and focus goes back to where it was. While nothing is typed, the last three commands run (starting with `recent`) come first, under Recent.
 
+The demo's commands change the panel under the trigger. `commands` can change too: Close issue is disabled until an issue is open, and Sign out becomes Sign in.
+
 <<< ../../registry/command-demo.tscl
 
 ## Examples

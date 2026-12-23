@@ -6,43 +6,71 @@
 @import uiMenuItem from '@clarusjs/ui-primitives/menu-item.tscl'
 
 <script lang="ts">
-  let last = state('nothing yet')
+  const draft = 'Dear Ada, the engine ran all night.'
+  let text = state(draft)
+  let saved = state(draft)
+  let history = state<string[]>(['Dear Ada,']) // an earlier version: Undo goes back to it
+  let future = state<string[]>([])
+  let zoom = state(100)
+  function edit(next: string) {
+    history = [...history, text]
+    future = []
+    text = next
+  }
+  function file(action: string) {
+    if (action === 'new') edit('')
+    if (action === 'save') saved = text
+  }
+  function change(action: string) {
+    if (action === 'undo' && history.length) { future = [text, ...future]; text = history[history.length - 1]!; history = history.slice(0, -1) }
+    if (action === 'redo' && future.length) { history = [...history, text]; text = future[0]!; future = future.slice(1) }
+  }
+  function view(action: string) {
+    zoom = Math.min(200, Math.max(50, zoom + (action === 'zoom-in' ? 25 : -25)))
+  }
 </script>
 
 <div class="demo">
   <uiMenubar label="Editor">
-    <uiMenu id="demo-mb-file" (select)="last = 'File: ' + $event">
+    <uiMenu id="demo-mb-file" (select)="file($event)">
       <uiMenuTrigger role="menuitem">File</uiMenuTrigger>
       <uiMenuList>
         <uiMenuItem value="new">New</uiMenuItem>
-        <uiMenuItem value="open">Open…</uiMenuItem>
         <uiMenuItem value="save">Save</uiMenuItem>
       </uiMenuList>
     </uiMenu>
-    <uiMenu id="demo-mb-edit" (select)="last = 'Edit: ' + $event">
+    <uiMenu id="demo-mb-edit" (select)="change($event)">
       <uiMenuTrigger role="menuitem">Edit</uiMenuTrigger>
       <uiMenuList>
-        <uiMenuItem value="undo">Undo</uiMenuItem>
-        <uiMenuItem value="redo">Redo</uiMenuItem>
+        <uiMenuItem value="undo" [disabled]="!history.length">Undo</uiMenuItem>
+        <uiMenuItem value="redo" [disabled]="!future.length">Redo</uiMenuItem>
       </uiMenuList>
     </uiMenu>
-    <uiMenu id="demo-mb-view" (select)="last = 'View: ' + $event">
+    <uiMenu id="demo-mb-view" (select)="view($event)">
       <uiMenuTrigger role="menuitem">View</uiMenuTrigger>
       <uiMenuList>
-        <uiMenuItem value="zoom-in">Zoom in</uiMenuItem>
-        <uiMenuItem value="zoom-out">Zoom out</uiMenuItem>
+        <uiMenuItem value="zoom-in" [disabled]="zoom >= 200">Zoom in</uiMenuItem>
+        <uiMenuItem value="zoom-out" [disabled]="zoom <= 50">Zoom out</uiMenuItem>
       </uiMenuList>
     </uiMenu>
   </uiMenubar>
-  <p>
-    Last: <span class="out">{{ last }}</span>
-  </p>
+  <textarea aria-label="Document" rows="3" placeholder="Write something…" [value]="text" (change)="edit($event.target.value)" [style]="'font-size: ' + zoom + '%'"></textarea>
+  <p class="out" role="status">{{ text === saved ? 'Saved' : 'Not saved' }} · {{ zoom }}%</p>
 </div>
 
 <style scoped>
   :scope {
     display: grid;
     gap: var(--ui-space-3);
+  }
+  textarea {
+    font: inherit;
+    padding: var(--ui-space-2);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: transparent;
+    color: inherit;
+    resize: vertical;
   }
   p {
     margin: 0;

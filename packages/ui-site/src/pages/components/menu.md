@@ -41,7 +41,7 @@ The menu behind an avatar in an app's header. The trigger shows the person's nam
 
 ### Checkbox and radio items, groups, a submenu, icons
 
-An app's View menu. `menu-checkbox-item` is on or off (`[(checked)]`); `menu-radio-group` holds `menu-radio-item`s, one checked (`[(value)]`); both keep the menu open when chosen (`closeOnSelect` closes it). `menu-group` names its items with a visible label; `menu-separator` draws a line. `menu-sub` holds a `menu-sub-trigger` and its own `menu-list`: → or Enter opens it on its first item, ← or Escape closes it back on its trigger, and a pointer resting on the trigger opens it (`hoverDelay` on the menu, 200 ms). The arrows and typeahead pass labels, separators and a closed submenu's items by.
+An app's View menu. `menu-checkbox-item` is on or off (`[(checked)]`); `menu-radio-group` holds `menu-radio-item`s, one checked (`[(value)]`); both keep the menu open when chosen (`closeOnSelect` closes it). `menu-group` names its items with a visible label; `menu-separator` draws a line. `menu-sub` holds a `menu-sub-trigger` and its own `menu-list`: → or Enter opens it on its first item, ← or Escape closes it back on its trigger, and a pointer resting on the trigger opens it (`hoverDelay` on the menu, 200 ms). The arrows and typeahead pass labels, separators and a closed submenu's items by. Each choice shows in the file list beside it: the sidebar, the order, the zoom, and full screen where the browser allows it.
 
 Every item has an `icon` slot before its text and a `shortcut`; the check, the dot and the submenu's chevron are drawn by `menu.css` until you fill their slots (`indicator`, `chevron`) with an icon of yours, as Zoom does here.
 

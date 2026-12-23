@@ -26,7 +26,10 @@ test('menu: a checkbox item toggles and a radio item picks one, the menu staying
   await expect(menu).toBeVisible()
   await expect(menu.getByRole('group', { name: 'Sort by' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(demo.locator('p')).toContainText('Sidebar hidden, sorted by date')
+  // #1197: the list follows: no sidebar, rows by date
+  await expect(demo.getByRole('list', { name: 'Folders' })).toHaveCount(0)
+  await expect(demo.locator('caption')).toHaveText('Files, by date')
+  await expect(demo.locator('tbody td:first-child')).toHaveText(['report.pdf', 'budget.xlsx', 'notes.md'])
 })
 
 test('menu: arrows pass the separator and label; → opens Zoom on its first item, ← closes it back on Zoom; Enter in it chooses and closes all', async ({ page }) => {
@@ -51,7 +54,8 @@ test('menu: arrows pass the separator and label; → opens Zoom on its first ite
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(menu).toBeHidden()
-  await expect(demo.locator('p')).toContainText('chose: zoom-out')
+  await expect(demo.locator('.out')).toHaveText('Zoom 90%')
+  expect(await demo.locator('#app-view-pane').evaluate((el) => el.style.fontSize)).toBe('90%')
 })
 
 test('menu: a pointer resting on Zoom opens its submenu; moving to another item closes it', async ({ page }) => {

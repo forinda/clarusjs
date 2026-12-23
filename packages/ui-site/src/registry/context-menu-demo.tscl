@@ -2,23 +2,40 @@
 @import uiContextMenu from '@clarusjs/ui-primitives/context-menu.tscl'
 @import uiMenuList from '@clarusjs/ui-primitives/menu-list.tscl'
 @import uiMenuItem from '@clarusjs/ui-primitives/menu-item.tscl'
+{{-- A file's menu: each item does what it says to the tile. --}}
 
 <script lang="ts">
-  let last = state('nothing yet')
+  let starred = state(false)
+  let deleted = state(false)
+  let status = state('')
+  function act(action: string) {
+    if (action === 'open') status = 'Opened report.pdf'
+    if (action === 'star') status = (starred = !starred) ? 'Starred report.pdf' : 'Unstarred report.pdf'
+    if (action === 'delete') { deleted = true; status = 'Deleted report.pdf' }
+  }
+  function undo() {
+    deleted = false
+    status = 'Restored report.pdf'
+  }
 </script>
 
 <div class="demo">
-  <uiContextMenu id="demo-file" (select)="last = $event">
-    <div class="file" tabindex="0" aria-label="report.pdf: right-click, or Shift+F10, for its menu">report.pdf</div>
-    <uiMenuList>
-      <uiMenuItem value="open">Open</uiMenuItem>
-      <uiMenuItem value="rename">Rename</uiMenuItem>
-      <uiMenuItem value="delete">Delete</uiMenuItem>
-    </uiMenuList>
-  </uiContextMenu>
-  <p>
-    Last: <span class="out">{{ last }}</span>
-  </p>
+  @if (deleted) {
+    <div class="gone">report.pdf was deleted. <button type="button" class="undo" (click)="undo()">Undo</button></div>
+  } @else {
+    <uiContextMenu id="demo-file" (select)="act($event)">
+      <div class="file" tabindex="0" aria-label="report.pdf: right-click, or Shift+F10, for its menu">
+        report.pdf
+        @if (starred) { <span class="star">★ Starred</span> }
+      </div>
+      <uiMenuList>
+        <uiMenuItem value="open">Open</uiMenuItem>
+        <uiMenuItem value="star">{{ starred ? 'Unstar' : 'Star' }}</uiMenuItem>
+        <uiMenuItem value="delete">Delete</uiMenuItem>
+      </uiMenuList>
+    </uiContextMenu>
+  }
+  <p role="status" class="out">{{ status }}</p>
 </div>
 
 <style scoped>
@@ -26,13 +43,23 @@
     display: grid;
     gap: var(--ui-space-3);
   }
-  .file {
+  .file,
+  .gone {
     padding: var(--ui-space-6);
     border: 1px dashed var(--ui-border);
     border-radius: var(--ui-radius);
     text-align: center;
   }
+  .star {
+    display: block;
+    font-size: 0.875em;
+    color: var(--ui-muted);
+  }
+  .gone {
+    color: var(--ui-muted);
+  }
   p {
     margin: 0;
+    min-height: 1.5em;
   }
 </style>

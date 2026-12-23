@@ -24,6 +24,8 @@ The parts come from `@clarusjs/ui-primitives`; the look is `menubar.css`, import
 - **Each menu keeps its own** keys, typeahead and `(select)`; Escape or a click outside closes it.
 - **Give each trigger `role="menuitem"`**: it lands on the trigger's button, as a menubar's items are menu items.
 
+In the demo the menus act on the document: File makes a new one or saves it, Edit undoes and redoes, View zooms. An item with nothing to do is `disabled` (Redo until something's undone); the arrows pass it by.
+
 <<< ../../registry/menubar-demo.tscl
 
 ## API

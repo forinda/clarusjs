@@ -12,14 +12,33 @@
 @import uiMenuSubTrigger from '@clarusjs/ui-primitives/menu-sub-trigger.tscl'
 {{-- An app's View menu: a toggle, a set to pick one from, a submenu, icons and shortcuts in the items' slots. --}}
 
-<script>
+<script lang="ts">
+  const files = [
+    { name: 'budget.xlsx', date: '2025-03-02', size: 48 },
+    { name: 'notes.md', date: '2025-05-19', size: 3 },
+    { name: 'report.pdf', date: '2025-01-27', size: 412 },
+  ]
   let sidebar = state(true)
   let sort = state('name')
-  let last = state('nothing yet')
+  let zoom = state(100)
+  let said = state('')
+  const shown = derived(() => [...files].sort((a, b) => (sort === 'size' ? a.size - b.size : sort === 'date' ? a.date.localeCompare(b.date) : a.name.localeCompare(b.name))))
+  function act(action: string) {
+    if (action.startsWith('zoom')) {
+      zoom = action === 'zoom-reset' ? 100 : Math.min(150, Math.max(70, zoom + (action === 'zoom-in' ? 10 : -10)))
+      said = `Zoom ${zoom}%`
+    }
+    if (action === 'full-screen') {
+      const pane = document.getElementById('app-view-pane')
+      const done = pane?.requestFullscreen?.()
+      if (done) done.then(() => (said = 'Full screen: Escape to leave'), () => (said = "Full screen isn't available here"))
+      else said = "Full screen isn't available here"
+    }
+  }
 </script>
 
 <div class="demo example">
-  <uiMenu id="app-view" (select)="last = $event">
+  <uiMenu id="app-view" (select)="act($event)">
     <uiMenuTrigger>View</uiMenuTrigger>
     <uiMenuList>
       <uiMenuCheckboxItem shortcut="⌘B" [(checked)]="sidebar">Show sidebar</uiMenuCheckboxItem>
@@ -50,7 +69,21 @@
       </uiMenuItem>
     </uiMenuList>
   </uiMenu>
-  <p>Sidebar {{ sidebar ? 'shown' : 'hidden' }}, sorted by {{ sort }}; chose: {{ last }}</p>
+  <div id="app-view-pane" class="pane" [style]="'font-size: ' + zoom + '%'">
+    @if (sidebar) {
+      <ul class="side" aria-label="Folders"><li>Documents</li><li>Shared</li><li>Trash</li></ul>
+    }
+    <table>
+      <caption>Files, by {{ sort }}</caption>
+      <thead><tr><th scope="col">Name</th><th scope="col">Changed</th><th scope="col">Size</th></tr></thead>
+      <tbody>
+        @for (f of shown; track f.name) {
+          <tr><td>{{ f.name }}</td><td>{{ f.date }}</td><td>{{ f.size }} KB</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="out" role="status">{{ said }}</p>
 </div>
 
 <style scoped>
@@ -59,7 +92,35 @@
     gap: var(--ui-space-3);
     justify-items: start;
   }
+  .pane {
+    display: flex;
+    gap: var(--ui-space-4);
+    padding: var(--ui-space-3);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+  }
+  .side {
+    margin: 0;
+    padding: 0 var(--ui-space-4) 0 0;
+    list-style: none;
+    border-right: 1px solid var(--ui-border);
+    color: var(--ui-muted);
+  }
+  table {
+    border-collapse: collapse;
+  }
+  caption {
+    text-align: start;
+    color: var(--ui-muted);
+  }
+  th,
+  td {
+    padding: var(--ui-space-1) var(--ui-space-3) var(--ui-space-1) 0;
+    text-align: start;
+  }
   p {
     margin: 0;
+    min-height: 1.5em;
   }
 </style>

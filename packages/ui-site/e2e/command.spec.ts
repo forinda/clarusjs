@@ -24,13 +24,36 @@ test('Ctrl+J (this site keeps Ctrl+K for its search) opens it with focus in the 
   await expect(dialog.getByRole('option')).toHaveCount(1)
   await page.keyboard.press('Enter')
   await expect(dialog).toBeHidden()
-  await expect(demo.locator('.out')).toHaveText('theme')
+  await expect(demo.locator('.out')).toHaveText('Dark theme') // #1197: it did what it says, to the panel
+  await expect(demo.locator('.panel')).toHaveAttribute('data-theme', 'dark')
   await expect(trigger).toBeFocused()
   // Opened again: the search is empty, the command just run is first under Recent
   await trigger.click()
   await expect(search).toHaveValue('')
   await expect(dialog).toBeVisible()
   expect(await recent(dialog)).toEqual(['theme', 'assign'])
+})
+
+test('#1197: New issue opens one, which Close issue (disabled until then) closes; Sign out becomes Sign in', async ({ page }) => {
+  const { demo, dialog, search, trigger } = await open(page)
+  const runs = async (text: string, option: string) => {
+    await trigger.click()
+    await search.fill(text)
+    await dialog.getByRole('option', { name: new RegExp(option) }).click()
+    await expect(dialog).toBeHidden()
+  }
+  await runs('new issue', 'New issue')
+  await expect(demo.locator('.out')).toHaveText('Opened issue #1')
+  await trigger.click()
+  await search.fill('close')
+  await expect(dialog.getByRole('option', { name: /Close issue/ })).not.toHaveAttribute('aria-disabled', 'true')
+  await page.keyboard.press('Enter')
+  await expect(demo.locator('.out')).toHaveText('Closed issue #1')
+  await expect(demo.locator('dd').first()).toHaveText('0')
+  await runs('sign', 'Sign out')
+  await expect(demo.locator('.out')).toHaveText('Signed out')
+  await runs('sign', 'Sign in')
+  await expect(demo.locator('.out')).toHaveText('Signed in')
 })
 
 test('the keys move past disabled commands; Escape closes it; nothing matched says so', async ({ page }) => {
