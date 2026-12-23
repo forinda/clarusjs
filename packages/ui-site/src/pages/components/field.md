@@ -19,7 +19,7 @@ description: "A label, an input, a description and an error, wired together."
 
 ### With a description
 
-A line under the label saying what goes in, linked to the input.
+A line under the label saying what goes in, linked to the input. For help with markup (a link), fill the `description` slot instead of `[description]`; it is linked the same way.
 
 <fieldDescriptionDemo />
 

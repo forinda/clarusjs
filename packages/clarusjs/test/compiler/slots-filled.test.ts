@@ -85,3 +85,12 @@ test('a <slot /> in an island\'s @if that also reads state is still an error', (
 test('a script that declares its own $slots keeps it', () => {
   expect(server('<script>const $slots = { a: true }</script>\n<p>{{ $slots.a }}</p>', 'x.tscl')).not.toContain('!!__cl_slots')
 })
+
+test('the script reads $slots too: a function the template calls', async () => {
+  const src = `<script>\n  let n = state(0)\n  const label = () => ($slots.help ? 'with help' : 'plain') + n\n</script>\n<b (click)="n++">{{ label() }}</b><slot name="help" />`
+  const { render } = await importCode(server(`@import x from './x.tscl'\n<x>@slot('help') { h }</x>`, 'page.tscl'), 'filled-script', { './x.tscl': server(src, 'x.tscl') })
+  document.body.innerHTML = render({})
+  await attachAll(document, async () => importCode(client(src, 'x.tscl'), 'filled-script-c'))
+  ;(document.querySelector('b') as HTMLElement).click()
+  expect(document.querySelector('b')!.textContent).toBe('with help1')
+})

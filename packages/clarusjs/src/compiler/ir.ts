@@ -1097,7 +1097,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     sendNames: parsed.events.map((e) => e.name),
     contexts: parsed.contexts,
     provides,
-    ...(slotsMagic && (readsSlots || templateReadsSlots(nodes) || events.some((e) => /\$slots\b/.test(e.handler))) ? { slots: [...new Set(walkSlots(nodes))] } : {}),
+    ...(slotsMagic && (readsSlots || templateReadsSlots(nodes) || events.some((e) => /\$slots\b/.test(e.handler)) || /\$slots\b/.test(parsed.script?.code ?? '')) ? { slots: [...new Set(walkSlots(nodes))] } : {}),
     warnings,
   }
 }

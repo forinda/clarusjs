@@ -71,6 +71,14 @@ test('field: with data-reserve-error, the forms engine\'s message box takes the 
   expect((await next.boundingBox())!.y).toBe(before)
 })
 
+test('field: a description slot holds markup and is linked to the control (#1779)', async ({ page }) => {
+  await page.goto('/components/field')
+  const input = page.getByLabel('Password', { exact: true }).first()
+  await expect(input).toHaveAttribute('aria-describedby', 'desc-password-description')
+  await expect(page.locator('#desc-password-description').getByRole('link', { name: 'How we store it' })).toBeVisible()
+  await expect(input).toHaveAccessibleDescription('At least 12 characters. How we store it')
+})
+
 test('dialog: opens from its trigger; Escape closes it and focus returns to the trigger', async ({ page }) => {
   await page.goto('/components/dialog')
   const trigger = page.locator('.demo:not(.example) [data-part="trigger"]')

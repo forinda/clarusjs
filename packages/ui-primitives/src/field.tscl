@@ -15,8 +15,9 @@
   A prefix or suffix (#1253): fill the prefix or suffix slot, a currency sign, a unit, a "Show" button; they sit right
   before and after the control, and a click on one that isn't a control of its own (text, an icon) focuses it.
   control="textarea" makes the control a <textarea>, with the same wiring ([rows] its height).
-  ponytail: no wrapper around the control and its slots (a template can't tell whether a slot is filled, #862), so a
-  plain field's markup is unchanged; ui.css lays them out in a row with the control.
+  Help text with markup (a link, a list): fill the description slot instead of [description]; it's linked the same way.
+  ponytail: no wrapper around the control and its slots: one would mean writing the control out twice, filled and not
+  ($slots, #1779), in every field's island code; ui.css lays them out in a row with the control (:has()).
 --}}
 
 <script lang="ts">
@@ -55,7 +56,7 @@
   let touched = state(false)
   const initial = value
   const invalid = derived(() => !!props.error && (touched || props.show))
-  const describedby = () => [props.description ? props.id + '-description' : '', invalid ? props.id + '-error' : ''].filter(Boolean).join(' ') || false
+  const describedby = () => [props.description || $slots.description ? props.id + '-description' : '', invalid ? props.id + '-error' : ''].filter(Boolean).join(' ') || false
   // A click on a prefix or suffix that isn't a control of its own focuses the field's control
   function toControl(event: MouseEvent) {
     const at = event.target as Element
@@ -105,7 +106,10 @@
   />
   }
   <slot name="suffix" />
-  @if (props.description) {
+  @if ($slots.description) {
+    <div [id]="props.id + '-description'" data-part="description"><slot name="description" /></div>
+  }
+  @if (props.description && !$slots.description) {
     <p [id]="props.id + '-description'" data-part="description">{{ props.description }}</p>
   }
   @if (invalid) {
