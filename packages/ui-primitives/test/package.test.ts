@@ -10,7 +10,10 @@ const KB = 1024
 // Outside the index (imported as '@clarusjs/ui-primitives/drag-drop.js'), so the 3 KB for all of them is unchanged.
 // virtual-grid.js (#688, #689): 1.25 KB. Two axes, WAI-ARIA's grid keys and right to left, measured at 1058 B; under 1 KB
 // only without its optional PageUp/PageDown and its range dedupe (docs/decisions.md). Outside the index too.
-const BUDGET: Record<string, number> = { 'drag-drop': 1.5 * KB, 'virtual-grid': 1.25 * KB }
+// roving-focus.js: 1.1 KB (was 1 KB). Batch 51, active-descendant mode (#1261): focus stays on a list or a combobox's
+// input while the arrows move aria-activedescendant and data-highlighted, measured at 1,069 B; approved by the
+// maintainer, 2026-12-23.
+const BUDGET: Record<string, number> = { 'drag-drop': 1.5 * KB, 'virtual-grid': 1.25 * KB, 'roving-focus': 1.1 * KB }
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 const modules = ['roving-focus', 'typeahead', 'dismiss', 'transition', 'focus-return', 'position', 'toast', 'sidebar', 'resize-column', 'date-segments', 'drag-drop', 'swipe', 'virtual-list', 'virtual-grid', 'virtual-keyboard', 'calendar-grid', 'tooltip-trigger']
 
@@ -28,7 +31,7 @@ test('no dependencies: clarusjs is a peer, and nothing else is needed at runtime
   expect(Object.keys(pkg.peerDependencies)).toEqual(['clarusjs'])
 })
 
-test('size budget: each behaviour ≤ 1 KB gzip (drag-drop 1.5 KB, virtual-grid 1.25 KB), all of them ≤ 3.5 KB', async () => {
+test('size budget: each behaviour ≤ 1 KB gzip (drag-drop 1.5 KB, virtual-grid 1.25 KB), all of them ≤ 3.5 KB + 128', async () => {
   const each = Object.fromEntries(await Promise.all(modules.map(async (m) => [m, await size(`../src/${m}.ts`)])))
   for (const [m, bytes] of Object.entries(each)) expect(bytes, `${m}: ${bytes} B gzip`).toBeLessThanOrEqual(BUDGET[m] ?? KB)
   const all = await size('../src/index.ts')
@@ -38,7 +41,9 @@ test('size budget: each behaviour ≤ 1 KB gzip (drag-drop 1.5 KB, virtual-grid 
   // 2026-12-23; measured at 3,211 B.
   // 3.5 KB (was 3 KB + 160): batch 50, toasts that load and change in place, toast.promise and named toasters (#1257),
   // approved by the maintainer, 2026-12-23; measured at 3,483 B.
-  expect(all, `all: ${all} B gzip`).toBeLessThanOrEqual(3.5 * KB)
+  // 3.5 KB + 128 (was 3.5 KB): batch 51, rovingFocus's active-descendant mode and typeahead's current (#1261), approved
+  // by the maintainer, 2026-12-23; measured at 3,679 B.
+  expect(all, `all: ${all} B gzip`).toBeLessThanOrEqual(3.5 * KB + 128)
   console.log('ui-primitives sizes (B gzip):', JSON.stringify({ ...each, all }))
   // The guide and the README state how many the index holds and their size together: measured here, so they stay true.
   const index = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8').match(/^export /gm)!.length
