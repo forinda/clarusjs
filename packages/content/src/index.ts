@@ -174,8 +174,8 @@ export { highlightTemplates } from './templates.ts'
 /**
  * 'Hello, World!' → 'hello-world'. Shared by heading ids and (later) link checking.
  * @example
- * ```ts
- * slugify('Getting started!') // 'getting-started'
+ * ```ts run
+ * slugify('Getting started!') // => 'getting-started'
  * ```
  * @see https://clarusjs.com/reference/content#slugify
  */

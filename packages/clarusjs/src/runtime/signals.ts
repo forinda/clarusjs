@@ -33,11 +33,16 @@ let currentScope: (() => void)[] | null = null
  * Run `fn`; everything it creates (effects, onDispose cleanups, nested scopes) is undone by the returned dispose. An
  * island's script already runs in one, disposed when the island leaves the page.
  * @example
- * ```ts
+ * ```ts run
+ * const count = state(0)
+ * const seen: number[] = []
  * const stop = scope(() => {
- *   effect(() => console.log(count.get()))
+ *   effect(() => { seen.push(count.get()) })
  * })
+ * count.set(1)
  * stop() // the effect stops
+ * count.set(2)
+ * seen // => [0, 1]
  * ```
  * @stability stable
  * @see https://clarusjs.com/reference/runtime#scope
@@ -117,10 +122,15 @@ export function onDispose(fn: () => void): void {
  * Read signals without making the running effect (or template expression) depend on them: it doesn't run again
  * when they change.
  * @example
- * ```ts
+ * ```ts run
+ * const query = state('tea'), page = state(1)
+ * const runs: string[] = []
  * effect(() => {
- *   log(query.get(), untrack(() => page.get())) // runs again when query changes, not page
+ *   runs.push(`${query.get()} p${untrack(() => page.get())}`) // runs again when query changes, not page
  * })
+ * page.set(2)
+ * query.set('cups')
+ * runs // => ['tea p1', 'cups p2']
  * ```
  * @stability stable
  * @see https://clarusjs.com/reference/runtime#untrack
@@ -223,11 +233,15 @@ export const tick = (): Promise<void> => Promise.resolve()
  * Run `fn`, then the effects its writes affect, once each: they never see some of its writes without the others.
  * Returns what `fn` returns. An island's event handlers run in one already.
  * @example
- * ```ts
+ * ```ts run
+ * const first = state(''), last = state('')
+ * const names: string[] = []
+ * effect(() => { names.push(`${first.get()} ${last.get()}`.trim()) })
  * batch(() => {
  *   first.set('Ada')
  *   last.set('Lovelace')
  * }) // an effect reading both runs once, with both names
+ * names // => ['', 'Ada Lovelace']
  * ```
  * @stability stable
  * @see https://clarusjs.com/reference/runtime#batch
@@ -275,10 +289,14 @@ const freeze = <T>(v: T, seen = new Set<object>()): T => {
  * script, `let count = state(0)` is read and written as a plain variable (`count++`); in a `.ts` module (a store),
  * through `get()` and `set()`.
  * @example
- * ```ts
+ * ```ts run
  * // stores/cart.ts
  * export const items = state<string[]>([])
  * export const add = (item: string) => items.set([...items.get(), item])
+ *
+ * // anywhere that imports it
+ * add('tea')
+ * items.get() // => ['tea']
  * ```
  * @stability stable
  * @see https://clarusjs.com/reference/runtime#state

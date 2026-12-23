@@ -5,8 +5,9 @@
 // (`./stores/cart.ts`, `express`: anything but clarusjs's) are not errors, nor the names PLACEHOLDERS leaves to the
 // reader (`count`, `toast`), and PROVIDED types what the plugins they assume provide (`app.db`). Any other undeclared name is, such as
 // a misspelt export, and so is a wrong signature or option.
-// Not run yet (stage 2).
-import { readdirSync, readFileSync } from 'node:fs'
+// Stage 2: an example fenced ```ts run (or ```js run) also runs, in Node: no DOM, no network. A line ending in
+// `// => value` asserts what it evaluates to (deep equality): `attrValue('href', '/docs') // => '/docs'`.
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import ts from 'typescript6' // TypeScript 7 has no JavaScript API yet
 import { expect, test } from 'vitest'
@@ -52,7 +53,7 @@ const placeholder = (d: ts.Diagnostic, where: string) => [2304, 2552, 18004].inc
 const readersImport = (d: ts.Diagnostic) => (d.code === 2307 || d.code === 2792)
   && /'(?!clarusjs['/]|@clarusjs\/)[^']+'/.test(ts.flattenDiagnosticMessageText(d.messageText, '\n'))
 
-type Example = { where: string; dir: string; lang: 'ts' | 'js'; code: string }
+type Example = { where: string; dir: string; lang: 'ts' | 'js'; code: string; run?: true }
 
 /** Every example in a package's src (not its tests' fixtures). */
 function examples(pkg: string): Example[] {
@@ -81,8 +82,8 @@ function examplesIn(source: string, file: string, dir: string): Example[] {
         if (code.trim() && !/^\s*[<@]/.test(code)) out.push({ where: at(doc, code), dir, lang: 'ts', code })
         continue
       }
-      for (const fence of ex[1]!.matchAll(/```(ts|typescript|js|javascript)\n([\s\S]*?)```/g)) {
-        out.push({ where: at(doc, fence[2]!), dir, lang: fence[1]!.startsWith('t') ? 'ts' : 'js', code: fence[2]! })
+      for (const fence of ex[1]!.matchAll(/```(ts|typescript|js|javascript)( run)?\n([\s\S]*?)```/g)) {
+        out.push({ where: at(doc, fence[3]!), dir, lang: fence[1]!.startsWith('t') ? 'ts' : 'js', code: fence[3]!, ...(fence[2] ? { run: true as const } : {}) })
       }
     }
   }
@@ -125,32 +126,43 @@ function publicNames(dirs: string[]) {
   return { names: out, program }
 }
 
+/**
+ * An example as a module: its imports (and `declare module` blocks: an app's augmentation, seen by the other examples
+ * as by its code) at the top, the public names it uses without importing them imported, the rest in `__cl_example()`.
+ * `expect` set: each `expr // => value` line becomes `expect(expr, value, line)`, for running.
+ */
+function moduleOf(ex: Example, names: ReturnType<typeof publicNames>['names'], expect?: string): string {
+  const top: string[] = []
+  const rest: string[] = []
+  let inModule = false
+  for (const l of ex.code.split('\n')) {
+    if (/^declare module\b/.test(l)) inModule = true
+    if (inModule || /^import\b/.test(l)) top.push(l)
+    else rest.push(l.replace(/^export (default )?/, ''))
+    if (inModule && /^}/.test(l)) inModule = false
+  }
+  const imports = top.filter((l) => /^import\b/.test(l))
+  const bound = new Set(imports.flatMap((l) => [...l.replace(/\bfrom\s*['"].*$/, '').matchAll(/[A-Za-z_$][\w$]*/g)].map((m) => m[0])))
+  const source = slash(resolve(packagesDir, ex.where.split(':')[0]!))
+  const add: string[] = []
+  for (const [name, at] of names.get(ex.dir) ?? []) {
+    if (bound.has(name) || !new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}(?![\\w$])`).test(rest.join('\n'))) continue
+    const pick = at.find((a) => a.file === source) ?? at[0]!
+    add.push(`import { ${name} } from '${pick.entry}'`)
+  }
+  const body = expect ? rest.map((l, n) => {
+    const m = /^(\s*)(.+?)\s*\/\/ => (.+)$/.exec(l)
+    return m ? `${m[1]}${expect}(${m[2]!.replace(/;$/, '')}, ${m[3]}, ${JSON.stringify(`line ${n + 1}: ${m[2]}`)})` : l
+  }) : rest
+  return [...top, ...add, `export async function __cl_example(${expect ?? ''}${expect && ex.lang === 'ts' ? ': (got: unknown, want: unknown, line: string) => void' : ''}) {`, ...body, `}`, ''].join('\n')
+}
+
 /** Each example as a module: "where: message" for every diagnostic but a placeholder or a relative import. */
 function check(list: Example[]): string[] {
   const { names, program: entries } = publicNames([...new Set(list.map((e) => e.dir))])
   const files = new Map<string, { text: string; where: string; source: string }>()
   list.forEach((ex, i) => {
-    // Top level: imports and `declare module` blocks (an app's augmentation, seen by the other examples as by its code).
-    const top: string[] = []
-    const rest: string[] = []
-    let inModule = false
-    for (const l of ex.code.split('\n')) {
-      if (/^declare module\b/.test(l)) inModule = true
-      if (inModule || /^import\b/.test(l)) top.push(l)
-      else rest.push(l.replace(/^export (default )?/, ''))
-      if (inModule && /^}/.test(l)) inModule = false
-    }
-    const imports = top.filter((l) => /^import\b/.test(l))
-    const bound = new Set(imports.flatMap((l) => [...l.replace(/\bfrom\s*['"].*$/, '').matchAll(/[A-Za-z_$][\w$]*/g)].map((m) => m[0])))
-    const source = slash(resolve(packagesDir, ex.where.split(':')[0]!))
-    const add: string[] = []
-    for (const [name, at] of names.get(ex.dir) ?? []) {
-      if (bound.has(name) || !new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}(?![\\w$])`).test(rest.join('\n'))) continue
-      const pick = at.find((a) => a.file === source) ?? at[0]!
-      add.push(`import { ${name} } from '${pick.entry}'`)
-    }
-    const text = [...top, ...add, `export async function __cl_example() {`, ...rest, `}`, ''].join('\n')
-    files.set(slash(resolve(ex.dir, `__cl_example_${i}.${ex.lang}`)), { text, where: ex.where, source: ex.code })
+    files.set(slash(resolve(ex.dir, `__cl_example_${i}.${ex.lang}`)), { text: moduleOf(ex, names), where: ex.where, source: ex.code })
   })
   const provided = slash(resolve(packagesDir, 'clarusjs/__cl_examples_provided.ts'))
   const host = ts.createCompilerHost(options)
@@ -201,4 +213,57 @@ test('the @example code in the published packages type-checks against their publ
   const list = packages.flatMap(examples)
   expect(list.length).toBeGreaterThan(90) // 94: 65 fenced, 29 bare
   expect(check(list)).toEqual([])
+}, 60_000)
+
+/** Each entry point (`@clarusjs/content`, `clarusjs/runtime`) → its source file, from the packages' exports. */
+function entryFiles(dirs: string[]): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const dir of dirs) {
+    const pkg = JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
+    for (const [key, path] of Object.entries(pkg.exports as Record<string, string>)) if (!key.includes('*') && typeof path === 'string') out.set(pkg.name + key.slice(1), slash(resolve(dir, path)))
+  }
+  return out
+}
+
+// Stage 2: each ```ts run example, written as a module beside the tests (vitest's aliases resolve the entry points)
+// and run. Its `// => value` lines are its assertions.
+async function run(ex: Example, names: ReturnType<typeof publicNames>['names'], n: number): Promise<string[]> {
+  const dir = resolve(import.meta.dirname, '.tmp')
+  mkdirSync(dir, { recursive: true })
+  const file = resolve(dir, `example-${process.pid}-${n}.${ex.lang}`)
+  // Each entry point as its source file, so any package's example runs from here
+  let text = moduleOf(ex, names, '__cl_expect')
+  for (const [entry, path] of entryFiles([ex.dir])) text = text.split(`from '${entry}'`).join(`from '${path}'`)
+  writeFileSync(file, text)
+  const failed: string[] = []
+  const same = (got: unknown, want: unknown, line: string) => {
+    try { expect(got).toEqual(want) } catch { failed.push(`${ex.where}: ${line}: got ${JSON.stringify(got)}, not ${JSON.stringify(want)}`) }
+  }
+  try {
+    await (await import(/* @vite-ignore */ file)).__cl_example(same)
+  } catch (err) {
+    failed.push(`${ex.where}: threw ${(err as Error).message}`)
+  }
+  return failed
+}
+
+test('a run example fails on a wrong `// =>` value, and on throwing', async () => {
+  const dir = slash(resolve(packagesDir, 'clarusjs'))
+  const { names } = publicNames([dir])
+  const ex = (code: string): Example => ({ where: 'clarusjs/src/runtime/attrs.ts:1', dir, lang: 'ts', code, run: true })
+  expect(await run(ex("attrValue('href', '/docs') // => '/docs'\nclassValue(['a', { b: true }]) // => 'a b'"), names, 0)).toEqual([])
+  expect(await run(ex("classValue(['a']) // => 'b'"), names, 1)).toEqual([`clarusjs/src/runtime/attrs.ts:1: line 1: classValue(['a']): got "a", not "b"`])
+  expect((await run(ex("throw new Error('no')"), names, 2))[0]).toMatch(/threw no/)
+}, 60_000)
+
+test('the run examples run, and their `// =>` values hold', async () => {
+  const list = packages.flatMap(examples)
+  const runnable = list.filter((e) => e.run)
+  expect(runnable.length).toBeGreaterThanOrEqual(8)
+  // A `// =>` line only means something in an example that runs
+  expect(list.filter((e) => !e.run && /\/\/ => /.test(e.code)).map((e) => e.where)).toEqual([])
+  const { names } = publicNames([...new Set(runnable.map((e) => e.dir))])
+  const failed: string[] = []
+  for (const [i, ex] of runnable.entries()) failed.push(...await run(ex, names, 100 + i))
+  expect(failed).toEqual([])
 }, 60_000)
