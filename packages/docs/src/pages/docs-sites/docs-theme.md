@@ -88,9 +88,9 @@ export const config = {
 }
 ```
 
-A label you leave out stays English, marked `lang="en"` so screen readers read it as English. The keys and their English text are `LABELS`, exported from `@clarusjs/theme-docs/nav.ts`. A lesson's header and action bar take them too (`leaveLesson`, `lessonOf`, `steps`, `back`, `stepOf`, `continue`, `check`, `pickAnswer`, `correct`, `notQuite`…) {since=0.16.0}; the quiz, the learn path and the progress board aren't translatable yet.
+A label you leave out stays English, marked `lang="en"` so screen readers read it as English. The keys and their English text are `LABELS`, exported from `@clarusjs/theme-docs/nav.ts`. A lesson's header and action bar take them too (`leaveLesson`, `lessonOf`, `steps`, `back`, `stepOf`, `continue`, `check`, `pickAnswer`, `correct`, `notQuite`…) {since=0.16.0}, and so do the learn path and the progress board (`learn`, `lessons`, `doneOf`, `yourProgress`, `badges`, `resetProgress`…) and the quiz (`showAnswer`, `answerShown`, `quizPick`, `quizRight`, `quizWrong`…) {since=0.16.0}. Badge names and their descriptions stay English.
 
-The layout passes the labels to its own parts. The copy button that [`markdown()`](/reference/content) puts in every code block gets none, so on a translated site point its `copy` option at a component of your own that passes them on:
+The layout passes the labels to its own parts, and the lesson layout and progress page to the learn path and board. The copy button and the quiz that [`markdown()`](/reference/content) puts in a page get none, so on a translated site point its `copy` and `quiz` options at components of your own that pass them on:
 
 ```tscl [src/components/copy.tscl]
 @import themeCopy from '@clarusjs/theme-docs/copy.tscl'
@@ -100,6 +100,19 @@ The layout passes the labels to its own parts. The copy button that [`markdown()
   const props = defProps<{ label?: string }>()
 </script>
 <themeCopy [label]="props.label" [labels]="labelsOf(config)" />
+```
+
+```tscl [src/components/quiz.tscl]
+@import themeQuiz from '@clarusjs/theme-docs/quiz.tscl'
+<script lang="ts">
+  import { labelsOf } from '@clarusjs/theme-docs/nav.ts'
+  import { config } from '../theme.config.ts'
+  const props = defProps<{ name: string; question: string; options: string[]; answer: number }>()
+</script>
+<themeQuiz [name]="props.name" [question]="props.question" [options]="props.options" [answer]="props.answer" [labels]="labelsOf(config)">
+  @slot('question') { <slot name="question">{{ props.question }}</slot> }
+  <slot />
+</themeQuiz>
 ```
 
 ## Config reference
