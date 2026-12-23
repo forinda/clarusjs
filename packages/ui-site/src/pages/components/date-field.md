@@ -9,7 +9,7 @@ description: "A date typed in segments, month, day and year in the locale's orde
 
 <p class="td-lead">A date typed in segments, month, day and year in the locale's order, each one a spinbutton.</p>
 
-<dateFieldDemo />
+<div class="demo-frame"><dateFieldDemo /></div>
 
 ## Usage
 

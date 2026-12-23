@@ -9,7 +9,7 @@ description: "A row of buttons, toggles and links that is one Tab stop, with the
 
 <p class="td-lead">A row of buttons, toggles and links that is one Tab stop, with the arrow keys moving between them.</p>
 
-<toolbarDemo />
+<div class="demo-frame"><toolbarDemo /></div>
 
 ## Usage
 

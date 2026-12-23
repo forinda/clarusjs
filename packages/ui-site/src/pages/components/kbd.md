@@ -9,7 +9,7 @@ description: "A key to press, as in Ctrl K."
 
 <p class="td-lead">A key to press, as in Ctrl K.</p>
 
-<kbdDemo />
+<div class="demo-frame"><kbdDemo /></div>
 
 ## Usage
 

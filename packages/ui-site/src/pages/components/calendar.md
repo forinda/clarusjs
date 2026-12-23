@@ -9,7 +9,7 @@ description: "A month to pick a day or a range from, by pointer or keyboard, wit
 
 <p class="td-lead">A month to pick a day or a range from, by pointer or keyboard, within limits, in your locale.</p>
 
-<calendarDemo />
+<div class="demo-frame"><calendarDemo /></div>
 
 ## Usage
 
@@ -23,7 +23,7 @@ Bind the day with `[(value)]`, as `'YYYY-MM-DD'`: dates are plain strings, so no
 
 `[range]="true"`: the first pick is the start (`[(value)]`), the second the end (`[(end)]`), in either order; the days between are marked.
 
-<calendarRangeDemo />
+<div class="demo-frame"><calendarRangeDemo /></div>
 
 <<< ../../registry/calendar-range-demo.tscl
 
@@ -31,7 +31,7 @@ Bind the day with `[(value)]`, as `'YYYY-MM-DD'`: dates are plain strings, so no
 
 `min` and `max`, and `disabled` (a list of other days off, `'YYYY-MM-DD'`): those days stay reachable by keyboard, say they're unavailable, and can't be picked.
 
-<calendarLimitsDemo />
+<div class="demo-frame"><calendarLimitsDemo /></div>
 
 <<< ../../registry/calendar-limits-demo.tscl
 
@@ -39,7 +39,7 @@ Bind the day with `[(value)]`, as `'YYYY-MM-DD'`: dates are plain strings, so no
 
 The `prev-year`, `prev`, `next` and `next-year` slots take icons of yours; a filled one replaces its chevron (the default sits in `calendar-icon`, hidden once something follows it).
 
-<calendarIconsDemo />
+<div class="demo-frame"><calendarIconsDemo /></div>
 
 <<< ../../registry/calendar-icons-demo.tscl
 

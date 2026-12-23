@@ -9,7 +9,7 @@ description: "A form on clarusjs/forms: errors on their fields and in a summary,
 
 <p class="td-lead">A form on clarusjs/forms: errors on their fields and in a summary, a pending submit, server errors placed on fields, reset.</p>
 
-<formDemo />
+<div class="demo-frame"><formDemo /></div>
 
 ## Usage
 

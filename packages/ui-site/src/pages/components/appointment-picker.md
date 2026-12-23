@@ -9,7 +9,7 @@ description: "A date and a time in one popover, with shortcuts (Today, Tomorrow,
 
 <p class="td-lead">A date and a time in one popover, with shortcuts (Today, Tomorrow, Next week) and time slots.</p>
 
-<appointmentPickerDemo />
+<div class="demo-frame"><appointmentPickerDemo /></div>
 
 ## Usage
 
@@ -23,7 +23,7 @@ The button opens three columns: **shortcuts** (Yesterday, Today, Tomorrow, Next 
 
 `min="today"` (the visitor's day, worked out in the browser) makes the days before it unavailable, Yesterday too; hourly slots with `[interval]="60"`.
 
-<appointmentPickerMinDemo />
+<div class="demo-frame"><appointmentPickerMinDemo /></div>
 
 <<< ../../registry/appointment-picker-min-demo.tscl
 

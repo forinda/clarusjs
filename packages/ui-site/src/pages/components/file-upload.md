@@ -9,7 +9,7 @@ description: "Pick or drop files: a list with image previews and remove buttons,
 
 <p class="td-lead">Pick or drop files: a list with image previews and remove buttons, checked by type, size and count.</p>
 
-<fileUploadDemo />
+<div class="demo-frame"><fileUploadDemo /></div>
 
 ## Usage
 
@@ -23,7 +23,7 @@ It's `file-drop` from `@clarusjs/ui-primitives` with this look and its messages.
 
 `accept="image/*"`, `maxSize` (bytes) and `maxFiles`: a file that doesn't fit is refused, and an alert says why (the part's `(reject)` gives each refused file with its reason, `'type'`, `'size'` or `'count'`; the words are this component's).
 
-<fileUploadImagesDemo />
+<div class="demo-frame"><fileUploadImagesDemo /></div>
 
 <<< ../../registry/file-upload-images-demo.tscl
 
@@ -31,7 +31,7 @@ It's `file-drop` from `@clarusjs/ui-primitives` with this look and its messages.
 
 `[multiple]="false"`: a new pick replaces the last.
 
-<fileUploadSingleDemo />
+<div class="demo-frame"><fileUploadSingleDemo /></div>
 
 <<< ../../registry/file-upload-single-demo.tscl
 

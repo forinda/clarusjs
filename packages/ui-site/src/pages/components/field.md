@@ -9,7 +9,7 @@ description: "A label, an input, a description and an error, wired together."
 
 <p class="td-lead">A label, an input, a description and an error, wired together.</p>
 
-<fieldDemo />
+<div class="demo-frame"><fieldDemo /></div>
 
 ## Usage
 
@@ -21,7 +21,7 @@ description: "A label, an input, a description and an error, wired together."
 
 A line under the label saying what goes in, linked to the input. For help with markup (a link), fill the `description` slot instead of `[description]`; it is linked the same way.
 
-<fieldDescriptionDemo />
+<div class="demo-frame"><fieldDescriptionDemo /></div>
 
 <<< ../../registry/field-description-demo.tscl
 
@@ -29,7 +29,7 @@ A line under the label saying what goes in, linked to the input. For help with m
 
 `[show]` shows the error at once, after a submit say; without it, once the field has been left.
 
-<fieldErrorDemo />
+<div class="demo-frame"><fieldErrorDemo /></div>
 
 <<< ../../registry/field-error-demo.tscl
 
@@ -37,7 +37,7 @@ A line under the label saying what goes in, linked to the input. For help with m
 
 With `field.tscl` from `@clarusjs/ui-primitives` (this page's component is an island, which can't pass slot content on), fill the `prefix` or `suffix` slot for a currency sign, a unit or a button: it sits beside the input, joined to it, and a click on text there focuses the input. A sign the label already says can be `aria-hidden`.
 
-<fieldAdornedDemo />
+<div class="demo-frame"><fieldAdornedDemo /></div>
 
 <<< ../../registry/field-adorned-demo.tscl
 
@@ -45,7 +45,7 @@ With `field.tscl` from `@clarusjs/ui-primitives` (this page's component is an is
 
 `control="textarea"` makes the input a `<textarea>`, with the same label, description and error; `[rows]` sets its height.
 
-<fieldTextareaDemo />
+<div class="demo-frame"><fieldTextareaDemo /></div>
 
 <<< ../../registry/field-textarea-demo.tscl
 
@@ -53,7 +53,7 @@ With `field.tscl` from `@clarusjs/ui-primitives` (this page's component is an is
 
 An error that appears when a field is left pushes everything under it down a line, and a button under it moves away from the pointer between the press and the release: the click is lost. Add `data-reserve-error` to the field, or to the form around it, to keep a line for each error, so showing it moves nothing. A message longer than the line ends in "…" on screen, and is still read out in full.
 
-<fieldReserveDemo />
+<div class="demo-frame"><fieldReserveDemo /></div>
 
 <<< ../../registry/field-reserve-demo.tscl
 
@@ -61,7 +61,7 @@ An error that appears when a field is left pushes everything under it down a lin
 
 Any input type: the keyboard on phones follows it (email, tel, number, date, url).
 
-<fieldTypesDemo />
+<div class="demo-frame"><fieldTypesDemo /></div>
 
 <<< ../../registry/field-types-demo.tscl
 

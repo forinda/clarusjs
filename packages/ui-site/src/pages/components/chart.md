@@ -9,7 +9,7 @@ description: "An area, line or bar chart drawn as SVG on the server, coloured by
 
 <p class="td-lead">An area, line or bar chart drawn as SVG on the server, coloured by the chart tokens.</p>
 
-<chartDemo />
+<div class="demo-frame"><chartDemo /></div>
 
 ## Usage
 

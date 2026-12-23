@@ -9,7 +9,7 @@ description: "A native label for a field."
 
 <p class="td-lead">A native label for a field.</p>
 
-<labelDemo />
+<div class="demo-frame"><labelDemo /></div>
 
 ## Usage
 

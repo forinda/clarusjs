@@ -9,7 +9,7 @@ description: "A box that keeps its shape as its width changes."
 
 <p class="td-lead">A box that keeps its shape as its width changes.</p>
 
-<aspectRatioDemo />
+<div class="demo-frame"><aspectRatioDemo /></div>
 
 ## Usage
 
@@ -21,7 +21,7 @@ description: "A box that keeps its shape as its width changes."
 
 `ratio` takes any CSS ratio: `"1/1"`, `"4/3"`, `"16/9"`, `"21/9"`, or `"3/4"` for portrait. Bind it to change the shape.
 
-<aspectRatioRatiosDemo />
+<div class="demo-frame"><aspectRatioRatiosDemo /></div>
 
 <<< ../../registry/aspect-ratio-ratios-demo.tscl
 

@@ -9,7 +9,7 @@ description: "A turning mark that tells screen readers it is loading."
 
 <p class="td-lead">A turning mark that tells screen readers it is loading.</p>
 
-<spinnerDemo />
+<div class="demo-frame"><spinnerDemo /></div>
 
 ## Usage
 

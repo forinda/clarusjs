@@ -9,7 +9,7 @@ description: "Content that opens and closes under a trigger, on native details."
 
 <p class="td-lead">Content that opens and closes under a trigger, on native details.</p>
 
-<collapsibleDemo />
+<div class="demo-frame"><collapsibleDemo /></div>
 
 ## Usage
 

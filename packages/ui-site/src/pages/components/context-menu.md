@@ -9,7 +9,7 @@ description: "The menu for what's under the pointer: right-click, Shift+F10 or a
 
 <p class="td-lead">The menu for what's under the pointer: right-click, Shift+F10 or a long press, placed where you asked for it.</p>
 
-<contextMenuDemo />
+<div class="demo-frame"><contextMenuDemo /></div>
 
 ## Usage
 

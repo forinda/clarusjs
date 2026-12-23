@@ -9,7 +9,7 @@ description: "A dialog with a search field over grouped commands: ⌘K opens it,
 
 <p class="td-lead">A dialog with a search field over grouped commands: ⌘K opens it, typing filters, Enter runs one.</p>
 
-<commandDemo />
+<div class="demo-frame"><commandDemo /></div>
 
 ## Usage
 
@@ -21,7 +21,7 @@ It's a [Dialog](/components/dialog) holding a search field and a [Listbox](/comp
 
 ### Jump to a page
 
-<commandPagesDemo />
+<div class="demo-frame"><commandPagesDemo /></div>
 
 <<< ../../registry/command-pages-demo.tscl
 

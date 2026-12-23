@@ -9,7 +9,7 @@ description: "A native select with its label, bound two ways."
 
 <p class="td-lead">A native select with its label, bound two ways.</p>
 
-<selectDemo />
+<div class="demo-frame"><selectDemo /></div>
 
 ## When to use
 
@@ -27,7 +27,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `select.css`, importe
 
 A placeholder until something is chosen, an option that can't be picked, and the whole select disabled.
 
-<selectStatesDemo />
+<div class="demo-frame"><selectStatesDemo /></div>
 
 <<< ../../registry/select-states-demo.tscl
 

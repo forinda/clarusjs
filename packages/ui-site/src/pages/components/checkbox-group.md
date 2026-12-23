@@ -9,7 +9,7 @@ description: "Several checkboxes as one value, a list of the checked ones, with 
 
 <p class="td-lead">Several checkboxes as one value, a list of the checked ones, with an optional box for all of them.</p>
 
-<checkboxGroupDemo />
+<div class="demo-frame"><checkboxGroupDemo /></div>
 
 ## Usage
 

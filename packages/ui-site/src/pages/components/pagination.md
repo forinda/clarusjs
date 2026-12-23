@@ -9,7 +9,7 @@ description: "Links to the pages of a long list, shortened with ellipses."
 
 <p class="td-lead">Links to the pages of a long list, shortened with ellipses.</p>
 
-<paginationDemo />
+<div class="demo-frame"><paginationDemo /></div>
 
 ## Usage
 

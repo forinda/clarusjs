@@ -9,7 +9,7 @@ description: "A short hint on hover and focus."
 
 <p class="td-lead">A short hint on hover and focus.</p>
 
-<tooltipDemo />
+<div class="demo-frame"><tooltipDemo /></div>
 
 ## When to use
 

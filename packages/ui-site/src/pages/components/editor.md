@@ -9,7 +9,7 @@ description: "A rich text field in parts you put together: the field, a toolbar,
 
 <p class="td-lead">A rich text field in parts you put together: the field, a toolbar, suggestions for @ / and :, a count, Send.</p>
 
-<editorDemo />
+<div class="demo-frame"><editorDemo /></div>
 
 ## Usage
 

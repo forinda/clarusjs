@@ -9,7 +9,7 @@ description: "Buttons that belong together, joined into one row."
 
 <p class="td-lead">Buttons that belong together, joined into one row.</p>
 
-<buttonGroupDemo />
+<div class="demo-frame"><buttonGroupDemo /></div>
 
 ## Usage
 

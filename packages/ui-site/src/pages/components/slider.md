@@ -9,7 +9,7 @@ description: "A native range input, styled."
 
 <p class="td-lead">A native range input, styled.</p>
 
-<sliderDemo />
+<div class="demo-frame"><sliderDemo /></div>
 
 ## Usage
 
@@ -21,7 +21,7 @@ description: "A native range input, styled."
 
 An `<output>` beside the label, kept in step as it moves.
 
-<sliderValueDemo />
+<div class="demo-frame"><sliderValueDemo /></div>
 
 <<< ../../registry/slider-value-demo.tscl
 
@@ -29,7 +29,7 @@ An `<output>` beside the label, kept in step as it moves.
 
 `step` with tick marks from a `<datalist>` (`list`), and a disabled one.
 
-<sliderStepsDemo />
+<div class="demo-frame"><sliderStepsDemo /></div>
 
 <<< ../../registry/slider-steps-demo.tscl
 

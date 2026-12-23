@@ -9,7 +9,7 @@ description: "What to show when there is nothing yet, with a way to start."
 
 <p class="td-lead">What to show when there is nothing yet, with a way to start.</p>
 
-<emptyDemo />
+<div class="demo-frame"><emptyDemo /></div>
 
 ## Usage
 

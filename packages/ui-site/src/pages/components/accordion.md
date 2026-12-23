@@ -9,7 +9,7 @@ description: "Questions that open one at a time, on native details."
 
 <p class="td-lead">Questions that open one at a time, on native details.</p>
 
-<accordionDemo />
+<div class="demo-frame"><accordionDemo /></div>
 
 ## Usage
 
@@ -21,7 +21,7 @@ description: "Questions that open one at a time, on native details."
 
 Alone, the accordion ships no JavaScript: Tab moves between headers. Wrap the items in `accordion` from `@clarusjs/ui-primitives` (a small island you opt into) and ↑ ↓ move between them (wrapping; `[loop]="false"` stops at the ends), Home and End go to the first and last; `orientation="horizontal"` uses → ← instead. `disabled` keeps an item shut and out of the way. The `icon` slot takes the place of the browser's marker: put your chevron in it, and it turns when the item opens.
 
-<accordionKeysDemo />
+<div class="demo-frame"><accordionKeysDemo /></div>
 
 <<< ../../registry/accordion-keys-demo.tscl
 

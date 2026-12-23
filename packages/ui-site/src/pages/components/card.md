@@ -9,7 +9,7 @@ description: "A box with a header, a body and a footer."
 
 <p class="td-lead">A box with a header, a body and a footer.</p>
 
-<cardDemo />
+<div class="demo-frame"><cardDemo /></div>
 
 ## Usage
 
@@ -21,7 +21,7 @@ description: "A box with a header, a body and a footer."
 
 The footer holds what the card lets you do.
 
-<cardActionsDemo />
+<div class="demo-frame"><cardActionsDemo /></div>
 
 <<< ../../registry/card-actions-demo.tscl
 
@@ -29,7 +29,7 @@ The footer holds what the card lets you do.
 
 A number and its trend: the building block of a dashboard.
 
-<cardStatDemo />
+<div class="demo-frame"><cardStatDemo /></div>
 
 <<< ../../registry/card-stat-demo.tscl
 

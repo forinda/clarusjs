@@ -9,7 +9,7 @@ description: "A one-time code shown as a box per digit; one native field, so pas
 
 <p class="td-lead">A one-time code shown as a box per digit; one native field, so paste and SMS autofill just work.</p>
 
-<otpInputDemo />
+<div class="demo-frame"><otpInputDemo /></div>
 
 ## Usage
 

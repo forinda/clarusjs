@@ -9,7 +9,7 @@ description: "Ruled lines behind a section, fading at the edges; no JavaScript."
 
 <p class="td-lead">Ruled lines behind a section, fading at the edges; no JavaScript.</p>
 
-<gridBackdropDemo />
+<div class="demo-frame"><gridBackdropDemo /></div>
 
 ## Usage
 

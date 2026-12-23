@@ -9,7 +9,7 @@ description: "A list of thousands of rows that renders only those in view, with 
 
 <p class="td-lead">A list of thousands of rows that renders only those in view, with rows of any height and the keyboard moving through all of them.</p>
 
-<virtualListDemo />
+<div class="demo-frame"><virtualListDemo /></div>
 
 ## Usage
 

@@ -9,7 +9,7 @@ description: "Grid lines that react to a pointer or finger: a spotlight, a trail
 
 <p class="td-lead">Grid lines that react to a pointer or finger: a spotlight, a trail or a lean.</p>
 
-<gridEffectDemo />
+<div class="demo-frame"><gridEffectDemo /></div>
 
 ## Usage
 

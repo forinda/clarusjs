@@ -9,7 +9,7 @@ description: "A number input with − and + buttons, min, max and step, keys to 
 
 <p class="td-lead">A number input with − and + buttons, min, max and step, keys to jump, and an optional formatted reading.</p>
 
-<numberFieldDemo />
+<div class="demo-frame"><numberFieldDemo /></div>
 
 ## Usage
 

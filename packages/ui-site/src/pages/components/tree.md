@@ -9,7 +9,7 @@ description: "A file tree or nested navigation: arrows open, close and move thro
 
 <p class="td-lead">A file tree or nested navigation: arrows open, close and move through it, a letter jumps, and Enter picks.</p>
 
-<treeDemo />
+<div class="demo-frame"><treeDemo /></div>
 
 ## Usage
 

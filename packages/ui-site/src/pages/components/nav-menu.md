@@ -9,7 +9,7 @@ description: "Site navigation with dropdown panels: links stay links, panels ope
 
 <p class="td-lead">Site navigation with dropdown panels: links stay links, panels open on click or hover, an indicator follows the open one.</p>
 
-<navMenuDemo />
+<div class="demo-frame"><navMenuDemo /></div>
 
 ## Usage
 
@@ -27,7 +27,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `nav-menu.css`, impor
 
 `openOn="click"` turns hover off: a panel opens only when its trigger is clicked (or pressed with Enter or Space), as in WAI-ARIA's disclosure navigation example, and stays open when the pointer leaves the bar. Escape, a click outside and opening another panel still close it.
 
-<navMenuClickDemo />
+<div class="demo-frame"><navMenuClickDemo /></div>
 
 <<< ../../registry/nav-menu-click-demo.tscl
 

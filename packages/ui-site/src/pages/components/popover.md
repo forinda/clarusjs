@@ -9,7 +9,7 @@ description: "A panel anchored to its trigger, on the popover attribute."
 
 <p class="td-lead">A panel anchored to its trigger, on the popover attribute.</p>
 
-<popoverDemo />
+<div class="demo-frame"><popoverDemo /></div>
 
 ## When to use
 

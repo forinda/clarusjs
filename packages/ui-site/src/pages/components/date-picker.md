@@ -9,7 +9,7 @@ description: "A button that opens a calendar to pick a date or a range; the date
 
 <p class="td-lead">A button that opens a calendar to pick a date or a range; the date goes to its form.</p>
 
-<datePickerDemo />
+<div class="demo-frame"><datePickerDemo /></div>
 
 ## Usage
 
@@ -23,7 +23,7 @@ The button names the field and shows the date; it opens the [Calendar](/componen
 
 `[range]="true"`: two picks, then it closes. The form gets `name` and `name-end`; bind them with `[(value)]` and `[(end)]`.
 
-<datePickerRangeDemo />
+<div class="demo-frame"><datePickerRangeDemo /></div>
 
 <<< ../../registry/date-picker-range-demo.tscl
 

@@ -9,7 +9,7 @@ description: "A native progress bar; without a value, it shows work in progress.
 
 <p class="td-lead">A native progress bar; without a value, it shows work in progress.</p>
 
-<progressDemo />
+<div class="demo-frame"><progressDemo /></div>
 
 ## Usage
 

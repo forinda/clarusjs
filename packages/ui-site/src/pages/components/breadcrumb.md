@@ -9,7 +9,7 @@ description: "Where a page sits in the site, as links back up."
 
 <p class="td-lead">Where a page sits in the site, as links back up.</p>
 
-<breadcrumbDemo />
+<div class="demo-frame"><breadcrumbDemo /></div>
 
 ## Usage
 

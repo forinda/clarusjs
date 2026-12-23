@@ -9,7 +9,7 @@ description: "Move items between zones with the pointer, touch or the keyboard, 
 
 <p class="td-lead">Move items between zones with the pointer, touch or the keyboard, with each step announced: a kanban board.</p>
 
-<dragDropDemo />
+<div class="demo-frame"><dragDropDemo /></div>
 
 ## Usage
 

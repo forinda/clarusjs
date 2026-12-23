@@ -9,7 +9,7 @@ description: "A dialog against one side of the screen, for navigation, filters o
 
 <p class="td-lead">A dialog against one side of the screen, for navigation, filters or a form.</p>
 
-<sheetDemo />
+<div class="demo-frame"><sheetDemo /></div>
 
 ## Usage
 
@@ -23,7 +23,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `sheet.css`, imported
 
 The same `data-backdrop` as a dialog: here `blur`.
 
-<sheetBackdropDemo />
+<div class="demo-frame"><sheetBackdropDemo /></div>
 
 <<< ../../registry/sheet-backdrop-demo.tscl
 
@@ -31,7 +31,7 @@ The same `data-backdrop` as a dialog: here `blur`.
 
 `data-side="bottom"` with a handle on top: any element marked `data-part="sheet-handle"` (a bar here; put an icon in it if you like). `swipeToClose` closes it when dragged down.
 
-<sheetDrawerDemo />
+<div class="demo-frame"><sheetDrawerDemo /></div>
 
 <<< ../../registry/sheet-drawer-demo.tscl
 

@@ -9,7 +9,7 @@ description: "A time typed in segments, hour, minute and AM/PM where the locale 
 
 <p class="td-lead">A time typed in segments, hour, minute and AM/PM where the locale uses them, each one a spinbutton.</p>
 
-<timeFieldDemo />
+<div class="demo-frame"><timeFieldDemo /></div>
 
 ## Usage
 

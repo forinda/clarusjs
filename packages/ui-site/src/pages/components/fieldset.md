@@ -9,7 +9,7 @@ description: "Related fields in one labelled group, disabled together, marked wh
 
 <p class="td-lead">Related fields in one labelled group, disabled together, marked when one of them is invalid.</p>
 
-<fieldsetDemo />
+<div class="demo-frame"><fieldsetDemo /></div>
 
 ## Usage
 

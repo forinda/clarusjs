@@ -9,7 +9,7 @@ description: "One thumb or two for a range: native range inputs, kept apart, wit
 
 <p class="td-lead">One thumb or two for a range: native range inputs, kept apart, with a readout, marks and a formatted value.</p>
 
-<rangeSliderDemo />
+<div class="demo-frame"><rangeSliderDemo /></div>
 
 ## Usage
 

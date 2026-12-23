@@ -9,7 +9,7 @@ description: "Plain HTML, Markdown's or a CMS's, set from the theme: headings, l
 
 <p class="td-lead">Plain HTML, Markdown's or a CMS's, set from the theme: headings, lists, quotes, code and tables. CSS only.</p>
 
-<typographyDemo />
+<div class="demo-frame"><typographyDemo /></div>
 
 ## Usage
 

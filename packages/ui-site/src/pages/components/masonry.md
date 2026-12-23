@@ -9,7 +9,7 @@ description: "Photos or cards in columns at their own heights, as many columns a
 
 <p class="td-lead">Photos or cards in columns at their own heights, as many columns as fit. CSS only.</p>
 
-<masonryDemo />
+<div class="demo-frame"><masonryDemo /></div>
 
 ## Usage
 
@@ -25,7 +25,7 @@ For a gallery, give each `<img>` its `width` and `height` (the browser keeps the
 
 Any content: text cards of different lengths.
 
-<masonryCardsDemo />
+<div class="demo-frame"><masonryCardsDemo /></div>
 
 <<< ../../registry/masonry-cards-demo.tscl
 

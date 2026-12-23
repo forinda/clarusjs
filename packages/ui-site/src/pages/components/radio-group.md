@@ -9,7 +9,7 @@ description: "Native radios in a fieldset: one choice from a few."
 
 <p class="td-lead">Native radios in a fieldset: one choice from a few.</p>
 
-<radioGroupDemo />
+<div class="demo-frame"><radioGroupDemo /></div>
 
 ## Usage
 
@@ -21,7 +21,7 @@ description: "Native radios in a fieldset: one choice from a few."
 
 An option that can't be chosen today, still listed so people know it exists.
 
-<radioGroupDisabledDemo />
+<div class="demo-frame"><radioGroupDisabledDemo /></div>
 
 <<< ../../registry/radio-group-disabled-demo.tscl
 

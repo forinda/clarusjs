@@ -9,7 +9,7 @@ description: "Tabs over panels you write: arrow keys, Home and End, ARIA from th
 
 <p class="td-lead">Tabs over panels you write: arrow keys, Home and End, ARIA from the server.</p>
 
-<tabsDemo />
+<div class="demo-frame"><tabsDemo /></div>
 
 ## When to use
 

@@ -9,7 +9,7 @@ description: "A field where each value typed becomes a chip: tags, email address
 
 <p class="td-lead">A field where each value typed becomes a chip: tags, email addresses.</p>
 
-<chipInputDemo />
+<div class="demo-frame"><chipInputDemo /></div>
 
 ## Usage
 

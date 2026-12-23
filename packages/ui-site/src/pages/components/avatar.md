@@ -9,7 +9,7 @@ description: "A round picture of someone, or their initials."
 
 <p class="td-lead">A round picture of someone, or their initials.</p>
 
-<avatarDemo />
+<div class="demo-frame"><avatarDemo /></div>
 
 ## Usage
 
