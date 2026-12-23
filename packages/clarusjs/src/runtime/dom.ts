@@ -196,13 +196,12 @@ function parse(html: string, p: Node): Node {
 }
 
 /** Turn HTML into nodes and put them before `end`; returns the first and last inserted node. @internal */
-export function insertHtml(html: string, end: Node, row?: 0 | 1, gone?: unknown): { first: Node | null; last: Node | null } {
+export function insertHtml(html: string, end: Node, gone?: unknown): { first: Node | null; last: Node | null } {
   const p = end.parentNode!
   const c = parse(html, p)
   const first = c.firstChild
   const last = c.lastChild
   ;(end as ChildNode).before(...c.childNodes)
-  if (row) return { first, last } // a @for row: its [s and ]s balance, and forBlock attaches islands (#908)
   reshaped()
   // Child islands in the new HTML attach like the ones on the page (the loader registers this hook), and ones `gone`
   // from the page are released. Only then: the scan covers the whole parent, so an @if per row (a filter) was a scan
@@ -289,7 +288,7 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
         // An island leaving still calls the loader's hook, which releases islands no longer on the page (#1346 review)
         let gone: unknown, held: unknown
         for (let n; (n = b.start.nextSibling!) != b.end; n.remove()) gone ||= hasIsland(n), held ||= n.contains(document.activeElement)
-        insertHtml(k >= 0 ? branches[k]!.html(b.end) : '', b.end, 0, gone)
+        insertHtml(k >= 0 ? branches[k]!.html(b.end) : '', b.end, gone)
         refocus(b.start, held)
         current = k
       }
@@ -556,6 +555,7 @@ export function forBlock(
         if (same) return rows.forEach((r, i) => r.item.set(items[i]))
         const added: Row[] = []
         const old = new Map(rows.map((r) => [r.key, r]))
+        let html = ''
         const next = items.map((item, i) => {
           const kept = old.get(keys[i])
           if (kept) {
@@ -564,13 +564,20 @@ export function forBlock(
             kept.index.set(i)
             return kept
           }
-          const html = row.html(item, i, items, f.end)
-          islands ||= html.includes('<cl-island')
-          const { first: start, last: end } = insertHtml(`<!--[r-->${html}<!--]-->`, f.end, 1)
-          const r = wireRow({ start: start as Comment, end: end as Comment }, keys[i], item, i)
-          added.push(r)
-          return r
+          html += `<!--[r-->${row.html(item, i, items, f.end)}<!--]-->`
+          return i as unknown as Row // a new row: made below
         })
+        // The new rows parsed in one go (#1301 P10: 10,000 rows' parsing 106 ms → 62 ms, Chromium), then split back into
+        // rows by their markers, which balance: each runs from a [r to the ] that brings the depth back to 0
+        if (html) {
+          islands ||= html.includes('<cl-island')
+          // not insertHtml: a row's [s and ]s balance, and forBlock attaches islands (#908)
+          const c = parse(html, f.end.parentNode!), ends: Node[] = []
+          let d = 0, j = 0
+          for (const n of c.childNodes) if (n.nodeType == 8) (n as Comment).data[0] == '[' ? d++ || ends.push(n) : (n as Comment).data[0] == ']' && !--d && ends.push(n)
+          f.end.before(...c.childNodes)
+          items.forEach((item, i) => typeof next[i] == 'number' && added.push((next[i] = wireRow({ start: ends[j++] as Comment, end: ends[j++] as Comment }, keys[i], item, i))))
+        }
         for (const r of old.values()) {
           islands = true // the loader's pass releases islands that left with it
           r.dispose()
