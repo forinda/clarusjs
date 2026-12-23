@@ -110,6 +110,10 @@ test('the options are an object of get and set, which use no name the script dec
   for (const opts of ['{ get(v, extra = limit) { const limit = 2; return v + extra } }', '{ get(v) { if (v > 0) { const limit = 5 } return Math.min(v, limit) } }'])
     expect(compileError(m(opts, 'const limit = 10')).message, opts).toMatch(/"limit" isn't set yet/)
   expect(() => compile(m('{ get(v) { for (const limit of [v]) return limit; return v } }', 'const limit = 10'), { file: 'x.tscl', target: 'client' })).not.toThrow()
+  // a script function get calls runs then too: what it reads counts, however deep; one reading only what's set is fine
+  expect(compileError(m('{ get: (v) => clamp(v) }', 'const limit = 5\n  function clamp(v: number) { return Math.min(v, lower(limit)) }\n  function lower(x: number) { return x }')).message).toMatch(/"limit" isn't set yet/)
+  expect(compileError(m('{ get: (v) => clamp(v) }', 'function clamp(v: number) { return deep(v) }\n  function deep(v: number) { return Math.min(v, limit) }\n  const limit = 5')).message).toMatch(/"limit" isn't set yet/)
+  expect(() => compile(m('{ get: (v) => clamp(v) }', 'function clamp(v: number) { return Math.min(v, 5) }'), { file: 'x.tscl', target: 'client' })).not.toThrow()
 })
 
 test('defModel(undefined, { get }): options without a fallback, the model still required (#1788 review)', async () => {
@@ -120,16 +124,27 @@ test('defModel(undefined, { get }): options without a fallback, the model still 
   expect(() => compile(src, { file: 'r.tscl', target: 'client' })).not.toThrow()
 })
 
-test('a model with options isn\'t assigned at the script\'s top level: the server would skip get, the browser not (#1788 review)', () => {
-  const m = (line: string) => `<script lang="ts">\n  let count = defModel<number>(() => 0, { get: (v) => v * 2 })\n  ${line}\n</script>\n<span>{{ count }}</span><button (click)="count = 1">x</button>\n`
-  for (const [line, col] of [['count = 3', 3], ['if (true) count += 1', 13], ['count++', 3]] as const) {
-    const e = compileError(m(line))
-    expect(e.message, line).toMatch(/defModel\(\): "count" has get or set, so the script doesn't assign it as it starts \(the server would show it without get\): assign it in a handler or an effect/)
-    expect([e.line, e.column], line).toEqual([3, col])
+test('a script that assigns a model with options as it starts: the server shows what the browser will, get(set(x)), however it writes it (#1788 review)', async () => {
+  const opts = '{ get: (v) => v * 2, set: (v) => v + 1 }' // 3 → stored 4 → reads 8
+  const cases: [string, string, string][] = [
+    ['count = 3', '8', 'plain'],
+    ['function init() { count = 3 }\n  const tasks = [init]\n  tasks[0]()', '8', 'through a value'],
+    [';[count] = [3]', '8', 'a pattern'],
+    [';({ count } = { count: 3 })', '8', 'a shorthand pattern'],
+    ['function init() { function write() { count = 3 } write() }\n  init()', '8', 'a nested function'],
+    ['function init(x = (count = 3)) { return x }\n  init()', '8', 'a parameter default'],
+    ['count += 3', '8', 'compound: get(0) + 3 = 3, stored 4'],
+    ['count++', '4', 'update: stored get(0) + 1 + 1 = 2, reads 4'],
+    ['function init(count: number) { count++ }\n  init(1)', '0', 'a parameter of that name is not the model'],
+    ['{ const count = 5; void count }', '0', 'nor a block\'s const'],
+  ]
+  for (const [k, [line, want, what]] of cases.entries()) {
+    const src = `<script lang="ts">\n  let count = defModel<number>(() => 0, ${opts})\n  ${line}\n</script>\n<span class="n">{{ count }}</span><button (click)="count = 1">x</button>\n`
+    const s = await importCode(compile(src, { file: 'w.tscl', target: 'server', clientUrl: '/w.js' }).code, `write-s-${k}`)
+    const c = await importCode(compile(src, { file: 'w.tscl', target: 'client' }).code, `write-c-${k}`)
+    document.body.innerHTML = s.render({})
+    expect(n(), `server, ${what}`).toBe(want)
+    await attachAll(document, async () => c)
+    expect(n(), `browser, ${what}`).toBe(want)
   }
-  for (const line of ['const reset = () => { count = 0 }', 'function bump() { count++ }', "effect(() => { if (count < 0) count = 0 })"])
-    expect(() => compile(m(line), { file: 'x.tscl', target: 'client' }), line).not.toThrow()
-  // nor in a function the script calls as it starts, however deep (#1788 review, round 2)
-  for (const line of ['function init() { count = 3 }\n  init()', 'const set3 = () => { count = 3 }\n  const init = () => set3()\n  init()', ';(() => { count = 3 })()'])
-    expect(compileError(m(line)).message, line).toMatch(/"count" has get or set/)
 })

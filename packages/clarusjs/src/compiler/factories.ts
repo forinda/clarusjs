@@ -196,6 +196,18 @@ export function factories(code: string, js: string = code, options: { js?: boole
   // made, before the script: a let, const or class of the script isn't set yet (a function is: it's hoisted).
   // A name is the script's where no scope inside get or set declares it there (free-names.ts, #1788 review).
   const tdz = new Set(body.flatMap((s) => (s.type === 'VariableDeclaration' ? (s.declarations as N[]).flatMap((x) => identifiers(x.id)) : s.type === 'ClassDeclaration' && s.id ? [s.id.name] : [])))
+  // What get or set reads that isn't set yet: its own reads, and those of the script's functions it calls (hoisted,
+  // so callable then), however deep (#1788 review)
+  const hoisted = new Map(body.filter((s) => s.type === 'FunctionDeclaration' && s.id).map((s) => [s.id.name as string, s]))
+  const early = (fn: N): N | undefined => {
+    const seen = new Set<N>([fn])
+    for (const f of seen) for (const x of freeNames(f)) {
+      if (tdz.has(x.name)) return x
+      const h = hoisted.get(x.name)
+      if (h) seen.add(h)
+    }
+    return undefined
+  }
   const modelOptions = (o: N | undefined): N | undefined => {
     if (!o) return undefined
     if (o.type !== 'ObjectExpression') fail('defModel(): its options are an object written here, { get(v) { … }, set(v) { … } }', o.start)
@@ -204,7 +216,7 @@ export function factories(code: string, js: string = code, options: { js?: boole
       if (key !== 'get' && key !== 'set') fail(`defModel(): its options are { get, set }: ${key === undefined ? 'a spread or a computed key' : `"${key}"`} isn't one`, p.start)
       const fn = p.value as N
       if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(fn.type)) fail(`defModel(): ${key} is a function of the value, ${key}: (v) => …`, fn.start)
-      const late = freeNames(fn).find((x) => tdz.has(x.name))
+      const late = early(fn)
       if (late) fail(`defModel(): get and set run before the script: "${late.name}" isn't set yet (use an import, or a constant written in them)`, late.start)
     }
     return o
@@ -306,29 +318,6 @@ export function factories(code: string, js: string = code, options: { js?: boole
       for (const m of members(t, 'defEvents', stmt.start)) { const doc = m.jsdoc ? m.doc : docBefore(m.start); out.events.push({ ...named(m, 'defEvents'), start: m.start, ...(doc ? { doc } : {}) }) }
     }
   }
-  // A model with get or set isn't assigned as the script starts: the server runs those lines as plain assignments,
-  // without get, and the browser through the model, with it (#1788 review). As it starts: outside a function, or in a
-  // function of the script's that one of those lines calls (by name, or at once), however deep. Handlers and effects
-  // run later, in the browser.
-  // ponytail: a function called only through a value (fns[0](), x.call()) isn't followed.
-  const transformed = new Set(out.inputs.filter((i) => i.options).map((i) => i.name))
-  const fns = new Map<string, N>()
-  for (const st of body) {
-    if (st.type === 'FunctionDeclaration' && st.id) fns.set(st.id.name, st)
-    if (st.type === 'VariableDeclaration') for (const d of st.declarations as N[]) if (d.id.type === 'Identifier' && /Function/.test(d.init?.type ?? '')) fns.set(d.id.name, d.init)
-  }
-  const followed = new Set<N>()
-  const assigned = (n: N | null | undefined): void => {
-    if (!n || typeof n !== 'object' || typeof n.type !== 'string' || /Function/.test(n.type)) return
-    const target = n.type === 'AssignmentExpression' ? n.left : n.type === 'UpdateExpression' ? n.argument : undefined
-    if (target?.type === 'Identifier' && transformed.has(target.name)) fail(`defModel(): "${target.name}" has get or set, so the script doesn't assign it as it starts (the server would show it without get): assign it in a handler or an effect`, n.start)
-    if (n.type === 'CallExpression') {
-      const callee = n.callee.type === 'Identifier' ? fns.get(n.callee.name) : /Function/.test(n.callee.type) ? n.callee : undefined
-      if (callee && !followed.has(callee)) { followed.add(callee); assigned(callee.body) }
-    }
-    for (const [k, v] of Object.entries(n)) if (k !== 'loc') Array.isArray(v) ? v.forEach((c) => assigned(c as N)) : v && typeof v === 'object' && assigned(v as N)
-  }
-  if (transformed.size) body.forEach((b) => assigned(b))
   return out
 }
 

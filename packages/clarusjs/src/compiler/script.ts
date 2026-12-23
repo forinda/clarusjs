@@ -1,5 +1,5 @@
 // <script> analysis and signal rewrites. Reads `count` → `count.get()`, writes `count++` → `count.set(count.get() + 1)`.
-import { freeNames } from './free-names.ts'
+import { freeNames, resolve } from './free-names.ts'
 import { tokenizer, parse as acornParse, parseExpressionAt } from 'acorn'
 import { FOR_IMPLICIT } from './parse.ts'
 import { ClarusError } from './errors.ts'
@@ -1090,6 +1090,23 @@ export function provideGetters(code: string): string {
 }
 
 /** `browser`: a render module that runs in the browser (a client route, a child an island re-renders). */
+/**
+ * The server's script with each write to a model with options (`names`) sent through its __cl_m_ box (inputsLine in
+ * shared.ts): `count = 3`, `count++`, `[count] = xs`, `({ count } = o)`, `for (count of xs)`, wherever it runs, by
+ * scope (a parameter or local of that name is left alone). Returns the code and the names it found written.
+ */
+export function modelWrites(code: string, names: Set<string>, local: (name: string) => string = (n) => n): { code: string; written: Set<string> } {
+  const written = new Set<string>()
+  if (!names.size) return { code, written }
+  const at = resolve(parseScript(code)).filter((x) => x.write && names.has(x.id.name)).sort((a, b) => b.id.start - a.id.start)
+  let out = code
+  for (const x of at) {
+    written.add(x.id.name)
+    out = out.slice(0, x.id.start) + (x.shorthand ? `${x.id.name}: ` : '') + `__cl_m_${local(x.id.name)}.v` + out.slice(x.id.end)
+  }
+  return { code: out, written }
+}
+
 export function rewriteServer(code: string, browser = false): string {
   const ast = parseScript(code)
   // A top-level derived is computed again once the script has run, from the final state (#883): at its own line it

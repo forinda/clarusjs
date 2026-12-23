@@ -19,30 +19,49 @@ const lexical = (stmts: N[]): string[] => stmts.flatMap((st) => {
   if (st.type === 'ImportDeclaration') return (st.specifiers as N[]).map((x) => x.local.name)
   return []
 })
-// What var declares in a function, wherever in it (not in functions inside it)
+// What var declares in a function, wherever in it (not in functions or classes inside it: a static block's var is
+// its own, #1788 review)
 const vars = (n: N): string[] => {
-  if (!n || typeof n !== 'object' || typeof n.type !== 'string' || /Function/.test(n.type)) return []
+  if (!n || typeof n !== 'object' || typeof n.type !== 'string' || /Function|Class/.test(n.type)) return []
   const here = n.type === 'VariableDeclaration' && n.kind === 'var' ? (n.declarations as N[]).flatMap((d) => bound(d.id)) : []
   return [...here, ...Object.entries(n).flatMap(([k, v]) => (k === 'loc' ? [] : Array.isArray(v) ? v.flatMap(vars) : v && typeof v === 'object' ? vars(v) : []))]
 }
 const SKIP = new Set(['loc', 'typeAnnotation', 'typeArguments', 'typeParameters', 'returnType'])
 
+/** A reference to a name no scope inside the code declares: whether it writes it, and whether it's a shorthand
+ * ({ count } = x), where the key is the same node. */
+export type Free = { id: N; write: boolean; shorthand: boolean }
+
 /** Each Identifier in `root` that reads (or writes) a name no scope inside `root` declares. */
 export function freeNames(root: N): N[] {
-  const out: N[] = []
+  return resolve(root).map((x) => x.id)
+}
+
+/** freeNames(), with which ones write. */
+export function resolve(root: N): Free[] {
+  const out: Free[] = []
+  let shorthand = false
   const scope = (names: string[], up: Scope | null): Scope => ({ names: new Set(names), up })
-  const ref = (id: N, s: Scope | null) => { for (let x = s; x; x = x.up) if (x.names.has(id.name)) return; out.push(id) }
+  const ref = (id: N, s: Scope | null, write = false) => {
+    for (let x = s; x; x = x.up) if (x.names.has(id.name)) return
+    out.push({ id, write, shorthand: write && shorthand })
+  }
   // a pattern: a binding's names are declared already; an assignment's are references. Defaults and computed keys read.
   const pattern = (p: N, s: Scope | null, binding: boolean): void => {
     if (!p) return
-    if (p.type === 'Identifier') { if (!binding) ref(p, s); return }
+    if (p.type === 'Identifier') { if (!binding) ref(p, s, true); return }
     if (p.type === 'AssignmentPattern') { pattern(p.left, s, binding); visit(p.right, s); return }
     if (p.type === 'RestElement') return pattern(p.argument, s, binding)
     if (p.type === 'ArrayPattern') { for (const e of p.elements) pattern(e, s, binding); return }
     if (p.type === 'ObjectPattern') {
       for (const x of p.properties) {
         if (x.type === 'RestElement') pattern(x, s, binding)
-        else { if (x.computed) visit(x.key, s); pattern(x.value, s, binding) }
+        else {
+          if (x.computed) visit(x.key, s)
+          shorthand = !!x.shorthand && x.value.type === 'Identifier'
+          pattern(x.value, s, binding)
+          shorthand = false
+        }
       }
       return
     }
@@ -70,10 +89,11 @@ export function freeNames(root: N): N[] {
       case 'ClassExpression': case 'ClassDeclaration': {
         const cs = t === 'ClassExpression' && n.id ? scope([n.id.name], s) : s
         visit(n.superClass, cs)
-        for (const m of n.body.body) { if (m.computed) visit(m.key, cs); visit(m.value, cs); if (m.type === 'StaticBlock') visit({ type: 'BlockStatement', body: m.body }, cs) }
+        for (const m of n.body.body) { if (m.type === 'StaticBlock') { visit(m, cs); continue } if (m.computed) visit(m.key, cs); visit(m.value, cs) }
         return
       }
-      case 'BlockStatement': case 'StaticBlock': { const bs = scope(lexical(n.body), s); for (const st of n.body) visit(st, bs); return }
+      case 'StaticBlock': { const bs = scope([...vars({ type: 'BlockStatement', body: n.body }), ...lexical(n.body)], s); for (const st of n.body) visit(st, bs); return }
+      case 'BlockStatement': { const bs = scope(lexical(n.body), s); for (const st of n.body) visit(st, bs); return }
       case 'SwitchStatement': {
         visit(n.discriminant, s)
         const ss = scope(lexical((n.cases as N[]).flatMap((c) => c.consequent)), s)
@@ -83,12 +103,14 @@ export function freeNames(root: N): N[] {
       case 'ForStatement': case 'ForInStatement': case 'ForOfStatement': {
         const head = t === 'ForStatement' ? n.init : n.left
         const fs = head?.type === 'VariableDeclaration' && head.kind !== 'var' ? scope(lexical([head]), s) : s
-        for (const k of ['init', 'left', 'right', 'test', 'update', 'body']) visit(n[k], fs)
+        if (t !== 'ForStatement' && head?.type !== 'VariableDeclaration') pattern(head, fs, false) // for (count of xs) writes it
+        for (const k of ['init', 'left', 'right', 'test', 'update', 'body']) if (k !== 'left' || head?.type === 'VariableDeclaration') visit(n[k], fs)
         return
       }
       case 'CatchClause': { const cs = scope(bound(n.param), s); pattern(n.param, cs, true); visit(n.body, cs); return }
       case 'VariableDeclarator': pattern(n.id, s, true); return visit(n.init, s)
       case 'AssignmentExpression': pattern(n.left, s, false); return visit(n.right, s)
+      case 'UpdateExpression': return n.argument.type === 'Identifier' ? ref(n.argument, s, true) : visit(n.argument, s)
       case 'MemberExpression': visit(n.object, s); if (n.computed) visit(n.property, s); return
       case 'Property': case 'PropertyDefinition': case 'MethodDefinition': if (n.computed) visit(n.key, s); return visit(n.value, s)
       case 'LabeledStatement': return visit(n.body, s)

@@ -22,3 +22,10 @@ test('property names and member properties aren\'t reads; shorthand values and c
 test('a module\'s imports and declarations are in scope; a class expression sees its own name', () => {
   expect(free("import { a } from 'm'; const b = 1; class C extends D { m() { return a + b + C } } (class E { n = E })")).toEqual(['D'])
 })
+
+test('a static block\'s var is its own; writes are told from reads (#1788 review)', async () => {
+  expect(free('() => { class C { static { var limit = 0 } } return limit }')).toEqual(['limit'])
+  const { resolve } = await import('../../src/compiler/free-names.ts')
+  const w = resolve(Parser.parse('a = b; c++; [d] = e; ({ f } = g); for (h of i);', { ecmaVersion: 'latest' })).map((x: { id: { name: string }; write: boolean; shorthand: boolean }) => `${x.id.name}${x.write ? '!' : ''}${x.shorthand ? 's' : ''}`)
+  expect(w).toEqual(['a!', 'b', 'c!', 'd!', 'e', 'f!s', 'g', 'h!', 'i'])
+})

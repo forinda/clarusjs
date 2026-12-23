@@ -4,13 +4,14 @@ export function render(__cl_props = {}, __cl_slots, __cl_opts) {
   for (const __cl_k in __cl_slots) if (![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <model-options> has no <slot /> for the content passed to it" : "[clarusjs] <model-options> has no slot \"" + __cl_k + '"');
   let { count = 0 } = __cl_props;
   const __cl_raw_count = count;
-  { const __cl_o = {
+  const __cl_o_count = {
     get: (v) => Math.max(0, v),
     set(v) {
       if (v > 10) throw new RangeError('at most 10')
       return Math.round(v)
     },
-  }; if (__cl_o.get) count = __cl_o.get(count) }
+  };
+  if (__cl_o_count.get) count = __cl_o_count.get(count);
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
   const __cl_attrs = { ...__cl_passed(__cl_props, ["count","data-cl-persist"]), ...__cl_opts?.marks };
   // Read never below zero; written rounded, and never past 10

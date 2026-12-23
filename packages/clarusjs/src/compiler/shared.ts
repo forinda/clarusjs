@@ -8,7 +8,7 @@ import { bindable } from './parse.ts'
  * `const { start = 0, name } = props`, or '' when the component has no inputs. `let` when one is a model: the script
  * assigns it (#901: a function doing so wouldn't bundle, and would throw on the server).
  */
-export function inputsLine(ir: ComponentIR): string {
+export function inputsLine(ir: ComponentIR, written?: Set<string>): string {
   if (!ir.inputs.length) return ''
   const parts = ir.inputs.map((i) => {
     const local = propLocal(ir, i.name)
@@ -16,10 +16,13 @@ export function inputsLine(ir: ComponentIR): string {
     return i.default !== undefined ? `${bound} = ${i.default}` : bound
   })
   // defModel(() => d, { get }) (#833·8): the model reads through get, here too; the island is sent the value as it
-  // came (__cl_raw_), which the browser reads through get in its turn
+  // came (__cl_raw_), which the browser reads through get in its turn. One the script writes (`written`) gets
+  // __cl_m_x, whose v the script's writes go through (modelWrites in script.ts): set, then get, as the browser's
+  // model does, so the server shows what the browser will (#1788 review).
   const got = ir.inputs.filter((i) => i.options).map((i) => {
     const local = propLocal(ir, i.name)
-    return `  const __cl_raw_${local} = ${local};\n  { const __cl_o = ${i.options}; if (__cl_o.get) ${local} = __cl_o.get(${local}) }\n`
+    const box = written?.has(i.name) ? `  const __cl_m_${local} = { get v() { return ${local} }, set v(v) { if (__cl_o_${local}.set) v = __cl_o_${local}.set(v); ${local} = __cl_o_${local}.get ? __cl_o_${local}.get(v) : v } };\n` : ''
+    return `  const __cl_raw_${local} = ${local};\n  const __cl_o_${local} = ${i.options};\n  if (__cl_o_${local}.get) ${local} = __cl_o_${local}.get(${local});\n${box}`
   })
   return `  ${ir.inputs.some((i) => i.model) ? 'let' : 'const'} { ${parts.join(', ')} } = __cl_props;\n${got.join('')}`
 }
