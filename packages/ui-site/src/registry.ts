@@ -410,6 +410,7 @@ export const registry: Entry[] = [
     parts: [],
     uses: [],
     island: false,
+    examples: ['plans', 'invoices'],
   },
   {
     name: 'virtual-list',
@@ -447,6 +448,7 @@ export const registry: Entry[] = [
     parts: ['tree.js'],
     uses: [],
     island: true,
+    examples: ['move', 'help'],
     since: '0.8.0',
     sections: ['focus', 'tree', 'motion'],
   },
@@ -627,6 +629,7 @@ export const registry: Entry[] = [
     parts: ['tabs.tscl', 'tab-list.tscl', 'tab.tscl', 'tab-panel.tscl'],
     uses: [],
     island: true,
+    examples: ['settings', 'billing'],
     since: '0.1.0',
     sections: ['focus', 'tabs', 'motion'],
   },
@@ -940,6 +943,7 @@ export const registry: Entry[] = [
     parts: [],
     uses: [],
     island: false,
+    examples: ['results', 'orders'],
   },
   {
     name: 'collapsible',
@@ -951,6 +955,7 @@ export const registry: Entry[] = [
     parts: [],
     uses: [],
     island: false,
+    examples: ['faq', 'summary'],
   },
   {
     name: 'empty',

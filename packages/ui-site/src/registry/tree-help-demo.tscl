@@ -1,0 +1,66 @@
+@import './tree.css'
+{{-- A help centre: topics in a tree beside the article picked, as in a docs sidebar. A topic opens and closes; an
+     article shows in the pane. --}}
+
+<script lang="ts">
+  import { tree } from '@clarusjs/ui-primitives/tree.js'
+  const articles: Record<string, string> = {
+    'Reset your password': 'Choose Forgot password on the sign-in page; the link we send works for an hour.',
+    'Two-step sign-in': 'Turn it on under Settings › Security, then scan the code with an authenticator app.',
+    'Change your plan': 'Settings › Billing › Change plan. The new price starts at once, prorated.',
+    'Download invoices': 'Settings › Billing › Invoices lists every one as a PDF.',
+  }
+  let open = state('')
+  const wire = (el: HTMLElement): (() => void) => tree(el, { onSelect: (item) => { if (item.dataset.article) open = item.dataset.article } })
+</script>
+
+<div class="help">
+  <ul data-part="tree" role="tree" aria-label="Help topics" [use]="wire">
+    <li role="treeitem" aria-expanded="true">
+      <span data-part="tree-label">Account</span>
+      <ul role="group">
+        <li role="treeitem" data-article="Reset your password"><span data-part="tree-label">Reset your password</span></li>
+        <li role="treeitem" data-article="Two-step sign-in"><span data-part="tree-label">Two-step sign-in</span></li>
+      </ul>
+    </li>
+    <li role="treeitem" aria-expanded="false">
+      <span data-part="tree-label">Billing</span>
+      <ul role="group">
+        <li role="treeitem" data-article="Change your plan"><span data-part="tree-label">Change your plan</span></li>
+        <li role="treeitem" data-article="Download invoices"><span data-part="tree-label">Download invoices</span></li>
+      </ul>
+    </li>
+  </ul>
+  <article class="pane" aria-live="polite">
+    @if (open) {
+      <h4>{{ open }}</h4>
+      <p>{{ articles[open] }}</p>
+    } @else {
+      <p>Pick a topic to read it here.</p>
+    }
+  </article>
+</div>
+
+<style scoped>
+  :scope {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-4);
+  }
+  [data-part='tree'] {
+    flex: 0 1 14rem;
+  }
+  .pane {
+    flex: 1 1 14rem;
+    padding: var(--ui-space-3);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-md);
+  }
+  h4,
+  p {
+    margin: 0;
+  }
+  h4 {
+    margin-block-end: var(--ui-space-2);
+  }
+</style>

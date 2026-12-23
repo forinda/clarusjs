@@ -21,6 +21,24 @@ Plain links, no JavaScript: `href` is a pattern with `{page}` (`/posts?page={pag
 
 <<< ../../registry/pagination-demo.tscl
 
+## Examples
+
+### Search results
+
+What's shown, of how many, above the list, and the pages under it. On a site each link asks the server for its page (`?page=3`).
+
+<div class="demo-frame"><paginationResultsDemo /></div>
+
+<<< ../../registry/pagination-results-demo.tscl
+
+### Under a table
+
+The table's pages, with a `label` naming them, so a page with two lists has two navigations a screen reader tells apart.
+
+<div class="demo-frame"><paginationOrdersDemo /></div>
+
+<<< ../../registry/pagination-orders-demo.tscl
+
 ## API
 
 <componentApi name="pagination" />

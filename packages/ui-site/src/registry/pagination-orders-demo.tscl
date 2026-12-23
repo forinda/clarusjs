@@ -1,0 +1,41 @@
+@import uiTable from './table.tscl'
+@import uiPagination from './pagination.tscl'
+{{-- Under a table: the table's pages, labelled for the table, so a page with two lists has two navigations a screen
+     reader tells apart. --}}
+
+<script server>
+  const orders = [
+    { id: '#2051', date: '12 Mar', total: '€49.00' },
+    { id: '#2050', date: '11 Mar', total: '€12.50' },
+    { id: '#2049', date: '11 Mar', total: '€230.00' },
+  ]
+</script>
+
+<div class="orders">
+  <uiTable caption="Orders, page 2 of 4">
+    <thead>
+      <tr>
+        <th scope="col">Order</th>
+        <th scope="col">Date</th>
+        <th scope="col">Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (o of orders; track o.id) {
+        <tr>
+          <td>{{ o.id }}</td>
+          <td>{{ o.date }}</td>
+          <td>{{ o.total }}</td>
+        </tr>
+      }
+    </tbody>
+  </uiTable>
+  <uiPagination [page]="2" [pages]="4" href="#page-{page}" label="Order pages" />
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+</style>

@@ -1,0 +1,50 @@
+@import './tree.css'
+@import uiButton from './button.tscl'
+{{-- Moving a file: pick a folder in the tree (Enter, or a click), and Move says where it goes. --}}
+
+<script lang="ts">
+  import { tree } from '@clarusjs/ui-primitives/tree.js'
+  let folder = state('')
+  let moved = state('')
+  const wire = (el: HTMLElement): (() => void) => tree(el, { onSelect: (item) => { folder = item.dataset.path ?? ''; moved = '' } })
+</script>
+
+<div class="move">
+  <p class="file">Move <strong>q3-report.pdf</strong> to:</p>
+  <ul data-part="tree" role="tree" aria-label="Folders" [use]="wire">
+    <li role="treeitem" aria-expanded="true" data-path="Documents">
+      <span data-part="tree-label">Documents</span>
+      <ul role="group">
+        <li role="treeitem" aria-expanded="false" data-path="Documents/Finance">
+          <span data-part="tree-label">Finance</span>
+          <ul role="group">
+            <li role="treeitem" data-path="Documents/Finance/2026"><span data-part="tree-label">2026</span></li>
+          </ul>
+        </li>
+        <li role="treeitem" data-path="Documents/Letters"><span data-part="tree-label">Letters</span></li>
+      </ul>
+    </li>
+    <li role="treeitem" data-path="Shared"><span data-part="tree-label">Shared</span></li>
+  </ul>
+  <div class="row">
+    <uiButton [disabled]="!folder" (click)="moved = folder">{{ folder ? 'Move to ' + folder.split('/').pop() : 'Move' }}</uiButton>
+    <span class="out" aria-live="polite">{{ moved ? 'Moved to ' + moved + '.' : '' }}</span>
+  </div>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    max-width: 320px;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-3);
+    align-items: center;
+  }
+  .file {
+    margin: 0;
+  }
+</style>

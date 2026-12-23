@@ -1,0 +1,57 @@
+@import './tabs.css'
+@import uiTabs from '@clarusjs/ui-primitives/tabs.tscl'
+@import uiTabList from '@clarusjs/ui-primitives/tab-list.tscl'
+@import uiTab from '@clarusjs/ui-primitives/tab.tscl'
+@import uiTabPanel from '@clarusjs/ui-primitives/tab-panel.tscl'
+@import uiField from './field.tscl'
+@import uiButton from './button.tscl'
+{{-- Account settings, a form per tab. A tab with changes not saved says so in its name, so switching away doesn't
+     lose track of them. --}}
+
+<script lang="ts">
+  let tab = state('profile')
+  let name = state('Ada Lovelace')
+  let savedName = state('Ada Lovelace')
+  let email = state('ada@example.com')
+  let savedEmail = state('ada@example.com')
+  let note = state('')
+  const changed = derived(() => ({ profile: name !== savedName, email: email !== savedEmail }))
+</script>
+
+<div class="settings">
+  <uiTabs id="account" label="Account settings" [(value)]="tab">
+    <uiTabList>
+      <uiTab value="profile">Profile{{ changed.profile ? ' •' : '' }}</uiTab>
+      <uiTab value="email">Email{{ changed.email ? ' •' : '' }}</uiTab>
+    </uiTabList>
+    <uiTabPanel value="profile">
+      <form class="pane" (submit)="$event.preventDefault(); savedName = name; note = 'Profile saved.'">
+        <uiField id="acc-name" label="Display name" placeholder="Ada Lovelace" [(value)]="name" />
+        <uiButton type="submit" [disabled]="!changed.profile">Save profile</uiButton>
+      </form>
+    </uiTabPanel>
+    <uiTabPanel value="email">
+      <form class="pane" (submit)="$event.preventDefault(); savedEmail = email; note = 'Email saved: we sent a link to confirm it.'">
+        <uiField id="acc-email" label="Email" type="email" placeholder="name@example.com" [(value)]="email" />
+        <uiButton type="submit" [disabled]="!changed.email">Save email</uiButton>
+      </form>
+    </uiTabPanel>
+  </uiTabs>
+  <p class="out" aria-live="polite">{{ note }}</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  .pane {
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: start;
+    padding-block: var(--ui-space-3);
+  }
+  p {
+    margin: 0;
+  }
+</style>

@@ -21,6 +21,24 @@ The parts come from `@clarusjs/ui-primitives`; the look is `tabs.css`, imported 
 
 <<< ../../registry/tabs-demo.tscl
 
+## Examples
+
+### Account settings
+
+A form in each tab. A tab with changes not saved gets a dot in its name, so they aren't lost track of when switching away; Save is on only once something changed.
+
+<div class="demo-frame"><tabsSettingsDemo /></div>
+
+<<< ../../registry/tabs-settings-demo.tscl
+
+### Billing period
+
+Monthly or yearly: each tab lists the plans at that price, and the line under the tabs follows the one picked through `[(value)]`.
+
+<div class="demo-frame"><tabsBillingDemo /></div>
+
+<<< ../../registry/tabs-billing-demo.tscl
+
 ## API
 
 <componentApi name="tabs" />

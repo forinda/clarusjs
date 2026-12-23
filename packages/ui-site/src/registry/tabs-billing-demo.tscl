@@ -1,0 +1,61 @@
+@import './tabs.css'
+@import uiTabs from '@clarusjs/ui-primitives/tabs.tscl'
+@import uiTabList from '@clarusjs/ui-primitives/tab-list.tscl'
+@import uiTab from '@clarusjs/ui-primitives/tab.tscl'
+@import uiTabPanel from '@clarusjs/ui-primitives/tab-panel.tscl'
+{{-- Monthly or yearly billing: each tab shows the plans at that period's price, and the summary below follows the
+     tab picked ([(value)]). --}}
+
+<script lang="ts">
+  const plans = [
+    { name: 'Starter', month: 9 },
+    { name: 'Team', month: 29 },
+  ]
+  let period = state('month')
+  const year = (m: number) => m * 10 // two months free
+</script>
+
+<div class="billing">
+  <uiTabs id="billing" label="Billing period" [(value)]="period">
+    <uiTabList>
+      <uiTab value="month">Monthly</uiTab>
+      <uiTab value="year">Yearly (2 months free)</uiTab>
+    </uiTabList>
+    <uiTabPanel value="month">
+      <ul class="plans">
+        @for (p of plans; track p.name) {
+          <li><strong>{{ p.name }}</strong> €{{ p.month }} a month</li>
+        }
+      </ul>
+    </uiTabPanel>
+    <uiTabPanel value="year">
+      <ul class="plans">
+        @for (p of plans; track p.name) {
+          <li><strong>{{ p.name }}</strong> €{{ year(p.month) }} a year</li>
+        }
+      </ul>
+    </uiTabPanel>
+  </uiTabs>
+  <p class="out" aria-live="polite">{{ period === 'year' ? 'Billed once a year. Team saves €' + (29 * 12 - year(29)) + '.' : 'Billed every month. Cancel any time.' }}</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  .plans {
+    display: grid;
+    gap: var(--ui-space-2);
+    margin: 0;
+    padding: var(--ui-space-3) 0 0;
+    list-style: none;
+  }
+  strong {
+    display: inline-block;
+    min-width: 6rem;
+  }
+  p {
+    margin: 0;
+  }
+</style>

@@ -1,0 +1,52 @@
+@import uiTable from './table.tscl'
+{{-- Plans compared: each feature a row header (scope="row"), so a screen reader says the feature with each cell.
+     ✓ and – carry words for it too. --}}
+
+<script server>
+  const rows = [
+    { feature: 'Projects', starter: '3', team: 'Unlimited' },
+    { feature: 'Members', starter: '1', team: 'Up to 20' },
+    { feature: 'Single sign-on', starter: false, team: true },
+    { feature: 'Audit log', starter: false, team: true },
+    { feature: 'Email support', starter: true, team: true },
+  ]
+</script>
+
+<div class="plans">
+  <uiTable caption="Plans compared">
+    <thead>
+      <tr>
+        <th scope="col">Feature</th>
+        <th scope="col">Starter</th>
+        <th scope="col">Team</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (r of rows; track r.feature) {
+        <tr>
+          <th scope="row">{{ r.feature }}</th>
+          @for (v of [r.starter, r.team]; track $index) {
+            <td>
+              @if (typeof v === 'string') {
+                {{ v }}
+              } @else {
+                <span aria-hidden="true">{{ v ? '✓' : '–' }}</span><span class="sr">{{ v ? 'Included' : 'Not included' }}</span>
+              }
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </uiTable>
+</div>
+
+<style scoped>
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

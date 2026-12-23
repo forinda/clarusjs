@@ -1,0 +1,34 @@
+@import uiPagination from './pagination.tscl'
+{{-- Search results: what's shown, of how many, above the list, and the pages under it. On a site the server renders
+     the page in the link (?page=3); here the links stay on this page. --}}
+
+<script server>
+  const page = 3
+  const per = 10
+  const total = 94
+  const titles = ['Islands', 'Signals', 'Slots', 'Forms', 'Routing', 'Fetching data', 'Styling', 'Testing', 'Deploying', 'Plugins']
+</script>
+
+<div class="results">
+  <p class="count">Showing {{ (page - 1) * per + 1 }}–{{ Math.min(page * per, total) }} of {{ total }} results for “guide”</p>
+  <ol [start]="(page - 1) * per + 1" aria-label="Results">
+    @for (t of titles.slice(0, 4); track t) {
+      <li><a href="#page-3">{{ t }} guide</a></li>
+    }
+  </ol>
+  <uiPagination [page]="page" [pages]="Math.ceil(total / per)" href="#page-{page}" label="Result pages" />
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  .count,
+  ol {
+    margin: 0;
+  }
+  .count {
+    color: var(--ui-muted);
+  }
+</style>
