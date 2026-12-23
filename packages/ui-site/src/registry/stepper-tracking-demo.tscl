@@ -1,0 +1,24 @@
+@import uiStepper from './stepper.tscl'
+{{-- Where an order is: the steps behind it complete, and a line under them says what happens next. --}}
+
+<section class="tracking" aria-labelledby="tracking-title">
+  <h3 id="tracking-title">Order 10482</h3>
+  <uiStepper label="Delivery" [steps]="['Ordered', 'Packed', 'Shipped', 'Delivered']" [current]="2" />
+  <p>Shipped Monday from Mombasa. Arrives Thursday, 9:00 to 13:00.</p>
+</section>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    max-width: 32rem;
+  }
+  h3 {
+    margin: 0;
+    font-size: var(--ui-text-base);
+  }
+  p {
+    margin: 0;
+    color: var(--ui-muted);
+  }
+</style>

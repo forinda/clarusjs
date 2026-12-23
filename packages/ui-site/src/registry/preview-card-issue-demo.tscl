@@ -1,0 +1,56 @@
+@import './preview-card.css'
+@import uiPreviewCard from '@clarusjs/ui-primitives/preview-card.tscl'
+@import uiPreviewCardTrigger from '@clarusjs/ui-primitives/preview-card-trigger.tscl'
+{{-- Release notes that link to issues: each card says what the issue was and whether it's closed, without leaving. --}}
+
+<section class="notes" aria-labelledby="issue-notes">
+  <h3 id="issue-notes">Version 2.4</h3>
+  <ul>
+    <li>Exports keep their column order (<uiPreviewCardTrigger target="issue-412" href="#issue-412-page">#412</uiPreviewCardTrigger>).</li>
+    <li>Search finds names with accents (<uiPreviewCardTrigger target="issue-398" href="#issue-398-page">#398</uiPreviewCardTrigger>).</li>
+  </ul>
+  <uiPreviewCard id="issue-412">
+    <div class="issue">
+      <span class="state">Closed</span>
+      <strong>CSV export reorders columns</strong>
+      <span>Opened by Amara · 6 comments · bug, export</span>
+    </div>
+  </uiPreviewCard>
+  <uiPreviewCard id="issue-398">
+    <div class="issue">
+      <span class="state">Closed</span>
+      <strong>Searching "José" finds nothing</strong>
+      <span>Opened by Diego · 3 comments · bug, search</span>
+    </div>
+  </uiPreviewCard>
+</section>
+
+<style scoped>
+  :scope {
+    max-width: 30rem;
+  }
+  h3 {
+    margin: 0 0 var(--ui-space-2);
+    font-size: var(--ui-text-base);
+  }
+  ul {
+    margin: 0;
+    padding-inline-start: var(--ui-space-5);
+  }
+  .issue {
+    display: grid;
+    gap: var(--ui-space-1);
+    max-width: 18rem;
+  }
+  .issue > span:last-child {
+    color: var(--ui-muted);
+  }
+  .state {
+    justify-self: start;
+    padding: 0 var(--ui-space-2);
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-success-soft);
+    color: var(--ui-success-soft-fg);
+    font-size: var(--ui-text-sm);
+  }
+</style>

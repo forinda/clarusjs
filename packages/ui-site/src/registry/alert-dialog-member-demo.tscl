@@ -1,0 +1,72 @@
+@import './dialog.css'
+@import uiAlertDialog from './alert-dialog.tscl'
+@import uiDialogTrigger from '@clarusjs/ui-primitives/dialog-trigger.tscl'
+@import uiDialogClose from '@clarusjs/ui-primitives/dialog-close.tscl'
+{{-- One alert for a whole list: the row's Remove says who, and the alert names them. --}}
+
+<script lang="ts">
+  let members = state([
+    { id: 'ada', name: 'Ada Okafor', role: 'Owner' },
+    { id: 'grace', name: 'Grace Wanjiku', role: 'Editor' },
+    { id: 'tomas', name: 'Tomás Reyes', role: 'Viewer' },
+  ])
+  let pending = state({ id: '', name: '' })
+  let status = state('')
+  function remove() {
+    members = members.filter((m) => m.id !== pending.id)
+    status = pending.name + ' was removed from the team.'
+  }
+</script>
+
+<div class="team">
+  <ul>
+    @for (m of members; track m.id) {
+      <li>
+        <span class="who"><strong>{{ m.name }}</strong> <span>{{ m.role }}</span></span>
+        @if (m.role !== 'Owner') {
+          <uiDialogTrigger target="member-remove" [aria-label]="'Remove ' + m.name" (click)="pending = { id: m.id, name: m.name }">Remove</uiDialogTrigger>
+        }
+      </li>
+    }
+  </ul>
+  <p class="out" role="status">{{ status }}</p>
+  <uiAlertDialog id="member-remove">
+    @slot('title') {
+      Remove {{ pending.name }}?
+    }
+    They lose access to the team's projects at once. You can invite them again later.
+    @slot('actions') {
+      <uiDialogClose target="member-remove">Cancel</uiDialogClose>
+      <button type="button" commandfor="member-remove" command="close" data-part="close" (click)="remove()">Remove</button>
+    }
+  </uiAlertDialog>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-2);
+    max-width: 28rem;
+  }
+  ul {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-3);
+    padding: var(--ui-space-2) 0;
+    border-bottom: 1px solid var(--ui-border);
+  }
+  .who span {
+    color: var(--ui-muted);
+  }
+  .out {
+    margin: 0;
+    color: var(--ui-muted);
+  }
+</style>

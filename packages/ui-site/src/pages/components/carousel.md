@@ -26,6 +26,24 @@ Put the slides inside, one element each (a `<div>` or an `<article>`: each slide
 
 <<< ../../registry/carousel-demo.tscl
 
+## Examples
+
+### Product photos
+
+One photo at a time, each with a caption that says what it shows (and is its text alternative).
+
+<div class="demo-frame"><carouselGalleryDemo /></div>
+
+<<< ../../registry/carousel-gallery-demo.tscl
+
+### Getting started
+
+First-run tips as cards: swipe or use the dots, one thing to do on each.
+
+<div class="demo-frame"><carouselOnboardingDemo /></div>
+
+<<< ../../registry/carousel-onboarding-demo.tscl
+
 ## API
 
 <componentApi name="carousel" />

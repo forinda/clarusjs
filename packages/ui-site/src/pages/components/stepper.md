@@ -24,6 +24,24 @@ description: "Where a visitor is in a few steps, as a list: complete, current an
 
 <<< ../../registry/stepper-demo.tscl
 
+## Examples
+
+### Order tracking
+
+Where an order is: the steps behind it complete, and a line under them says what happens next.
+
+<div class="demo-frame"><stepperTrackingDemo /></div>
+
+<<< ../../registry/stepper-tracking-demo.tscl
+
+### Workspace setup
+
+Back and Next move through the steps, and the stepper follows; Finish completes them all.
+
+<div class="demo-frame"><stepperSetupDemo /></div>
+
+<<< ../../registry/stepper-setup-demo.tscl
+
 ## API
 
 <componentApi name="stepper" />

@@ -304,6 +304,7 @@ export const registry: Entry[] = [
     parts: [],
     uses: [],
     island: true,
+    examples: ['gallery', 'onboarding'],
   },
   {
     name: 'stepper',
@@ -316,6 +317,7 @@ export const registry: Entry[] = [
     uses: [],
     example: ['field', 'button'],
     island: false,
+    examples: ['tracking', 'setup'],
   },
   {
     name: 'card',
@@ -560,6 +562,7 @@ export const registry: Entry[] = [
     parts: ['preview-card.tscl', 'preview-card-trigger.tscl'],
     uses: [],
     island: true,
+    examples: ['mention', 'issue'],
     since: '0.4.0',
     sections: ['focus', 'preview-card', 'motion'],
   },
@@ -1045,6 +1048,7 @@ export const registry: Entry[] = [
     parts: ['dialog.tscl', 'dialog-trigger.tscl', 'dialog-close.tscl'],
     uses: ['dialog'],
     island: false,
+    examples: ['discard', 'member'],
     since: '0.1.0',
   },
   {
@@ -1169,6 +1173,7 @@ export const registry: Entry[] = [
     parts: ['dialog-trigger.tscl'],
     uses: ['sheet'],
     island: true,
+    examples: ['app', 'docs'],
     since: '0.2.0',
   },
   {

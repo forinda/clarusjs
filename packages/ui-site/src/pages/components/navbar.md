@@ -19,6 +19,24 @@ description: "The bar at the top of a site: logo, links or menus, actions; on ph
 
 <<< ../../registry/navbar-demo.tscl
 
+## Examples
+
+### App top bar
+
+The page you're on is marked with `aria-current`, and on a phone the links fold into the menu sheet.
+
+<div class="demo-frame"><navbarAppDemo /></div>
+
+<<< ../../registry/navbar-app-demo.tscl
+
+### Docs header
+
+The version beside the name, the sections, and the source one click away.
+
+<div class="demo-frame"><navbarDocsDemo /></div>
+
+<<< ../../registry/navbar-docs-demo.tscl
+
 ## API
 
 <componentApi name="navbar" />

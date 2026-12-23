@@ -1,0 +1,59 @@
+@import './preview-card.css'
+@import uiPreviewCard from '@clarusjs/ui-primitives/preview-card.tscl'
+@import uiPreviewCardTrigger from '@clarusjs/ui-primitives/preview-card-trigger.tscl'
+{{-- Mentions in a comment: resting on a name shows who they are and their time of day, before you write back. --}}
+
+<article class="comment">
+  <header><strong>Ruth Mwangi</strong> <time datetime="2026-12-22T09:14">Tue 09:14</time></header>
+  <p>
+    <uiPreviewCardTrigger target="mention-kofi" href="#kofi">@Kofi</uiPreviewCardTrigger> can you take the API part?
+    <uiPreviewCardTrigger target="mention-lena" href="#lena">@Lena</uiPreviewCardTrigger> has the designs.
+  </p>
+  <uiPreviewCard id="mention-kofi">
+    <div class="person">
+      <span class="avatar" aria-hidden="true">KA</span>
+      <span><strong>Kofi Asante</strong><span>Backend engineer · Accra, 08:14</span></span>
+    </div>
+  </uiPreviewCard>
+  <uiPreviewCard id="mention-lena">
+    <div class="person">
+      <span class="avatar" aria-hidden="true">LB</span>
+      <span><strong>Lena Bauer</strong><span>Product designer · Berlin, 09:14</span></span>
+    </div>
+  </uiPreviewCard>
+</article>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-2);
+    max-width: 30rem;
+  }
+  header time {
+    color: var(--ui-muted);
+  }
+  p {
+    margin: 0;
+  }
+  .person {
+    display: flex;
+    gap: var(--ui-space-3);
+    align-items: center;
+  }
+  .person > span:last-child {
+    display: grid;
+  }
+  .person > span:last-child span {
+    color: var(--ui-muted);
+  }
+  .avatar {
+    display: grid;
+    place-items: center;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    border-radius: 50%;
+    background: var(--ui-accent);
+    color: var(--ui-accent-fg);
+    font-weight: var(--ui-weight-medium);
+  }
+</style>

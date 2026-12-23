@@ -1,0 +1,54 @@
+@import uiStepper from './stepper.tscl'
+@import uiButton from './button.tscl'
+{{-- Setting up a workspace in three steps: Back and Next move through them, and the stepper follows. --}}
+
+<script lang="ts">
+  const steps = ['Workspace', 'Team', 'Plan']
+  const text = [
+    'Name your workspace. People you invite see this name.',
+    'Invite up to five people now, or later from Settings.',
+    'Start on the free plan; upgrade when you need more storage.',
+  ]
+  let at = state(0)
+  let done = state(false)
+</script>
+
+<div class="setup">
+  <uiStepper label="Workspace setup" [steps]="steps" [current]="done ? steps.length : at" />
+  @if (done) {
+    <p class="out" role="status">Your workspace is ready.</p>
+  } @else {
+    <h3>{{ steps[at] }}</h3>
+    <p>{{ text[at] }}</p>
+    <div class="actions">
+      <uiButton type="button" variant="outline" [disabled]="at === 0" (click)="at = at - 1">Back</uiButton>
+      @if (at < steps.length - 1) {
+        <uiButton type="button" (click)="at = at + 1">Next</uiButton>
+      } @else {
+        <uiButton type="button" (click)="done = true">Finish</uiButton>
+      }
+    </div>
+  }
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    max-width: 32rem;
+  }
+  h3 {
+    margin: 0;
+    font-size: var(--ui-text-base);
+  }
+  p {
+    margin: 0;
+  }
+  .out {
+    color: var(--ui-muted);
+  }
+  .actions {
+    display: flex;
+    gap: var(--ui-space-2);
+  }
+</style>
