@@ -513,3 +513,9 @@ test('#1760: a required field marks its label (required or aria-required on its 
   expect(rule).toContain("content: '*' / ''") // decoration: the control's own required state is what's announced
   expect(rule).toContain('color: var(--ui-required, var(--ui-danger))')
 })
+
+test('#1253: a field with a prefix or suffix (a child with no data-part) lays it in a row with its control, joined into one box', () => {
+  const adorned = ":where([data-part='field']:has(> :not([data-part], [data-cl-message])))"
+  expect(css).toContain(`${adorned} {\n    grid-template-columns: auto 1fr auto;`)
+  expect(css).toContain(`${adorned} > :where([data-part='control']) {\n    grid-column: 2;`)
+})

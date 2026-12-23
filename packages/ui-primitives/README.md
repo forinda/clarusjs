@@ -69,7 +69,7 @@ Headless `.tscl` components on the platform's own elements, no styles. Import th
 | `switch`, `checkbox` | a native checkbox in its label, `[(checked)]`; the checkbox's `[indeterminate]` is the mixed state, `data-state` names all three; an `indicator` slot for your own check icon |
 | `checkbox-group`, `checkbox-item` | native checkboxes in a fieldset, read from the group's context; an optional "all" box with the mixed state; `[(value)]`, `(change)` |
 | `radio-group`, `radio` | native radios in a fieldset; the radios read the group from context; the group is an island (`[(value)]`, `(change)`) |
-| `field` | label, input, description and error wired by id; Base UI's `data-touched`, `data-dirty`, `data-invalid` |
+| `field` | label, input, description and error wired by id; Base UI's `data-touched`, `data-dirty`, `data-invalid`; `prefix` and `suffix` slots, `control="textarea"` |
 | `fieldset` | `<fieldset>` and `<legend>` with a description; `[disabled]` disables every control in it |
 | `form-errors` | an error summary (`role="alert"`) linking to each field; a link focuses its field |
 | `select` | a native `<select>`, the customizable one (`appearance: base-select`) where the browser has it; `[(value)]`, `(change)` |

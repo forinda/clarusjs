@@ -567,3 +567,18 @@ test('#910·7: the combobox and autocomplete roots render data-state="closed" (o
   expect(await render('combobox', { id: 'c', label: 'Fruit', options: [{ value: 'a', label: 'Apple' }] })).toMatch(/data-part="combobox"[^>]* data-state="closed"/)
   expect(await render('autocomplete', { id: 'a', label: 'Search', options: [] })).toMatch(/data-part="autocomplete"[^>]* data-state="closed"/)
 })
+
+test('#1253 field: prefix and suffix slots sit beside the control; with neither, the markup is what it was', async () => {
+  const plain = await render('field', { id: 'price', label: 'Price' })
+  expect(plain).toMatch(/<label for="price" data-part="label">Price<\/label><input id="price"/) // nothing between
+  expect(plain).toMatch(/data-part="control"[^>]*><p id="price-message"/)
+  const adorned = await render('field', { id: 'price', label: 'Price' }, { prefix: '<span>$</span>', suffix: '<button type="button">Clear</button>' })
+  expect(adorned).toMatch(/<\/label><span>\$<\/span><input id="price"[^>]*data-part="control"[^>]*><button type="button">Clear<\/button><p id="price-message"/)
+})
+
+test('#1253 field: control="textarea" is a <textarea> with the same wiring (ids, description, error, rows)', async () => {
+  const html = await render('field', { id: 'bio', label: 'Bio', control: 'textarea', rows: 3, description: 'A line or two.', error: 'Too long', show: true, value: 'Hi' })
+  expect(html).not.toContain('<input')
+  expect(html).toMatch(/<textarea id="bio"[^>]* rows="3"[^>]* aria-invalid="true" aria-describedby="bio-description bio-error"[^>]* data-part="control">Hi<\/textarea>/)
+  expect(html).toContain('<p id="bio-description" data-part="description">A line or two.</p>')
+})

@@ -1,0 +1,27 @@
+@import uiField from '@clarusjs/ui-primitives/field.tscl'
+<script lang="ts">
+  let shown = state(false)
+</script>
+
+<div class="demo example">
+  <uiField id="adorned-price" label="Price" inputmode="decimal" description="Before tax.">
+    @slot('prefix') { <span aria-hidden="true">$</span> }
+    @slot('suffix') { <span>USD</span> }
+  </uiField>
+  <uiField id="adorned-password" label="Password" [type]="shown ? 'text' : 'password'" autocomplete="current-password">
+    @slot('suffix') { <button type="button" [aria-pressed]="shown ? 'true' : 'false'" (click)="shown = !shown">Show</button> }
+  </uiField>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-4);
+    max-width: 28rem;
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+</style>

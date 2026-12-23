@@ -499,7 +499,7 @@ export const registry: Entry[] = [
     parts: ['field.tscl'],
     uses: [],
     example: ['button'],
-    examples: ['description', 'error', 'reserve', 'types'],
+    examples: ['description', 'error', 'adorned', 'textarea', 'reserve', 'types'],
     island: true,
     since: '0.1.0',
     sections: ['focus', 'field-select', 'motion'],

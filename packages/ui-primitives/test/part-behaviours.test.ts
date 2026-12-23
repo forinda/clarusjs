@@ -1092,3 +1092,24 @@ test('#1777 review: a press the parent cancels while setting the value itself en
   expect(input.checked).toBe(true)
   expect(document.querySelector('label')!.hasAttribute('data-checked')).toBe(true)
 })
+
+test('#1253 field: clicking a prefix or suffix that is text focuses the control; a suffix button keeps its click', async () => {
+  const source = readFileSync(resolve(import.meta.dirname, '../src/field.tscl'), 'utf8')
+  const server = compile(source, { file: 'field.tscl', target: 'server', clientUrl: '/field.js' }).code.replaceAll("'clarusjs/runtime/server'", `'${clarus('runtime/server.ts')}'`)
+  mkdirSync(resolve(import.meta.dirname, '.tmp'), { recursive: true })
+  const dir = mkdtempSync(resolve(import.meta.dirname, '.tmp/field-server-'))
+  writeFileSync(resolve(dir, 'server.mjs'), server)
+  const { render } = await import(href(resolve(dir, 'server.mjs')))
+  const props = { id: 'pw', label: 'Password' }
+  document.body.innerHTML = await render(props, { prefix: '<span id="pre">🔒</span>', suffix: '<button type="button" id="show">Show</button>' }) // its own <cl-island>
+  const { attach } = await client('field')
+  attach(document.querySelector('cl-island')!, props)
+  const input = document.getElementById('pw')!
+  document.getElementById('pre')!.click()
+  expect(document.activeElement).toBe(input)
+  input.blur()
+  const show = document.getElementById('show')!
+  show.focus()
+  show.click()
+  expect(document.activeElement).toBe(show)
+})

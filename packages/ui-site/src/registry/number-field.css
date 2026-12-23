@@ -125,6 +125,47 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+  /* A prefix or suffix (#1253): what a field's prefix or suffix slot holds, a child with no data-part. It sits in a row
+     with the control, the three joined into one box; the label, description and error keep their own rows. */
+  :where([data-part='field']:has(> :not([data-part], [data-cl-message]))) {
+    grid-template-columns: auto 1fr auto;
+    column-gap: 0;
+  }
+  :where([data-part='field']:has(> :not([data-part], [data-cl-message]))) > :where([data-part], [data-cl-message]) {
+    grid-column: 1 / -1;
+  }
+  :where([data-part='field']:has(> :not([data-part], [data-cl-message]))) > :where([data-part='control']) {
+    grid-column: 2;
+    min-width: 0;
+  }
+  :where([data-part='field']:has(> :not([data-part], [data-cl-message]))) > :where(:not([data-part], [data-cl-message])) {
+    display: flex;
+    align-items: center;
+    padding-inline: calc(var(--ui-space) * 2.5);
+    border: 1px solid var(--ui-input);
+    background: var(--ui-muted-bg);
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+  }
+  /* Joined: the side next to the control loses its border and its corners */
+  :where([data-part='field']:has(> :not([data-part], [data-cl-message]))) > :where(:not([data-part], [data-cl-message]):has(+ [data-part='control'])) {
+    border-inline-end: 0;
+    border-start-start-radius: var(--ui-radius);
+    border-end-start-radius: var(--ui-radius);
+  }
+  :where([data-part='field']:has(> :not([data-part], [data-cl-message]))) > :where([data-part='control'] + :not([data-part], [data-cl-message])) {
+    border-inline-start: 0;
+    border-start-end-radius: var(--ui-radius);
+    border-end-end-radius: var(--ui-radius);
+  }
+  :where([data-part='field']:has(> :not([data-part], [data-cl-message]))) > :where(:not([data-part], [data-cl-message]) + [data-part='control']) {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+  :where([data-part='field']:has(> :not([data-part], [data-cl-message]))) > :where([data-part='control']:has(+ :not([data-part], [data-cl-message]))) {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
   :where([data-part='option']) {
     padding: calc(var(--ui-space) * 1.5) calc(var(--ui-space) * 2.5);
     border-radius: var(--ui-radius-sm);

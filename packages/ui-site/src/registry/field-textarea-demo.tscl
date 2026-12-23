@@ -1,0 +1,21 @@
+@import uiField from './field.tscl'
+<script lang="ts">
+  let bio = state('')
+</script>
+
+<div class="demo example">
+  <uiField id="textarea-bio" label="Bio" control="textarea" [rows]="3" [description]="bio.length + ' of 160 characters'" [error]="bio.length > 160 ? 'Keep it to 160 characters.' : ''" [show]="bio.length > 160" [(value)]="bio" />
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-4);
+    max-width: 28rem;
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+</style>

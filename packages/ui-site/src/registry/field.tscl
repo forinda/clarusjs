@@ -1,7 +1,9 @@
 {{-- Field: a label, a native input, a description and an error, wired by id, bound two ways with [(value)]. In a
      form with the forms engine ([engine]="f"), pass no [error]: the engine shows each error in the field's message
      box. Without one, the error shows once the field has been left, or with [show] (after a submit). For (blur), use
-     field.tscl from @clarusjs/ui-primitives directly: the styles apply the same. --}}
+     field.tscl from @clarusjs/ui-primitives directly: the styles apply the same. control="textarea" for text of several
+     lines. For a prefix or suffix (a currency sign, a unit, a Show button) use @clarusjs/ui-primitives' field.tscl too:
+     an island can't pass slot content on. --}}
 @import uiField from '@clarusjs/ui-primitives/field.tscl'
 <script lang="ts">
   const props = defProps<{
@@ -27,6 +29,10 @@
     autocomplete?: string
     /** The input's virtual keyboard hint (numeric, email…). */
     inputmode?: string
+    /** The control: an input, or a textarea for text of several lines. */
+    control?: 'input' | 'textarea'
+    /** A textarea's height, in lines. */
+    rows?: number
   }>(() => ({ description: '', error: '', show: false, type: 'text', name: '', placeholder: '', required: false, autocomplete: '', inputmode: '' }))
   /** The field's text, bound two ways with [(value)]. */
   let value = defModel<string>(() => '')
@@ -44,6 +50,8 @@
   [required]="props.required"
   [autocomplete]="props.autocomplete"
   [inputmode]="props.inputmode"
+  [control]="props.control"
+  [rows]="props.rows"
   [(value)]="value"
 />
 
@@ -170,6 +178,47 @@
       line-height: var(--ui-leading-normal);
       white-space: nowrap;
       text-overflow: ellipsis;
+    }
+    /* A prefix or suffix (#1253): what a field's prefix or suffix slot holds, a child with no data-part. It sits in a row
+       with the control, the three joined into one box; the label, description and error keep their own rows. */
+    :where([data-part='field']:has(> :not([data-part], [data-cl-message]))) {
+      grid-template-columns: auto 1fr auto;
+      column-gap: 0;
+    }
+    :where([data-part='field']:has(> :not([data-part], [data-cl-message]))) > :where([data-part], [data-cl-message]) {
+      grid-column: 1 / -1;
+    }
+    :where([data-part='field']:has(> :not([data-part], [data-cl-message]))) > :where([data-part='control']) {
+      grid-column: 2;
+      min-width: 0;
+    }
+    :where([data-part='field']:has(> :not([data-part], [data-cl-message]))) > :where(:not([data-part], [data-cl-message])) {
+      display: flex;
+      align-items: center;
+      padding-inline: calc(var(--ui-space) * 2.5);
+      border: 1px solid var(--ui-input);
+      background: var(--ui-muted-bg);
+      color: var(--ui-muted);
+      font-size: var(--ui-text-sm);
+    }
+    /* Joined: the side next to the control loses its border and its corners */
+    :where([data-part='field']:has(> :not([data-part], [data-cl-message]))) > :where(:not([data-part], [data-cl-message]):has(+ [data-part='control'])) {
+      border-inline-end: 0;
+      border-start-start-radius: var(--ui-radius);
+      border-end-start-radius: var(--ui-radius);
+    }
+    :where([data-part='field']:has(> :not([data-part], [data-cl-message]))) > :where([data-part='control'] + :not([data-part], [data-cl-message])) {
+      border-inline-start: 0;
+      border-start-end-radius: var(--ui-radius);
+      border-end-end-radius: var(--ui-radius);
+    }
+    :where([data-part='field']:has(> :not([data-part], [data-cl-message]))) > :where(:not([data-part], [data-cl-message]) + [data-part='control']) {
+      border-start-start-radius: 0;
+      border-end-start-radius: 0;
+    }
+    :where([data-part='field']:has(> :not([data-part], [data-cl-message]))) > :where([data-part='control']:has(+ :not([data-part], [data-cl-message]))) {
+      border-start-end-radius: 0;
+      border-end-end-radius: 0;
     }
     :where([data-part='option']) {
       padding: calc(var(--ui-space) * 1.5) calc(var(--ui-space) * 2.5);
