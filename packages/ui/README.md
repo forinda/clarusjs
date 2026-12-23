@@ -138,13 +138,16 @@ too:
 | `--ui-font-mono` | `ui-monospace, monospace` |
 | `--ui-font-size` | `0.875rem` (14px at the browser's default, and it follows the reader's setting) |
 | `--ui-type-ratio` | `1.2` |
+| `--ui-display-ratio` | `var(--ui-type-ratio)`: raise it (`1.333`) for a marketing page's display steps alone |
 
 Sizes step from `--ui-font-size`:
 
 - **Larger:** `--ui-text-lg`, `--ui-text-xl` and `--ui-text-2xl`, each one `--ui-type-ratio` bigger than the last.
+- **Display:** `--ui-text-3xl` and `--ui-text-4xl`, each one `--ui-display-ratio` bigger, for page titles and heroes.
 - **Smaller:** `--ui-text-sm` is a sixteenth of a rem smaller, `--ui-text-xs` an eighth.
 
-Line heights are `--ui-leading-tight` (1.25) and `--ui-leading-normal` (1.5). Weights are `--ui-weight-regular`,
+Letter-spacing tightens as text grows: `--ui-tracking-normal` (-0.01em) for headings, `--ui-tracking-tight` (-0.02em)
+for display sizes; body text keeps the font's own. Line heights are `--ui-leading-tight` (1.25) and `--ui-leading-normal` (1.5). Weights are `--ui-weight-regular`,
 `-medium`, `-semibold` and `-bold` (400 to 700).
 
 ### Shape, motion and layers

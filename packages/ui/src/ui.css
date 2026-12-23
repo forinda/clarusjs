@@ -55,14 +55,21 @@
   --ui-control-md: max(24px, calc(var(--ui-space) * 9));
   --ui-control-lg: max(24px, calc(var(--ui-space) * 11));
   /* Type: --ui-font-size (md) in rem; larger steps by the 1.2 ratio, two small steps a sixteenth of a rem apart (text
-     under 12px reads as too dense); line heights and the four weights. */
+     under 12px reads as too dense); two display steps (3xl, 4xl) by --ui-display-ratio, which a marketing page can
+     raise (1.333) without changing the UI's steps; letter-spacing that tightens as text grows (headings normal, display
+     tight); line heights and the four weights. */
   --ui-type-ratio: 1.2;
+  --ui-display-ratio: var(--ui-type-ratio);
   --ui-text-xs: calc(var(--ui-font-size) - 0.125rem);
   --ui-text-sm: calc(var(--ui-font-size) - 0.0625rem);
   --ui-text-md: var(--ui-font-size);
   --ui-text-lg: calc(var(--ui-font-size) * var(--ui-type-ratio));
   --ui-text-xl: calc(var(--ui-text-lg) * var(--ui-type-ratio));
   --ui-text-2xl: calc(var(--ui-text-xl) * var(--ui-type-ratio));
+  --ui-text-3xl: calc(var(--ui-text-2xl) * var(--ui-display-ratio));
+  --ui-text-4xl: calc(var(--ui-text-3xl) * var(--ui-display-ratio));
+  --ui-tracking-normal: -0.01em;
+  --ui-tracking-tight: -0.02em;
   --ui-leading-tight: 1.25;
   --ui-leading-normal: 1.5;
   --ui-weight-regular: 400;
@@ -2091,6 +2098,85 @@
   :where([data-part='virtual-grid']) :where([role='gridcell']:focus-visible) {
     outline: var(--ui-focus-width) solid var(--ui-ring);
     outline-offset: calc(var(--ui-focus-width) * -1);
+  }
+  /* end part */
+  /* part: tree */
+  /* Tree: items one under another, each level's group indented. An item's row is its first child, the
+     data-part='tree-label'; a parent's row starts with a chevron that turns down when it opens (and points the
+     other way right to left), a leaf's with a space as wide. The item in focus rings its row, not its whole branch;
+     the selected one is tinted and bold, so the state isn't colour alone. */
+  :where([data-part='tree']) {
+    margin: 0;
+    padding: var(--ui-space-1);
+    list-style: none;
+    color: var(--ui-fg);
+    font: var(--ui-font-size) var(--ui-font);
+  }
+  :where([data-part='tree']) :where([role='group']) {
+    margin: 0;
+    padding: 0;
+    padding-inline-start: var(--ui-space-4);
+    list-style: none;
+  }
+  :where([data-part='tree']) :where([role='treeitem']):focus-visible {
+    outline: none;
+  }
+  :where([data-part='tree']) :where([data-part='tree-label']) {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2);
+    min-height: 2rem;
+    padding-inline: var(--ui-space-2);
+    border-radius: var(--ui-radius);
+    cursor: pointer;
+    user-select: none;
+  }
+  :where([data-part='tree']) :where([data-part='tree-label'])::before {
+    content: '';
+    flex: none;
+    box-sizing: border-box;
+    width: 0.5em;
+    height: 0.5em;
+  }
+  :where([data-part='tree']) :where([role='treeitem'][aria-expanded]) > :where([data-part='tree-label'])::before {
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    rotate: -45deg;
+    transition: rotate var(--ui-duration-fast) var(--ui-ease-standard);
+  }
+  /* Under reduced motion it turns at once: the motion part's rule for parts doesn't reach a ::before. */
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part='tree']) :where([role='treeitem'][aria-expanded]) > :where([data-part='tree-label'])::before {
+      transition: none;
+    }
+  }
+  :where([data-part='tree']:dir(rtl)) :where([role='treeitem'][aria-expanded]) > :where([data-part='tree-label'])::before {
+    rotate: 135deg;
+  }
+  :where([data-part='tree']) :where([role='treeitem'][aria-expanded='true']) > :where([data-part='tree-label'])::before {
+    rotate: 45deg;
+  }
+  :where([data-part='tree']) :where([data-part='tree-label']):hover {
+    background: var(--ui-accent-soft);
+  }
+  :where([data-part='tree']) :where([role='treeitem']:focus-visible) > :where([data-part='tree-label']) {
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: calc(var(--ui-focus-width) * -1);
+  }
+  :where([data-part='tree']) :where([role='treeitem'][aria-selected='true']) > :where([data-part='tree-label']) {
+    background: var(--ui-accent-soft);
+    font-weight: var(--ui-weight-semibold);
+  }
+  /* Forced colours drop the tint: the selected row is a Highlight fill, like a native list's. */
+  @media (forced-colors: active) {
+    :where([data-part='tree']) :where([role='treeitem'][aria-selected='true']) > :where([data-part='tree-label']) {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+    :where([data-part='tree']) :where([role='treeitem']:focus-visible) > :where([data-part='tree-label']) {
+      outline-color: CanvasText;
+    }
   }
   /* end part */
   /* part: form-errors */

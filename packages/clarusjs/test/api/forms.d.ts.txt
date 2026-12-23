@@ -83,6 +83,7 @@ type FormBase<T, Out> = {
     steps?: Record<string, (values: T, context: {
         signal: AbortSignal;
     }) => StepErrors | Promise<StepErrors>>;
+    computed?: Record<string, (values: T) => unknown>;
     messages?: Record<string, string>;
     rules?: Record<string, ReadonlyArray<readonly [
         message: string,

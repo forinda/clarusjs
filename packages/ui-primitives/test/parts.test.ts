@@ -583,6 +583,16 @@ test('#1253 field: control="textarea" is a <textarea> with the same wiring (ids,
   expect(html).toContain('<p id="bio-description" data-part="description">A line or two.</p>')
 })
 
+test('#1779 field: a description slot takes help text with markup, linked as [description] is; unfilled, nothing changes', async () => {
+  const html = await render('field', { id: 'pw', label: 'Password', description: 'ignored' }, { description: 'See <a href="/rules">the rules</a>' })
+  expect(html).toMatch(/aria-describedby="pw-description"/)
+  expect(html.replace(/<!--[^>]*-->/g, '')).toMatch(/<div id="pw-description" data-part="description">\s*See\s*<a href="\/rules">the rules<\/a>\s*<\/div>/)
+  expect(html).not.toContain('ignored')
+  const plain = await render('field', { id: 'pw', label: 'Password' })
+  expect(plain).not.toContain('aria-describedby')
+  expect(plain).not.toContain('pw-description')
+})
+
 test('#1252: checkbox-item, radio, switch and fieldset take a label (legend) slot inside the same part; the string prop still works', async () => {
   const radios = await renderPage(`@import radioGroup from './radio-group.tscl'
 @import radio from './radio.tscl'

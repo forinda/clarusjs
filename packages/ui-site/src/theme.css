@@ -51,14 +51,21 @@
   --ui-control-md: max(24px, calc(var(--ui-space) * 9));
   --ui-control-lg: max(24px, calc(var(--ui-space) * 11));
   /* Type: --ui-font-size (md) in rem; larger steps by the 1.2 ratio, two small steps a sixteenth of a rem apart (text
-     under 12px reads as too dense); line heights and the four weights. */
+     under 12px reads as too dense); two display steps (3xl, 4xl) by --ui-display-ratio, which a marketing page can
+     raise (1.333) without changing the UI's steps; letter-spacing that tightens as text grows (headings normal, display
+     tight); line heights and the four weights. */
   --ui-type-ratio: 1.2;
+  --ui-display-ratio: var(--ui-type-ratio);
   --ui-text-xs: calc(var(--ui-font-size) - 0.125rem);
   --ui-text-sm: calc(var(--ui-font-size) - 0.0625rem);
   --ui-text-md: var(--ui-font-size);
   --ui-text-lg: calc(var(--ui-font-size) * var(--ui-type-ratio));
   --ui-text-xl: calc(var(--ui-text-lg) * var(--ui-type-ratio));
   --ui-text-2xl: calc(var(--ui-text-xl) * var(--ui-type-ratio));
+  --ui-text-3xl: calc(var(--ui-text-2xl) * var(--ui-display-ratio));
+  --ui-text-4xl: calc(var(--ui-text-3xl) * var(--ui-display-ratio));
+  --ui-tracking-normal: -0.01em;
+  --ui-tracking-tight: -0.02em;
   --ui-leading-tight: 1.25;
   --ui-leading-normal: 1.5;
   --ui-weight-regular: 400;

@@ -37,15 +37,27 @@ Each behaviour is handed its element with [`[use]`](/guide/events#on-an-element-
 
 ## The behaviours
 
-Each is its own module, so an island ships only the ones it imports (the index's, all eight: about 3.4 KB gzip).
+Each is its own module, so an island ships only the ones it imports (the index's, all eight: about 3.6 KB gzip).
 
 ### rovingFocus
 
-`rovingFocus(el, { items, orientation, loop, focusableWhenDisabled, onMove })`: one Tab stop for a group. The current item has `tabindex="0"`, the others `-1`; arrow keys move between the enabled items (by `orientation`: `'horizontal'`, `'vertical'` or `'both'`, flipped in right-to-left text), Home and End jump, and `loop: false` stops at the ends. The current item is the one focused last, else one marked `aria-selected`, `aria-checked`, `aria-current` or `data-highlighted`, else the first enabled one, else the first item, so a group whose items are all `aria-disabled` is still reached with Tab (a `[disabled]` button can't take focus, so a group of those has no Tab stop). `focusableWhenDisabled: true` {since=0.8.0} lets the arrows move onto `aria-disabled` items too, so they can be found and their tooltip read, as WAI-ARIA has it for toolbars; `[disabled]` ones still can't take focus. `<toolbar>` turns it on.
+`rovingFocus(el, { items, orientation, loop, focusableWhenDisabled, activeDescendant, onMove })`: one Tab stop for a group. The current item has `tabindex="0"`, the others `-1`; arrow keys move between the enabled items (by `orientation`: `'horizontal'`, `'vertical'` or `'both'`, flipped in right-to-left text), Home and End jump, and `loop: false` stops at the ends. The current item is the one focused last, else one marked `aria-selected`, `aria-checked`, `aria-current` or `data-highlighted`, else the first enabled one, else the first item, so a group whose items are all `aria-disabled` is still reached with Tab (a `[disabled]` button can't take focus, so a group of those has no Tab stop). `focusableWhenDisabled: true` {since=0.8.0} lets the arrows move onto `aria-disabled` items too, so they can be found and their tooltip read, as WAI-ARIA has it for toolbars; `[disabled]` ones still can't take focus. `<toolbar>` turns it on.
+
+`activeDescendant: true` {since=0.8.0} keeps focus on `el` instead, as a listbox or a combobox's input does: the arrows, Home and End mark the current item with `data-highlighted` (and give it an `id` if it has none), point `el`'s `aria-activedescendant` at it and scroll it into view, and no `tabindex` changes. The items are `el`'s, or those of the element its `aria-controls` names (an input and the listbox it controls). Nothing is highlighted until a key moves; ↑ from there goes to the last item. Style the highlight with `[data-highlighted]`.
+
+```tscl
+<ul role="listbox" tabindex="0" aria-label="Fruit"
+  [use]="[(el) => rovingFocus(el, { orientation: 'vertical', activeDescendant: true }),
+          (el) => typeahead(el, { current: () => el.querySelector('[data-highlighted]'), onMatch: (item) => { … } })]">
+  <li role="option">Apple</li> <li role="option">Banana</li> <li role="option">Cherry</li>
+</ul>
+```
+
+<rovingActiveDemo />
 
 ### typeahead
 
-`typeahead(el, { items, onMatch, text, timeout })`: typing moves to the next item whose text starts with what was typed. The same key again (`b`, `b`) cycles through the items starting with it; a pause (500 ms) starts over. By default the match is focused.
+`typeahead(el, { items, onMatch, text, current, timeout })`: typing moves to the next item whose text starts with what was typed. The same key again (`b`, `b`) cycles through the items starting with it; a pause (500 ms) starts over. By default the match is focused, and the search starts after the focused item; `current` {since=0.8.0} names another one to start from, such as the highlighted item of a list in active-descendant mode.
 
 ### dismiss
 
@@ -115,6 +127,7 @@ These aren't in the index either: import each from its own path. Their pages on 
 | [`virtualGrid(viewport, { rows, cols, onRange, rowSize, colSize, overscan, stickyTop })`](https://ui.clarusjs.com/components/virtual-grid) | `virtual-grid.js` | the same for rows and columns, with the grid's keyboard |
 | [`keyboardInset()`](https://ui.clarusjs.com/components/virtual-keyboard) | `virtual-keyboard.js` | sets `--ui-keyboard-inset` and `data-keyboard` on `<html>` while a phone's on-screen keyboard is open |
 | [`calendarGrid(grid, { focus, onFocus, firstDay, min, max })`](https://ui.clarusjs.com/components/calendar) | `calendar-grid.js` | a month of days' keys: ← → a day (swapped right to left), ↑ ↓ a week, PageUp / PageDown a month (Shift: a year), Home / End the week's ends; `onFocus(day)` shows that day, then its `data-date` cell gets focus. `addDays` and `addMonths` come with it |
+| [`tree(el, { onSelect, onToggle })`](https://ui.clarusjs.com/components/tree) {since=0.8.0} | `tree.js` | a `role="tree"`: each item's `aria-level`, closed items' groups hidden, one Tab stop; ↓ ↑ Home End through the items in view, → opens an item or goes to its first child, ← closes it or goes to its parent (mirrored right to left), a letter jumps to the next item starting with it, Enter, Space or a click selects (`aria-selected`, `onSelect`) |
 
 ## Toasts
 

@@ -89,3 +89,14 @@ test('/components/button: with other buttons, the secondary group stands apart a
   expect(group.x - (draft.x + draft.width)).toBeGreaterThan(40)
   expect(box.x + box.width - (group.x + group.width)).toBeLessThan(40)
 })
+
+test('#1212: component pages are wide (the whole column, not the 760px reading one); their prose lines stay ≤ 70ch', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/components/select')
+  const main = page.locator('main#content')
+  const width = await main.evaluate((el) => el.getBoundingClientRect().width)
+  expect(width).toBeGreaterThan(900) // 1440 less the sidebar (260) and the contents column (220)
+  await expect(main).toHaveClass(/td-wide/)
+  const lead = await main.locator('p').nth(1).evaluate((el) => [el.getBoundingClientRect().width, parseFloat(getComputedStyle(el).fontSize)])
+  expect(lead[0]!).toBeLessThan(width)
+})

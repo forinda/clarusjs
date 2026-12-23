@@ -1,0 +1,47 @@
+---
+title: "Stepper"
+group: "Misc"
+order: 20
+description: "Where a visitor is in a few steps, as a list: complete, current and upcoming."
+---
+
+# Stepper
+
+<p class="td-lead">Where a visitor is in a few steps, as a list: complete, current and upcoming.</p>
+
+<stepperDemo />
+
+## Usage
+
+`steps` names the steps in order; `current` is the index of the one the visitor is on. Steps before it show as complete, with a check.
+
+- **It's an `<ol>`:** the current step is `aria-current="step"`, and each step says its state in words too ("Contact, complete"), so it isn't shown by colour or a check alone.
+- **It ships no JavaScript.** It shows what you pass: in a multi-step form, pass `form()`'s steps, as the example does, and it follows the form as the visitor moves between steps.
+
+<<< ../../registry/stepper-demo.tscl
+
+## API
+
+<componentApi name="stepper" />
+
+## Source
+
+Copy it into `src/components/ui/` as `stepper.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
+
+<sourceFlavor name="stepper">
+
+<<< ../../registry/stepper.tscl
+
+<<< ../../registry/stepper.tw.tscl
+
+</sourceFlavor>
+
+## Styling
+
+- **On the root:** `class`, `style`, `id`, `aria-*` and `data-*` written on the tag land on its root element; `class` and `style` merge with its own.
+- **Selectors:** `data-part` names `stepper`, `stepper-step` (with `data-state`: `complete`, `current` or `upcoming`), `stepper-marker` and `stepper-label`.
+- **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
+
+## Needs
+
+<needs name="stepper" />

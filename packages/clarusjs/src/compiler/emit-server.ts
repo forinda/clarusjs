@@ -81,6 +81,8 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   // The data-cl- attributes authors write (TAG_MARKS in ir.ts), written on this component's tag, come in the options (__cl_opts.marks), never from props.
   if (used.includes('__cl_attrs')) pre += `  const __cl_attrs = { ...__cl_passed(__cl_props, ${JSON.stringify(notPassed)}${ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''}), ...__cl_opts?.marks };\n`
   pre += contextLines(ir, '__cl_opts?.cx')
+  // $slots: which of its slots were given content, fixed for this render. An island sends it with its state.
+  if (ir.slots) pre += `  const $slots = { ${ir.slots.map((n) => `${JSON.stringify(n)}: !!__cl_slots?.[${JSON.stringify(n)}]`).join(', ')} };\n`
   // How deep in components this render is: nested data (or a cycle) stops at a limit with this component's name.
   if (used.includes('d: __cl_d')) pre += `  const __cl_d = __cl_depth(__cl_opts, ${JSON.stringify(ir.name)});\n`
   // #833: no parent island on the server: emit() does nothing.
@@ -127,5 +129,6 @@ function shownName(ir: ComponentIR): string {
 function stateArg(ir: ComponentIR): string {
   const names = [...ir.signals].filter(([, kind]) => kind === 'state').map(([name]) => name)
   if (ir.script) names.push(...useIdNames(ir.scriptImports, ir.script)) // #1526: attach reuses the server's ids
+  if (ir.slots) names.push('$slots')
   return names.length ? `{ ${names.join(', ')} }` : 'undefined'
 }

@@ -79,24 +79,23 @@ const clock = resource(({ signal }) => json('/api/clock', { signal }), { refetch
 
 ## Optimistic update, with rollback
 
-Show the change at once, send it, and put it back if the server says no. `mutate()` sets what the resource shows; the action's `onError` undoes it.
+Show the change at once, send it, and put it back if the server says no. An action's `optimistic` {since=0.38.0} changes the cached entry at its `key` as the call starts, through `update(current, input)`; the resources showing that key show it.
 
 ```tscl
 <script>
   import { action, json, request, resource } from 'clarusjs/fetch'
-  const likes = resource(({ signal }) => json('/api/likes', { signal }))
+  const likes = resource(({ signal }) => json('/api/likes', { signal }), { key: () => ['likes'] })
   const like = action((_, { signal }) => request('/api/likes', { method: 'POST', signal }), {
-    onSuccess: (data) => likes.mutate(data), // the server's count
-    onError: () => likes.mutate({ likes: likes.value.likes - 1 }), // roll back
+    optimistic: { key: ['likes'], update: (current) => ({ likes: current.likes + 1 }) },
   })
-  function tap() {
-    likes.mutate({ likes: likes.value.likes + 1 }) // shown now
-    like.run()
-  }
 </script>
 
-<button [disabled]="!likes.value || like.pending" (click)="tap()">♥ {{ likes.value?.likes }}</button>
+<button [disabled]="!likes.value || like.pending" (click)="like.run()">♥ {{ likes.value?.likes }}</button>
 ```
+
+- **When the call succeeds,** the key is fetched again, so the server's answer wins (someone else's like included).
+- **When it fails,** the value from before comes back, with no request.
+- **Edits that overlap** (two calls on the same key, with different inputs) don't undo each other: a failure leaves the edits still in flight alone, and once the last one settles the key is fetched again, unless every one of them failed, when the value from before comes back.
 
 <recipeOptimistic />
 

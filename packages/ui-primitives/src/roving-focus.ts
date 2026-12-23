@@ -15,9 +15,15 @@ export interface RovingFocusOptions {
   /** aria-disabled items take focus too, so they can be found and their tooltip read (APG toolbars); [disabled] ones
    * still can't. Default false. */
   focusableWhenDisabled?: boolean
-  /** Called with the item an arrow key moved to (after focusing it). */
+  /** Focus stays on `el` (#1261): the current item gets data-highlighted (and an id, if it has none), `el` gets
+   * aria-activedescendant, and no tabindex changes. The items are `el`'s, or those of the element its aria-controls
+   * names (a combobox's input and its listbox). Nothing is highlighted until a key moves. Default false. */
+  activeDescendant?: boolean
+  /** Called with the item an arrow key moved to (after focusing or highlighting it). */
   onMove?: (item: HTMLElement) => void
 }
+
+let ids = 0
 
 /**
  * One Tab stop for the group `el`: its current item has tabindex 0, the others -1; arrow keys (by orientation, flipped
@@ -30,34 +36,40 @@ export interface RovingFocusOptions {
  * @see https://clarusjs.com/guide/ui-primitives#rovingfocus
  */
 export function rovingFocus(el: HTMLElement, options: RovingFocusOptions = {}): () => void {
-  const { items = '[role="tab"],[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"],[role="option"],button', orientation = 'horizontal', loop = true, focusableWhenDisabled, onMove } = options
-  const all = () => [...el.querySelectorAll(items)] as HTMLElement[]
+  const { items = '[role="tab"],[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"],[role="option"],button', orientation = 'horizontal', loop = true, focusableWhenDisabled, activeDescendant: ad, onMove } = options
+  const root = (ad && document.getElementById(el.getAttribute('aria-controls')!)) || el
+  const all = () => [...root.querySelectorAll(items)] as HTMLElement[]
   const enabled = () => all().filter((item) => !item.hasAttribute('disabled') && (focusableWhenDisabled || !disabled(item)))
   let current: HTMLElement | undefined
-  const settle = (to: HTMLElement | undefined) => { current = to; for (const item of all()) item.tabIndex = item === to ? 0 : -1 }
+  const settle = (to: HTMLElement | undefined) => {
+    current = to
+    for (const item of all()) ad ? item.toggleAttribute('data-highlighted', item === to) : (item.tabIndex = item === to ? 0 : -1)
+    if (ad) to ? (el.setAttribute('aria-activedescendant', to.id ||= 'ad' + ++ids), to.scrollIntoView({ block: 'nearest' })) : el.removeAttribute('aria-activedescendant')
+  }
   const marked = () => enabled().find((item) => ['aria-selected', 'aria-checked', 'aria-pressed', 'aria-current', 'data-highlighted'].some((a) => item.hasAttribute(a) && item.getAttribute(a) !== 'false'))
   // Items added or removed (a @for, #844): one tab stop again, the current item kept while it's there and enabled.
-  const again = () => settle(enabled().find((item) => item === current) ?? marked() ?? enabled()[0] ?? all()[0])
+  // With activeDescendant, the highlight is kept while its item is there, and nothing is highlighted for you.
+  const again = () => settle(enabled().find((item) => item === current) ?? (ad ? undefined : marked() ?? enabled()[0] ?? all()[0]))
   again()
   const watch = new MutationObserver(again)
-  watch.observe(el, { childList: true, subtree: true })
+  watch.observe(root, { childList: true, subtree: true })
 
   const keydown = (event: KeyboardEvent) => {
     const list = enabled()
-    const at = list.indexOf(event.target as HTMLElement)
-    if (at === -1) return
+    const at = list.indexOf((ad ? current : event.target) as HTMLElement)
+    if (ad ? !list.length : at === -1) return
     const rtl = getComputedStyle(el).direction === 'rtl' || el.closest('[dir]')?.getAttribute('dir') === 'rtl'
     const across = orientation !== 'vertical', down = orientation !== 'horizontal', k = event.key
     let to = -1
     if (k === 'Home') to = 0
     else if (k === 'End') to = list.length - 1
     else if (across && k === (rtl ? 'ArrowLeft' : 'ArrowRight') || down && k === 'ArrowDown') to = loop ? (at + 1) % list.length : Math.min(at + 1, list.length - 1)
-    else if (across && k === (rtl ? 'ArrowRight' : 'ArrowLeft') || down && k === 'ArrowUp') to = loop ? (at - 1 + list.length) % list.length : Math.max(at - 1, 0)
+    else if (across && k === (rtl ? 'ArrowRight' : 'ArrowLeft') || down && k === 'ArrowUp') to = at < 0 ? list.length - 1 : loop ? (at - 1 + list.length) % list.length : Math.max(at - 1, 0)
     if (to === -1) return
     event.preventDefault()
     const item = list[to]! // at !== -1: the list isn't empty
     settle(item)
-    item.focus()
+    if (!ad) item.focus()
     onMove?.(item)
   }
   const focusin = (event: FocusEvent) => { if (all().includes(event.target as HTMLElement)) settle(event.target as HTMLElement) }

@@ -1,0 +1,30 @@
+{{-- Stepper, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as stepper.tscl. Copy
+     it into src/components/ui/ as stepper.tscl. --}}
+<script lang="ts">
+  const props = defProps<{
+    /** The steps' names, in order */
+    steps: string[]
+    /** The current step's index (0 is the first); earlier steps are complete */
+    current?: number
+    /** Names the list for screen readers */
+    label?: string
+  }>(() => ({ current: 0, label: 'Progress' }))
+</script>
+
+<ol data-part="stepper" [aria-label]="props.label" class="flex flex-wrap gap-y-(--ui-space-2) gap-x-(--ui-space-6) m-0 p-0 list-none text-(color:--ui-fg) font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font)">
+  @for (name of props.steps; track name; let i = $index) {
+    <li
+      data-part="stepper-step"
+      [data-state]="i < props.current ? 'complete' : i === props.current ? 'current' : 'upcoming'"
+      [aria-current]="i === props.current ? 'step' : undefined"
+      class="group flex items-center gap-(--ui-space-2) text-(color:--ui-muted) data-[state=current]:text-(color:--ui-fg) data-[state=current]:font-(--ui-weight-semibold)"
+    >
+      <span
+        data-part="stepper-marker"
+        aria-hidden="true"
+        class="inline-grid place-items-center w-(--ui-control-sm) h-(--ui-control-sm) flex-none border-2 border-solid border-(color:--ui-border) rounded-(--ui-radius-full) text-(length:--ui-text-sm) font-(--ui-weight-semibold) group-data-[state=complete]:border-(color:--ui-accent) group-data-[state=complete]:bg-(color:--ui-accent) group-data-[state=complete]:text-(color:--ui-accent-fg) group-data-[state=current]:border-(color:--ui-accent) group-data-[state=current]:text-(color:--ui-accent)"
+      >{{ i < props.current ? '✓' : i + 1 }}</span>
+      <span data-part="stepper-label">{{ name }}<span class="absolute w-px h-px overflow-hidden [clip-path:inset(50%)] whitespace-nowrap">{{ i < props.current ? ', complete' : i === props.current ? '' : ', not started' }}</span></span>
+    </li>
+  }
+</ol>

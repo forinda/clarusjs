@@ -26,7 +26,9 @@
     headings?: Heading[]
     /** A tool (a playground) rather than a page: the header and a full-height main, without sidebar, crumb or footers. */
     app?: boolean
-  }>(() => ({ description: '', path: '/', source: '', url: '', headings: [], app: false }))
+    /** Content as wide as the page allows, instead of the reading column (--td-content-width): galleries, wide tables. */
+    wide?: boolean
+  }>(() => ({ description: '', path: '/', source: '', url: '', headings: [], app: false, wide: false }))
 </script>
 
 @import './theme.css'
@@ -46,7 +48,7 @@
         {{-- A drawer below 1024px (popover: Escape and a click outside close it), always visible from 1024px. --}}
         <docsSidebar [config]="props.config" [path]="props.path">@slot('top') {<slot name="sidebar-top"></slot>}@slot('bottom') {<slot name="sidebar-bottom"></slot>}</docsSidebar>
         {{-- tabindex -1: the skip link (and navigation) can move focus here. --}}
-        <main class="td-content" id="content" tabindex="-1">
+        <main [class]="props.wide ? 'td-content td-wide' : 'td-content'" id="content" tabindex="-1">
           <p class="td-crumb">{{ crumb(props.config.sections, props.path) }}</p>
           <pageContents [labels]="labelsOf(props.config)" [headings]="props.headings" [inline]="true" />
           <slot name="content-top"></slot>
@@ -57,7 +59,7 @@
         <pageContents [labels]="labelsOf(props.config)" [headings]="props.headings" />
       </div>
     } @else {
-      <main class="td-content td-home" id="content" tabindex="-1"><slot /></main>
+      <main [class]="props.wide ? 'td-content td-home td-wide' : 'td-content td-home'" id="content" tabindex="-1"><slot /></main>
     }
     @if (!props.app) {
       <siteFooter [config]="props.config"><slot name="footer">@if (props.config.footer) {<p>{{ props.config.footer }}</p>}</slot></siteFooter>

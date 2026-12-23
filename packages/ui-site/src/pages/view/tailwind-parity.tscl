@@ -9,6 +9,10 @@
 @import twBadge from '~/registry/badge.tw.tscl'
 @import uiCard from '~/registry/card.tscl'
 @import twCard from '~/registry/card.tw.tscl'
+@import uiStepper from '~/registry/stepper.tscl'
+@import twStepper from '~/registry/stepper.tw.tscl'
+@import uiCarousel from '~/registry/carousel.tscl'
+@import twCarousel from '~/registry/carousel.tw.tscl'
 @import uiAlert from '~/registry/alert.tscl'
 @import twAlert from '~/registry/alert.tw.tscl'
 @import uiInput from '~/registry/input.tscl'
@@ -107,6 +111,8 @@
     <uiCard>@slot('header') {<h3>Title</h3><p>Lead</p>}Body@slot('footer') {<span>Foot</span>}</uiCard>
     <twCard>@slot('header') {<h3>Title</h3><p>Lead</p>}Body@slot('footer') {<span>Foot</span>}</twCard>
   </div>
+  <div data-pair="stepper"><uiStepper [steps]="['One', 'Two', 'Three']" [current]="1" /><twStepper [steps]="['One', 'Two', 'Three']" [current]="1" /></div>
+  <div data-pair="carousel"><uiCarousel id="pc-a" label="Sample" [count]="2"><p>One</p><p>Two</p></uiCarousel><twCarousel id="pc-b" label="Sample" [count]="2"><p>One</p><p>Two</p></twCarousel></div>
   <div data-pair="card-empty"><uiCard>Body</uiCard><twCard>Body</twCard></div>
   @for (v of INPUT_VARIANTS; track v) {
     <div [data-pair]="'input-' + v">

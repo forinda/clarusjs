@@ -1,0 +1,48 @@
+{{-- The Form validation guide's computed value (#1011): the total is the form's, worked out from the lines, checked
+     by its rules and sent with them; its error shows beside the total. --}}
+<script lang="ts">
+  import { form } from 'clarusjs/forms'
+  let basket = state({ pens: 2, pads: 1 })
+  const prices = { pens: 3, pads: 8 }
+  let sent = state('')
+  const totalOf = (v: { pens: number | ''; pads: number | '' }) => Number(v.pens) * prices.pens + Number(v.pads) * prices.pads
+  const limit = {
+    '~standard': {
+      version: 1 as const,
+      vendor: 'docs',
+      validate: (v: unknown) => ((v as { total: number }).total <= 40 ? { value: v } : { issues: [{ message: 'Keep the total at $40 or less.', path: ['total'] }] }),
+    },
+  }
+  const f = form(basket, { computed: { total: totalOf }, schema: limit, submit: (values) => { sent = JSON.stringify(values) } })
+</script>
+
+<form class="computed-total-demo" id="computed-total-demo" method="post" action="/api/demo-order" [engine]="f">
+  <div data-cl-field><label for="ct-pens">Pens ($3)</label> <input id="ct-pens" type="number" min="0" step="1" [(value)]="basket.pens"> <small data-cl-message></small></div>
+  <div data-cl-field><label for="ct-pads">Pads ($8)</label> <input id="ct-pads" type="number" min="0" step="1" [(value)]="basket.pads"> <small data-cl-message></small></div>
+  <p>Total: <output for="ct-pens ct-pads">${{ totalOf(basket) }}</output> <small data-cl-message="total"></small></p>
+  <input type="hidden" name="total" [value]="totalOf(basket)">
+  <button>Order</button>
+  <p class="sent" role="status">{{ sent ? `Sent ${sent}` : '' }}</p>
+</form>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+    margin: 16px 0;
+  }
+  input[type='number'] {
+    width: 5rem;
+  }
+  p {
+    margin: 0;
+  }
+  small {
+    color: var(--bad);
+  }
+  /* The total's message sits on its line: showing or leaving moves nothing below it (the Order button) */
+  p small {
+    margin-inline-start: 8px;
+  }
+</style>

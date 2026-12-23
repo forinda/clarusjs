@@ -464,6 +464,21 @@ export function generateTs(source: string, file: string, options: { loader?: str
     emit(');\n')
   }
   if (parsed.contexts.length) emit(`  __cl_use([${parsed.contexts.map((c) => c.name).join(', ')}]);\n`)
+  // $slots: whether each of this component's slots was given content (the compiler's, unless the script names its own).
+  if (!declared.has('$slots')) {
+    const names = new Set<string>()
+    const find = (list: TemplateNode[]): void => list.forEach((n) => {
+      if (n.type === 'element') {
+        if (n.tag === 'slot') { const a = n.attrs.find((x) => x.kind === 'static' && x.name === 'name'); names.add(a && a.kind === 'static' && typeof a.value === 'string' ? a.value : 'default') }
+        find(n.children)
+      } else if (n.type === 'if') n.branches.forEach((b) => find(b.children))
+      else if (n.type === 'for') { find(n.children); find(n.empty ?? []) }
+      else if (n.type === 'await') { find(n.pending); find(n.then?.children ?? []); find(n.catch?.children ?? []) }
+      else if (n.type === 'fill') find(n.children)
+    })
+    find(parsed.nodes)
+    emit(`  const $slots: { ${[...names].map((n) => `readonly ${JSON.stringify(n)}: boolean`).join('; ')} } = null!; __cl_use([$slots]);\n`)
+  }
   // A script in verbatim pieces: its imports (already at the top) are blanked, and untyped parameters annotated.
   const copyScript = (from: Script, split: { imports: { text: string; start: number }[]; body: string }) => {
     let body = split.body

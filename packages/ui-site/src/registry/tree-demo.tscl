@@ -1,0 +1,51 @@
+@import './tree.css'
+
+<script lang="ts">
+  import { tree } from '@clarusjs/ui-primitives/tree.js'
+  let picked = state('')
+  const wire = (el: HTMLElement): (() => void) => tree(el, { onSelect: (item) => { picked = item.dataset.path ?? '' } })
+</script>
+
+<div class="demo">
+  <ul data-part="tree" role="tree" aria-label="Files" [use]="wire">
+    <li role="treeitem" aria-expanded="true" data-path="src">
+      <span data-part="tree-label">src</span>
+      <ul role="group">
+        <li role="treeitem" aria-expanded="false" data-path="src/components">
+          <span data-part="tree-label">components</span>
+          <ul role="group">
+            <li role="treeitem" data-path="src/components/button.tscl"><span data-part="tree-label">button.tscl</span></li>
+            <li role="treeitem" data-path="src/components/card.tscl"><span data-part="tree-label">card.tscl</span></li>
+          </ul>
+        </li>
+        <li role="treeitem" data-path="src/app.ts"><span data-part="tree-label">app.ts</span></li>
+      </ul>
+    </li>
+    <li role="treeitem" aria-expanded="false" data-path="public">
+      <span data-part="tree-label">public</span>
+      <ul role="group">
+        <li role="treeitem" data-path="public/favicon.svg"><span data-part="tree-label">favicon.svg</span></li>
+      </ul>
+    </li>
+    <li role="treeitem" data-path="package.json"><span data-part="tree-label">package.json</span></li>
+  </ul>
+  <p class="picked" aria-live="polite">{{ picked ? 'Opened ' + picked : 'Nothing opened yet.' }}</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    max-width: 320px;
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+  .picked {
+    margin: 0;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+  }
+</style>

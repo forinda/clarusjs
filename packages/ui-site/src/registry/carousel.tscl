@@ -1,0 +1,160 @@
+{{-- Carousel: slides side by side on CSS scroll-snap, with previous and next buttons and a dot per slide. The slides
+     are what you put inside (one element each); count says how many. Without JavaScript the slides still scroll
+     (swipe, the scrollbar, or the arrow keys on the focused track) and snap, and the buttons are hidden. id prefixes
+     its ids: two carousels on a page need different ones. --}}
+<script lang="ts">
+  const props = defProps<{
+    /** Names it for screen readers ("Testimonials") */
+    label: string
+    /** How many slides it holds: one dot each */
+    count: number
+    /** Prefixes its ids: unique on the page */
+    id?: string
+  }>(() => ({ id: 'carousel' }))
+  let current = state(0)
+  let track: HTMLElement | undefined
+  const dots = derived(() => Array.from({ length: props.count }, (_, i) => i))
+  const slides = () => [...(track?.children ?? [])] as HTMLElement[]
+  // The slide in view: the one whose edges are nearest the track's (either direction, any slide width)
+  const nearest = () => {
+    const box = track!.getBoundingClientRect()
+    let best = 0, gap = Infinity
+    slides().forEach((s, i) => {
+      const r = s.getBoundingClientRect()
+      const d = Math.abs(r.left - box.left) + Math.abs(r.right - box.right)
+      if (d < gap) { gap = d; best = i }
+    })
+    return best
+  }
+  function go(i: number) {
+    const s = slides()[Math.max(0, Math.min(props.count - 1, i))]
+    s?.scrollIntoView({ block: 'nearest', inline: 'start' }) // smooth unless reduced motion: the track's scroll-behavior
+  }
+  // Each slide is announced as one ("2 of 5"); the dot in view is current, as the track scrolls
+  const wire = (el: HTMLElement): (() => void) => {
+    track = el
+    slides().forEach((s, i) => {
+      s.setAttribute('role', 'group')
+      s.setAttribute('aria-roledescription', 'slide')
+      s.setAttribute('aria-label', `${i + 1} of ${props.count}`)
+    })
+    const on = () => { current = nearest() }
+    el.addEventListener('scroll', on, { passive: true })
+    return () => el.removeEventListener('scroll', on)
+  }
+</script>
+
+<section data-part="carousel" aria-roledescription="carousel" [aria-label]="props.label">
+  <div data-part="carousel-track" [id]="props.id + '-track'" role="group" [aria-label]="props.label + ': slides'" tabindex="0" [use]="wire"><slot /></div>
+  <div data-part="carousel-controls">
+    <button type="button" data-part="carousel-button" [aria-controls]="props.id + '-track'" aria-label="Previous slide" [disabled]="current === 0" (click)="go(current - 1)">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+    <div data-part="carousel-dots">
+      @for (i of dots; track i) {
+        <button type="button" data-part="carousel-dot" [aria-controls]="props.id + '-track'" [aria-label]="'Slide ' + (i + 1)" [aria-current]="i === current ? 'true' : undefined" (click)="go(i)"></button>
+      }
+    </div>
+    <button type="button" data-part="carousel-button" [aria-controls]="props.id + '-track'" aria-label="Next slide" [disabled]="current === props.count - 1" (click)="go(current + 1)">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+  </div>
+</section>
+
+<style scoped>
+  @layer theme, base, components, utilities;
+  @layer components {
+    :where(:scope) {
+      display: grid;
+      gap: var(--ui-space-3);
+      color: var(--ui-fg);
+      font: var(--ui-font-size) var(--ui-font);
+    }
+    /* One slide fills the track; set the slides' width (flex-basis) to show more than one. */
+    :where([data-part='carousel-track']) {
+      display: flex;
+      gap: var(--ui-space-4);
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: thin;
+      border-radius: var(--ui-radius-lg);
+    }
+    :where([data-part='carousel-track']) > :where(*) {
+      flex: 0 0 100%;
+      scroll-snap-align: start;
+      min-width: 0;
+    }
+    :where([data-part='carousel-track']:focus-visible) {
+      outline: var(--ui-focus-width) solid var(--ui-ring);
+      outline-offset: var(--ui-focus-offset);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      :where([data-part='carousel-track']) {
+        scroll-behavior: smooth;
+      }
+    }
+    :where([data-part='carousel-controls']) {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--ui-space-3);
+    }
+    /* Without JavaScript the buttons can't do anything: the track scrolls on its own. */
+    @media (scripting: none) {
+      :where([data-part='carousel-controls']) {
+        display: none;
+      }
+    }
+    :where([data-part='carousel-button']) {
+      display: inline-grid;
+      place-items: center;
+      width: var(--ui-control-sm);
+      height: var(--ui-control-sm);
+      padding: 0;
+      border: 1px solid var(--ui-border);
+      border-radius: var(--ui-radius-full);
+      background: var(--ui-bg);
+      color: var(--ui-fg);
+      cursor: pointer;
+    }
+    :where([data-part='carousel-button']:disabled) {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    :where([data-part='carousel-button']:focus-visible),
+    :where([data-part='carousel-dot']:focus-visible) {
+      outline: var(--ui-focus-width) solid var(--ui-ring);
+      outline-offset: var(--ui-focus-offset);
+    }
+    :where([data-part='carousel-dots']) {
+      display: flex;
+      gap: var(--ui-space-1);
+    }
+    /* A 24px target (WCAG 2.5.8) around an 8px dot; the current one is wider and filled, not only another colour. */
+    :where([data-part='carousel-dot']) {
+      display: inline-grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 0;
+      border-radius: var(--ui-radius-full);
+      background: none;
+      cursor: pointer;
+    }
+    :where([data-part='carousel-dot'])::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      box-sizing: border-box;
+      border: 1px solid var(--ui-muted);
+      border-radius: var(--ui-radius-full);
+    }
+    :where([data-part='carousel-dot'][aria-current='true'])::before {
+      width: 18px;
+      border-color: var(--ui-accent);
+      background: var(--ui-accent);
+    }
+  }
+</style>

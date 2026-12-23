@@ -414,6 +414,8 @@
     --page-width: 1440px;
     --sidebar-width: 260px;
     --toc-width: 220px;
+    --td-content-width: 760px;
+    --td-wide-width: var(--page-width);
     --bg: var(--ui-bg, #fbfcfc);
     --fg: var(--ui-fg, #1a2526);
     --muted: var(--ui-muted, #566768);
@@ -620,7 +622,7 @@
     color: var(--td-accent);
   }
   .td-content {
-    max-width: 760px;
+    max-width: var(--td-content-width);
     margin: 0 auto;
     padding: 32px max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px));
   }
@@ -791,8 +793,11 @@
   }
   .td-docs .td-content {
     margin: 0;
-    max-width: 760px;
+    max-width: var(--td-content-width);
     min-width: 0;
+  }
+  .td-content.td-wide {
+    max-width: var(--td-wide-width);
   }
   .td-docs .td-content :is(p, ul, ol, blockquote) {
     max-width: 70ch;

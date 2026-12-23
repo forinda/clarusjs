@@ -89,6 +89,31 @@ Mark each step with `data-cl-step` and an `id`, and move with `f.next()` and `f.
 - **Steps can be separate islands** inside one `<form>`, with the form in a store: each step puts `[engine]` on its section, and they all share the one form.
 - **Without JavaScript** every step shows, as one long form. Before the island attaches every step shows briefly too; to avoid that, hide the other steps with CSS: `[data-cl-steps] [data-cl-step]:not([data-cl-current]) { display: none; }`.
 
+## Computed values {since=0.38.0}
+
+A value worked out from the others, such as an order's total, can be the form's too: give it to `computed`, by path. It's put in what the schema checks and `submit` gets, so a rule on it ("keep the total under the limit") is an ordinary schema rule, and its error shows in a `[data-cl-message="total"]` element beside whatever shows the value.
+
+```tscl
+<script>
+  import { form } from 'clarusjs/forms'
+  let basket = state({ pens: 2, pads: 1 })
+  const totalOf = (v) => v.pens * 3 + v.pads * 8
+  const f = form(basket, { computed: { total: totalOf }, schema: basketSchema, submit: (values) => send(values) })
+</script>
+
+<form method="post" action="/api/orders" [engine]="f">
+  …
+  <p>Total: <output>${{ totalOf(basket) }}</output> <small data-cl-message="total"></small></p>
+  <input type="hidden" name="total" [value]="totalOf(basket)">
+</form>
+```
+
+<computedTotalDemo />
+
+- **It's read only.** The state isn't written, so nothing types into it, and `f.dirty` and `f.changed()` ignore it. Each value is computed from the values as the schema sees them (with `typed: true`, an empty field is `undefined` there).
+- **Its error shows after a submit,** like other errors with no field: announced, and focused when it's the only one. A server error for the path lands there too. Without a `[data-cl-message="total"]` element, it goes to `data-cl-message="form"`.
+- **A native post doesn't send it,** since an `<output>` isn't sent with a form: give it a hidden input, as above, if the server needs it. The server works it out again anyway: what a browser sends is never trusted.
+
 ## Submit
 
 Submit checks everything. With errors it goes to the step holding the first one and focuses that field; `f.errors` lists every error (`{ path, message, id, step }`) for a summary, where each link can call `f.focus(path)`:

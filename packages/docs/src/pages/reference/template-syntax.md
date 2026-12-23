@@ -50,6 +50,7 @@ description: "Every directive and binding in .tscl templates, on one page."
 | `<icon name="set:name" />` | an icon, inlined as SVG at build time (built in, no import) | [Icons](/guide/icons) |
 | `<cl-head> … </cl-head>` | tags the page adds to its `<head>` (`<title>`, `<meta>`), from anywhere in its template | [SEO](/guide/seo#titles-and-descriptions) |
 | `@slot('x') { }`, `@slot('x', { item }) { }` | fill a named slot; receive what the slot passes (`<slot [item]="…">`) | [Slots](/guide/slots) |
+| `$slots.x` | whether slot `x` was given content (fixed for a render; an `@if` on it alone may hold a `<slot />` in an island) | [Slots](/guide/slots#is-a-slot-filled) |
 | `verbatim` attribute | show content as text | [Verbatim](/guide/verbatim) |
 | `<script> … </script>` | make a component interactive | [State](/guide/state) |
 | `<script server> … </script>` | run code on the server at render, with `await`; nothing ships | [Fetching data](/guide/fetching#on-the-server) |

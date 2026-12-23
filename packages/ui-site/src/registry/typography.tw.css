@@ -20,10 +20,10 @@
   }
 
   :where([data-part='prose']) :where(h1, h2, h3, h4) {
-    @apply mt-[1.8em] mx-0 mb-[0.6em] font-[family-name:var(--ui-font-heading,_var(--ui-font))] font-bold leading-[1.25] tracking-[-0.01em] text-balance;
+    @apply mt-[1.8em] mx-0 mb-[0.6em] font-[family-name:var(--ui-font-heading,_var(--ui-font))] font-bold leading-[1.25] tracking-(--ui-tracking-normal) text-balance;
   }
   :where([data-part='prose']) :where(h1) {
-    @apply text-[2.25em] tracking-[-0.02em];
+    @apply text-[2.25em] tracking-(--ui-tracking-tight);
   }
   :where([data-part='prose']) :where(h2) {
     @apply pb-[0.3em] border-b [border-bottom-style:solid] border-b-(color:--ui-border) text-[1.6em];

@@ -1,0 +1,14 @@
+<script>
+  let n = state(0)
+</script>
+<div class="field">
+  @if ($slots.prefix) {
+    <span class="pre"><slot name="prefix" /></span>
+  }
+  <button (click)="n++">{{ n }}</button>
+  @if ($slots.help) {
+    <p class="help"><slot name="help" /></p>
+  } @else {
+    <p class="count">{{ n * 2 }}</p>
+  }
+</div>

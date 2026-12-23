@@ -1245,3 +1245,9 @@ test('#1758: form() messages keys are the values\' paths, the validity flags, sc
     expect.stringMatching(/^src\/a\.tscl:4:149 .*'valueMising'/),
   ])
 })
+
+test('$slots is typed: a boolean for each of the component\'s slots, a slot it lacks is an error', () => {
+  expect(check({ 'src/components/card.tscl': `<div>@if ($slots.head) {<header><slot name="head" /></header>}<slot />{{ $slots.default ? 'y' : 'n' }}</div>\n` })).toEqual([])
+  expect(check({ 'src/components/card.tscl': `<div>@if ($slots.foot) {<slot name="head" />}</div>\n` }))
+    .toEqual([expect.stringMatching(/^src\/components\/card\.tscl:1:18 Property 'foot' does not exist/)])
+})
