@@ -132,14 +132,18 @@
   // #1210: the accent as OKLCH (lightness, chroma, hue), and the neutrals' tint (chroma and hue, each keeping its
   // lightness). The hex stays what is stored and exported; these edit it.
   const lch = (i) => oklch(theme[mode].accent)[i]
+  // A slider's input at the value it already shows changes nothing: a round trip through OKLCH would move the hex.
+  const STEPS = [0.01, 0.005, 1]
   function accentLch(i, value) {
     const next = oklch(theme[mode].accent)
+    if (Math.abs(Number(value) - next[i]) < STEPS[i] / 2) return
     next[i] = Number(value)
     brand(fromLch(next))
   }
   const tinted = (i) => tintOf(theme[mode])[i]
   function neutrals(i, value) {
     const [C, h] = tintOf(theme[mode])
+    if (Math.abs(Number(value) - (i === 0 ? C : h)) < (i === 0 ? 0.001 : 0.5)) return
     const next = i === 0 ? tint(theme[mode], Number(value), h) : tint(theme[mode], C, Number(value))
     for (const k of ['bg', 'raised', 'overlay', 'border', 'fg', 'muted', 'input']) if (next[k] !== theme[mode][k]) set(k, next[k])
   }

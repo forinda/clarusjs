@@ -54,8 +54,8 @@ test('/components lists the components under the same groups', async ({ page }) 
 
 test('a demo and the code right after it have room between them', async ({ page }) => {
   await page.goto('/components/button')
-  const gaps = await page.locator('.td-content .demo').evaluateAll((demos) => demos.flatMap((d) => {
-    let next = (d.closest('cl-island') ?? d).nextElementSibling
+  const gaps = await page.locator('.td-content .demo-frame').evaluateAll((demos) => demos.flatMap((d) => {
+    let next = d.nextElementSibling
     return next?.classList.contains('code-block') ? [Math.round(next.getBoundingClientRect().top - d.getBoundingClientRect().bottom)] : []
   }))
   expect(gaps.length).toBeGreaterThan(3)
