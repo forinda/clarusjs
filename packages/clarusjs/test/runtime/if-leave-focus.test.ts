@@ -23,6 +23,9 @@ const moved = `<script>
 </script>
 <div>@transition ('fade', { mode: 'out-in' }) { @if (open) {<button class="close" (click)="open = false">Close</button>} }<input class="next"></div>`
 
+// happy-dom has no Web Animations: none running, so a leave ends at once
+;(document as unknown as { getAnimations: () => unknown[] }).getAnimations ??= () => []
+;(Element.prototype as unknown as { getAnimations: () => unknown[] }).getAnimations ??= () => []
 afterEach(() => { document.body.innerHTML = '' })
 
 async function mount(source: string, id: string) {
@@ -63,6 +66,7 @@ test('focus elsewhere stays where it is', async () => {
 test('@transition: focus leaves the branch at once, not after its leave, and never lands in a leaving copy', async () => {
   await mount(moved, 'lf4')
   click('.close')
-  // The leave is still running (no transition ends in happy-dom before the timeout): the old button is inert.
+  // At once: before the leave ends (the next frame at the earliest), the old button still there, inert.
+  expect(document.querySelector('.close')?.hasAttribute('inert')).toBe(true)
   expect(document.activeElement?.className).toBe('next')
 })
