@@ -19,9 +19,13 @@ export function inputsLine(ir: ComponentIR, written?: Set<string>): string {
   // came (__cl_raw_), which the browser reads through get in its turn. One the script writes (`written`) gets
   // __cl_m_x, whose v the script's writes go through (modelWrites in script.ts): set, then get, as the browser's
   // model does, so the server shows what the browser will (#1788 review).
+  // ponytail: the box copies the browser's model for writes to the name only. A field written in place (cart.n = 1),
+  // a destructuring default reading the model ([count, m = count] = xs) and when a throwing get runs can differ on the
+  // server's first render (the browser's attach is right). Upgrade: keep the model stored, as the browser does, and
+  // run the server script's reads and writes of it through the browser's rewrite (#1789).
   const got = ir.inputs.filter((i) => i.options).map((i) => {
     const local = propLocal(ir, i.name)
-    const box = written?.has(i.name) ? `  const __cl_m_${local} = { get v() { return ${local} }, set v(v) { if (__cl_o_${local}.set) v = __cl_o_${local}.set(v); ${local} = __cl_o_${local}.get ? __cl_o_${local}.get(v) : v } };\n` : ''
+    const box = written?.has(i.name) ? `  const __cl_m_${local} = { get v() { return ${local} }, set v(__cl_x) { if (__cl_o_${local}.set) __cl_x = __cl_o_${local}.set(__cl_x); ${local} = __cl_o_${local}.get ? __cl_o_${local}.get(__cl_x) : __cl_x } };\n` : ''
     return `  const __cl_raw_${local} = ${local};\n  const __cl_o_${local} = ${i.options};\n  if (__cl_o_${local}.get) ${local} = __cl_o_${local}.get(${local});\n${box}`
   })
   return `  ${ir.inputs.some((i) => i.model) ? 'let' : 'const'} { ${parts.join(', ')} } = __cl_props;\n${got.join('')}`

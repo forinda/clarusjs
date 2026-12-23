@@ -1098,12 +1098,26 @@ export function provideGetters(code: string): string {
 export function modelWrites(code: string, names: Set<string>, local: (name: string) => string = (n) => n): { code: string; written: Set<string> } {
   const written = new Set<string>()
   if (!names.size) return { code, written }
-  const at = resolve(parseScript(code)).filter((x) => x.write && names.has(x.id.name)).sort((a, b) => b.id.start - a.id.start)
-  let out = code
-  for (const x of at) {
-    written.add(x.id.name)
-    out = out.slice(0, x.id.start) + (x.shorthand ? `${x.id.name}: ` : '') + `__cl_m_${local(x.id.name)}.v` + out.slice(x.id.end)
+  const ast = parseScript(code)
+  const at = resolve(ast).filter((x) => x.write && names.has(x.id.name))
+  // ++count gives what the browser's model reads after (get(set(…))), so the whole expression is rewritten; count++
+  // gives the value before, as the box's does
+  const ids = new Set(at.map((x) => x.id))
+  const prefix = new Map<N, N>()
+  const find = (n: N): void => {
+    if (!n || typeof n !== 'object' || typeof n.type !== 'string') return
+    if (n.type === 'UpdateExpression' && n.prefix && ids.has(n.argument)) prefix.set(n.argument, n)
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc') Array.isArray(v) ? v.forEach(find) : v && typeof v === 'object' && find(v as N)
   }
+  find(ast)
+  const edits = at.map((x) => {
+    written.add(x.id.name)
+    const box = `__cl_m_${local(x.id.name)}.v`
+    const p = prefix.get(x.id)
+    return p ? { start: p.start, end: p.end, text: `(${p.operator}${box}, ${local(x.id.name)})` } : { start: x.id.start, end: x.id.end, text: (x.shorthand ? `${x.id.name}: ` : '') + box }
+  }).sort((a, b) => b.start - a.start)
+  let out = code
+  for (const e of edits) out = out.slice(0, e.start) + e.text + out.slice(e.end)
   return { code: out, written }
 }
 

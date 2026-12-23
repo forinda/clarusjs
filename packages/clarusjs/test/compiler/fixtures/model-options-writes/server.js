@@ -6,7 +6,7 @@ export function render(__cl_props = {}, __cl_slots, __cl_opts) {
   const __cl_raw_count = count;
   const __cl_o_count = { get: (v) => Math.max(0, v), set: (v) => Math.round(v) };
   if (__cl_o_count.get) count = __cl_o_count.get(count);
-  const __cl_m_count = { get v() { return count }, set v(v) { if (__cl_o_count.set) v = __cl_o_count.set(v); count = __cl_o_count.get ? __cl_o_count.get(v) : v } };
+  const __cl_m_count = { get v() { return count }, set v(__cl_x) { if (__cl_o_count.set) __cl_x = __cl_o_count.set(__cl_x); count = __cl_o_count.get ? __cl_o_count.get(__cl_x) : __cl_x } };
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
   const __cl_attrs = { ...__cl_passed(__cl_props, ["count","data-cl-persist"]), ...__cl_opts?.marks };
   // Kept rounded; the script writes it as it starts, so the server sends it through set and get too

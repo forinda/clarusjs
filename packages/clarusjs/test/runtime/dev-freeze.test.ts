@@ -43,3 +43,8 @@ test('a class instance is left alone before anything of it is read; an object on
   const s = state({ initial: 0, set() {}, items: [] as number[] })
   expect(() => s.get().items.push(1)).toThrow()
 })
+
+test('a value is told from a signal without calling its accessors (#1788 review)', () => {
+  const value = Object.defineProperty({ items: [] as number[] }, 'get', { get() { throw new Error('not ready') } })
+  expect(() => state(value)).not.toThrow()
+})

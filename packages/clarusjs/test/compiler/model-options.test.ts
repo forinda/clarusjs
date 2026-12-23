@@ -150,3 +150,20 @@ test('a script that assigns a model with options as it starts: the server shows 
     expect(n(), `browser, ${what}`).toBe(want)
   }
 })
+
+test('the server box names nothing after the model: a model named v is written, not the setter\'s parameter; ++x gives what the browser reads (#1788 review)', async () => {
+  const cases: [string, string, string][] = [
+    ['let v = defModel<number>(() => 0, { get: (n) => n * 2, set: (n) => n + 1 })\n  v = 3', '{{ v }}', '8'],
+    ['let count = defModel<number>(() => 0, { get: (n) => n * 2, set: (n) => n + 1 })\n  const seen = ++count', '{{ seen }}', '4'],
+    ['let count = defModel<number>(() => 0, { get: (n) => n * 2, set: (n) => n + 1 })\n  const seen = count++', '{{ seen }}', '0'],
+  ]
+  for (const [k, [script, hole, want]] of cases.entries()) {
+    const src = `<script lang="ts">\n  ${script}\n</script>\n<span class="n">${hole}</span><button (click)="void 0">x</button>\n`
+    const s = await importCode(compile(src, { file: 'b.tscl', target: 'server', clientUrl: '/b.js' }).code, `box-s-${k}`)
+    const c = await importCode(compile(src, { file: 'b.tscl', target: 'client' }).code, `box-c-${k}`)
+    document.body.innerHTML = s.render({})
+    expect(n(), `server ${k}`).toBe(want)
+    await attachAll(document, async () => c)
+    expect(n(), `browser ${k}`).toBe(want)
+  }
+})
