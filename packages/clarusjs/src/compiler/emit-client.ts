@@ -38,7 +38,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
     all.some((n) => n.kind === 'attr' && n.reactive && !!n.own) && 'styleProps as __cl_styleProps',
     all.some((n) => n.kind === 'attr' && n.reactive && !!n.prop) && 'prop as __cl_prop',
     all.some((n) => n.kind === 'attr' && n.reactive && n.name === '...') && 'spread as __cl_spread',
-    all.some((n) => ((n.kind === 'if' && !n.transition) || n.kind === 'await') && n.block >= 0) && 'block as __cl_block',
+    all.some((n) => (n.kind === 'if' || n.kind === 'await') && !n.transition && n.block >= 0) && 'block as __cl_block',
     all.some((n) => n.kind === 'await' && n.block >= 0) && 'awaited as __cl_awaited',
     all.some((n) => n.kind === 'for' && !n.transition && n.block >= 0) && 'forBlock as __cl_for',
     all.some((n) => (n.kind === 'for' && n.block >= 0 && rowNames(n, ir.events).some((x) => x !== '$count')) || n.kind === 'let') && 'derived as __cl_derived',
@@ -70,7 +70,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   let out = used.length ? `import { ${used.join(', ')} } from 'clarusjs/runtime'\n` : ''
   // @transition (motion phase 2): its own block, from a module only the islands that use it load.
   const motion = [
-    all.some((n) => n.kind === 'if' && n.transition && n.block >= 0) && 'transitionBlock as __cl_tb',
+    all.some((n) => (n.kind === 'if' || n.kind === 'await') && n.transition && n.block >= 0) && 'transitionBlock as __cl_tb',
     all.some((n) => n.kind === 'for' && n.transition && n.block >= 0) && 'transitionFor as __cl_tf',
   ].filter(Boolean)
   if (motion.length) out += `import { ${motion.join(', ')} } from 'clarusjs/motion'\n`
@@ -222,7 +222,11 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
         return `    { html: ${atPlace(b.nodes, '', `((${b.name}) => ${htmlExpr(b.nodes, plain)})(${a}.v())`)}, wire: ${fn('', wire.length ? [`const ${b.name} = ${a}.v()`, ...wire] : [])} },`
       }
       const branches = [`    { html: ${atPlace(n.pending, '', htmlExpr(n.pending, rw))}, wire: ${fn('', wiring(ir, n.pending, `${n.block}.0`, ctx, signals, depth))} },`, named(n.then, 1), named(n.catch, 2)]
-      lines.push(`__cl_block(${ctx}, ${n.block}, () => ${a}.k(), [\n${branches.join('\n')}\n  ])`)
+      // With @transition (#909): the same three branches through clarusjs/motion, pending → then or catch animated.
+      if (n.transition) {
+        const arg = (x: string | null, none: string) => (x === null ? none : wrapExpr(rw.expr(x)))
+        lines.push(`__cl_tb(${ctx}, ${n.block}, () => ${a}.k(), [\n${branches.join('\n')}\n  ], ${arg(n.transition.name, '"cl"')}, ${arg(n.transition.options, 'undefined')})`)
+      } else lines.push(`__cl_block(${ctx}, ${n.block}, () => ${a}.k(), [\n${branches.join('\n')}\n  ])`)
     }
     if (n.kind === 'for' && n.block >= 0) {
       // In row HTML `item` and `$index` are plain values; while wiring a row they are that row's signals.

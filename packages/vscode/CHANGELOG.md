@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The bundled compiler accepts `@transition` around an `@await`, and type-checks its name and options as around an `@if` (#909).
 - The bundled compiler wires a component's slot content with the context the component rendered it with: a `@for` row added in the browser that holds a menu (`<uiMenu>` with its trigger and items) no longer fails with `reads context "menu", which no component around it provides` (#1783).
 - The bundled compiler accepts fallback content in an island's `<slot>` (`<slot>Nothing here yet</slot>`), which the server shows when nothing fills it. Fallback that reads state or inputs, or binds events, is an error that says to use `@if (!$slots.name)` beside the slot instead (#1263).
 - `$slots.x` in a template is typed from the component's own slots: a boolean each, and an error for a slot it doesn't have. The bundled compiler accepts a `<slot />` inside an island's `@if` that reads only `$slots` (#1779).

@@ -175,7 +175,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const transitions = (nodes: TemplateNode[]): boolean => nodes.some((n) => {
     if (n.type === 'if') return !!n.transition || n.branches.some((b) => transitions(b.children))
     if (n.type === 'for') return !!n.transition || transitions(n.children) || (!!n.empty && transitions(n.empty))
-    if (n.type === 'await') return transitions(n.pending) || (!!n.then && transitions(n.then.children)) || (!!n.catch && transitions(n.catch.children))
+    if (n.type === 'await') return !!n.transition || transitions(n.pending) || (!!n.then && transitions(n.then.children)) || (!!n.catch && transitions(n.catch.children))
     return 'children' in n && Array.isArray(n.children) && transitions(n.children as TemplateNode[])
   })
   if (transitions(parsed.nodes)) emit("declare function __cl_transition(name: string, options?: import('clarusjs/motion').TransitionOptions): void\n")
@@ -601,7 +601,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   let owner: string | undefined = layout ? LAYOUT : undefined // the component whose @slot fills are being visited
   const slotVars: [string, string][] = [] // each <slot>'s name and the var holding what it passes
 
-  /** @transition (name, options) around an @if or @for: a typed call, mapped to the arguments as written. */
+  /** @transition (name, options) around an @if, @for or @await: a typed call, mapped to the arguments as written. */
   const transitionCall = (tr: Transition | undefined) => {
     if (!tr) return
     emit('  __cl_transition(')
@@ -669,6 +669,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
         })
         return
       case 'await': {
+        transitionCall(node.transition)
         // The expression is checked once; @then's name is what it resolves to, @catch's an unknown error (#430).
         emit('  { const __cl_aw = (')
         copy(node.expr, at(node.expr, node.exprStart))

@@ -518,6 +518,7 @@ export type TemplateNode = {
     then: AwaitBranch | null;
     catch: AwaitBranch | null;
     start: number;
+    transition?: Transition;
 } | {
     type: 'fill';
     name: string;

@@ -716,6 +716,8 @@ test("@transition's name and options are type-checked (a misspelt option, a name
     'src/components/typo-panel.tscl': island("@transition ('fade', { mod: 'out-in' }) { @if (open) { <p>A</p> } }"),
     'src/components/number-panel.tscl': island('@transition (42) { @if (open) { <p>A</p> } }'),
     'src/components/good-panel.tscl': island("@transition ('fade', { mode: 'out-in', appear: true, duration: { enter: 200 } }) { @if (open) { <p>A</p> } }"),
+    // #909: around an @await too
+    'src/components/await-panel.tscl': island("@transition ('fade', { mod: 'out-in' }) { @await (Promise.resolve(1)) { <p>…</p> } @then (n) { <p>{{ n }}</p> } }"),
   }
   const root = project(files)
   // An app has clarusjs installed: its clarusjs/motion types are what the options are checked against.
@@ -726,6 +728,7 @@ test("@transition's name and options are type-checked (a misspelt option, a name
   expect(at('typo-panel.tscl')).toEqual([`6:${'  @transition (\'fade\', { '.length + 1} TS2561`])
   expect(at('number-panel.tscl')).toEqual([`6:${'  @transition ('.length + 1} TS2345`])
   expect(at('good-panel.tscl')).toEqual([])
+  expect(at('await-panel.tscl')).toEqual([`6:${'  @transition (\'fade\', { '.length + 1} TS2561`])
 })
 
 test('#602: .clarusjs/env.d.ts (the env option\'s types) is part of the checked program', () => {
