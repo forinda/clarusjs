@@ -38,4 +38,9 @@
       <a [href]="'/components/' + u.name">{{ u.title }}</a>, copied into <code>src/components/ui/</code>
     </li>
   }
+  @for (u of example; track u.name) {
+    <li class="for-example">
+      <a [href]="'/components/' + u.name">{{ u.title }}</a>, for the usage example only, copied into <code>src/components/ui/</code>
+    </li>
+  }
 </ul>

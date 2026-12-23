@@ -9,21 +9,28 @@
   const draft = 'Dear Ada, the engine ran all night.'
   let text = state(draft)
   let saved = state(draft)
+  let base = state(draft) // the text as of the last whole edit: what Undo goes back past
   let history = state<string[]>(['Dear Ada,']) // an earlier version: Undo goes back to it
   let future = state<string[]>([])
   let zoom = state(100)
   function edit(next: string) {
-    history = [...history, text]
+    history = [...history, base]
     future = []
-    text = next
+    text = base = next
+  }
+  // Typing changes the text at once (and so Saved); it becomes one edit for Undo when the field is left.
+  function typed() {
+    if (text !== base) edit(text)
   }
   function file(action: string) {
+    typed()
     if (action === 'new') edit('')
     if (action === 'save') saved = text
   }
   function change(action: string) {
-    if (action === 'undo' && history.length) { future = [text, ...future]; text = history[history.length - 1]!; history = history.slice(0, -1) }
-    if (action === 'redo' && future.length) { history = [...history, text]; text = future[0]!; future = future.slice(1) }
+    typed()
+    if (action === 'undo' && history.length) { future = [text, ...future]; text = base = history[history.length - 1]!; history = history.slice(0, -1) }
+    if (action === 'redo' && future.length) { history = [...history, text]; text = base = future[0]!; future = future.slice(1) }
   }
   function view(action: string) {
     zoom = Math.min(200, Math.max(50, zoom + (action === 'zoom-in' ? 25 : -25)))
@@ -54,7 +61,7 @@
       </uiMenuList>
     </uiMenu>
   </uiMenubar>
-  <textarea aria-label="Document" rows="3" placeholder="Write something…" [value]="text" (change)="edit($event.target.value)" [style]="'font-size: ' + zoom + '%'"></textarea>
+  <textarea aria-label="Document" rows="3" placeholder="Write something…" [value]="text" (input)="text = $event.target.value" (change)="typed()" [style]="'font-size: ' + zoom + '%'"></textarea>
   <p class="out" role="status">{{ text === saved ? 'Saved' : 'Not saved' }} · {{ zoom }}%</p>
 </div>
 

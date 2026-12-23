@@ -35,7 +35,7 @@
       Invite to the project
     }
     <form method="dialog" novalidate (submit)="send($event)">
-      <uiField id="dialog-invite-email" label="Email" type="email" placeholder="name@example.com" autocomplete="off" [error]="error" [show]="tried" [(value)]="email" />
+      <uiField id="dialog-invite-email" label="Email" type="email" placeholder="name@example.com" autocomplete="off" [error]="tried ? error : ''" [show]="tried" [(value)]="email" />
       <div class="actions">
         <uiDialogClose target="dialog-invite">Cancel</uiDialogClose>
         <uiButton type="submit">Send invite</uiButton>
