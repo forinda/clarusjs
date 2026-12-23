@@ -419,7 +419,9 @@ test('context menu (#677): right-click opens it at the pointer; keys move and ch
   await expect(file).toBeFocused()
   // Delete takes the tile away, with Undo (focused: the tile it was on is gone) to bring it back
   await page.keyboard.press('Shift+F10')
+  await expect(menu.getByRole('menuitem', { name: 'Open' })).toBeFocused() // open, and its keys go to it
   await page.keyboard.press('End')
+  await expect(menu.getByRole('menuitem', { name: 'Delete' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.locator('.demo .out')).toHaveText('Deleted report.pdf')
   await expect(file).toHaveCount(0)
