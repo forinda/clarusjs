@@ -149,6 +149,9 @@ function lazyRow(wire: string[], item: string, local: Set<string>, outer: Signal
     const ev = /^__cl_on\(__cl_c\d+, \d+, "([\w.]+)"/.exec(l)
     if (ev) { const t = ev[1]!.split('.')[0]!; if (!BUBBLING.has(t)) return null; on.add(t); continue }
     if (/^const __cl_h = __cl_holes\(__cl_c\d+\);?$/.test(l)) continue
+    // An attribute the browser changes too (a click checks a box): waking the row at that event would write the old
+    // value back before its handler runs, so the row is wired at once
+    if (/^__cl_attr\(__cl_c\d+, \d+, "(checked|value|selected|indeterminate|open)"/.test(l)) return null
     const fx = /^(?:__cl_text\(__cl_h\[\d+\]|__cl_attr\(__cl_c\d+, \d+, "[^"]+"), \(\) => ([\s\S]*)\);?$/.exec(l) ?? /^const \$\w+ = __cl_derived\(\(\) => ([\s\S]*)\);?$/.exec(l)
     if (!fx) return null
     let body = fx[1]!.replace(new RegExp(`__cl_is\\((${ID}), ${item}\\.get\\(\\)((?:\\.${ID})+)\\)`, 'g'), (_, s: string, k: string) => { if (!outer.has(s)) return _; sel.set(s, k); return 'false' })

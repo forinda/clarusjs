@@ -87,3 +87,10 @@ test('a click in a row already wired wires nothing more (not the row before it)'
   await tick()
   expect(wired).toEqual([3])
 })
+
+test('a row with an attribute the browser also changes ([checked], [value], [open]…) is wired at once: waking at the event would write the old value back', async () => {
+  const src = list.replace('<tr [class.on]="row.id === selected">', '<tr><input type="checkbox" [checked]="row.id === selected" (change)="selected = row.id" />')
+  const code = await mount(src, 'eager-checked')
+  expect(code).not.toContain('lazy: {')
+  expect(wired.sort()).toEqual([1, 2, 3])
+})
