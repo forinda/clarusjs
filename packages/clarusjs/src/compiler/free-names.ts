@@ -29,7 +29,7 @@ const vars = (n: N): string[] => {
 const SKIP = new Set(['loc', 'typeAnnotation', 'typeArguments', 'typeParameters', 'returnType'])
 
 /** A reference to a name no scope inside the code declares: whether it writes it, and whether it's a shorthand
- * ({ count } = x), where the key is the same node. */
+ * ({ count } = x, or { count }), where the key is the same node. */
 export type Free = { id: N; write: boolean; shorthand: boolean }
 
 /** Each Identifier in `root` that reads (or writes) a name no scope inside `root` declares. */
@@ -44,7 +44,7 @@ export function resolve(root: N): Free[] {
   const scope = (names: string[], up: Scope | null): Scope => ({ names: new Set(names), up })
   const ref = (id: N, s: Scope | null, write = false) => {
     for (let x = s; x; x = x.up) if (x.names.has(id.name)) return
-    out.push({ id, write, shorthand: write && shorthand })
+    out.push({ id, write, shorthand })
   }
   // a pattern: a binding's names are declared already; an assignment's are references. Defaults and computed keys read.
   const pattern = (p: N, s: Scope | null, binding: boolean): void => {
@@ -115,7 +115,12 @@ export function resolve(root: N): Free[] {
       case 'AssignmentExpression': pattern(n.left, s, false); return visit(n.right, s)
       case 'UpdateExpression': return n.argument.type === 'Identifier' ? ref(n.argument, s, true) : visit(n.argument, s)
       case 'MemberExpression': visit(n.object, s); if (n.computed) visit(n.property, s); return
-      case 'Property': case 'PropertyDefinition': case 'MethodDefinition': if (n.computed) visit(n.key, s); return visit(n.value, s)
+      case 'Property':
+        // { count } reads it: the key is the same node
+        if (n.shorthand && n.value.type === 'Identifier') { shorthand = true; ref(n.value, s); shorthand = false; return }
+        if (n.computed) visit(n.key, s)
+        return visit(n.value, s)
+      case 'PropertyDefinition': case 'MethodDefinition': if (n.computed) visit(n.key, s); return visit(n.value, s)
       case 'LabeledStatement': return visit(n.body, s)
       case 'BreakStatement': case 'ContinueStatement': case 'MetaProperty': return
       case 'ImportDeclaration': return

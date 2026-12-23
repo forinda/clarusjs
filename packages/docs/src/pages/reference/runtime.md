@@ -432,7 +432,7 @@ A component shows the same value whether a parent binds it or not: what it reads
 
 - **Declare it with `let`:** it's written to.
 - **`get` and `set` run before the script,** as the model is made: they can use imports and constants written in them, not a `let`, `const` or class the script declares, nor a function of the script's that reads one (a compile error says so).
-- **An assignment goes through `set` and `get`** wherever it's written, the script's first lines included: the server shows what the browser will.
+- **An assignment goes through `set` and `get`** wherever it's written, the script's first lines and a field changed in place (`cart.n = 2`) included: the server keeps the model as the browser does, so its first render shows what the browser will.
 - **No fallback:** `defModel<number>(undefined, { get, set })` keeps the model required.
 
 ### Usage

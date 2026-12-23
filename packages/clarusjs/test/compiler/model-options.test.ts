@@ -167,3 +167,24 @@ test('the server box names nothing after the model: a model named v is written, 
     expect(n(), `browser ${k}`).toBe(want)
   }
 })
+
+test('the server keeps a model with options as the browser does: a field written in place, a default reading it, when a throwing get runs (#1789)', async () => {
+  const cases: [string, string, string][] = [
+    ['let cart = defModel<{ n: number }>(() => ({ n: 0 }), { set: (v) => ({ n: Math.round(v.n) }) })\n  cart.n = 1.5', '{{ cart.n }}', '2'],
+    ['let cart = defModel<{ n: number[] }>(() => ({ n: [] }), { set: (v) => ({ n: v.n.slice(-1) }) })\n  cart.n.push(1, 2)', '{{ cart.n.join() }}', '2'],
+    ['let count = defModel<number>(() => 0, { get: (v) => v * 2, set: (v) => v + 1 })\n  let mirror = 0\n  ;[count, mirror = count] = [3]\n  const seen = `${count},${mirror}`', '{{ seen }}', '8,3'],
+    ['let count = defModel<number>(() => 0, { get: (v) => v * 2, set: (v) => v + 1 })\n  let mirror = 0\n  ;[count, mirror = count] = [3, 5]\n  const seen = `${count},${mirror}`', '{{ seen }}', '8,5'],
+    ['let count = defModel<number>(() => 0, { get(v) { if (v < 0) throw new RangeError(\'negative\'); return v } })\n  let caught = false\n  try { count = -1 } catch { caught = true }\n  count = 2\n  const seen = `${count},${caught}`', '{{ seen }}', '2,false'],
+    ['let count = defModel<number>(() => 0, { get: (v) => v * 2 })\n  const twice = () => count + 1\n  count = 4', '{{ twice() }}', '9'],
+    ['let count = defModel<number>(() => 0, { get: (v) => v * 2 })\n  const o = { count }', '{{ o.count }}', '0'],
+  ]
+  for (const [k, [script, hole, want]] of cases.entries()) {
+    const src = `<script lang="ts">\n  ${script}\n</script>\n<span class="n">${hole}</span><button (click)="void 0">x</button>\n`
+    const s = await importCode(compile(src, { file: 'k.tscl', target: 'server', clientUrl: '/k.js' }).code, `kept-s-${k}`)
+    const c = await importCode(compile(src, { file: 'k.tscl', target: 'client' }).code, `kept-c-${k}`)
+    document.body.innerHTML = s.render({})
+    const server = n()
+    await attachAll(document, async () => c)
+    expect([server, n()], `case ${k}`).toEqual([want, want])
+  }
+})
