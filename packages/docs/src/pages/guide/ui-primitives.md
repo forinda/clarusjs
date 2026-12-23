@@ -41,7 +41,7 @@ Each is its own module, so an island ships only the ones it imports (the index's
 
 ### rovingFocus
 
-`rovingFocus(el, { items, orientation, loop, onMove })`: one Tab stop for a group. The current item has `tabindex="0"`, the others `-1`; arrow keys move between the enabled items (by `orientation`: `'horizontal'`, `'vertical'` or `'both'`, flipped in right-to-left text), Home and End jump, and `loop: false` stops at the ends. The current item is the one focused last, else one marked `aria-selected`, `aria-checked`, `aria-current` or `data-highlighted`.
+`rovingFocus(el, { items, orientation, loop, focusableWhenDisabled, onMove })`: one Tab stop for a group. The current item has `tabindex="0"`, the others `-1`; arrow keys move between the enabled items (by `orientation`: `'horizontal'`, `'vertical'` or `'both'`, flipped in right-to-left text), Home and End jump, and `loop: false` stops at the ends. The current item is the one focused last, else one marked `aria-selected`, `aria-checked`, `aria-current` or `data-highlighted`, else the first enabled one, else the first item, so a group whose items are all `aria-disabled` is still reached with Tab (a `[disabled]` button can't take focus, so a group of those has no Tab stop). `focusableWhenDisabled: true` {since=0.8.0} lets the arrows move onto `aria-disabled` items too, so they can be found and their tooltip read, as WAI-ARIA has it for toolbars; `[disabled]` ones still can't take focus. `<toolbar>` turns it on.
 
 ### typeahead
 
@@ -75,6 +75,17 @@ One state attribute across the parts that open and close in JavaScript {since=0.
 ### resizeColumn
 
 `resizeColumn(handle, { min, max, step, target, onResize })` makes `handle`, inside a `<th>`, the column's resize handle: a focusable vertical `separator` with the width as its value. Drag it, or use the arrow keys (by `step`, 16 px), Home and End (to `min` and `max`); right to left, they follow the line. It sets the column's `style.width` as it goes (`target` sizes another element), and `onResize(width)` gets the width to keep at the end of a drag and on each key. Name the handle (`aria-label="Resize Name"`). It isn't in the package's index, to keep that small: import it as `@clarusjs/ui-primitives/resize-column.js`.
+
+### tooltipTrigger {since=0.8.0}
+
+`tooltipTrigger(el, { target, delay })` makes any element the trigger of the `<tooltip>` whose id is `target`: it sets `aria-describedby` and the anchor, then shows the tooltip on hover (after `delay`, 300 ms) and focus, keeps it while the pointer is on it, and closes it on Escape, blur or leaving. `<tooltip-trigger>` is a button built on it (`type="submit"` in a form); use the function for what a button can't be, such as the "why is this disabled?" hint, where a disabled button gets no hover or focus: wrap it in a focusable element.
+
+```tscl
+<span tabindex="0" [use]="(el) => tooltipTrigger(el, { target: 'why' })"><button type="submit" disabled>Publish</button></span>
+<tooltip id="why">Add a title first</tooltip>
+```
+
+Import it as `@clarusjs/ui-primitives/tooltip-trigger.js`.
 
 ### The others
 

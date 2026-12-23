@@ -8,12 +8,22 @@
     name?: string
     /** Can't be used or focused. */
     disabled?: boolean
-  }>(() => ({ name: '', disabled: false }))
+    /** A change is being saved: busy, presses ignored, focus kept. */
+    pending?: boolean
+  }>(() => ({ name: '', disabled: false, pending: false }))
   /** Whether it is on, bound two ways with [(checked)]. */
   let checked = defModel<boolean>(() => false)
+  const emit = defEvents<{ /** The value a press asks for, before it changes: $info.cancel() keeps the old one. */ request: boolean }>()
 </script>
 
-<uiSwitch [label]="props.label" [name]="props.name" [disabled]="props.disabled" [(checked)]="checked" />
+<uiSwitch
+  [label]="props.label"
+  [name]="props.name"
+  [disabled]="props.disabled"
+  [pending]="props.pending"
+  [(checked)]="checked"
+  (request)="if (!emit('request', $event, { reason: $info.reason, event: $info.event })) $info.cancel()"
+/>
 
 <style global>
   /* The same rules as @clarusjs/ui's ui.css, for this part: change them here to change its look. */

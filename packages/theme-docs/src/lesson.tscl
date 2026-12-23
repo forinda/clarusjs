@@ -10,7 +10,7 @@
 @import learnPath from './learn-path.tscl'
 @import pageHead from './page-head.tscl'
 <script lang="ts">
-  import { en, say, holds, lessonOf, lessonsOf, lessonLayoutOf, sectionKey, sectionAccent } from './nav.ts'
+  import { en, say, labelsOf, holds, lessonOf, lessonsOf, lessonLayoutOf, sectionKey, sectionAccent } from './nav.ts'
   import type { ThemeConfig, Heading } from './nav.ts'
   const props = defProps<{
     config: ThemeConfig
@@ -33,7 +33,7 @@
   <body class="td-lesson-page" [data-code-groups]="props.config.codeGroups" [data-section]="sectionKey(props.config.sections, props.path) || undefined" [style]="sectionAccent(props.config.sections, props.path)">
     <a class="td-skip-link" href="#content" [lang]="en(props.config, 'skipToContent')">{{ say(props.config, 'skipToContent') }}</a>
     <header class="td-lesson-header">
-      <a class="td-leave" [href]="lessonOf(props.config, props.path).leave" aria-label="Leave the lesson">
+      <a class="td-leave" [href]="lessonOf(props.config, props.path).leave" [aria-label]="say(props.config, 'leaveLesson')" [lang]="en(props.config, 'leaveLesson')">
         <svg
           width="20"
           height="20"
@@ -49,16 +49,17 @@
       </a>
       <div class="td-lesson-name">
         @if (lessonOf(props.config, props.path).total) {
-          <p class="td-eyebrow">{{ lessonOf(props.config, props.path).label }}</p>
+          <p class="td-eyebrow" [lang]="en(props.config, 'lessonOf')">{{ lessonOf(props.config, props.path).label }}</p>
         }
         {{-- The h1 names the lesson (#1353): the header names its course, or the lesson outside one. --}}
         <p class="td-name">{{ lessonOf(props.config, props.path).course || props.title }}</p>
       </div>
       {{-- Links to each step: jumps without JavaScript, the progress bar with it. --}}
-      <ol class="td-segments" aria-label="Steps">
+      <ol class="td-segments" [aria-label]="say(props.config, 'steps')" [lang]="en(props.config, 'steps')">
         @for (h of props.headings.filter((h) => h.level === 2); track h.id) {
           <li>
-            <a [href]="'#' + h.id">{{ h.text }}</a>
+            {{-- The site's headings, in its language, inside the English list name's scope (#1777 review) --}}
+            <a [href]="'#' + h.id" [lang]="en(props.config, 'steps') && props.config.lang">{{ h.text }}</a>
           </li>
         }
       </ol>
@@ -85,9 +86,10 @@
       }
       <main class="td-lesson" id="content" tabindex="-1"><slot /></main>
     </div>
-    <div class="td-lesson-bar" role="region" aria-label="Lesson actions" hidden>
+    <div class="td-lesson-bar" role="region" [aria-label]="say(props.config, 'lessonActions')" [lang]="en(props.config, 'lessonActions')" hidden>
       <lessonBar
         [lesson]="props.path"
+        [labels]="labelsOf(props.config)"
         [prev]="lessonOf(props.config, props.path).prev"
         [next]="lessonOf(props.config, props.path).next"
         [leave]="lessonOf(props.config, props.path).leave"

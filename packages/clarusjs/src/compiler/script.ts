@@ -1096,7 +1096,9 @@ export function rewriteServer(code: string, browser = false): string {
     return undefined
   }
   const isDerived = (d: N) => {
-    const arg = d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && d.init.callee.name === 'derived' ? (d.init.arguments as N[])[0] : undefined
+    let arg = d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && d.init.callee.name === 'derived' ? (d.init.arguments as N[])[0] : undefined
+    // derived(stable(fn, equals)) (#1109): what it reads is fn's (#1777 review)
+    if (arg?.type === 'CallExpression' && arg.callee.type === 'Identifier' && arg.callee.name === 'stable') arg = (arg.arguments as N[])[0]
     const fn = arg?.type === 'Identifier' ? named(arg.name) : arg && /FunctionExpression/.test(arg.type) ? arg : undefined
     if (!fn || !readsNames(fn, code, reads)) return false
     reads.add(d.id.name)

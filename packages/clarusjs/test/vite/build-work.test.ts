@@ -3,7 +3,7 @@
 // times, and each run parsed and client-compiled every page again (reachable components, layouts, the stateful
 // check). One page was parsed 32 times in one build. Each file's parse and its stateful check are done once per
 // source text, however many times the config is resolved.
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createBuilder } from 'vite'
@@ -140,4 +140,36 @@ test('build: a page is converted once, though Vite loads the config again (a new
   const other = clarusjs({ sources: [{ extension: '.note', toTscl: (code, file) => { calls.push(file); return `<div>${code.trim()}</div>\n` } }] })
   await (other.config as (c: object, e: typeof env) => unknown)({ root, logLevel: 'silent' }, env)
   expect(calls).toHaveLength(4)
+})
+
+test('#1742: a project under another spelling of its folder (a Windows 8.3 short TEMP) gives an island one scope class in both builds, lowered once', async () => {
+  // tmpdir() as given: on GitHub's Windows runners (and the VM with TEMP=C:\LONGTE~1) the short spelling
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-build-short-'))
+  const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
+  w('src/components/counter.tscl', '<script lang="ts">\nlet n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n<style scoped>\nbutton { color: red }\n</style>\n')
+  w('src/pages/index.tscl', '@import Counter from "../components/counter.tscl"\n<Counter />\n')
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  vi.mocked(parse).mockClear()
+  await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs()] })).buildApp()
+  const html = readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')
+  const classes = new Set(html.match(/cl-c-[\w-]+/g))
+  expect(classes.size).toBe(1)
+  const css = readdirSync(resolve(root, 'dist/client/assets')).filter((f) => f.endsWith('.css')).map((f) => readFileSync(resolve(root, 'dist/client/assets', f), 'utf8')).join('')
+  expect(css).toContain([...classes][0])
+  // one parse shared by the page graph and both builds' checks, one for the compiles' shared lowering
+  const parses = vi.mocked(parse).mock.calls.filter(([, file]) => (file ?? '').replace(/\\/g, '/').endsWith('/src/components/counter.tscl'))
+  expect(parses.length, parses.map(([, file]) => file).join('\n')).toBe(2)
+}, 60_000)
+
+test('#1742: an island\'s scope is the same whichever spelling of the root and the file it is worked out from (a symlink here, a Windows short name on CI)', async () => {
+  const { scopeFor } = await import('../../src/vite/shared.ts')
+  const real = realpathSync.native(mkdtempSync(resolve(tmpdir(), 'clarus-scope-')))
+  mkdirSync(resolve(real, 'src/components'), { recursive: true })
+  writeFileSync(resolve(real, 'src/components/counter.tscl'), '<b>x</b>\n')
+  const link = `${real}-link`
+  symlinkSync(real, link, 'junction')
+  const file = resolve(real, 'src/components/counter.tscl')
+  expect(scopeFor(link, file)).toBe(scopeFor(real, file))
+  expect(scopeFor(real, resolve(link, 'src/components/counter.tscl'))).toBe(scopeFor(real, file))
 })

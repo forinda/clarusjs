@@ -40,7 +40,7 @@ export type Files = {
 }
 
 /** What compile() lowers a file with, past its path: the rest (target, clientUrl, hot…) only its emit reads. */
-export type FrontOptions = Pick<CompileOptions, 'scope' | 'collapseWhitespace' | 'layouts' | 'layoutSlots' | 'layoutFills' | 'parentLayouts' | 'components' | 'base'>
+export type FrontOptions = Partial<Pick<CompileOptions, 'file'>> & Pick<CompileOptions, 'scope' | 'collapseWhitespace' | 'layouts' | 'layoutSlots' | 'layoutFills' | 'parentLayouts' | 'components' | 'base'>
 
 // What the plugin learns from each file, kept per source text for the life of the process. Vite's builder resolves the
 // config again for each environment (the config hook runs three times in one build), and the page graph, reachable
@@ -51,8 +51,9 @@ const parses = new Map<string, { text: string; names: ComponentNames | undefined
 // island with a <style> was compiled for each (#887). The scope doesn't change whether it's an island.
 const clientCompiles = new Map<string, { text: string; key: string; names: ComponentNames | undefined; out: { stateful: boolean; css: string } }>()
 // One entry per file, however it's named: the disk walk keeps the project's path as given (a symlink, a Windows short
-// name, backslashes) while Vite's ids are real forward-slash paths.
-const id = (file: string) => real(file).replace(/\\/g, '/')
+// name, backslashes) while Vite's ids are real forward-slash paths. Also the name compile() gets (compileOptions): the
+// two builds and the graph may reach one island by different spellings, and compile's lowering is cached by it (#1742).
+export const id = (file: string) => real(file).replace(/\\/g, '/')
 
 /** A file's parse (shared, read only), with automatic imports when `names` is given. */
 export function parseFile(file: string, text: string, names: ComponentNames | undefined): ReturnType<typeof parse> {
@@ -70,9 +71,9 @@ export function clientCompile(file: string, text: string, options: FrontOptions)
   const key = JSON.stringify({ ...options, components: undefined })
   const known = clientCompiles.get(id(file))
   if (known?.text === text && known.key === key && known.names === options.components) return known.out
-  // The path spelled as the transform's Vite id (forward slashes on Windows): compile's front cache is keyed by it, so
-  // the graph's compile and the transform's share one lowering (#1745) there too.
-  const { stateful, css } = compile(text, { ...options, file: sep === '\\' ? file.replace(/\\/g, '/') : file, target: 'client', icon: iconsFor(file) })
+  // The path as options names it (asRoot: the transform's spelling), else as given with forward slashes: compile's front
+  // cache is keyed by it, so the graph's compile and the transform's share one lowering (#1745, #1742).
+  const { stateful, css } = compile(text, { file: sep === '\\' ? file.replace(/\\/g, '/') : file, ...options, target: 'client', icon: iconsFor(file) })
   clientCompiles.set(id(file), { text, key, names: options.components, out: { stateful, css } })
   return { stateful, css }
 }

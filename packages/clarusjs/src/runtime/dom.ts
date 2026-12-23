@@ -1,7 +1,7 @@
 // Attach helpers: find markers in server HTML and keep them updated. Browser only. Never re-renders existing HTML;
 // only @if branches and @for rows that did not exist on the server are rendered here.
 import { attrValue, spreadAttrs } from './attrs.ts'
-import { display } from './display.ts'
+import { display, rowKey } from './display.ts'
 import { afterWiring, batch, currentOwner, effect, onDispose, scope, state, untrack, within, type Signal } from './signals.ts'
 
 // A branch's, row's or region's scope (#1299): its block disposes it, not the run of the block's effect that made it
@@ -135,7 +135,7 @@ function scan(ctx: Ctx): Scan {
     const push = (kind: string, index = 0, k = 0) => open.push({ kind, index, k, start: c, rows: [], empty: null })
     const m = /^\[(?:b(\d+):(-?\d+)|([fc]?)(\d+))$/.exec(data)
     if (m) push(m[1] ? 'b' : m[3]!, +(m[1] ?? m[4]!), +m[2]!)
-    else if (data === '[r' || data === '[e') push(data[1]!)
+    else if (/^\[(r(:|$)|e$)/.test(data)) push(data[1]!) // a row (<!--[r--> or, keyed, <!--[r:KEY-->) or @empty, not an author's <!--[x]-->
     else if (data === ']' && open.length) {
       const o = open.pop()!
       const parent = open[open.length - 1]
@@ -470,17 +470,25 @@ export function forBlock(
 
       if (first) {
         first = false
-        if (f.rows.length === items.length) {
-          // Rows are detached from the island's scope: one that throws undoes those wired before it (#1311 review)
-          try { f.rows.forEach((range, i) => rows.push(wireRow(range, keys[i], items[i], i))) } catch (x) { for (const r of rows) r.dispose(); throw x }
-          if (f.empty) emptyRange = wireEmpty(f.empty)
-          if (t) for (const r of rows) t.in(rangeNodes(r.start, r.end), true)
-          return
-        }
-        // The browser's list isn't the one the server rendered (it read something the server couldn't: the URL,
-        // storage): drop the server's rows and render the browser's below, as for any change.
-        for (const range of f.rows) for (const node of rangeNodes(range.start, range.end)) node.parentNode?.removeChild(node)
+        // The server's rows are adopted in place: by position when the list is as long, else (the browser's list isn't
+        // the one the server rendered: it read something the server couldn't, the URL, storage) those whose track key
+        // it still has, wired with its items (#1753); the rest are dropped, and the update below adds, drops and orders
+        // rows as for any change. Rows are detached from the island's scope: one that throws undoes those wired before
+        // it (#1311 review).
+        const all = f.rows.length == items.length
+        let at = new Map(all ? [] : keys.map((k, i) => [rowKey(k), i]))
+        // Two keys one marker (1 and "1"): which server row is whose isn't known, so none is adopted (#1777 review)
+        if (at.size < keys.length) at = new Map()
+        try {
+          f.rows.forEach((range, i) => {
+            const key = range.start.data.slice(3)
+            if (!all && (i = at.get(key)!, !at.delete(key))) for (const node of rangeNodes(range.start, range.end)) node.parentNode?.removeChild(node)
+            else rows.push(wireRow(range, keys[i], items[i], i))
+          })
+        } catch (x) { for (const r of rows) r.dispose(); throw x }
         if (f.empty) emptyRange = wireEmpty(f.empty)
+        if (t) for (const r of rows) t.in(rangeNodes(r.start, r.end), true)
+        if (all) return
         reshaped()
       }
 

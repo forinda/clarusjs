@@ -33,6 +33,14 @@ Each switch with a line saying what it does.
 
 <<< ../../registry/switch-settings-demo.tscl
 
+### Saved first
+
+A switch whose change is saved somewhere (a feature flag, a notification setting) asks before it changes: `(request)` gets the value a press wants, and `$info.cancel()` keeps the switch as it was, so the app saves and then sets `[checked]` (or doesn't, when the save fails). `[pending]` while it saves: the switch is `aria-busy`, ignores presses and keeps focus, since it isn't disabled; `data-pending` is for styling.
+
+```tscl
+<switch label="Production" [checked]="flags.prod" [pending]="saving" (request)="save($event); $info.cancel()" />
+```
+
 ## API
 
 <componentApi name="switch" />

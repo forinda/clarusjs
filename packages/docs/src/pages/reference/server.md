@@ -293,7 +293,7 @@ There is no need for an empty schemas object: `defineHandler({}, handler)` is th
 
 - **`params`:** the route's params (`[id]` in the file name), as strings.
 - **`query`:** the query string's values, as strings; a key that appears more than once gives an array.
-- **`body`:** the request's body, read by its `Content-Type`: JSON (`application/json` or `…+json`), or form data (`application/x-www-form-urlencoded`, `multipart/form-data`), where a repeated key gives an array and a file a `File`. A `GET` or `HEAD` has no body: its schema sees `undefined`.
+- **`body`:** the request's body, read by its `Content-Type`: JSON (`application/json` or `…+json`), or form data (`application/x-www-form-urlencoded`, `multipart/form-data`), where a repeated key gives an array, a file a `File`, and dotted names nested data (`rows.0.name=x` as `{ rows: [{ name: 'x' }] }`: keys `0` to `n-1` make an array, the whole body's too) {since=0.38.0}. A dotted name stays as sent when it collides with another (`a` and `a.b`, or `a.b` and `a.b.c`: both, sent in either order), has an empty part, a `__proto__`, `constructor` or `prototype` part, or more than 32 parts. A `GET` or `HEAD` has no body: its schema sees `undefined`.
 - **`response`:** what the handler returns. Not checked when the endpoint runs: it types the handler's data, so returning something else is a type error.
 - **`bodyLimit`:** the most bytes a body may have, which may be above the site's limit (the server lets this route's body through); by default the site's limit (`BODY_LIMIT`, else [`api.bodyLimit`](/reference/vite-plugin#apibodylimit), else 1 MB).
 

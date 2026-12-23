@@ -88,7 +88,7 @@ export const config = {
 }
 ```
 
-A label you leave out stays English, marked `lang="en"` so screen readers read it as English. The keys and their English text are `LABELS`, exported from `@clarusjs/theme-docs/nav.ts`. The learn section's lesson and quiz controls aren't translatable yet.
+A label you leave out stays English, marked `lang="en"` so screen readers read it as English. The keys and their English text are `LABELS`, exported from `@clarusjs/theme-docs/nav.ts`. A lesson's header and action bar take them too (`leaveLesson`, `lessonOf`, `steps`, `back`, `stepOf`, `continue`, `check`, `pickAnswer`, `correct`, `notQuite`…) {since=0.16.0}; the quiz, the learn path and the progress board aren't translatable yet.
 
 The layout passes the labels to its own parts. The copy button that [`markdown()`](/reference/content) puts in every code block gets none, so on a translated site point its `copy` option at a component of your own that passes them on:
 

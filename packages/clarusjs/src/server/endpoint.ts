@@ -102,6 +102,42 @@ function entries(pairs: Iterable<[string, FormDataEntryValue]>): Record<string, 
   return out
 }
 
+// A form's dotted names as nested data (#1754): a bound field is named by its path (rows.0.name), so a form posted
+// before JavaScript, or without it, arrives as the data its fields edit. Objects keyed 0 to n-1 become arrays (only from
+// the keys sent: rows.99999999 is an object's key, never a long array), the whole body too. A name stays as sent when it
+// collides with another (a and a.b, a.b and a.b.c: both, in any order), has an empty part, a part that could reach a
+// prototype, or more than 32 parts.
+const UNSAFE = new Set(['__proto__', 'constructor', 'prototype'])
+const box = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && Object.getPrototypeOf(v) === null
+function nested(flat: Record<string, unknown>): Record<string, unknown> | unknown[] {
+  const out: Record<string, unknown> = Object.create(null)
+  const keys = Object.keys(flat)
+  // Every name's leading parts (a and a.b for a.b.c): a name among them is the start of another. At most 32 parts
+  // each (a deeper name stays flat anyway), split no further: a name of many dots costs no more than one of 33 parts.
+  const starts = new Set<string>()
+  for (const k of keys) for (let i = 1, lead = k.split('.', 33); i < lead.length; i++) starts.add(lead.slice(0, i).join('.'))
+  for (const k of keys) if (!k.includes('.')) out[k] = flat[k]
+  for (const k of keys) {
+    if (!k.includes('.')) continue
+    const parts = k.split('.', 33)
+    let o: Record<string, unknown> | undefined = out
+    if (parts.length > 32 || starts.has(k) || parts.some((p, i) => !p || UNSAFE.has(p) || (i && flat[parts.slice(0, i).join('.')] !== undefined))) o = undefined
+    for (let i = 0; o && i < parts.length - 1; i++) {
+      const next: unknown = o[parts[i]!]
+      o = next === undefined ? (o[parts[i]!] = Object.create(null) as Record<string, unknown>) : box(next) ? next : undefined
+    }
+    if (o && o[parts.at(-1)!] === undefined) o[parts.at(-1)!] = flat[k]
+    else out[k] = flat[k]
+  }
+  const arrays = (v: unknown): unknown => {
+    if (!box(v)) return v
+    const ks = Object.keys(v)
+    for (const k of ks) v[k] = arrays(v[k])
+    return ks.length && ks.every((k, i) => k === String(i)) ? ks.map((k) => v[k]) : v
+  }
+  return arrays(out) as Record<string, unknown> | unknown[]
+}
+
 const TOO_LARGE = Symbol()
 const LIMIT = Symbol.for('clarusjs.body-limit')
 const tooLarge = (err: unknown) => (err as Record<symbol, unknown> | null)?.[LIMIT] === true
@@ -167,7 +203,7 @@ export function defineHandler(schemas: EndpointSchemas | ((context: never) => un
           try { text = await read.text() } catch (err) { if (tooLarge(err) || over()) return problem(413, 'Payload too large'); throw err }
           if (text) try { body = JSON.parse(text) } catch { return invalid('body', [{ message: 'Invalid JSON', path: [] }]) }
         } else {
-          try { body = entries(await read.formData()) } catch (err) { if (tooLarge(err) || over()) return problem(413, 'Payload too large'); return invalid('body', [{ message: 'Invalid form data', path: [] }]) }
+          try { body = nested(entries(await read.formData())) } catch (err) { if (tooLarge(err) || over()) return problem(413, 'Payload too large'); return invalid('body', [{ message: 'Invalid form data', path: [] }]) }
         }
       }
       const checked = await check(schemas.body, body)

@@ -209,6 +209,20 @@ export const LABELS = {
   allVersions: 'All versions',
   release: 'Release',
   latest: 'latest',
+  // A lesson's own (#1727): its header and action bar
+  leaveLesson: 'Leave the lesson',
+  lessonOf: '{section} · Lesson {n} of {total}',
+  steps: 'Steps',
+  lessonActions: 'Lesson actions',
+  back: 'Back',
+  stepOf: 'Step {n} of {total}: {name}',
+  check: 'Check',
+  continue: 'Continue',
+  nextLesson: 'Next lesson',
+  finish: 'Finish',
+  pickAnswer: 'Pick an answer',
+  correct: 'Correct!',
+  notQuite: 'Not quite',
 }
 export type LabelKey = keyof typeof LABELS
 export type Labels = Record<LabelKey, string>
@@ -228,7 +242,10 @@ export function say(of: LabelsOf | undefined, key: LabelKey, values: Record<stri
 /**
  * `'en'` for the `lang` of the theme's English text on a site in another language (#1671), so screen readers read it as
  * English: with a key, only while the site hasn't translated that label. Nothing on an English site.
- * ponytail: the learn, lesson and quiz controls aren't in LABELS yet (English on every site): #1727.
+ * ponytail: the quiz, learn path and progress board aren't in LABELS yet (English on every site): page content, which
+ * no layout prop reaches, and a layout that provided them by context would ship JavaScript; a follow-up to #1727.
+ * ponytail: a site value inside an untranslated template ({section} of lessonOf, {name} of stepOf) is read as
+ * English with it: a sentence isn't split into spans per language; translating the template (config.labels) fixes both.
  */
 export function en(of: LabelsOf | undefined, key?: LabelKey): 'en' | undefined {
   if (key && of?.labels?.[key]) return undefined
@@ -357,7 +374,7 @@ export function lessonOf(config: ThemeConfig, path: string): { leave: string; pr
       : section?.href && !items.some((item) => item.href === section.href) ? section.href : '/',
     prev: items[i - 1]?.href ?? '',
     next: items[i + 1]?.href ?? '',
-    label: i < 0 ? '' : `${section!.title} · Lesson ${i + 1} of ${items.length}`,
+    label: i < 0 ? '' : say(config, 'lessonOf', { section: section!.title, n: i + 1, total: items.length }),
     total: items.length,
     course: section?.groups.find((g) => holds(g, path))?.title ?? '',
   }

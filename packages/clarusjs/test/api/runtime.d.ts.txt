@@ -75,6 +75,9 @@ export interface Signal<T> {
     readonly initial: T;
 }
 
+// stable
+export declare function stable<T>(fn: () => T, equals: (last: T, next: T) => boolean): () => T;
+
 // state
 export declare function state<T>(initial: T): Signal<T>;
 

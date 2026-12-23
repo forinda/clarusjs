@@ -54,7 +54,7 @@ import { resolveFolders } from './folders.ts'
 import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, scopeFor, sourceName } from './shared.ts'
 // The browser app's module, as Vite names it (forward slashes on every platform).
 const APP = real(here('../runtime/app')).replace(/\\/g, '/')
-import { clientPages, componentLoaderOf, isStateful, layoutFillsOf, layoutsFor, layoutSlotsOf, layoutWarnings, parentLayoutsFor, pageGraph, parseFile, type Files } from './graph.ts'
+import { clientPages, componentLoaderOf, id as fileId, isStateful, layoutFillsOf, layoutsFor, layoutSlotsOf, layoutWarnings, parentLayoutsFor, pageGraph, parseFile, type Files } from './graph.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
@@ -200,6 +200,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // A folder layout's own fills go to the layouts around it (#850 P2).
       const parentLayouts = layouts ? undefined : parentLayoutsFor(root, file, options.layouts ?? [], folders)
       return {
+        file: fileId(file), // one name in every build, however the file was reached (#1742)
         scope: scopeFor(root, file),
         collapseWhitespace: command === 'build' && options.collapseWhitespace !== false,
         layouts,
@@ -678,8 +679,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           const loader = componentLoaderOf(root, file, folders) ? relative(root, file).split(sep).join('/') : undefined
           // Dev: an island's module swaps itself in place when its file changes (#53).
           const hot = command === 'serve' && target === 'client' ? '/cl-hot.js' : undefined
-          // Lowered with the options the graph's client compile uses (#1745): the two share one lowering.
-          const out = compile(code, { ...files.compileOptions(file, root), file, target, clientUrl, renderImports, loader, hot, icon: iconsFor(file) })
+          // Lowered with the options the graph's client compile uses (#1745), the file named as they name it (#1742): one lowering.
+          const out = compile(code, { file, ...files.compileOptions(file, root), target, clientUrl, renderImports, loader, hot, icon: iconsFor(file) })
           // Every component compiles for the server once: warnings from there, so each is said once.
           if (consumer === 'server' && !renderQuery) for (const w of out.warnings) this.warn(w.message)
           // Vite draws its own line on a terminal while it transforms: ours only in CI logs, and the phase's summary.

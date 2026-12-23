@@ -542,6 +542,28 @@ test('navigation menu (#683): links stay links; a click or hover opens a panel u
   await expect(page.locator('#demo-nav-learn')).toBeHidden()
 })
 
+test('navigation menu, click only (#1260): hovering opens nothing, a click opens a panel, leaving the bar keeps it open', async ({ page }) => {
+  await page.goto('/components/nav-menu')
+  await page.locator('cl-island[c="nav-menu"][data-cl-ready]').nth(1).waitFor({ state: 'attached' })
+  const nav = page.getByRole('navigation', { name: 'Click only' })
+  const docs = page.locator('#demo-nav-click-docs'), community = page.locator('#demo-nav-click-community')
+  await nav.getByRole('button', { name: 'Docs' }).hover()
+  await page.waitForTimeout(400) // past the hover delay
+  await expect(docs).toBeHidden()
+  await nav.getByRole('button', { name: 'Docs' }).click()
+  await expect(docs).toBeVisible()
+  await expect(nav.getByRole('button', { name: 'Docs' })).toHaveAttribute('aria-expanded', 'true')
+  // To the next trigger, from an open panel: nothing opens; off the bar: the panel stays
+  await nav.getByRole('button', { name: 'Community' }).hover()
+  await page.waitForTimeout(400)
+  await expect(community).toBeHidden()
+  await page.mouse.move(5, 5)
+  await page.waitForTimeout(500) // past the close delay
+  await expect(docs).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(docs).toBeHidden()
+})
+
 test('drag and drop (#684): the pointer drags a card to another column; the keyboard picks one up, moves and drops it, announced', async ({ page }) => {
   await page.goto('/components/drag-drop')
   await page.locator('cl-island[data-cl-ready]', { has: page.locator('.board') }).first().waitFor({ state: 'attached' })

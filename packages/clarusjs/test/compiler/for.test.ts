@@ -92,7 +92,7 @@ const list = `<script>
 
 test('the server marks the list and its rows', async () => {
   const html = await render(list)
-  expect(html).toContain('<ul><!--[f0--><!--[r--><li data-id="1" data-cl-a="0">') // [data-id] reads item: reactive per row
+  expect(html).toContain('<ul><!--[f0--><!--[r:1--><li data-id="1" data-cl-a="0">') // [data-id] reads item: reactive per row; the row's track key in its marker (#1753)
   expect(html).toContain('</li><!--]--><!--]--></ul>')
 })
 

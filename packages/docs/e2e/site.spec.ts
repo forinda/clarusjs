@@ -2208,6 +2208,40 @@ test('forms without a submit option (#859): the engine checks, then the browser 
   await expect(page).toHaveURL(/\/reference\/forms\?q=signals$/)
 })
 
+test('#1754: a form whose bound fields name nothing posts without JavaScript, and the endpoint gets the data nested', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  const page = await context.newPage()
+  await page.goto('/guide/forms-without-js')
+  const form = page.locator('form.order-form')
+  await expect(form.locator('input')).toHaveCount(3)
+  expect(await form.locator('input').evaluateAll((els) => els.map((e) => e.getAttribute('name')))).toEqual(['customer.name', 'rows.0.qty', 'rows.1.qty'])
+  await form.getByLabel('Name').fill('Ada')
+  await form.getByLabel('Bread').fill('3')
+  const [response] = await Promise.all([page.waitForResponse('**/api/demo-order'), form.getByRole('button', { name: 'Order' }).click()])
+  expect(await response.json()).toEqual({ received: { customer: { name: 'Ada' }, rows: [{ qty: '1' }, { qty: '3' }] } })
+  await context.close()
+})
+
+test('#1010: a step you skip is passed over, hidden, and its required field doesn\'t block the submit', async ({ page }) => {
+  await page.goto('/guide/multistep-forms')
+  const demo = page.locator('cl-island[c="skip-step-demo"]')
+  await expect(demo).toHaveAttribute('data-cl-ready', '')
+  await demo.getByLabel('Name').fill('Ada')
+  await demo.getByRole('button', { name: 'Next' }).first().click()
+  await expect(demo.getByRole('group', { name: 'Send' })).toBeVisible()
+  await expect(demo.locator('#skip-company')).toBeHidden()
+  await demo.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(demo.getByRole('status')).toHaveText('Sent for Ada.')
+  // A business account: the company step is a step again, its field required
+  await demo.getByRole('group', { name: 'Send' }).getByRole('button', { name: 'Back' }).click()
+  await demo.getByLabel('A business account').check()
+  await demo.getByRole('group', { name: 'Your account' }).getByRole('button', { name: 'Next' }).click()
+  await expect(demo.getByRole('group', { name: 'Your company' })).toBeVisible()
+  await demo.getByRole('group', { name: 'Your company' }).getByRole('button', { name: 'Next' }).click()
+  await expect(demo.getByLabel('Company')).toBeFocused()
+  await expect(demo.getByLabel('Company')).toHaveAttribute('aria-invalid', 'true')
+})
+
 // #858 A6: the demos' personal fields say what they hold, so browsers and password managers can fill them (WCAG 1.3.5)
 test('#858 A6: the signup demo\'s fields carry autocomplete tokens', async ({ page }) => {
   await page.goto('/guide/multistep-forms')

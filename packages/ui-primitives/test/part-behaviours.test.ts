@@ -1016,3 +1016,79 @@ test('#1241 menu checkbox item and radio group: [(checked)] toggles aria-checked
   b!.click()
   expect([a!.getAttribute('aria-checked'), b!.getAttribute('aria-checked'), b!.dataset.state]).toEqual(['false', 'true', 'checked'])
 })
+
+/** A part's server HTML for props (its island), for attach() to wire. */
+async function serverHtml(name: string, props: object): Promise<string> {
+  const source = readFileSync(resolve(import.meta.dirname, '../src', `${name}.tscl`), 'utf8')
+  const code = compile(source, { file: `${name}.tscl`, target: 'server', clientUrl: '/x.js' }).code
+    .replaceAll("'clarusjs/runtime/server'", `'${clarus('runtime/server.ts')}'`).replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`)
+  mkdirSync(resolve(import.meta.dirname, '.tmp'), { recursive: true })
+  const dir = mkdtempSync(resolve(import.meta.dirname, `.tmp/${name}-server-`))
+  writeFileSync(resolve(dir, 'part.mjs'), code)
+  const { render } = (await import(href(resolve(dir, 'part.mjs')))) as { render(props: object): string }
+  return render(props) // its <cl-island> included
+}
+
+test('#1254: a switch asks before it changes: (request) gets the wanted value, and a veto keeps it as it was', async () => {
+  const { attach } = await client('switch')
+  const props = { label: 'Production', checked: false }
+  document.body.innerHTML = await serverHtml('switch', props)
+  attach(document.querySelector('cl-island')!, props)
+  const input = document.querySelector('input')!
+  const asked: unknown[] = []
+  let veto = true
+  const on = (event: Event) => {
+    const { name, value } = (event as CustomEvent).detail
+    if (name !== 'request') return
+    asked.push(value)
+    if (veto) event.preventDefault()
+  }
+  document.addEventListener('cl:event', on)
+  onTestFinished(() => document.removeEventListener('cl:event', on))
+  input.click()
+  expect(asked).toEqual([true])
+  expect(input.checked).toBe(false) // the app saves, then sets [checked]
+  expect(document.querySelector('label')!.hasAttribute('data-checked')).toBe(false)
+  veto = false
+  input.click()
+  expect(asked).toEqual([true, true])
+  expect(input.checked).toBe(true) // not vetoed: it changes, as before
+  expect(document.querySelector('label')!.hasAttribute('data-checked')).toBe(true)
+})
+
+test('#1254: a pending switch is busy, ignores presses and keeps focus (it isn\'t disabled)', async () => {
+  const html = await serverHtml('switch', { label: 'Production', checked: true, pending: true })
+  expect(html).toMatch(/<label data-part="switch" data-checked="" data-pending=""[ >]/)
+  expect(html).toMatch(/<input type="checkbox" role="switch" aria-busy="true"[ >]/)
+  const { attach } = await client('switch')
+  document.body.innerHTML = html
+  attach(document.querySelector('cl-island')!, { label: 'Production', checked: true, pending: true })
+  const input = document.querySelector('input')!
+  const asked: unknown[] = []
+  const on = (event: Event) => { asked.push((event as CustomEvent).detail.value) }
+  document.addEventListener('cl:event', on)
+  onTestFinished(() => document.removeEventListener('cl:event', on))
+  input.focus()
+  input.click()
+  expect(input.checked).toBe(true)
+  expect(asked).toEqual([])
+  expect(input.disabled).toBe(false)
+  expect(document.activeElement).toBe(input)
+})
+
+test('#1777 review: a press the parent cancels while setting the value itself ends with the switch showing that value', async () => {
+  const mount = await mounted('switch', { label: 'Production', checked: false })
+  const update = (p: object) => { document.querySelector('cl-island')!.setAttribute('p', JSON.stringify(p)); mount.update(p) }
+  const input = document.querySelector('input')!
+  const on = (event: Event) => {
+    if ((event as CustomEvent).detail.name !== 'request') return
+    update({ label: 'Production', checked: true }) // the parent's handler sets [checked] ...
+    event.preventDefault() // ... and cancels the press in the same handler
+  }
+  document.addEventListener('cl:event', on)
+  onTestFinished(() => document.removeEventListener('cl:event', on))
+  input.click()
+  await new Promise((r) => setTimeout(r))
+  expect(input.checked).toBe(true)
+  expect(document.querySelector('label')!.hasAttribute('data-checked')).toBe(true)
+})

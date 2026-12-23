@@ -1,0 +1,61 @@
+{{--
+  A step you skip (#1010): the company step is a disabled [data-cl-step] for a personal account, so it isn't a step:
+  Next passes over it, it stays hidden, and its required field doesn't block the submit.
+--}}
+
+<script>
+  import { form } from 'clarusjs/forms'
+  let account = state({ name: '', business: false, company: '' })
+  let sent = state('')
+  const f = form(account, {
+    submit(values) {
+      sent = values.business ? 'Sent for ' + values.company + '.' : 'Sent for ' + values.name + '.'
+    },
+  })
+</script>
+
+<form class="skip-form" [engine]="f">
+  <fieldset id="skip-account" data-cl-step>
+    <legend>Your account</legend>
+    <div data-cl-field>
+      <label for="skip-name">Name</label>
+      <input id="skip-name" required autocomplete="name" [(value)]="account.name" />
+      <small data-cl-message></small>
+    </div>
+    <label class="check"><input type="checkbox" [(checked)]="account.business" /> A business account</label>
+    <div><button type="button" (click)="f.next()">Next</button></div>
+  </fieldset>
+  <fieldset id="skip-company" data-cl-step [disabled]="!account.business">
+    <legend>Your company</legend>
+    <div data-cl-field>
+      <label for="skip-company-name">Company</label>
+      <input id="skip-company-name" required autocomplete="organization" [(value)]="account.company" />
+      <small data-cl-message></small>
+    </div>
+    <div>
+      <button type="button" (click)="f.back()">Back</button>
+      <button type="button" (click)="f.next()">Next</button>
+    </div>
+  </fieldset>
+  <fieldset id="skip-confirm" data-cl-step>
+    <legend>Send</legend>
+    <div>
+      <button type="button" (click)="f.back()">Back</button>
+      <button>Send</button>
+    </div>
+  </fieldset>
+  <p role="status">{{ sent }}</p>
+</form>
+
+<style scoped>
+  :scope fieldset {
+    display: grid;
+    gap: 0.5rem;
+    border: 1px solid var(--td-border, currentColor);
+    border-radius: 0.5rem;
+    padding: 0.75rem 1rem;
+  }
+  :scope fieldset[hidden] {
+    display: none;
+  }
+</style>

@@ -1,0 +1,24 @@
+{{--
+  Forms without JavaScript (#1754): its bound fields are named by their paths (customer.name, rows.0.qty), so it posts
+  before the island attaches, or without JavaScript, and /api/demo-order gets the order nested, as the island holds it.
+--}}
+
+<script>
+  let order = state({ customer: { name: '' }, rows: [{ item: 'Tea', qty: 1 }, { item: 'Bread', qty: 2 }] })
+</script>
+
+<form class="order-form" method="post" action="/api/demo-order">
+  <label>Name <input required autocomplete="name" [(value)]="order.customer.name" /></label>
+  @for (row of order.rows; track $index) {
+    <label>{{ row.item }} <input type="number" min="0" max="99" [(value)]="order.rows[$index].qty" /></label>
+  }
+  <button>Order</button>
+</form>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: 0.5rem;
+    max-width: 20rem;
+  }
+</style>

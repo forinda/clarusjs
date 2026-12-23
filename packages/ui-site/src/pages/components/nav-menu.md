@@ -21,6 +21,16 @@ The parts come from `@clarusjs/ui-primitives`; the look is `nav-menu.css`, impor
 
 <<< ../../registry/nav-menu-demo.tscl
 
+## Examples
+
+### Click only
+
+`openOn="click"` turns hover off: a panel opens only when its trigger is clicked (or pressed with Enter or Space), as in WAI-ARIA's disclosure navigation example, and stays open when the pointer leaves the bar. Escape, a click outside and opening another panel still close it.
+
+<navMenuClickDemo />
+
+<<< ../../registry/nav-menu-click-demo.tscl
+
 ## API
 
 <componentApi name="nav-menu" />

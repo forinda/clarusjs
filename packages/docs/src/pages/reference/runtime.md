@@ -81,6 +81,33 @@ A value computed from other signals, kept up to date as they change. Read-only.
 <p>Total: {{ total }}</p>
 ```
 
+## stable() {since=0.38.0}
+
+```ts
+stable<T>(fn: () => T, equals: (last: T, next: T) => boolean): () => T
+```
+
+Wraps a `derived()`'s function so that it keeps its last value while the new one is `equals` to it. `derived()` tells what reads it on any `!==` change, so a function that returns a fresh array or object with the same contents runs every reader again; with `stable()` they run only when `equals` says the value changed. Experimental.
+
+### Caveats
+
+- **`equals(last, next)` is called from the second value on;** the first is kept as it is.
+- **On the server it keeps nothing.** A derived is computed on each read there, and one made by a module serves every request, so `stable()` returns each value as computed.
+- **A wrapper, not an option of `derived()`:** a page that doesn't import it pays nothing for it.
+
+### Usage
+
+```tscl :playground
+<script>
+  import { stable } from 'clarusjs/runtime'
+  let items = state([{ id: 1, done: false }, { id: 2, done: false }])
+  const sameIds = (a, b) => a.length == b.length && a.every((x, i) => x.id == b[i].id)
+  const ids = derived(stable(() => items.map((x) => ({ id: x.id })), sameIds))
+</script>
+<button (click)="items = [{ ...items[0], done: !items[0].done }, items[1]]">Toggle the first</button>
+<p>Ids: {{ ids.map((x) => x.id).join(', ') }}</p>
+```
+
 ## shared()
 
 ```ts

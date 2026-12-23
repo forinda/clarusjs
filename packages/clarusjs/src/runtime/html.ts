@@ -1,6 +1,6 @@
 // HTML-string helpers used by compiled code on the server (render) and in the browser (branch HTML for @if).
 import { attrValue, spreadAttrs } from './attrs.ts'
-import { display } from './display.ts'
+import { display, rowKey } from './display.ts'
 
 /** The mark of h()'s output (clarusjs/views). Symbol.for: two copies of the module agree. @internal */
 export const HTML = Symbol.for('clarusjs.html')
@@ -60,11 +60,15 @@ export function blockHtml(index: number, k: number, branches: (() => string)[]):
   return `<!--[b${index}:${k}-->${k >= 0 ? branches[k]!() : ''}<!--]-->`
 }
 
-/** A @for list inside an island: one marker pair around the list, one per row, one around @empty content. @internal */
-export function forHtml(index: number, list: unknown, row: (item: any, i: number, list: unknown[]) => string, empty: (() => string) | null): string {
+/**
+ * A @for list inside an island: one marker pair around the list, one per row, one around @empty content. With
+ * `track`, each row's marker carries its key (`<!--[r:KEY-->`, by rowKey(), so nothing in it can end the comment):
+ * the browser adopts the server's rows by key when its list differs (#1753). @internal
+ */
+export function forHtml(index: number, list: unknown, row: (item: any, i: number, list: unknown[]) => string, empty: (() => string) | null, key?: (item: any, i: number) => unknown): string {
   const items = [...((list ?? []) as Iterable<unknown>)]
   const body = items.length
-    ? items.map((item, i) => `<!--[r-->${row(item, i, items)}<!--]-->`).join('')
+    ? items.map((item, i) => `<!--[r${key ? ':' + rowKey(key(item, i)) : ''}-->${row(item, i, items)}<!--]-->`).join('')
     : empty ? `<!--[e-->${empty()}<!--]-->` : ''
   return `<!--[f${index}-->${body}<!--]-->`
 }

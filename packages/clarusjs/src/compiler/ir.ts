@@ -833,6 +833,31 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       // Its path, for the forms engine (clarusjs/forms): see docs/architecture.md §5.
       return [{ kind: 'prop', name: a.name, expr: a.expr, start: a.start }, event, { kind: 'prop', name: 'data-cl-path', expr: modelPath(a.expr, modelNames), start: a.start }]
     })
+    // A bound field posts under its path, before JavaScript and without it (#1754): named by it, unless it has a name
+    // of its own, or its path is the whole value ("") or comes from a parent (a @model's "@x").
+    // Never one that may hold a secret: a GET (a form without method, or a button's formmethod, sent before the island
+    // attaches) puts its fields in the URL. A password, a type or autocomplete known only when rendered, a sensitive
+    // autocomplete, a spread (a component root's passed attributes among them) may carry one: its author names it.
+    const bound = node.attrs.find((a) => a.kind === 'model')
+    const own = (name: string) => node.attrs.find((a) => a.kind !== 'model' && a.kind !== 'event' && 'name' in a && a.name.toLowerCase() === name)
+    // A static value as the browser reads it (character references decoded); one decodeText can't be sure of counts.
+    // A radio isn't named either: outside a form, radios of one name are one group across the page, so two instances
+    // of a component would clear each other.
+    const read = (a: (typeof node.attrs)[number] | undefined, test: (v: string) => boolean) => {
+      if (!a) return false
+      const v = a.kind === 'static' ? decodeText(String(a.value)) : undefined
+      return v === undefined || test(v.trim().toLowerCase())
+    }
+    const secret = node.attrs.some((a) => a.kind === 'prop' && a.name === '...') ||
+      read(own('type'), (v) => v === 'password' || v === 'radio') ||
+      read(own('autocomplete'), (v) => /(^|\s)(current-password|new-password|one-time-code|cc-[\w-]+)(\s|$)/.test(v))
+    if (bound && !own('name') && !secret) {
+      const p = modelPath(bound.expr, modelNames)
+      // A path of plain literal keys is written as it is (a static attribute's text isn't escaped: only word characters,
+      // dots and dashes); one with a computed key ($index) or other characters is rendered, escaped, from it.
+      const fixed = /^"[\w.-]+"$/.test(p) ? p.slice(1, -1) : undefined
+      if (p !== '""' && !p.startsWith('"@')) attrs.unshift(fixed !== undefined ? { kind: 'static', name: 'name', value: fixed, start: bound.start } : { kind: 'prop', name: 'name', expr: p, start: bound.start })
+    }
     // A field's value and checked go last: a browser clamps a value to the min/max/step (and type) already set.
     const late = (x: { kind: string; name: string }) => x.kind !== 'event' && (x.name === 'value' || x.name === 'checked')
     attrs.sort((x, y) => Number(late(x)) - Number(late(y)))

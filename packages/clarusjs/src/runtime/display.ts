@@ -19,3 +19,13 @@ export function display(value: unknown): string {
   }
   return String(value)
 }
+
+/**
+ * A @for row's track key as its marker writes it (`<!--[r:KEY-->`, #1753), shared by the server and the browser: `%`,
+ * `-`, the characters markup needs (`<>&"'`), and CR and NUL (HTML parsing turns them into LF and U+FFFD) written `%`
+ * and their hex code, so nothing in it can end the comment (a comment ends only at `--`) or, inside an element whose
+ * text isn't parsed for comments (`<noscript>`, `<textarea>`, `<title>`), end that element, and the browser reads the
+ * marker as written; two keys never write the same (no code is the start of another). Total, unlike encodeURIComponent, which throws on a lone surrogate.
+ * @internal
+ */
+export const rowKey = (key: unknown) => String(key).replace(/[%\-<>&"'\r\0]/g, (c) => '%' + c.charCodeAt(0).toString(16))

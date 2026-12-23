@@ -551,7 +551,7 @@ export const registry: Entry[] = [
     description: 'A short hint on hover and focus.',
     files: ['tooltip.css'],
     tailwind: ['tooltip.tw.css'],
-    parts: ['tooltip.tscl', 'tooltip-trigger.tscl'],
+    parts: ['tooltip.tscl', 'tooltip-trigger.tscl', 'tooltip-trigger.js'],
     uses: [],
     island: true,
     since: '0.1.0',
@@ -849,6 +849,7 @@ export const registry: Entry[] = [
     uses: [],
     island: true,
     since: '0.4.0',
+    examples: ['click'],
     sections: ['focus', 'nav-menu', 'motion'],
   },
   {

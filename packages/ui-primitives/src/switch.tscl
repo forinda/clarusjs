@@ -1,7 +1,8 @@
 {{--
   Switch (#465): a native checkbox with role="switch" inside its label, so it submits with its form and works with the
   keyboard as is. Bind it two ways: <switch label="Wi-Fi" [(checked)]="settings.wifi" />. data-checked and
-  data-disabled on the label are for styling.
+  data-disabled on the label are for styling. Saved somewhere first (#1254): (request) gets the wanted value before it
+  changes, and $info.cancel() keeps it as it was until the app sets [checked]; [pending] while saving.
 --}}
 <script lang="ts">
   const props = defProps<{
@@ -11,12 +12,24 @@
     name?: string
     /** Can't be used or focused. */
     disabled?: boolean
-  }>(() => ({ name: '', disabled: false }))
+    /** A change is being saved: aria-busy, data-pending, presses ignored; it keeps focus (it isn't disabled). */
+    pending?: boolean
+  }>(() => ({ name: '', disabled: false, pending: false }))
   /** Whether it's on, bound two ways with [(checked)]. */
   let checked = defModel<boolean>(() => false)
+  const emit = defEvents<{ /** The value a press asks for, before it changes: $info.cancel() keeps the old one. */ request: boolean }>()
+  // A press already flipped the checkbox: cancelling the click puts it back, and no change event follows. Once the
+  // click is done, it shows the bound value again: a handler that set it and cancelled too would leave it out of step.
+  function press(event: MouseEvent) {
+    const input = event.currentTarget as HTMLInputElement
+    if (props.pending || !emit('request', input.checked, { reason: 'press', event })) {
+      event.preventDefault()
+      setTimeout(() => { input.checked = checked })
+    }
+  }
 </script>
 
-<label data-part="switch" [data-checked]="checked ? '' : false" [data-disabled]="props.disabled ? '' : false">
-  <input type="checkbox" role="switch" [name]="props.name || false" [disabled]="props.disabled" [(checked)]="checked" />
+<label data-part="switch" [data-checked]="checked ? '' : false" [data-disabled]="props.disabled ? '' : false" [data-pending]="props.pending ? '' : false">
+  <input type="checkbox" role="switch" [aria-busy]="props.pending ? 'true' : false" [name]="props.name || false" [disabled]="props.disabled" [(checked)]="checked" (click)="press($event)" />
   <span data-part="label">{{ props.label }}</span>
 </label>
