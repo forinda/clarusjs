@@ -4,7 +4,7 @@
 <script server>
   // 48 hours of made-up response times (ms): busier by day, one spike, the same on every build
   const labels = Array.from({ length: 48 }, (_, i) => `${String(i % 24).padStart(2, '0')}:00${i < 24 ? ' (Mon)' : ' (Tue)'}`)
-  const ms = (i, base) => Math.round(base + 40 * Math.max(0, Math.sin(((i % 24) - 6) / 24 * Math.PI * 2)) + ((i * 17) % 11) + (i === 41 ? 260 : 0))
+  const ms = (i, base) => Math.round(base + 40 * Math.max(0, Math.sin(((i % 24) - 6) / 24 * Math.PI * 2)) + ((i * 17) % 11) + (i === 44 ? 260 : 0))
   const series = [
     { name: 'Median', values: labels.map((_, i) => ms(i, 80)) },
     { name: 'Slowest 5%', values: labels.map((_, i) => ms(i, 190)) },

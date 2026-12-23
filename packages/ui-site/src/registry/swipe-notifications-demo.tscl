@@ -12,11 +12,18 @@
   function wire(el: HTMLElement): () => void {
     return swipe(el, { onSwipe: (way) => { open = way === 'left' ? el.dataset.id! : '' } })
   }
-  const dismiss = (id: string) => { notes = notes.filter((n) => n.id !== id) }
+  let list: HTMLElement | undefined
+  const keep = (el: HTMLElement): (() => void) => { list = el; return () => { list = undefined } }
+  // the focused row goes: focus moves to the next row's Dismiss, or the one before, or the list when none is left
+  const dismiss = (id: string) => {
+    const at = notes.findIndex((n) => n.id === id)
+    notes = notes.filter((n) => n.id !== id)
+    requestAnimationFrame(() => ((list?.querySelectorAll('button')[Math.min(at, notes.length - 1)] as HTMLElement | undefined) ?? list)?.focus())
+  }
 </script>
 
 <div class="notes">
-  <ul aria-label="Notifications">
+  <ul aria-label="Notifications" tabindex="-1" [use]="keep">
     @for (n of notes; track n.id) {
       <li class="note" [data-open]="open === n.id ? '' : false">
         <div class="actions"><button type="button" [aria-label]="'Dismiss: ' + n.text" (click)="dismiss(n.id)">Dismiss</button></div>

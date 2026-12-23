@@ -25,7 +25,7 @@
   })
 </script>
 
-<form class="signup" novalidate [engine]="f" (submit)="tried = true">
+<form class="signup" novalidate [engine]="f" (submit)="tried = true; note = ''">
   @if (tried) {
     <uiFormErrors [errors]="f.errors" />
   }

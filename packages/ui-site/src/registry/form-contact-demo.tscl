@@ -8,19 +8,20 @@
   import { form } from 'clarusjs/forms'
   let message = state({ name: '', email: '', body: '' })
   let tried = state(false)
-  let sent = state(false)
+  /** What was sent: the fields stay editable while it goes. */
+  let sent = state<{ name: string; email: string } | null>(null)
   const f = form(message, {
     show: 'submit',
     messages: { name: 'Enter your name', email: 'Enter an email address to reply to', body: 'Write your message' },
-    async submit() {
+    async submit(values) {
       await new Promise((done) => setTimeout(done, 500))
-      sent = true
+      sent = { name: values.name, email: values.email }
     },
   })
 </script>
 
 @if (sent) {
-  <p class="sent" role="status">Thanks, {{ message.name }}. We reply within one working day, to {{ message.email }}.</p>
+  <p class="sent" role="status">Thanks, {{ sent.name }}. We reply within one working day, to {{ sent.email }}.</p>
 } @else {
   <form class="contact" novalidate [engine]="f" (submit)="tried = true">
     @if (tried) {

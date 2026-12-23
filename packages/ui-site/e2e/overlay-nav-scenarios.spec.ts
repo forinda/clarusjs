@@ -24,6 +24,7 @@ test('alert-dialog discard: Discard shows once the reply changed; Keep editing k
   await alert.getByRole('button', { name: 'Discard' }).click()
   await expect(reply).toHaveValue('Thanks for the call today. Here are the next steps we agreed on.')
   await expect(d.locator('.out')).toHaveText('Changes discarded.')
+  await expect(reply).toBeFocused() // the trigger went with the changes: focus is back on the reply
 })
 
 test('alert-dialog member: the alert names the row\'s member, and Remove takes them off the list', async ({ page }) => {
@@ -46,7 +47,7 @@ test('preview-card mention and issue: resting on a link opens its card', async (
   await expect(page.getByText('Backend engineer · Accra, 08:14').filter({ visible: true })).toHaveCount(1)
   const issue = page.locator('[class*="preview-card-issue-demo"]').first()
   await issue.getByRole('link', { name: '#398' }).hover()
-  await expect(page.getByText('Searching "José" finds nothing').filter({ visible: true })).toHaveCount(1)
+  await expect(page.getByText('Searching "José" finds nothing', { exact: true }).filter({ visible: true })).toHaveCount(1)
 })
 
 test('carousel gallery and onboarding: one dot per slide, each slide named', async ({ page }) => {

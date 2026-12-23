@@ -12,6 +12,8 @@
   function discard() {
     text = saved
     status = 'Changes discarded.'
+    // the trigger that opened the alert goes with the changes: focus returns to the reply, not to nothing
+    requestAnimationFrame(() => document.getElementById('discard-reply')?.focus())
   }
 </script>
 

@@ -18,6 +18,12 @@ test('signature pad delivery and consent: each names its drawing area and sends 
   const consent = page.locator('[class*="signature-pad-consent-demo"]').first()
   await expect(consent.getByRole('checkbox', { name: /I agree/ })).toBeVisible()
   await expect(consent.locator('input[type="hidden"][name="consent_signature"]')).toBeAttached()
+  // sent nowhere: the page says so, and stays
+  await page.locator('cl-island[data-cl-ready]', { has: delivery }).or(page.locator('cl-island[c="signature-pad-delivery-demo"][data-cl-ready]')).first().waitFor({ state: 'attached' })
+  await delivery.getByRole('textbox', { name: 'Received by' }).fill('Otieno')
+  await delivery.getByRole('button', { name: 'Confirm delivery' }).click()
+  await expect(delivery.locator('.out')).toHaveText('Delivery confirmed.')
+  await expect(page).toHaveURL(/\/components\/signature-pad$/)
 })
 
 test('virtual keyboard review and search: the sheets open, Post says thanks, the search filters as you type', async ({ page }) => {
@@ -73,6 +79,10 @@ test('form signup and contact: errors listed on submit and on their fields; a go
   await f.getByLabel('Password').fill('long enough now')
   await f.getByRole('button', { name: 'Create account' }).click()
   await expect(f.locator('.note')).toHaveText('Account created for amani@example.com.')
+  await f.getByRole('textbox', { name: 'Email' }).fill('taken@example.com')
+  await f.getByRole('button', { name: 'Create account' }).click()
+  await expect(f.getByText('That email has an account: sign in instead').first()).toBeVisible()
+  await expect(f.locator('.note')).toHaveText('') // the earlier success doesn't stay beside the error
   const c = page.locator('[class*="form-contact-demo"]').first()
   await c.getByRole('button', { name: 'Send message' }).click()
   await expect(c.getByText('Write your message').first()).toBeVisible()
@@ -80,6 +90,7 @@ test('form signup and contact: errors listed on submit and on their fields; a go
   await c.getByRole('textbox', { name: 'Email' }).fill('zuri@example.com')
   await c.getByRole('textbox', { name: 'Message' }).fill('Do you deliver to Nakuru?')
   await c.getByRole('button', { name: 'Send message' }).click()
+  await c.getByRole('textbox', { name: 'Email' }).fill('changed@example.com') // while it's sent: the confirmation says what went
   await expect(page.getByText('Thanks, Zuri. We reply within one working day, to zuri@example.com.')).toBeVisible()
 })
 

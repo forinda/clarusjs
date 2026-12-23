@@ -6,9 +6,10 @@
 <section class="notes" aria-labelledby="issue-notes">
   <h3 id="issue-notes">Version 2.4</h3>
   <ul>
-    <li>Exports keep their column order (<uiPreviewCardTrigger target="issue-412" href="#issue-412-page">#412</uiPreviewCardTrigger>).</li>
-    <li>Search finds names with accents (<uiPreviewCardTrigger target="issue-398" href="#issue-398-page">#398</uiPreviewCardTrigger>).</li>
+    <li>Exports keep their column order (<uiPreviewCardTrigger target="issue-412" href="#issue-412-closed">#412</uiPreviewCardTrigger>).</li>
+    <li>Search finds names with accents (<uiPreviewCardTrigger target="issue-398" href="#issue-398-closed">#398</uiPreviewCardTrigger>).</li>
   </ul>
+  <p class="closed">Closed in this release: <span id="issue-412-closed">#412 CSV export reorders columns</span>, <span id="issue-398-closed">#398 Searching "José" finds nothing</span>.</p>
   <uiPreviewCard id="issue-412">
     <div class="issue">
       <span class="state">Closed</span>

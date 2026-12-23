@@ -3,11 +3,17 @@
 @import uiButton from './button.tscl'
 {{-- A courier's proof of delivery: who took the parcel, and their signature, sent with the form. --}}
 
-<form class="delivery" method="post" action="#">
+<script lang="ts">
+  // a real page posts it; here, it's sent nowhere
+  let done = state(false)
+</script>
+
+<form class="delivery" method="post" action="#" (submit.prevent)="done = true">
   <p class="parcel">Parcel <strong>KE-20491</strong>, 2 boxes, to Westlands.</p>
   <uiField id="delivery-name" name="received_by" label="Received by" required autocomplete="name" placeholder="Name of the person" />
   <uiSignaturePad name="delivery_signature" label="Signature of the person receiving it" [height]="140" />
   <uiButton type="submit">Confirm delivery</uiButton>
+  <p class="out" role="status">{{ done ? 'Delivery confirmed.' : '' }}</p>
 </form>
 
 <style scoped>
@@ -22,5 +28,9 @@
   }
   .parcel {
     margin: 0;
+  }
+  .out {
+    margin: 0;
+    color: var(--ui-muted);
   }
 </style>
