@@ -1,0 +1,54 @@
+@import './editor.css'
+@import editorField from '@clarusjs/editor/components/field.tscl'
+@import editorToolbar from '@clarusjs/editor/components/toolbar.tscl'
+@import editorTool from '@clarusjs/editor/components/tool.tscl'
+@import editorSend from '@clarusjs/editor/components/send.tscl'
+{{-- A support reply: format it, then Send reply (or Ctrl/⌘+Enter) sends it and clears the field; the ticket says so. --}}
+
+<script lang="ts">
+  let sent = state('')
+</script>
+
+<form class="reply" method="post" action="#" (submit.prevent)="void 0">
+  <p class="ticket"><strong>Amina Wanjiru</strong> · Order 4821 arrived with a cracked lid</p>
+  <editorToolbar [field]="'reply-body'">
+    <editorTool command="bold" label="Bold"><b>B</b></editorTool>
+    <editorTool command="italic" label="Italic"><i>I</i></editorTool>
+    <editorTool command="link" label="Link">🔗</editorTool>
+  </editorToolbar>
+  <editorField
+    attach="interaction"
+    [id]="'reply-body'"
+    [label]="'Reply'"
+    [placeholder]="'Write your reply…'"
+    [enterSends]="false"
+    [rows]="4"
+    (send)="sent = 'Reply sent: Amina gets it by email.'"
+  />
+  <div class="actions">
+    <span class="hint">Ctrl+Enter to send.</span>
+    <editorSend [field]="'reply-body'" label="Send reply" />
+  </div>
+  <p class="out" role="status">{{ sent }}</p>
+</form>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-2);
+  }
+  p {
+    margin: 0;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-2);
+  }
+  .hint,
+  .out {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+  }
+</style>

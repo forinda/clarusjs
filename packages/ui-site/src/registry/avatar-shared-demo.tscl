@@ -1,0 +1,60 @@
+@import uiAvatar from './avatar.tscl'
+{{-- Who a document is shared with: the first four, overlapping, then how many more, all named for screen readers. --}}
+
+<script lang="ts">
+  const people = [
+    { name: 'Amina Wanjiru', initials: 'AW', src: '/logo.svg' },
+    { name: 'Brian Otieno', initials: 'BO' },
+    { name: 'Chen Wei', initials: 'CW' },
+    { name: 'Dana Mwangi', initials: 'DM' },
+    { name: 'Esther Njeri', initials: 'EN' },
+    { name: 'Farid Hassan', initials: 'FH' },
+  ]
+  const shown = people.slice(0, 4)
+  const more = people.length - shown.length
+</script>
+
+<div class="shared">
+  <ul class="stack" [aria-label]="`Shared with ${people.length} people`">
+    @for (p of shown; track p.name) {
+      <li><uiAvatar [src]="p.src ?? ''" [alt]="p.name" [fallback]="p.initials" /></li>
+    }
+    <li class="more" [aria-label]="`and ${more} more: ${people.slice(4).map((p) => p.name).join(', ')}`">+{{ more }}</li>
+  </ul>
+  <p class="out">Amina, Brian and {{ people.length - 2 }} others can edit <strong>Q4 budget</strong>.</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-3);
+  }
+  .stack {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .stack li + li {
+    margin-inline-start: -8px;
+  }
+  .stack li {
+    border-radius: 999px;
+    box-shadow: 0 0 0 2px var(--ui-bg);
+  }
+  .more {
+    display: grid;
+    place-items: center;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    background: var(--ui-muted-bg, var(--ui-border));
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-semibold);
+  }
+  .out {
+    margin: 0;
+    color: var(--ui-muted);
+  }
+</style>

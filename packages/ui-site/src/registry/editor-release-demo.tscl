@@ -1,0 +1,49 @@
+@import './editor.css'
+@import editorField from '@clarusjs/editor/components/field.tscl'
+@import editorToolbar from '@clarusjs/editor/components/toolbar.tscl'
+@import editorTool from '@clarusjs/editor/components/tool.tscl'
+@import editorCount from '@clarusjs/editor/components/count.tscl'
+@import editorSend from '@clarusjs/editor/components/send.tscl'
+{{-- A release note kept short: the count follows the 280-character limit, and Publish is off while it's blank. --}}
+
+<script lang="ts">
+  let published = state(0)
+</script>
+
+<form class="release" method="post" action="#" (submit.prevent)="void 0">
+  <editorToolbar [field]="'release-note'">
+    <editorTool command="bold" label="Bold"><b>B</b></editorTool>
+    <editorTool command="code" label="Code">&lt;/&gt;</editorTool>
+  </editorToolbar>
+  <editorField
+    attach="interaction"
+    [id]="'release-note'"
+    [label]="'Release note for 2.4'"
+    [placeholder]="'What changed, in a sentence or two…'"
+    [enterSends]="false"
+    [maxLength]="280"
+    (send)="published = published + 1"
+  />
+  <div class="actions">
+    <editorCount [field]="'release-note'" />
+    <editorSend [field]="'release-note'" label="Publish" />
+  </div>
+  <p class="out" role="status">{{ published ? `Published to the changelog (${published}).` : '' }}</p>
+</form>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-2);
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .out {
+    margin: 0;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+  }
+</style>
