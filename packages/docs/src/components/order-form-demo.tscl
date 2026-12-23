@@ -4,7 +4,7 @@
 --}}
 
 <script>
-  let order = state({ customer: { name: '' }, rows: [{ item: 'Tea', qty: '1' }, { item: 'Bread', qty: '2' }] })
+  let order = state({ customer: { name: '' }, rows: [{ item: 'Tea', qty: 1 }, { item: 'Bread', qty: 2 }] })
 </script>
 
 <form class="order-form" method="post" action="/api/demo-order">
