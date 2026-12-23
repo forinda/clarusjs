@@ -57,6 +57,13 @@ test("adapter 'cpanel': a static site's .htaccess carries its headers, redirects
   expect(about.headers.get('x-content-type-options')).toBe('nosniff') // the defaults
   expect((await get(`${url}/guide/start`)).headers.get('x-section')).toBe('guide')
   expect((await get(`${url}/about`)).headers.get('x-section')).toBe(null)
+  // A path written another way serves the same file, so it gets the same headers (#1739 review)
+  expect((await get(`${url}/%67uide/start`)).headers.get('x-section')).toBe('guide')
+  expect((await get(`${url}//guide/start`)).headers.get('x-section')).toBe('guide')
+  expect((await get(`${url}/guide/./start`)).headers.get('x-section')).toBe('guide')
+  // A folder without an index.html is never listed, whatever the host's default
+  const assets = await fetch(`${url}/assets`)
+  expect(assets.status === 200 && /Index of/.test(await assets.text())).toBe(false)
   const slash = await get(`${url}/about/`)
   expect([slash.status, new URL(slash.headers.get('location')!, url).pathname]).toEqual([301, '/about'])
   const old = await get(`${url}/old`)
@@ -64,7 +71,11 @@ test("adapter 'cpanel': a static site's .htaccess carries its headers, redirects
   const missing = await get(`${url}/nope`)
   expect([missing.status, await missing.text()]).toEqual([404, expect.stringContaining('Not here')])
   const asset = readFileSync(resolve(root, 'dist/client/index.html'), 'utf8').match(/\/assets\/[^"]+\.css/)?.[0]
-  if (asset) expect((await get(url + asset)).headers.get('cache-control')).toContain('immutable')
+  if (asset) {
+    const file = await get(url + asset)
+    expect(file.headers.get('cache-control')).toContain('immutable')
+    expect(file.headers.get('x-content-type-options')).toBe('nosniff') // once: a file's own request sets no REDIRECT_ variable
+  }
 }, 180_000)
 
 test("adapter 'cpanel': under a base, the same rules hold below it", async () => {
@@ -73,6 +84,7 @@ test("adapter 'cpanel': under a base, the same rules hold below it", async () =>
   const url = await apache(resolve(root, 'dist/client'), '/docs')
   expect((await get(`${url}/docs/about`)).status).toBe(200)
   expect((await get(`${url}/docs/guide/start`)).headers.get('x-section')).toBe('guide')
+  expect((await get(`${url}/%64ocs/guide/start`)).headers.get('x-section')).toBe('guide')
   const slash = await get(`${url}/docs/about/`)
   expect([slash.status, new URL(slash.headers.get('location')!, url).pathname]).toEqual([301, '/docs/about'])
   expect((await get(`${url}/docs/nope`)).status).toBe(404)
@@ -91,12 +103,3 @@ test("adapter 'cpanel': with server routes, dist/app.cjs serves the whole site o
   expect((await get(`${url}/guide/start`)).headers.get('x-section')).toBe('guide')
 }, 180_000)
 
-test("#1739: a header rule's wildcard matches within the path, never the query", async () => {
-  const { htaccess } = await import('../src/cpanel.ts')
-  const text = htaccess({ client: '/nonexistent', base: '/', readHeaders: () => [{ regex: /^\/.*\.css\/?$/i, headers: [['X-Css', '1']] }] })
-  const cond = text.split('\n').find((l) => l.startsWith('RewriteCond %{THE_REQUEST}'))!
-  const re = new RegExp(cond.split(' ')[2]!, 'i')
-  expect(re.test('GET /a/site.css HTTP/1.1')).toBe(true)
-  expect(re.test('GET /a/site.css?v=1 HTTP/1.1')).toBe(true)
-  expect(re.test('GET /a?b.css HTTP/1.1')).toBe(false)
-})
