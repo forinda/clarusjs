@@ -9,17 +9,25 @@
   function wire(el: HTMLElement): () => void {
     return swipe(el, { onSwipe: (way) => { open = way === 'left' ? el.dataset.task! : '' } })
   }
-  const done = (t: string) => { today = today.filter((x) => x !== t) }
-  const snooze = (t: string) => { done(t); tomorrow = [...tomorrow, t] }
+  let list: HTMLElement | undefined
+  const keep = (el: HTMLElement): (() => void) => { list = el; return () => { list = undefined } }
+  // the focused row goes: focus moves to the same action on the next row, or the one before, or the list when none is left
+  const remove = (t: string, action: string) => {
+    const at = today.indexOf(t)
+    today = today.filter((x) => x !== t)
+    requestAnimationFrame(() => ((list?.querySelectorAll('.task')[Math.min(at, today.length - 1)]?.querySelector(action) as HTMLElement | null) ?? list)?.focus())
+  }
+  const done = (t: string) => remove(t, '.done')
+  const snooze = (t: string) => { remove(t, '.snooze'); tomorrow = [...tomorrow, t] }
 </script>
 
 <div class="tasks">
-  <ul aria-label="Today">
+  <ul aria-label="Today" tabindex="-1" [use]="keep">
     @for (t of today; track t) {
       <li class="task" [data-open]="open === t ? '' : false">
         <div class="actions">
           <button type="button" class="snooze" [aria-label]="'Snooze ' + t + ' to tomorrow'" (click)="snooze(t)">Snooze</button>
-          <button type="button" [aria-label]="'Done: ' + t" (click)="done(t)">Done</button>
+          <button type="button" class="done" [aria-label]="'Done: ' + t" (click)="done(t)">Done</button>
         </div>
         <div class="content" [data-task]="t" [use]="wire">{{ t }}</div>
       </li>

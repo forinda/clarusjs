@@ -79,9 +79,14 @@ test('swipe notifications and tasks: swiped left, a row\'s action works; Tab rea
   await t.getByRole('button', { name: 'Snooze Call the landlord to tomorrow' }).focus()
   await page.keyboard.press('Enter')
   await expect(t.locator('.out')).toHaveText('Tomorrow: Call the landlord')
-  await t.getByRole('button', { name: 'Done: Renew the car insurance' }).focus()
+  await expect(t.getByRole('button', { name: 'Snooze Renew the car insurance to tomorrow' })).toBeFocused() // the same action, next row
+  await t.getByRole('button', { name: 'Done: Book the dentist' }).focus()
   await page.keyboard.press('Enter')
   await expect(t.locator('.task')).toHaveCount(1)
+  await expect(t.getByRole('button', { name: 'Done: Renew the car insurance' })).toBeFocused() // the last row went: the one before
+  await page.keyboard.press('Enter')
+  await expect(t.locator('.empty')).toHaveText('Nothing left for today.')
+  await expect(t.getByRole('list', { name: 'Today' })).toBeFocused()
 })
 
 test('virtual contacts and log: few rows rendered of thousands; End reaches the last one', async ({ page }) => {
