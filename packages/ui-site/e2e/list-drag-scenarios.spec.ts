@@ -72,6 +72,7 @@ test('swipe notifications and tasks: swiped left, a row\'s action works; Tab rea
   await expect(d.locator('.note')).toHaveCount(2)
   await expect(d.getByRole('button', { name: /^Dismiss: New sign-in/ })).toBeFocused() // the next row's, not nothing
   await page.keyboard.press('Enter')
+  await expect(d.getByRole('button', { name: /^Dismiss: Halima/ })).toBeFocused() // focus moves in a frame: wait for it
   await page.keyboard.press('Enter')
   await expect(d.locator('.done')).toHaveText('No notifications.')
   await expect(d.getByRole('list', { name: 'Notifications' })).toBeFocused()
