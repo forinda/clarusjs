@@ -5688,3 +5688,18 @@ test('#1754 with JavaScript: the engine checks first, and shows the server\'s er
   await expect(again.getByLabel('Email')).toHaveAttribute('aria-invalid', 'true')
   await expect(again.locator('[data-cl-field]').nth(0).locator('small')).toHaveText('That email already has an account.')
 })
+
+test('#833 defModel() options: the quantity reads get(-3) = 0, keeps set(1.4) = 1 in the parent, and refuses one past 10', async ({ page }) => {
+  await page.goto('/reference/runtime')
+  const demo = page.locator('#model-options-demo')
+  await expect(demo.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  await expect(demo.locator('.count')).toHaveText('0')
+  await expect(demo.locator('.parent')).toHaveText('-3')
+  await demo.getByRole('button', { name: 'Add 1.4' }).click()
+  await expect(demo.locator('.count')).toHaveText('1')
+  await expect(demo.locator('.parent')).toHaveText('1')
+  await demo.getByRole('button', { name: 'Add 20' }).click()
+  await expect(demo.locator('.note')).toHaveText('At most 10')
+  await expect(demo.locator('.count')).toHaveText('1')
+  await expect(demo.locator('.parent')).toHaveText('1')
+})

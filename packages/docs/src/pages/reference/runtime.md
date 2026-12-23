@@ -432,6 +432,8 @@ A component shows the same value whether a parent binds it or not: what it reads
 
 - **Declare it with `let`:** it's written to.
 - **`get` and `set` run before the script,** as the model is made: they can use imports and constants written in them, not a `let`, `const` or class the script declares (a compile error says so).
+- **The script doesn't assign a model with options as it starts** (outside a function): the server would show that value without `get`. Assign it in a handler or an effect; a compile error says so.
+- **No fallback:** `defModel<number>(undefined, { get, set })` keeps the model required.
 
 ### Usage
 
@@ -456,6 +458,10 @@ A quantity that never reads below zero, and is kept rounded up to 10:
 </script>
 <button type="button" (click)="count = count + 1">{{ count }}</button>
 ```
+
+Bound to a parent that holds -3: the quantity reads 0, an assignment keeps a whole number, and one past 10 is refused, so the parent keeps what it had.
+
+<modelOptionsDemo />
 
 ## defEvents() {since=0.25.0}
 
