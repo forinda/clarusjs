@@ -71,6 +71,47 @@ test('#844: rovingFocus settles again when a @for adds or removes items: one tab
   expect(stops()).toEqual(['a', 'f'])
 })
 
+test('#1261: rovingFocus activeDescendant keeps focus on the list and moves aria-activedescendant and data-highlighted', () => {
+  const list = html('<ul role="listbox" tabindex="0"><li role="option">Apple</li><li role="option" aria-disabled="true">Banana</li><li role="option" id="c">Cherry</li></ul>')
+  const stop = rovingFocus(list, { orientation: 'vertical', activeDescendant: true })
+  const [a, b, c] = [...list.querySelectorAll('li')]
+  list.focus()
+  expect(list.hasAttribute('aria-activedescendant')).toBe(false)
+  expect(a!.hasAttribute('tabindex')).toBe(false) // no tabindex changes
+  key(list, 'ArrowDown')
+  expect(document.activeElement).toBe(list)
+  expect(a!.id).not.toBe('')
+  expect(list.getAttribute('aria-activedescendant')).toBe(a!.id)
+  expect(a!.hasAttribute('data-highlighted')).toBe(true)
+  key(list, 'ArrowDown') // Banana is disabled
+  expect(list.getAttribute('aria-activedescendant')).toBe('c')
+  expect(a!.hasAttribute('data-highlighted')).toBe(false)
+  expect(c!.hasAttribute('data-highlighted')).toBe(true)
+  key(list, 'Home')
+  expect(list.getAttribute('aria-activedescendant')).toBe(a!.id)
+  void b
+  stop()
+  key(list, 'End')
+  expect(list.getAttribute('aria-activedescendant')).toBe(a!.id)
+})
+
+test('#1261: activeDescendant on an input reads the items of the list it controls (aria-controls); typeahead searches from current', () => {
+  document.body.innerHTML = '<input aria-controls="opts"><ul id="opts" role="listbox"><li role="option">Bat</li><li role="option">Bee</li><li role="option">Cat</li></ul>'
+  const input = document.querySelector('input')!
+  const opts = document.getElementById('opts')!
+  const moved: string[] = []
+  rovingFocus(input, { orientation: 'vertical', activeDescendant: true, onMove: (item) => moved.push(item.textContent!) })
+  key(input, 'ArrowUp') // from no highlight, up goes to the last
+  expect(moved).toEqual(['Cat'])
+  expect(input.getAttribute('aria-activedescendant')).toBe(opts.lastElementChild!.id)
+  const highlight = (item: HTMLElement) => { for (const o of opts.children) o.toggleAttribute('data-highlighted', o === item); input.setAttribute('aria-activedescendant', item.id ||= 'x' + item.textContent) }
+  typeahead(opts, { onMatch: highlight, current: () => opts.querySelector('[data-highlighted]') })
+  key(opts.firstElementChild!, 'b')
+  expect(opts.querySelector('[data-highlighted]')!.textContent).toBe('Bat')
+  key(opts.firstElementChild!, 'b') // repeated: cycles on from the highlighted one
+  expect(opts.querySelector('[data-highlighted]')!.textContent).toBe('Bee')
+})
+
 test('rovingFocus: no loop stops at the ends; RTL flips left and right; a vertical list uses up and down', () => {
   const list = html('<div dir="rtl"><button>a</button><button>b</button></div>')
   rovingFocus(list, { loop: false })

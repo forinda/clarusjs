@@ -1,0 +1,56 @@
+{{-- The ui-primitives guide's active-descendant demo (#1261): focus stays on the list, the arrows and typing move the
+     highlight. --}}
+<script lang="ts">
+  import { rovingFocus, typeahead } from '@clarusjs/ui-primitives'
+  let picked = state('')
+  const highlight = (list: HTMLElement, item: HTMLElement) => {
+    for (const option of list.querySelectorAll('[role=option]')) option.toggleAttribute('data-highlighted', option === item)
+    list.setAttribute('aria-activedescendant', item.id)
+  }
+  function keys(list: HTMLElement) {
+    const stopRoving = rovingFocus(list, { orientation: 'vertical', activeDescendant: true })
+    const stopTyping = typeahead(list, { current: () => list.querySelector('[data-highlighted]'), onMatch: (item) => highlight(list, item) })
+    return () => { stopRoving(); stopTyping() }
+  }
+  function pick(event: KeyboardEvent, list: HTMLElement) {
+    if (event.key !== 'Enter') return
+    picked = list.querySelector('[data-highlighted]')?.textContent ?? ''
+  }
+</script>
+
+<div class="roving-active-demo" id="roving-active-demo">
+  <ul role="listbox" tabindex="0" aria-label="Fruit" [use]="keys" (keydown)="pick($event, $event.currentTarget as HTMLElement)">
+    <li role="option" id="fruit-apple">Apple</li>
+    <li role="option" id="fruit-banana">Banana</li>
+    <li role="option" id="fruit-blueberry">Blueberry</li>
+    <li role="option" id="fruit-cherry">Cherry</li>
+  </ul>
+  <p role="status">{{ picked ? `Picked ${picked}` : 'Arrows or a letter move the highlight; Enter picks.' }}</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+    margin: 16px 0;
+  }
+  ul {
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    min-width: 12rem;
+  }
+  li {
+    padding: 4px 8px;
+    border-radius: 4px;
+  }
+  li[data-highlighted] {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+  p {
+    margin: 0;
+  }
+</style>

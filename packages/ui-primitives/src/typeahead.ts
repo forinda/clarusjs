@@ -10,6 +10,9 @@ export interface TypeaheadOptions {
   onMatch?: (item: HTMLElement) => void
   /** An item's text to match. Default: its textContent. */
   text?: (item: HTMLElement) => string
+  /** The current item, where the search starts (#1261): the highlighted one with rovingFocus's activeDescendant.
+   * Default: the focused element. */
+  current?: () => Element | null
   /** How long a pause ends the search, in ms. Default 500. */
   timeout?: number
 }
@@ -34,7 +37,8 @@ export function typeahead(el: HTMLElement, options: TypeaheadOptions = {}): () =
     timer = setTimeout(() => (search = ''), timeout)
     search += event.key.toLowerCase()
     const list = ([...el.querySelectorAll(items)] as HTMLElement[]).filter((item) => !item.hasAttribute('disabled') && item.getAttribute('aria-disabled') !== 'true')
-    const current = list.indexOf(document.activeElement as HTMLElement)
+    const at = (options.current ?? (() => document.activeElement))() as HTMLElement
+    const current = list.indexOf(at)
     // "bbb" is "b" pressed three times: cycle through the b's rather than search for "bbb".
     const repeated = [...search].every((ch) => ch === search[0])
     const query = repeated ? search[0] : search
@@ -44,7 +48,7 @@ export function typeahead(el: HTMLElement, options: TypeaheadOptions = {}): () =
     const match = order.find((item) => item && text(item).toLowerCase().startsWith(query as string))
     if (!match) return
     event.preventDefault()
-    if (match !== document.activeElement) onMatch(match)
+    if (match !== at) onMatch(match)
   }
   el.addEventListener('keydown', keydown)
   return () => {
