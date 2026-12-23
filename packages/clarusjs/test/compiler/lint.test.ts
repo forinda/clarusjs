@@ -210,6 +210,11 @@ test("server-env-in-browser takes the project's envPrefix: those variables reach
   expect(found[0]!.message).toBe('import.meta.env.VITE_OTHER is never sent to the browser (only PUBLIC_ variables are): read it in <script server> or a load(), or name it PUBLIC_VITE_OTHER')
 })
 
+test("#909: @transition's arguments around an @await read names too", () => {
+  const source = "@input speed: number = 200\n<script>\n  let job = state(Promise.resolve(1))\n</script>\n<div>\n  @transition ('fade', { duration: speed }) { @await (job) { <p>…</p> } @then (v) { <p>{{ v }}</p> } }\n</div>\n"
+  expect(lint(source, file).filter((m) => m.rule === 'unused-input')).toEqual([])
+})
+
 test("@transition's arguments around a @for read names too", () => {
   const source = "@input speed: number = 200\n<script>\n  let xs = state([1])\n</script>\n<ul>\n  @transition ('list', { duration: speed }) { @for (x of xs; track x) { <li>{{ x }}</li> } }\n</ul>\n"
   expect(lint(source, file).filter((m) => m.rule === 'unused-input')).toEqual([])

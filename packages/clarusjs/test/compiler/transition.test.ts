@@ -40,6 +40,11 @@ test('@transition holds exactly one @if, @for or @await: anything else is an err
   expect(parseError('@transition { @if (a) { }').message).toBe('x.tscl:1:1 unclosed @transition block')
 })
 
+test('#909: around @await, its arguments in TypeScript lose their types as around an @if', () => {
+  const code = compile(`<script lang="ts">\n  let p = state(Promise.resolve(1))\n</script>\n<div>@transition ('fade' as string, { duration: 200 as number }) { @await (p) { <p>…</p> } @then (v) { <p>{{ v }}</p> } }</div>\n`, { file: 'x.tscl', target: 'client' }).code
+  expect(code).toMatch(/\], 'fade', \(\{ duration: 200\s*\}\)\);/) // types blanked out, positions kept
+})
+
 test('#909: @transition around @await carries the transition, and its client animates the promise\'s three branches', () => {
   const node = parse("@transition ('fade') { @await (p) { <p>…</p> } @then (v) { <p>{{ v }}</p> } }", 'x.tscl').nodes[0] as any
   expect(node.type).toBe('await')
