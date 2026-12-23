@@ -10,7 +10,8 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
   const show = state(__cl_state && "show" in __cl_state ? __cl_state.show : false)
 
   __cl_on(__cl_root, 0, "click", ($event) => { show.set(!show.get()) });
-  __cl_region(__cl_root, 0, (__cl_cx) => __cl_render_uiMenu({ id: "m1" }, { "default": (_, __cl_cx) => __cl_untrack(() => "\n  " + __cl_forHtml(0, items.get(), (it, $index) => " " + __cl_regionHtml(1, () => __cl_render_uiItem({ l: it }, undefined, { cx: __cl_cx })) + " ", null, (it, $index) => it) + "\n  " + __cl_blockHtml(0, (show.get() ? 0 : 1), [() => " " + __cl_render_uiItem({ l: "c" }, undefined, { cx: __cl_cx }) + " ", () => " <p>none</p> "]) + "\n") }, { cx: __cl_cx }), () => {
+  let __cl_f0;
+  __cl_region(__cl_root, 0, (__cl_cx) => __cl_render_uiMenu({ id: "m1" }, { "default": (_, __cl_cx) => (__cl_f0 = __cl_cx, __cl_untrack(() => "\n  " + __cl_forHtml(0, items.get(), (it, $index) => " " + __cl_regionHtml(1, () => __cl_render_uiItem({ l: it }, undefined, { cx: __cl_cx })) + " ", null, (it, $index) => it) + "\n  " + __cl_blockHtml(0, (show.get() ? 0 : 1), [() => " " + __cl_render_uiItem({ l: "c" }, undefined, { cx: __cl_cx }) + " ", () => " <p>none</p> "]) + "\n")) }, { cx: __cl_cx }), () => ((__cl_cx) => {
       __cl_for(__cl_root, 0, () => items.get(), (it, $index) => it, {
     html: (it, $index, __cl_list, __cl_at, __cl_cx = __cl_cxAt(__cl_at, __cl_root, __cl_own)) => " " + __cl_regionHtml(1, () => __cl_render_uiItem({ l: it }, undefined, { cx: __cl_cx })) + " ",
     wire: (__cl_c1, it, $index) => {
@@ -21,5 +22,5 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     { html: (__cl_at, __cl_cx = __cl_cxAt(__cl_at, __cl_root, __cl_own)) => " " + __cl_render_uiItem({ l: "c" }, undefined, { cx: __cl_cx }) + " ", wire: () => {} },
     { html: () => " <p>none</p> ", wire: () => {} },
   ]);
-    }, __cl_cx);
+    })(__cl_f0 ?? __cl_cx), __cl_cx);
 }

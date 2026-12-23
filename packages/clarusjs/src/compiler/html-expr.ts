@@ -98,25 +98,29 @@ export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: Server
 }
 
 /** `render_child({ props }, { slots })` for a component node. */
-export function componentCall(n: Extract<IRNode, { kind: 'component' }>, rw: Rewriter, ctx?: ServerCtx): string {
+export function componentCall(n: Extract<IRNode, { kind: 'component' }>, rw: Rewriter, ctx?: ServerCtx, capture?: string): string {
   const props = n.props.map((p) => (p.name === '...' ? `...${wrapExpr(rw.expr(p.expr))}` : `${/^[A-Za-z_$][\w$]*$/.test(p.name) ? p.name : JSON.stringify(p.name)}: ${wrapExpr(rw.expr(p.expr))}`)).join(', ') // a spread first (#406); data-x quoted
-  const slotsArg = slotsObject(n, rw, ctx)
+  const slotsArg = slotsObject(n, rw, ctx, capture)
   // Render options: when to attach, and (for the forms engine) the path this component is bound to.
   const opts = ['cx: __cl_cx', ...(ctx ? ['d: __cl_d'] : []), ...(n.attach ? [`attach: ${JSON.stringify(n.attach)}`] : []), ...(n.class ? [`class: ${JSON.stringify(n.class)}`] : []), ...(n.marks ? [`marks: { ${n.marks.map((m) => (m.name === '...' ? `...${m.expr}` : `${JSON.stringify(m.name)}: ${wrapExpr(rw.expr(m.expr))}`)).join(', ')} }`] : []), ...(n.paths ? [`paths: { ${n.paths.map((p) => `${JSON.stringify(p.name)}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }`] : [])]
   if (opts.length) return `${renderName(n.name)}({ ${props} }, ${slotsArg ?? 'undefined'}, { ${opts.join(', ')} })`
   return slotsArg ? `${renderName(n.name)}({ ${props} }, ${slotsArg})` : `${renderName(n.name)}({ ${props} })`
 }
 
-/** A component node's `{ slots }`: its content and fills, each a function of where it's placed; undefined for none. */
-export function slotsObject(n: Extract<IRNode, { kind: 'component' }>, rw: Rewriter, ctx?: ServerCtx): string | undefined {
+/**
+ * A component node's `{ slots }`: its content and fills, each a function of where it's placed; undefined for none.
+ * `capture` (browser): a variable each fill stores the context it renders with in, for the components in it (#1783).
+ */
+export function slotsObject(n: Extract<IRNode, { kind: 'component' }>, rw: Rewriter, ctx?: ServerCtx, capture?: string): string | undefined {
   // In the browser, slot content is read untracked: it's wired in place (#523). A scoped fill stays tracked.
   const untracked = (body: string) => (ctx ? body : `__cl_untrack(() => ${body})`)
   // Forwarding a slot (#862: a fill holding only a <slot>, whitespace aside): filled, the outer fill (with what the
   // forwarding <slot> passes); unfilled, the forwarding <slot>'s fallback, or nothing, so the inner slot's shows.
   const fill = (params: string | undefined, nodes: IRNode[]) => {
-    const head = `(${params ?? '_'}, __cl_cx) => `
+    const head = `(${params ?? '_'}, __cl_cx) => ${capture ? `(${capture} = __cl_cx, ` : ''}`
+    const end = capture ? ')' : ''
     const [fwd, more] = nodes.filter(filled)
-    if (!ctx || more || fwd?.kind !== 'slot') return head + (params ? htmlExpr(nodes, rw, ctx) : untracked(htmlExpr(nodes, rw, ctx)))
+    if (!ctx || more || fwd?.kind !== 'slot') return head + (params ? htmlExpr(nodes, rw, ctx) : untracked(htmlExpr(nodes, rw, ctx))) + end
     return `__cl_slots?.[${JSON.stringify(fwd.name)}] != null ? ${head}${htmlExpr([{ ...fwd, fallback: [] }], rw, ctx)} : ${fwd.fallback.some(filled) ? head + htmlExpr(fwd.fallback, rw, ctx) : 'undefined'}`
   }
   const slots = [

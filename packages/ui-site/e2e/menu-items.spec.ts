@@ -64,7 +64,7 @@ test('menu: a pointer resting on Zoom opens its submenu; moving to another item 
   await expect(menu).toBeVisible()
 })
 
-test('#1197 row actions: Star marks the row (its item then reads Unstar), Delete takes it out; each row\'s menu is its own', async ({ page }) => {
+test('#1197 #1783 row actions: Star, Delete and Duplicate, whose copy goes below its row with a menu that works', async ({ page }) => {
   await page.goto('/components/menu')
   const files = page.getByRole('list', { name: 'Files' })
   await files.locator('xpath=ancestor::cl-island[@data-cl-ready]').first().waitFor({ state: 'attached' })
@@ -74,6 +74,13 @@ test('#1197 row actions: Star marks the row (its item then reads Unstar), Delete
   await expect(files.getByRole('listitem').first().getByRole('img', { name: 'Starred' })).toBeVisible()
   await files.getByRole('button', { name: 'Actions for report.pdf' }).click()
   await expect(page.getByRole('menuitem', { name: 'Unstar' })).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await expect(files.locator('li > span')).toHaveText(['budget.xlsx', 'notes.md'])
+  // #1783: a row the browser renders goes where its item is, and its own menu works
+  await files.getByRole('button', { name: 'Actions for budget.xlsx' }).click()
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click()
+  await expect(files.locator('li > span')).toHaveText(['budget.xlsx', 'budget copy.xlsx', 'notes.md'])
+  await files.getByRole('button', { name: 'Actions for budget copy.xlsx' }).click()
   await page.getByRole('menuitem', { name: 'Delete' }).click()
   await expect(files.locator('li > span')).toHaveText(['budget.xlsx', 'notes.md'])
 })

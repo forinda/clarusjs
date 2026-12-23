@@ -25,7 +25,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `menu.css`, imported 
 
 ### Row actions
 
-A menu per row, its `id` made from the row's, so each trigger and list is named apart. The trigger is an icon, so it carries an `aria-label` naming its row. What's chosen goes to `act()`, which changes the row: Star marks it (the item reads Unstar once it's starred), Delete takes it out.
+A menu per row, its `id` made from the row's, so each trigger and list is named apart. The trigger is an icon, so it carries an `aria-label` naming its row. What's chosen goes to `act()`: Duplicate puts a copy below the row, Star marks it (the item reads Unstar once it's starred), Delete takes it out. A copy's menu works as the others do: the list renders it in the browser, its parts reading the menu they're in.
 
 <div class="demo-frame"><menuRowsDemo /></div>
 

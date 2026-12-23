@@ -177,8 +177,13 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
   for (const n of nodes) {
     if (n.kind === 'component' && n.region >= 0) {
       const content = [...n.children, ...n.fills.flatMap((f) => f.nodes)]
-      // (__cl_cx): the context the runtime finds for the region, with what islands holding it provide (#465).
-      lines.push(`__cl_region(${ctx}, ${n.region}, (__cl_cx) => ${componentCall(n, rw)}, ${fn('', wiring(ir, content, `c${n.region}`, ctx, signals, depth))}, __cl_cx)`)
+      // (__cl_cx): the context the runtime finds for the region, with what islands holding it provide (#465). Its
+      // content is wired with the context its fills rendered with (__cl_fN): an island in it that hasn't attached yet
+      // (a row the browser just rendered) has provided nothing the runtime can find (#1783).
+      const inner = wiring(ir, content, `c${n.region}`, ctx, signals, depth)
+      const cap = inner.some((l) => /\b__cl_cx\b/.test(l)) ? `__cl_f${n.region}` : undefined
+      if (cap) lines.push(`let ${cap}`)
+      lines.push(`__cl_region(${ctx}, ${n.region}, (__cl_cx) => ${componentCall(n, rw, undefined, cap)}, ${cap ? `() => ((__cl_cx) => {\n${inner.map((l) => `      ${l};`).join('\n')}\n    })(${cap} ?? __cl_cx)` : fn('', inner)}, __cl_cx)`)
       // [(x)]: the child island's writes to its @model x come back here and update this island's state.
       for (const m of n.models ?? []) lines.push(`__cl_model(${ctx}, ${n.region}, ${JSON.stringify(m.name)}, (__cl_v) => { ${rewriteClient(m.set, signals).trim()} })`)
       // (name)="…": the child island's emit('name', …) (#442).
