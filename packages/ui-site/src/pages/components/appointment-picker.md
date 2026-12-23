@@ -11,6 +11,10 @@ description: "A date and a time in one popover, with shortcuts (Today, Tomorrow,
 
 <div class="demo-frame"><appointmentPickerDemo /></div>
 
+## When to use
+
+<whenToUse name="appointment-picker" />
+
 ## Usage
 
 The button opens three columns: **shortcuts** (Yesterday, Today, Tomorrow, Next week), the [Calendar](/components/calendar) for any other day, and the **times** from `from` to `to` every `interval` minutes (9:00 to 17:00, every 30, unless you say). Picking a time once there's a day sets the appointment, closes, and puts the focus back on the button; **Clear** empties it. The value is `'YYYY-MM-DDTHH:MM'`, as `<input type="datetime-local">` has it, in a hidden input named `name`; bind it with `[(value)]`. On a narrow screen the columns stack.

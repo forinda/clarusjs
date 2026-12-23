@@ -11,6 +11,10 @@ description: "A one-time code shown as a box per digit; one native field, so pas
 
 <div class="demo-frame"><otpInputDemo /></div>
 
+## When to use
+
+<whenToUse name="otp-input" />
+
 ## Usage
 
 The part, `otp-field.tscl`, comes from `@clarusjs/ui-primitives`; the look is `otp-input.css`, imported once. It's one `<input autocomplete="one-time-code" inputmode="numeric">` laid, unseen, over the boxes: pasting a whole code, a phone offering the code from a text message, a password manager and screen readers all work as in any field, with none of the focus-juggling of a field per digit. What isn't a digit is dropped. `length` sets the number of boxes (6 unless you say); `(complete)` sends the code once they're all filled, and the form gets it as `name`. Bind it with `[(value)]`.

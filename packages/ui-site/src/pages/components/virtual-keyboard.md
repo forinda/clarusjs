@@ -11,6 +11,10 @@ description: "Keep sheets, dialogs, toasts and the field being typed in above th
 
 <div class="demo-frame"><virtualKeyboardDemo /></div>
 
+## When to use
+
+<whenToUse name="virtual-keyboard" />
+
 ## Usage
 
 Start with the viewport meta tag. With `interactive-widget=resizes-content`, Chrome on Android shrinks the page for the keyboard, so fixed elements and `100dvh` move up on their own:

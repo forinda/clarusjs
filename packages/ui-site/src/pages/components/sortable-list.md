@@ -11,6 +11,10 @@ description: "Reorder a list by dragging or with the keyboard, each step announc
 
 <div class="demo-frame"><sortableListDemo /></div>
 
+## When to use
+
+<whenToUse name="sortable-list" />
+
 ## Usage
 
 The part comes from `@clarusjs/ui-primitives`; the look is `sortable-list.css`, imported once. Bind the order with `[(value)]`, a list of values; `[labels]` gives each its text (the value itself otherwise), and `label` names the list.

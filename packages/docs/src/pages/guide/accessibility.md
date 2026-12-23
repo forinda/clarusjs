@@ -102,6 +102,10 @@ SVG references need page-unique ids too: two copies of an icon with its own `<li
 </svg>
 ```
 
+## When a branch goes {since=0.38.0}
+
+When an `@if` branch that holds focus is removed (a panel closed with its own Close button, an edit field left with Enter, a step's Next), focus moves to the first focusable element after the block: the replacing branch's, if it has one, else what follows. Without it, focus would drop to `<body>` and a keyboard user would start again from the top of the page. Focus moves once the event that removed the branch is handled, so the key that closed it (Enter in a field) doesn't also press what replaced it. With `@transition`, it never lands in the copy still leaving. A focus you set yourself after the change (in a handler, after `await tick()`) wins.
+
 ## After navigation
 
 With [fragment navigation](./fragment-navigation.md) or [client routes](./client-routes.md), the page changes without a reload, so a screen reader hears nothing and focus would stay on the link that was clicked. clarusjs handles it: after each swap or client render, focus moves to the new content (the `#hash` target if the URL has one, else a field marked `autofocus` in the new content, not one in an element kept across the swap, else the page's `<h1>`, else `<main>`), and the new page title is announced in a polite live region. A heading or `<main>` that gets focus this way gets `tabindex="-1"`, so it doesn't become a tab stop; to hide its focus ring after a click but keep it for keyboard users, use `[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }`. Full page loads need none of this: the browser already does it.

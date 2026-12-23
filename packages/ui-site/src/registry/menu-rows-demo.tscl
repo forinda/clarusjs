@@ -1,0 +1,63 @@
+@import './menu.css'
+@import uiMenu from '@clarusjs/ui-primitives/menu.tscl'
+@import uiMenuTrigger from '@clarusjs/ui-primitives/menu-trigger.tscl'
+@import uiMenuList from '@clarusjs/ui-primitives/menu-list.tscl'
+@import uiMenuItem from '@clarusjs/ui-primitives/menu-item.tscl'
+@import uiMenuSeparator from '@clarusjs/ui-primitives/menu-separator.tscl'
+{{-- A row's actions: each file has a menu of its own (its id from the row's), and what's chosen changes its row. --}}
+
+<script lang="ts">
+  type File = { id: number; name: string; starred: boolean }
+  let files = state<File[]>([
+    { id: 1, name: 'report.pdf', starred: false },
+    { id: 2, name: 'budget.xlsx', starred: true },
+    { id: 3, name: 'notes.md', starred: false },
+  ])
+  function act(file: File, action: string) {
+    if (action === 'star') files = files.map((f) => (f === file ? { ...f, starred: !f.starred } : f))
+    if (action === 'delete') files = files.filter((f) => f !== file)
+  }
+</script>
+
+<div class="demo example">
+  <ul class="files" aria-label="Files">
+    @for (file of files; track file.id) {
+      <li>
+        <span>{{ file.name }}@if (file.starred) { <icon name="lucide:star" aria-label="Starred" /> }</span>
+        <uiMenu [id]="'file-' + file.id" (select)="act(file, $event)">
+          <uiMenuTrigger [aria-label]="'Actions for ' + file.name"><icon name="lucide:ellipsis" /></uiMenuTrigger>
+          <uiMenuList>
+            <uiMenuItem value="star">{{ file.starred ? 'Unstar' : 'Star' }}</uiMenuItem>
+            <uiMenuSeparator />
+            <uiMenuItem value="delete">Delete</uiMenuItem>
+          </uiMenuList>
+        </uiMenu>
+      </li>
+    } @empty {
+      <li class="none">No files</li>
+    }
+  </ul>
+</div>
+
+<style scoped>
+  .files {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-3);
+    padding: var(--ui-space-2) 0;
+    border-bottom: 1px solid var(--ui-border);
+  }
+  li:last-child {
+    border-bottom: 0;
+  }
+  .none {
+    color: var(--ui-muted);
+  }
+</style>

@@ -11,6 +11,10 @@ description: "Questions that open one at a time, on native details."
 
 <div class="demo-frame"><accordionDemo /></div>
 
+## When to use
+
+<whenToUse name="accordion" />
+
 ## Usage
 
 <<< ../../registry/accordion-demo.tscl

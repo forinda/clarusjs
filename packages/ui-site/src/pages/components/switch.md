@@ -11,6 +11,10 @@ description: "An on/off switch on a native checkbox."
 
 <div class="demo-frame"><switchDemo /></div>
 
+## When to use
+
+<whenToUse name="switch" />
+
 ## Usage
 
 <<< ../../registry/switch-demo.tscl

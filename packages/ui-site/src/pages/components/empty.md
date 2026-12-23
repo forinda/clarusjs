@@ -11,6 +11,10 @@ description: "What to show when there is nothing yet, with a way to start."
 
 <div class="demo-frame"><emptyDemo /></div>
 
+## When to use
+
+<whenToUse name="empty" />
+
 ## Usage
 
 <<< ../../registry/empty-demo.tscl

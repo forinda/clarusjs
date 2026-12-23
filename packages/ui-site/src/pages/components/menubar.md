@@ -11,6 +11,10 @@ description: "A row of menus (File, Edit, View): the arrow keys and the pointer 
 
 <div class="demo-frame"><menubarDemo /></div>
 
+## When to use
+
+<whenToUse name="menubar" />
+
 ## Usage
 
 The parts come from `@clarusjs/ui-primitives`; the look is `menubar.css`, imported once. `<menubar>` holds [menus](/components/menu), each with its trigger, list and items, and follows WAI-ARIA's menubar pattern:

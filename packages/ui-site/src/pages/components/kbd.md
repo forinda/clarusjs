@@ -11,6 +11,10 @@ description: "A key to press, as in Ctrl K."
 
 <div class="demo-frame"><kbdDemo /></div>
 
+## When to use
+
+<whenToUse name="kbd" />
+
 ## Usage
 
 <<< ../../registry/kbd-demo.tscl

@@ -11,6 +11,10 @@ description: "A text field with suggestions: what's typed is the value, and matc
 
 <div class="demo-frame"><autocompleteDemo /></div>
 
+## When to use
+
+<whenToUse name="autocomplete" />
+
 ## Usage
 
 The part comes from `@clarusjs/ui-primitives`; the look is `autocomplete.css`, imported once. What's typed is the value: unlike the [combobox](/components/combobox), which makes you pick one of its options, an autocomplete takes any text and only suggests. The suggestions that contain what's typed are listed below; ↓ and ↑ move through them, Enter or a click takes one, Escape closes the list, and Tab leaves with the text as it is.

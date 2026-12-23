@@ -11,6 +11,10 @@ description: "A native meter for a value in a known range."
 
 <div class="demo-frame"><meterDemo /></div>
 
+## When to use
+
+<whenToUse name="meter" />
+
 ## Usage
 
 <<< ../../registry/meter-demo.tscl

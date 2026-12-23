@@ -11,6 +11,10 @@ description: "A chart with a range switch and a tooltip that follows the pointer
 
 <div class="demo-frame"><chartInteractiveDemo /></div>
 
+## When to use
+
+<whenToUse name="chart-interactive" />
+
 ## Usage
 
 <<< ../../registry/chart-interactive-demo.tscl

@@ -11,6 +11,10 @@ description: "A native range input, styled."
 
 <div class="demo-frame"><sliderDemo /></div>
 
+## When to use
+
+<whenToUse name="slider" />
+
 ## Usage
 
 <<< ../../registry/slider-demo.tscl

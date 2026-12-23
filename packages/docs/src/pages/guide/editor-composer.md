@@ -441,12 +441,14 @@ Everything below imports ProseMirror from `@clarusjs/editor/pm`.
 **Order.** A key goes to the first handler that takes it. The order is:
 
 1. Plugins added with `addPlugin()`, the latest first.
-2. The editor's input-method guard: in Safari, the Enter that confirms a word goes no further.
-3. Each extension's `keys`, in the order the extensions are listed.
-4. The editor's Enter: send, or a new line.
-5. Input rules.
-6. ProseMirror's base keys (Backspace, Delete, arrows across nodes).
-7. Each extension's `plugins`, then its `nodeViews`.
+2. Plugins added with `use()` (and extensions' `use`), in the order added: the extensions', then the app's.
+3. The editor's input-method guard: in Safari, the Enter that confirms a word goes no further.
+4. Each extension's `keys`, in the order the extensions are listed.
+5. The editor's Enter: send, or a new line.
+6. Input rules.
+7. ProseMirror's base keys (Backspace, Delete, arrows across nodes).
+8. Each extension's `plugins`, then its `nodeViews`.
+9. Plugins added with `use()` and `priority: 'after-editor'`, in the order added.
 
 To take a key before the editor's Enter, bind it in an extension's `keys` or add a plugin with `addPlugin()`.
 
@@ -513,6 +515,55 @@ effect(() => {
 ```
 
 These snippets run as written in the editor's tests (`packages/editor/test/extending.test.ts`).
+
+### Plugins
+
+`definePlugin()` takes the editor's events by name, and `editor.use()` adds it, returning a function that removes it. Each handler gets the `Editor`, so it can `run()` a command or read `state` without ProseMirror's view. An extension takes the same objects in its `use` list.
+
+```ts
+import { definePlugin } from '@clarusjs/editor'
+
+const off = editor.use(definePlugin({
+  keys: { 'Mod-k': () => (openLinkField(), true) },
+}))
+```
+
+- **`keys`**: bindings by [keymap name](https://prosemirror.net/docs/ref/#keymap) (`Mod-k` is ⌘K on a Mac, Ctrl+K elsewhere). Returning true takes the key. None runs while an input method is composing a word, the same guard as an extension's `keys`.
+  ```ts
+  keys: { Enter: (ed) => ed.length.get() === 0 && files.length > 0 && (sendFiles(), true) }
+  ```
+- **`change`**: called after each transaction that changed something, saying whether the document, the selection or the stored marks changed, with the new and previous state.
+  ```ts
+  change: (ed, { doc, selection }) => { if (selection && !doc) placeBubble(ed.view.state.selection) }
+  ```
+- **`focus`** and **`blur`**, with the event:
+  ```ts
+  blur: () => closeMenus()
+  ```
+- **`paste`** and **`drop`**: the text, HTML and files, and for a drop its position. Returning true takes it. With `onFiles` set on the editor, pasted and dropped files go there first.
+  ```ts
+  paste: (ed, { files }) => files.length > 0 && (attach(files), true)
+  ```
+- **`click`**: the position and the node there. Returning true takes the click.
+  ```ts
+  click: (ed, { node }) => node?.type.name === 'image' && (openViewer(node.attrs.src), true)
+  ```
+- **`hover`**: the top-level block under the pointer, each time it changes, and `null` once the pointer leaves. Use it to place a drag handle.
+  ```ts
+  hover: (ed, { block }) => block ? handle.show(block.dom) : handle.hide()
+  ```
+- **`decorations`**: a `DecorationSet` for the state, as a plugin's `decorations` prop.
+  ```ts
+  decorations: (state) => DecorationSet.create(state.doc, hits(state.doc))
+  ```
+- **`mount`**: called once the plugin is in. The function it returns runs when the plugin is removed or the editor is destroyed.
+  ```ts
+  mount: (ed) => { const id = setInterval(() => save(ed.value.get()), 5000); return () => clearInterval(id) }
+  ```
+- **`priority`**: `'before-editor'` (the default) puts the plugin ahead of the editor's own keys and Enter; `'after-editor'` puts it after them, for a key only when nothing else takes it. Plugins of one priority run in the order they were added.
+- **`plugin`**: a raw ProseMirror `PluginSpec`, added beside the rest, for what the hooks don't cover.
+
+These run in the editor's tests (`packages/editor/test/use-plugin.test.ts`).
 
 ## Behaviours
 

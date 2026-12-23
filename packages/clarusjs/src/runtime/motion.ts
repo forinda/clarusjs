@@ -2,7 +2,7 @@
 // own, so only islands that use @transition load this: dom.ts's block() stays as it is. Vue's contract (classes
 // `<name>-enter-from/-active/-to`, `-leave-…`, modes, appear, duration, hooks); the end of a transition is read from
 // the element's animations (getAnimations), capped by a timeout.
-import { blocks, detached, forBlock, hasIsland, insertHtml, owner, reshaped, type Ctx } from './dom.ts'
+import { blocks, detached, forBlock, hasIsland, insertHtml, owner, refocus, reshaped, type Ctx } from './dom.ts'
 import type { Signal } from './signals.ts'
 import { effect, later, onDispose, untrack } from './signals.ts'
 
@@ -278,6 +278,8 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
       for (const n of old) if (n.nodeType !== 1) n.parentNode?.removeChild(n)
       reshaped()
       for (const el of targets(old)) entering.get(el)?.()
+      // Focus leaves now, not after the leave: to what follows the block (the next branch isn't in yet in any mode)
+      refocus(b.start, old.some((n) => n.contains(document.activeElement)))
       if (o.mode === 'out-in') {
         const leaving = leave(old)
         if (holding) return

@@ -11,6 +11,10 @@ description: "Move items between zones with the pointer, touch or the keyboard, 
 
 <div class="demo-frame"><dragDropDemo /></div>
 
+## When to use
+
+<whenToUse name="drag-drop" />
+
 ## Usage
 
 `dragDrop(root, options)` from `@clarusjs/ui-primitives/drag-drop.js` (not the package's index, to keep that small) is a behaviour for `[use]`: inside `root`, items marked `data-drag` move between zones marked `data-drop`. It moves nothing itself: `onDrop` says where an item went (its zone before and after, and its index among the zone's other items), and your state, rendered with `@for`, puts it there.

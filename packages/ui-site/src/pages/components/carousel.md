@@ -11,6 +11,10 @@ description: "Slides side by side on CSS scroll-snap, with previous and next but
 
 <div class="demo-frame"><carouselDemo /></div>
 
+## When to use
+
+<whenToUse name="carousel" />
+
 ## Usage
 
 Put the slides inside, one element each (a `<div>` or an `<article>`: each slide gets `role="group"`, which a `<figure>` doesn't allow), and say how many in `count`: one dot each.

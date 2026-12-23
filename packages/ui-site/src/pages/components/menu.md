@@ -23,6 +23,22 @@ The parts come from `@clarusjs/ui-primitives`; the look is `menu.css`, imported 
 
 ## Examples
 
+### Row actions
+
+A menu per row, its `id` made from the row's, so each trigger and list is named apart. The trigger is an icon, so it carries an `aria-label` naming its row. What's chosen goes to `act()`, which changes the row: Star marks it (the item reads Unstar once it's starred), Delete takes it out.
+
+<div class="demo-frame"><menuRowsDemo /></div>
+
+<<< ../../registry/menu-rows-demo.tscl
+
+### Account menu
+
+The menu behind an avatar in an app's header. The trigger shows the person's name beside the avatar, so it's named by what it shows. Profile and Settings show their page; Sign out swaps the menu for a Sign in button, and focus moves to it.
+
+<div class="demo-frame"><menuAccountDemo /></div>
+
+<<< ../../registry/menu-account-demo.tscl
+
 ### Checkbox and radio items, groups, a submenu, icons
 
 An app's View menu. `menu-checkbox-item` is on or off (`[(checked)]`); `menu-radio-group` holds `menu-radio-item`s, one checked (`[(value)]`); both keep the menu open when chosen (`closeOnSelect` closes it). `menu-group` names its items with a visible label; `menu-separator` draws a line. `menu-sub` holds a `menu-sub-trigger` and its own `menu-list`: → or Enter opens it on its first item, ← or Escape closes it back on its trigger, and a pointer resting on the trigger opens it (`hoverDelay` on the menu, 200 ms). The arrows and typeahead pass labels, separators and a closed submenu's items by.

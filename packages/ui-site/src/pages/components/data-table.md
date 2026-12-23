@@ -11,6 +11,10 @@ description: "Sort (by several columns), search, filter, page and count rows, an
 
 <div class="demo-frame"><dataTableDemo /></div>
 
+## When to use
+
+<whenToUse name="data-table" />
+
 ## Usage
 
 `data-table.ts` is a handful of pure functions over plain rows (after [TanStack Table](https://tanstack.com/table)'s sorting, filtering, pagination and faceting, without its table object). Put them behind a [Table](/components/table): the rows are yours, the markup is yours, and they run the same in an island or on the server. Rows given to an island are written into the page whole, every column and every page of them, so pick the fields the table shows, and page large tables on the server.

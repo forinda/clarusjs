@@ -11,6 +11,10 @@ description: "Site navigation with dropdown panels: links stay links, panels ope
 
 <div class="demo-frame"><navMenuDemo /></div>
 
+## When to use
+
+<whenToUse name="nav-menu" />
+
 ## Usage
 
 The parts come from `@clarusjs/ui-primitives`; the look is `nav-menu.css`, imported once. `<nav-menu>` is a `<nav>` with a list: put links (`<a>`) and triggers in its items, each `<nav-menu-trigger>` next to its `<nav-menu-panel>`.

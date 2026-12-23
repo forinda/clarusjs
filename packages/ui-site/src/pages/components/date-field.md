@@ -11,6 +11,10 @@ description: "A date typed in segments, month, day and year in the locale's orde
 
 <div class="demo-frame"><dateFieldDemo /></div>
 
+## When to use
+
+<whenToUse name="date-field" />
+
 ## Usage
 
 The part comes from `@clarusjs/ui-primitives`; the look is `date-field.css`, imported once. Each segment is a `spinbutton` (WAI-ARIA), in a `group` named by the label; the segments' order and separators come from `locale` (`'en-US'` unless given: fixed, so the server and the browser write the same field). Typing fills a segment and moves on, so `3` in the month goes straight to the day, while `1` waits for a second digit.

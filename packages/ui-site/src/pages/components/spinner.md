@@ -11,6 +11,10 @@ description: "A turning mark that tells screen readers it is loading."
 
 <div class="demo-frame"><spinnerDemo /></div>
 
+## When to use
+
+<whenToUse name="spinner" />
+
 ## Usage
 
 <<< ../../registry/spinner-demo.tscl

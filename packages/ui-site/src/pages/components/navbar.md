@@ -11,6 +11,10 @@ description: "The bar at the top of a site: logo, links or menus, actions; on ph
 
 <div class="demo-frame"><navbarDemo /></div>
 
+## When to use
+
+<whenToUse name="navbar" />
+
 ## Usage
 
 <<< ../../registry/navbar-demo.tscl

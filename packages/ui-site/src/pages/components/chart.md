@@ -11,6 +11,10 @@ description: "An area, line or bar chart drawn as SVG on the server, coloured by
 
 <div class="demo-frame"><chartDemo /></div>
 
+## When to use
+
+<whenToUse name="chart" />
+
 ## Usage
 
 <<< ../../registry/chart-demo.tscl

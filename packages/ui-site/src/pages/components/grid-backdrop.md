@@ -11,6 +11,10 @@ description: "Ruled lines behind a section, fading at the edges; no JavaScript."
 
 <div class="demo-frame"><gridBackdropDemo /></div>
 
+## When to use
+
+<whenToUse name="grid-backdrop" />
+
 ## Usage
 
 <<< ../../registry/grid-backdrop-demo.tscl

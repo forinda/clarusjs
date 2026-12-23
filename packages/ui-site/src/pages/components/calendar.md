@@ -11,6 +11,10 @@ description: "A month to pick a day or a range from, by pointer or keyboard, wit
 
 <div class="demo-frame"><calendarDemo /></div>
 
+## When to use
+
+<whenToUse name="calendar" />
+
 ## Usage
 
 Bind the day with `[(value)]`, as `'YYYY-MM-DD'`: dates are plain strings, so no time zone shifts a day. The header: single arrows move a month, double arrows a year, and the month and year lists jump straight to one (the years within `min` and `max`). The keyboard: the arrow keys move a day or a week, PageUp and PageDown a month (with Shift, a year), Home and End the week's first and last day (right to left, ← and → swap), Enter or Space picks; the keys are `calendarGrid` from `@clarusjs/ui-primitives/calendar-grid.js`. Today is marked once the page is live. `locale` names the months and days (`en-US` unless you say), `firstDay` starts the week (0 Sunday … 6 Saturday).

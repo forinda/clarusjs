@@ -224,6 +224,24 @@ function rangeNodes(start: Node, end: Node): Node[] {
 }
 
 /**
+ * #909: the branch holding focus went. Once the event that removed it is handled, focus moves to the first focusable element after the block's start (the new
+ * branch's first, else what follows it), so it neither drops to <body> nor stays on a node that's leaving (inert).
+ * @internal
+ */
+export function refocus(start: Node, held: unknown): void {
+  // Every element after it whose tabIndex says the keyboard reaches it; ponytail: a hidden one (display: none) isn't skipped
+  // and takes no focus, leaving it on <body> as before.
+  // In a task of its own: moved during a keydown, focus would take the key's click (Enter in a field pressing the button
+  // that replaced it). Only if nothing took focus meanwhile (the app's own focus() after tick() wins).
+  const off = ':disabled,[inert],[inert] *'
+  if (held) setTimeout(() => {
+    if ((document.activeElement ?? document.body).matches('body,' + off)) for (const el of (start.getRootNode() as ParentNode).querySelectorAll<HTMLElement>('*')) {
+      if (start.compareDocumentPosition(el) & 4 && el.tabIndex >= 0 && !el.matches(off)) return el.focus()
+    }
+  })
+}
+
+/**
  * An @if block. `which()` picks the branch (-1 for none). The server-rendered branch is wired in place; a change
  * removes the old branch (disposing its effects and handlers), inserts the new branch's HTML and wires it.
  * @internal Compiled components call this; apps don't.
@@ -265,9 +283,10 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
           }
         }
         // An island leaving still calls the loader's hook, which releases islands no longer on the page (#1346 review)
-        let gone: unknown
-        for (let n; (n = b.start.nextSibling!) != b.end; n.remove()) gone ||= hasIsland(n)
+        let gone: unknown, held: unknown
+        for (let n; (n = b.start.nextSibling!) != b.end; n.remove()) gone ||= hasIsland(n), held ||= n.contains(document.activeElement)
         insertHtml(k >= 0 ? branches[k]!.html(b.end) : '', b.end, 0, gone)
+        refocus(b.start, held)
         current = k
       }
       first = false

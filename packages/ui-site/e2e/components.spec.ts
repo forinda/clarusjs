@@ -375,17 +375,19 @@ test('toolbar (#676): one Tab stop; the arrows move between its controls, Home a
   await page.keyboard.press('ArrowRight')
   await expect(bar.getByRole('button', { name: 'Italic' })).toBeFocused()
   await page.keyboard.press('ArrowRight') // past the separator
-  await expect(bar.getByRole('button', { name: 'Undo' })).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(page.locator('.demo .out').nth(2)).toHaveText('Undo')
+  await expect(bar.getByRole('button', { name: 'Clear formatting' })).toBeFocused()
   await page.keyboard.press('End')
   await expect(bar.getByRole('link', { name: 'Help' })).toBeFocused()
   await page.keyboard.press('ArrowRight') // loops
   await expect(bold).toBeFocused()
   // One Tab stop: only the current control is in the Tab order
   expect(await bar.evaluate((el) => [...el.querySelectorAll('button, a[href]')].filter((c) => (c as HTMLElement).tabIndex === 0).length)).toBe(1)
+  // The toggles format the text under the bar (#1197: what a real screen shows, not a readout)
+  const sample = page.locator('.sample').first()
   await page.keyboard.press('Space')
-  await expect(page.locator('.demo .out').first()).toHaveText('on')
+  await expect(sample).toHaveCSS('font-weight', '700')
+  await bar.getByRole('button', { name: 'Clear formatting' }).click()
+  await expect(sample).toHaveCSS('font-weight', '400')
   await expect(bar.getByRole('separator').first()).toHaveAttribute('aria-orientation', 'vertical')
 })
 
@@ -940,6 +942,6 @@ test('#1194 #1195 a component page says when to use it, what to pick instead, an
   await expect(page.locator('table.keys tbody tr')).toHaveCount(6)
   await expect(page.locator('table.keys')).toContainText('Escape')
   await page.goto('/components/tree')
-  await expect(page.getByRole('heading', { name: 'When to use', level: 2 })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'When to use', level: 2 })).toBeVisible()
   await expect(page.locator('table.keys tbody tr')).toHaveCount(6)
 })

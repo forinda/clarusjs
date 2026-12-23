@@ -11,6 +11,10 @@ description: "Plain HTML, Markdown's or a CMS's, set from the theme: headings, l
 
 <div class="demo-frame"><typographyDemo /></div>
 
+## When to use
+
+<whenToUse name="typography" />
+
 ## Usage
 
 Import `typography.css` once and put the HTML in an element with `data-part="prose"`: no classes on what's inside, so it fits HTML you don't write yourself (a Markdown file, a CMS field, a comment). Sizes are relative to the theme's font size and the text keeps a comfortable measure (`68ch`); headings use `--ui-font-heading` when the theme sets one. With Tailwind, it works as it is: the rules sit in `@layer components`, so utilities override them.

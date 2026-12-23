@@ -145,3 +145,309 @@ export const GUIDE: Record<string, Guide> = {
   swipe: { keys: [] },
   'virtual-keyboard': { keys: [] },
 }
+
+/** #1194, the rest: use cases and alternatives by group, merged after GUIDE (registry.ts). */
+export const USES: Record<string, Pick<Guide, 'useCases' | 'instead'>> = {
+  // Form
+  input: {
+    useCases: ['A name, an email address or a search term', 'A URL, a phone number or a password, with the matching type', 'A value with an icon or a unit beside it'],
+    instead: [['the answer runs to several lines', 'textarea'], ['it is a number with steps and limits', 'number-field'], ['it picks from a known list as the person types', 'autocomplete']],
+  },
+  textarea: {
+    useCases: ['A message, a comment or a description', 'Notes or an address over several lines', 'Pasted text: a list, a key, a log'],
+    instead: [['the answer fits one line', 'input'], ['it needs bold, links or mentions', 'editor']],
+  },
+  'file-upload': {
+    useCases: ['Attach documents to a form', 'Upload a profile picture or a few photos, with previews', 'Drop files in, checked by type, size and count before sending'],
+    instead: [['it is a signature drawn on screen', 'signature-pad'], ['the files go into a message as it is written', 'editor']],
+  },
+  'signature-pad': {
+    useCases: ['Sign a delivery, a consent form or a contract', 'Accept terms with a signature that the form sends as a picture', 'Sign on a tablet at a counter'],
+    instead: [['a ticked box is enough to agree', 'checkbox'], ['it is a file the person already has', 'file-upload']],
+  },
+  'otp-input': {
+    useCases: ['A sign-in code sent by text or email', 'A two-factor code from an authenticator app', 'A short pairing or invite code'],
+    instead: [['the code is long or has letters and dashes', 'input']],
+  },
+  calendar: {
+    useCases: ['Pick a day or a range shown on the page, not in a popup', 'A booking page where the month is the main thing', 'Show which days are available and which are not'],
+    instead: [['the date opens from a field in a form', 'date-picker'], ['the date is typed, such as a birth date', 'date-field'], ['it is a date and a time together', 'appointment-picker']],
+  },
+  'date-picker': {
+    useCases: ['A date in a form: a due date, a start date', 'A range: check-in and check-out', 'A date within limits, such as no day in the past'],
+    instead: [['the date is known and typed faster, such as a birth date', 'date-field'], ['a time goes with it', 'appointment-picker'], ['the month should stay on the page', 'calendar']],
+  },
+  'appointment-picker': {
+    useCases: ['Book a meeting or a call', 'Schedule a post or a reminder', 'Pick a delivery slot'],
+    instead: [['only a date is needed', 'date-picker'], ['only a time is needed', 'time-field']],
+  },
+  label: {
+    useCases: ['Name a field so a click on the name focuses it', 'Name a checkbox, a radio or a switch', 'Give a screen reader the field\'s name'],
+    instead: [['a description and an error go with it', 'field'], ['it names a group of fields', 'fieldset']],
+  },
+  switch: {
+    useCases: ['A setting that applies at once: notifications, dark mode', 'Turn a feature on or off in a list of settings', 'Show a setting\'s state at a glance'],
+    instead: [['it is confirmed with a Save button', 'checkbox'], ['it is a button in a toolbar that stays pressed', 'toggle']],
+  },
+  'radio-group': {
+    useCases: ['One choice from two to five, all shown: a plan, a shipping speed', 'An answer the person should compare before picking', 'A setting with a few named options'],
+    instead: [['there are many options', 'select'], ['several can be chosen', 'checkbox-group'], ['the options are buttons in a row', 'toggle']],
+  },
+  form: {
+    useCases: ['Sign-up, sign-in and settings forms', 'A form whose errors show on their fields and in a summary', 'A submit that waits for the server and shows its errors'],
+    instead: [['it is one field and a button, such as a search', 'input-group'], ['it is a few steps long', 'stepper']],
+  },
+  field: {
+    useCases: ['A field with a label, a hint and an error, wired for screen readers', 'Any field in a form that checks what was typed', 'A required field, marked so'],
+    instead: [['it only needs a name', 'label'], ['several fields share one name', 'fieldset']],
+  },
+  listbox: {
+    useCases: ['Pick several from a list that stays in view', 'A list in groups with a search field over it', 'A list beside the content, such as a filter panel'],
+    instead: [['the list should open from a button', 'select'], ['the person types to find the value', 'combobox'], ['there are only a few options', 'checkbox-group']],
+  },
+  autocomplete: {
+    useCases: ['A search box with suggestions', 'A city or a company typed, with matches offered', 'Any text where a suggestion helps but anything typed is allowed'],
+    instead: [['the value must be one of the options', 'combobox'], ['each value typed becomes a chip', 'chip-input']],
+  },
+  'chip-input': {
+    useCases: ['Tags on a post', 'Email addresses to invite', 'Keywords for a search filter'],
+    instead: [['the values come only from a list', 'listbox'], ['there is one value', 'input']],
+  },
+  'checkbox-group': {
+    useCases: ['Several choices from a short list: interests, days of the week', 'Permissions or features to turn on', 'Filters with a box that checks them all'],
+    instead: [['only one can be chosen', 'radio-group'], ['the list is long or needs a search', 'listbox']],
+  },
+  fieldset: {
+    useCases: ['An address: street, city and postcode together', 'A section of a long form with its own heading', 'Fields that are turned off together'],
+    instead: [['it is one field with its label and error', 'field'], ['the sections are steps', 'stepper']],
+  },
+  'date-field': {
+    useCases: ['A birth date or an expiry date, typed', 'A date the person knows without a calendar', 'A date in the locale\'s order, read out segment by segment'],
+    instead: [['seeing the month helps to choose', 'date-picker'], ['a time goes with it', 'appointment-picker']],
+  },
+  'time-field': {
+    useCases: ['An opening or closing time', 'A time of day for a reminder', 'A time in the locale\'s 12- or 24-hour format'],
+    instead: [['it comes with a date and set slots', 'appointment-picker']],
+  },
+  'number-field': {
+    useCases: ['A quantity in a cart', 'A number of guests or seats', 'A price or a percentage, shown formatted'],
+    instead: [['the exact number matters less than where it sits in a range', 'slider'], ['it is a range with two ends', 'range-slider']],
+  },
+  'range-slider': {
+    useCases: ['A price range in a shop\'s filters', 'An age or a date range', 'A minimum and a maximum together'],
+    instead: [['it is one value', 'slider'], ['the exact numbers should be typed', 'number-field']],
+  },
+  editor: {
+    useCases: ['A chat composer with mentions, emoji and Send', 'A comment box with bold, links and lists', 'Notes or a document with headings and blocks'],
+    instead: [['plain text is enough', 'textarea']],
+  },
+  slider: {
+    useCases: ['Volume or brightness', 'A setting where a rough value is fine', 'A value seen change as it moves, such as a preview'],
+    instead: [['the exact number matters', 'number-field'], ['it is a range with two ends', 'range-slider']],
+  },
+  'input-group': {
+    useCases: ['A search field with its button', 'A price with its currency', 'A URL with its https:// prefix'],
+    instead: [['it needs a label, a hint and an error', 'field']],
+  },
+  toggle: {
+    useCases: ['Bold, italic and underline in a toolbar', 'A view switch: list or grid', 'Mute or pin, pressed until pressed again'],
+    instead: [['it is a setting that applies at once', 'switch'], ['it runs an action and doesn\'t stay pressed', 'button']],
+  },
+  // Misc
+  direction: {
+    useCases: ['A site in Arabic, Hebrew or Persian', 'A page with one right-to-left section, such as a quote', 'Check that a layout mirrors before shipping a translation'],
+    instead: [['it is about where a popover opens, not the text\'s direction', 'popover']],
+  },
+  'virtual-keyboard': {
+    useCases: ['A chat field that stays above the keyboard on a phone', 'A sheet or a dialog with a form, on a phone', 'Toasts that should not hide behind the keyboard'],
+    instead: [['the form would sit better in a panel from the bottom edge', 'sheet']],
+  },
+  swipe: {
+    useCases: ['Swipe a row to reveal Archive or Delete', 'Swipe a toast away', 'Drag a sheet down to close it'],
+    instead: [['the action needs to be found without a gesture', 'menu'], ['it moves items into a new order', 'sortable-list']],
+  },
+  'sortable-list': {
+    useCases: ['Reorder a playlist or a to-do list', 'Rank priorities', 'Set the order of a menu\'s links'],
+    instead: [['items also move between lists', 'drag-drop'], ['the list is too long to render whole', 'virtual-list']],
+  },
+  'drag-drop': {
+    useCases: ['A kanban board: cards across columns', 'Assign people to teams', 'Sort files into folders'],
+    instead: [['it reorders one list', 'sortable-list'], ['the files come from the computer', 'file-upload']],
+  },
+  typography: {
+    useCases: ['A blog post or an article from Markdown', 'Help pages or docs from a CMS', 'Terms and privacy pages'],
+    instead: [['it is a card or a panel of the app', 'card']],
+  },
+  stepper: {
+    useCases: ['A checkout: cart, shipping, payment', 'An onboarding of a few steps', 'A long form split into parts, with where the person is'],
+    instead: [['the steps can be visited in any order', 'tabs'], ['it shows how much of a task is done', 'progress']],
+  },
+  badge: {
+    useCases: ['A status: Draft, Paid, Overdue', 'A count next to a tab or a link', 'A tag on a card: New, Beta'],
+    instead: [['it can be removed or edited', 'chip-input'], ['it is a message to read', 'alert']],
+  },
+  skeleton: {
+    useCases: ['A card or a list while its data loads', 'A profile while its picture and name load', 'Keep the layout still until the content comes'],
+    instead: [['the wait has no shape to show', 'spinner'], ['the wait has a known length', 'progress']],
+  },
+  kbd: {
+    useCases: ['Show a shortcut in a menu or a tooltip: Ctrl K', 'Keys in help text and docs', 'A key in a list of shortcuts'],
+    instead: [['it is code, not a key', 'typography']],
+  },
+  progress: {
+    useCases: ['An upload or a download', 'An import or an export with a known size', 'Steps done out of a total'],
+    instead: [['it is a value in a range, not a task', 'meter'], ['nothing is known about how long it takes', 'spinner']],
+  },
+  meter: {
+    useCases: ['Storage used out of a quota', 'A password\'s strength', 'A score or a rating out of a maximum'],
+    instead: [['it is a task moving to done', 'progress'], ['several values over time', 'chart']],
+  },
+  spinner: {
+    useCases: ['A button waiting for the server', 'A short load with no shape to show', 'A refresh in a panel'],
+    instead: [['the content\'s shape is known', 'skeleton'], ['the time left is known', 'progress']],
+  },
+  empty: {
+    useCases: ['A list with nothing in it yet, and a button to add the first', 'A search with no results', 'A dashboard before any data'],
+    instead: [['it is an error to fix', 'alert']],
+  },
+  'grid-backdrop': {
+    useCases: ['A hero section on a landing page', 'A pricing or a features section', 'A quiet backdrop behind a demo'],
+    instead: [['the grid should react to the pointer', 'grid-effect']],
+  },
+  'grid-effect': {
+    useCases: ['A landing page\'s hero that answers the pointer', 'A section that invites a closer look', 'A playful backdrop on touch screens'],
+    instead: [['the grid should stay still', 'grid-backdrop']],
+  },
+  // Panel
+  resizable: {
+    useCases: ['A list beside its details, the split dragged', 'An editor beside its preview', 'A sidebar the person can widen'],
+    instead: [['the panel opens and closes rather than resizes', 'sidebar'], ['one panel at a time is enough', 'tabs']],
+  },
+  'scroll-area': {
+    useCases: ['A long list in a fixed-height panel', 'A sidebar\'s links on a short screen', 'A code block or a log that scrolls'],
+    instead: [['the list has thousands of rows', 'virtual-list']],
+  },
+  card: {
+    useCases: ['A product, a post or a person in a grid', 'A settings section with its own title and actions', 'A dashboard tile'],
+    instead: [['the items have their own heights in columns', 'masonry'], ['it is a message to read', 'alert']],
+  },
+  separator: {
+    useCases: ['Between groups of links or menu items', 'Between sections of a card', 'Between toolbar groups'],
+    instead: [['the sections need their own boxes', 'card']],
+  },
+  accordion: {
+    useCases: ['Questions and answers on a help page', 'Sections of a long form or a settings page', 'Filters in groups'],
+    instead: [['it is one section that opens', 'collapsible'], ['the sections are better side by side', 'tabs']],
+  },
+  collapsible: {
+    useCases: ['Show more of a long description', 'Advanced options under a form', 'A section of a sidebar that folds'],
+    instead: [['several sections open one at a time', 'accordion'], ['it should float over the page', 'popover']],
+  },
+  'aspect-ratio': {
+    useCases: ['A video embed at 16:9', 'Product photos of one shape in a grid', 'A map or a chart that keeps its shape'],
+    instead: [['the pictures keep their own heights', 'masonry']],
+  },
+  // Menu
+  toolbar: {
+    useCases: ['An editor\'s formatting buttons', 'Actions over a table or a list', 'Media controls'],
+    instead: [['the actions fit behind one button', 'menu'], ['it is a row of menus', 'menubar']],
+  },
+  menubar: {
+    useCases: ['An app with File, Edit and View menus', 'A desktop-like tool in the browser', 'Many commands in a few named groups'],
+    instead: [['it is site navigation', 'nav-menu'], ['there are only a few actions', 'toolbar']],
+  },
+  'nav-menu': {
+    useCases: ['A site header with dropdown panels: Products, Resources', 'A marketing site with many pages in groups', 'Links with short descriptions in a panel'],
+    instead: [['the navigation sits beside the page', 'sidebar'], ['it is a plain header with a few links', 'navbar']],
+  },
+  'context-menu': {
+    useCases: ['Right-click a file for Rename and Delete', 'Actions on a canvas or a map at a point', 'A long press on a row on touch screens'],
+    instead: [['the actions should show without a right-click', 'menu']],
+  },
+  breadcrumb: {
+    useCases: ['A page deep in a docs or a shop\'s tree', 'A file\'s path in a storage app', 'A way back up from a detail page'],
+    instead: [['it shows steps of a task, not places', 'stepper']],
+  },
+  sidebar: {
+    useCases: ['An app\'s main navigation', 'A docs site\'s sections', 'A dashboard with many pages'],
+    instead: [['the navigation sits at the top', 'navbar'], ['it is a nested tree of items', 'tree']],
+  },
+  navbar: {
+    useCases: ['A site\'s header: logo, links and a sign-in button', 'A marketing site on phones and desktops', 'An app\'s top bar with an account menu'],
+    instead: [['the links open panels of their own', 'nav-menu'], ['the navigation has many sections', 'sidebar']],
+  },
+  // Data
+  table: {
+    useCases: ['A short list of records with columns', 'Prices or specs to compare', 'An invoice\'s lines'],
+    instead: [['it sorts, filters and pages', 'data-table'], ['it has thousands of rows', 'virtual-list']],
+  },
+  'virtual-list': {
+    useCases: ['A chat history or a log of thousands of lines', 'A long contact or product list', 'Search results that keep coming'],
+    instead: [['it has columns and cells to move through', 'virtual-grid'], ['the list is short', 'table']],
+  },
+  'virtual-grid': {
+    useCases: ['A spreadsheet in the browser', 'A large data set with many columns', 'A grid moved through with the arrow keys'],
+    instead: [['it is one column of rows', 'virtual-list'], ['it sorts and pages a few hundred rows', 'data-table']],
+  },
+  tree: {
+    useCases: ['A file tree', 'Nested categories or folders', 'Navigation with sections inside sections'],
+    instead: [['it is one level of navigation', 'sidebar'], ['the levels open as panels', 'accordion']],
+  },
+  'data-table': {
+    useCases: ['An admin list of users or orders', 'Rows to sort, search and filter', 'A report the URL can share, filters and all'],
+    instead: [['it is a short, fixed table', 'table'], ['it has many thousands of rows', 'virtual-grid']],
+  },
+  pagination: {
+    useCases: ['Search results across pages', 'A blog\'s list of posts', 'A table\'s pages'],
+    instead: [['the list should keep growing as it scrolls', 'virtual-list']],
+  },
+  // Overlay
+  'preview-card': {
+    useCases: ['A person\'s card over their name in a feed', 'A page\'s summary over a link to it', 'A product\'s picture and price over its name'],
+    instead: [['it is a short label for a control', 'tooltip'], ['it holds controls to use', 'popover']],
+  },
+  sheet: {
+    useCases: ['Navigation on a phone', 'Filters beside a list of results', 'A form or details that slide in without leaving the page'],
+    instead: [['it belongs in the middle of the screen', 'dialog'], ['it stays beside the page on larger screens', 'sidebar']],
+  },
+  'alert-dialog': {
+    useCases: ['Delete a project, an account or a file', 'Leave a page with unsaved changes', 'Cancel a subscription'],
+    instead: [['the step can be undone, so a toast with Undo is enough', 'toast'], ['it has more to show than a question', 'dialog']],
+  },
+  command: {
+    useCases: ['A ⌘K palette to jump to any page or setting', 'Run an action by typing its name', 'Search across an app\'s records from anywhere'],
+    instead: [['it picks a value for one field', 'combobox'], ['there are only a few actions', 'menu']],
+  },
+  // Media
+  carousel: {
+    useCases: ['Product photos on a product page', 'Testimonials one at a time', 'A row of cards that swipes on phones'],
+    instead: [['all the pictures should show at once', 'masonry'], ['the slides are pages of a list', 'pagination']],
+  },
+  avatar: {
+    useCases: ['A person in a comment or a message', 'The signed-in account in a header', 'A team\'s members in a row'],
+    instead: [['it is a status or a count', 'badge']],
+  },
+  masonry: {
+    useCases: ['A photo gallery', 'A board of notes or pins', 'Cards of many heights, such as testimonials'],
+    instead: [['every item has one shape', 'aspect-ratio'], ['the items need a reading order across rows', 'card']],
+  },
+  // Chart
+  chart: {
+    useCases: ['Visits or sales over time on a dashboard', 'A comparison of a few categories', 'A small chart in a report, drawn on the server'],
+    instead: [['the reader should pick a range and read each point', 'chart-interactive'], ['it is one value against a maximum', 'meter']],
+  },
+  'chart-interactive': {
+    useCases: ['A dashboard chart with 7, 30 and 90 day views', 'Read each point\'s value under the pointer or with the arrow keys', 'Compare two series over time'],
+    instead: [['the chart only needs to be seen', 'chart'], ['the exact numbers matter most', 'table']],
+  },
+  // Button
+  'button-group': {
+    useCases: ['Previous and Next together', 'Save with a menu of other ways to save', 'Zoom in and out'],
+    instead: [['one of them stays pressed', 'toggle'], ['it is a longer row of tools', 'toolbar']],
+  },
+  // Messages
+  alert: {
+    useCases: ['An error at the top of a form', 'A notice on a page: maintenance, a trial ending', 'A warning before a risky setting'],
+    instead: [['it comes and goes after an action', 'toast'], ['it needs an answer before anything else', 'alert-dialog']],
+  },
+}

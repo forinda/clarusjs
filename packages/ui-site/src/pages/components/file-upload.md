@@ -11,6 +11,10 @@ description: "Pick or drop files: a list with image previews and remove buttons,
 
 <div class="demo-frame"><fileUploadDemo /></div>
 
+## When to use
+
+<whenToUse name="file-upload" />
+
 ## Usage
 
 It's `file-drop` from `@clarusjs/ui-primitives` with this look and its messages. A real `<input type="file">` sits behind the drop zone, so without JavaScript it still picks files and sends them with its form (`enctype="multipart/form-data"`). The island keeps that input's files equal to the list, so the form sends exactly what's shown, and `(change)` gives you the `File[]` after each change, to upload them yourself. Its icons fill the part's slots, so swapping one is a line: `@slot('icon')` (the drop zone's), `@slot('file')` (a listed file that isn't an image) and `@slot('remove')`.

@@ -11,6 +11,10 @@ description: "A native progress bar; without a value, it shows work in progress.
 
 <div class="demo-frame"><progressDemo /></div>
 
+## When to use
+
+<whenToUse name="progress" />
+
 ## Usage
 
 <<< ../../registry/progress-demo.tscl

@@ -11,6 +11,10 @@ description: "A field with text or icons before and after it."
 
 <div class="demo-frame"><inputGroupDemo /></div>
 
+## When to use
+
+<whenToUse name="input-group" />
+
 ## Usage
 
 <<< ../../registry/input-group-demo.tscl

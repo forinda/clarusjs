@@ -11,6 +11,10 @@ description: "Content that opens and closes under a trigger, on native details."
 
 <div class="demo-frame"><collapsibleDemo /></div>
 
+## When to use
+
+<whenToUse name="collapsible" />
+
 ## Usage
 
 <<< ../../registry/collapsible-demo.tscl

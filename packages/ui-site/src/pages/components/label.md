@@ -11,6 +11,10 @@ description: "A native label for a field."
 
 <div class="demo-frame"><labelDemo /></div>
 
+## When to use
+
+<whenToUse name="label" />
+
 ## Usage
 
 <<< ../../registry/label-demo.tscl

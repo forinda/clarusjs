@@ -11,6 +11,10 @@ description: "A native multi-line text field that grows with resize."
 
 <div class="demo-frame"><textareaDemo /></div>
 
+## When to use
+
+<whenToUse name="textarea" />
+
 ## Usage
 
 <<< ../../registry/textarea-demo.tscl

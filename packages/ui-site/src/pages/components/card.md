@@ -11,6 +11,10 @@ description: "A box with a header, a body and a footer."
 
 <div class="demo-frame"><cardDemo /></div>
 
+## When to use
+
+<whenToUse name="card" />
+
 ## Usage
 
 <<< ../../registry/card-demo.tscl

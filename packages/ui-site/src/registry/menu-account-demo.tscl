@@ -1,0 +1,74 @@
+@import './menu.css'
+@import uiMenu from '@clarusjs/ui-primitives/menu.tscl'
+@import uiMenuTrigger from '@clarusjs/ui-primitives/menu-trigger.tscl'
+@import uiMenuList from '@clarusjs/ui-primitives/menu-list.tscl'
+@import uiMenuItem from '@clarusjs/ui-primitives/menu-item.tscl'
+@import uiMenuSeparator from '@clarusjs/ui-primitives/menu-separator.tscl'
+{{-- An account menu in an app's header: the page it picks shows below, and Sign out signs out. --}}
+
+<script lang="ts">
+  let signedIn = state(true)
+  let page = state('Dashboard')
+  function go(action: string) {
+    if (action === 'sign-out') signedIn = false
+    else page = action
+  }
+  function signIn() {
+    signedIn = true
+    page = 'Dashboard'
+  }
+</script>
+
+<div class="demo example">
+  <header>
+    <strong>Acme</strong>
+    @if (signedIn) {
+      <uiMenu id="account" (select)="go($event)">
+        <uiMenuTrigger><span class="avatar" aria-hidden="true">AL</span> Ada Lovelace</uiMenuTrigger>
+        <uiMenuList>
+          <uiMenuItem value="Profile">
+            @slot('icon') { <icon name="lucide:user" /> }
+            Profile
+          </uiMenuItem>
+          <uiMenuItem value="Settings">
+            @slot('icon') { <icon name="lucide:settings" /> }
+            Settings
+          </uiMenuItem>
+          <uiMenuSeparator />
+          <uiMenuItem value="sign-out">
+            @slot('icon') { <icon name="lucide:log-out" /> }
+            Sign out
+          </uiMenuItem>
+        </uiMenuList>
+      </uiMenu>
+    } @else {
+      <button type="button" class="sign-in" (click)="signIn()">Sign in</button>
+    }
+  </header>
+  <p class="page">{{ signedIn ? page : 'Signed out' }}</p>
+</div>
+
+<style scoped>
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: var(--ui-space-3);
+    border-bottom: 1px solid var(--ui-border);
+  }
+  .avatar {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--ui-accent);
+    color: var(--ui-accent-fg);
+    font-size: var(--ui-text-xs);
+    font-weight: var(--ui-weight-semibold);
+  }
+  .page {
+    margin: var(--ui-space-3) 0 0;
+    color: var(--ui-muted);
+  }
+</style>

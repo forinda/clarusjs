@@ -11,6 +11,10 @@ description: "A form on clarusjs/forms: errors on their fields and in a summary,
 
 <div class="demo-frame"><formDemo /></div>
 
+## When to use
+
+<whenToUse name="form" />
+
 ## Usage
 
 The engine is `form()` from `clarusjs/forms`, on the `<form>` with `[engine]`. It checks the fields (their native rules, and a schema if you give one), focuses the first error on submit, and calls your `submit` with the values once everything is valid. What this page adds is the look and the pieces around it:

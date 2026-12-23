@@ -11,6 +11,10 @@ description: "Sign with a mouse, finger or pen, or type a name instead; the sign
 
 <div class="demo-frame"><signaturePadDemo /></div>
 
+## When to use
+
+<whenToUse name="signature-pad" />
+
 ## Usage
 
 The signature is a PNG data URL (`data:image/png;base64,…`) in a hidden input named `name`, so a form sends it as it is; `(change)` gives it to you too, or `''` when it's empty. It's drawn on screen in the theme's text colour, and saved in dark ink on transparent, so it prints whatever the theme. A canvas can't be drawn with a keyboard: **Type instead** sets a typed name in a handwriting face, which becomes the signature.

@@ -11,6 +11,10 @@ description: "Where a page sits in the site, as links back up."
 
 <div class="demo-frame"><breadcrumbDemo /></div>
 
+## When to use
+
+<whenToUse name="breadcrumb" />
+
 ## Usage
 
 <<< ../../registry/breadcrumb-demo.tscl

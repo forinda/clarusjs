@@ -1,6 +1,7 @@
 // @clarusjs/editor in the browser: the core (createEditor, extensions), the behaviours for [use], and the composer's
 // extensions. The server side (validate, renderHTML) is @clarusjs/editor/server.
 export { createEditor, type Editor, type EditorOptions } from './core/editor.ts'
+export { definePlugin, type EditorPlugin, type HoveredBlock } from './core/plugin.ts'
 export { buildSchema, defineExtension, type Extension, type MarkSpec, type NodeSpec } from './core/schema.ts'
 export { editor, editorOf } from './behaviours/editor.ts'
 export { editorField, type FieldOptions } from './behaviours/field.ts'

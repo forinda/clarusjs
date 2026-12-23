@@ -12,4 +12,6 @@ test('events guide: Edit shows the field and focus is in it, its text selected (
   await page.keyboard.type('Grace Hopper')
   await page.keyboard.press('Enter')
   await expect(demo.locator('p')).toContainText('Grace Hopper')
+  // #909: the branch holding focus went; focus moves to the branch that replaced it, not <body>
+  await expect(demo.getByRole('button', { name: 'Edit' })).toBeFocused()
 })

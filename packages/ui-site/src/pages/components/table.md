@@ -11,6 +11,10 @@ description: "A native table that scrolls sideways on small screens."
 
 <div class="demo-frame"><tableDemo /></div>
 
+## When to use
+
+<whenToUse name="table" />
+
 ## Usage
 
 <<< ../../registry/table-demo.tscl

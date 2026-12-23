@@ -11,6 +11,10 @@ description: "A short label, in four variants."
 
 <div class="demo-frame"><badgeDemo /></div>
 
+## When to use
+
+<whenToUse name="badge" />
+
 ## Usage
 
 <<< ../../registry/badge-demo.tscl

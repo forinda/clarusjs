@@ -11,6 +11,10 @@ description: "Where a visitor is in a few steps, as a list: complete, current an
 
 <div class="demo-frame"><stepperDemo /></div>
 
+## When to use
+
+<whenToUse name="stepper" />
+
 ## Usage
 
 `steps` names the steps in order; `current` is the index of the one the visitor is on. Steps before it show as complete, with a check.

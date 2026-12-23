@@ -11,6 +11,10 @@ description: "Swipe gestures: reveal a row's actions, dismiss a toast, drag a sh
 
 <div class="demo-frame"><swipeDemo /></div>
 
+## When to use
+
+<whenToUse name="swipe" />
+
 ## Usage
 
 `swipe(el, options)` from `@clarusjs/ui-primitives/swipe.js` (not the package's index, to keep that small) is a behaviour for `[use]`: `el` follows the pointer or a finger along one axis, and let go far enough (40% of its size) or fast, `onSwipe(direction)` runs. Then it slides back to its place: `onSwipe` decides where it ends up (removed, closed, or marked open for your CSS).

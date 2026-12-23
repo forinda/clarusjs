@@ -11,6 +11,10 @@ description: "Buttons that belong together, joined into one row."
 
 <div class="demo-frame"><buttonGroupDemo /></div>
 
+## When to use
+
+<whenToUse name="button-group" />
+
 ## Usage
 
 <<< ../../registry/button-group-demo.tscl

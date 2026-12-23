@@ -11,6 +11,10 @@ description: "A label, an input, a description and an error, wired together."
 
 <div class="demo-frame"><fieldDemo /></div>
 
+## When to use
+
+<whenToUse name="field" />
+
 ## Usage
 
 <<< ../../registry/field-demo.tscl
