@@ -121,7 +121,7 @@ test('A, B, then A again while the first A is still leaving: the island finds th
   expect(first.isConnected).toBe(false)
   const fresh = copies[0]!
   expect(blocks(island)).toHaveLength(1)
-  expect(marked(island, `[data-cl-e="${index}"]`)).toBe(fresh)
+  expect(marked(island, "e" + index)).toBe(fresh)
   // Wired once: a click on the new A counts once.
   ;(fresh as HTMLElement).click()
   await settle()
@@ -448,6 +448,36 @@ function stubLayout() {
   }
   return () => { proto.getBoundingClientRect = real }
 }
+
+test('#909: around @await, the pending branch leaves and the result enters once the promise settles; a new promise goes back to pending', async () => {
+  let answer!: (v: string) => void
+  ;(globalThis as { __load?: () => Promise<string> }).__load = () => new Promise((ok) => (answer = ok))
+  const island = await mount(`<script>
+  let n = state(0)
+  let job = derived(() => (n, globalThis.__load()))
+</script>
+<div>
+  <button type="button" class="toggle" (click)="n++">Again</button>
+  @transition ('fade', { mode: 'out-in' }) { @await (job) { <p class="wait">…</p> } @then (v) { <p class="done">{{ v }}</p> } }
+</div>
+`)
+  expect(island.querySelector('.wait')).not.toBeNull()
+  answer('ok')
+  await settle()
+  const leaving = island.querySelector('.wait')!
+  expect(leaving.classList.contains('fade-leave-active')).toBe(true)
+  await frame()
+  expect(island.querySelector('.wait')).toBeNull()
+  const done = island.querySelector('.done')!
+  expect(done.textContent).toBe('ok')
+  expect(done.classList.contains('fade-enter-active')).toBe(true)
+  await frame()
+  toggle(island) // a new promise: back to pending, through the same transition
+  await settle()
+  await frame()
+  expect(island.querySelector('.done')).toBeNull()
+  expect(island.querySelector('.wait')).not.toBeNull()
+})
 
 test('@for: an added row enters with the list classes; a removed one leaves, inert, then goes', async () => {
   const island = await mount(list())

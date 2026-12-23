@@ -1,0 +1,55 @@
+@import './tooltip.css'
+@import uiTooltip from '@clarusjs/ui-primitives/tooltip.tscl'
+{{-- Names cut short in a narrow column: each link's tooltip gives it in full, on hover and on focus. On a link,
+     tooltipTrigger() from tooltip-trigger.js does what <tooltip-trigger> does on a button. --}}
+
+<script lang="ts">
+  import { tooltipTrigger } from '@clarusjs/ui-primitives/tooltip-trigger.js'
+  const files = [
+    { id: 'q3', name: 'Quarterly report, third quarter, final version.pdf', size: '412 KB' },
+    { id: 'notes', name: 'Meeting notes from the planning offsite in March.md', size: '3 KB' },
+    { id: 'logo', name: 'logo.svg', size: '9 KB' },
+  ]
+</script>
+
+<div class="demo example">
+  <ul class="files" aria-label="Files">
+    @for (f of files; track f.id) {
+      <li>
+        <a [href]="'#' + f.id" [use]="(el) => tooltipTrigger(el, { target: 'tooltip-file-' + f.id })">{{ f.name }}</a>
+        <uiTooltip [id]="'tooltip-file-' + f.id" side="bottom">{{ f.name }}</uiTooltip>
+        <span class="size">{{ f.size }}</span>
+      </li>
+    }
+  </ul>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: start;
+  }
+  .files {
+    display: grid;
+    gap: var(--ui-space-1);
+    width: min(100%, 20rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .files li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 5rem;
+    gap: var(--ui-space-3);
+  }
+  .files a {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .size {
+    color: var(--ui-muted);
+    text-align: end;
+  }
+</style>

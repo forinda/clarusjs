@@ -1,0 +1,72 @@
+@import './dialog.css'
+@import uiDialog from '@clarusjs/ui-primitives/dialog.tscl'
+@import uiDialogTrigger from '@clarusjs/ui-primitives/dialog-trigger.tscl'
+@import uiDialogClose from '@clarusjs/ui-primitives/dialog-close.tscl'
+@import uiField from './field.tscl'
+@import uiButton from './button.tscl'
+{{-- Invite someone: the dialog stays open, its error shown, until the address is one not invited yet. --}}
+
+<script lang="ts">
+  let email = state('')
+  let tried = state(false)
+  let invited = state(['ada@example.com'])
+  const error = derived(() => {
+    const at = email.trim().toLowerCase()
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(at)) return 'Enter an email address.'
+    return invited.includes(at) ? 'Already invited.' : ''
+  })
+  function send(e: SubmitEvent) {
+    tried = true
+    if (error) {
+      e.preventDefault() // stays open
+      document.getElementById('dialog-invite-email')?.focus()
+      return
+    }
+    invited = [...invited, email.trim().toLowerCase()]
+    email = ''
+    tried = false
+  }
+</script>
+
+<div class="demo example">
+  <uiDialogTrigger target="dialog-invite">Invite people…</uiDialogTrigger>
+  <uiDialog id="dialog-invite">
+    @slot('title') {
+      Invite to the project
+    }
+    <form method="dialog" novalidate (submit)="send($event)">
+      <uiField id="dialog-invite-email" label="Email" type="email" placeholder="name@example.com" autocomplete="off" [error]="tried ? error : ''" [show]="tried" [(value)]="email" />
+      <div class="actions">
+        <uiDialogClose target="dialog-invite">Cancel</uiDialogClose>
+        <uiButton type="submit">Send invite</uiButton>
+      </div>
+    </form>
+  </uiDialog>
+  <p>Invited:</p>
+  <ul class="out" aria-label="Invited">
+    @for (who of invited; track who) {
+      <li>{{ who }}</li>
+    }
+  </ul>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: start;
+  }
+  ul {
+    margin: 0;
+    padding-inline-start: var(--ui-space-5);
+  }
+  p {
+    margin: 0;
+  }
+  .actions {
+    display: flex;
+    gap: var(--ui-space-2);
+    justify-content: flex-end;
+    margin-top: var(--ui-space-4);
+  }
+</style>

@@ -26,7 +26,10 @@ test('menu: a checkbox item toggles and a radio item picks one, the menu staying
   await expect(menu).toBeVisible()
   await expect(menu.getByRole('group', { name: 'Sort by' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(demo.locator('p')).toContainText('Sidebar hidden, sorted by date')
+  // #1197: the list follows: no sidebar, rows by date
+  await expect(demo.getByRole('list', { name: 'Folders' })).toHaveCount(0)
+  await expect(demo.locator('caption')).toHaveText('Files, by date')
+  await expect(demo.locator('tbody td:first-child')).toHaveText(['report.pdf', 'budget.xlsx', 'notes.md'])
 })
 
 test('menu: arrows pass the separator and label; → opens Zoom on its first item, ← closes it back on Zoom; Enter in it chooses and closes all', async ({ page }) => {
@@ -51,7 +54,8 @@ test('menu: arrows pass the separator and label; → opens Zoom on its first ite
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(menu).toBeHidden()
-  await expect(demo.locator('p')).toContainText('chose: zoom-out')
+  await expect(demo.locator('.out')).toHaveText('Zoom 90%')
+  expect(await demo.locator('#app-view-pane').evaluate((el) => el.style.fontSize)).toBe('90%')
 })
 
 test('menu: a pointer resting on Zoom opens its submenu; moving to another item closes it', async ({ page }) => {
@@ -64,17 +68,32 @@ test('menu: a pointer resting on Zoom opens its submenu; moving to another item 
   await expect(menu).toBeVisible()
 })
 
-test('#1197 row actions: Star marks the row (its item then reads Unstar), Delete takes it out; each row\'s menu is its own', async ({ page }) => {
+test('#1197 #1783 row actions: Star, Delete and Duplicate, whose copy goes below its row with a menu that works', async ({ page }) => {
   await page.goto('/components/menu')
   const files = page.getByRole('list', { name: 'Files' })
   await files.locator('xpath=ancestor::cl-island[@data-cl-ready]').first().waitFor({ state: 'attached' })
+  // In the middle of the screen: no scrolling to reach an item while its anchored menu moves with the page
+  await files.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  // Each choice waits for its menu to finish closing: one still fading out is a second visible menu
+  const choose = async (name: string, exact = false) => {
+    await expect(page.getByRole('menu')).toHaveCount(1)
+    await page.getByRole('menuitem', { name, exact }).press('Enter') // the keys: no wait for an anchored list to settle
+    await expect(page.getByRole('menu')).toHaveCount(0)
+  }
   await expect(files.getByRole('img', { name: 'Starred' })).toHaveCount(1)
   await files.getByRole('button', { name: 'Actions for report.pdf' }).click()
-  await page.getByRole('menuitem', { name: 'Star', exact: true }).click()
+  await choose('Star', true)
   await expect(files.getByRole('listitem').first().getByRole('img', { name: 'Starred' })).toBeVisible()
   await files.getByRole('button', { name: 'Actions for report.pdf' }).click()
   await expect(page.getByRole('menuitem', { name: 'Unstar' })).toBeVisible()
-  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await choose('Delete')
+  await expect(files.locator('li > span')).toHaveText(['budget.xlsx', 'notes.md'])
+  // #1783: a row the browser renders goes where its item is, and its own menu works
+  await files.getByRole('button', { name: 'Actions for budget.xlsx' }).click()
+  await choose('Duplicate')
+  await expect(files.locator('li > span')).toHaveText(['budget.xlsx', 'budget copy.xlsx', 'notes.md'])
+  await files.getByRole('button', { name: 'Actions for budget copy.xlsx' }).click()
+  await choose('Delete')
   await expect(files.locator('li > span')).toHaveText(['budget.xlsx', 'notes.md'])
 })
 
@@ -82,12 +101,13 @@ test('#1197 account menu: Settings shows its page; Sign out swaps the menu for S
   await page.goto('/components/menu')
   const account = page.getByRole('button', { name: 'Ada Lovelace' })
   await account.locator('xpath=ancestor::cl-island[@data-cl-ready]').first().waitFor({ state: 'attached' })
+  await account.evaluate((el) => el.scrollIntoView({ block: 'center' })) // its menu opens below without scrolling the page
   await account.click()
-  await page.getByRole('menuitem', { name: 'Settings' }).click()
+  await page.getByRole('menuitem', { name: 'Settings' }).press('Enter') // the keys: no wait for an anchored list to settle
   await expect(page.locator('.page').filter({ hasText: 'Settings' })).toBeVisible()
-  await expect(page.getByRole('menu')).toBeHidden()
+  await expect(page.getByRole('menu')).toHaveCount(0) // closed, not still fading out
   await account.click()
-  await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).press('Enter')
   const signIn = page.getByRole('button', { name: 'Sign in' })
   await expect(signIn).toBeFocused()
   await signIn.click()

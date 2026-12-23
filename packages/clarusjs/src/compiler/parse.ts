@@ -24,7 +24,7 @@ export const awaitLists = (n: Extract<TemplateNode, { type: 'await' }>): Templat
 export type AwaitBranch = { name: string; nameStart: number; children: TemplateNode[] }
 
 /**
- * `@transition (name, options) { … }` around an @if or a @for: its argument expressions as written (null: none).
+ * `@transition (name, options) { … }` around an @if, a @for or an @await: its argument expressions as written (null: none).
  * @stability experimental
  * @see https://clarusjs.com/guide/animations#transition
  */
@@ -48,7 +48,7 @@ export type TemplateNode =
       transition?: Transition
     }
   // @await (promise) { pending } @then (value) { … } @catch (error) { … } (#430)
-  | { type: 'await'; expr: string; exprStart: number; pending: TemplateNode[]; then: AwaitBranch | null; catch: AwaitBranch | null; start: number }
+  | { type: 'await'; expr: string; exprStart: number; pending: TemplateNode[]; then: AwaitBranch | null; catch: AwaitBranch | null; start: number; transition?: Transition }
   // @slot('name') { … } inside a component tag; @slot('name', { item }) { … } names what the slot passes (#455).
   | { type: 'fill'; name: string; params?: string; paramsStart?: number; children: TemplateNode[]; start: number }
   | { type: 'for'; item: string; list: string; track: string | null; headStart: number; itemStart: number; listStart: number; trackStart: number; aliases: ForAlias[]; children: TemplateNode[]; empty: TemplateNode[] | null; start: number; transition?: Transition }
@@ -563,7 +563,8 @@ export function parse(source: string, file: string): ParsedFile {
     return { type: 'await', expr, exprStart, pending, then, catch: caught, start }
   }
 
-  // @transition (name, options) { @if … } or { @for … }: the one block inside, carrying the transition (motion phases 2, 3).
+  // @transition (name, options) { @if … }, { @for … } or { @await … }: the one block inside, carrying the transition
+  // (motion phases 2, 3; @await #909).
   function transitionBlock(): TemplateNode {
     const start = i
     i += '@transition'.length
@@ -588,9 +589,9 @@ export function parse(source: string, file: string): ParsedFile {
     const kids = children({ tag: '@transition', start, block: true })
     const wrapped = kids.filter((n) => !(n.type === 'text' && !n.value.trim()))
     const only = wrapped[0]
-    const blockish = (n: TemplateNode) => n.type === 'if' || n.type === 'for'
-    if (wrapped.length !== 1 || !blockish(only!)) fail('@transition wraps one @if or @for', (wrapped.find((n) => !blockish(n)) ?? wrapped[1] ?? { start }).start)
-    const node = only as Extract<TemplateNode, { type: 'if' | 'for' }>
+    const blockish = (n: TemplateNode) => n.type === 'if' || n.type === 'for' || n.type === 'await'
+    if (wrapped.length !== 1 || !blockish(only!)) fail('@transition wraps one @if, @for or @await', (wrapped.find((n) => !blockish(n)) ?? wrapped[1] ?? { start }).start)
+    const node = only as Extract<TemplateNode, { type: 'if' | 'for' | 'await' }>
     node.transition = { ...args, start }
     return node
   }

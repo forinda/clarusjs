@@ -13,7 +13,10 @@
     { id: 2, name: 'budget.xlsx', starred: true },
     { id: 3, name: 'notes.md', starred: false },
   ])
+  let next = 4
   function act(file: File, action: string) {
+    const at = files.indexOf(file)
+    if (action === 'duplicate') files = [...files.slice(0, at + 1), { id: next++, name: file.name.replace(/(\.\w+)$/, ' copy$1'), starred: false }, ...files.slice(at + 1)]
     if (action === 'star') files = files.map((f) => (f === file ? { ...f, starred: !f.starred } : f))
     if (action === 'delete') files = files.filter((f) => f !== file)
   }
@@ -27,6 +30,7 @@
         <uiMenu [id]="'file-' + file.id" (select)="act(file, $event)">
           <uiMenuTrigger [aria-label]="'Actions for ' + file.name"><icon name="lucide:ellipsis" /></uiMenuTrigger>
           <uiMenuList>
+            <uiMenuItem value="duplicate">Duplicate</uiMenuItem>
             <uiMenuItem value="star">{{ file.starred ? 'Unstar' : 'Star' }}</uiMenuItem>
             <uiMenuSeparator />
             <uiMenuItem value="delete">Delete</uiMenuItem>

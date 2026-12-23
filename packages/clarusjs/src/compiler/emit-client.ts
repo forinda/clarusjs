@@ -38,7 +38,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
     all.some((n) => n.kind === 'attr' && n.reactive && !!n.own) && 'styleProps as __cl_styleProps',
     all.some((n) => n.kind === 'attr' && n.reactive && !!n.prop) && 'prop as __cl_prop',
     all.some((n) => n.kind === 'attr' && n.reactive && n.name === '...') && 'spread as __cl_spread',
-    all.some((n) => ((n.kind === 'if' && !n.transition) || n.kind === 'await') && n.block >= 0) && 'block as __cl_block',
+    all.some((n) => (n.kind === 'if' || n.kind === 'await') && !n.transition && n.block >= 0) && 'block as __cl_block',
     all.some((n) => n.kind === 'await' && n.block >= 0) && 'awaited as __cl_awaited',
     all.some((n) => n.kind === 'for' && !n.transition && n.block >= 0) && 'forBlock as __cl_for',
     all.some((n) => (n.kind === 'for' && n.block >= 0 && rowNames(n, ir.events).some((x) => x !== '$count')) || n.kind === 'let') && 'derived as __cl_derived',
@@ -70,7 +70,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   let out = used.length ? `import { ${used.join(', ')} } from 'clarusjs/runtime'\n` : ''
   // @transition (motion phase 2): its own block, from a module only the islands that use it load.
   const motion = [
-    all.some((n) => n.kind === 'if' && n.transition && n.block >= 0) && 'transitionBlock as __cl_tb',
+    all.some((n) => (n.kind === 'if' || n.kind === 'await') && n.transition && n.block >= 0) && 'transitionBlock as __cl_tb',
     all.some((n) => n.kind === 'for' && n.transition && n.block >= 0) && 'transitionFor as __cl_tf',
   ].filter(Boolean)
   if (motion.length) out += `import { ${motion.join(', ')} } from 'clarusjs/motion'\n`
@@ -144,7 +144,8 @@ function rewriter(signals: Signals): Rewriter {
  * events directly in `nodes` are wired here; nested blocks and lists get their own calls, whose branches and rows
  * wire themselves. `ctx` names the island (top level) or the row range the scope's markers are looked up in.
  */
-function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ctx: string, outer: Signals, depth: number): string[] {
+// caps: for a component's content, the variable each nested component's fill captured its context in (#1783).
+function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ctx: string, outer: Signals, depth: number, caps?: Map<IRNode, string>): string[] {
   // A value read once (a `let`) is a derived signal here, and what's inside it is wired in this scope.
   const lets: Extract<IRNode, { kind: 'let' }>[] = []
   const flat = (list: IRNode[]): IRNode[] => list.flatMap((n) => (n.kind === 'let' ? (lets.push(n), flat(n.nodes)) : n.kind === 'ids' ? flat(n.nodes) : [n]))
@@ -177,8 +178,19 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
   for (const n of nodes) {
     if (n.kind === 'component' && n.region >= 0) {
       const content = [...n.children, ...n.fills.flatMap((f) => f.nodes)]
-      // (__cl_cx): the context the runtime finds for the region, with what islands holding it provide (#465).
-      lines.push(`__cl_region(${ctx}, ${n.region}, (__cl_cx) => ${componentCall(n, rw)}, ${fn('', wiring(ir, content, `c${n.region}`, ctx, signals, depth))}, __cl_cx)`)
+      // (__cl_cx): the context the runtime finds for the region, with what islands holding it provide (#465). The
+      // components in its content are wired with the context their fill rendered with (__cl_fN_K, one per fill): an
+      // island in it that hasn't attached yet (a row the browser just rendered) has provided nothing the runtime can
+      // find (#1783).
+      const fills: [string, IRNode[]][] = [['default', n.children], ...n.fills.map((f) => [f.name, f.nodes] as [string, IRNode[]])]
+      const inside = new Map<IRNode, string>()
+      const within = (list: IRNode[]): IRNode[] => list.flatMap((x) => (x.kind === 'let' || x.kind === 'ids' ? within(x.nodes) : [x]))
+      fills.forEach(([, list], k) => { for (const x of within(list)) if (x.kind === 'component' && x.region >= 0) inside.set(x, `__cl_f${n.region}_${k}`) })
+      const inner = wiring(ir, content, `c${n.region}`, ctx, signals, depth, inside)
+      const used = new Set([...inside.values()].filter((v) => inner.some((l) => l.includes(v))))
+      for (const v of used) lines.push(`let ${v}`)
+      const capture = (fill: string) => { const v = `__cl_f${n.region}_${fills.findIndex(([name]) => name === fill)}`; return used.has(v) ? v : undefined }
+      lines.push(`__cl_region(${ctx}, ${n.region}, (__cl_cx) => ${componentCall(n, rw, undefined, capture)}, ${fn('', inner)}, ${caps?.get(n) ? `${caps.get(n)} ?? __cl_cx` : "__cl_cx"})`)
       // [(x)]: the child island's writes to its @model x come back here and update this island's state.
       for (const m of n.models ?? []) lines.push(`__cl_model(${ctx}, ${n.region}, ${JSON.stringify(m.name)}, (__cl_v) => { ${rewriteClient(m.set, signals).trim()} })`)
       // (name)="…": the child island's emit('name', …) (#442).
@@ -217,7 +229,11 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
         return `    { html: ${atPlace(b.nodes, '', `((${b.name}) => ${htmlExpr(b.nodes, plain)})(${a}.v())`)}, wire: ${fn('', wire.length ? [`const ${b.name} = ${a}.v()`, ...wire] : [])} },`
       }
       const branches = [`    { html: ${atPlace(n.pending, '', htmlExpr(n.pending, rw))}, wire: ${fn('', wiring(ir, n.pending, `${n.block}.0`, ctx, signals, depth))} },`, named(n.then, 1), named(n.catch, 2)]
-      lines.push(`__cl_block(${ctx}, ${n.block}, () => ${a}.k(), [\n${branches.join('\n')}\n  ])`)
+      // With @transition (#909): the same three branches through clarusjs/motion, pending → then or catch animated.
+      if (n.transition) {
+        const arg = (x: string | null, none: string) => (x === null ? none : wrapExpr(rw.expr(x)))
+        lines.push(`__cl_tb(${ctx}, ${n.block}, () => ${a}.k(), [\n${branches.join('\n')}\n  ], ${arg(n.transition.name, '"cl"')}, ${arg(n.transition.options, 'undefined')})`)
+      } else lines.push(`__cl_block(${ctx}, ${n.block}, () => ${a}.k(), [\n${branches.join('\n')}\n  ])`)
     }
     if (n.kind === 'for' && n.block >= 0) {
       // In row HTML `item` and `$index` are plain values; while wiring a row they are that row's signals.

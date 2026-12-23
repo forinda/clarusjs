@@ -31,13 +31,28 @@ test('@transition without arguments, a name alone, and comments or whitespace ar
   expect(nested.transition).toMatchObject({ name: "pick('a,b')", options: '{ duration: { enter: 1, leave: 2 } }' })
 })
 
-test('@transition holds exactly one @if or @for: anything else is an error at that node', () => {
-  const message = '@transition wraps one @if or @for'
+test('@transition holds exactly one @if, @for or @await: anything else is an error at that node', () => {
+  const message = '@transition wraps one @if, @for or @await'
   expect(parseError('@transition { <p/> }').message).toBe(`x.tscl:1:15 ${message}`)
   const two = '@transition { @if (a) { } @if (b) { } }'
   expect(parseError(two).message).toBe(`x.tscl:1:${two.indexOf('@if (b)') + 1} ${message}`)
   expect(parseError('@transition { }').message).toBe(`x.tscl:1:1 ${message}`)
   expect(parseError('@transition { @if (a) { }').message).toBe('x.tscl:1:1 unclosed @transition block')
+})
+
+test('#909: around @await, its arguments in TypeScript lose their types as around an @if', () => {
+  const code = compile(`<script lang="ts">\n  let p = state(Promise.resolve(1))\n</script>\n<div>@transition ('fade' as string, { duration: 200 as number }) { @await (p) { <p>…</p> } @then (v) { <p>{{ v }}</p> } }</div>\n`, { file: 'x.tscl', target: 'client' }).code
+  expect(code).toMatch(/\], 'fade', \(\{ duration: 200\s*\}\)\);/) // types blanked out, positions kept
+})
+
+test('#909: @transition around @await carries the transition, and its client animates the promise\'s three branches', () => {
+  const node = parse("@transition ('fade') { @await (p) { <p>…</p> } @then (v) { <p>{{ v }}</p> } }", 'x.tscl').nodes[0] as any
+  expect(node.type).toBe('await')
+  expect(node.transition).toMatchObject({ name: "'fade'", options: null })
+  const code = compile(`<script>\n  let p = state(Promise.resolve(1))\n</script>\n<div>@transition ('fade', { mode: 'out-in' }) { @await (p) { <p>…</p> } @then (v) { <p>{{ v }}</p> } @catch (e) { <p>failed</p> } }</div>\n`, { file: 'x.tscl', target: 'client' }).code
+  expect(code).toContain("transitionBlock as __cl_tb } from 'clarusjs/motion'")
+  expect(code).toMatch(/__cl_tb\(__cl_root, 0, \(\) => __cl_a0\.k\(\), \[[\s\S]*\], 'fade', \(\{ mode: 'out-in' \}\)\)/)
+  expect(code).not.toContain('block as __cl_block')
 })
 
 // --- compiling ---

@@ -11,26 +11,37 @@
     { value: 'theme', label: 'Toggle theme', group: 'View', description: 'Light or dark' },
   ]
   const toppings = [
-    { value: 'cheese', label: 'Cheese' },
-    { value: 'ham', label: 'Ham' },
+    { value: 'cheese', label: 'Cheese', description: '$1.00' },
+    { value: 'ham', label: 'Ham', description: '$1.50' },
     { value: 'olives', label: 'Olives', description: 'Sold out', disabled: true },
-    { value: 'peppers', label: 'Peppers' },
+    { value: 'peppers', label: 'Peppers', description: '$0.75' },
   ]
+  const price: Record<string, number> = { cheese: 1, ham: 1.5, peppers: 0.75 }
   let q = state('')
-  let ran = state('')
+  let said = state('')
+  let files = state(1)
+  let dark = state(false)
   let picked = state<string[]>(['cheese'])
+  const total = derived(() => (8 + picked.reduce((sum, t) => sum + (price[t] ?? 0), 0)).toFixed(2))
+  function run(value: string) {
+    if (value === 'new') said = `Made Untitled ${++files}`
+    if (value === 'open') said = 'Chose a file to open'
+    if (value === 'find') said = 'Find: type what to look for'
+    if (value === 'replace') said = 'Replace: type what to look for, then what goes instead'
+    if (value === 'theme') said = (dark = !dark) ? 'Dark theme' : 'Light theme'
+  }
 </script>
 
 <div class="demo">
   <div class="palette">
     <input id="demo-cmd-q" class="search" type="search" aria-label="Search commands" placeholder="Search commands…" autocomplete="off" [(value)]="q" />
-    <uiListbox id="demo-cmd" label="Commands" input="demo-cmd-q" [query]="q" [options]="commands" empty="No command matches" (select)="ran = $event.value" />
-    <p>Ran: <span class="out">{{ ran || 'nothing yet' }}</span></p>
+    <uiListbox id="demo-cmd" label="Commands" input="demo-cmd-q" [query]="q" [options]="commands" empty="No command matches" (select)="run($event.value)" />
+    <p class="out" role="status" [data-theme]="dark ? 'dark' : 'light'">{{ said }}</p>
   </div>
   <div>
     <p>Toppings</p>
     <uiListbox id="demo-toppings" label="Toppings" multiple [options]="toppings" [(values)]="picked" />
-    <p>Picked: <span class="out">{{ picked.join(', ') || 'none' }}</span></p>
+    <p class="out">Pizza{{ picked.length ? ' with ' + picked.map((t) => toppings.find((o) => o.value === t)!.label.toLowerCase()).join(', ') : '' }}: ${{ total }}</p>
   </div>
 </div>
 
@@ -44,6 +55,13 @@
     display: grid;
     gap: var(--ui-space-2);
     align-content: start;
+  }
+  .palette .out {
+    min-height: 1.5em;
+    padding: var(--ui-space-2) var(--ui-space-3);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
   }
   .search {
     min-height: var(--ui-control-md);

@@ -145,3 +145,8 @@ test('a part\'s Source switch: CSS shows its component; Tailwind shows its twin 
   expect(tw[0]).toContain("@import './switch.tw.css'")
   expect(tw[1]).toContain('@apply')
 })
+
+test('#1784 review: Needs lists what the usage example imports besides the component (combobox: Button)', async ({ page }) => {
+  await page.goto('/components/combobox')
+  await expect(page.locator('.needs .for-example')).toHaveText(['Button, for the usage example only, copied into src/components/ui/'])
+})

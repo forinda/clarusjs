@@ -197,6 +197,8 @@ function* expressions(nodes: TemplateNode[], shown: boolean | 'writes' = false, 
     }
     else if (n.type === 'fill') { let bound: string[] = []; try { bound = n.params ? [...boundNames(n.params)] : [] } catch {} if (free(bound)) yield* expressions(n.children, shown, name) }
     else if (n.type === 'await') {
+      if (n.transition?.name) yield n.transition.name
+      if (n.transition?.options) yield n.transition.options
       yield n.expr
       yield* expressions(n.pending, shown, name)
       for (const b of [n.then, n.catch]) if (b && free([b.name])) yield* expressions(b.children, shown, name)

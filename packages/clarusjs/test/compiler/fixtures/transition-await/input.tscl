@@ -1,0 +1,18 @@
+<script>
+  let id = state(1)
+  const load = (n) => new Promise((ok) => setTimeout(() => ok('Report ' + n), 300))
+  let report = derived(() => load(id))
+</script>
+
+<section>
+  @transition ('fade', { mode: 'out-in' }) {
+    @await (report) {
+      <p>Loading…</p>
+    } @then (title) {
+      <h2>{{ title }}</h2>
+    } @catch (error) {
+      <p role="alert">Couldn't load it.</p>
+    }
+  }
+  <button type="button" (click)="id++">Next</button>
+</section>

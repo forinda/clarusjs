@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 // A keyed @for whose rows hold a child island with slot content and an event (a menu per row): a row added between
-// two others goes there, with and without moveBefore. (ui-site's row-actions demo found a row left at the end: there,
-// the row's <menu-trigger> reads the "menu" context, which a row the browser renders doesn't get; still open.)
+// two others goes there, with and without moveBefore. (The context its slot content reads: for-row-context.test.ts.)
 import { expect, test } from 'vitest'
 import { compile } from '../../src/compiler/index.ts'
 import { attachAll } from '../../src/runtime/loader.ts'

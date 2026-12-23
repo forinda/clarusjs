@@ -685,7 +685,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
 
 /** [engine]="f" (compiled): connect the element marked data-cl-form="index" to its form until the island goes. @internal */
 export function connect(ctx: Ctx, index: number, get: () => Form<any>): void {
-  const el = marked(ctx, `[data-cl-form="${index}"]`)
+  const el = marked(ctx, "form" + index)
   const engine = get() as Engine<any>
   if (el && typeof engine.connect === 'function') onDispose(engine.connect(el))
 }

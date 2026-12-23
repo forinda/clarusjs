@@ -236,6 +236,7 @@ export function stripTemplate(nodes: TemplateNode[], file: string, source: strin
       stripTemplate(n.children, file, source)
       if (n.empty) stripTemplate(n.empty, file, source)
     } else if (n.type === 'await') {
+      transition(n.transition)
       n.expr = expr(n.expr, n.exprStart)
       for (const list of [n.pending, n.then?.children ?? [], n.catch?.children ?? []]) stripTemplate(list, file, source)
     } else if (n.type === 'fill') stripTemplate(n.children, file, source)

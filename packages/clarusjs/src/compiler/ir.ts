@@ -41,7 +41,7 @@ export type IRNode =
   // browser wires the branch it was given (`fixed` is its events' scope prefix, `s<n>`).
   | { kind: 'if'; branches: { cond: string | null; nodes: IRNode[] }[]; block: number; transition?: { name: string | null; options: string | null }; fixed?: string }
   // @await (#430): `block` shares @if's markers (<!--[bN:K-->, K = 0 pending, 1 then, 2 catch); -1 outside islands.
-  | { kind: 'await'; expr: string; pending: IRNode[]; then: { name: string; nodes: IRNode[] } | null; catch: { name: string; nodes: IRNode[] } | null; block: number }
+  | { kind: 'await'; expr: string; pending: IRNode[]; then: { name: string; nodes: IRNode[] } | null; catch: { name: string; nodes: IRNode[] } | null; block: number; transition?: { name: string | null; options: string | null } }
   // @for / @empty. block = -1 outside islands; inside an island, the list's marker index. `item` and `$index` are in
   // scope in `nodes`; `track` (or the index) keys rows.
   | { kind: 'for'; item: string; list: string; track: string | null; aliases: { name: string; of: string }[]; nodes: IRNode[]; empty: IRNode[] | null; block: number; transition?: { name: string | null; options: string | null } }
@@ -524,6 +524,12 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       return
     }
     if (node.type === 'await') {
+      const tr = node.transition
+      if (tr) {
+        if (!stateful) fail('@transition runs in the browser: this component needs a <script> or a @model input (an island)', tr.start)
+        if (tr.name !== null) readExpr(tr.name, tr.nameStart)
+        if (tr.options !== null) readExpr(tr.options, tr.optionsStart)
+      }
       readExpr(node.expr, node.exprStart)
       blockInRawText('await', rawText, node.start)
       const block = stateful ? blockCount++ : -1
@@ -541,7 +547,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const caught = node.catch ? { name: node.catch.name, nodes: lowerBranch(node.catch.children, 2) } : null
       out = parent
       scopeKey = parentScope
-      out.push({ kind: 'await', expr: node.expr, pending, then, catch: caught, block })
+      out.push({ kind: 'await', expr: node.expr, pending, then, catch: caught, block, ...(tr ? { transition: { name: tr.name, options: tr.options } } : {}) })
       return
     }
     if (node.type === 'for') {

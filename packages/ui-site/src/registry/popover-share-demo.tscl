@@ -1,0 +1,62 @@
+@import './popover.css'
+@import uiPopover from '@clarusjs/ui-primitives/popover.tscl'
+@import uiPopoverTrigger from '@clarusjs/ui-primitives/popover-trigger.tscl'
+@import uiButton from './button.tscl'
+{{-- A share box: the link to copy, and a way to send it by email. --}}
+
+<script lang="ts">
+  const link = 'https://example.com/d/q3-report'
+  let said = state('')
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link)
+      said = 'Link copied'
+    } catch {
+      said = 'Couldn’t copy: select the link and copy it'
+    }
+  }
+</script>
+
+<div class="demo example">
+  <uiPopoverTrigger target="popover-share">Share</uiPopoverTrigger>
+  <uiPopover id="popover-share" side="bottom" align="start">
+    <label for="popover-share-link">Anyone with the link can view</label>
+    <input id="popover-share-link" placeholder="https://…" readonly [value]="link" (focus)="$event.target.select()" />
+    <div class="actions">
+      <uiButton (click)="copy()">Copy link</uiButton>
+      <uiButton variant="outline" [href]="'mailto:?subject=Q3%20report&body=' + encodeURIComponent(link)">Email it</uiButton>
+    </div>
+    <p class="out" role="status">{{ said }}</p>
+  </uiPopover>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: start;
+  }
+  label {
+    display: block;
+    margin-bottom: var(--ui-space-2);
+  }
+  input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: var(--ui-space-2);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+  }
+  .actions {
+    display: flex;
+    gap: var(--ui-space-2);
+    margin-top: var(--ui-space-3);
+  }
+  p {
+    margin: var(--ui-space-2) 0 0;
+    min-height: 1.5em;
+  }
+</style>

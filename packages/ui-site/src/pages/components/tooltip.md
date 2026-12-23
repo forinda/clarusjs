@@ -21,6 +21,24 @@ The parts come from `@clarusjs/ui-primitives`; the look is `tooltip.css`, import
 
 <<< ../../registry/tooltip-demo.tscl
 
+## Examples
+
+### Toolbar
+
+Icon buttons named by their `aria-label`, each tooltip adding its shortcut. Inside `data-tooltip-group`, once one tooltip has shown, moving to the next shows it at once.
+
+<div class="demo-frame"><tooltipToolbarDemo /></div>
+
+<<< ../../registry/tooltip-toolbar-demo.tscl
+
+### Cut-off names
+
+Names too long for their space end in an ellipsis; each link's tooltip gives the whole name, on hover and on focus. On a link, `tooltipTrigger()` does what `<tooltip-trigger>` does on a button.
+
+<div class="demo-frame"><tooltipTruncatedDemo /></div>
+
+<<< ../../registry/tooltip-truncated-demo.tscl
+
 ## API
 
 <componentApi name="tooltip" />

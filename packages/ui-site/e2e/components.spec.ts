@@ -29,7 +29,7 @@ for (const entry of registry) {
 
   // An island example (button-loading-demo) renders the component in the browser, so its page carries the component's
   // render code; the component itself compiles to none (test/registry.test.ts).
-  const islandExample = (entry.examples ?? []).some((x) => readFileSync(resolve(import.meta.dirname, '../src/registry', `${entry.name}-${x}-demo.tscl`), 'utf8').includes('<script>'))
+  const islandExample = (entry.examples ?? []).some((x) => readFileSync(resolve(import.meta.dirname, '../src/registry', `${entry.name}-${x}-demo.tscl`), 'utf8').match(/<script[\s>]/))
   if (!entry.island && !islandExample) {
     test(`${entry.name}: no JavaScript of its own`, async ({ page }) => {
       const scripts: string[] = []
@@ -406,7 +406,8 @@ test('context menu (#677): right-click opens it at the pointer; keys move and ch
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(menu).toBeHidden()
-  await expect(page.locator('.demo .out')).toHaveText('rename')
+  await expect(page.locator('.demo .out')).toHaveText('Starred report.pdf')
+  await expect(file).toContainText('★ Starred') // #1197: the item did what it says
   await expect(file).toBeFocused() // focus back where it was
   // From the keyboard: Shift+F10 on the focused content, under it; Escape closes and returns focus
   await page.keyboard.press('Shift+F10')
@@ -416,6 +417,17 @@ test('context menu (#677): right-click opens it at the pointer; keys move and ch
   await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
   await expect(file).toBeFocused()
+  // Delete takes the tile away, with Undo (focused: the tile it was on is gone) to bring it back
+  await page.keyboard.press('Shift+F10')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.demo .out')).toHaveText('Deleted report.pdf')
+  await expect(file).toHaveCount(0)
+  const undo = page.locator('.demo').getByRole('button', { name: 'Undo' })
+  await expect(undo).toBeFocused()
+  await undo.click()
+  await expect(page.locator('.demo .out')).toHaveText('Restored report.pdf')
+  await expect(file).toContainText('★ Starred')
 })
 
 test('date field (#678): segments in the locale\'s order, typed with the keyboard; the value once complete', async ({ page }) => {
@@ -510,7 +522,34 @@ test('menubar (#682): ← → between menus; ↓ opens one; inside, → opens th
   await expect(page.getByRole('menuitem', { name: 'Zoom in' })).toBeFocused()
   await expect(page.locator('#demo-mb-edit-list')).toBeHidden()
   await page.keyboard.press('Enter')
-  await expect(page.locator('.demo .out')).toHaveText('View: zoom-in')
+  // #1197: each menu acts on the document (items chosen with Enter: a pointer waits on a list still settling)
+  const doc = page.locator('.demo').getByRole('textbox', { name: 'Document' })
+  const out = page.locator('.demo .out')
+  await expect(out).toHaveText('Saved · 125%')
+  expect(await doc.evaluate((el) => el.style.fontSize)).toBe('125%')
+  await bar.getByRole('menuitem', { name: 'Edit' }).click()
+  await page.getByRole('menuitem', { name: 'Undo' }).press('Enter')
+  await expect(doc).toHaveValue('Dear Ada,')
+  await expect(out).toHaveText('Not saved · 125%')
+  await bar.getByRole('menuitem', { name: 'Edit' }).click()
+  await page.getByRole('menuitem', { name: 'Redo' }).press('Enter')
+  await expect(doc).toHaveValue('Dear Ada, the engine ran all night.')
+  await expect(out).toHaveText('Saved · 125%')
+  await bar.getByRole('menuitem', { name: 'File' }).click()
+  await page.getByRole('menuitem', { name: 'New' }).press('Enter')
+  await expect(doc).toHaveValue('')
+  await expect(out).toHaveText('Not saved · 125%')
+  await bar.getByRole('menuitem', { name: 'File' }).click()
+  await page.getByRole('menuitem', { name: 'Save' }).press('Enter')
+  await expect(out).toHaveText('Saved · 125%')
+  // Typing shows at once that it isn't saved; leaving the field makes it one edit Undo takes back
+  await doc.fill('Hello')
+  await expect(out).toHaveText('Not saved · 125%')
+  await doc.blur()
+  await bar.getByRole('menuitem', { name: 'Edit' }).click()
+  await page.getByRole('menuitem', { name: 'Undo' }).press('Enter')
+  await expect(doc).toHaveValue('')
+  await expect(out).toHaveText('Saved · 125%')
   // Pointer: open File, then hover Edit: Edit's menu instead
   await file.click()
   await expect(page.locator('#demo-mb-file-list')).toBeVisible()

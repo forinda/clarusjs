@@ -1,0 +1,65 @@
+@import './popover.css'
+@import uiPopover from '@clarusjs/ui-primitives/popover.tscl'
+@import uiPopoverTrigger from '@clarusjs/ui-primitives/popover-trigger.tscl'
+@import uiCheckbox from './checkbox.tscl'
+{{-- Filters in a popover: the list beside it follows each box as it's ticked, and the trigger counts what's set. --}}
+
+<script lang="ts">
+  const tasks = [
+    { title: 'Fix the login form', done: false, mine: true },
+    { title: 'Write the release notes', done: true, mine: true },
+    { title: 'Review the pricing page', done: false, mine: false },
+    { title: 'Update the logo', done: true, mine: false },
+  ]
+  let open = state(true)
+  let done = state(true)
+  let mine = state(false)
+  const shown = derived(() => tasks.filter((t) => (t.done ? done : open) && (!mine || t.mine)))
+  const set = derived(() => [!open, !done, mine].filter(Boolean).length)
+</script>
+
+<div class="demo example">
+  <uiPopoverTrigger target="popover-filters">Filters{{ set ? ` (${set})` : '' }}</uiPopoverTrigger>
+  <uiPopover id="popover-filters" side="bottom" align="start">
+    <fieldset>
+      <legend>Show</legend>
+      <uiCheckbox label="Open" [(checked)]="open" />
+      <uiCheckbox label="Done" [(checked)]="done" />
+      <uiCheckbox label="Only mine" [(checked)]="mine" />
+    </fieldset>
+  </uiPopover>
+  <p class="out" role="status">{{ shown.length }} of {{ tasks.length }} tasks</p>
+  <ul aria-label="Tasks">
+    @for (t of shown; track t.title) {
+      <li>{{ t.title }}{{ t.done ? ' (done)' : '' }}</li>
+    } @empty {
+      <li>No task matches.</li>
+    }
+  </ul>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: start;
+  }
+  fieldset {
+    display: grid;
+    gap: var(--ui-space-2);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  legend {
+    margin-bottom: var(--ui-space-2);
+    font-weight: 600;
+  }
+  p,
+  ul {
+    margin: 0;
+  }
+  ul {
+    padding-inline-start: var(--ui-space-5);
+  }
+</style>

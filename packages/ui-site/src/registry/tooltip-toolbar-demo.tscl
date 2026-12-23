@@ -1,0 +1,53 @@
+@import './tooltip.css'
+@import uiTooltip from '@clarusjs/ui-primitives/tooltip.tscl'
+@import uiTooltipTrigger from '@clarusjs/ui-primitives/tooltip-trigger.tscl'
+{{-- An icon toolbar: each button's name is its aria-label, and its tooltip adds the shortcut. Once one tooltip has
+     shown, the next shows at once (data-tooltip-group). --}}
+
+<script lang="ts">
+  const tools: { id: 'bold' | 'italic' | 'underline'; label: string; keys: string }[] = [
+    { id: 'bold', label: 'Bold', keys: 'Ctrl+B' },
+    { id: 'italic', label: 'Italic', keys: 'Ctrl+I' },
+    { id: 'underline', label: 'Underline', keys: 'Ctrl+U' },
+  ]
+  let on = state<string[]>([])
+  const toggle = (id: string) => (on = on.includes(id) ? on.filter((x) => x !== id) : [...on, id])
+</script>
+
+<div class="demo example">
+  <div class="tools" role="group" aria-label="Formatting" data-tooltip-group>
+    @for (t of tools; track t.id) {
+      <uiTooltipTrigger [target]="'tooltip-tool-' + t.id" [aria-label]="t.label" [aria-pressed]="on.includes(t.id) ? 'true' : 'false'" (click)="toggle(t.id)"><icon [name]="t.id" [map]="{ bold: 'lucide:bold', italic: 'lucide:italic', underline: 'lucide:underline' }" /></uiTooltipTrigger>
+      <uiTooltip [id]="'tooltip-tool-' + t.id" side="top">{{ t.label }} ({{ t.keys }})</uiTooltip>
+    }
+  </div>
+  <p class="out" [class]="on.join(' ')">The quick brown fox</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: start;
+  }
+  .tools {
+    display: flex;
+    gap: var(--ui-space-1);
+  }
+  .tools :where([aria-pressed='true']) {
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent-soft-fg);
+  }
+  p {
+    margin: 0;
+  }
+  .bold {
+    font-weight: 700;
+  }
+  .italic {
+    font-style: italic;
+  }
+  .underline {
+    text-decoration: underline;
+  }
+</style>

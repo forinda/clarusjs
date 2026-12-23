@@ -39,3 +39,23 @@ test('only the markers the compiler writes count: other comments in the page are
   ;(document.querySelector('button') as HTMLElement).click()
   expect(document.querySelector('p')!.textContent).toBe('2')
 })
+
+test('#1301 P5: the elements bindings wire (data-cl-e, -a, -u) are found by that walk too, not a query per binding', async () => {
+  const src = `<script>
+  let sel = state(-1)
+  let items = state(Array.from({ length: 500 }, (_, i) => ({ id: i, name: 'r' + i })))
+</script>
+<ul>@for (item of items; track item.id) {<li [class]="sel === item.id ? 'on' : ''"><button type="button" (click)="sel = item.id">{{ item.name }}</button><a href="#x" [title]="item.name" (click)="sel = -1">x</a></li>}</ul>`
+  const s = await importCode(compile(src, { file: 'bind.tscl', target: 'server', clientUrl: '/bind.tscl' }).code, 'bind-s')
+  const c = await importCode(compile(src, { file: 'bind.tscl', target: 'client' }).code, 'bind-c')
+  document.body.innerHTML = s.render({})
+  let queries = 0
+  const qsa = Element.prototype.querySelectorAll
+  Element.prototype.querySelectorAll = function (this: Element, sel: string) { queries++; return qsa.call(this, sel) } as typeof qsa
+  try { await attachAll(document, async () => c) } finally { Element.prototype.querySelectorAll = qsa }
+  expect(queries).toBeLessThan(20) // 2,000 before: one per binding per row
+  ;(document.querySelectorAll('button')[3] as HTMLElement).click()
+  expect(document.querySelectorAll('li.on')).toHaveLength(1)
+  expect(document.querySelectorAll('li')[3]!.className).toBe('on')
+  expect(document.querySelectorAll('a')[2]!.getAttribute('title')).toBe('r2')
+})

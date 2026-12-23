@@ -1,0 +1,63 @@
+@import './dialog.css'
+@import uiDialog from '@clarusjs/ui-primitives/dialog.tscl'
+@import uiDialogTrigger from '@clarusjs/ui-primitives/dialog-trigger.tscl'
+@import uiDialogClose from '@clarusjs/ui-primitives/dialog-close.tscl'
+@import uiField from './field.tscl'
+@import uiButton from './button.tscl'
+{{-- A rename form in a dialog. method="dialog" closes it when the form is sent; Cancel, Escape or a click outside
+     close it with the name as it was. --}}
+
+<script lang="ts">
+  let name = state('report.pdf')
+  let draft = state('report.pdf')
+  let said = state('')
+  function rename() {
+    const next = draft.trim()
+    if (next && next !== name) {
+      said = `Renamed ${name} to ${next}`
+      name = next
+    }
+  }
+  // However it closes, the field starts from the file's name next time.
+  const resets = (el: HTMLElement) => {
+    const dialog = el.querySelector('dialog')!
+    const reset = () => (draft = name)
+    dialog.addEventListener('close', reset)
+    return () => dialog.removeEventListener('close', reset)
+  }
+</script>
+
+<div class="demo example" [use]="resets">
+  <p>File: <strong>{{ name }}</strong></p>
+  <uiDialogTrigger target="dialog-rename">Rename…</uiDialogTrigger>
+  <uiDialog id="dialog-rename">
+    @slot('title') {
+      Rename file
+    }
+    <form method="dialog" (submit)="rename()">
+      <uiField id="dialog-rename-name" label="Name" placeholder="report.pdf" required autocomplete="off" [(value)]="draft" />
+      <div class="actions">
+        <uiDialogClose target="dialog-rename">Cancel</uiDialogClose>
+        <uiButton type="submit">Rename</uiButton>
+      </div>
+    </form>
+  </uiDialog>
+  <p class="out" role="status">{{ said }}</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: start;
+  }
+  p {
+    margin: 0;
+  }
+  .actions {
+    display: flex;
+    gap: var(--ui-space-2);
+    justify-content: flex-end;
+    margin-top: var(--ui-space-4);
+  }
+</style>
