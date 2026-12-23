@@ -5,8 +5,9 @@ import { display, rowKey } from './display.ts'
 import { afterWiring, batch, currentOwner, effect, onDispose, scope, state, untrack, within, type Signal } from './signals.ts'
 
 // A branch's, row's or region's scope (#1299): its block disposes it, not the run of the block's effect that made it
-// (an @if re-run that keeps its branch keeps its wiring). @internal
-export const detached = (fn: () => void): (() => void) => within(null, () => scope(fn))
+// (an @if re-run that keeps its branch keeps its wiring). Its markers and marked elements are found in one walk, kept
+// while it wires (#1301 P5). @internal
+export const detached = (fn: () => void): (() => void) => within(null, () => scope(() => keepSlots(fn)))
 
 /** @internal Compiled components call this; apps don't. */
 export type Hole = { start: Comment; end: Comment }
@@ -110,15 +111,12 @@ export function keepSlots<T>(fn: () => T): T {
   try { return fn() } finally { slots = scans = null }
 }
 
-/** The island a context's root stands for: itself when it is one, else the island it is in (null: none). */
-const islandOf = (root: Element) => (root.localName === 'cl-island' ? root : owner(root))
-
 /**
  * Find every marker in `ctx`, skipping nested islands:
  * holes `<!--[N-->`, @if blocks `<!--[bN:K-->`, @for lists `<!--[fN-->` with rows `<!--[r-->` and `<!--[e-->`,
  * all closed by `<!--]-->`.
  */
-type Scan = { holes: Hole[]; blocks: Block[]; fors: For[]; regions: Range[] }
+type Scan = { holes: Hole[]; blocks: Block[]; fors: For[]; regions: Range[]; marks: Record<string, Element[]> }
 function scan(ctx: Ctx): Scan {
   const kept = scans?.get(ctx)
   if (kept) return kept
@@ -127,6 +125,9 @@ function scan(ctx: Ctx): Scan {
   const blocks: Block[] = []
   const fors: For[] = []
   const regions: Range[] = []
+  const marks: Record<string, Element[]> = {}
+  // Element.prototype's: a form's field named getAttribute would shadow it (#1512)
+  const get = Element.prototype.getAttribute
   // kind: '' a hole, else the marker's letter
   type Open = { kind: string; index: number; k: number; start: Comment; rows: Range[]; empty: Range | null }
   const open: Open[] = []
@@ -155,7 +156,10 @@ function scan(ctx: Ctx): Scan {
   const visit = (first: Node | null, stop: Node | null, level: number) => {
     let ranges = 0
     for (let n = first; n && n !== stop; n = n.nextSibling) {
-      if (n.nodeType === 1) level < 0 || visit(n.firstChild, null, level + ((n as Element).localName === 'cl-island' ? 1 : 0))
+      if (n.nodeType === 1) {
+        if (!level && (near || inside(ctx, n))) for (const k of ['e', 'a', 'u', 'form']) { const v = get.call(n, 'data-cl-' + k); if (v) (marks[k + v] ||= []).push(n as Element) }
+        level < 0 || visit(n.firstChild, null, level + ((n as Element).localName === 'cl-island' ? 1 : 0))
+      }
       else if (n.nodeType !== 8) continue
       else if ((n as Comment).data === '[s') { ranges++; level-- }
       else if ((n as Comment).data === ']s') { if (ranges) { ranges--; level++ } }
@@ -167,7 +171,7 @@ function scan(ctx: Ctx): Scan {
   const near = 'root' in ctx && ctx.start.parentNode === ctx.end.parentNode
   if (near) visit(ctx.start.nextSibling, ctx.end, 0)
   else visit(root.firstChild, null, 0)
-  const out = { holes, blocks, fors, regions }
+  const out = { holes, blocks, fors, regions, marks }
   scans?.set(ctx, out)
   return out
 }
@@ -618,7 +622,7 @@ export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Ele
   const root = rootOf(ctx)
   // 'wheel.passive' (#832·10): its own listeners, passive, so a scroll starting in the island doesn't wait for them
   const [t, passive] = type.split('.')
-  const els = allMarked(ctx, `[data-cl-e="${index}"]`)
+  const els = allMarked(ctx, "e" + index)
   if (!els.length) return
   let types = registry.get(root)
   if (!types) registry.set(root, (types = new Map()))
@@ -702,7 +706,7 @@ export function values(el: Element, e?: Event): Record<string, unknown> {
  */
 export function use(ctx: Ctx, index: number, get: () => unknown): void {
   // After the wiring around it (#550), if its element is still there.
-  for (const el of allMarked(ctx, `[data-cl-u="${index}"]`)) afterWiring(() => {
+  for (const el of allMarked(ctx, "u" + index)) afterWiring(() => {
     if (!el.isConnected) return
     for (const fn of [untrack(get)].flat()) {
       if (typeof fn !== 'function') continue
@@ -712,25 +716,14 @@ export function use(ctx: Ctx, index: number, get: () => unknown): void {
   })
 }
 
-/** The element matching `selector` in `ctx`: this island's (not a nested island's), and in a row, that row's. */
-export function marked(ctx: Ctx, selector: string): Element | undefined {
-  return allMarked(ctx, selector)[0]
+/** The element marked `data-cl-K="N"` in `ctx` (key `KN`): this island's (not a nested island's), and in a row, that row's. */
+export function marked(ctx: Ctx, key: string): Element | undefined {
+  return allMarked(ctx, key)[0]
 }
 
-// Every element matching `selector` in `ctx`: a stateless component placing a slot twice repeats its markers, and
-// each copy gets the binding.
-function allMarked(ctx: Ctx, selector: string): Element[] {
-  const root = rootOf(ctx)
-  const island = islandOf(root)
-  const mine = (e: Element) => owner(e) === island
-  if (!('root' in ctx) || ctx.start.parentNode !== ctx.end.parentNode) return [...root.querySelectorAll(selector)].filter((e) => mine(e) && inside(ctx, e))
-  // A row with sibling markers: the elements between them, not the whole island's once per row.
-  const found: Element[] = []
-  for (let n = ctx.start.nextSibling; n && n !== ctx.end; n = n.nextSibling) {
-    if (n.nodeType === 1) found.push(...[n as Element, ...(n as Element).querySelectorAll(selector)].filter((e) => e.matches(selector) && mine(e)))
-  }
-  return found
-}
+// Every element marked so in `ctx`, found by the walk that finds its markers (#1301 P5): a stateless component placing
+// a slot twice repeats its markers, and each copy gets the binding.
+const allMarked = (ctx: Ctx, key: string): Element[] => scan(ctx).marks[key] ?? []
 
 // Sets or removes an attribute; an unchanged one (at attach, as the server wrote it) isn't written again, which would
 // reload an iframe or an image.
@@ -746,7 +739,7 @@ function put(el: Element, name: string, v: string | true | null): void {
 
 /** [style.x] (#831): each sets or removes only its own property, so others' ([use]'s) stay. @internal */
 export function styleProps(ctx: Ctx, index: number, props: Record<string, () => unknown>): void {
-  for (const el of allMarked(ctx, `[data-cl-a="${index}"]`)) {
+  for (const el of allMarked(ctx, "a" + index)) {
     const s: CSSStyleDeclaration = (el as HTMLElement).localName === 'form' ? Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'style')!.get!.call(el) : (el as HTMLElement).style
     // As put(): a form's style may be a control; CSSOM applies the server's style under a strict style-src (#898)
     s.cssText = Element.prototype.getAttribute.call(el, 'style') ?? ''
@@ -764,7 +757,7 @@ export function styleProps(ctx: Ctx, index: number, props: Record<string, () => 
  * @internal
  */
 export function spread(ctx: Ctx, index: number, fn: () => unknown, skip: readonly string[], tag?: string): void {
-  for (const el of allMarked(ctx, `[data-cl-a="${index}"]`)) {
+  for (const el of allMarked(ctx, "a" + index)) {
     let had = new Set<string>()
     let first = true
     effect(() => {
@@ -786,7 +779,7 @@ export function spread(ctx: Ctx, index: number, fn: () => unknown, skip: readonl
 
 /** Keep attribute `name` of the element marked `data-cl-a="index"` in `ctx` in sync with `fn()`. @internal */
 export function attr(ctx: Ctx, index: number, name: string, fn: () => unknown, tag?: string): void {
-  for (const el of allMarked(ctx, `[data-cl-a="${index}"]`)) attrOf(el, name, fn, tag)
+  for (const el of allMarked(ctx, "a" + index)) attrOf(el, name, fn, tag)
 }
 
 function attrOf(el: Element, name: string, fn: () => unknown, tag?: string): void {
@@ -828,7 +821,7 @@ function field(el: Element, name: string, v: string | true | null, raw: unknown,
  * @internal Compiled components call this; apps don't.
  */
 export function prop(ctx: Ctx, index: number, name: string, fn: () => unknown, custom?: 1): void {
-  for (const el of allMarked(ctx, `[data-cl-a="${index}"]`)) effect(() => {
+  for (const el of allMarked(ctx, "a" + index)) effect(() => {
     const v = fn()
     if (!custom || (v !== null && typeof v === 'object') || typeof v === 'function') (el as unknown as Record<string, unknown>)[name] = v
     else put(el, name, attrValue(name, v, el.localName))

@@ -121,7 +121,7 @@ test('A, B, then A again while the first A is still leaving: the island finds th
   expect(first.isConnected).toBe(false)
   const fresh = copies[0]!
   expect(blocks(island)).toHaveLength(1)
-  expect(marked(island, `[data-cl-e="${index}"]`)).toBe(fresh)
+  expect(marked(island, "e" + index)).toBe(fresh)
   // Wired once: a click on the new A counts once.
   ;(fresh as HTMLElement).click()
   await settle()
