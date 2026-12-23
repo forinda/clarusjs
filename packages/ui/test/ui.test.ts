@@ -71,7 +71,7 @@ const STATUS_SOFT = ['danger', 'warning', 'success', 'info'].flatMap((k) => [`${
 const DERIVED = [...STATUS_SOFT, 'subtle', 'card', 'card-fg', 'popover', 'popover-fg', 'sidebar', 'sidebar-fg', 'sidebar-border', 'ring', 'accent-hover', 'accent-soft', 'accent-soft-fg', 'secondary', 'secondary-fg', 'muted-bg', 'sidebar-accent', 'sidebar-accent-fg']
 const CHART = [1, 2, 3, 4, 5].map((n) => `chart-${n}`)
 const SPACE = ['space', ...[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => `space-${n}`), 'control-sm', 'control-md', 'control-lg']
-const TYPE = ['type-ratio', 'text-xs', 'text-sm', 'text-md', 'text-lg', 'text-xl', 'text-2xl', 'leading-tight', 'leading-normal', 'weight-regular', 'weight-medium', 'weight-semibold', 'weight-bold']
+const TYPE = ['type-ratio', 'display-ratio', 'text-xs', 'text-sm', 'text-md', 'text-lg', 'text-xl', 'text-2xl', 'text-3xl', 'text-4xl', 'tracking-normal', 'tracking-tight', 'leading-tight', 'leading-normal', 'weight-regular', 'weight-medium', 'weight-semibold', 'weight-bold']
 const SCALES = [...TYPE, 'radius-sm', 'radius-md', 'radius-lg', 'radius-full', 'duration-fast', 'duration-normal', 'ease-standard', 'ease-enter', 'z-overlay', 'z-toast', 'focus-width', 'focus-offset']
 const MODELESS = ['font', 'font-heading', 'font-mono', 'font-size', 'radius', ...SPACE, ...SCALES]
 
@@ -255,6 +255,11 @@ test('R5b: type scale from a rem base: 1.2 ratio upward, two small steps, leadin
   expect(light['text-lg']).toBe('calc(var(--ui-font-size) * var(--ui-type-ratio))')
   expect(light['text-xl']).toBe('calc(var(--ui-text-lg) * var(--ui-type-ratio))')
   expect(light['text-2xl']).toBe('calc(var(--ui-text-xl) * var(--ui-type-ratio))')
+  // #1206: two display steps by their own ratio (the UI's unless a page raises it), and tracking that tightens with size
+  expect(light['display-ratio']).toBe('var(--ui-type-ratio)')
+  expect(light['text-3xl']).toBe('calc(var(--ui-text-2xl) * var(--ui-display-ratio))')
+  expect(light['text-4xl']).toBe('calc(var(--ui-text-3xl) * var(--ui-display-ratio))')
+  expect([light['tracking-normal'], light['tracking-tight']]).toEqual(['-0.01em', '-0.02em'])
   expect([light['leading-tight'], light['leading-normal']]).toEqual(['1.25', '1.5'])
   expect(['regular', 'medium', 'semibold', 'bold'].map((w) => light[`weight-${w}`])).toEqual(['400', '500', '600', '700'])
   const rules = rulesPart.replace(/\/\*[\s\S]*?\*\//g, '')
