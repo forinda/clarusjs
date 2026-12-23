@@ -131,6 +131,8 @@ test('a script that assigns a model with options as it starts: the server shows 
     ['function init() { count = 3 }\n  const tasks = [init]\n  tasks[0]()', '8', 'through a value'],
     [';[count] = [3]', '8', 'a pattern'],
     [';({ count } = { count: 3 })', '8', 'a shorthand pattern'],
+    [';({ count = 3 } = {})', '8', 'a shorthand pattern with a default'],
+    [';({ count = (count = 1) } = { count: 3 })', '8', 'a default that writes it too, not taken'],
     ['function init() { function write() { count = 3 } write() }\n  init()', '8', 'a nested function'],
     ['function init(x = (count = 3)) { return x }\n  init()', '8', 'a parameter default'],
     ['count += 3', '8', 'compound: get(0) + 3 = 3, stored 4'],

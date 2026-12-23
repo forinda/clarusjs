@@ -58,9 +58,12 @@ export function resolve(root: N): Free[] {
         if (x.type === 'RestElement') pattern(x, s, binding)
         else {
           if (x.computed) visit(x.key, s)
-          shorthand = !!x.shorthand && x.value.type === 'Identifier'
-          pattern(x.value, s, binding)
+          // { count } and { count = 3 }: the name is the key too; a default is read after, not shorthand itself
+          const target = x.value.type === 'AssignmentPattern' ? x.value.left : x.value
+          shorthand = !!x.shorthand && target.type === 'Identifier'
+          pattern(target, s, binding)
           shorthand = false
+          if (target !== x.value) visit(x.value.right, s)
         }
       }
       return
