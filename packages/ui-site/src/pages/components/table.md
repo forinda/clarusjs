@@ -9,7 +9,7 @@ description: "A native table that scrolls sideways on small screens."
 
 <p class="td-lead">A native table that scrolls sideways on small screens.</p>
 
-<tableDemo />
+<div class="demo-frame"><tableDemo /></div>
 
 ## Usage
 

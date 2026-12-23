@@ -9,7 +9,7 @@ description: "A file tree or nested navigation: arrows open, close and move thro
 
 <p class="td-lead">A file tree or nested navigation: arrows open, close and move through it, a letter jumps, and Enter picks.</p>
 
-<treeDemo />
+<div class="demo-frame"><treeDemo /></div>
 
 ## Usage
 
@@ -29,6 +29,10 @@ description: "A file tree or nested navigation: arrows open, close and move thro
 |---|---|
 | `onSelect(item)` | Enter, Space or a click selects an item (`aria-selected`, `false` on the others) and calls this with it |
 | `onToggle(item, open)` | a parent opened or closed, by a key or a click |
+
+## Keyboard
+
+<keyTable name="tree" />
 
 ## Source
 

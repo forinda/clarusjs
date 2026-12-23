@@ -9,7 +9,7 @@ description: "A card that opens while a link is hovered or focused: a preview of
 
 <p class="td-lead">A card that opens while a link is hovered or focused: a preview of where it goes.</p>
 
-<previewCardDemo />
+<div class="demo-frame"><previewCardDemo /></div>
 
 ## Usage
 
@@ -24,6 +24,10 @@ The parts come from `@clarusjs/ui-primitives`; the look is `preview-card.css`, i
 ## API
 
 <componentApi name="preview-card" />
+
+## Keyboard
+
+<keyTable name="preview-card" />
 
 ## Source
 

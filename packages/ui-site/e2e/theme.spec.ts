@@ -181,6 +181,40 @@ test('theme builder: a failing pair shows a warning next to its control, in the 
   await expect(warning).toBeVisible()
 })
 
+test('#1210 theme builder: the brand edits as OKLCH, the neutrals take a tint, and the tokens copy as DTCG JSON', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await openBuilder(page)
+  const range = (name: string, value: string) => page.getByLabel(name, { exact: true }).evaluate((el: HTMLInputElement, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })) }, value)
+  const before = await token(page, 'accent')
+  await range('Brand hue', '300')
+  await expect.poll(() => token(page, 'accent')).not.toBe(before)
+  await range('Brand lightness', '0.4')
+  const accent = await token(page, 'accent')
+  await range('Neutral chroma', '0.03')
+  await range('Neutral hue', '80')
+  await expect.poll(() => token(page, 'fg')).not.toBe('#112323')
+  await page.getByRole('button', { name: 'Copy design tokens (DTCG JSON)' }).click()
+  const json = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()))
+  expect(json.light.color.accent.$value.hex).toBe(accent)
+  expect(json.light.color.accent.$value.colorSpace).toBe('oklch')
+  expect(json.light.color.accent.$value.components[0]).toBeCloseTo(0.4, 1)
+  expect(json.radius.md.$type).toBe('dimension')
+})
+
+test('#1211 theme builder: a saturated accent or tinted background warns, with a link to why; fixing it clears the warning', async ({ page }) => {
+  await openBuilder(page)
+  const list = page.getByRole('list', { name: 'Colour warnings' })
+  await expect(list).toHaveCount(0)
+  await page.getByLabel('Accent', { exact: true }).fill('#ff0055')
+  await expect(list.locator('[data-warning="saturated-accent"]')).toContainText('very saturated')
+  await expect(list.getByRole('link', { name: 'Read why' })).toHaveAttribute('href', 'https://inspo.clarusjs.com/learn/color')
+  await page.getByLabel('Background', { exact: true }).fill('#e8f5d0')
+  await expect(list.locator('[data-warning="tinted-neutrals"]')).toContainText('bg')
+  await page.getByLabel('Accent', { exact: true }).fill('#0b6e70')
+  await page.getByLabel('Background', { exact: true }).fill('#ffffff')
+  await expect(list).toHaveCount(0)
+})
+
 test('theme builder: on a phone the sheet rises from the bottom; Escape closes it and focus returns; no sideways scroll', async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage()
   await page.goto('/components/input') // a short page: this is about the sheet, and axe on a long page is slow

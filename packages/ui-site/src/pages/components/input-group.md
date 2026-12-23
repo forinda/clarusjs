@@ -9,7 +9,7 @@ description: "A field with text or icons before and after it."
 
 <p class="td-lead">A field with text or icons before and after it.</p>
 
-<inputGroupDemo />
+<div class="demo-frame"><inputGroupDemo /></div>
 
 ## Usage
 

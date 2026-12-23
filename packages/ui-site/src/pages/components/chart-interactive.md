@@ -9,7 +9,7 @@ description: "A chart with a range switch and a tooltip that follows the pointer
 
 <p class="td-lead">A chart with a range switch and a tooltip that follows the pointer or the arrow keys.</p>
 
-<chartInteractiveDemo />
+<div class="demo-frame"><chartInteractiveDemo /></div>
 
 ## Usage
 
@@ -18,6 +18,10 @@ description: "A chart with a range switch and a tooltip that follows the pointer
 ## API
 
 <componentApi name="chart-interactive" />
+
+## Keyboard
+
+<keyTable name="chart-interactive" />
 
 ## Source
 

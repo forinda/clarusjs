@@ -9,7 +9,7 @@ description: "A native text field in four variants and three sizes, with icons, 
 
 <p class="td-lead">A native text field in four variants and three sizes, with icons, add-ons, states and the usual patterns.</p>
 
-<inputDemo />
+<div class="demo-frame"><inputDemo /></div>
 
 ## Usage
 
@@ -21,7 +21,7 @@ description: "A native text field in four variants and three sizes, with icons, 
 
 Outline (the default), filled, borderless and underlined. Input group takes the same `variant`.
 
-<inputVariantsDemo />
+<div class="demo-frame"><inputVariantsDemo /></div>
 
 <<< ../../registry/input-variants-demo.tscl
 
@@ -29,7 +29,7 @@ Outline (the default), filled, borderless and underlined. Input group takes the 
 
 `size="sm"` or `"lg"` on the input, or `data-size` on anything around a row of controls: inputs, selects, comboboxes, toggles and fields take their height from `--ui-control-sm`, `-md` and `-lg` (30, 36 and 44px at the default density). A button takes its own `size`.
 
-<inputSizesDemo />
+<div class="demo-frame"><inputSizesDemo /></div>
 
 <<< ../../registry/input-sizes-demo.tscl
 
@@ -37,7 +37,7 @@ Outline (the default), filled, borderless and underlined. Input group takes the 
 
 An icon (or a key) before or after the text: Input group's `start` and `end` slots.
 
-<inputIconsDemo />
+<div class="demo-frame"><inputIconsDemo /></div>
 
 <<< ../../registry/input-icons-demo.tscl
 
@@ -45,7 +45,7 @@ An icon (or a key) before or after the text: Input group's `start` and `end` slo
 
 Text joined to the field, and a field joined to its button.
 
-<inputAddonsDemo />
+<div class="demo-frame"><inputAddonsDemo /></div>
 
 <<< ../../registry/input-addons-demo.tscl
 
@@ -53,7 +53,7 @@ Text joined to the field, and a field joined to its button.
 
 Enabled, disabled, read-only; an error is `aria-invalid` with its message linked by `aria-describedby`, a warning `status="warning"`.
 
-<inputStatesDemo />
+<div class="demo-frame"><inputStatesDemo /></div>
 
 <<< ../../registry/input-states-demo.tscl
 
@@ -61,7 +61,7 @@ Enabled, disabled, read-only; an error is `aria-invalid` with its message linked
 
 A button that shows and hides it, saying which with `aria-pressed`.
 
-<inputPasswordDemo />
+<div class="demo-frame"><inputPasswordDemo /></div>
 
 <<< ../../registry/input-password-demo.tscl
 
@@ -69,7 +69,7 @@ A button that shows and hides it, saying which with `aria-pressed`.
 
 A button that empties the field and puts the focus back in it; hidden while it's empty.
 
-<inputClearDemo />
+<div class="demo-frame"><inputClearDemo /></div>
 
 <<< ../../registry/input-clear-demo.tscl
 
@@ -77,7 +77,7 @@ A button that empties the field and puts the focus back in it; hidden while it's
 
 A count under the field, linked to it, read politely rather than on every key.
 
-<inputCountDemo />
+<div class="demo-frame"><inputCountDemo /></div>
 
 <<< ../../registry/input-count-demo.tscl
 
@@ -85,7 +85,7 @@ A count under the field, linked to it, read politely rather than on every key.
 
 A search form: the field and its button, which waits while the search runs.
 
-<inputSearchDemo />
+<div class="demo-frame"><inputSearchDemo /></div>
 
 <<< ../../registry/input-search-demo.tscl
 

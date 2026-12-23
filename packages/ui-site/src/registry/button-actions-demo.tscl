@@ -17,10 +17,6 @@
     flex-wrap: wrap;
     gap: var(--ui-space-3);
     align-items: center;
-    padding: var(--ui-space-6);
-    border: 1px solid var(--ui-border);
-    border-radius: var(--ui-radius);
-    background: var(--ui-bg);
   }
   /* Secondary actions apart, at the end of the row. */
   [data-part='button-group'] {

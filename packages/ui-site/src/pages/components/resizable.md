@@ -9,7 +9,7 @@ description: "Two panels and a handle between them, dragged with a pointer or mo
 
 <p class="td-lead">Two panels and a handle between them, dragged with a pointer or moved with the keyboard.</p>
 
-<resizableDemo />
+<div class="demo-frame"><resizableDemo /></div>
 
 ## Usage
 
@@ -23,13 +23,17 @@ Fill the `start` and `end` slots. `size` is the first panel's share in percent (
 
 `orientation="vertical"` stacks the panels; Up and Down move the handle.
 
-<resizableVerticalDemo />
+<div class="demo-frame"><resizableVerticalDemo /></div>
 
 <<< ../../registry/resizable-vertical-demo.tscl
 
 ## API
 
 <componentApi name="resizable" />
+
+## Keyboard
+
+<keyTable name="resizable" />
 
 ## Source
 

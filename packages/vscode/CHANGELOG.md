@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The bundled compiler accepts fallback content in an island's `<slot>` (`<slot>Nothing here yet</slot>`), which the server shows when nothing fills it. Fallback that reads state or inputs, or binds events, is an error that says to use `@if (!$slots.name)` beside the slot instead (#1263).
 - `$slots.x` in a template is typed from the component's own slots: a boolean each, and an error for a slot it doesn't have. The bundled compiler accepts a `<slot />` inside an island's `@if` that reads only `$slots` (#1779).
 - A route's generated `./$types` (`import type { Context, Params } from './$types'`) resolves in the editor once `tsconfig.json` has `"rootDirs": [".", ".clarusjs/types"]`, so a handler's or loader's `params` are typed by its route.
 - `defProps<T>()` with a type imported from another file works when destructured: `const { title, done = false } = defProps<Task>()` names the props by the pattern, and each is typed as `Task['title']` in hovers, completions and errors.

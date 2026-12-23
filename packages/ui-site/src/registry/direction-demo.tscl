@@ -25,11 +25,6 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
     gap: var(--ui-space-6);
-    padding: var(--ui-space-6);
-    border: 1px solid var(--ui-border);
-    border-radius: var(--ui-radius);
-    background: var(--ui-bg);
-    color: var(--ui-fg);
   }
   section {
     display: grid;

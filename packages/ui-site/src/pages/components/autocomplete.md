@@ -9,7 +9,7 @@ description: "A text field with suggestions: what's typed is the value, and matc
 
 <p class="td-lead">A text field with suggestions: what's typed is the value, and matching suggestions are a key or a click away.</p>
 
-<autocompleteDemo />
+<div class="demo-frame"><autocompleteDemo /></div>
 
 ## Usage
 
@@ -24,6 +24,10 @@ The part comes from `@clarusjs/ui-primitives`; the look is `autocomplete.css`, i
 ## API
 
 <componentApi name="autocomplete" />
+
+## Keyboard
+
+<keyTable name="autocomplete" />
 
 ## Source
 

@@ -9,7 +9,11 @@ description: "Short messages any island can send, announced politely, gone after
 
 <p class="td-lead">Short messages any island can send, announced politely, gone after a few seconds.</p>
 
-<toastDemo />
+<div class="demo-frame"><toastDemo /></div>
+
+## When to use
+
+<whenToUse name="toast" />
 
 ## Usage
 
@@ -24,13 +28,17 @@ The parts come from `@clarusjs/ui-primitives`; the look is `toast.css`, imported
 
 A toast that loads (`type: 'loading'`: its icon turns, and it stays) becomes how it went, where it is: `updateToast(id, …)` changes its message, type and action, and `toast.promise()` does that for a promise.
 
-<toastLoadingDemo />
+<div class="demo-frame"><toastLoadingDemo /></div>
 
 <<< ../../registry/toast-loading-demo.tscl
 
 ## API
 
 <componentApi name="toast" />
+
+## Keyboard
+
+<keyTable name="toast" />
 
 ## Source
 

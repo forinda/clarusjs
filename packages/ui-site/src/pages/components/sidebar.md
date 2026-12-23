@@ -9,7 +9,7 @@ description: "App navigation beside the page that collapses, and opens as a pane
 
 <p class="td-lead">App navigation beside the page that collapses, and opens as a panel on phones.</p>
 
-<sidebarDemo />
+<div class="demo-frame"><sidebarDemo /></div>
 
 ## Usage
 
@@ -20,6 +20,10 @@ The parts come from `@clarusjs/ui-primitives`; the look is `sidebar.css`, import
 ## API
 
 <componentApi name="sidebar" />
+
+## Keyboard
+
+<keyTable name="sidebar" />
 
 ## Source
 

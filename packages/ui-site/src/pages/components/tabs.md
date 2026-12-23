@@ -9,7 +9,11 @@ description: "Tabs over panels you write: arrow keys, Home and End, ARIA from th
 
 <p class="td-lead">Tabs over panels you write: arrow keys, Home and End, ARIA from the server.</p>
 
-<tabsDemo />
+<div class="demo-frame"><tabsDemo /></div>
+
+## When to use
+
+<whenToUse name="tabs" />
 
 ## Usage
 
@@ -20,6 +24,10 @@ The parts come from `@clarusjs/ui-primitives`; the look is `tabs.css`, imported 
 ## API
 
 <componentApi name="tabs" />
+
+## Keyboard
+
+<keyTable name="tabs" />
 
 ## Source
 

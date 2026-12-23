@@ -9,7 +9,11 @@ description: "A menu of actions: arrow keys, typeahead, Escape."
 
 <p class="td-lead">A menu of actions: arrow keys, typeahead, Escape.</p>
 
-<menuDemo />
+<div class="demo-frame"><menuDemo /></div>
+
+## When to use
+
+<whenToUse name="menu" />
 
 ## Usage
 
@@ -25,13 +29,17 @@ An app's View menu. `menu-checkbox-item` is on or off (`[(checked)]`); `menu-rad
 
 Every item has an `icon` slot before its text and a `shortcut`; the check, the dot and the submenu's chevron are drawn by `menu.css` until you fill their slots (`indicator`, `chevron`) with an icon of yours, as Zoom does here.
 
-<menuAppDemo />
+<div class="demo-frame"><menuAppDemo /></div>
 
 <<< ../../registry/menu-app-demo.tscl
 
 ## API
 
 <componentApi name="menu" />
+
+## Keyboard
+
+<keyTable name="menu" />
 
 ## Source
 

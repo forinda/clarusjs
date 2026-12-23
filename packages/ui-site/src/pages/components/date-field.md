@@ -9,7 +9,7 @@ description: "A date typed in segments, month, day and year in the locale's orde
 
 <p class="td-lead">A date typed in segments, month, day and year in the locale's order, each one a spinbutton.</p>
 
-<dateFieldDemo />
+<div class="demo-frame"><dateFieldDemo /></div>
 
 ## Usage
 
@@ -21,14 +21,7 @@ Bind `[(value)]`: `'YYYY-MM-DD'` once every segment is filled, `''` until then. 
 
 ## Keyboard
 
-| Key | Does |
-|---|---|
-| ↑ / ↓ | the segment one up or down, wrapping at its ends |
-| PageUp / PageDown | ten up or down |
-| Home / End | the segment's first or last value |
-| digits | fill the segment; focus moves on once it's full |
-| Backspace / Delete | take back a digit / empty the segment |
-| ← / → or Tab | the previous or next segment |
+<keyTable name="date-field" />
 
 ## API
 

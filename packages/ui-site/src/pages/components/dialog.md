@@ -9,7 +9,11 @@ description: "A modal dialog on native <dialog>: focus kept in it, Escape and a 
 
 <p class="td-lead">A modal dialog on native <code>&lt;dialog&gt;</code>: focus kept in it, Escape and a click outside close it.</p>
 
-<dialogDemo />
+<div class="demo-frame"><dialogDemo /></div>
+
+## When to use
+
+<whenToUse name="dialog" />
 
 ## Usage
 
@@ -23,13 +27,17 @@ The parts come from `@clarusjs/ui-primitives`; the look is `dialog.css`, importe
 
 `data-backdrop` on the dialog: `light`, `dark`, `blur` or `none` (the default dims the page by 45%). Set `--ui-backdrop-opacity` and `--ui-backdrop-blur` on `:root` for a site-wide default.
 
-<dialogBackdropDemo />
+<div class="demo-frame"><dialogBackdropDemo /></div>
 
 <<< ../../registry/dialog-backdrop-demo.tscl
 
 ## API
 
 <componentApi name="dialog" />
+
+## Keyboard
+
+<keyTable name="dialog" />
 
 ## Source
 

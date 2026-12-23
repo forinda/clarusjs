@@ -1,0 +1,23 @@
+{{-- A component's keyboard model (#1195), from its registry entry (guide.ts): each key and what it does. --}}
+<script lang="ts">
+  import { registry } from '~/registry.ts'
+  const props = defProps<{
+    name: string
+  }>()
+</script>
+
+<script server>
+  const entry = registry.find((e) => e.name === name)
+  if (!entry?.keys?.length) throw new Error(`keyTable: no keys for "${name}" in guide.ts`)
+</script>
+
+<table class="keys">
+  <thead>
+    <tr><th scope="col">Key</th><th scope="col">Does</th></tr>
+  </thead>
+  <tbody>
+    @for (k of entry.keys; track k[0]) {
+      <tr><td><kbd>{{ k[0] }}</kbd></td><td>{{ k[1] }}</td></tr>
+    }
+  </tbody>
+</table>

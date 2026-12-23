@@ -9,7 +9,7 @@ description: "A message box with a title, plain or destructive."
 
 <p class="td-lead">A message box with a title, plain or destructive.</p>
 
-<alertDemo />
+<div class="demo-frame"><alertDemo /></div>
 
 ## Usage
 
@@ -21,7 +21,7 @@ description: "A message box with a title, plain or destructive."
 
 Four tones for four kinds of news.
 
-<alertVariantsDemo />
+<div class="demo-frame"><alertVariantsDemo /></div>
 
 <<< ../../registry/alert-variants-demo.tscl
 
@@ -29,7 +29,7 @@ Four tones for four kinds of news.
 
 An icon in the title for the eye, and what to do next under the text.
 
-<alertIconsDemo />
+<div class="demo-frame"><alertIconsDemo /></div>
 
 <<< ../../registry/alert-icons-demo.tscl
 

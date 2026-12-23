@@ -9,7 +9,7 @@ description: "Several checkboxes as one value, a list of the checked ones, with 
 
 <p class="td-lead">Several checkboxes as one value, a list of the checked ones, with an optional box for all of them.</p>
 
-<checkboxGroupDemo />
+<div class="demo-frame"><checkboxGroupDemo /></div>
 
 ## Usage
 
@@ -24,6 +24,10 @@ Bind the checked values with `[(value)]`, a string array. `(change)` comes first
 ## API
 
 <componentApi name="checkbox-group" />
+
+## Keyboard
+
+<keyTable name="checkbox-group" />
 
 ## Source
 

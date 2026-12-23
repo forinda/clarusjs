@@ -1,0 +1,40 @@
+{{-- What a component is for, and when to pick something else (#1194), from its registry entry (guide.ts). --}}
+<script lang="ts">
+  import { registry } from '~/registry.ts'
+  const props = defProps<{
+    name: string
+  }>()
+</script>
+
+<script server>
+  const entry = registry.find((e) => e.name === name)
+  if (!entry?.useCases?.length) throw new Error(`whenToUse: no use cases for "${name}" in guide.ts`)
+  const instead = (entry.instead ?? []).map(([when, other]) => {
+    const to = registry.find((e) => e.name === other)
+    if (!to) throw new Error(`whenToUse: "${name}" points to "${other}", which isn't in the registry`)
+    return { when, to }
+  })
+</script>
+
+<div class="when-to-use">
+<ul class="uses">
+  @for (u of entry.useCases; track u) {
+    <li>{{ u }}</li>
+  }
+</ul>
+@if (instead.length) {
+  <p class="instead-title">Pick something else when</p>
+  <ul class="instead">
+    @for (i of instead; track i.to.name) {
+      <li>{{ i.when }}: <a [href]="'/components/' + i.to.name">{{ i.to.title }}</a></li>
+    }
+  </ul>
+}
+</div>
+
+<style scoped>
+  .instead-title {
+    margin: 1em 0 0.25em;
+    font-weight: 600;
+  }
+</style>

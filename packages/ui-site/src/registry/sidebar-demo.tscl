@@ -21,10 +21,6 @@
   :scope {
     display: flex;
     min-height: 220px;
-    border: 1px solid var(--ui-border);
-    border-radius: var(--ui-radius);
-    background: var(--ui-bg);
-    color: var(--ui-fg);
     overflow: hidden;
   }
   .main {

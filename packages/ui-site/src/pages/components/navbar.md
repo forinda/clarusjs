@@ -9,7 +9,7 @@ description: "The bar at the top of a site: logo, links or menus, actions; on ph
 
 <p class="td-lead">The bar at the top of a site: logo, links or menus, actions; on phones a Menu button opens a sheet.</p>
 
-<navbarDemo />
+<div class="demo-frame"><navbarDemo /></div>
 
 ## Usage
 
@@ -18,6 +18,10 @@ description: "The bar at the top of a site: logo, links or menus, actions; on ph
 ## API
 
 <componentApi name="navbar" />
+
+## Keyboard
+
+<keyTable name="navbar" />
 
 ## Source
 

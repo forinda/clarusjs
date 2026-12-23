@@ -765,12 +765,16 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       // Fallback content belongs to this component: its holes read this component's inputs.
       const fallback: IRNode[] = []
       const parent = out
+      // #1263: in an island the server picks the fallback, and the browser never touches the slot's range (a fill's or
+      // the fallback's), so the fallback may hold no wiring: the counters of what the browser wires stay unchanged.
+      const wired = () => [holeCount, eventElementCount, attrElementCount, formCount, useCount, blockCount, regionCount, events.length].join()
+      const before = wired()
       out = fallback
       node.children.forEach((child) => visit(child, rawText))
       out = parent
-      // ponytail: island slots are plain holes for server HTML. Data and fallbacks would need the slot in the browser.
+      // ponytail: island slots are plain holes for server HTML. Data, and fallbacks that change, would need the slot in the browser.
       if (stateful && props.length) fail('in an island, a slot passes no data: render the component outside the island to use [name]="…" on <slot>', node.start)
-      if (stateful && fallback.length) fail('in an island, a slot has no fallback content', node.start)
+      if (stateful && wired() !== before) fail('in an island, a slot\'s fallback content is rendered once, on the server: it can\'t read state or inputs, or bind events. Keep it to plain content, or show changing content with @if (!$slots.name) { … } beside the slot', node.start)
       out.push({ kind: 'slot', name, props, fallback })
       return
     }

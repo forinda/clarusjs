@@ -9,7 +9,7 @@ description: "A number input with − and + buttons, min, max and step, keys to 
 
 <p class="td-lead">A number input with − and + buttons, min, max and step, keys to jump, and an optional formatted reading.</p>
 
-<numberFieldDemo />
+<div class="demo-frame"><numberFieldDemo /></div>
 
 ## Usage
 
@@ -21,11 +21,7 @@ The part comes from `@clarusjs/ui-primitives`; the look is `number-field.css`, i
 
 ## Keyboard
 
-| Key | Does |
-|---|---|
-| ↑ / ↓ | one step up or down (the browser's) |
-| PageUp / PageDown | ten steps |
-| Home / End | `min` / `max`, when set |
+<keyTable name="number-field" />
 
 The − and + buttons are left out of the Tab order, as the WAI-ARIA spinbutton pattern does: the keys above do the same from the field.
 

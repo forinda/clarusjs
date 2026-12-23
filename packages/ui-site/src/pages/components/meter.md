@@ -9,7 +9,7 @@ description: "A native meter for a value in a known range."
 
 <p class="td-lead">A native meter for a value in a known range.</p>
 
-<meterDemo />
+<div class="demo-frame"><meterDemo /></div>
 
 ## Usage
 

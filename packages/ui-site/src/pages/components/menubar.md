@@ -9,7 +9,7 @@ description: "A row of menus (File, Edit, View): the arrow keys and the pointer 
 
 <p class="td-lead">A row of menus (File, Edit, View): the arrow keys and the pointer move from one open menu to the next.</p>
 
-<menubarDemo />
+<div class="demo-frame"><menubarDemo /></div>
 
 ## Usage
 
@@ -25,6 +25,10 @@ The parts come from `@clarusjs/ui-primitives`; the look is `menubar.css`, import
 ## API
 
 <componentApi name="menubar" />
+
+## Keyboard
+
+<keyTable name="menubar" />
 
 ## Source
 

@@ -17,7 +17,9 @@ const RASTER_DATA = /^data:image\/(png|gif|jpe?g|webp|avif|bmp);/i
 /**
  * What `attrValue()` puts in place of a URL it refuses (a `javascript:` link, say): an address that goes nowhere.
  * @example
- * attrValue('href', 'javascript:alert(1)') === UNSAFE_URL // true
+ * ```ts run
+ * attrValue('href', 'javascript:alert(1)') === UNSAFE_URL // => true
+ * ```
  * @stability stable
  * @see https://clarusjs.com/reference/runtime#attrvalue
  */
@@ -45,7 +47,10 @@ export const ENUMERATED = new Set(['contenteditable', 'draggable', 'spellcheck',
  * A class from a string (as written), an object (its truthy keys) or an array (flattened, falsy entries dropped), like
  * clsx. Templates use it for `[class]` values and `[class.name]` toggles.
  * @example
- * classValue(['a', active && 'b', { c: true, d: false }]) // 'a b c' when active
+ * ```ts run
+ * const active = true
+ * classValue(['a', active && 'b', { c: true, d: false }]) // => 'a b c'
+ * ```
  * @stability stable
  * @see https://clarusjs.com/guide/attributes
  */
@@ -77,7 +82,10 @@ function cssOk(s: string, one?: boolean): boolean {
  * braces, a comment, an escape, an unpaired quote or paren, or a url() the URL check refuses. Templates use it for `[style]` values and
  * `[style.prop]` bindings.
  * @example
- * styleValue({ fontSize: '2em', '--accent': c, color: null }) // 'font-size: 2em; --accent: …;'
+ * ```ts run
+ * const accent = 'tomato'
+ * styleValue({ fontSize: '2em', '--accent': accent, color: null }) // => 'font-size: 2em; --accent: tomato;'
+ * ```
  * @stability stable
  * @see https://clarusjs.com/guide/attributes
  */
@@ -126,10 +134,13 @@ export const BOOLEAN_ATTRS = new Set('allowfullscreen async autofocus autoplay c
  * URL attributes (`href`, `src`…) are checked: a relative URL or a safe scheme passes, anything else becomes
  * `UNSAFE_URL`. The same check templates use, for packages that write attributes themselves (`@clarusjs/editor`).
  * @example
- * attrValue('href', '/docs') // '/docs'
- * attrValue('href', 'javascript:alert(1)') // UNSAFE_URL
- * attrValue('disabled', true) // true
- * attrValue('disabled', 0) // null: a falsy value turns a boolean attribute off
+ * ```ts run
+ * attrValue('href', '/docs') // => '/docs'
+ * attrValue('href', 'javascript:alert(1)') // => UNSAFE_URL
+ * attrValue('disabled', true) // => true
+ * attrValue('disabled', 0) // => null
+ * ```
+ * (A falsy value turns a boolean attribute off.)
  * @stability stable
  * @see https://clarusjs.com/reference/runtime#attrvalue
  */

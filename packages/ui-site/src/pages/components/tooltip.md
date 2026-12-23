@@ -9,7 +9,11 @@ description: "A short hint on hover and focus."
 
 <p class="td-lead">A short hint on hover and focus.</p>
 
-<tooltipDemo />
+<div class="demo-frame"><tooltipDemo /></div>
+
+## When to use
+
+<whenToUse name="tooltip" />
 
 ## Usage
 
@@ -20,6 +24,10 @@ The parts come from `@clarusjs/ui-primitives`; the look is `tooltip.css`, import
 ## API
 
 <componentApi name="tooltip" />
+
+## Keyboard
+
+<keyTable name="tooltip" />
 
 ## Source
 

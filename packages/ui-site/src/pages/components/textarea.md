@@ -9,7 +9,7 @@ description: "A native multi-line text field that grows with resize."
 
 <p class="td-lead">A native multi-line text field that grows with resize.</p>
 
-<textareaDemo />
+<div class="demo-frame"><textareaDemo /></div>
 
 ## Usage
 
@@ -21,7 +21,7 @@ description: "A native multi-line text field that grows with resize."
 
 Enabled, disabled, read-only, and an error with its message linked by `aria-describedby`.
 
-<textareaStatesDemo />
+<div class="demo-frame"><textareaStatesDemo /></div>
 
 <<< ../../registry/textarea-states-demo.tscl
 
@@ -29,7 +29,7 @@ Enabled, disabled, read-only, and an error with its message linked by `aria-desc
 
 A limit (`maxlength`) and what's left, read politely rather than on every key.
 
-<textareaCountDemo />
+<div class="demo-frame"><textareaCountDemo /></div>
 
 <<< ../../registry/textarea-count-demo.tscl
 

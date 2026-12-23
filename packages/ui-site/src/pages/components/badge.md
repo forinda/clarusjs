@@ -9,7 +9,7 @@ description: "A short label, in four variants."
 
 <p class="td-lead">A short label, in four variants.</p>
 
-<badgeDemo />
+<div class="demo-frame"><badgeDemo /></div>
 
 ## Usage
 
@@ -21,7 +21,7 @@ description: "A short label, in four variants."
 
 Six variants: a status in a word.
 
-<badgeVariantsDemo />
+<div class="demo-frame"><badgeVariantsDemo /></div>
 
 <<< ../../registry/badge-variants-demo.tscl
 
@@ -29,7 +29,7 @@ Six variants: a status in a word.
 
 An icon before the word makes a status scan faster; the word still says it.
 
-<badgeIconsDemo />
+<div class="demo-frame"><badgeIconsDemo /></div>
 
 <<< ../../registry/badge-icons-demo.tscl
 
@@ -37,7 +37,7 @@ An icon before the word makes a status scan faster; the word still says it.
 
 A count in a button: its name says what's counted, for screen readers; past 99, 99+.
 
-<badgeCountsDemo />
+<div class="demo-frame"><badgeCountsDemo /></div>
 
 <<< ../../registry/badge-counts-demo.tscl
 

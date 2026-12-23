@@ -9,7 +9,7 @@ description: "Reorder a list by dragging or with the keyboard, each step announc
 
 <p class="td-lead">Reorder a list by dragging or with the keyboard, each step announced; the order bound with [(value)].</p>
 
-<sortableListDemo />
+<div class="demo-frame"><sortableListDemo /></div>
 
 ## Usage
 
@@ -23,6 +23,10 @@ The part comes from `@clarusjs/ui-primitives`; the look is `sortable-list.css`, 
 ## API
 
 <componentApi name="sortable-list" />
+
+## Keyboard
+
+<keyTable name="sortable-list" />
 
 ## Source
 

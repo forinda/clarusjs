@@ -9,7 +9,7 @@ description: "Sort (by several columns), search, filter, page and count rows, an
 
 <p class="td-lead">Sort (by several columns), search, filter, page and count rows, and keep it all in the URL: plain functions.</p>
 
-<dataTableDemo />
+<div class="demo-frame"><dataTableDemo /></div>
 
 ## Usage
 
@@ -35,13 +35,17 @@ Pass a third argument, `(row, id) => value`, to `sortRows`, `filterRows` or `fac
 
 A checkbox per row, Shift-click for a range, and a header checkbox for them all (its indeterminate state is set on the element: HTML has no attribute for it). The count is a `status`, so screen readers hear it change. In a `<form>`, name the checkboxes (`name="ids"`) and a bulk action sends the selected ids, with or without JavaScript.
 
-<dataTableSelectionDemo />
+<div class="demo-frame"><dataTableSelectionDemo /></div>
 
 <<< ../../registry/data-table-selection-demo.tscl
 
 ## On the server
 
 On a server-rendered page, the same functions make a table that works without JavaScript: read the state with `parseTable(url.searchParams, …)`, render the page of rows, and make the headers links (`serializeTable` with `nextSort`'s sort), the search and filters a `<form method="get">`, and the pager links.
+
+## Keyboard
+
+<keyTable name="data-table" />
 
 ## Source
 

@@ -9,7 +9,7 @@ description: "A box that scrolls, with thin themed scrollbars and shadows at an 
 
 <p class="td-lead">A box that scrolls, with thin themed scrollbars and shadows at an edge with more to see. CSS only.</p>
 
-<scrollAreaDemo />
+<div class="demo-frame"><scrollAreaDemo /></div>
 
 ## Usage
 
@@ -23,7 +23,7 @@ Give it a height (or, horizontal, a width) with `class` or `style`. It's a regio
 
 `orientation="horizontal"`: a row wider than its box scrolls sideways (`both` scrolls either way).
 
-<scrollAreaHorizontalDemo />
+<div class="demo-frame"><scrollAreaHorizontalDemo /></div>
 
 <<< ../../registry/scroll-area-horizontal-demo.tscl
 

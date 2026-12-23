@@ -9,7 +9,7 @@ description: "A pulsing placeholder while content loads."
 
 <p class="td-lead">A pulsing placeholder while content loads.</p>
 
-<skeletonDemo />
+<div class="demo-frame"><skeletonDemo /></div>
 
 ## Usage
 

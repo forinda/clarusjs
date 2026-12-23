@@ -9,7 +9,7 @@ description: "A list to pick one or several from, in groups, filtered by a searc
 
 <p class="td-lead">A list to pick one or several from, in groups, filtered by a search field that keeps focus while the keys move.</p>
 
-<listboxDemo />
+<div class="demo-frame"><listboxDemo /></div>
 
 ## Usage
 
@@ -25,19 +25,13 @@ Bind the pick with `[(value)]`, or the picks with `[(values)]` and `multiple`. `
 
 Compose mode: leave out `options` and write the rows yourself, any markup (avatars, icons, your components), each marked `data-part="option"` with `data-value`; `data-disabled`, `data-label` (the text typeahead and filtering use) and a `data-part="option-description"` are optional, and rows can sit in `data-part="listbox-group"` wrappers with a `data-part="listbox-group-label"`. The listbox wires them where they are (ids, role, ARIA, keys, picks, hidden while `query` filters them out) and never re-renders them, so what's inside keeps its state and focus. The `empty` slot shows its content while nothing matches. (Rows go in the listbox's own slot until islands take row templates, forinda/clarusjs#1263.)
 
-<listboxComposeDemo />
+<div class="demo-frame"><listboxComposeDemo /></div>
 
 <<< ../../registry/listbox-compose-demo.tscl
 
 ## Keyboard
 
-| Key | Does |
-|---|---|
-| ↑ / ↓ | the previous or next option, past disabled ones |
-| Home / End | the first or last option |
-| Enter | picks the option (in a multiple list, picks or unpicks it) |
-| Space | the same, when the list has focus |
-| a letter | the next option starting with what's typed, when the list has focus |
+<keyTable name="listbox" />
 
 ## API
 

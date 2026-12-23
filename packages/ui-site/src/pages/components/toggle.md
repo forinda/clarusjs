@@ -9,7 +9,7 @@ description: "A button that is on or off, alone or in a group with one Tab stop.
 
 <p class="td-lead">A button that is on or off, alone or in a group with one Tab stop.</p>
 
-<toggleDemo />
+<div class="demo-frame"><toggleDemo /></div>
 
 ## Usage
 
@@ -23,7 +23,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `toggle.css`, importe
 
 Icons alone, each named with `aria-label`: several on (Text style) or one (Alignment).
 
-<toggleIconsDemo />
+<div class="demo-frame"><toggleIconsDemo /></div>
 
 <<< ../../registry/toggle-icons-demo.tscl
 
@@ -31,7 +31,7 @@ Icons alone, each named with `aria-label`: several on (Text style) or one (Align
 
 `data-variant="segmented"` on a single-choice group: the items sit in one track and the chosen one is raised on it, for a few views or modes (Day, Week, Month).
 
-<toggleSegmentedDemo />
+<div class="demo-frame"><toggleSegmentedDemo /></div>
 
 <<< ../../registry/toggle-segmented-demo.tscl
 
@@ -39,13 +39,17 @@ Icons alone, each named with `aria-label`: several on (Text style) or one (Align
 
 `data-size` around them, as for every control.
 
-<toggleSizesDemo />
+<div class="demo-frame"><toggleSizesDemo /></div>
 
 <<< ../../registry/toggle-sizes-demo.tscl
 
 ## API
 
 <componentApi name="toggle" />
+
+## Keyboard
+
+<keyTable name="toggle" />
 
 ## Source
 

@@ -9,7 +9,11 @@ description: "A native checkbox with its label."
 
 <p class="td-lead">A native checkbox with its label.</p>
 
-<checkboxDemo />
+<div class="demo-frame"><checkboxDemo /></div>
+
+## When to use
+
+<whenToUse name="checkbox" />
 
 ## Usage
 
@@ -21,7 +25,7 @@ description: "A native checkbox with its label."
 
 Unchecked, checked, and disabled either way.
 
-<checkboxStatesDemo />
+<div class="demo-frame"><checkboxStatesDemo /></div>
 
 <<< ../../registry/checkbox-states-demo.tscl
 
@@ -29,13 +33,17 @@ Unchecked, checked, and disabled either way.
 
 The `indicator` slot takes an icon of yours: the box is drawn plain and the icon sits on it while checked (or mixed). Empty, the browser's own box shows. The wrapper can't pass the slot on yet (forinda/clarusjs#1263), so this uses `checkbox.tscl` from `@clarusjs/ui-primitives`, which the same styles cover.
 
-<checkboxIconDemo />
+<div class="demo-frame"><checkboxIconDemo /></div>
 
 <<< ../../registry/checkbox-icon-demo.tscl
 
 ## API
 
 <componentApi name="checkbox" />
+
+## Keyboard
+
+<keyTable name="checkbox" />
 
 ## Source
 

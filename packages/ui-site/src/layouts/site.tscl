@@ -33,9 +33,15 @@
 /></docsTheme>
 
 <style global>
-  /* A demo and the code shown after it (<<< on a page) don't touch. */
-  .td-content .demo {
+  /* The frame every demo sits in (#1198): the page's, so the code people copy is the component's usage alone. A demo
+     and the code shown after it (<<< on a page) don't touch. */
+  .td-content .demo-frame {
     margin-bottom: 16px;
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
   }
   /* The docs theme makes Markdown tables scroll (display: block); a chart's data table and Table's stay tables. */
   .td-content [data-part='chart-table'],

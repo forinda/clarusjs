@@ -9,7 +9,7 @@ description: "A line between content, horizontal or vertical."
 
 <p class="td-lead">A line between content, horizontal or vertical.</p>
 
-<separatorDemo />
+<div class="demo-frame"><separatorDemo /></div>
 
 ## Usage
 

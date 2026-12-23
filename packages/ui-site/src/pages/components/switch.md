@@ -9,7 +9,7 @@ description: "An on/off switch on a native checkbox."
 
 <p class="td-lead">An on/off switch on a native checkbox.</p>
 
-<switchDemo />
+<div class="demo-frame"><switchDemo /></div>
 
 ## Usage
 
@@ -21,7 +21,7 @@ description: "An on/off switch on a native checkbox."
 
 Off, on, and disabled either way.
 
-<switchStatesDemo />
+<div class="demo-frame"><switchStatesDemo /></div>
 
 <<< ../../registry/switch-states-demo.tscl
 
@@ -29,7 +29,7 @@ Off, on, and disabled either way.
 
 Each switch with a line saying what it does.
 
-<switchSettingsDemo />
+<div class="demo-frame"><switchSettingsDemo /></div>
 
 <<< ../../registry/switch-settings-demo.tscl
 
@@ -44,6 +44,10 @@ A switch whose change is saved somewhere (a feature flag, a notification setting
 ## API
 
 <componentApi name="switch" />
+
+## Keyboard
+
+<keyTable name="switch" />
 
 ## Source
 

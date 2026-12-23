@@ -9,7 +9,7 @@ description: "A list of thousands of rows that renders only those in view, with 
 
 <p class="td-lead">A list of thousands of rows that renders only those in view, with rows of any height and the keyboard moving through all of them.</p>
 
-<virtualListDemo />
+<div class="demo-frame"><virtualListDemo /></div>
 
 ## Usage
 
@@ -31,6 +31,10 @@ description: "A list of thousands of rows that renders only those in view, with 
 | `onRange({ start, end, before, after })` | the rows to render, and the px before and after them |
 | `size` | a row's height until it's measured, in px (default 40) |
 | `overscan` | rows rendered past each edge (default 4) |
+
+## Keyboard
+
+<keyTable name="virtual-list" />
 
 ## Source
 

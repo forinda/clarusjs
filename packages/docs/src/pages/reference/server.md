@@ -201,6 +201,37 @@ export const handleError: HandleError = ({ error, request, locals }) => {
 - **Not for a 404,** nor for a request whose visitor went away before the answer.
 - **In development it runs too,** before the dev server shows the error.
 
+
+## handleTrace() {since=0.38.0}
+
+```ts
+type HandleTrace = (trace: {
+  request: Request
+  status: number
+  ms: number
+  steps: { step: 'handle' | 'guard' | 'load' | 'endpoint' | 'render'; file: string; ms: number }[]
+  error?: unknown
+}) => void | Promise<void>
+```
+
+An optional `handleTrace` export in `src/server.ts` hears each request once it is answered: its status, its time in ms, and every step that ran, with its file and time, in the order the steps finished. `error` is there when the request met an unexpected error (the one [`handleError()`](#handleerror) heard). Forward it to your logs or OpenTelemetry.
+
+```ts
+// src/server.ts
+import type { HandleTrace } from 'clarusjs/server'
+
+export const handleTrace: HandleTrace = ({ request, status, ms, steps }) => {
+  if (ms > 500) console.warn(`slow ${request.method} ${new URL(request.url).pathname} ${status} ${ms}ms`, steps)
+}
+```
+
+### Caveats
+
+- **It isn't awaited:** the response is sent without waiting for it, so keep it to a quick call (an exporter that batches). If it throws, that is logged.
+- **Without it, nothing is timed.** It works in every host and deploy adapter, as `handle()` does.
+- **No `Server-Timing` header:** it is added only in `vite dev`, where [devtools](/guide/devtools) shows the same steps. File names show your project's layout, so a production response never carries them.
+- **`handle()` first:** a `handle()` that returns without calling `resolve()` finishes before the page's steps; one that calls `resolve()` finishes after them.
+
 ## Endpoints
 
 ```ts
@@ -246,7 +277,7 @@ export const POST: RequestHandler = async ({ request }) => { /* verify the signa
 ```ts
 function defineHandler(schemas: EndpointSchemas, handler: (context: EndpointContext) => Data | Response | Promise<Data | Response>): RequestHandler
 function defineHandler(handler: (context: EndpointContext) => Data | Response | Promise<Data | Response>): RequestHandler
-type EndpointSchemas = { params?: StandardSchemaV1; query?: StandardSchemaV1; body?: StandardSchemaV1; response?: StandardSchemaV1; bodyLimit?: number }
+type EndpointSchemas = { params?: StandardSchemaV1; query?: StandardSchemaV1; body?: StandardSchemaV1; response?: StandardSchemaV1; bodyLimit?: number; files?: FileHandlers }
 ```
 
 An [endpoint](#endpoints) whose params, query and body are checked and parsed by [Standard Schemas](https://standardschema.dev) (Zod, Valibot, ArkType…) before its handler runs. The handler gets them typed, with the rest of an endpoint's context (the request, `url`, cookies and locals), and returns a `Response` or data to send as JSON. Without schemas (`defineHandler(handler)`), nothing is checked: the handler gets the params and query as strings, and its data is typed for [`api()`](/reference/fetch#api) all the same.
@@ -296,6 +327,47 @@ There is no need for an empty schemas object: `defineHandler({}, handler)` is th
 - **`body`:** the request's body, read by its `Content-Type`: JSON (`application/json` or `…+json`), or form data (`application/x-www-form-urlencoded`, `multipart/form-data`), where a repeated key gives an array, a file a `File`, and dotted names nested data (`rows.0.name=x` as `{ rows: [{ name: 'x' }] }`: keys `0` to `n-1` make an array, the whole body's too) {since=0.38.0}. A dotted name stays as sent when it collides with another (`a` and `a.b`, or `a.b` and `a.b.c`: both, sent in either order), has an empty part, a `__proto__`, `constructor` or `prototype` part, or more than 32 parts. A `GET` or `HEAD` has no body: its schema sees `undefined`.
 - **`response`:** what the handler returns. Not checked when the endpoint runs: it types the handler's data, so returning something else is a type error.
 - **`bodyLimit`:** the most bytes a body may have, which may be above the site's limit (the server lets this route's body through); by default the site's limit (`BODY_LIMIT`, else [`api.bodyLimit`](/reference/vite-plugin#apibodylimit), else 1 MB).
+- **`files`:** a handler per file field, reading a `multipart/form-data` body's files as they arrive; see [files](#files).
+
+### files {since=0.38.0}
+
+```ts
+type FilePart = { field: string; filename: string; type: string; stream: ReadableStream<Uint8Array> }
+type FileHandlers = Record<string, (file: FilePart) => unknown>
+```
+
+Without `files`, a form's body is read whole, files included, before the schema sees it. With it, each file of a `multipart/form-data` body goes to its field's handler as it arrives, before the rest is read, so a large upload never sits in memory: send `stream` to disk or object storage.
+
+```ts
+// src/pages/api/talks.ts
+import { defineHandler, fail } from 'clarusjs/server'
+import { z } from 'zod'
+import { Writable } from 'node:stream'
+import { createWriteStream } from 'node:fs'
+
+export const POST = defineHandler({
+  body: z.object({ title: z.string(), video: z.object({ path: z.string(), name: z.string() }) }),
+  bodyLimit: 2 * 1024 ** 3, // 2 GB
+  files: {
+    async video({ filename, type, stream }) {
+      if (!type.startsWith('video/')) return fail(415, { errors: { video: 'Upload a video' } })
+      const path = `/uploads/${crypto.randomUUID()}`
+      await stream.pipeTo(Writable.toWeb(createWriteStream(path)))
+      return { path, name: filename }
+    },
+  },
+}, async ({ body }) => {
+  await talks.add(body) // body.video is what files.video returned
+  return Response.redirect(new URL('/talks', 'http://localhost'), 303)
+})
+```
+
+- **What a handler returns** is its field's value in the body the schema checks (`undefined` leaves it out); several files in one field give an array, as other repeated fields do.
+- **A `Response`** (such as [`fail()`](#fail)) answers the request at once; the rest of the body is never read.
+- **The text fields** are read as before, and checked with the files' values by `body`.
+- **Only a handler fills a file field:** the client can't write its value. A text field at or under a file field's name (`video`, `video.path`) or a file for a field without a handler answers 400, and a body that isn't `multipart/form-data` answers 415.
+- **Unread:** a file its handler doesn't read is skipped. A file input left empty never reaches it.
+- **Limits:** `bodyLimit` counts every byte as it streams past (413 past it), so raise it for large files. Text fields have their own cap of 1 MB in all, and a body at most 1,000 parts (413 past either). An error a handler throws answers 500, through [`handleError()`](#handleerror).
 
 ### Returns
 

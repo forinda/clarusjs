@@ -9,7 +9,7 @@ description: "Where a visitor is in a few steps, as a list: complete, current an
 
 <p class="td-lead">Where a visitor is in a few steps, as a list: complete, current and upcoming.</p>
 
-<stepperDemo />
+<div class="demo-frame"><stepperDemo /></div>
 
 ## Usage
 

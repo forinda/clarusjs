@@ -9,7 +9,7 @@ description: "Sign with a mouse, finger or pen, or type a name instead; the sign
 
 <p class="td-lead">Sign with a mouse, finger or pen, or type a name instead; the signature is a PNG its form sends.</p>
 
-<signaturePadDemo />
+<div class="demo-frame"><signaturePadDemo /></div>
 
 ## Usage
 

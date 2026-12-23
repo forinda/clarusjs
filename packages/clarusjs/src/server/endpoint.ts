@@ -3,6 +3,7 @@
 // RequestHandler, so method dispatch, HEAD, 405, the cross-site write check, guards and handle() are unchanged. The
 // schemas stay on the handler (endpointSchemas) for the dev manifest and OpenAPI; its I/O types for the client's api().
 
+import { MALFORMED, parts } from './multipart.ts'
 import { SITE_LIMIT } from './body-limit.ts'
 import type { GuardContext, RequestHandler } from './handler.ts'
 
@@ -43,7 +44,43 @@ export type InferOutput<S> = S extends { readonly '~standard': { readonly types?
  * @stability experimental
  * @see https://clarusjs.com/reference/server#definehandler
  */
-export type EndpointSchemas = { params?: StandardSchemaV1; query?: StandardSchemaV1; body?: StandardSchemaV1; response?: StandardSchemaV1; bodyLimit?: number }
+export type EndpointSchemas = { params?: StandardSchemaV1; query?: StandardSchemaV1; body?: StandardSchemaV1; response?: StandardSchemaV1; bodyLimit?: number; files?: FileHandlers }
+
+/**
+ * A file of a multipart body as it arrives (`defineHandler({ files })`): its field's name, the file's name and type,
+ * and its bytes to read once from `stream`.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/server#files
+ */
+export type FilePart = { field: string; filename: string; type: string; stream: ReadableStream<Uint8Array> }
+/**
+ * `defineHandler()`'s `files`: a handler per file field, each given the field's files as they arrive, before the rest
+ * of a multipart body is read, to send them somewhere (disk, object storage) instead of memory. What one returns is
+ * the field's value in the body the schema checks (undefined: left out); a Response answers the request at once, the
+ * rest of the body unread. Only the fields named here take files, and only a handler gives them a value: a text field
+ * at or under one of these names, or a file for another field, is refused (400), and so is a body that isn't
+ * multipart (415). A file input left empty never reaches its handler.
+ * @example
+ * ```ts
+ * // src/pages/api/talks.ts
+ * import { defineHandler, fail } from 'clarusjs/server'
+ * import { z } from 'zod'
+ *
+ * export const POST = defineHandler({
+ *   body: z.object({ title: z.string(), video: z.object({ key: z.string() }) }),
+ *   bodyLimit: 2 * 1024 ** 3,
+ *   files: {
+ *     async video({ type, stream }) {
+ *       if (!type.startsWith('video/')) return fail(415, { errors: { video: 'Upload a video' } })
+ *       return { key: await storage.put(stream) }
+ *     },
+ *   },
+ * }, ({ body }) => talks.add(body))
+ * ```
+ * @stability experimental
+ * @see https://clarusjs.com/reference/server#files
+ */
+export type FileHandlers = Record<string, (file: FilePart) => unknown>
 
 /**
  * A route's params: each a string, an optional catch-all's maybe missing.
@@ -232,6 +269,9 @@ export function defineHandler(schemas: EndpointSchemas | ((context: never) => un
       const type = request.headers.get('content-type') ?? ''
       const mime = type.split(';')[0]!.trim().toLowerCase()
       const json = mime === 'application/json' || mime.endsWith('+json')
+      const files = schemas.files
+      // An endpoint that takes files takes them only as multipart: JSON could carry a forged handler's value
+      if (files && request.method !== 'GET' && request.method !== 'HEAD' && mime !== 'multipart/form-data') return problem(415, 'Unsupported Media Type')
       if (request.method !== 'GET' && request.method !== 'HEAD' && (json || mime === 'application/x-www-form-urlencoded' || mime === 'multipart/form-data')) {
         const body$ = counted(request, schemas.bodyLimit ?? (context as Record<symbol, number | undefined>)[SITE_LIMIT] ?? DEFAULT_BODY_LIMIT)
         if (body$ === TOO_LARGE) return problem(413, 'Payload too large')
@@ -240,6 +280,32 @@ export function defineHandler(schemas: EndpointSchemas | ((context: never) => un
           let text: string
           try { text = await read.text() } catch (err) { if (tooLarge(err) || over()) return problem(413, 'Payload too large'); throw err }
           if (text) try { body = JSON.parse(text) } catch { return invalid('body', [{ message: 'Invalid JSON', path: [] }]) }
+        } else if (files) {
+          // #1610: each file to its field's handler as it arrives; what that returns stands in for the file. Only a
+          // handler gives a file field its value: text at or under one (video, video.path) would forge it.
+          const boundary = /;\s*boundary=(?:"([^"]+)"|([^;\s]+))/i.exec(type)
+          if (!boundary || !read.body) return invalid('body', [{ message: 'Invalid form data', path: [] }])
+          const isFile = (name: string) => Object.keys(files).some((f) => name === f || name.startsWith(`${f}.`))
+          const pairs: [string, unknown][] = []
+          try {
+            for await (const part of parts(read.body, boundary[1] ?? boundary[2]!)) {
+              if (part.filename === undefined) {
+                if (isFile(part.name)) return invalid('body', [{ message: 'Expected a file', path: part.name.split('.') }])
+                pairs.push([part.name, part.value])
+                continue
+              }
+              if (!Object.hasOwn(files, part.name)) return invalid('body', [{ message: 'Unexpected file', path: part.name.split('.') }])
+              if (!part.filename) continue // a file input left empty
+              const value = await files[part.name]!({ field: part.name, filename: part.filename, type: part.type, stream: part.stream })
+              if (value instanceof Response) return value // leaving the loop stops the reading
+              if (value !== undefined) pairs.push([part.name, value])
+            }
+          } catch (err) {
+            if (tooLarge(err) || over()) return problem(413, 'Payload too large')
+            if ((err as Record<symbol, unknown> | null)?.[MALFORMED]) return invalid('body', [{ message: 'Invalid form data', path: [] }])
+            throw err
+          }
+          body = nested(entries(pairs as [string, FormDataEntryValue][]))
         } else {
           try { body = nested(entries(await read.formData())) } catch (err) { if (tooLarge(err) || over()) return problem(413, 'Payload too large'); return invalid('body', [{ message: 'Invalid form data', path: [] }]) }
         }

@@ -9,7 +9,7 @@ description: "Slides side by side on CSS scroll-snap, with previous and next but
 
 <p class="td-lead">Slides side by side on CSS scroll-snap, with previous and next buttons and a dot per slide.</p>
 
-<carouselDemo />
+<div class="demo-frame"><carouselDemo /></div>
 
 ## Usage
 
@@ -25,6 +25,10 @@ Put the slides inside, one element each (a `<div>` or an `<article>`: each slide
 ## API
 
 <componentApi name="carousel" />
+
+## Keyboard
+
+<keyTable name="carousel" />
 
 ## Source
 

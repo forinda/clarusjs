@@ -31,6 +31,8 @@ const stores = ((globalThis as { __clStores?: AsyncLocalStorage<Map<object, unkn
 export type TraceStep = { step: 'handle' | 'guard' | 'load' | 'endpoint' | 'render'; file: string; ms: number; answered: boolean }
 // The store key of a request's trace steps: there only when the handler traces (vite dev; server/trace.ts).
 const TRACE = {}
+// The store key of the first unexpected error a traced request met (handleTrace()).
+const FAILED_WITH = {}
 const since = (t: number) => Math.round((performance.now() - t) * 100) / 100
 /**
  * Runs one step of a request; when it is traced, notes how long it took and whether it answered: it returned a
@@ -347,6 +349,26 @@ export type Handle = (context: { request: Request; cookies: Cookies; locals: Loc
 export type HandleError = (context: { error: unknown; request: Request; locals: Locals }) => void | Promise<void>
 
 /**
+ * `handleTrace()` in src/server.ts: hears each request once it is answered, with its status, its time and every step
+ * that ran (`handle`, each `guard`, `load`, the `endpoint`, the `render`), each with its file and time in ms, in the
+ * order they finished, and the unexpected error if there was one. Forward it to your logs or OpenTelemetry; it can't
+ * change the answer, and it isn't awaited (the response doesn't wait for it). An error it throws is logged. With
+ * none, nothing is timed. It adds no `Server-Timing` header: that is a `vite dev` feature, since file names show the
+ * project's layout.
+ * @example
+ * ```ts
+ * // src/server.ts
+ * import type { HandleTrace } from 'clarusjs/server'
+ * export const handleTrace: HandleTrace = ({ request, status, ms, steps }) => {
+ *   if (ms > 500) console.warn(`slow ${request.method} ${new URL(request.url).pathname} ${status} ${ms}ms`, steps)
+ * }
+ * ```
+ * @stability experimental
+ * @see https://clarusjs.com/reference/server#handletrace
+ */
+export type HandleTrace = (trace: { request: Request; status: number; ms: number; steps: { step: 'handle' | 'guard' | 'load' | 'endpoint' | 'render'; file: string; ms: number }[]; error?: unknown }) => void | Promise<void>
+
+/**
  * An endpoint's handler (`export function GET(…)` in src/pages/api/items.ts): the request, its route params, cookies
  * and locals; returns the Response.
  * @example
@@ -375,7 +397,7 @@ import { contractOf, envTable, parseEnv } from '../env.ts'
 import { app, outsideRequest, providers, useLocals, withLocals, type App, type Providers, type RequestMakers, type ServerMakers } from './provide.ts'
 
 export { app, useLocals, type App, type RequestMakers, type ServerMakers }
-export type { Endpoint, EndpointContext, EndpointSchemas, InferInput, InferOutput, Posted, RouteParams, StandardSchemaV1 } from './endpoint.ts'
+export type { Endpoint, EndpointContext, EndpointSchemas, FileHandlers, FilePart, InferInput, InferOutput, Posted, RouteParams, StandardSchemaV1 } from './endpoint.ts'
 
 type Route = { path: string; file: string; keys: string[]; regex: RegExp; rest: number; load: () => Promise<PageModule> }
 
@@ -538,7 +560,7 @@ export function createHandler(
     /** Development: a failing page throws its error (the dev server shows it with its stack) instead of answering 500. */
     dev?: boolean
     /** src/server.ts: its `handle()` runs once per request, before any page loads. */
-    hooks?: { handle?: Handle; handleError?: HandleError }
+    hooks?: { handle?: Handle; handleError?: HandleError; handleTrace?: HandleTrace }
     /** Component loaders (#97): each route's (as its file names it) loader files, by Vite path ('/src/x.load.ts'). */
     componentLoaders?: Record<string, string[]>
     /** The component loader modules, by Vite path. */
@@ -631,6 +653,8 @@ export function createHandler(
   const heard = new WeakSet<object>()
   /** An unexpected error, to handleError() (src/server.ts) when there is one. Never throws: the answer is decided already. */
   async function report(error: unknown, request: Request, locals: Locals): Promise<void> {
+    const failed = stores.getStore()
+    if (failed?.has(TRACE) && !failed.has(FAILED_WITH)) failed.set(FAILED_WITH, error) // for handleTrace(): the first
     const hook = options.hooks?.handleError
     if (!hook) return
     // Once per error: in development one thrown under handle()'s resolve() comes up through handle() too.
@@ -1232,13 +1256,21 @@ export function createHandler(
   const respond = handler.fetch
   const base = /^https?:\/\//.test(options.base ?? '/') ? '/' : (options.base ?? '/')
   const trace = options.trace
+  const heardBy = options.hooks?.handleTrace
   handler.fetch = async (request, platform) => {
     const store = new Map<object, unknown>([[PREFIX, idPrefix(request.url)]])
     const steps: TraceStep[] = []
-    if (trace) store.set(TRACE, steps)
+    if (trace || heardBy) store.set(TRACE, steps)
     const t = performance.now()
     const response = await viewBase.run(base, () => stores.run(store, () => spaces.run(undefined, () => respond(request, platform))))
-    return trace ? trace(request, response, steps, since(t)) : response
+    const ms = since(t)
+    // #1113: after the answer, not awaited; a copy of the steps, without the dev trace's `answered`.
+    if (heardBy) {
+      const error = store.get(FAILED_WITH)
+      const heard = { request, status: response.status, ms, steps: steps.map(({ step, file, ms }) => ({ step, file, ms })), ...(store.has(FAILED_WITH) ? { error } : {}) }
+      Promise.resolve().then(() => heardBy(heard)).catch((err) => console.error('[clarusjs] src/server.ts: handleTrace() failed', err))
+    }
+    return trace ? trace(request, response, steps, ms) : response
   }
   return handler
 }

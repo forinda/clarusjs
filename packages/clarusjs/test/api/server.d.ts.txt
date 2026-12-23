@@ -66,6 +66,7 @@ export type EndpointSchemas = {
     body?: StandardSchemaV1;
     response?: StandardSchemaV1;
     bodyLimit?: number;
+    files?: FileHandlers;
 };
 
 // error
@@ -89,6 +90,17 @@ export declare function fail(status: number, posted: {
     errors?: Record<string, string>;
 }): Response;
 
+// FileHandlers
+export type FileHandlers = Record<string, (file: FilePart) => unknown>;
+
+// FilePart
+export type FilePart = {
+    field: string;
+    filename: string;
+    type: string;
+    stream: ReadableStream<Uint8Array>;
+};
+
 // Guard
 export type Guard = (context: GuardContext) => Response | void | Promise<Response | void>;
 
@@ -108,6 +120,19 @@ export type HandleError = (context: {
     error: unknown;
     request: Request;
     locals: Locals;
+}) => void | Promise<void>;
+
+// HandleTrace
+export type HandleTrace = (trace: {
+    request: Request;
+    status: number;
+    ms: number;
+    steps: {
+        step: 'handle' | 'guard' | 'load' | 'endpoint' | 'render';
+        file: string;
+        ms: number;
+    }[];
+    error?: unknown;
 }) => void | Promise<void>;
 
 // InferInput

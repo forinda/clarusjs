@@ -9,7 +9,7 @@ description: "Right to left with one attribute: dir=\"rtl\" swaps the arrow keys
 
 <p class="td-lead">Right to left with one attribute: dir="rtl" swaps the arrow keys, lines popovers up from the right and mirrors the styles.</p>
 
-<directionDemo />
+<div class="demo-frame"><directionDemo /></div>
 
 ## Usage
 
