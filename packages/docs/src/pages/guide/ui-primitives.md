@@ -205,6 +205,12 @@ Headless components in the same package, as `.tscl` files: they render the platf
 | `sidebar.tscl`, `sidebar-trigger.tscl` | the app's navigation beside the page: inline and collapsible (remembered) on a wide screen, a popover on a phone | none (the trigger: a small island) |
 | `toast-region.tscl` | where `toast('…')` messages appear; your markup in `@slot('toast')` (and per kind), copied for each | a small island |
 
+A label with more than text, a chip, a price or a second line, goes in the `label` slot of `radio`, `checkbox-item` and `switch`, and the `legend` slot of `fieldset`, inside the same `data-part="label"` (`"legend"`) element, so a click anywhere on it still toggles the control {since=0.8.0}. Leave the `label` (`legend`) prop out then:
+
+```tscl
+<radio value="year">@slot('label') { Yearly <span class="chip">Save 20%</span> }</radio>
+```
+
 Every part's inputs, models, events, slots, `data-part` names and state attributes, read from its file: the [ui-primitives reference](/reference/ui-primitives).
 
 - **Style them from their attributes:** `data-part` names each element; state is in the platform's own (`dialog[open]`, `:popover-open`, `details[open]`, `:checked`) and in Base UI's `data-` names where it isn't (`data-checked`, `data-disabled`, `data-side`, `data-align`; on a field, `data-touched`, `data-dirty`, `data-filled`, `data-invalid`).

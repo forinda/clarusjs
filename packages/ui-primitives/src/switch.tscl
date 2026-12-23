@@ -6,15 +6,15 @@
 --}}
 <script lang="ts">
   const props = defProps<{
-    /** The switch's label. */
-    label: string
+    /** The switch's label: text; the label slot for more (#1252), which follows it (an island's slot has no fallback). */
+    label?: string
     /** Sends the value with a form, under this name. */
     name?: string
     /** Can't be used or focused. */
     disabled?: boolean
     /** A change is being saved: aria-busy, data-pending, presses ignored; it keeps focus (it isn't disabled). */
     pending?: boolean
-  }>(() => ({ name: '', disabled: false, pending: false }))
+  }>(() => ({ label: '', name: '', disabled: false, pending: false }))
   /** Whether it's on, bound two ways with [(checked)]. */
   let checked = defModel<boolean>(() => false)
   const emit = defEvents<{ /** The value a press asks for, before it changes: $info.cancel() keeps the old one. */ request: boolean }>()
@@ -31,5 +31,5 @@
 
 <label data-part="switch" [data-checked]="checked ? '' : false" [data-disabled]="props.disabled ? '' : false" [data-pending]="props.pending ? '' : false">
   <input type="checkbox" role="switch" [aria-busy]="props.pending ? 'true' : false" [name]="props.name || false" [disabled]="props.disabled" [(checked)]="checked" (click)="press($event)" />
-  <span data-part="label">{{ props.label }}</span>
+  <span data-part="label">{{ props.label }}<slot name="label" /></span>
 </label>

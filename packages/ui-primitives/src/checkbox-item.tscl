@@ -1,11 +1,12 @@
-{{-- Checkbox item (#674): one native checkbox and its label, inside <checkbox-group>, which names it and says whether it's checked. --}}
+{{-- Checkbox item (#674): one native checkbox and its label, inside <checkbox-group>, which names it and says whether it's checked.
+     A label with more than text (a count, a chip, a second line): the label slot instead (#1252). --}}
 <script lang="ts">
   import { checkboxGroupKey } from './checkbox-group-key.ts'
-  const { value, label, disabled = false } = defProps<{
+  const { value, label = '', disabled = false } = defProps<{
     /** What it adds to the group's value when checked. */
     value: string
-    /** The checkbox's label. */
-    label: string
+    /** The checkbox's label: text; the label slot for more. */
+    label?: string
     /** Can't be used or focused. */
     disabled?: boolean
   }>()
@@ -14,5 +15,5 @@
 
 <label data-part="checkbox" [data-checked]="group.value.includes(value) ? '' : false" [data-disabled]="disabled ? '' : false">
   <input type="checkbox" [name]="group.name" [value]="value" [checked]="group.value.includes(value)" [disabled]="disabled" />
-  <span data-part="label">{{ label }}</span>
+  <span data-part="label"><slot name="label">{{ label }}</slot></span>
 </label>

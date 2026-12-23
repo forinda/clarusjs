@@ -10,9 +10,9 @@
   </fieldset>
 --}}
 <script lang="ts">
-  const { legend, description = '', disabled = false, id = '' } = defProps<{
-    /** What the fields are, as the group's name. */
-    legend: string
+  const { legend = '', description = '', disabled = false, id = '' } = defProps<{
+    /** What the fields are, as the group's name: text; the legend slot for more (#1252). */
+    legend?: string
     /** More about the group, under the legend. */
     description?: string
     /** Disables every control inside. */
@@ -29,7 +29,7 @@
   [data-disabled]="disabled ? '' : false"
   [aria-describedby]="description && id ? id + '-description' : undefined"
 >
-  <legend data-part="legend">{{ legend }}</legend>
+  <legend data-part="legend"><slot name="legend">{{ legend }}</slot></legend>
   @if (description) {
     <p [id]="id ? id + '-description' : undefined" data-part="description">{{ description }}</p>
   }
