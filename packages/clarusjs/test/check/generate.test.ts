@@ -1262,4 +1262,18 @@ test('#833·8: defModel()\'s get and set are checked against the model\'s type, 
   const wrong = check(stepper("{ set: (v) => String(v) }")).join('\n')
   expect(wrong).toMatch(/src\/stepper\.tscl:2:43 Type '\(v: number\) => string' is not assignable to type '\(v: number\) => number'/)
   expect(check(stepper('{ get: (v) => v.toUpperCase() }')).join('\n')).toMatch(/src\/stepper\.tscl:2:\d+ .*toUpperCase/)
+  // a get that takes only part of a union is an error: get and set are checked as properties, not bivariant methods (#1788 review)
+  const shape = check({ 'src/shape.tscl': `<script lang="ts">
+  type Shape = { kind: 'a'; a: number } | { kind: 'b'; b: number }
+  let s = defModel<Shape>(() => ({ kind: 'a', a: 1 }), { get(v: { kind: 'a'; a: number }) { return v } })
+</script>
+<button (click)="s = { kind: 'b', b: 2 }">{{ s.kind }}</button>
+` }).join('\n')
+  expect(shape).toMatch(/src\/shape\.tscl:3:\d+ .*not assignable/)
+  // no fallback: defModel(undefined, { get, set }) (#1788 review)
+  expect(check({ 'src/req.tscl': `<script lang="ts">
+  let count = defModel<number>(undefined, { get: (v) => Math.max(0, v) })
+</script>
+<button (click)="count = count + 1">{{ count }}</button>
+` })).toEqual([])
 })

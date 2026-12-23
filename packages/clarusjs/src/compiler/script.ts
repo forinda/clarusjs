@@ -571,6 +571,9 @@ const SERVER_GLOBALS = new Set(['process', 'Deno', 'Bun', 'require'])
 
 const serverOnly = (ast: N, code: string, declared: Set<string>, file: string, source: string, offset: number): void => {
   print(ast, code, (node, parent, key) => {
+    // { process } reads it: the printer visits a shorthand's key only (they share a range), so its value is taken
+    // here; in a pattern ({ process } = x) it's a name being bound (#1788 review)
+    if (node.type === 'Property' && node.shorthand && parent?.type === 'ObjectExpression') node = node.value as N, parent = null
     if (node.type === 'Identifier' && SERVER_GLOBALS.has(node.name) && !declared.has(node.name) && !isBinding(parent, key)) {
       throw new ClarusError(
         `\`${node.name}\` is server-only: an island's script also runs in the browser, and its state and props are sent to the browser in the page`,

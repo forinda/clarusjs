@@ -28,6 +28,19 @@ export const RENAMED: Record<string, string> = { props: 'const props = defProps<
 export const deprecatedFactory = (name: string) => `${name}() is now ${OLD[name]}(): ${RENAMED[name]} (clarusjs migrate renames it). The old name is an error from the next minor`
 const FACTORIES: Record<string, 'defProps' | 'defModel' | 'defEvents' | 'defContext'> = { defProps: 'defProps', defModel: 'defModel', defEvents: 'defEvents', defContext: 'defContext', ...OLD }
 
+/** The names a pattern binds: x, { a, b: c }, [d, ...e], f = 1. */
+const bound = (p: N | null | undefined): string[] =>
+  !p ? [] : p.type === 'Identifier' ? [p.name] : p.type === 'AssignmentPattern' ? bound(p.left) : p.type === 'RestElement' ? bound(p.argument)
+    : p.type === 'ArrayPattern' ? (p.elements as N[]).flatMap(bound) : p.type === 'ObjectPattern' ? (p.properties as N[]).flatMap((x) => bound(x.type === 'RestElement' ? x : x.value)) : []
+/** Every name declared anywhere in `n`: variables, functions and their parameters, classes, catch parameters. */
+function declaredIn(n: N | null | undefined): string[] {
+  if (!n || typeof n !== 'object' || typeof n.type !== 'string') return []
+  const here = n.type === 'VariableDeclarator' ? bound(n.id)
+    : /Function/.test(n.type) ? [...bound(n.id), ...(n.params as N[]).flatMap(bound)]
+    : n.type === 'ClassDeclaration' ? bound(n.id) : n.type === 'CatchClause' ? bound(n.param) : []
+  return [...here, ...Object.entries(n).flatMap(([k, v]) => (k === 'loc' ? [] : Array.isArray(v) ? v.flatMap((c) => declaredIn(c as N)) : v && typeof v === 'object' ? declaredIn(v as N) : []))]
+}
+
 /** The names an expression reads (not property names, object keys, or what's inside a type). */
 function identifiers(n: N | null | undefined): string[] {
   if (!n || typeof n !== 'object' || typeof n.type !== 'string') return []
@@ -193,7 +206,9 @@ export function factories(code: string, js: string = code, options: { js?: boole
   }
   // #833·8: defModel(() => d, { get, set }): an object written there, of get and set only. They run as the model is
   // made, before the script: a let, const or class of the script isn't set yet (a function is: it's hoisted).
-  // ponytail: a parameter is told from a script name only at get's and set's own parameters, not in functions inside them.
+  // A name get or set declares (a parameter, a const, a nested function's parameter, a catch's) is its own: only the
+  // rest are the script's (#1788 review). ponytail: one set for the whole function, not one per block: a name declared
+  // in one block hides the script's in another. Per-scope resolution if that ever matters.
   const tdz = new Set(body.flatMap((s) => (s.type === 'VariableDeclaration' ? (s.declarations as N[]).flatMap((x) => identifiers(x.id)) : s.type === 'ClassDeclaration' && s.id ? [s.id.name] : [])))
   const modelOptions = (o: N | undefined): N | undefined => {
     if (!o) return undefined
@@ -203,8 +218,9 @@ export function factories(code: string, js: string = code, options: { js?: boole
       if (key !== 'get' && key !== 'set') fail(`defModel(): its options are { get, set }: ${key === undefined ? 'a spread or a computed key' : `"${key}"`} isn't one`, p.start)
       const fn = p.value as N
       if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(fn.type)) fail(`defModel(): ${key} is a function of the value, ${key}: (v) => …`, fn.start)
-      const params = new Set((fn.params as N[]).flatMap((x) => identifiers(x)))
-      const late = identifiers(fn.body).find((x) => tdz.has(x) && !params.has(x))
+      const own = new Set(declaredIn(fn))
+      // the parameters too: their defaults and computed keys run first
+      const late = [...(fn.params as N[]).flatMap((x) => identifiers(x)), ...identifiers(fn.body)].find((x) => tdz.has(x) && !own.has(x))
       if (late) fail(`defModel(): get and set run before the script: "${late}" isn't set yet (use an import, or a constant written in them)`, fn.start)
     }
     return o
@@ -280,7 +296,9 @@ export function factories(code: string, js: string = code, options: { js?: boole
       if (!pattern) out.props = { name: d.id.name, keys: [...keys], nameStart: d.id.start }
     } else if (kind === 'defModel') {
       if (stmt.kind !== 'let' || d.id.type !== 'Identifier') fail('defModel(): let name = defModel<Type>(() => default); the variable is the model, written to update the parent', stmt.start)
-      const value = returned(call.arguments[0], 'defModel()')
+      // defModel(undefined, { get, set }): no fallback, so a required model can have options (#1788 review)
+      const first = call.arguments[0] as N | undefined
+      const value = returned(first?.type === 'Identifier' && first.name === 'undefined' ? undefined : first, 'defModel()')
       const opts = modelOptions(call.arguments[1] as N | undefined)
       const doc = docBefore(stmt.start)
       out.inputs.push({ name: d.id.name, nameStart: d.id.start, type: t ? typeText(t) : 'any', typeStart: t?.start ?? d.id.start, start: stmt.start, model: true, ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(opts ? { options: js.slice(opts.start, opts.end), optionsTs: code.slice(opts.start, opts.end), optionsStart: opts.start } : {}), ...(doc ? { doc } : {}) })
@@ -304,6 +322,16 @@ export function factories(code: string, js: string = code, options: { js?: boole
       for (const m of members(t, 'defEvents', stmt.start)) { const doc = m.jsdoc ? m.doc : docBefore(m.start); out.events.push({ ...named(m, 'defEvents'), start: m.start, ...(doc ? { doc } : {}) }) }
     }
   }
+  // A model with get or set isn't assigned as the script starts (outside a function): the server runs those lines as
+  // plain assignments, without get, and the browser through the model, with it (#1788 review)
+  const transformed = new Set(out.inputs.filter((i) => i.options).map((i) => i.name))
+  const assigned = (n: N | null | undefined): void => {
+    if (!n || typeof n !== 'object' || typeof n.type !== 'string' || /Function/.test(n.type)) return
+    const target = n.type === 'AssignmentExpression' ? n.left : n.type === 'UpdateExpression' ? n.argument : undefined
+    if (target?.type === 'Identifier' && transformed.has(target.name)) fail(`defModel(): "${target.name}" has get or set, so the script doesn't assign it as it starts (the server would show it without get): assign it in a handler or an effect`, n.start)
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc') Array.isArray(v) ? v.forEach((c) => assigned(c as N)) : v && typeof v === 'object' && assigned(v as N)
+  }
+  if (transformed.size) body.forEach((b) => assigned(b))
   return out
 }
 

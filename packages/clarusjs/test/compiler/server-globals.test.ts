@@ -32,3 +32,15 @@ test('a component that isn\'t an island may read one in a default: it renders on
 test('an island\'s @input default is checked the same way', () => {
   expect(error("@input a: string = process.env.SECRET\n<script>let n = state(0)</script>\n<button (click)=\"n++\">{{ a }}</button>\n")?.message).toMatch(/is server-only/)
 })
+
+test('a shorthand property ({ process }) is a read too, in an island\'s script and its defaults; a destructured name is not (#1788 review)', () => {
+  for (const [decl, col] of [
+    ['const env = { process }', 17],
+    ["const props = defProps<{ a?: object }>(() => ({ a: { require } }))", 56],
+  ] as const) {
+    const e = error(island(decl))
+    expect(e?.message, decl).toMatch(/is server-only/)
+    expect(e && [e.line, e.column], decl).toEqual([2, col])
+  }
+  expect(error(island('const { process: p } = { process: 1 }; const { require } = { require: 2 }'))).toBeUndefined()
+})

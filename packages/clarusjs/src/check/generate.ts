@@ -435,7 +435,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     if (input.optionsTs === undefined || input.optionsStart === undefined) continue
     emit('  __cl_use((')
     copy(input.optionsTs, input.optionsStart)
-    emit(`) satisfies { get?(v: ${input.type}): ${input.type}; set?(v: ${input.type}): ${input.type} });\n`)
+    emit(`) satisfies { get?: (v: ${input.type}) => ${input.type}; set?: (v: ${input.type}) => ${input.type} });\n`)
   }
   if (parsed.props) {
     // defProps<T>(): read as props.name; a prop with a default is always there.

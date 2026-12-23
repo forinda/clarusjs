@@ -907,7 +907,7 @@ export function prop(ctx: Ctx, index: number, name: string, fn: () => unknown, c
  * it with own().
  * @internal Compiled components call this; apps don't.
  */
-export function modelInput<T>(root: Element, name: string, initial: T, o: { get?(v: T): T; set?(v: T): T } = {}): Signal<T> & { own(value: T): void } {
+export function modelInput<T>(root: Element, name: string, initial: T, o: { get?: (v: T) => T; set?: (v: T) => T } = {}): Signal<T> & { own(value: T): void } {
   const value = state(initial)
   // #833: follow the prop only when the JSON the parent sent changes
   const sent = () => JSON.stringify(JSON.parse(root.getAttribute('p') ?? '{}')[name])
