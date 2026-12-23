@@ -29,6 +29,24 @@ The part comes from `@clarusjs/ui-primitives`; the look is `number-field.css`, i
 
 The − and + buttons are left out of the Tab order, as the WAI-ARIA spinbutton pattern does: the keys above do the same from the field.
 
+## Examples
+
+### Basket
+
+Each quantity is kept between 0 and what's in stock (`[min]`, `[max]`); the line totals and the total follow, and an emptied field counts as none.
+
+<div class="demo-frame"><numberFieldCartDemo /></div>
+
+<<< ../../registry/number-field-cart-demo.tscl
+
+### Price range
+
+From and To bound each other (`[max]` of one is the other's value) and narrow the list; either can be left empty.
+
+<div class="demo-frame"><numberFieldRangeDemo /></div>
+
+<<< ../../registry/number-field-range-demo.tscl
+
 ## API
 
 <componentApi name="number-field" />

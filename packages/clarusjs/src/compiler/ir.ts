@@ -795,8 +795,11 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     const parentOut = out
     // [(value)] / [(checked)] on a form element: the property, and an event writing it back (copy-on-write).
     const tag = node.tag
-    const attrs = node.attrs.flatMap((a): Exclude<Attr, { kind: 'model' }>[] => {
-      if (a.kind !== 'model') return [a]
+    const attrs = node.attrs.flatMap((attr): Exclude<Attr, { kind: 'model' }>[] => {
+      if (attr.kind !== 'model') return [attr]
+      // #833·8: [(value.trim)], .number, .lazy (Vue's v-model modifiers), compiled into the write-back
+      const [name, ...mods] = attr.name.split('.')
+      const a = { ...attr, name: name! }
       const bindable = (a.name === 'value' && ['input', 'select', 'textarea'].includes(tag)) || (a.name === 'checked' && tag === 'input')
       if (!bindable) fail(`[(${a.name})] on <${tag}>: an element binds two ways only with [(value)] (input, select, textarea) or [(checked)]`, a.start)
       const type = a.name === 'checked' || tag === 'select' ? 'change' : 'input'
@@ -808,6 +811,18 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const typeAttr = node.attrs.find((x) => x.kind === 'static' && x.name === 'type')
       const inputType = typeAttr?.kind === 'static' && typeof typeAttr.value === 'string' ? typeAttr.value.toLowerCase() : 'text' // types are case-insensitive
       const path = { kind: 'prop' as const, name: 'data-cl-path', expr: modelPath(a.expr, modelNames), start: a.start }
+      if (mods.length) {
+        const wrong = mods.find((m) => !['trim', 'number', 'lazy'].includes(m))
+        if (wrong) fail(`unknown modifier .${wrong} on [(${a.name})]: use .trim, .number or .lazy`, a.start)
+        if (a.name !== 'value' || !(tag === 'textarea' || tag === 'input' && !['checkbox', 'radio'].includes(inputType))) fail(`.${mods[0]} is for [(value)] on a text field or <textarea>`, a.start)
+        let v = mods.includes('trim') ? '$event.target.value.trim()' : '$event.target.value'
+        if (mods.includes('number') || inputType === 'number' || inputType === 'range') v = `((__cl_v) => (isNaN(parseFloat(__cl_v)) ? __cl_v : parseFloat(__cl_v)))(${v})`
+        const write = writeBack(a.expr, v, a.name, a.start)
+        const prop = { kind: 'prop' as const, name: a.name, expr: a.expr, start: a.start }
+        // .lazy: written once the field is left (change); otherwise as typed, but not while an input method composes
+        if (mods.includes('lazy')) return [prop, { kind: 'event', name: 'change', expr: write, start: a.start }, path]
+        return [prop, { kind: 'event', name: 'input', expr: `if (!$event.isComposing) { ${write} }`, start: a.start }, { kind: 'event', name: 'compositionend', expr: write, start: a.start }, path]
+      }
       // Checkboxes with a value bound by [(value)] (#241): an array, as Vue's v-model: checked when it includes the
       // value; toggling adds or removes it.
       if (a.name === 'value' && tag === 'input' && inputType === 'checkbox') {

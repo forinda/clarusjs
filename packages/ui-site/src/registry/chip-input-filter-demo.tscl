@@ -1,0 +1,42 @@
+@import './chip-input.css'
+@import uiChipInput from '@clarusjs/ui-primitives/chip-input.tscl'
+{{-- Tags as a filter: the posts shown have every tag in the field. Removing a chip widens the list again. --}}
+
+<script lang="ts">
+  const posts = [
+    { title: 'Islands without a framework', tags: ['islands', 'html'] },
+    { title: 'Scoped styles that stay scoped', tags: ['css'] },
+    { title: 'Forms that post without JavaScript', tags: ['forms', 'html'] },
+    { title: 'Signals in ten minutes', tags: ['signals'] },
+    { title: 'Container queries in practice', tags: ['css', 'layout'] },
+    { title: 'Grids for data tables', tags: ['css', 'layout', 'html'] },
+  ]
+  let tags = state(['css'])
+  const shown = derived(() => posts.filter((p) => tags.every((t) => p.tags.includes(t.toLowerCase()))))
+</script>
+
+<div class="filter">
+  <uiChipInput id="post-tags" label="Posts tagged" placeholder="Add a tag…" hint="css, html, layout, forms, islands, signals" [(values)]="tags" />
+  <p class="out" aria-live="polite">{{ shown.length }} of {{ posts.length }} posts</p>
+  <ul aria-label="Posts">
+    @for (p of shown; track p.title) {
+      <li>{{ p.title }} <small>{{ p.tags.join(' · ') }}</small></li>
+    } @empty {
+      <li>No post has all of these tags.</li>
+    }
+  </ul>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  p,
+  ul {
+    margin: 0;
+  }
+  small {
+    color: var(--ui-muted-foreground);
+  }
+</style>

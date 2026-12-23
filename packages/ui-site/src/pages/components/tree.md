@@ -27,6 +27,24 @@ description: "A file tree or nested navigation: arrows open, close and move thro
 
 <<< ../../registry/tree-demo.tscl
 
+## Examples
+
+### Move to a folder
+
+Pick a folder with Enter or a click (`onSelect`), and Move says where the file goes. Folders open with → and close with ←.
+
+<div class="demo-frame"><treeMoveDemo /></div>
+
+<<< ../../registry/tree-move-demo.tscl
+
+### Help centre
+
+Topics in a tree beside the article picked, as in a docs sidebar: topics open and close, articles show in the pane.
+
+<div class="demo-frame"><treeHelpDemo /></div>
+
+<<< ../../registry/tree-help-demo.tscl
+
 ## Options
 
 | Option | What it does |

@@ -1,0 +1,35 @@
+@import './autocomplete.css'
+@import uiAutocomplete from '@clarusjs/ui-primitives/autocomplete.tscl'
+{{-- A delivery city: the cities shipped to are suggested and complete in place, but a city not listed is still taken.
+     What the checkout would show follows the city. --}}
+
+<script lang="ts">
+  const days: Record<string, string> = { Nairobi: '1–2 days', Mombasa: '2–3 days', Kisumu: '2–3 days', Nakuru: '2 days', Eldoret: '3 days', Kampala: '3–4 days', Kigali: '4–5 days', 'Dar es Salaam': '4–5 days' }
+  const cities = Object.keys(days)
+  let city = state('')
+  const known = derived(() => cities.find((c) => c.toLowerCase() === city.trim().toLowerCase()))
+</script>
+
+<div class="address">
+  <uiAutocomplete id="ship-city" label="Delivery city" name="city" placeholder="Nairobi" [inline]="true" [suggestions]="cities" [(value)]="city" />
+  <p class="out" aria-live="polite">
+    @if (known) {
+      Delivered to {{ known }} in {{ days[known] }}.
+    } @else if (city.trim()) {
+      We don't list {{ city.trim() }} yet: we'll email a delivery date.
+    } @else {
+      Type a city to see the delivery time.
+    }
+  </p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    max-width: 24rem;
+  }
+  p {
+    margin: 0;
+  }
+</style>

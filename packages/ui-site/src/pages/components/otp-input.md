@@ -27,6 +27,24 @@ The part, `otp-field.tscl`, comes from `@clarusjs/ui-primitives`; the look is `o
 
 A paste fills every box from the first; a click puts the caret on the box under the pointer (or the first empty one).
 
+## Examples
+
+### Verify a phone
+
+The code is checked on `(complete)`, as soon as the last digit is in. A wrong one is cleared through `[(value)]`, with a reason, so the next can be typed straight away. The code here is 424242.
+
+<div class="demo-frame"><otpInputVerifyDemo /></div>
+
+<<< ../../registry/otp-input-verify-demo.tscl
+
+### Backup code
+
+Two-step sign-in: six digits from an authenticator app, or an eight-digit backup code (`[length]="8"`) when the phone isn't at hand.
+
+<div class="demo-frame"><otpInputBackupDemo /></div>
+
+<<< ../../registry/otp-input-backup-demo.tscl
+
 ## API
 
 <componentApi name="otp-input" />

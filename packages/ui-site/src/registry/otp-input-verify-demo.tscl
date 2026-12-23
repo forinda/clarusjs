@@ -1,0 +1,40 @@
+@import './otp-input.css'
+@import uiOtpField from '@clarusjs/ui-primitives/otp-field.tscl'
+@import uiButton from './button.tscl'
+{{-- Verifying a phone: the code is checked as soon as the sixth digit is in. A wrong one is cleared, with a reason, so
+     the next can be typed at once. The code here is 424242. --}}
+
+<script lang="ts">
+  let code = state('')
+  let status = state<'waiting' | 'wrong' | 'verified' | 'resent'>('waiting')
+  function check(entered: string) {
+    if (entered === '424242') status = 'verified'
+    else {
+      status = 'wrong'
+      code = ''
+    }
+  }
+</script>
+
+<div class="verify">
+  @if (status === 'verified') {
+    <p class="out" role="status">Phone verified.</p>
+  } @else {
+    <uiOtpField id="verify-code" label="Code from the text message" name="code" [(value)]="code" (complete)="check($event)" />
+    <p class="out" [role]="status === 'wrong' ? 'alert' : 'status'">
+      {{ status === 'wrong' ? "That code doesn't match. Try again." : status === 'resent' ? 'A new code is on its way.' : 'We sent a 6-digit code to +254 7•• ••• 321.' }}
+    </p>
+    <uiButton variant="ghost" (click)="status = 'resent'; code = ''">Send a new code</uiButton>
+  }
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: start;
+  }
+  p {
+    margin: 0;
+  }
+</style>

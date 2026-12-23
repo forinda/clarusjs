@@ -25,6 +25,24 @@ Bind the checked values with `[(value)]`, a string array. `(change)` comes first
 
 <<< ../../registry/checkbox-group-demo.tscl
 
+## Examples
+
+### Notification settings
+
+The channels to hear on, with Every channel ticking them all. Save is enabled only once something changed, and the line beside it says what is saved.
+
+<div class="demo-frame"><checkboxGroupNotifyDemo /></div>
+
+<<< ../../registry/checkbox-group-notify-demo.tscl
+
+### Access
+
+Edit includes View, so while Edit is ticked View stays on and is disabled. The sentence under it is what the teammate is told.
+
+<div class="demo-frame"><checkboxGroupAccessDemo /></div>
+
+<<< ../../registry/checkbox-group-access-demo.tscl
+
 ## API
 
 <componentApi name="checkbox-group" />

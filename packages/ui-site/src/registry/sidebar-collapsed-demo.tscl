@@ -1,0 +1,36 @@
+@import './sidebar.css'
+@import uiSidebar from '@clarusjs/ui-primitives/sidebar.tscl'
+@import uiSidebarTrigger from '@clarusjs/ui-primitives/sidebar-trigger.tscl'
+{{-- A reading layout that starts with its sidebar folded away ([collapsed]), so the article has the room; the trigger
+     brings the chapters back. --}}
+
+<div class="reader">
+  <uiSidebar id="book-nav" label="Chapters" [collapsed]="true">
+    <a href="#book-1" aria-current="page">1. The ferry</a>
+    <a href="#book-2">2. The island</a>
+    <a href="#book-3">3. The storm</a>
+  </uiSidebar>
+  <article class="main">
+    <uiSidebarTrigger target="book-nav">Chapters</uiSidebarTrigger>
+    <h4 id="book-1">1. The ferry</h4>
+    <p>The ferry left at dawn. By the time the mist lifted, the island was a green line on the water.</p>
+  </article>
+</div>
+
+<style scoped>
+  :scope {
+    display: flex;
+    min-height: 220px;
+    overflow: hidden;
+  }
+  .main {
+    display: grid;
+    gap: var(--ui-space-2);
+    align-content: start;
+    padding: var(--ui-space-4);
+  }
+  h4,
+  p {
+    margin: 0;
+  }
+</style>

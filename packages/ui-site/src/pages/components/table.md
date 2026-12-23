@@ -19,6 +19,24 @@ description: "A native table that scrolls sideways on small screens."
 
 <<< ../../registry/table-demo.tscl
 
+## Examples
+
+### Plans compared
+
+Each feature is a row header (`scope="row"`), so a screen reader names it with every cell; ✓ and – carry the words Included and Not included too.
+
+<div class="demo-frame"><tablePlansDemo /></div>
+
+<<< ../../registry/table-plans-demo.tscl
+
+### Invoices
+
+Status as a badge with a word, not only a colour; amounts right-aligned in tabular figures; the total in a `<tfoot>` row.
+
+<div class="demo-frame"><tableInvoicesDemo /></div>
+
+<<< ../../registry/table-invoices-demo.tscl
+
 ## API
 
 <componentApi name="table" />

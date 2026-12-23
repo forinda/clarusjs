@@ -1,0 +1,60 @@
+@import './menubar.css'
+@import uiMenubar from '@clarusjs/ui-primitives/menubar.tscl'
+@import uiMenu from '@clarusjs/ui-primitives/menu.tscl'
+@import uiMenuTrigger from '@clarusjs/ui-primitives/menu-trigger.tscl'
+@import uiMenuList from '@clarusjs/ui-primitives/menu-list.tscl'
+@import uiMenuRadioGroup from '@clarusjs/ui-primitives/menu-radio-group.tscl'
+@import uiMenuRadioItem from '@clarusjs/ui-primitives/menu-radio-item.tscl'
+{{-- A notes app's menubar: Sort and Show act on the list under it. Each is a radio group bound to the choice in
+     force ([(value)]), so it shows checked, and picking one keeps the menu open. --}}
+
+<script lang="ts">
+  const notes = [
+    { title: 'Groceries', edited: 3, starred: false },
+    { title: 'Book list', edited: 1, starred: true },
+    { title: 'Trip to Lamu', edited: 2, starred: true },
+  ]
+  let sort = state('edited')
+  let show = state('all')
+  const list = derived(() =>
+    notes.filter((n) => show === 'all' || n.starred).slice().sort((a, b) => (sort === 'title' ? a.title.localeCompare(b.title) : a.edited - b.edited)),
+  )
+</script>
+
+<div class="notes">
+  <uiMenubar label="Notes">
+    <uiMenu id="notes-sort">
+      <uiMenuTrigger role="menuitem">Sort</uiMenuTrigger>
+      <uiMenuList>
+        <uiMenuRadioGroup label="Sort by" [(value)]="sort">
+          <uiMenuRadioItem value="edited">Last edited</uiMenuRadioItem>
+          <uiMenuRadioItem value="title">Title</uiMenuRadioItem>
+        </uiMenuRadioGroup>
+      </uiMenuList>
+    </uiMenu>
+    <uiMenu id="notes-show">
+      <uiMenuTrigger role="menuitem">Show</uiMenuTrigger>
+      <uiMenuList>
+        <uiMenuRadioGroup label="Show" [(value)]="show">
+          <uiMenuRadioItem value="all">All notes</uiMenuRadioItem>
+          <uiMenuRadioItem value="starred">Starred only</uiMenuRadioItem>
+        </uiMenuRadioGroup>
+      </uiMenuList>
+    </uiMenu>
+  </uiMenubar>
+  <ol aria-label="Notes">
+    @for (n of list; track n.title) {
+      <li>{{ n.title }}{{ n.starred ? ' ★' : '' }}</li>
+    }
+  </ol>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  ol {
+    margin: 0;
+  }
+</style>

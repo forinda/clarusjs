@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The bundled compiler marks a `@for` row whose wiring can wait (`lazy:` in compiled output), so the browser wires a server row only once it's needed (#1301). Nothing changes in the editor.
+- The bundled compiler writes a `@for` row's `row.id === selected` as a read of one flag per key, so the browser re-runs only the rows whose answer changed (#1301). Nothing changes in the editor.
+- The bundled compiler accepts `[(value.trim)]`, `[(value.number)]` and `[(value.lazy)]` on a text field or a `<textarea>`; a misspelled modifier, or one elsewhere, is an error that says which it takes (#833).
+- The bundled compiler accepts `.exact`, the mouse buttons `.left`, `.middle` and `.right` on mouse events, and `.ctrl`, `.shift`, `.alt` and `.meta` on mouse events too; `(click.right)`, and `.exact` on an event without keys or buttons, are errors that say what to write instead (#832).
 - The bundled compiler accepts `@transition` around an `@await`, and type-checks its name and options as around an `@if` (#909).
 - The bundled compiler wires a component's slot content with the context the component rendered it with: a `@for` row added in the browser that holds a menu (`<uiMenu>` with its trigger and items) no longer fails with `reads context "menu", which no component around it provides` (#1783).
 - The bundled compiler accepts fallback content in an island's `<slot>` (`<slot>Nothing here yet</slot>`), which the server shows when nothing fills it. Fallback that reads state or inputs, or binds events, is an error that says to use `@if (!$slots.name)` beside the slot instead (#1263).

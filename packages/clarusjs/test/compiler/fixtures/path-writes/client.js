@@ -30,5 +30,6 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
       __cl_text(__cl_h[1], () => t.get().done);
       __cl_on(__cl_c1, 0, "click", ($event) => { toggle($index.get()) });
     },
+    lazy: { on: ["click"], deps: () => { }, sel: [] },
   }, null);
 }

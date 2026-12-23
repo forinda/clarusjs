@@ -246,3 +246,59 @@ test('#1711 review: a .passive handler can\'t cancel the event next to ordinary 
   const fire = (sel: string, bubbles: boolean) => { const e = new Event('x', { bubbles, cancelable: true }); document.querySelector(sel)!.dispatchEvent(e); return e.defaultPrevented }
   expect([fire('.p', true), fire('.p', false), fire('.o', true), fire('.o', false)]).toEqual([false, false, true, true])
 })
+
+test('#832·11: .exact runs only with exactly the system keys written; with none, only with none held', async () => {
+  const { log } = await mount(`<script>
+  let got = state('')
+</script>
+<input (keydown.ctrl.enter.exact)="got += 'C'" (keydown.enter.exact)="got += 'E'">
+<button (click.exact)="got += 'k'">b</button>
+<output>{{ got }}</output>
+`, 'exact')
+  const input = document.querySelector('input')!
+  const key = (init: KeyboardEventInit) => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, ...init }))
+  key({ ctrlKey: true }) // C only: E wants no system key
+  key({ ctrlKey: true, shiftKey: true }) // neither: a key held that isn't written
+  key({}) // E
+  const button = document.querySelector('button')!
+  button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  button.dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }))
+  await Promise.resolve()
+  expect(log()).toBe('CEk')
+})
+
+test('#832·11: .left, .middle and .right are mouse buttons on mouse events, and system keys work there too', async () => {
+  const { log } = await mount(`<script>
+  let got = state('')
+</script>
+<div (mousedown.middle)="got += 'm'" (mousedown.right)="got += 'r'" (mousedown.left.shift)="got += 'L'"></div>
+<input (keydown.left)="got += '←'">
+<output>{{ got }}</output>
+`, 'buttons')
+  const div = document.querySelector('div')!
+  const down = (init: MouseEventInit) => div.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, ...init }))
+  down({ button: 1 })
+  down({ button: 2 })
+  down({ button: 0 }) // no shift: skipped
+  down({ button: 0, shiftKey: true })
+  // on a key event .left is still the arrow
+  document.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+  await Promise.resolve()
+  expect(log()).toBe('mrL←')
+})
+
+test('#832·11: a button on click, or .exact where there are no keys or buttons, is a located error', () => {
+  const at = (s: string) => { try { compile(s, { file: 'x.tscl', target: 'client' }); return '' } catch (e) { return (e as ClarusError).message } }
+  const island = (t: string) => `<script>\n  let n = state(0)\n</script>\n${t}\n`
+  expect(at(island('<button (click.right)="n++"></button>'))).toMatch(/^x\.tscl:4:9 .*\(click\) fires for the main button only: use \(contextmenu\) for \.right, \(auxclick\.middle\) for \.middle/)
+  expect(at(island('<input (input.exact)="n++">'))).toMatch(/^x\.tscl:4:8 .*\.exact is for key and mouse events/)
+  expect(at(island('<input (input.ctrl)="n++">'))).toMatch(/\.ctrl is a key: for key and mouse events/)
+  expect(at(island('<button (click.left)="n++"></button>'))).toBe('')
+})
+
+test('#832·11: (auxclick.middle) and (contextmenu.right) are fine; the guards read the button', () => {
+  const code = compile('<script>\n  let n = state(0)\n</script>\n<a (auxclick.middle)="n++" (contextmenu.right.exact)="n--">x</a>\n', { file: 'x.tscl', target: 'client' }).code
+  expect(code).toContain('$event.button === 1')
+  expect(code).toContain('($event.button === 2) && !$event.ctrlKey && !$event.shiftKey && !$event.altKey && !$event.metaKey')
+  expect(code).not.toContain('isComposing')
+})

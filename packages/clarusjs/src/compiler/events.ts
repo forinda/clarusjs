@@ -7,6 +7,11 @@ const KEYS: Record<string, string> = {
 }
 const SYSTEM = ['ctrl', 'shift', 'alt', 'meta']
 const KEY_EVENTS = new Set(['keydown', 'keyup', 'keypress'])
+// #832·11: events with a button (MouseEvent.button) and system keys: .left/.middle/.right, .ctrl…, .exact
+const MOUSE_EVENTS = new Set(['click', 'dblclick', 'auxclick', 'contextmenu', 'mousedown', 'mouseup', 'pointerdown', 'pointerup'])
+const BUTTONS: Record<string, number> = { left: 0, middle: 1, right: 2 }
+const bare = (type: string) => type.replace(/^(window|document):/i, '')
+const mouse = (type: string) => MOUSE_EVENTS.has(bare(type))
 const ORDER = ['prevent', 'stop', 'self', 'once', 'passive']
 
 /** (name.mods): the event type, and its modifiers in the order written. */
@@ -23,26 +28,38 @@ export function modifierError(type: string, mods: string[]): string | null {
   for (const m of mods) {
     const key = m.toLowerCase()
     if (ORDER.includes(key)) continue
-    if (KEYS[key] || SYSTEM.includes(key) || /^[a-z0-9]$/.test(key)) {
-      // (document:keydown.esc): targetWarning says what's wrong with it
-      if (!KEY_EVENTS.has(type.replace(/^(window|document):/i, ''))) return `.${m} is a key: for ${[...KEY_EVENTS].map((e) => `(${e})`).join(', ').replace(/, ([^,]*)$/, ' and $1')}`
+    if (mouse(type) && key in BUTTONS) {
+      if (key != 'left' && /^(dbl)?click$/.test(bare(type))) return `(${type}) fires for the main button only: use (contextmenu) for .right, (auxclick.middle) for .middle`
       continue
     }
-    return `unknown modifier .${m}: use ${ORDER.join(', ')}, a key (enter, esc, space, tab, up, down, left, right, a letter…) or ctrl, shift, alt, meta`
+    if (key == 'exact' || SYSTEM.includes(key)) {
+      if (!KEY_EVENTS.has(bare(type)) && !mouse(type)) return `.${m} ${key == 'exact' ? 'is' : 'is a key:'} for key and mouse events: (keydown), (keyup), (click), (mousedown)…`
+      continue
+    }
+    if (KEYS[key] || /^[a-z0-9]$/.test(key)) {
+      // (document:keydown.esc): targetWarning says what's wrong with it
+      if (!KEY_EVENTS.has(bare(type))) return `.${m} is a key: for ${[...KEY_EVENTS].map((e) => `(${e})`).join(', ').replace(/, ([^,]*)$/, ' and $1')}`
+      continue
+    }
+    return `unknown modifier .${m}: use ${ORDER.join(', ')}, a key (enter, esc, space, tab, up, down, left, right, a letter…), ctrl, shift, alt, meta, exact, or a mouse button (left, middle, right)`
   }
   return null
 }
 
-/** The guard: keys and .self first (a miss does nothing), then .once (`__cl_done`), .prevent, .stop. */
-export function guardCode(mods: string[]): string {
+/** The guard: keys, buttons and .self first (a miss does nothing), then .once (`__cl_done`), .prevent, .stop. */
+export function guardCode(mods: string[], type = ''): string {
   const keys = mods.map((m) => m.toLowerCase())
   const tests: string[] = []
-  const named = keys.filter((k) => KEYS[k] || /^[a-z0-9]$/.test(k))
+  const buttons = mouse(type) ? keys.filter((k) => k in BUTTONS) : []
+  const named = keys.filter((k) => !buttons.includes(k) && (KEYS[k] || /^[a-z0-9]$/.test(k)))
   if (named.length) tests.push(`(${named.map((k) => (KEYS[k] ? `$event.key === ${JSON.stringify(KEYS[k])}` : `$event.key?.toLowerCase() === ${JSON.stringify(k)}`)).join(' || ')})`)
-  for (const s of SYSTEM) if (keys.includes(s)) tests.push(`$event.${s}Key`)
   // #832·11: a keystroke an IME is composing (CJK input) isn't the key: Safari sends the Enter that confirms it with
   // isComposing false but keyCode 229. Only with key modifiers: Android keyboards send 229 for every key.
-  if (tests.length) tests.unshift('!$event.isComposing && $event.keyCode != 229')
+  if (named.length || !mouse(type) && keys.some((k) => SYSTEM.includes(k))) tests.unshift('!$event.isComposing && $event.keyCode != 229')
+  if (buttons.length) tests.push(`(${buttons.map((b) => `$event.button === ${BUTTONS[b]}`).join(' || ')})`)
+  // .exact: the system keys held are exactly those written (none, when none is)
+  for (const s of SYSTEM) if (keys.includes(s)) tests.push(`$event.${s}Key`)
+    else if (keys.includes('exact')) tests.push(`!$event.${s}Key`)
   if (keys.includes('self')) tests.push('$event.target === __cl_el')
   let code = tests.length ? `if (!(${tests.join(' && ')})) return; ` : ''
   if (keys.includes('once')) code += 'if (__cl_done) return; __cl_done = true; '

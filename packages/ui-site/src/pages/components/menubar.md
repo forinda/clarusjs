@@ -28,6 +28,24 @@ In the demo the menus act on the document: File makes a new one or saves it, Edi
 
 <<< ../../registry/menubar-demo.tscl
 
+## Examples
+
+### Sort and show
+
+A notes app's menubar: Sort and Show act on the list under it, and each menu marks the choice in force with `role="menuitemradio"` and `aria-checked`.
+
+<div class="demo-frame"><menubarNotesDemo /></div>
+
+<<< ../../registry/menubar-notes-demo.tscl
+
+### Format and align
+
+Bold and Italic are checkbox items (`role="menuitemcheckbox"`, bound with `[(checked)]`), the alignment a radio group: picking one keeps the menu open, and the paragraph follows.
+
+<div class="demo-frame"><menubarFormatDemo /></div>
+
+<<< ../../registry/menubar-format-demo.tscl
+
 ## API
 
 <componentApi name="menubar" />

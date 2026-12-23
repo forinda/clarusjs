@@ -1,0 +1,54 @@
+@import './menubar.css'
+@import uiMenubar from '@clarusjs/ui-primitives/menubar.tscl'
+@import uiMenu from '@clarusjs/ui-primitives/menu.tscl'
+@import uiMenuTrigger from '@clarusjs/ui-primitives/menu-trigger.tscl'
+@import uiMenuList from '@clarusjs/ui-primitives/menu-list.tscl'
+@import uiMenuCheckboxItem from '@clarusjs/ui-primitives/menu-checkbox-item.tscl'
+@import uiMenuRadioGroup from '@clarusjs/ui-primitives/menu-radio-group.tscl'
+@import uiMenuRadioItem from '@clarusjs/ui-primitives/menu-radio-item.tscl'
+{{-- An editor's Format and Align menus: Bold and Italic are on or off (checkbox items), the alignment is one of three
+     (a radio group), and the paragraph follows them as they're picked. --}}
+
+<script lang="ts">
+  let bold = state(false)
+  let italic = state(false)
+  let align = state('start')
+</script>
+
+<div class="format">
+  <uiMenubar label="Text">
+    <uiMenu id="fmt-format">
+      <uiMenuTrigger role="menuitem">Format</uiMenuTrigger>
+      <uiMenuList>
+        <uiMenuCheckboxItem shortcut="⌘B" [(checked)]="bold">Bold</uiMenuCheckboxItem>
+        <uiMenuCheckboxItem shortcut="⌘I" [(checked)]="italic">Italic</uiMenuCheckboxItem>
+      </uiMenuList>
+    </uiMenu>
+    <uiMenu id="fmt-align">
+      <uiMenuTrigger role="menuitem">Align</uiMenuTrigger>
+      <uiMenuList>
+        <uiMenuRadioGroup label="Alignment" [(value)]="align">
+          <uiMenuRadioItem value="start">Left</uiMenuRadioItem>
+          <uiMenuRadioItem value="center">Centre</uiMenuRadioItem>
+          <uiMenuRadioItem value="end">Right</uiMenuRadioItem>
+        </uiMenuRadioGroup>
+      </uiMenuList>
+    </uiMenu>
+  </uiMenubar>
+  <p class="text" [style]="'text-align: ' + align + '; font-weight: ' + (bold ? 700 : 400) + '; font-style: ' + (italic ? 'italic' : 'normal')">
+    The ferry left at dawn.
+  </p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  .text {
+    margin: 0;
+    padding: var(--ui-space-3);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-md);
+  }
+</style>

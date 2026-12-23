@@ -1,0 +1,12 @@
+<script lang="ts">
+  let name = state('')
+  let age = state<number | string>(30)
+  let bio = state('')
+</script>
+
+<form>
+  <input name="name" placeholder="Ada Lovelace" [(value.trim)]="name" />
+  <input name="age" inputmode="numeric" placeholder="30" [(value.number)]="age" />
+  <textarea name="bio" placeholder="A line about you" [(value.lazy.trim)]="bio"></textarea>
+  <output>{{ name }} ({{ age }}): {{ bio }}</output>
+</form>

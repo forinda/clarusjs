@@ -1,0 +1,50 @@
+@import uiTable from './table.tscl'
+@import uiBadge from './badge.tscl'
+{{-- Invoices with their status as a badge (a word, not only a colour), amounts right-aligned in tabular figures, and
+     the total in a footer row. --}}
+
+<script server>
+  const invoices = [
+    { id: 'INV-1042', client: 'Mwangi & Co', status: 'Paid', amount: 1250 },
+    { id: 'INV-1043', client: 'Lakeside Clinic', status: 'Due', amount: 480 },
+    { id: 'INV-1044', client: 'Ada Studio', status: 'Overdue', amount: 2100 },
+  ]
+  const variant = { Paid: 'success', Due: 'info', Overdue: 'destructive' }
+  const eur = (n) => '€' + n.toLocaleString('en', { minimumFractionDigits: 2 })
+</script>
+
+<div class="invoices">
+  <uiTable caption="Invoices, March">
+    <thead>
+      <tr>
+        <th scope="col">Invoice</th>
+        <th scope="col">Client</th>
+        <th scope="col">Status</th>
+        <th scope="col" class="num">Amount</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (i of invoices; track i.id) {
+        <tr>
+          <td>{{ i.id }}</td>
+          <td>{{ i.client }}</td>
+          <td><uiBadge [variant]="variant[i.status]">{{ i.status }}</uiBadge></td>
+          <td class="num">{{ eur(i.amount) }}</td>
+        </tr>
+      }
+    </tbody>
+    <tfoot>
+      <tr>
+        <th scope="row" colspan="3">Total</th>
+        <td class="num">{{ eur(invoices.reduce((s, i) => s + i.amount, 0)) }}</td>
+      </tr>
+    </tfoot>
+  </uiTable>
+</div>
+
+<style scoped>
+  .num {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

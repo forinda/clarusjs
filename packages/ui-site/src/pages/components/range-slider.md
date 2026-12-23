@@ -27,6 +27,24 @@ For a plain styled range input with no JavaScript, see [Slider](/components/slid
 
 <keyTable name="range-slider" />
 
+## Examples
+
+### Price filter
+
+Two thumbs, kept €20 apart (`[gap]`), narrow the hotels listed. `[thumbLabels]` names each thumb for screen readers.
+
+<div class="demo-frame"><rangeSliderFilterDemo /></div>
+
+<<< ../../registry/range-slider-filter-demo.tscl
+
+### Reading settings
+
+Text size and line spacing, each applied to the passage as the thumb moves. `[marks]` shows the sizes to aim for.
+
+<div class="demo-frame"><rangeSliderReadingDemo /></div>
+
+<<< ../../registry/range-slider-reading-demo.tscl
+
 ## API
 
 <componentApi name="range-slider" />

@@ -1,0 +1,22 @@
+<script lang="ts">
+  let rows = state([{ id: 1, label: 'Ada' }, { id: 2, label: 'Grace' }])
+  let selected = state(0)
+  let suffix = state('')
+  function shout(label: string) { return label.toUpperCase() + suffix }
+</script>
+
+<div>
+<!-- waits: holes read only the row and outer state, its event bubbles -->
+<ul>
+  @for (row of rows; track row.id) {
+    <li [class.on]="row.id === selected" (click)="selected = row.id">{{ row.label + suffix }}</li>
+  }
+</ul>
+
+<!-- wired at once: a hole calls a function, whose reads aren't known -->
+<ol>
+  @for (row of rows; track row.id) {
+    <li>{{ shout(row.label) }}</li>
+  }
+</ol>
+</div>

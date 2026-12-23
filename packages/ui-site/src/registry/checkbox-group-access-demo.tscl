@@ -1,0 +1,34 @@
+@import './checkbox-group.css'
+@import uiCheckboxGroup from '@clarusjs/ui-primitives/checkbox-group.tscl'
+@import uiCheckboxItem from '@clarusjs/ui-primitives/checkbox-item.tscl'
+{{-- What a teammate may do in a project: Edit needs View, so View can't be unticked while Edit is on. The sentence
+     under it is what they'll be told. --}}
+
+<script lang="ts">
+  let can = state<string[]>(['view', 'comment'])
+  const access = derived(() => (can.includes('edit') && !can.includes('view') ? [...can, 'view'] : can))
+  const verbs: Record<string, string> = { view: 'view', comment: 'comment on', edit: 'edit' }
+  const sentence = derived(() => {
+    const list = ['view', 'comment', 'edit'].filter((v) => access.includes(v)).map((v) => verbs[v])
+    return list.length ? 'Grace can ' + new Intl.ListFormat('en').format(list) + ' the project.' : 'Grace has no access to the project.'
+  })
+</script>
+
+<div class="access">
+  <uiCheckboxGroup name="access" label="Grace can" [(value)]="can">
+    <uiCheckboxItem value="view" label="View" [disabled]="access.includes('edit')" />
+    <uiCheckboxItem value="comment" label="Comment" />
+    <uiCheckboxItem value="edit" label="Edit (includes View)" />
+  </uiCheckboxGroup>
+  <p class="out" aria-live="polite">{{ sentence }}</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  p {
+    margin: 0;
+  }
+</style>

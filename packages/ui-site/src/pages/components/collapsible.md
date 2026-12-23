@@ -19,6 +19,24 @@ description: "Content that opens and closes under a trigger, on native details."
 
 <<< ../../registry/collapsible-demo.tscl
 
+## Examples
+
+### FAQ
+
+Each question opens on its own, the first open to start with (`[open]`). It's native `<details>`, so no JavaScript, and find-in-page opens the one that matches.
+
+<div class="demo-frame"><collapsibleFaqDemo /></div>
+
+<<< ../../registry/collapsible-faq-demo.tscl
+
+### Order summary
+
+A checkout's summary folded on a small screen, with the total in the trigger so it shows without opening.
+
+<div class="demo-frame"><collapsibleSummaryDemo /></div>
+
+<<< ../../registry/collapsible-summary-demo.tscl
+
 ## API
 
 <componentApi name="collapsible" />

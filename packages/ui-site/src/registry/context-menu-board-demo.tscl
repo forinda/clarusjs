@@ -1,0 +1,62 @@
+@import './context-menu.css'
+@import uiContextMenu from '@clarusjs/ui-primitives/context-menu.tscl'
+@import uiMenuList from '@clarusjs/ui-primitives/menu-list.tscl'
+@import uiMenuItem from '@clarusjs/ui-primitives/menu-item.tscl'
+{{-- A board's own menu: Add a note, or Clear the board (disabled while it's empty). --}}
+
+<script lang="ts">
+  const colours = ['#fde68a', '#bbf7d0', '#bfdbfe']
+  let notes = state<string[]>([])
+  function act(action: string) {
+    if (action === 'add') notes = [...notes, 'Note ' + (notes.length + 1)]
+    if (action === 'clear') notes = []
+  }
+</script>
+
+<div class="board-wrap">
+  <uiContextMenu id="board" (select)="act($event)">
+    <div class="board" tabindex="0" aria-label="Board: right-click, or Shift+F10, for its menu">
+      @for (n of notes; track n) {
+        <span class="note" [style]="'background: ' + colours[$index % 3]">{{ n }}</span>
+      } @empty {
+        <span class="hint">Right-click to add a note.</span>
+      }
+    </div>
+    <uiMenuList>
+      <uiMenuItem value="add">Add a note</uiMenuItem>
+      <uiMenuItem value="clear" [disabled]="!notes.length">Clear the board</uiMenuItem>
+    </uiMenuList>
+  </uiContextMenu>
+  <p class="out" aria-live="polite">{{ notes.length }} {{ notes.length === 1 ? 'note' : 'notes' }}</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  .board {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-2);
+    align-content: start;
+    min-height: 8rem;
+    padding: var(--ui-space-3);
+    border: 1px dashed var(--ui-border);
+    border-radius: var(--ui-radius-md);
+  }
+  .board:focus-visible {
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+  }
+  .note {
+    padding: var(--ui-space-2) var(--ui-space-3);
+    color: #1f2937;
+    border-radius: var(--ui-radius-sm);
+  }
+  .hint {
+    color: var(--ui-muted);
+  }
+  p {
+    margin: 0;
+  }
+</style>

@@ -1,0 +1,15 @@
+<script lang="ts">
+  let rows = state([{ id: 1, label: 'Ada' }, { id: 2, label: 'Grace' }])
+  let selected = state(0)
+</script>
+
+<table>
+  <tbody>
+    @for (row of rows; track row.id) {
+      <tr [class.selected]="row.id === selected" [aria-selected]="selected === row.id">
+        <td (click)="selected = row.id">{{ row.label }}</td>
+        <td>{{ row.id !== selected ? 'pick' : 'picked' }}</td>
+      </tr>
+    }
+  </tbody>
+</table>

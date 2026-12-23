@@ -1,0 +1,54 @@
+@import './number-field.css'
+@import uiNumberField from '@clarusjs/ui-primitives/number-field.tscl'
+{{-- Quantities in a basket, each kept within what's in stock; the line totals and the total follow. An emptied
+     field counts as none. --}}
+
+<script lang="ts">
+  const items = [
+    { id: 'mug', name: 'Mug', price: 12, stock: 6 },
+    { id: 'tee', name: 'T-shirt', price: 25, stock: 3 },
+  ]
+  let qty = state<Record<string, number | null>>({ mug: 2, tee: 1 })
+  const eur = (n: number) => '€' + n.toFixed(2)
+  const total = derived(() => items.reduce((s, i) => s + i.price * (qty[i.id] ?? 0), 0))
+</script>
+
+<div class="cart">
+  <ul aria-label="Basket">
+    @for (i of items; track i.id) {
+      <li>
+        <uiNumberField [id]="'qty-' + i.id" [label]="i.name + ' (' + i.stock + ' in stock)'" placeholder="0" [min]="0" [max]="i.stock" [(value)]="qty[i.id]" />
+        <span class="line">{{ eur(i.price * (qty[i.id] ?? 0)) }}</span>
+      </li>
+    }
+  </ul>
+  <p>Total: <strong class="out">{{ eur(total) }}</strong></p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    max-width: 26rem;
+  }
+  ul {
+    display: grid;
+    gap: var(--ui-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    gap: var(--ui-space-3);
+    align-items: end;
+    justify-content: space-between;
+  }
+  .line {
+    font-variant-numeric: tabular-nums;
+    padding-block-end: var(--ui-space-2);
+  }
+  p {
+    margin: 0;
+  }
+</style>

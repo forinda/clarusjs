@@ -127,8 +127,62 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   if (hot) out += `\nif (import.meta.hot) { import.meta.hot.accept(); if (import.meta.hot.data.cl) __cl_swap(import.meta.url); import.meta.hot.data.cl = 1 }\n`
   // #1299: a change in place to a state, compiled to a copy along its path (in the script or a handler).
   if (out.includes('__cl_row(')) out = `import { row as __cl_row } from 'clarusjs/runtime'\n${out}`
+  if (out.includes('__cl_is(')) out = `import { is as __cl_is } from 'clarusjs/runtime'\n${out}`
   if (out.includes('__cl_write(')) out = `import { write as __cl_write } from 'clarusjs/runtime'\n${out}`
   return out
+}
+
+// Events that bubble: a row's handler for one is found once the row is wired on the way down (capture), lazily
+const BUBBLING = new Set('click dblclick auxclick contextmenu input change submit reset keydown keyup keypress pointerdown pointerup pointerover pointerout mousedown mouseup mouseover mouseout focusin focusout wheel touchstart touchend touchmove dragstart dragend dragover dragenter dragleave drop beforeinput copy cut paste'.split(' '))
+// Globals a row's hole may read without making its reads unknown
+const PURE = new Set('Math Number String Boolean JSON Intl Date Array Object undefined NaN Infinity isNaN isFinite parseInt parseFloat encodeURIComponent'.split(' '))
+/**
+ * #1301 P9: a @for row the server rendered can wait to be wired when its wiring is only holes, attributes and events
+ * of bubbling types, and its holes and attributes read only the row, outer signals and plain globals: what then wires
+ * it is known. `{ on, deps, sel }`: the event types, the outer reads, and the `__cl_is(S, row.KEY)` ones (only the
+ * rows with S's old and new value wire). Null: wired at once.
+ */
+function lazyRow(wire: string[], item: string, local: Set<string>, outer: Signals): string | null {
+  const on = new Set<string>(), deps = new Set<string>(), sel = new Map<string, string>()
+  for (const line of wire) {
+    const l = line.trim()
+    const ev = /^__cl_on\(__cl_c\d+, \d+, "([\w.]+)"/.exec(l)
+    if (ev) { const t = ev[1]!.split('.')[0]!; if (!BUBBLING.has(t)) return null; on.add(t); continue }
+    if (/^const __cl_h = __cl_holes\(__cl_c\d+\);?$/.test(l)) continue
+    // An attribute the browser changes too (a click checks a box): waking the row at that event would write the old
+    // value back before its handler runs, so the row is wired at once
+    if (/^__cl_attr\(__cl_c\d+, \d+, "(checked|value|selected|indeterminate|open)"/.test(l)) return null
+    const fx = /^(?:__cl_text\(__cl_h\[\d+\]|__cl_attr\(__cl_c\d+, \d+, "[^"]+"), \(\) => ([\s\S]*)\);?$/.exec(l) ?? /^const \$\w+ = __cl_derived\(\(\) => ([\s\S]*)\);?$/.exec(l)
+    if (!fx) return null
+    let body = fx[1]!.replace(new RegExp(`__cl_is\\((${ID}), ${item}\\.get\\(\\)((?:\\.${ID})+)\\)`, 'g'), (_, s: string, k: string) => { if (!outer.has(s)) return _; sel.set(s, k); return 'false' })
+    body = body.replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, '""') // strings say nothing about reads
+    for (const [, name] of body.matchAll(new RegExp(`(?<![\\w$.])(${ID})`, 'g'))) {
+      if (name!.startsWith('__cl_') && ['__cl_classValue', '__cl_styleValue'].includes(name!) || local.has(name!) || PURE.has(name!) || /^(true|false|null|typeof|void|in|of|instanceof|new)$/.test(name!)) continue
+      if (!outer.has(name!) || !body.includes(`${name}.get()`)) return null
+      deps.add(name!)
+    }
+  }
+  if (!on.size && !deps.size && !sel.size) return null
+  return `{ on: ${JSON.stringify([...on])}, deps: () => { ${[...deps].map((d) => `${d}.get(); `).join('')}}, sel: [${[...sel].map(([s, k]) => `[${s}, (${item}) => ${item}${k}]`).join(', ')}] }`
+}
+
+const ID = '[A-Za-z_$][\\w$]*'
+/**
+ * #1301 P6: in a row's wiring, `row.KEY === S` (or `S === row.KEY`, or `!==`), S a signal from outside the row, as
+ * `__cl_is(S, row.KEY)`: a change of S re-runs the two rows whose answer changed, not every row. Only where the
+ * comparison is a whole operand (nothing binding tighter on either side: `row.id + 1 === s` stays).
+ */
+function selects(line: string, item: string, outer: Signals): string {
+  const key = `${item}\\.get\\(\\)((?:\\.${ID})+)`
+  const re = new RegExp(`(?:${key} (===|!==) (${ID})\\.get\\(\\)|(${ID})\\.get\\(\\) (===|!==) ${key})`, 'g')
+  return line.replace(re, (all, k1, op1, s1, s2, op2, k2, at: number, src: string) => {
+    const s = s1 ?? s2
+    const before = src.slice(0, at).trimEnd()
+    const after = src.slice(at + all.length).trimStart()
+    const free = (!before || /(?:[(,?:{[]|&&|\|\||=>|\breturn)$/.test(before)) && (!after || /^(?:[),:}\];\n]|\?(?!\.)|&&|\|\|)/.test(after))
+    if (s === item || !outer.has(s) || !free) return all
+    return `${(op1 ?? op2) === '!==' ? '!' : ''}__cl_is(${s}, ${item}.get()${k1 ?? k2})`
+  })
 }
 
 /** Rewrites expressions for the browser: reads of `signals` become `.get()`. */
@@ -168,7 +222,7 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
     let body = rewriteClient(e.handler, signals).trim()
     // $values (#444): values() in runtime/dom.ts, unless the handler declares its own.
     if (/\$values\b/.test(e.handler) && !/\b(?:const|let|var)\s+\$values\b/.test(e.handler)) body = `const $values = __cl_values(__cl_el, $event); ${body}`
-    const guard = guardCode(e.mods ?? [])
+    const guard = guardCode(e.mods ?? [], e.type)
     const end = body.includes('//') ? '\n  ' : ' ' // a trailing line comment must not swallow the closing `})`
     const fn = `${handlerAwaits(e.handler) ? 'async ' : ''}(${/__cl_el\b/.test(guard + body) ? '$event, __cl_el' : '$event'}) => { ${guard}${body}${end}}`
     lines.push(`__cl_on(${ctx}, ${e.index}, ${JSON.stringify(e.type + (e.mods?.some((m) => m.toLowerCase() === 'passive') ? '.passive' : ''))}, ${e.mods?.some((m) => m.toLowerCase() === 'once') ? `((__cl_done) => ${fn})(false)` : fn})`)
@@ -247,9 +301,10 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
       const rowSignals: Signals = new Map([...signals, ...loop.map((name) => [name, name === n.item ? 'derived' : 'state'] as const), ...derivedNames.map((name) => [name, 'derived'] as const), ...n.aliases.map((a) => [a.name, aliasKind(a.of)] as const)])
       const plain = rw.without([n.item, ...FOR_IMPLICIT, ...n.aliases.map((a) => a.name)])
       const key = n.track === null ? '$index' : wrapExpr(plain.expr(n.track))
-      const wire = [...rowDerived(n, ir.events), ...wiring(ir, n.nodes, `f${n.block}`, rowCtx, rowSignals, depth + 1)]
+      const wire = [...rowDerived(n, ir.events), ...wiring(ir, n.nodes, `f${n.block}`, rowCtx, rowSignals, depth + 1)].map((l) => selects(l, n.item.trim(), signals))
       const cx = places(n.nodes)
-      const row = `{\n    html: ${atPlace(n.nodes, rowParams(n, cx, true), htmlExpr(n.nodes, plain), cx)},\n    wire: ${fn(`${rowCtx}, ${loop.join(', ')}`, wire)},\n  }`
+      const later = n.transition ? null : lazyRow(wire, n.item.trim(), new Set([...rowSignals.keys()].filter((x) => !signals.has(x) || loop.includes(x) || derivedNames.includes(x))), signals)
+      const row = `{\n    html: ${atPlace(n.nodes, rowParams(n, cx, true), htmlExpr(n.nodes, plain), cx)},\n    wire: ${fn(`${rowCtx}, ${loop.join(', ')}`, wire)},${later ? `\n    lazy: ${later},` : ''}\n  }`
       const empty = n.empty
         ? `{\n    html: ${atPlace(n.empty, '', htmlExpr(n.empty, rw))},\n    wire: ${fn(rowCtx, wiring(ir, n.empty, `f${n.block}e`, rowCtx, signals, depth + 1))},\n  }`
         : 'null'

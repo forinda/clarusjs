@@ -1,0 +1,34 @@
+@import uiCollapsible from './collapsible.tscl'
+{{-- A FAQ: each question opens on its own, the first open to start with. Native <details>, so no JavaScript, and
+     the browser's find-in-page opens the one that matches. --}}
+
+<div class="faq">
+  <uiCollapsible [open]="true">
+    @slot('trigger') {
+      Can I change plans later?
+    }
+    <p>Yes. A change takes effect at once, and what you paid for the rest of the month counts toward the new plan.</p>
+  </uiCollapsible>
+  <uiCollapsible>
+    @slot('trigger') {
+      Do you offer refunds?
+    }
+    <p>Within 14 days of paying, for any reason. Write to billing and we'll send it back the way you paid.</p>
+  </uiCollapsible>
+  <uiCollapsible>
+    @slot('trigger') {
+      Where is my data stored?
+    }
+    <p>In the EU (Frankfurt), with a copy in a second region for backups.</p>
+  </uiCollapsible>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  p {
+    margin: 0;
+  }
+</style>

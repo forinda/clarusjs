@@ -29,7 +29,7 @@ for (const entry of registry) {
 
   // An island example (button-loading-demo) renders the component in the browser, so its page carries the component's
   // render code; the component itself compiles to none (test/registry.test.ts).
-  const islandExample = (entry.examples ?? []).some((x) => readFileSync(resolve(import.meta.dirname, '../src/registry', `${entry.name}-${x}-demo.tscl`), 'utf8').match(/<script[\s>]/))
+  const islandExample = (entry.examples ?? []).some((x) => readFileSync(resolve(import.meta.dirname, '../src/registry', `${entry.name}-${x}-demo.tscl`), 'utf8').match(/<script(?!\s+server)[\s>]/)) // a <script server> one runs at build time only
   if (!entry.island && !islandExample) {
     test(`${entry.name}: no JavaScript of its own`, async ({ page }) => {
       const scripts: string[] = []
@@ -419,7 +419,9 @@ test('context menu (#677): right-click opens it at the pointer; keys move and ch
   await expect(file).toBeFocused()
   // Delete takes the tile away, with Undo (focused: the tile it was on is gone) to bring it back
   await page.keyboard.press('Shift+F10')
+  await expect(menu.getByRole('menuitem', { name: 'Open' })).toBeFocused() // open, and its keys go to it
   await page.keyboard.press('End')
+  await expect(menu.getByRole('menuitem', { name: 'Delete' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.locator('.demo .out')).toHaveText('Deleted report.pdf')
   await expect(file).toHaveCount(0)

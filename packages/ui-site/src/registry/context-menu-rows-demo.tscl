@@ -1,0 +1,67 @@
+@import './context-menu.css'
+@import uiContextMenu from '@clarusjs/ui-primitives/context-menu.tscl'
+@import uiMenuList from '@clarusjs/ui-primitives/menu-list.tscl'
+@import uiMenuItem from '@clarusjs/ui-primitives/menu-item.tscl'
+{{-- A menu per row of a list (right-click, Shift+F10 or the context-menu key on a row): Mark read and Archive act on
+     that message, and an archived one leaves the list. --}}
+
+<script lang="ts">
+  let mail = state([
+    { id: 1, from: 'Grace', subject: 'Standup notes', read: false },
+    { id: 2, from: 'Linus', subject: 'Release 0.37', read: false },
+    { id: 3, from: 'Ada', subject: 'Lunch?', read: true },
+  ])
+  let status = state('')
+  function act(id: number, action: string) {
+    const m = mail.find((x) => x.id === id)!
+    if (action === 'read') mail = mail.map((x) => (x.id === id ? { ...x, read: !x.read } : x))
+    if (action === 'archive') mail = mail.filter((x) => x.id !== id)
+    status = (action === 'archive' ? 'Archived ' : m.read ? 'Marked unread: ' : 'Marked read: ') + m.subject
+  }
+</script>
+
+<div class="rows">
+  <ul aria-label="Inbox">
+    @for (m of mail; track m.id) {
+      <li>
+        <uiContextMenu [id]="'mail-' + m.id" (select)="act(m.id, $event)">
+          <div class="row" tabindex="0" [data-unread]="m.read ? false : ''" [aria-label]="m.from + ': ' + m.subject + (m.read ? '' : ', unread')">{{ m.from }}: {{ m.subject }}</div>
+          <uiMenuList>
+            <uiMenuItem value="read">{{ m.read ? 'Mark unread' : 'Mark read' }}</uiMenuItem>
+            <uiMenuItem value="archive">Archive</uiMenuItem>
+          </uiMenuList>
+        </uiContextMenu>
+      </li>
+    } @empty {
+      <li>Inbox zero.</li>
+    }
+  </ul>
+  <p role="status" class="out">{{ status }}</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  ul {
+    display: grid;
+    gap: var(--ui-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .row {
+    padding: var(--ui-space-2) var(--ui-space-3);
+    border-radius: var(--ui-radius-sm);
+  }
+  .row:focus-visible {
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+  }
+  [data-unread] {
+    font-weight: var(--ui-weight-semibold);
+  }
+  p {
+    margin: 0;
+  }
+</style>

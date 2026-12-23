@@ -27,6 +27,24 @@ Bind `[(value)]`: `'YYYY-MM-DD'` once every segment is filled, `''` until then. 
 
 <keyTable name="date-field" />
 
+## Examples
+
+### A stay
+
+Check-out can't be before the day after check-in: its `[min]` follows the check-in date. The nights and the price follow both.
+
+<div class="demo-frame"><dateFieldStayDemo /></div>
+
+<<< ../../registry/date-field-stay-demo.tscl
+
+### Due date
+
+A task list's wording for the date: due today, due in so many days, or overdue, in the danger colour. "Today" is fixed to 10 March 2026 here, so the example reads the same every day.
+
+<div class="demo-frame"><dateFieldDueDemo /></div>
+
+<<< ../../registry/date-field-due-demo.tscl
+
 ## API
 
 <componentApi name="date-field" />

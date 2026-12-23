@@ -144,13 +144,14 @@ test('menu: a fast double Enter on the trigger leaves it open, on its first item
 test('tabs: select by click and arrow keys; the panel follows', async ({ page }) => {
   await page.goto('/components/tabs')
   await page.locator('.demo:not(.example) cl-island[data-cl-ready]').first().waitFor()
-  const tab = (name: string) => page.getByRole('tab', { name, exact: true })
+  const demo = page.locator('.demo:not(.example)')
+  const tab = (name: string) => demo.getByRole('tab', { name, exact: true })
   await tab('pnpm').click()
   await expect(tab('pnpm')).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByRole('tabpanel')).toContainText('pnpm add clarusjs')
+  await expect(demo.getByRole('tabpanel')).toContainText('pnpm add clarusjs')
   await page.keyboard.press('ArrowRight')
   await expect(tab('yarn')).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByRole('tabpanel')).toContainText('yarn add clarusjs')
+  await expect(demo.getByRole('tabpanel')).toContainText('yarn add clarusjs')
 })
 
 test('select: changes its value', async ({ page }) => {
@@ -240,7 +241,7 @@ test('toast: a message appears in the polite region without taking focus; its ac
 test('sidebar: the trigger collapses it on a wide screen, and a reload keeps it collapsed from the first paint', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/components/sidebar')
-  await page.locator('cl-island[c="sidebar-trigger"][data-cl-ready]').waitFor({ state: 'attached' })
+  await page.locator('.demo:not(.example) cl-island[c="sidebar-trigger"][data-cl-ready]').waitFor({ state: 'attached' })
   const nav = page.getByRole('navigation', { name: 'Project' })
   await expect(nav).toBeVisible()
   await page.locator('.demo:not(.example)').getByRole('button', { name: 'Menu' }).click()
@@ -255,7 +256,7 @@ test('sidebar: the trigger collapses it on a wide screen, and a reload keeps it 
 test('sidebar: on a phone the trigger opens it as a panel; Escape closes it', async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage()
   await page.goto('/components/sidebar')
-  await page.locator('cl-island[c="sidebar-trigger"][data-cl-ready]').waitFor({ state: 'attached' })
+  await page.locator('.demo:not(.example) cl-island[c="sidebar-trigger"][data-cl-ready]').waitFor({ state: 'attached' })
   const nav = page.getByRole('navigation', { name: 'Project' })
   await expect(nav).toBeHidden()
   await page.locator('.demo:not(.example)').getByRole('button', { name: 'Menu' }).click()

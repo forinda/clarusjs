@@ -1,0 +1,41 @@
+@import './otp-input.css'
+@import uiOtpField from '@clarusjs/ui-primitives/otp-field.tscl'
+{{-- Two-step sign-in: a 6-digit code from an authenticator app, or an 8-digit backup code ([length]) when the phone
+     isn't at hand. --}}
+
+<script lang="ts">
+  let backup = state(false)
+  let signedIn = state('')
+</script>
+
+<div class="two-step">
+  @if (signedIn) {
+    <p class="out" role="status">Signed in with {{ signedIn }}.</p>
+  } @else if (backup) {
+    <uiOtpField id="signin-backup" label="Backup code" name="backup" [length]="8" (complete)="signedIn = 'a backup code'" />
+    <button type="button" class="link" (click)="backup = false">Use the authenticator app</button>
+  } @else {
+    <uiOtpField id="signin-app" label="Code from your authenticator app" name="code" (complete)="signedIn = 'the authenticator app'" />
+    <button type="button" class="link" (click)="backup = true">Use a backup code instead</button>
+  }
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: start;
+  }
+  p {
+    margin: 0;
+  }
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ui-primary);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+</style>
