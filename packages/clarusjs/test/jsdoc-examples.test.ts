@@ -31,7 +31,7 @@ const PLACEHOLDERS: Record<string, string[]> = {
   'clarusjs/src/runtime/env.ts': ['tick'],
   'clarusjs/src/runtime/navigation.ts': ['analytics', 'confirmLeave', 'dirty', 'input', 'link', 'post', 'report', 'signedIn'],
   'clarusjs/src/runtime/signals.ts': ['count', 'delay', 'first', 'last', 'log', 'page', 'query', 'tick', 'width'],
-  'clarusjs/src/server/endpoint.ts': ['rename', 'signupSchema', 'users'],
+  'clarusjs/src/server/endpoint.ts': ['rename', 'signupSchema', 'storage', 'talks', 'users'],
   'clarusjs/src/server/handler.ts': ['db', 'isAdmin', 'listItemsFor', 'save', 'Sentry', 'sessions', 'userFrom'],
   'clarusjs/src/server/views.ts': ['getWidgets'],
   'clarusjs/src/vite/node.ts': ['handler'],

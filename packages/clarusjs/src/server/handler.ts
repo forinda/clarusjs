@@ -397,7 +397,7 @@ import { contractOf, envTable, parseEnv } from '../env.ts'
 import { app, outsideRequest, providers, useLocals, withLocals, type App, type Providers, type RequestMakers, type ServerMakers } from './provide.ts'
 
 export { app, useLocals, type App, type RequestMakers, type ServerMakers }
-export type { Endpoint, EndpointContext, EndpointSchemas, InferInput, InferOutput, Posted, RouteParams, StandardSchemaV1 } from './endpoint.ts'
+export type { Endpoint, EndpointContext, EndpointSchemas, FilePart, InferInput, InferOutput, OnFile, Posted, RouteParams, StandardSchemaV1 } from './endpoint.ts'
 
 type Route = { path: string; file: string; keys: string[]; regex: RegExp; rest: number; load: () => Promise<PageModule> }
 

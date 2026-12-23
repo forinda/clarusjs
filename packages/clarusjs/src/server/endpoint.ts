@@ -3,6 +3,7 @@
 // RequestHandler, so method dispatch, HEAD, 405, the cross-site write check, guards and handle() are unchanged. The
 // schemas stay on the handler (endpointSchemas) for the dev manifest and OpenAPI; its I/O types for the client's api().
 
+import { MALFORMED, parts } from './multipart.ts'
 import { SITE_LIMIT } from './body-limit.ts'
 import type { GuardContext, RequestHandler } from './handler.ts'
 
@@ -43,7 +44,39 @@ export type InferOutput<S> = S extends { readonly '~standard': { readonly types?
  * @stability experimental
  * @see https://clarusjs.com/reference/server#definehandler
  */
-export type EndpointSchemas = { params?: StandardSchemaV1; query?: StandardSchemaV1; body?: StandardSchemaV1; response?: StandardSchemaV1; bodyLimit?: number }
+export type EndpointSchemas = { params?: StandardSchemaV1; query?: StandardSchemaV1; body?: StandardSchemaV1; response?: StandardSchemaV1; bodyLimit?: number; onFile?: OnFile }
+
+/**
+ * A file of a multipart body as it arrives (`defineHandler({ onFile })`): its field's name, the file's name and type,
+ * and its bytes to read once from `stream`.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/server#onfile
+ */
+export type FilePart = { field: string; filename: string; type: string; stream: ReadableStream<Uint8Array> }
+/**
+ * `defineHandler()`'s `onFile`: gets each file of a multipart body as it arrives, before the rest is read, to send it
+ * somewhere (disk, object storage) instead of memory. What it returns is the field's value in the body the schema
+ * checks (undefined: left out); a Response answers the request at once, the rest of the body unread. A part it
+ * doesn't read is skipped. A file input left empty never reaches it.
+ * @example
+ * ```ts
+ * // src/pages/api/talks.ts
+ * import { defineHandler, fail } from 'clarusjs/server'
+ * import { z } from 'zod'
+ *
+ * export const POST = defineHandler({
+ *   body: z.object({ title: z.string(), video: z.object({ key: z.string() }) }),
+ *   bodyLimit: 2 * 1024 ** 3,
+ *   async onFile({ field, type, stream }) {
+ *     if (!type.startsWith('video/')) return fail(415, { errors: { [field]: 'Upload a video' } })
+ *     return { key: await storage.put(stream) }
+ *   },
+ * }, ({ body }) => talks.add(body))
+ * ```
+ * @stability experimental
+ * @see https://clarusjs.com/reference/server#onfile
+ */
+export type OnFile = (part: FilePart) => unknown
 
 /**
  * A route's params: each a string, an optional catch-all's maybe missing.
@@ -240,6 +273,25 @@ export function defineHandler(schemas: EndpointSchemas | ((context: never) => un
           let text: string
           try { text = await read.text() } catch (err) { if (tooLarge(err) || over()) return problem(413, 'Payload too large'); throw err }
           if (text) try { body = JSON.parse(text) } catch { return invalid('body', [{ message: 'Invalid JSON', path: [] }]) }
+        } else if (schemas.onFile && mime === 'multipart/form-data') {
+          // #1610: each file to onFile() as it arrives; what it returns stands in for the file
+          const boundary = /;\s*boundary=(?:"([^"]+)"|([^;\s]+))/i.exec(type)
+          if (!boundary || !read.body) return invalid('body', [{ message: 'Invalid form data', path: [] }])
+          const pairs: [string, unknown][] = []
+          try {
+            for await (const part of parts(read.body, boundary[1] ?? boundary[2]!)) {
+              if (part.filename === undefined) { pairs.push([part.name, part.value]); continue }
+              if (!part.filename) continue // a file input left empty
+              const value = await schemas.onFile({ field: part.name, filename: part.filename, type: part.type, stream: part.stream })
+              if (value instanceof Response) return value // leaving the loop stops the reading
+              if (value !== undefined) pairs.push([part.name, value])
+            }
+          } catch (err) {
+            if (tooLarge(err) || over()) return problem(413, 'Payload too large')
+            if ((err as Record<symbol, unknown> | null)?.[MALFORMED]) return invalid('body', [{ message: 'Invalid form data', path: [] }])
+            throw err
+          }
+          body = nested(entries(pairs as [string, FormDataEntryValue][]))
         } else {
           try { body = nested(entries(await read.formData())) } catch (err) { if (tooLarge(err) || over()) return problem(413, 'Payload too large'); return invalid('body', [{ message: 'Invalid form data', path: [] }]) }
         }

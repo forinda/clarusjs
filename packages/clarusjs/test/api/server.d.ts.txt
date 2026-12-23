@@ -66,6 +66,7 @@ export type EndpointSchemas = {
     body?: StandardSchemaV1;
     response?: StandardSchemaV1;
     bodyLimit?: number;
+    onFile?: OnFile;
 };
 
 // error
@@ -88,6 +89,14 @@ export declare function fail(status: number, posted: {
     values?: unknown;
     errors?: Record<string, string>;
 }): Response;
+
+// FilePart
+export type FilePart = {
+    field: string;
+    filename: string;
+    type: string;
+    stream: ReadableStream<Uint8Array>;
+};
 
 // Guard
 export type Guard = (context: GuardContext) => Response | void | Promise<Response | void>;
@@ -156,6 +165,9 @@ export type LoadContext = {
 // Locals
 export interface Locals {
 }
+
+// OnFile
+export type OnFile = (part: FilePart) => unknown;
 
 // Platform
 export interface Platform {
