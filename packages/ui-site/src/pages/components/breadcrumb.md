@@ -19,6 +19,24 @@ description: "Where a page sits in the site, as links back up."
 
 <<< ../../registry/breadcrumb-demo.tscl
 
+## Examples
+
+### Folder path
+
+A file browser's trail: each folder above links back up, and the current one heads the list of what's in it. `label` names this trail apart from others on the page.
+
+<div class="demo-frame"><breadcrumbFilesDemo /></div>
+
+<<< ../../registry/breadcrumb-files-demo.tscl
+
+### Product page
+
+Where a product sits in the shop. Its last item, the product itself, is the current page (`aria-current`), not a link.
+
+<div class="demo-frame"><breadcrumbShopDemo /></div>
+
+<<< ../../registry/breadcrumb-shop-demo.tscl
+
 ## API
 
 <componentApi name="breadcrumb" />

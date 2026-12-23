@@ -21,6 +21,24 @@ The parts come from `@clarusjs/ui-primitives`; the look is `sidebar.css`, import
 
 <<< ../../registry/sidebar-demo.tscl
 
+## Examples
+
+### Mail folders
+
+Folders with their unread counts, the open one marked with `aria-current`, and the pane beside it showing that folder.
+
+<div class="demo-frame"><sidebarAppDemo /></div>
+
+<<< ../../registry/sidebar-app-demo.tscl
+
+### Starts collapsed
+
+A reading layout whose sidebar starts folded away (`[collapsed]`), giving the article the room; the trigger brings the chapters back.
+
+<div class="demo-frame"><sidebarCollapsedDemo /></div>
+
+<<< ../../registry/sidebar-collapsed-demo.tscl
+
 ## API
 
 <componentApi name="sidebar" />

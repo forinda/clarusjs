@@ -24,6 +24,24 @@ The parts come from `@clarusjs/ui-primitives`; the look is `toolbar.css`, import
 
 <<< ../../registry/toolbar-demo.tscl
 
+## Examples
+
+### Player controls
+
+One Tab stop for the toolbar and ← → between its buttons. Play and Mute are toggles (`aria-pressed`); the skips keep the position within the track.
+
+<div class="demo-frame"><toolbarPlayerDemo /></div>
+
+<<< ../../registry/toolbar-player-demo.tscl
+
+### Bulk actions
+
+The toolbar over a list says how many messages are picked, and Mark read and Archive stay disabled until some are.
+
+<div class="demo-frame"><toolbarBulkDemo /></div>
+
+<<< ../../registry/toolbar-bulk-demo.tscl
+
 ## API
 
 <componentApi name="toolbar" />

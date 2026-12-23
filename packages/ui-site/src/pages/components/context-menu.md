@@ -27,6 +27,24 @@ In the demo each item acts on the file: Open says so, Star marks it (the item th
 
 <<< ../../registry/context-menu-demo.tscl
 
+## Examples
+
+### A menu per row
+
+Each message in the list has its own menu (right-click, Shift+F10 or the context-menu key): Mark read and Archive act on that one, and an archived message leaves the list.
+
+<div class="demo-frame"><contextMenuRowsDemo /></div>
+
+<<< ../../registry/context-menu-rows-demo.tscl
+
+### Board
+
+A board's own menu adds a note, or clears the board; Clear is disabled while it's empty.
+
+<div class="demo-frame"><contextMenuBoardDemo /></div>
+
+<<< ../../registry/context-menu-board-demo.tscl
+
 ## API
 
 <componentApi name="context-menu" />

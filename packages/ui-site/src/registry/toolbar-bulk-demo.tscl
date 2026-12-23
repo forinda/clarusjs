@@ -1,0 +1,60 @@
+@import './toolbar.css'
+@import uiToolbar from '@clarusjs/ui-primitives/toolbar.tscl'
+@import uiCheckbox from './checkbox.tscl'
+{{-- Bulk actions over a list: the toolbar says how many are picked, and its actions are disabled until some are. --}}
+
+<script lang="ts">
+  let mail = state([
+    { id: 1, from: 'Grace', subject: 'Standup notes', read: false },
+    { id: 2, from: 'Linus', subject: 'Release 0.37', read: false },
+    { id: 3, from: 'Ada', subject: 'Lunch?', read: true },
+  ])
+  let sel = state<Record<number, boolean>>({})
+  const picked = derived(() => mail.filter((m) => sel[m.id]).map((m) => m.id))
+  function markRead() {
+    mail = mail.map((m) => (picked.includes(m.id) ? { ...m, read: true } : m))
+    sel = {}
+  }
+  function archive() {
+    mail = mail.filter((m) => !picked.includes(m.id))
+    sel = {}
+  }
+</script>
+
+<div class="bulk">
+  <uiToolbar label="Selected messages">
+    <span class="count">{{ picked.length }} selected</span>
+    <button type="button" [disabled]="!picked.length" (click)="markRead()">Mark read</button>
+    <button type="button" [disabled]="!picked.length" (click)="archive()">Archive</button>
+  </uiToolbar>
+  <ul aria-label="Inbox">
+    @for (m of mail; track m.id) {
+      <li [data-unread]="m.read ? false : ''">
+        <uiCheckbox [label]="m.from + ': ' + m.subject" [(checked)]="sel[m.id]" />
+      </li>
+    } @empty {
+      <li>Inbox zero.</li>
+    }
+  </ul>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  .count {
+    padding-inline: var(--ui-space-2);
+    font-variant-numeric: tabular-nums;
+  }
+  ul {
+    display: grid;
+    gap: var(--ui-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  [data-unread] {
+    font-weight: var(--ui-weight-semibold);
+  }
+</style>

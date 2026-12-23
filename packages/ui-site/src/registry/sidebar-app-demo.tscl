@@ -1,0 +1,58 @@
+@import './sidebar.css'
+@import uiSidebar from '@clarusjs/ui-primitives/sidebar.tscl'
+@import uiSidebarTrigger from '@clarusjs/ui-primitives/sidebar-trigger.tscl'
+{{-- A mail app's sidebar: folders with their unread counts, the open one marked (aria-current), and the page beside
+     it showing that folder. On a site each link is a page of its own; here a click switches the pane. --}}
+
+<script lang="ts">
+  const folders = [
+    { id: 'inbox', name: 'Inbox', unread: 4 },
+    { id: 'sent', name: 'Sent', unread: 0 },
+    { id: 'drafts', name: 'Drafts', unread: 1 },
+  ]
+  let open = state('inbox')
+  const current = derived(() => folders.find((f) => f.id === open)!)
+</script>
+
+<div class="app">
+  <uiSidebar id="mail-nav" label="Mail folders">
+    @for (f of folders; track f.id) {
+      <a [href]="'#mail-' + f.id" [aria-current]="f.id === open ? 'page' : false" (click)="$event.preventDefault(); open = f.id">
+        {{ f.name }}
+        @if (f.unread) {
+          <span class="count" [aria-label]="f.unread + ' unread'">{{ f.unread }}</span>
+        }
+      </a>
+    }
+  </uiSidebar>
+  <div class="main">
+    <uiSidebarTrigger target="mail-nav">Folders</uiSidebarTrigger>
+    <h4 [id]="'mail-' + open">{{ current.name }}</h4>
+    <p class="out">{{ current.unread ? current.unread + ' unread' : 'Nothing unread' }}</p>
+  </div>
+</div>
+
+<style scoped>
+  :scope {
+    display: flex;
+    min-height: 220px;
+    overflow: hidden;
+  }
+  .main {
+    display: grid;
+    gap: var(--ui-space-2);
+    align-content: start;
+    padding: var(--ui-space-4);
+  }
+  .count {
+    margin-inline-start: auto;
+    padding-inline: var(--ui-space-2);
+    border-radius: 999px;
+    background: var(--ui-muted-bg, var(--ui-border));
+    font-size: var(--ui-text-sm);
+  }
+  h4,
+  p {
+    margin: 0;
+  }
+</style>

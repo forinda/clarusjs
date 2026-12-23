@@ -3,10 +3,12 @@
   const props = defProps<{
     /** The trail, in order: each a label and an optional href; the last is the current page. */
     items: { label: string; href?: string }[]
-  }>()
+    /** Names the trail for screen readers; give two on one page different labels. */
+    label?: string
+  }>(() => ({ label: 'Breadcrumb' }))
 </script>
 
-<nav aria-label="Breadcrumb" data-part="breadcrumb">
+<nav [aria-label]="props.label" data-part="breadcrumb">
   <ol data-part="breadcrumb-list">
     @for (item of props.items; track $index) {
       <li data-part="breadcrumb-item">
