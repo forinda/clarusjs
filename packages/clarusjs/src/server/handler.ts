@@ -155,6 +155,9 @@ type Params = Record<string, string>
 type DataModule = {
   entries?(): Params[] | Promise<Params[]>
   load?(context: LoadContext): object | Promise<object>
+  /** A server page's form post (#1754): its answer, or with fail() the page again. */
+  POST?: RequestHandler
+  csrf?: false
 }
 
 /**
@@ -228,7 +231,7 @@ export interface Platform {}
  * @stability stable
  * @see https://clarusjs.com/reference/server#loadcontext
  */
-export type LoadContext = { params: Params; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform }
+export type LoadContext = { params: Params; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform; /** A form post to this page that failed (#1754): its `POST` returned fail(), or a body that failed its schema. */ posted?: Posted }
 
 /**
  * What a folder's `+guard.ts` gets (#457): the page's load() context plus the URL. Return a `Response` (such as
@@ -363,16 +366,16 @@ export type EndpointModule = Partial<Record<'GET' | 'HEAD' | 'POST' | 'PUT' | 'P
   /** false: this endpoint takes writes from other sites (a webhook); the cross-site check is skipped (#896). */
   csrf?: false
 }
-export { defineHandler, endpointSchemas } from './endpoint.ts'
+export { defineHandler, endpointSchemas, fail } from './endpoint.ts'
 export { eventStream, type EventStream, type ServerEvent } from './event-stream.ts'
-import { endpointSchemas, problem } from './endpoint.ts'
+import { endpointSchemas, FAILED, problem, type Posted } from './endpoint.ts'
 import { bodyLimit, SITE_LIMIT } from './body-limit.ts'
 import { folderOf, PAGES, type Folder } from './folders.ts'
 import { contractOf, envTable, parseEnv } from '../env.ts'
 import { app, outsideRequest, providers, useLocals, withLocals, type App, type Providers, type RequestMakers, type ServerMakers } from './provide.ts'
 
 export { app, useLocals, type App, type RequestMakers, type ServerMakers }
-export type { Endpoint, EndpointContext, EndpointSchemas, InferInput, InferOutput, RouteParams, StandardSchemaV1 } from './endpoint.ts'
+export type { Endpoint, EndpointContext, EndpointSchemas, InferInput, InferOutput, Posted, RouteParams, StandardSchemaV1 } from './endpoint.ts'
 
 type Route = { path: string; file: string; keys: string[]; regex: RegExp; rest: number; load: () => Promise<PageModule> }
 
@@ -963,7 +966,8 @@ export function createHandler(
     {
       // Pages answer GET and HEAD; RFC 9110 has a 405 say so in Allow, and OPTIONS asks for just that.
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { allow: 'GET, HEAD' } })
-      if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method Not Allowed', { status: 405, headers: { allow: 'GET, HEAD' } })
+      // POST: a server page whose .load.ts exports it (#1754), below
+      if (request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'POST') return new Response('Method Not Allowed', { status: 405, headers: { allow: 'GET, HEAD' } })
       const pathname = new URL(request.url).pathname
       // '/guide/x/' is the same page as '/guide/x', in dev as on a static host.
       const trim = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path)
@@ -1067,6 +1071,21 @@ export function createHandler(
         return fail(`${dataFile}: import failed: ${(err as Error)?.message ?? err}`, err)
       }
       if (request.signal.aborted) return gone()
+      // A form post to the page (#1754): its .load.ts's POST answers, CSRF-checked as an endpoint is, after the guards.
+      // fail() (or a form body that failed its schema) renders the page again at that status, load() given `posted`.
+      let posted: Posted | undefined
+      if (request.method === 'POST') {
+        const refuse = (why = '') => new Response(`Method Not Allowed${why}`, { status: 405, headers: { allow: 'GET, HEAD', 'content-type': 'text/plain; charset=utf-8' } })
+        if (wantsData || wantsFrag || statusPage || typeof mod?.POST !== 'function') return refuse()
+        if (mode !== 'server') return refuse(`: ${found.route.path} takes a POST only as a 'server' route (routes in vite.config.ts): a static or client route is built once, as files`)
+        const context = { request, params: found.params, cookies, locals, url, platform: platforms.get(request) }
+        Object.defineProperty(context, SITE_LIMIT, { value: fileLimit(mod) ?? folderLimit(found.route.file) ?? siteLimit })
+        const answer = (await timed('endpoint', dataFile, () => callEndpoint(dataFile, { POST: mod!.POST, csrf: mod!.csrf }, context, { ...options, report })))!
+        posted = (answer as unknown as Record<symbol, Posted | undefined>)[FAILED]
+        if (!posted) return answer
+        status = answer.status
+        if (request.signal.aborted) return gone()
+      }
       if (mod?.load && !publicShell) {
         let loaded: unknown
         try {
@@ -1077,7 +1096,7 @@ export function createHandler(
             if (!Number.isInteger(code) || (code !== 200 && (code < 400 || code > 599))) throw new Error(`status(${code}): a page is served with 200 or an error status (400 to 599)`)
             status = code
           }
-          const run = () => mod.load!({ params: found.params, locals, status: setStatus, platform: platforms.get(request), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) })
+          const run = () => mod.load!({ params: found.params, locals, status: setStatus, platform: platforms.get(request), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }), ...(posted && { posted }) })
           // Prerendering a client page: its shell's load() is its __data.json's too (prerender asks for both, in that
           // order), so the shell's head and the data describe the same page. The data request takes it. A server (or dev)
           // loads on every request: a shell nobody asks the data for would otherwise stay here.
@@ -1468,6 +1487,8 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
     if (options.dev) throw new Error(message)
     return failure(message)
   }
+  // fail() (#1754): its mark is read by the server page that called it
+  if (FAILED in response) return response
   if (method === 'HEAD') {
     // GET's body is never read: cancelled, so a stream behind it (an eventStream()'s source, its timer) stops.
     response.body?.cancel().catch(() => {})

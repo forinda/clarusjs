@@ -1,0 +1,41 @@
+{{-- The sign-up demo's form (#1754): it posts to its page. The server's answer to a failed post fills it in again
+     (posted.values) and says each error (posted.errors) in the field's message, as text the page has without
+     JavaScript; the engine then shows the same errors, and checks the next submit first. --}}
+<script lang="ts">
+  import { form } from 'clarusjs/forms'
+  import { signupSchema, type Signup } from '~/signup-post.ts'
+  const { posted } = defProps<{ posted?: { values: Partial<Signup>; errors: Record<string, string> } }>()
+  let signup = state({ email: posted?.values.email ?? '', address: { city: posted?.values.address?.city ?? '' } })
+  const f = form(signup, { schema: signupSchema })
+  if (posted) f.setErrors(posted.errors)
+</script>
+
+<form class="signup-post-form" id="signup-post-form" method="post" [engine]="f" novalidate>
+  <div data-cl-field>
+    <label for="su-email">Email</label>
+    <input id="su-email" type="email" autocomplete="email" [(value)]="signup.email">
+    <small data-cl-message [hidden]="!posted?.errors.email">{{ posted?.errors.email ?? '' }}</small>
+  </div>
+  <div data-cl-field>
+    <label for="su-city">City</label>
+    <input id="su-city" autocomplete="address-level2" [(value)]="signup.address.city">
+    <small data-cl-message [hidden]="!posted?.errors['address.city']">{{ posted?.errors['address.city'] ?? '' }}</small>
+  </div>
+  <button>Sign up</button>
+</form>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: 12px;
+    justify-items: start;
+    margin: 16px 0;
+  }
+  [data-cl-field] {
+    display: grid;
+    gap: 4px;
+  }
+  small {
+    color: var(--bad);
+  }
+</style>

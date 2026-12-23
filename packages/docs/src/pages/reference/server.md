@@ -12,10 +12,10 @@ description: "Server code: load()'s context (cookies, locals), handle(), handleE
 ## LoadContext
 
 ```ts
-type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform }
+type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform; posted?: Posted }
 ```
 
-What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, `url` {since=0.25.0}, `status()` {since=0.28.0} and [`platform`](#platform) {since=0.29.0}.
+What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, `url` {since=0.25.0}, `status()` {since=0.28.0}, [`platform`](#platform) {since=0.29.0} and `posted` {since=0.38.0}: on a server page whose form post failed, what was sent and the errors (see [fail()](#fail)).
 
 `url` is the page's URL, with its query. When [fragment navigation](/guide/fragment-navigation) or the [client router](/guide/client-routes) fetches the page as `/index.frag.html` or `/__data.json`, `url` (and `request.url`) are still the page's, so `url.pathname` is the same either way. A route built once (static, or a client route's data) can read `url.pathname` but not its query: it is built without one, for everyone, so reading `url.search` or `url.searchParams` there is an error naming the route, as cookies and headers are. Make the route `'server'` to read the query.
 
@@ -383,6 +383,33 @@ export const GET: RequestHandler = () =>
 
 - **Nothing holds events back:** the answer is `Cache-Control: no-cache, no-transform` (a CDN or proxy neither caches nor compresses it) and `X-Accel-Buffering: no` (nginx sends each event as it comes).
 - **Serverless hosts limit how long a function runs.** A stream that should last longer than that ends there; `EventSource` reconnects on its own, with `Last-Event-ID` set to the last `id` you sent.
+
+## fail() {since=0.38.0}
+
+```ts
+fail(status: number, posted: { values?: unknown; errors?: Record<string, string> }): Response
+type Posted = { values: unknown; errors: Record<string, string> }
+```
+
+A form post that didn't go through. A server page takes a form's `POST` when its `.load.ts` exports one (`export const POST = defineHandler(…)`, or any `RequestHandler`); when that returns `fail()`, the page renders again at `status`, and its `load()` gets `posted`: the `values` and the `errors` by dotted path. A [`defineHandler()`](#definehandler) body that fails its schema does the same at 400 when it came from a form (urlencoded or multipart), with the body as sent as `values` and the schema's first message per path as `errors`. Anything else `POST` returns is the answer, such as `redirect('/done', 303)`. From an endpoint, `fail()` is a `400`-style `application/problem+json` answer with `errors` (not `values`), for a `fetch()`.
+
+```ts
+// src/pages/signup.load.ts (a server route)
+import { defineHandler, fail, redirect, type LoadContext } from 'clarusjs/server'
+
+export const POST = defineHandler({ body: signupSchema }, async ({ body }) => {
+  if (await users.has(body.email)) return fail(409, { values: body, errors: { email: 'That email already has an account.' } })
+  return redirect('/welcome', 303)
+})
+export const load = ({ posted }: LoadContext) => ({ posted })
+```
+
+### Caveats
+
+- **Only server routes take a POST.** A static or client route answers 405: it's built once, as files a host serves. Pages without a `POST` export answer 405 with `Allow: GET, HEAD`.
+- **The page's guards run before `POST`,** and a post from another site is refused (403) as an endpoint's write is; `export const csrf = false` in the `.load.ts` turns that off.
+- **`values` is what the visitor sent,** secrets included: don't put a password back in its field.
+- See [Errors on the page](/guide/forms-without-js#errors-on-the-page).
 
 ## redirect()
 

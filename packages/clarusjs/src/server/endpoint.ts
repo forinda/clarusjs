@@ -97,6 +97,35 @@ export const problem = (status: number, title: string, extra: object = {}) =>
   new Response(JSON.stringify({ type: 'about:blank', title, status, ...extra }), { status, headers: { 'content-type': 'application/problem+json' } })
 const invalid = (part: string, issues: Issue[]) => problem(400, 'Invalid request', { part, issues })
 
+/**
+ * What a failed form post gives the page it renders again (#1754): the values sent, and the errors by dotted path.
+ * @stability experimental
+ */
+export type Posted = { values: unknown; errors: Record<string, string> }
+/** @internal fail()'s mark on its answer: a server page renders again with it. */
+export const FAILED = Symbol.for('clarusjs.fail')
+const mark = (response: Response, posted: Posted) => Object.assign(response, { [FAILED]: posted })
+
+/**
+ * A form post that didn't go through (#1754), from a server page's `POST` (in its `.load.ts`): the page renders again
+ * at `status`, its `load()` given `posted` (`values`, `errors` by dotted path), so a form without JavaScript comes back
+ * filled in, each error by its field. From an endpoint, a `fetch()` gets `application/problem+json` with the errors.
+ * @example
+ * ```ts
+ * export const POST = defineHandler({ body: signupSchema }, async ({ body }) => {
+ *   if (await users.has(body.email)) return fail(409, { values: body, errors: { email: 'That email has an account' } })
+ *   await users.add(body)
+ *   return redirect('/welcome', 303)
+ * })
+ * ```
+ * @stability experimental
+ * @see https://clarusjs.com/guide/forms-without-js#errors-on-the-page
+ */
+export function fail(status: number, posted: { values?: unknown; errors?: Record<string, string> }): Response {
+  const errors = posted.errors ?? {}
+  return mark(problem(status, 'Invalid request', { errors }), { values: posted.values ?? {}, errors })
+}
+
 async function check(schema: StandardSchemaV1, value: unknown): Promise<{ value: unknown; issues?: undefined } | { issues: Issue[] }> {
   const r = await schema['~standard'].validate(value)
   if (!r.issues) return { value: r.value }
@@ -215,7 +244,14 @@ export function defineHandler(schemas: EndpointSchemas | ((context: never) => un
         }
       }
       const checked = await check(schemas.body, body)
-      if (checked.issues) return invalid('body', checked.issues)
+      // From a form (no JavaScript), the errors by path and the values sent too, for a server page to render again
+      if (checked.issues) {
+        const answer = invalid('body', checked.issues)
+        if (json || body === undefined) return answer
+        const errors: Record<string, string> = {}
+        for (const i of checked.issues) errors[i.path.join('.')] ??= i.message
+        return mark(answer, { values: body, errors })
+      }
       body = checked.value
     }
     const result = await (handler as (context: unknown) => unknown)({ ...context, params: params.value, query: query.value, body })

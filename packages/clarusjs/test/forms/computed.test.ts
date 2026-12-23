@@ -39,7 +39,9 @@ test('the schema checks the computed value; its error shows in its own message e
   expect(box.getAttribute('role')).toBe('alert')
   expect(document.activeElement).toBe(box)
   expect(formBox.hidden).toBe(true)
-  expect(f.error('total')).toBe('Over your limit of 100')
+  expect(f.error('total' as never)) // a computed path isn't one of the state's: f.errors lists it too
+  expect(f.errors.map((e) => e.path)).toEqual(['total'])
+  expect(f.error('total' as never)).toBe('Over your limit of 100')
   values.set({ qty: 2, price: 50 })
   expect(await f.submit()).toBe(true)
   expect(box.hidden).toBe(true)
@@ -53,7 +55,7 @@ test('without a schema, submit gets the computed value too; it is read only: dir
   expect(submit).toHaveBeenCalledWith({ qty: 3, price: 50, summary: { total: 150 } }, { qty: 3, price: 50, summary: { total: 150 } })
   expect(values.get()).toEqual({ qty: 3, price: 50 }) // the state is not written
   expect(f.dirty).toBe(false)
-  expect(f.changed('summary.total')).toBe(false)
+  expect(f.changed('summary.total' as never)).toBe(false)
 })
 
 test('a server error on the computed path lands on its message element', async () => {

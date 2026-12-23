@@ -1,0 +1,24 @@
+{{-- The sign-up demo (#1754): a form that posts to its own page. Without JavaScript, a failed post comes back filled
+     in, each error by its field; with it, the forms engine checks first and shows the server's errors the same way. --}}
+@import docsLayout from '~/layouts/docs.tscl'
+@import signupPostForm from '~/components/signup-post-form.tscl'
+
+<script lang="ts">
+  import type { Signup } from '~/signup-post.ts'
+  const { posted, done } = defProps<{ posted?: { values: Partial<Signup>; errors: Record<string, string> }; done: string }>()
+</script>
+
+<docsLayout
+  [title]="'Sign up'"
+  [path]="'/guide/forms-without-js'"
+  [source]="'/demos/signup'"
+  [description]="'A form that posts to its own page: a failed post comes back filled in, each error by its field.'"
+>
+  <cl-head><meta name="robots" content="noindex" /></cl-head>
+  <h1>Sign up</h1>
+  @if (done) {
+    <p role="status" class="signup-done">Signed up, in {{ done }}. Nothing was saved: this is a demo.</p>
+  }
+  <signupPostForm [posted]="posted" />
+  <p>Back to <a href="/guide/forms-without-js#errors-on-the-page">Forms without JavaScript</a>.</p>
+</docsLayout>

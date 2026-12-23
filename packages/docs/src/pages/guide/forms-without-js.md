@@ -65,6 +65,54 @@ export const POST: RequestHandler = async ({ request }) => {
 - **The endpoint must be on a server.** A [static](/guide/rendering-modes) host serves files only: deploy the site to a host that runs its endpoints ([Deploying](/guide/deploy)).
 - **Writes from other sites are refused.** A `POST` whose `Origin` isn't the site's gets a `403` ([what the server does for you](/guide/api-routes#what-the-server-does-for-you)), and a form on your own pages passes.
 
+## Errors on the page {since=0.38.0}
+
+A form can post to its own page instead, when that page is a [server route](/guide/rendering-modes). Its `.load.ts` exports `POST`, and a post that fails renders the page again with what was sent and each error by its field: no redirect, nothing in the URL.
+
+```ts
+// src/pages/signup.load.ts
+import { defineHandler, fail, redirect, type LoadContext } from 'clarusjs/server'
+import { signupSchema } from '~/signup.ts'
+
+export const POST = defineHandler({ body: signupSchema }, async ({ body }) => {
+  if (await users.has(body.email)) return fail(409, { values: body, errors: { email: 'That email already has an account.' } })
+  await users.add(body)
+  return redirect('/welcome', 303)
+})
+
+export function load({ posted }: LoadContext) {
+  return { posted }
+}
+```
+
+```tscl
+{{-- src/pages/signup.tscl, or a component it passes posted to --}}
+<script lang="ts">
+  import { form } from 'clarusjs/forms'
+  const { posted } = defProps<{ posted?: { values: Partial<Signup>; errors: Record<string, string> } }>()
+  let signup = state({ email: posted?.values.email ?? '', address: { city: posted?.values.address?.city ?? '' } })
+  const f = form(signup, { schema: signupSchema })
+  if (posted) f.setErrors(posted.errors)
+</script>
+
+<form method="post" [engine]="f">
+  <div data-cl-field>
+    <label for="email">Email</label> <input id="email" type="email" [(value)]="signup.email">
+    <small data-cl-message [hidden]="!posted?.errors.email">{{ posted?.errors.email ?? '' }}</small>
+  </div>
+  …
+</form>
+```
+
+- **A body that fails its schema** renders the page again at `400`, when it came from a form: the page's `load()` gets `posted`, with `values` (the body as sent, nested) and `errors` by dotted path, the paths the engine paints. A JSON body still gets the usual `400` problem JSON.
+- **`fail(status, { values, errors })`** does the same from your own checks, for what only the server can tell ("that email has an account"). Called from an endpoint, it answers a `fetch()` with problem JSON holding the errors.
+- **Anything else the handler returns is the answer:** a redirect after a post that worked (`303`), as with an endpoint.
+- **The error is text in the page,** written in each field's message, so it's there without JavaScript. With JavaScript, `f.setErrors(posted.errors)` has the engine show the same errors, and the next submit is checked first.
+- **The page's guards run first,** then `POST`, which is refused from another site (`403`) as an endpoint's write is. A static or client route answers `405`: it's built once, as files.
+- **Don't put a password back.** `values` is what was sent: leave secrets out of what you give the fields.
+
+Try it: [the sign-up demo](/demos/signup) posts to its own page. Leave the city empty, or use `taken@example.com`.
+
 ## Behind a proxy
 
 A proxy that ends HTTPS (nginx, Caddy, a load balancer) passes the request on over `http://`. The server then thinks its address is `http://…`, while the browser posts from `https://…`, so every form post is refused as cross-site with a `403`. Tell the server its address with `ORIGIN` (or `clarusjs serve --origin`), or `site.url` in the clarusjs plugin:
