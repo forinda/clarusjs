@@ -870,7 +870,8 @@ function field(el: Element, name: string, v: string | true | null, raw: unknown,
     const next = v === null || v === true ? '' : v
     // A field showing the same number keeps what was typed ("1.0" isn't rewritten to "1" mid-typing), and one being
     // typed in showing the same text but for spaces around it too ([(value.trim)], #833·8: a space between words stays).
-    if (f.value !== next && !(f.value.trim() == next && f == document.activeElement) && !(typeof raw == 'number' && f.value !== '' && Number(f.value) === raw)) f.value = next
+    // + '': a <progress> or <meter> value is a number.
+    if (f.value !== next && !((f.value + '').trim() == next && f == document.activeElement) && !(typeof raw == 'number' && f.value !== '' && Number(f.value) === raw)) f.value = next
   }
   if (name === 'checked' && 'checked' in el) (el as HTMLInputElement).checked = v !== null
 }

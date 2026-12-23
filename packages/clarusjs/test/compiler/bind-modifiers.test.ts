@@ -57,3 +57,16 @@ test('a modifier where it means nothing, or one that isn\'t one, is a located er
   expect(at(island('<input type="checkbox" [(checked.trim)]="v" />'))).toMatch(/\.trim is for \[\(value\)\] on a text field or <textarea>/)
   expect(at(island('<select [(value.number)]="v"></select>'))).toMatch(/\.number is for \[\(value\)\] on a text field or <textarea>/)
 })
+
+test('a [value] on an element whose value is a number (<progress>, <meter>) still attaches and updates', async () => {
+  const errors: unknown[] = []
+  const was = console.error
+  console.error = (...a: unknown[]) => { errors.push(a) }
+  try {
+    await mount(`<script>let n = state(0.25)</script><progress max="1" [value]="n"></progress><button (click)="n = 0.75">go</button>`, 'progress-value')
+    ;(document.querySelector('button') as HTMLElement).click()
+    await Promise.resolve()
+    expect(errors).toEqual([])
+    expect(document.querySelector('progress')!.getAttribute('value')).toBe('0.75')
+  } finally { console.error = was }
+})
