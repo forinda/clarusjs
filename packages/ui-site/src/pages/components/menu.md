@@ -25,7 +25,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `menu.css`, imported 
 
 ### Row actions
 
-A menu per row, its `id` made from the row's, so each trigger and list is named apart. The trigger is an icon, so it carries an `aria-label` naming its row. What's chosen goes to `act()`, which changes the list: Duplicate puts a copy below the row, Delete takes it out.
+A menu per row, its `id` made from the row's, so each trigger and list is named apart. The trigger is an icon, so it carries an `aria-label` naming its row. What's chosen goes to `act()`, which changes the row: Star marks it (the item reads Unstar once it's starred), Delete takes it out.
 
 <div class="demo-frame"><menuRowsDemo /></div>
 
@@ -33,7 +33,7 @@ A menu per row, its `id` made from the row's, so each trigger and list is named 
 
 ### Account menu
 
-The menu behind an avatar in an app's header. Profile and Settings show their page; Sign out swaps the menu for a Sign in button, and focus moves to it.
+The menu behind an avatar in an app's header. The trigger shows the person's name beside the avatar, so it's named by what it shows. Profile and Settings show their page; Sign out swaps the menu for a Sign in button, and focus moves to it.
 
 <div class="demo-frame"><menuAccountDemo /></div>
 

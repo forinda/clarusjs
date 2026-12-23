@@ -24,7 +24,7 @@
     <strong>Acme</strong>
     @if (signedIn) {
       <uiMenu id="account" (select)="go($event)">
-        <uiMenuTrigger aria-label="Account: Ada Lovelace"><span class="avatar" aria-hidden="true">AL</span></uiMenuTrigger>
+        <uiMenuTrigger><span class="avatar" aria-hidden="true">AL</span> Ada Lovelace</uiMenuTrigger>
         <uiMenuList>
           <uiMenuItem value="Profile">
             @slot('icon') { <icon name="lucide:user" /> }

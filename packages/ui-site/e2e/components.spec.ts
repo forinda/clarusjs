@@ -942,6 +942,6 @@ test('#1194 #1195 a component page says when to use it, what to pick instead, an
   await expect(page.locator('table.keys tbody tr')).toHaveCount(6)
   await expect(page.locator('table.keys')).toContainText('Escape')
   await page.goto('/components/tree')
-  await expect(page.getByRole('heading', { name: 'When to use', level: 2 })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'When to use', level: 2 })).toBeVisible()
   await expect(page.locator('table.keys tbody tr')).toHaveCount(6)
 })
