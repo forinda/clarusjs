@@ -201,6 +201,37 @@ export const handleError: HandleError = ({ error, request, locals }) => {
 - **Not for a 404,** nor for a request whose visitor went away before the answer.
 - **In development it runs too,** before the dev server shows the error.
 
+
+## handleTrace() {since=0.38.0}
+
+```ts
+type HandleTrace = (trace: {
+  request: Request
+  status: number
+  ms: number
+  steps: { step: 'handle' | 'guard' | 'load' | 'endpoint' | 'render'; file: string; ms: number }[]
+  error?: unknown
+}) => void | Promise<void>
+```
+
+An optional `handleTrace` export in `src/server.ts` hears each request once it is answered: its status, its time in ms, and every step that ran, with its file and time, in the order the steps finished. `error` is there when the request met an unexpected error (the one [`handleError()`](#handleerror) heard). Forward it to your logs or OpenTelemetry.
+
+```ts
+// src/server.ts
+import type { HandleTrace } from 'clarusjs/server'
+
+export const handleTrace: HandleTrace = ({ request, status, ms, steps }) => {
+  if (ms > 500) console.warn(`slow ${request.method} ${new URL(request.url).pathname} ${status} ${ms}ms`, steps)
+}
+```
+
+### Caveats
+
+- **It isn't awaited:** the response is sent without waiting for it, so keep it to a quick call (an exporter that batches). If it throws, that is logged.
+- **Without it, nothing is timed.** It works in every host and deploy adapter, as `handle()` does.
+- **No `Server-Timing` header:** it is added only in `vite dev`, where [devtools](/guide/devtools) shows the same steps. File names show your project's layout, so a production response never carries them.
+- **`handle()` first:** a `handle()` that returns without calling `resolve()` finishes before the page's steps; one that calls `resolve()` finishes after them.
+
 ## Endpoints
 
 ```ts

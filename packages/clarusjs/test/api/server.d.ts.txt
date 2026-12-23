@@ -110,6 +110,19 @@ export type HandleError = (context: {
     locals: Locals;
 }) => void | Promise<void>;
 
+// HandleTrace
+export type HandleTrace = (trace: {
+    request: Request;
+    status: number;
+    ms: number;
+    steps: {
+        step: 'handle' | 'guard' | 'load' | 'endpoint' | 'render';
+        file: string;
+        ms: number;
+    }[];
+    error?: unknown;
+}) => void | Promise<void>;
+
 // InferInput
 export type InferInput<S> = S extends {
     readonly '~standard': {
