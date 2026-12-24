@@ -16,12 +16,12 @@ import { resolveIcon } from '../icons.ts'
 import { writeRouteTypes } from '../check/route-types.ts'
 import { missingContexts } from '../check/contexts.ts'
 import { generateTs, islandInputMessage, toSourceOffset, unknownEventMessage, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
-import { documentIn, droppedAttrs, documentIslandMessage, findClarusFiles, importedComponents, reachableComponents } from '../vite/build.ts'
+import { documentIn, documentIslandMessage, findClarusFiles, importedComponents, reachableComponents } from '../vite/build.ts'
 import { layoutsFor, parentLayoutsFor, parseFile } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf, PAGES, type Folder } from '../server/folders.ts'
-import { routeEndpointFiles, routeGroupWarnings, routeProblems, segmentWarnings } from '../vite/server-entry.ts'
+import { routeEndpointFiles, routeProblems, segmentWarnings } from '../vite/server-entry.ts'
 import { modeFor, type ModeTable } from '../server/modes.ts'
 
 /** A type error, a template error, or a lint finding (#304: `code` is the rule, usually a warning). */
@@ -219,10 +219,6 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     touch()
     browser.push(...importedComponents(root, realpathSync(island), readRaw, ['.tscl'], aliases, names))
   }
-  // #830·P3/P4: attributes passed to a component and dropped today (the next breaking minor keeps them)
-  for (const f of pageFiles.filter((x) => x.endsWith('.tscl'))) {
-    for (const d of droppedAttrs(root, realpathSync(f), readRaw, aliases, names)) diagnostics.push({ file: posix(relative(root, f)), ...position(readRaw(f), d.start), severity: 'warning', code: 'passed-attr', message: d.message })
-  }
   // #864 P4: a context read below a page or layout that nothing around it provides
   // Each layout under every distinct chain above it: config layouts differ per route (missingContexts says each once)
   const contextRoots = new Map<string, { file: string; around: string[] }>()
@@ -252,9 +248,6 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   for (const p of options.problems ?? []) diagnostics.push({ file: p.file, line: 1, column: 1, severity: 'error', code: 'plugin', message: p.message })
   for (const p of routeProblems(pageFiles.filter((f) => inPages(f) && isPageFile(posix(f))).map((f) => posix(relative(root, f))), folders)) {
     diagnostics.push({ file: p.file, line: 1, column: 1, severity: 'error', code: 'clarus', message: p.message })
-  }
-  for (const w of routeGroupWarnings(pageFiles.filter((f) => inPages(f) && isPageFile(posix(f))).map((f) => posix(relative(root, f))), folders)) {
-    diagnostics.push({ file: w.file, line: 1, column: 1, severity: 'warning', code: 'route-group', message: w.message })
   }
   // #1724: a page or endpoint name mixing a [param] with other text is one literal segment
   for (const w of segmentWarnings([...pageFiles.filter((f) => inPages(f) && isPageFile(posix(f))).map((f) => posix(relative(root, f))), ...routeEndpointFiles(root, folders)], folders)) {
@@ -322,7 +315,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     // The compiler's own rules too (what an island may hold, and the like), so check fails where the build would.
     // Kept below only where nothing else is reported on that line (TypeScript often says the same thing first).
     // Its warnings too (#874: @for without track, a state changed in place…), as the build prints them; one lint
-    // reports at the same place (one-root, an error since 0.39) is lint's, as in the editor.
+    // reports at the same place (one-root, an error since 0.38) is lint's, as in the editor.
     if (generatedOk) try {
       const { warnings } = compile(source, { file, target: 'client', components: names, icon: (name) => resolveIcon(name, path), renderImports: inIslands.has(realpathSync(path)), layouts, parentLayouts })
       const before = diagnostics.length

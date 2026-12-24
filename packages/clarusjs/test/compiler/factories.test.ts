@@ -137,7 +137,7 @@ test('a script holding only props(), context() and types leaves the component st
 })
 
 // #944: the factories are named defProps(), defEvents(), defModel() and defContext(); the old names, deprecated for a
-// minor, are a located error naming the new one since 0.39 (clarusjs migrate renames them).
+// minor, are a located error naming the new one since 0.38 (clarusjs migrate renames them).
 const renamed = `<script lang="ts">
   import { themeKey } from './keys.ts'
   interface Props {
@@ -163,7 +163,7 @@ test('#944: defProps(), defModel(), defEvents() and defContext() declare what pr
   expect(compile(renamed, { file: 'card.tscl', target: 'server', clientUrl: '/c.js' }).warnings).toEqual([])
 })
 
-test('#944: the old names are an error since 0.39, located at the first, naming the new one', () => {
+test('#944: the old names are an error since 0.38, located at the first, naming the new one', () => {
   const error = (src: string, file: string) => { try { compile(src, { file, target: 'server', clientUrl: '/c.js' }); return 'compiled' } catch (e) { return (e as Error).message } }
   expect(error(old, 'card.tscl')).toBe('card.tscl:8:17 props() is now defProps(): const props = defProps<T>() (clarusjs migrate renames it)')
   expect(error(old.replace('defProps<', 'props<').replace('props<Props>', 'defProps<Props>'), 'card.tscl')).toBe('card.tscl:9:14 model() is now defModel(): let value = defModel<T>() (clarusjs migrate renames it)')

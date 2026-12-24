@@ -5,7 +5,7 @@ import { copyFileSync, existsSync, readdirSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, relative, resolve, sep } from 'node:path'
 import type { ComponentNames } from '../compiler/components.ts'
-import { kebabOf, rootNodes, type TemplateNode } from '../compiler/parse.ts'
+import { kebabOf } from '../compiler/parse.ts'
 import { parseFile } from './graph.ts'
 import { routeRegex } from '../server/handler.ts'
 
@@ -232,52 +232,6 @@ export function documentIn(root: string, file: string, read: (file: string) => s
   if (own) return own
   const via = top(file).find((c) => renders(c.file))
   return via && { start: via.start, via: { tag: via.tag, file: via.file } }
-}
-
-/**
- * #830·P3/P4: attributes a file passes to a component that are dropped today, with the breaking minor's rule in the
- * message: the component's root writes the same attribute itself (its own wins now; the passed one will), or the root
- * has its own `[...]` (it takes no passed attributes now; they'll be added after it). class and style already merge.
- */
-export function droppedAttrs(root: string, file: string, read: (file: string) => string, aliases: Alias[] = [], names?: ComponentNames): { start: number; message: string }[] {
-  const parsedOf = (f: string) => { try { return parseFile(f, read(f), names) } catch { return undefined } } // errors: on compile
-  const MERGED = /^(class|style)([.].*)?$|^(aria-describedby|aria-labelledby|aria-controls|aria-owns)$/
-  const roots = new Map<string, { own: Set<string>; spread: boolean; inputs: Set<string> } | undefined>()
-  const rootOf = (f: string) => {
-    if (roots.has(f)) return roots.get(f)
-    const parsed = parsedOf(f)
-    const top = parsed && rootNodes(parsed.nodes).filter((n) => !(n.type === 'element' && ['slot', 'cl-head'].includes(n.tag)))
-    const first = top?.length === 1 && top[0]!.type === 'element' ? top[0] as Extract<TemplateNode, { type: 'element' }> : undefined
-    const el = first && !parsed!.imports.some((i) => i.name === first.tag) ? first : undefined
-    const info = el && parsed && {
-      own: new Set(el.attrs.filter((a) => a.kind !== 'event' && a.name !== '...').map((a) => a.name.toLowerCase())),
-      spread: el.attrs.some((a) => a.kind === 'prop' && a.name === '...'),
-      inputs: new Set(parsed.inputs.map((i) => i.name)),
-    }
-    roots.set(f, info)
-    return info
-  }
-  const parsed = parsedOf(file)
-  const out: { start: number; message: string }[] = []
-  const walk = (v: unknown): void => {
-    if (Array.isArray(v)) return v.forEach(walk)
-    if (!v || typeof v !== 'object') return
-    const n = v as TemplateNode
-    const imp = n.type === 'element' ? parsed!.imports.find((i) => i.name === n.tag) : undefined
-    const target = imp && importFile(root, file, imp.from, aliases)
-    const info = target ? rootOf(target) : undefined
-    if (info && n.type === 'element') {
-      for (const a of n.attrs) {
-        if (a.kind === 'event' || a.kind === 'model' || a.name === '...' || info.inputs.has(a.name) || MERGED.test(a.name.toLowerCase())) continue
-        const name = a.name.toLowerCase()
-        if (info.spread) out.push({ start: a.start, message: `<${n.tag}>'s root has its own [...], so ${a.name} passed here is dropped; from the next breaking minor it's added after that spread` })
-        else if (info.own.has(name)) out.push({ start: a.start, message: `<${n.tag}> writes ${a.name} on its root itself, so the ${a.name} passed here is dropped; from the next breaking minor the one passed wins` })
-      }
-    }
-    for (const x of Object.values(v)) if (x && typeof x === 'object') walk(x)
-  }
-  if (parsed) walk(parsed.nodes)
-  return out
 }
 
 /** The message for documentIn's finding, at the page. */

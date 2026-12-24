@@ -52,7 +52,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
     ir.sends && 'declare as __cl_declare',
     ir.provides && 'provideOn as __cl_provideOn',
     kinds.has('model') && 'modelInput as __cl_modelInput',
-    (ir.inputs.some((i) => kinds.has('input') || i.model) || script.includes('__cl_batch(')) && 'batch as __cl_batch',
+    (ir.inputs.some((i) => kinds.has('input') || i.model) || script.includes('__cl_batch(') || !!ir.passedBound) && 'batch as __cl_batch',
     // Branch and row HTML is rendered in the browser with the same helpers as on the server.
     rendersHtml && 'escape as __cl_escape',
     rendersHtml && all.some((n) => n.kind === 'attr' && n.name !== '...' && !n.prop?.only) && 'attrHtml as __cl_attrHtml',
@@ -86,6 +86,8 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   for (const line of ir.scriptImports) out += `${line}\n`
   out += `\nexport function attach(__cl_root, __cl_props = {}, __cl_state) {\n`
   out += `  const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";\n`
+  // The passed attributes its root's own bindings would overwrite (#830 P3): the server ships them for this.
+  if (ir.passedBound) out += `  let __cl_attrs = __cl_props.__cl_attrs ?? {};\n`
   if (ir.sends) out += `  __cl_declare(__cl_root, ${JSON.stringify(ir.sendNames)});\n`
   // emit('name', value, { reason, event }) (#442): false when the parent cancelled it.
   if (ir.sends) out += `  const emit = (name, value, info) => __cl_emit(__cl_root, name, value, info);\n`
@@ -121,7 +123,9 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   // All at once (a batch): an effect reading two inputs never sees one updated and the other not.
   // Dev (#53): the island's state, read by the next version of this module when the file changes (runtime/hot.ts).
   if (hot) out += `  __cl_root.__cl_hot = () => ({ ${[...ir.signals].filter(([, kind]) => kind === 'state').map(([name]) => `${name}: ${name}.get()`).join(', ')} });\n`
-  if (inputs.length) out += `  return (__cl_p) => __cl_batch(() => {\n${inputs.map((i) => `    ${propLocal(ir, i.name)}.${i.model ? 'own' : 'set'}(${value(i, '__cl_p')});\n`).join('')}  });\n`
+  // The passed attributes too (#830 P3): the loader has set the new ones on the root; the bindings write them from now.
+  const passed = ir.passedBound ? '    __cl_attrs = __cl_p.__cl_attrs ?? {};\n' : ''
+  if (inputs.length || passed) out += `  return (__cl_p) => __cl_batch(() => {\n${passed}${inputs.map((i) => `    ${propLocal(ir, i.name)}.${i.model ? 'own' : 'set'}(${value(i, '__cl_p')});\n`).join('')}  });\n`
   out += '}\n'
   // Accepts its own updates: the new version swaps the island in place, keeping its state (one line, dev only).
   if (hot) out += `\nif (import.meta.hot) { import.meta.hot.accept(); if (import.meta.hot.data.cl) __cl_swap(import.meta.url); import.meta.hot.data.cl = 1 }\n`

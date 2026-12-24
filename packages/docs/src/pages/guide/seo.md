@@ -22,7 +22,7 @@ A page sets its own title and description in `<cl-head>`, anywhere in its templa
 <h1>Pricing</h1>
 ```
 
-The plugin's `head.titleTemplate` wraps the document's title, so `'%s · Acme'` makes it `Pricing · Acme`. A title a page sets in its `<cl-head>` is used as written: add `template` to wrap it too (`<title template>Pricing</title>`). From the next breaking minor the template wraps it by default, and `template="false"` keeps one as written; in dev, a page title without either says so once. Its `head.tags` go on every page unless the page has its own tag with the same key. A Markdown page sets `title` and `description` in its frontmatter. See [the head option](/reference/vite-plugin#head).
+The plugin's `head.titleTemplate` wraps the document's title, so `'%s · Acme'` makes it `Pricing · Acme`. A title a page sets in its `<cl-head>` is wrapped too {since=0.38.0}: `<title>Pricing</title>` becomes `Pricing · Acme`, and `<title template="false">` keeps one as written (a home page's, say). Before 0.38 a page's title was used as written unless it had `template`. A layout's `<cl-head>` title is used as written; add `template` to wrap it. Its `head.tags` go on every page unless the page has its own tag with the same key. A Markdown page sets `title` and `description` in its frontmatter. See [the head option](/reference/vite-plugin#head).
 
 ## Canonical URLs and social cards
 

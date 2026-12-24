@@ -629,7 +629,8 @@ export function forBlock(
         reshaped()
         emptyRange = null
       } else if (!items.length && !emptyRange && empty) {
-        const { first: start, last: end } = insertHtml(`<!--[e-->${empty.html(f.end)}<!--]-->`, f.end)
+        // First in the list: rows still leaving (@transition) stay below it, so it doesn't jump once they go (#912 P7)
+        const { first: start, last: end } = insertHtml(`<!--[e-->${empty.html(f.end)}<!--]-->`, f.start.nextSibling!)
         emptyRange = wireEmpty({ start: start as Comment, end: end as Comment })
       }
     }))

@@ -6,7 +6,7 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_cx = __cl_props.__cl_cx;
   const email = state(__cl_state && "email" in __cl_state ? __cl_state.email : '')
 
-  __cl_region(__cl_root, 0, (__cl_cx) => __cl_render_info$card({ title: email.get() ? 'Hi' : 'Sign in' }, { "default": (_, __cl_cx) => __cl_untrack(() => "\n  <input" + __cl_attrHtml("data-cl-path", ("")) + __cl_attrHtml("value", (email.get())) + " data-cl-a=\"0\" data-cl-e=\"0\">\n  <p>" + "<!--[1-->" + __cl_escape(email.get().length) + "<!--]-->" + " characters</p>\n  \n"), "footer": (_, __cl_cx) => __cl_untrack(() => "\n    <small>" + "<!--[0-->" + __cl_escape(email.get()) + "<!--]-->" + "</small>\n  ") }, { cx: __cl_cx }), () => {
+  __cl_region(__cl_root, 0, (__cl_cx) => __cl_render_info$card({ title: email.get() ? 'Hi' : 'Sign in' }, { "default": (_, __cl_cx) => __cl_untrack(() => "\n  <input" + __cl_attrHtml("data-cl-path", ("")) + __cl_attrHtml("value", (email.get())) + " data-cl-a=\"0\" data-cl-e=\"0\">\n  <p>" + "<!--[1-->" + __cl_escape(email.get().length) + "<!--]-->" + " characters</p>\n  \n"), "footer": (_, __cl_cx) => __cl_untrack(() => "\n    <small>" + "<!--[0-->" + __cl_escape(email.get()) + "<!--]-->" + "</small>\n  ") }, { cx: __cl_cx, class: "" + __cl_class }), () => {
       const __cl_h = __cl_holes(__cl_root);
       __cl_text(__cl_h[0], () => email.get());
       __cl_text(__cl_h[1], () => email.get().length);

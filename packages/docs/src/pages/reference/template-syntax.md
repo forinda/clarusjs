@@ -20,7 +20,7 @@ description: "Every directive and binding in .tscl templates, on one page."
 | `@model name: Type = default` | a two-way input, without a script | [Forms](/guide/forms#without-a-script) |
 | `@event name: Type` | an event, without a script (sent with `emit()` from a JavaScript `<script>`) | [Events](/guide/events#without-a-script) |
 | `@context name: Type = default` | read a context by name, without a script (not in islands) | [Context](/guide/context#without-a-script) |
-| `@extends input` {since=0.16.0} | the component stands for that element: its attributes, typed, land on its root (a declared input takes its name instead; the root's own attribute wins) | [Components](/guide/components#a-component-that-stands-for-an-element-extends) |
+| `@extends input` {since=0.16.0} | the component stands for that element: its attributes, typed, land on its root (a declared input takes its name instead; the one passed wins over the root's own {since=0.38.0}) | [Components](/guide/components#a-component-that-stands-for-an-element-extends) |
 | `@layout none` | a page without its folder and config layouts | [Layouts](/guide/layouts#folder-layouts) |
 | `@import name from './x.tscl'` | use a component | [Components](/guide/components) |
 | `@import { a } from './x.ts'` | import data | [Components](/guide/components) |

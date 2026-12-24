@@ -222,28 +222,31 @@ test('#1240 dismiss focusOutside: Tab out closes a non-modal layer; into a later
   stop4()
 })
 
-test('enter / exit: data-starting-style for a frame, data-open; then data-ending-style until animations finish', async () => {
+test('enter / exit: data-starting-style for a frame, data-state="open"; then data-ending-style until animations finish', async () => {
   const el = html('<div></div>')
   enter(el)
-  expect(el.hasAttribute('data-open')).toBe(true)
+  expect(el.getAttribute('data-state')).toBe('open')
   expect(el.hasAttribute('data-starting-style')).toBe(true)
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
   expect(el.hasAttribute('data-starting-style')).toBe(false)
   const done = exit(el)
-  expect(el.hasAttribute('data-closed')).toBe(true)
-  expect(el.hasAttribute('data-open')).toBe(false)
+  expect(el.getAttribute('data-state')).toBe('closed')
   expect(el.hasAttribute('data-ending-style')).toBe(true)
   await done
 })
 
-test('#910·7: enter / exit also say the state as data-state="open" / "closed" (data-open and data-closed stay, as aliases)', async () => {
-  const el = html('<div></div>')
+test('#910·7 (0.38): enter / exit say the state only as data-state: the data-open and data-closed aliases are gone', async () => {
+  const el = html('<div data-open data-closed></div>')
   enter(el)
-  expect(el.getAttribute('data-state')).toBe('open')
-  const done = exit(el)
-  expect(el.getAttribute('data-state')).toBe('closed')
+  expect([el.getAttribute('data-state'), el.hasAttribute('data-open'), el.hasAttribute('data-closed')]).toEqual(['open', true, true]) // an author's own stay
+  const fresh = html('<div></div>')
+  enter(fresh)
+  expect(fresh.hasAttribute('data-open')).toBe(false)
+  const done = exit(fresh)
+  expect(fresh.hasAttribute('data-closed')).toBe(false)
+  expect(fresh.getAttribute('data-state')).toBe('closed')
   await done
-  expect(el.hasAttribute('data-ending-style')).toBe(false)
+  expect(fresh.hasAttribute('data-ending-style')).toBe(false)
 })
 
 /** Stub getAnimations: `running` lists each element's animations (with their end time; Infinity never ends). */
@@ -279,7 +282,7 @@ test('#910: exit waits for its children, not for an infinite animation, and reso
       void enter(el)
       end2()
       expect(await again).toBe(false)
-      expect(el.hasAttribute('data-open')).toBe(true)
+      expect(el.getAttribute('data-state')).toBe('open')
     } finally { restore2() }
   } finally { restore() }
 })

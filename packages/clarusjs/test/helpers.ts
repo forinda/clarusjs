@@ -7,7 +7,7 @@ let counter = 0
  * HTML without the scope class every component's top-level elements carry (#279): most tests aren't about styling,
  * and test/compiler/styles.test.ts pins the class itself.
  */
-export const unscoped = (html: string) => html.replace(/ class="cl-c-[\w-]+"/g, '').replace(/ cl-c-[\w-]+(?=[" ])/g, '')
+export const unscoped = (html: string) => html.replace(/ cl-c-[\w-]+(?=[" ])/g, '').replace(/ class="cl-c-[\w-]+"/g, '')
 
 /**
  * Write compiled code to test/.tmp and import it, so vitest's aliases resolve `clarusjs/runtime*`.

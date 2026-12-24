@@ -5,4 +5,5 @@
     The child's paragraph: the parent's <code>p</code> rule doesn't reach it. The bar is the parent's, on the child's
     top-level element.
   </p>
+  <slot />
 </div>

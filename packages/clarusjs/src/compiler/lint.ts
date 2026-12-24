@@ -6,7 +6,7 @@ import { ClarusError } from './errors.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, kebabOf, parse, rootNodes, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
 import { boundNames, formName, referencesNames, scriptDeclarations, scriptNames, snapshots, splitImports, unnotifiedLets } from './script.ts'
 import { deprecatedFactory, OLD } from './factories.ts'
-import { tokenizer } from 'acorn'
+import { parseExpressionAt, tokenizer } from 'acorn'
 import { ONE_ROOT, oneRoot } from './one-root.ts'
 import { closest, misspeltEvent, splitEvent, targetWarning } from './events.ts'
 import { ARIA, HTML_ATTRS, propertyOf } from './element-attrs.ts'
@@ -16,7 +16,7 @@ import { ARIA, HTML_ATTRS, propertyOf } from './element-attrs.ts'
  * @stability stable
  * @see https://clarusjs.com/guide/lint#rules
  */
-export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import' | 'state-snapshot'
+export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import' | 'state-snapshot' | 'spread-shadowed'
 /**
  * Each rule's level, built-in or a project's, keyed by rule name.
  * @stability stable
@@ -389,7 +389,7 @@ export const lintRules: LintRuleDef[] = [
     },
   },
   {
-    // #810: one root element (see one-root.ts). A compile error since 0.39, so an error by default here too: this is
+    // #810: one root element (see one-root.ts). A compile error since 0.38, so an error by default here too: this is
     // what clarusjs check, editors and the ESLint plugin report, with its fix. The fix (`check --fix`, `clarusjs migrate`) wraps the roots in a <div>.
     name: 'one-root',
     check({ file, source, parsed, report }) {
@@ -505,6 +505,39 @@ export const lintRules: LintRuleDef[] = [
         else {
           const meant = closest(name, HTML_ATTRS)
           report(a.start, `<${el.tag}> has no attribute "${a.name}": ${meant ? `did you mean ${meant}? ` : ''}For your own data, use data-${name}`)
+        }
+      }
+    },
+  },
+  {
+    // #1792: a [...] spread never overrides what is written on its tag, whatever the order: a key of a literal object
+    // that a written attribute (or, on a component, a written prop) takes is dropped, and nothing else says so.
+    // Elements compare names in lowercase, as the runtime does; class and style merge, so they don't count.
+    // ponytail: literal objects only; a spread of a variable or a call can't be read here.
+    name: 'spread-shadowed',
+    check({ elements: all, components, source, report }) {
+      for (const el of all) {
+        const component = components.has(el.tag)
+        const name = (n: string) => (component ? n : n.toLowerCase())
+        for (const a of el.attrs) {
+          if (a.kind !== 'prop' || a.name !== '...') continue
+          const written = new Map(el.attrs.filter((x) => x !== a && x.kind !== 'event' && !(x.kind === 'prop' && x.name === '...')).map((x) => [name(x.name), x.name]))
+          for (const n of ['class', 'style']) written.delete(n)
+          const at = source.indexOf(a.expr, a.start)
+          let obj: { type: string; properties?: { type: string; computed?: boolean; key: { type: string; name?: string; value?: unknown; start: number } }[] }
+          try {
+            obj = parseExpressionAt(a.expr, 0, { ecmaVersion: 'latest' }) as unknown as typeof obj
+          } catch {
+            continue // the compiler reports it
+          }
+          if (obj.type !== 'ObjectExpression' || at === -1) continue
+          for (const p of obj.properties ?? []) {
+            if (p.type !== 'Property' || p.computed) continue
+            const key = p.key.type === 'Identifier' ? p.key.name : p.key.type === 'Literal' && typeof p.key.value === 'string' ? p.key.value : undefined
+            const mine = key === undefined ? undefined : written.get(name(key))
+            if (mine === undefined) continue
+            report(at + p.key.start, `the spread's ${key} loses to ${mine} written on this ${component ? 'component tag' : 'tag'}: ${component ? 'written props win' : 'written attributes win'}, whatever the order. Drop one`)
+          }
         }
       }
     },

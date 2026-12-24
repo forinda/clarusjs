@@ -1,5 +1,5 @@
 // #810: a component renders one root element, where what a parent passes lands and `:scope` is one element. Used
-// by the compiler (an error since 0.39) and the `one-root` lint rule (what check and editors show).
+// by the compiler (an error since 0.38) and the `one-root` lint rule (what check and editors show).
 import { rootNodes, type TemplateNode } from './parse.ts'
 
 // The message, compiler and lint alike.

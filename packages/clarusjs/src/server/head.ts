@@ -94,7 +94,7 @@ function setTag(head: string, tag: string, mask: (html: string) => string): stri
  * template, site tags for keys the page left unset, canonical and social defaults for keys still unset, JSON-LD,
  * then the transform. `mask` blanks comments (keeping offsets), so tag-shaped text in comments is never used.
  */
-export function completeHead(html: string, mask: (html: string) => string, options: HeadOptions, page: { route: string; path: string }, untemplated?: () => void): string {
+export function completeHead(html: string, mask: (html: string) => string, options: HeadOptions, page: { route: string; path: string }): string {
   // <cl-head> anywhere in the page: its contents join the head, and it leaves the body. The page's own (marked
   // data-cl-page by the compiler) go last, so they win over its layouts' whatever the document order (#850·5).
   const layouts: string[] = []
@@ -104,9 +104,8 @@ export function completeHead(html: string, mask: (html: string) => string, optio
     ;(m[1] ? pageOwn : layouts).unshift(...spansOf(html.slice(inner, m.index! + m[0].length - '</cl-head>'.length), mask).map((t) => t.text))
     html = html.slice(0, m.index) + html.slice(m.index! + m[0].length)
   }
-  // A page's <title> without `template`: the site template wraps it from the next breaking minor (#850·5).
-  if (options.titleTemplate && untemplated && pageOwn.some((t) => /^<title\b/i.test(t) && !/^<title\b[^>]*\s(?:data-cl-)?template\b/i.test(t))) untemplated()
   const own = [...layouts, ...pageOwn]
+  const fromPage = new Set(pageOwn.map((_, i) => layouts.length + i))
   // A document without a <head> gets one, right after <html>, so nothing is lost.
   if (mask(html).search(/<head\b[^>]*>/i) === -1) {
     const tag = /<html\b[^>]*>/i.exec(mask(html))
@@ -122,12 +121,12 @@ export function completeHead(html: string, mask: (html: string) => string, optio
   const find = (k: string) => spansOf(head, mask).find((t) => key(t.text) === k)
   const rawTitle = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(own.find((t) => key(t) === 'title') ?? find('title')?.text ?? '')?.[1] ?? ''
   const title = find('title')
-  // A page's own <title template> (or data-cl-template: a Markdown page with no layout to write it) gets the template
-  // too; template="false" keeps it as written.
+  // A page's own <title> gets the template too (#850·5, since 0.38), as does a layout's <title template> (or
+  // data-cl-template: a Markdown page with no layout to write it); template="false" keeps one as written.
   for (let i = 0; i < own.length; i++) {
     if (key(own[i]!) !== 'title') continue
     if (/^<title\b[^>]*\stemplate\s*=\s*["']?false\b/i.test(own[i]!)) { own[i] = own[i]!.replace(/\s+template\s*=\s*["']?false["']?/i, ''); continue }
-    if (!/^<title\b[^>]*\s(?:data-cl-)?template\b/i.test(own[i]!)) continue
+    if (!fromPage.has(i) && !/^<title\b[^>]*\s(?:data-cl-)?template\b/i.test(own[i]!)) continue
     own[i] = own[i]!.replace(/\s+(?:data-cl-)?template(?:\s*=\s*"[^"]*")?(?=[\s>])/i, '').replace(/(<title\b[^>]*>)([\s\S]*?)(<\/title\s*>)/i, (_, a: string, text: string, b: string) =>
       options.titleTemplate ? a + escape(options.titleTemplate).replace('%s', () => text) + b : a + text + b)
   }

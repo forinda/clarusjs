@@ -1,4 +1,4 @@
-// #810: a component has exactly one root element. A warning from 0.25, a compile error since 0.39.
+// #810: a component has exactly one root element. A warning from 0.25, a compile error since 0.38.
 import { expect, test } from 'vitest'
 import { applyFixes, compile } from '../../src/compiler/index.ts'
 import { lint } from '../../src/compiler/lint.ts'

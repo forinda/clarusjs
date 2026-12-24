@@ -24,6 +24,8 @@ export type { ParsedFile, InputDecl, EventDecl, ImportDecl, TemplateNode, Attr }
 export { ARIA, HTML_ATTRS, propertyOf, ROLES } from './element-attrs.ts'
 /** @internal attrValue()'s boolean and enumerated attributes, for the language server's binding completions. */
 export { BOOLEAN_ATTRS, ENUMERATED } from '../runtime/attrs.ts'
+import { PASSED } from '../runtime/attrs.ts'
+import { extendedAttrs } from './element-attrs.ts'
 
 /**
  * `renderImports`: import child components' render functions with `?render`, for a render module that runs in the
@@ -182,7 +184,7 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   // #810, before <fragment>s are unwrapped: a root <fragment> is several roots
   const severalRoots = oneRoot(parsed.nodes, options.file)
   if (severalRoots !== undefined) throw new ClarusError(ONE_ROOT, options.file, source, severalRoots)
-  // #944: the factories' old names, an error since 0.39 (clarusjs migrate renames them)
+  // #944: the factories' old names, an error since 0.38 (clarusjs migrate renames them)
   const old = parsed.script?.oldFactories?.[0]
   if (old) throw new ClarusError(deprecatedFactory(old.name), options.file, source, old.start)
   const fragmentRoot = unwrapFragments(parsed, options.file, source)
@@ -199,7 +201,7 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   if (!fragmentRoot) fallThrough(parsed, isIsland(parsed, options.file, source)) // a <fragment> root renders no element for them
   const components = new Set(parsed.imports.map((imp) => imp.name))
   foldClass([...parsed.nodes, ...parentFills ?? []], components)
-  markRoots(parsed.nodes, `cl-c-${id}`, components)
+  const rootComponent = markRoots(parsed.nodes, `cl-c-${id}`, components, parsed.styles.some((st) => st.mode === 'scoped'))
   // Slot content is marked only when this component has scoped styles to reach it (#418): no class on every
   // paragraph of every Markdown page otherwise.
   if (parsed.styles.some((st) => st.mode === 'scoped')) markPassed([...parsed.nodes, ...parentFills ?? []], `cl-c-${id}`, components)
@@ -226,11 +228,15 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
     // The limit matches a cl-c- class token (first or after a space), not a class that only contains "cl-c-" (#826).
     // #826·3: a rule starting outside the component warns (body is inside it when it's the template's top level)
     const warn = (text: string, at: number, context: string) => { if (context !== 'body' || !bodyRoot) warnings.push(new ClarusError(text, options.file, source, s.start + head.length + at)) }
-    css += `${statements}@scope (.cl-c-${id}) to (:is([class^="cl-c-"], [class*=" cl-c-"]):not(.cl-c-${id}) > *) {${scopeCss(s.css.slice(head.length), id, names, vars, warn).replace(/\s*$/, '')}\n}\n`
+    // A root component's root (cl-c-ID-r, #826) is a scope root whose children are limits: :scope, as a limit's
+    // selector is matched only strictly inside the root.
+    const roots = rootComponent ? `:is(.cl-c-${id}, .cl-c-${id}-r)` : `.cl-c-${id}`
+    const limit = `:is([class^="cl-c-"], [class*=" cl-c-"]):not(.cl-c-${id}) > *${rootComponent ? `, :scope:is(.cl-c-${id}-r) > *` : ''}`
+    css += `${statements}@scope (${roots}) to (${limit}) {${scopeCss(s.css.slice(head.length), id, names, vars, warn).replace(/\s*$/, '')}\n}\n`
   }
   // Lowered as components (__cl_fills_k) after the rest, so nothing above takes them for the layout's own markup.
   if (parentFills) parsed.nodes.push(...parentFills)
-  const ir = lower(parsed, options.file, source, { collapseWhitespace: options.collapseWhitespace, icon: options.icon, base: options.base })
+  const ir = lower(parsed, options.file, source, { collapseWhitespace: options.collapseWhitespace, icon: options.icon, base: options.base, passedBound: shipping.get(parsed), passable })
   warnings.push(...ir.warnings)
   return { ir, css, warnings, source, ...(parsed.serverScript ? { serverScript: parsed.serverScript.tag } : {}) }
 }
@@ -345,7 +351,8 @@ function unwrapFragments(parsed: ReturnType<typeof parse>, file: string, source:
 /**
  * Attributes a parent passes to this component land on its root element (#463): a spread of __cl_attrs (the passed
  * attribute-like props, see passed() in runtime/attrs.ts) onto the one top-level element, which can be a component too.
- * The root's own attributes win (the spread's rule), except style (the fold merges it) and ARIA id lists (joined here).
+ * A passed attribute wins over the root's own (#830 P3/P4, since 0.38), and over the root's own [...]; style (the fold
+ * merges it) and ARIA id lists (joined here) merge.
  * ponytail: nothing falls through with several top-level elements, or text or blocks beside one; Vue warns there.
  */
 function fallThrough(parsed: ReturnType<typeof parse>, island: boolean): void {
@@ -366,21 +373,58 @@ function fallThrough(parsed: ReturnType<typeof parse>, island: boolean): void {
   if (top.type === 'element') fallOnto(parsed, top, island)
 }
 
+/** #830 P3: the passed attributes an island's own root bindings would overwrite, which it ships to the browser as
+ * __cl_attrs (`'*'`: all of them, for a root's own bound [...]); lower() puts them in the IR. */
+const shipping = new WeakMap<ReturnType<typeof parse>, string[] | '*'>()
+
 type El = Extract<ReturnType<typeof parse>['nodes'][number], { type: 'element' }>
+// A root's static attributes a parent may pass (#830 P3): a WeakSet, so the syntax tree's public types don't change.
+const passable = new WeakSet<object>()
+
 function fallOnto(parsed: ReturnType<typeof parse>, root: El, island: boolean): void {
   // Not onto elements that load something (iframe, embed…): a spread could set what they load.
   if (SPREAD_REFUSED.has(root.tag.toLowerCase())) return
-  // ponytail: a root with its own [...] takes none (in an island its spread is wired in the browser, which doesn't have
-  // the passed attributes); merge them into it when a part needs both.
-  if (root.attrs.some((a) => a.kind === 'prop' && a.name === '...')) return
   // ponytail: an island whose root is a component re-renders it in the browser, which doesn't have the passed attributes.
   if (island && parsed.imports.some((i) => i.name === root.tag)) return
-  root.attrs.push({ kind: 'prop', name: '...', expr: '__cl_attrs', start: root.start })
+  // The root's own [...] takes the passed attributes after its own keys (style aside: the fold below has it), so they
+  // win; an island ships them all for it, since its spread is wired in the browser.
+  const own = root.attrs.findIndex((a) => a.kind === 'prop' && a.name === '...')
+  if (own !== -1) {
+    const spread = root.attrs[own] as Extract<El['attrs'][number], { kind: 'prop' }>
+    // An ARIA id list both set is joined, own ids first, as on a written one (#1791 review): both relationships stay.
+    const lists = JSON.stringify(ID_LISTS)
+    root.attrs[own] = { ...spread, expr: `((__cl_o, __cl_p) => ({ ...__cl_o, ...__cl_p, ...Object.fromEntries(${lists}.filter((__cl_k) => __cl_o?.[__cl_k] != null && __cl_p[__cl_k] != null).map((__cl_k) => [__cl_k, __cl_o[__cl_k] + " " + __cl_p[__cl_k]])) }))((${spread.expr}), (({ style: __cl_s, ...__cl_r }) => __cl_r)(__cl_attrs))` }
+    if (island) shipping.set(parsed, '*')
+  } else root.attrs.push({ kind: 'prop', name: '...', expr: '__cl_attrs', start: root.start })
+  // An attribute the root writes itself that a parent may pass: the passed one wins, null included (it removes it). In
+  // an island, a bound one is wired in the browser: the island ships the passed value for it (passedBound).
+  const shipped: string[] = []
+  // What a parent can pass: attribute-like names, and an @extends component's element attributes (button's type…)
+  const element = parsed.extends ? Object.keys(extendedAttrs(parsed.extends.tag)) : []
+  for (const [i, a] of root.attrs.entries()) {
+    const name = a.name.toLowerCase()
+    if (a.kind === 'event' || a.name === '...' || name === 'style' || name === 'class' || ID_LISTS.includes(name) || !(PASSED.test(name) || element.includes(name))) continue
+    if (a.kind === 'prop' && a.name.startsWith('style.')) continue
+    // Static: kept as written (its type, entities and property handling stay), the server leaves it out when one is
+    // passed. Bound: the passed value in its expression, shipped to an island for its browser wiring.
+    // Not the type of a root with a two-way binding (#1791 review): the binding is compiled for its own type.
+    if (a.kind === 'static' && name === 'type' && root.attrs.some((x) => x.kind === 'model')) continue
+    if (a.kind === 'static') { passable.add(a); continue }
+    const ownValue = a.kind === 'prop' ? `(${a.expr})` : a.kind === 'interp' ? `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')` : undefined
+    if (ownValue === undefined) continue
+    const key = JSON.stringify(a.name)
+    root.attrs[i] = { kind: 'prop', name: a.name, expr: `(${key} in __cl_attrs ? __cl_attrs[${key}] : ${ownValue})`, start: a.start }
+    if (island) shipped.push(a.name)
+  }
+  if (shipped.length && shipping.get(parsed) !== '*') shipping.set(parsed, shipped)
+  // ponytail: a root with its own [...] takes no passed style (as before 0.38): its spread may set style itself, and the
+  // fold of both needs styleWithout in the browser too. Upgrade path: fold the passed style into the merged spread.
   for (const [i, a] of root.attrs.entries()) {
     if (a.kind !== 'static' || typeof a.value !== 'string' || !ID_LISTS.includes(a.name.toLowerCase())) continue
     const more = `__cl_attrs[${JSON.stringify(a.name)}] == null ? "" : " " + __cl_attrs[${JSON.stringify(a.name)}]`
     root.attrs[i] = { kind: 'interp', name: a.name, parts: [a.value, { expr: more, start: a.start }], start: a.start }
   }
+  if (own !== -1) return
   // style, on an element (a component root gets it in the spread, as a prop): after a static one of the root's own; the
   // root's own [style] wins; else the passed one, since an element's spread skips style.
   if (parsed.imports.some((i) => i.name === root.tag)) return
@@ -420,7 +464,8 @@ function markPassed(nodes: TemplateNode[], cls: string, components: Set<string>)
   }
 }
 
-function markRoots(nodes: TemplateNode[], cls: string, components: Set<string>): void {
+function markRoots(nodes: TemplateNode[], cls: string, components: Set<string>, scoped = false): boolean {
+  let rootComponent = false
   for (const node of nodes) {
     if (node.type === 'element' && !components.has(node.tag) && !UNMARKED.has(node.tag)) {
       const at = node.attrs.findIndex((a) => a.name === 'class' && a.kind !== 'event')
@@ -432,15 +477,28 @@ function markRoots(nodes: TemplateNode[], cls: string, components: Set<string>):
       // ponytail: a bound [class] that is null/false still gets the scope class (the class can't go away entirely).
       // classValue: the bound value may be an object or an array (#403), joined here with the scope class as text.
       else if (own.kind === 'prop') node.attrs[at] = { kind: 'interp', name: 'class', parts: [{ expr: own.expr.startsWith('__cl_classValue(') ? own.expr : `__cl_classValue((${own.expr}))`, start: own.start }, ` ${cls}`, passed], start: own.start }
+    } else if (node.type === 'element' && components.has(node.tag) && !node.tag.startsWith('__cl_')) {
+      // A root that is a component (#826): its root gets this one's scope class as cl-c-ID-r and the class passed to this
+      // one, so this one's scoped CSS reaches that root (an @scope root too) and stops at it (the limit takes any other
+      // cl-c- class), Vue's rule. Not a page's generated layouts (__cl_): a page's styles never reach its layout. Only
+      // with scoped styles to reach it; the class passed to this one always goes on.
+      node.attrs.push({ kind: 'static', name: '__cl_passclass', value: true, start: node.start })
+      if (!scoped) continue
+      const at = node.attrs.findIndex((a) => a.name === 'class' && a.kind === 'static')
+      const own = node.attrs[at] as Extract<Attr, { kind: 'static' }> | undefined
+      if (own) own.value = own.value === true || !own.value ? `${cls}-r` : `${own.value} ${cls}-r`
+      else node.attrs.push({ kind: 'static', name: 'class', value: `${cls}-r`, start: node.start })
+      rootComponent = true
     } else if (node.type === 'if') {
-      for (const b of node.branches) markRoots(b.children, cls, components)
+      for (const b of node.branches) rootComponent = markRoots(b.children, cls, components, scoped) || rootComponent
     } else if (node.type === 'for') {
-      markRoots(node.children, cls, components)
-      if (node.empty) markRoots(node.empty, cls, components)
+      rootComponent = markRoots(node.children, cls, components, scoped) || rootComponent
+      if (node.empty) rootComponent = markRoots(node.empty, cls, components, scoped) || rootComponent
     } else if (node.type === 'await') {
-      for (const kids of awaitLists(node)) markRoots(kids, cls, components)
+      for (const kids of awaitLists(node)) rootComponent = markRoots(kids, cls, components, scoped) || rootComponent
     }
   }
+  return rootComponent
 }
 
 /**

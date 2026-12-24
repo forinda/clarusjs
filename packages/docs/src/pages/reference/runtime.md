@@ -372,7 +372,7 @@ An island's script already runs in a scope, as does each `@if` branch and `@for`
 ## defProps() {since=0.25.0}
 
 ::: tip Renamed in 0.25
-`defProps()`, `defModel()`, `defEvents()` and `defContext()` were `props()`, `model()`, `events()` and `context()` from 0.20 until 0.25: on clarusjs 0.24 or older, a `defProps()` call isn't compiled away, and fails with "Cannot find name 'defProps'" in `clarusjs check` and "defProps is not defined" when the page renders. Upgrade clarusjs, or use the old names there. Since 0.39 the old names are a compile error that names the new one (the [`deprecated-factory`](/guide/lint#rules) rule fixes them); `clarusjs migrate` renames the calls.
+`defProps()`, `defModel()`, `defEvents()` and `defContext()` were `props()`, `model()`, `events()` and `context()` from 0.20 until 0.25: on clarusjs 0.24 or older, a `defProps()` call isn't compiled away, and fails with "Cannot find name 'defProps'" in `clarusjs check` and "defProps is not defined" when the page renders. Upgrade clarusjs, or use the old names there. Since 0.38 the old names are a compile error that names the new one (the [`deprecated-factory`](/guide/lint#rules) rule fixes them); `clarusjs migrate` renames the calls.
 :::
 
 ```ts

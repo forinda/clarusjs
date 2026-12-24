@@ -501,6 +501,20 @@ test('@for: an added row enters with the list classes; a removed one leaves, ine
   expect(rowsOf(island)).toEqual(['2', '3', '4', '5'])
 })
 
+test('#912 P7: clearing a list, @empty goes above the rows still leaving, so it doesn\'t jump up once they go', async () => {
+  const island = await mount(list().replace('<button type="button" class="drop"', '<button type="button" class="clear" (click)="xs = []">Clear</button>\n  <button type="button" class="drop"').replace('<li [data-x]="x">{{ x }}</li>\n      }', '<li [data-x]="x">{{ x }}</li>\n      } @empty { <li class="none">None</li> }'))
+  const rows = [...island.querySelectorAll('li')].map((li) => animate(li))
+  press(island, 'clear')
+  const order = () => [...island.querySelectorAll('li')].map((li) => li.className === 'none' ? 'none' : li.getAttribute('data-x') + (li.hasAttribute('inert') ? '(leaving)' : ''))
+  expect(order()).toEqual(['none', '1(leaving)', '2(leaving)', '3(leaving)'])
+  for (const r of rows) r.finish()
+  await frame()
+  await settle()
+  expect(order()).toEqual(['none'])
+  press(island, 'add')
+  expect(order()).toEqual(['1'])
+})
+
 test('@for: rows that move slide into place (-move while their animations run)', async () => {
   const restore = stubLayout()
   try {

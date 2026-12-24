@@ -72,7 +72,7 @@ test('let errors: only an implicit name, a name of its own, one each', () => {
   expect(at('row of rows; track $index; let i')).toMatch(/let takes name = \$index/)
 })
 
-test('#864 review: a __cl_ item or alias in an island\'s @for is an error since 0.39, located, on both sides', () => {
+test('#864 review: a __cl_ item or alias in an island\'s @for is an error since 0.38, located, on both sides', () => {
   const at = (src: string, target: 'server' | 'client') => { try { compile(src, { file: 'x.tscl', target, clientUrl: '/x.js' }); return 'compiled' } catch (e) { return (e as Error).message } }
   const island = (head: string) => `<script>\n  let rows = state(['a'])\n</script>\n<ul>@for (${head}) {<i (click)="rows = [...rows, 'b']">{{ $index }}</i>}</ul>\n`
   for (const target of ['server', 'client'] as const) {

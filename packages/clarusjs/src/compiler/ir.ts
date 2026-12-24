@@ -11,13 +11,13 @@ import { analyzeScript, checkServerGlobals, importedAs, lensesOfState, sharedSto
 import { propLocal } from './shared.ts'
 
 export type IRNode =
-  | { kind: 'static'; html: string }
+  | { kind: 'static'; html: string; /** The server leaves it out when a parent passed this attribute (#830 P3). */ unless?: string }
   | { kind: 'hole'; expr: string; reactive: boolean; index: number; json?: true } // index = -1 when not reactive; json: JSON-LD
   // children: content for the default slot; fills: content for named slots (@slot('name') { … }).
   // region: inside an island, a component whose props read state or that wraps content gets markers so the browser
   // can re-render it (-1 otherwise).
   // models: [(name)]="path" bindings: each write from the child runs `set` (a statement using __cl_v).
-  | { kind: 'component'; name: string; props: { name: string; expr: string }[]; models?: { name: string; set: string }[]; listens?: { name: string; handler: string }[]; children: IRNode[]; fills: { name: string; params?: string; nodes: IRNode[] }[]; region: number; attach?: string; paths?: { name: string; expr: string }[]; class?: string; marks?: { name: string; expr: string }[]; given?: string }
+  | { kind: 'component'; name: string; props: { name: string; expr: string }[]; models?: { name: string; set: string }[]; listens?: { name: string; handler: string }[]; children: IRNode[]; fills: { name: string; params?: string; nodes: IRNode[] }[]; region: number; attach?: string; paths?: { name: string; expr: string }[]; class?: string; /** A root component (#826): it takes this one's __cl_class too. */ passClass?: true; marks?: { name: string; expr: string }[]; given?: string }
   // Where a stateless component renders content it is given ('default' or a name); fallback shows when none is given.
   // props: what the slot passes to the content filling it (#455): <slot name="row" [item]="r" />.
   | { kind: 'slot'; name: string; props: { name: string; expr: string }[]; fallback: IRNode[] }
@@ -56,6 +56,8 @@ export type ComponentIR = {
   props?: { name: string; keys: string[] }
   /** `@extends tag`: the attribute names passed through to the root besides the usual ones. */
   extends?: string[]
+  /** @internal The passed attributes an island ships for its root's own bindings (#830 P3), see ParsedFile. */
+  passedBound?: string[] | '*'
   imports: ImportDecl[]
   script?: string // without its import statements, which are in scriptImports
   scriptImports: string[]
@@ -192,7 +194,7 @@ function preloadAssets(parsed: ParsedFile): void {
  */
 const iconBodies = new WeakMap<object, string>()
 
-export function lower(parsed: ParsedFile, file: string, source: string, options: { collapseWhitespace?: boolean; icon?: IconResolver; base?: string } = {}): ComponentIR {
+export function lower(parsed: ParsedFile, file: string, source: string, options: { collapseWhitespace?: boolean; icon?: IconResolver; base?: string; passedBound?: string[] | '*'; passable?: WeakSet<object> } = {}): ComponentIR {
   // Vite's base for root-relative URL attributes; none at '/' (the output is then exactly as without one).
   const base = options.base && options.base !== '/' ? options.base : undefined
   const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
@@ -450,7 +452,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
 
   const emitStatic = (html: string) => {
     const last = out[out.length - 1]
-    if (last?.kind === 'static') last.html += html
+    if (last?.kind === 'static' && !last.unless) last.html += html
     else out.push({ kind: 'static', html })
   }
 
@@ -571,7 +573,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       blockInRawText('for', rawText, node.start)
       const block = stateful ? forCount++ : -1
       // A browser row's code uses __cl_ names of its own (#864 review): an item or alias named like one of them breaks
-      // the row: an error (since 0.39; clarusjs migrate renames them). A loop that renders only on the server has no such
+      // the row: an error (since 0.38; clarusjs migrate renames them). A loop that renders only on the server has no such
       // row, so its names stay free.
       if (stateful) for (const [name, start] of [[node.item.trim(), node.itemStart], ...node.aliases.map((x) => [x.name, x.start])] as [string, number][]) {
         if (name.startsWith('__cl_')) fail(`"${name}": names starting with __cl_ are the compiler's in an island's @for: rename it, or run clarusjs migrate`, start)
@@ -641,6 +643,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const models: { name: string; set: string }[] = []
       let attach: string | undefined
       let cls: string | undefined
+      let passClass = false
       let given: string | undefined
       const marks: { name: string; expr: string }[] = [] // TAG_MARKS written on the tag, for the child's root
       const paths: { name: string; expr: string }[] = []
@@ -675,6 +678,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
           else cls = a.value
           continue
         }
+        if (a.name === '__cl_passclass') { passClass = true; continue } // a root component takes this one's __cl_class (#826)
         if (a.kind === 'prop' && a.name === '__cl_fills') given = a.expr // a layout's fills from the layouts inside it (#850 P2)
         else if (a.kind === 'prop') { readExpr(a.expr, a.start); props.push({ name: a.name, expr: a.expr }) }
         else if (a.kind === 'model') {
@@ -759,7 +763,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const children = rest.every((c) => c.type === 'text' && !c.value.trim()) ? [] : lowerList(rest)
       if (children.length && fills.some((f) => f.name === 'default')) fail('the default slot is filled twice: by @slot(\'default\') and by content outside any @slot', node.start)
       scopeKey = parentScope
-      out.push({ kind: 'component', name: node.tag, props, ...(models.length ? { models } : {}), ...(listens.length ? { listens } : {}), children, fills, region, ...(attach ? { attach } : {}), ...(paths.length ? { paths } : {}), ...(cls ? { class: cls } : {}), ...(marks.length ? { marks } : {}), ...(given ? { given } : {}) })
+      out.push({ kind: 'component', name: node.tag, props, ...(models.length ? { models } : {}), ...(listens.length ? { listens } : {}), children, fills, region, ...(attach ? { attach } : {}), ...(paths.length ? { paths } : {}), ...(cls ? { class: cls } : {}), ...(passClass ? { passClass } : {}), ...(marks.length ? { marks } : {}), ...(given ? { given } : {}) })
       return
     }
     if (node.tag === 'slot') {
@@ -961,7 +965,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     let selectValue: string | undefined
     let engine = false
     for (const a of attrs) {
-      if (a.kind === 'static') emitStatic(a.value === true ? ` ${a.name}` : ` ${a.name}="${base ? baseUrl(base, a.name, a.value) : a.value}"`)
+      if (a.kind === 'static' && options.passable?.has(a)) out.push({ kind: 'static', html: a.value === true ? ` ${a.name}` : ` ${a.name}="${base ? baseUrl(base, a.name, a.value) : a.value}"`, unless: a.name })
+      else if (a.kind === 'static') emitStatic(a.value === true ? ` ${a.name}` : ` ${a.name}="${base ? baseUrl(base, a.name, a.value) : a.value}"`)
       else if (a.kind === 'event') {
         if (!stateful) fail('event bindings need a <script> with state; this component is static', a.start)
         const { type, mods } = splitEvent(a.name)
@@ -982,7 +987,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         readExpr(a.expr, a.start)
         const reactive = stateful && (referencesNames(a.expr, scriptScope) || referencesNames(a.expr, loopNames))
         // Written attributes win over the spread's (class and style merge, in the fold): their names, lowercase.
-        const skip = [...new Set(attrs.filter((x) => x !== a && x.kind !== 'event').map((x) => x.name.toLowerCase()))]
+        // Not a passable static (#830 P3): the passed value renders in its place.
+        const skip = [...new Set(attrs.filter((x) => x !== a && x.kind !== 'event' && !(x.kind === 'static' && !!options.passable?.has(x) && a.kind === 'prop' && a.expr === '__cl_attrs')).map((x) => x.name.toLowerCase()))]
         const at = new ClarusError('', file, source, a.start)
         const node_ = { kind: 'attr' as const, name: '...', value: { expr: a.expr }, reactive, index: -1, tag: node.tag, skip, ...(a.expr === '__cl_attrs' ? {} : { where: `${file}:${at.line}:${at.column}` }), ...(base ? { base } : {}) }
         if (reactive) dynamic.push(node_)
@@ -1115,6 +1121,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     inputs: parsed.inputs,
     ...(parsed.props ? { props: parsed.props } : {}),
     ...(parsed.extends ? { extends: Object.keys(extendedAttrs(parsed.extends.tag)) } : {}),
+    ...(options.passedBound ? { passedBound: options.passedBound } : {}),
     imports: parsed.imports,
     script: parsed.script ? split.body : undefined,
     scriptImports: split.imports.map((imp) => imp.text),

@@ -58,7 +58,7 @@ Copy it into `src/components/ui/` as `nav-menu.css`. It's the same as `@clarusjs
 ## Styling
 
 - **On the parts:** `class`, `style`, `id`, `aria-*` and `data-*` written on a part's tag (from `@clarusjs/ui-primitives`) land on its root element, merged with its own.
-- **Selectors:** `data-part` names `nav-menu`, `nav-list`, `nav-trigger`, `nav-panel` and `nav-indicator`. The nav has `data-open` while a panel is open; the indicator reads `--ui-nav-indicator-x` and `--ui-nav-indicator-width`.
+- **Selectors:** `data-part` names `nav-menu`, `nav-list`, `nav-trigger`, `nav-panel` and `nav-indicator`. Once its script runs, the nav has `data-state="open"` while a panel is open (`"closed"` otherwise; none before then, or without JavaScript, where a native panel opens on its own); the indicator reads `--ui-nav-indicator-x` and `--ui-nav-indicator-width`.
 - **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
 
 ## Needs

@@ -3,7 +3,7 @@ import { attrHtml, escape, HTML } from './html.ts'
 import { deepest, stringify } from './serialize.ts'
 
 export { escape, json, blockHtml, forHtml, regionHtml, spreadHtml, passedHtml } from './html.ts'
-export { classValue, styleValue, styleWithout, passed, baseUrl, baseAttrs } from './attrs.ts'
+export { classValue, styleValue, styleWithout, passed, shipAttrs, baseUrl, baseAttrs } from './attrs.ts'
 export { at } from './paths.ts'
 import { at } from './paths.ts'
 

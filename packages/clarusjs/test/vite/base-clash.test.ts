@@ -52,8 +52,40 @@ test('a public file at exactly a guarded folder\'s path is named too (an extensi
   expect(publicUnderGuards(['/members', '/membership'], ['src/pages/members/+guard.ts'])).toEqual(['/members (members/+guard.ts)'])
 })
 
+test('#847·3: a guard in a route group guards its folder\'s URLs, group left out; one at a group\'s top, its pages\' URLs', async () => {
+  const { publicUnderGuards } = await import('../../src/vite/base-clash.ts')
+  const guards = ['src/pages/(app)/members/+guard.ts', 'src/pages/(shop)/+guard.ts']
+  const routes = ['src/pages/(shop)/cart.tscl', 'src/pages/(shop)/orders/[id].tscl', 'src/pages/(shop)/+layout.tscl', 'src/pages/about.tscl']
+  const files = ['/members/a.pdf', '/cart', '/orders/1.json', '/orders.css', '/about/x.png', '/(app)/members/b.pdf']
+  expect(publicUnderGuards(files, guards, undefined, routes)).toEqual(['/members/a.pdf ((app)/members/+guard.ts)', '/cart ((shop)/+guard.ts)', '/orders/1.json ((shop)/+guard.ts)'])
+})
+
 test('#1347: [[...rest]] clashes like [...rest]; a bracketed literal (v[2]) is not a param, as in the router', () => {
   expect(baseClashes('/en/', ['/[[...all]]', '/x[1]/a'], [])).toEqual(['route /[[...all]] starts with the base /en/ when all starts with "en"'])
   expect(baseClashes('/[a-b]/', ['/[a-b]/x'], [])).toEqual(['route /[a-b]/x starts with the base /[a-b]/'])
   expect(baseClashes('/en/', ['/[a-b]'], [])).toEqual([])
+})
+
+test('#1791 review: a guarded group page covers what is served under its URL: its __data.json, its fragment', async () => {
+  const { publicUnderGuards } = await import('../../src/vite/base-clash.ts')
+  const found = publicUnderGuards(['/feed/__data.json', '/feed/index.frag.html', '/feeds.json'], ['src/pages/(app)/+guard.ts'], undefined, ['src/pages/(app)/feed.tscl'])
+  expect(found).toEqual(['/feed/__data.json ((app)/+guard.ts)', '/feed/index.frag.html ((app)/+guard.ts)'])
+})
+
+test('#1791 review: only real route files count; a colocated catalog.json is neither page nor endpoint', async () => {
+  const { checkPublicGuards } = await import('../../src/vite/base-clash.ts')
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const root = mkdtempSync(join(tmpdir(), 'cl-guard-'))
+  mkdirSync(join(root, 'src/pages/(shop)'), { recursive: true })
+  mkdirSync(join(root, 'public'))
+  writeFileSync(join(root, 'src/pages/(shop)/+guard.ts'), '')
+  writeFileSync(join(root, 'src/pages/(shop)/catalog.json'), '{}')
+  writeFileSync(join(root, 'src/pages/(shop)/orders.ts'), '')
+  writeFileSync(join(root, 'public/catalog'), '')
+  expect(() => checkPublicGuards(root, join(root, 'public'))).not.toThrow()
+  writeFileSync(join(root, 'public/orders'), '')
+  expect(() => checkPublicGuards(root, join(root, 'public'))).toThrow(/\/orders \(\(shop\)\/\+guard\.ts\)/)
+  expect(() => checkPublicGuards(root, join(root, 'public'), undefined, ['src/pages/(shop)/catalog.tscl'])).toThrow(/\/catalog \(\(shop\)\/\+guard\.ts\)/)
 })

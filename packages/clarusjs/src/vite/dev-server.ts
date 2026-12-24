@@ -120,8 +120,9 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
   }
   // Paths that start with the base itself, as the build reports them, from the start: page routes (as patterns,
   // dynamic ones too), public files and redirects.
-  const devRoutes = files.pages(server.config.root).map((f) => routeFromFile(`/${relative(server.config.root, f).split(sep).join('/')}`, files.folders))
-  checkPublicGuards(server.config.root, server.config.publicDir, files.folders)
+  const devPages = files.pages(server.config.root).map((f) => relative(server.config.root, f).split(sep).join('/'))
+  const devRoutes = devPages.map((f) => routeFromFile(`/${f}`, files.folders))
+  checkPublicGuards(server.config.root, server.config.publicDir, files.folders, devPages)
   for (const warning of privatePageWarnings(server.config.root, files)) server.config.logger.warn(warning)
   for (const clash of baseClashes(server.config.base, devRoutes, publicFiles(server.config.publicDir), Object.keys(options.redirects ?? {}))) {
     server.config.logger.warn(`clarusjs: ${clash}: links to it can't be told from links under the base; rename it or the base`)

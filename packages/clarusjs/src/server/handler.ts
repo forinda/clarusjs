@@ -272,17 +272,30 @@ const GUARD_EXTENSIONS = ['ts', 'js', 'mts', 'mjs']
 /**
  * @internal The folders over a route file, outer first, from the root ('src/pages', 'src/pages/admin'); x.tscl counts as
  * inside x/. Chosen by URL (#1620): every route folder whose prefix covers the route gives its folder at each depth, so
- * src/pages/admin/+guard.ts guards /admin/* whichever folder serves it.
+ * src/pages/admin/+guard.ts guards /admin/* whichever folder serves it. A route group's folders (#847·3) are in the
+ * chain too, though not in the URL: the file's own folders below a (name) one, each after the URL's at its depth, so
+ * (app)/+guard.ts guards what's in (app) and admin/+guard.ts still guards (app)/admin/users.tscl.
  */
 export function folderChain(file: string, folders: Folder[] = PAGES): string[] {
-  const segs = routeFromFile(file.startsWith('/') ? file : `/${file}`, folders).split('/').filter(Boolean)
-  const out: string[] = []
+  const at = file.startsWith('/') ? file : `/${file}`
+  const segs = routeFromFile(at, folders).split('/').filter(Boolean)
+  const out: [number, string][] = []
   for (let depth = 0; depth <= segs.length; depth++) for (const folder of folders) {
     const prefix = folder.prefix.split('/').filter(Boolean)
     if (prefix.length > depth || prefix.some((p, i) => p !== segs[i])) continue
-    out.push([folder.dir, ...segs.slice(prefix.length, depth)].join('/'))
+    out.push([depth, [folder.dir, ...segs.slice(prefix.length, depth)].join('/')])
   }
-  return out
+  const found = folderOf(at, folders)
+  if (found) {
+    const rest = filePath(`/${found.dir}/${found.rest}`, [{ ...found, prefix: '' }]).split('/').filter(Boolean)
+    let depth = found.prefix.split('/').filter(Boolean).length, grouped = false
+    for (let k = 0; k < rest.length; k++) {
+      if (/^\([^/()]+\)$/.test(rest[k]!)) grouped = true
+      else depth++
+      if (grouped) out.push([depth, [found.dir, ...rest.slice(0, k + 1)].join('/')])
+    }
+  }
+  return [...new Set(out.sort((a, b) => a[0] - b[0]).map(([, dir]) => dir))]
 }
 /** @internal The +guard files over a page file, outer first; x.tscl counts as inside x/. */
 export function guardFiles(file: string, folders: Folder[] = PAGES): string[][] {
@@ -520,8 +533,18 @@ export function isPageFile(file: string): boolean {
 
 /** @internal clarusjs's own build and server code call this; apps don't. */
 export function routeFromFile(file: string, folders: Folder[] = PAGES): string {
+  // A (name) folder is a route group (#847·3, since 0.38): it organises pages, their layouts and guards, and leaves the
+  // URL. Only the URL: what scopes by folder (guards, +config.ts, layouts) walks filePath, groups kept.
+  // Folders only (#1791 review): a file named (report).tscl is a page at /(report).
+  return filePath(file, folders, true)
+}
+
+/** A route file's path under its folder's prefix, as routeFromFile but with its (name) folders kept (unless `url`). */
+function filePath(file: string, folders: Folder[], url = false): string {
   const found = folderOf(file, folders)
-  const path = (found ? `/${found.rest}` : file).replace(/\.[^./]+$/, '').replace(/\/index$/, '')
+  let path = found ? `/${found.rest}` : file
+  if (url) path = path.replace(/\/\([^/()]+\)(?=\/)/g, '')
+  path = path.replace(/\.[^./]+$/, '').replace(/\/index$/, '')
   return ((found?.prefix ?? '') + path) || '/'
 }
 
@@ -595,13 +618,6 @@ export function createHandler(
   if (options.env?.length) {
     const table = envTable(options.env.map(([owner, module, exports]) => [owner, contractOf(owner, module, exports)]))
     try { parsed = parseEnv(table.server, table.owners.server, globalThis.process?.env ?? {}) } catch (e) { if (!options.dev) throw e; parsed = (e as { values?: Record<string, unknown> }).values ?? {} }
-  }
-  // #850·5: once per page file in dev, a page <title> the site template will wrap from the next breaking minor.
-  const warnedTitles = new Set<string>()
-  const untemplated = (file: string) => {
-    if (warnedTitles.has(file)) return
-    warnedTitles.add(file)
-    console.warn(`[clarusjs] ${file}: its <cl-head> <title> is used as written, but from the next breaking minor the site's title template (head.titleTemplate) wraps it. Add template to wrap it now, or template="false" to keep it as written.`)
   }
   const provide = providers(options.providers, options.dev ? 'development' : 'production', parsed)
   // Each folder's +config.ts (#1621), checked now: a bad value stops the server (and the build), naming the file.
@@ -1201,7 +1217,7 @@ export function createHandler(
       const mask = masker()
       if (!/<html[\s>]/i.test(mask(html))) html = `<!doctype html><html lang="${escape(options.site?.lang ?? 'en')}"><head><meta charset="utf-8">${viewport}<title>clarusjs</title></head><body>${html}</body></html>`
       try {
-        html = completeHead(html, mask, { ...options.head, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, wantsFrag) }, options.dev ? () => untemplated(found.route.file) : undefined)
+        html = completeHead(html, mask, { ...options.head, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, wantsFrag) })
       } catch (err) {
         return fail(`${found.route.file}: ${(err as Error).message}`, err)
       }
