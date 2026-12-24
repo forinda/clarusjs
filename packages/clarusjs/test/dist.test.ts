@@ -1,7 +1,7 @@
 // The published package is the built dist/, not src/. Build it once and check it works on its own.
 import { execSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { beforeAll, expect, test } from 'vitest'
 
 const pkgDir = resolve(import.meta.dirname, '..')
@@ -293,4 +293,43 @@ test('the built package has clarusjs/fetch, with its types, in its published exp
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   expect(pkg.exports['./fetch']).toBe('./src/fetch/index.ts')
   expect(pkg.publishConfig.exports['./fetch']).toEqual({ types: './dist/fetch/index.d.ts', default: './dist/fetch/index.js' })
+})
+
+test('#1801: a production install leaves vite out: it is an optional peer, and what a built site runs never imports it', () => {
+  const pkg = JSON.parse(readFileSync(`${pkgDir}/package.json`, 'utf8'))
+  expect(pkg.peerDependenciesMeta?.vite?.optional).toBe(true)
+  // clarusjs/node (cPanel's dist/app.cjs, clarusjs serve) and every file it imports: no vite, no compiler, no CLI
+  const seen = new Set<string>()
+  const banned: string[] = []
+  const walk = (file: string) => {
+    if (seen.has(file) || !existsSync(file)) return
+    seen.add(file)
+    for (const m of readFileSync(file, 'utf8').matchAll(/(?:from\s*|import\s*\(\s*|import\s+)['"]([^'"]+)['"]/g)) {
+      const spec = m[1]!
+      if (/^(vite|rolldown|lightningcss|acorn|@sveltejs\/acorn-typescript|commander)(\/|$)/.test(spec)) banned.push(`${file.slice(pkgDir.length + 1)} imports ${spec}`)
+      if (spec.startsWith('.')) walk(resolve(dirname(file), spec))
+    }
+  }
+  walk(resolve(pkgDir, pkg.publishConfig.exports['./node'].default))
+  expect(seen.size).toBeGreaterThan(1)
+  expect(banned).toEqual([])
+})
+
+test('#1801: `clarusjs serve` starts without vite: the CLI loads build-time commands only when they run', () => {
+  const pkg = JSON.parse(readFileSync(`${pkgDir}/package.json`, 'utf8'))
+  // what the CLI's entry loads at startup (static imports, followed): never vite, rolldown or lightningcss
+  const seen = new Set<string>()
+  const banned: string[] = []
+  const walk = (file: string) => {
+    if (seen.has(file) || !existsSync(file)) return
+    seen.add(file)
+    for (const m of readFileSync(file, 'utf8').matchAll(/^\s*(?:import|export)\b[^'"()]*?['"]([^'"]+)['"]/gm)) {
+      const spec = m[1]!
+      if (/^(vite|rolldown|lightningcss)(\/|$)/.test(spec)) banned.push(`${file.slice(pkgDir.length + 1)} imports ${spec}`)
+      if (spec.startsWith('.')) walk(resolve(dirname(file), spec))
+    }
+  }
+  walk(resolve(pkgDir, pkg.bin.clarusjs))
+  expect(seen.size).toBeGreaterThan(0) // the entry was built
+  expect(banned).toEqual([])
 })

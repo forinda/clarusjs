@@ -244,9 +244,52 @@ It uses only what Apache 2.4 and LiteSpeed share: `mod_rewrite`, `mod_headers` a
 4. Add the environment variable `ORIGIN` with the site's address (`https://example.com`): requests reach the app through Apache, so the [`Host` header](#node) isn't to be trusted.
 5. Press **Run NPM Install**, then **Restart**. Do both again after uploading a new build.
 
-In production mode, cPanel's install leaves out `devDependencies`: keep `clarusjs` (where [Getting started](/guide/getting-started) adds it) and the packages your server code imports in `dependencies`.
+In production mode, cPanel's install leaves out `devDependencies`: keep `clarusjs` (where [Getting started](/guide/getting-started) adds it) and the packages your server code imports in `dependencies`. `vite` stays in `devDependencies`: the running site never loads it, so the install leaves it out, with rolldown and lightningcss {since=0.39.0} (`clarusjs` alone installs in about 3 MB).
 
 cPanel writes its own Passenger lines into `public_html/.htaccess` for the app; the app serves the static files too, so don't upload `dist/client` there.
+
+### Uploads {since=0.39.0}
+
+`cpanelStorage()` gives server code a folder for uploaded files, `app.files`, kept outside the project you deploy: a new build keeps the files, and cPanel's backups include them.
+
+```ts [vite.config.ts]
+import { defineConfig } from 'vite'
+import clarusjs from 'clarusjs/vite'
+import cpanel, { cpanelStorage } from '@clarusjs/deploy/cpanel'
+
+export default defineConfig({ plugins: [clarusjs(), cpanel(), cpanelStorage()] })
+```
+
+```ts [src/pages/api/avatar.ts]
+import { app, defineHandler } from 'clarusjs/server'
+import { z } from 'zod'
+
+const MAX = 2 * 1024 * 1024
+const body = z.object({ file: z.instanceof(File).refine((f) => ['image/png', 'image/jpeg'].includes(f.type)).refine((f) => f.size <= MAX) })
+
+export const POST = defineHandler({ body, bodyLimit: MAX + 64 * 1024 }, async ({ body }) => {
+  const key = `avatars/${crypto.randomUUID()}.${body.file.type === 'image/png' ? 'png' : 'jpg'}` // the server picks the name
+  await app.files.put(key, body.file)
+  return { url: app.files.url(key) } // /uploads/avatars/….png
+})
+```
+
+- **Where:** `UPLOADS_DIR`. By default `~/public_html/uploads` on a cPanel account, so Apache serves the files itself, and `./.uploads` on your machine.
+- **Served from:** `UPLOADS_URL`, `/uploads` by default. On your machine, and wherever Apache doesn't answer first, one route serves them:
+
+  ```ts [src/pages/uploads/[...path].ts]
+  import { app, type RequestHandler } from 'clarusjs/server'
+
+  export const GET: RequestHandler = ({ params, request }) => app.files.respond(params.path!, request)
+  ```
+
+  `respond()` sends the file with its type, `Range` support and the same protective headers as below.
+- **The folder's `.htaccess`,** written when the app first uses `app.files`, keeps uploads from running: PHP and other scripts are refused, by an extension anywhere in the name (`shell.php.jpg` too, which some servers run as PHP), and `put()` refuses such names in the first place; there's no folder listing, HTML, SVG and XML are sent as downloads, and every file gets `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`. It's rewritten while its first line is clarusjs's; remove that line to keep your own.
+- **A media subdomain is safer still:** in cPanel, add a subdomain (`media.example.com`) whose document root is the uploads folder, and set `UPLOADS_URL=https://media.example.com`. User files then live on their own origin.
+- **Limits:** `UPLOADS_MAX` caps a file, in bytes. Your plan's disk quota and file count still apply, and so do the checks [every upload needs](/guide/uploads#checks-every-upload-needs).
+- **Listing:** `app.files.list({ prefix: 'avatars/' })` gives the files under a prefix, a page at a time; `get`, `getStream`, `stat`, `exists` and `delete` do the rest. A file's type comes from its extension.
+
+It works on any Node host with a lasting disk (a VPS, a Docker volume), with or without `cpanel()`.
 
 ## Node {since=0.17.0}
 

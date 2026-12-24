@@ -174,8 +174,8 @@ export interface Platform {
 }
 
 // Posted
-export type Posted = {
-    values: unknown;
+export type Posted<Values = unknown> = {
+    values: Values;
     errors: Record<string, string>;
 };
 

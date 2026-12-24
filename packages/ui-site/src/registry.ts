@@ -1515,6 +1515,18 @@ export const registry: Entry[] = [
   },
   {
     kind: 'block',
+    name: 'media-library',
+    category: 'Application',
+    title: 'Media library',
+    description: 'The files your server keeps as a grid of previews, a page at a time, with uploads, Copy link and Delete, and calls you replace.',
+    files: ['blocks/media-library/media-library.tscl', 'blocks/media-library/data.ts'],
+    parts: ['file-drop.tscl', 'dialog.tscl', 'dialog-close.tscl'],
+    uses: ['card', 'file-upload', 'progress', 'button', 'empty', 'alert-dialog', 'dialog'],
+    island: true,
+    since: '0.9.0',
+  },
+  {
+    kind: 'block',
     name: 'dashboard',
     category: 'Application',
     title: 'Dashboard',

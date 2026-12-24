@@ -136,10 +136,11 @@ const invalid = (part: string, issues: Issue[]) => problem(400, 'Invalid request
 
 /**
  * What a failed form post gives the page it renders again (#1754): the values sent, and the errors by dotted path.
+ * `values` are as the visitor sent them, unchecked: say what you expect with `Values` (`posted as Posted<Partial<Signup>> | undefined`).
  * @stability experimental
  * @see https://clarusjs.com/reference/server#fail
  */
-export type Posted = { values: unknown; errors: Record<string, string> }
+export type Posted<Values = unknown> = { values: Values; errors: Record<string, string> }
 /** @internal fail()'s mark on its answer: a server page renders again with it. */
 export const FAILED = Symbol.for('clarusjs.fail')
 const mark = (response: Response, posted: Posted) => Object.assign(response, { [FAILED]: posted })

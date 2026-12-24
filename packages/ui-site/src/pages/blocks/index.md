@@ -24,6 +24,10 @@ layout: "/src/layouts/wide.tscl"
   <iframe src="/view/bucket-upload" title="Bucket upload preview" loading="lazy" style="width: 100%; height: 560px; border: 1px solid var(--rule); border-radius: 12px"></iframe>
 </blockRow>
 
+<blockRow name="media-library">
+  <iframe src="/view/media-library" title="Media library preview" loading="lazy" style="width: 100%; height: 720px; border: 1px solid var(--rule); border-radius: 12px"></iframe>
+</blockRow>
+
 <blockRow name="dashboard">
   <iframe src="/view/dashboard" title="Dashboard preview" loading="lazy" style="width: 100%; height: 820px; border: 1px solid var(--rule); border-radius: 12px"></iframe>
 </blockRow>

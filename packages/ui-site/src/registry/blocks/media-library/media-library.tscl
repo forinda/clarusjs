@@ -1,0 +1,264 @@
+{{--
+  Media library: the files your server keeps, as a grid of previews (an image's own, else its extension), a page at a
+  time with Load more. Drop or pick files to upload them, each with its progress; copy a file's link, or delete it
+  after an alert asks. The calls are in data.ts beside it: replace list, upload and remove with your own. Copy the
+  page into src/pages/ (as media.tscl), data.ts beside it, and the components it imports into src/components/ui/.
+--}}
+@import '~/components/ui/dialog.css'
+@import uiCard from '~/components/ui/card.tscl'
+@import uiFileUpload from '~/components/ui/file-upload.tscl'
+@import uiProgress from '~/components/ui/progress.tscl'
+@import uiButton from '~/components/ui/button.tscl'
+@import uiEmpty from '~/components/ui/empty.tscl'
+@import uiAlertDialog from '~/components/ui/alert-dialog.tscl'
+@import uiDialogClose from '@clarusjs/ui-primitives/dialog-close.tscl'
+
+<script lang="ts">
+  import { resource } from 'clarusjs/fetch'
+  import { list, remove, upload, type Media } from './data.ts'
+  type Sending = { id: number; file: File; done: number }
+  // The files shown, the cursor for the next page, the uploads in flight, the file the alert asks about, and what
+  // happened last (read out by the status line).
+  let files = state<Media[]>([])
+  let cursor = state<string | undefined>(undefined)
+  let sending = state<Sending[]>([])
+  let pending = state<Media | null>(null)
+  let said = state('')
+  let more = state(false)
+  let next = 0
+  const seen = new WeakSet<File>()
+  const first = resource(({ signal }) => list({ signal }), { onSuccess: (page) => { files = page.files; cursor = page.cursor } })
+  const units = (bytes: number) => (bytes >= 1024 * 1024 ? Math.round((bytes / 1024 / 1024) * 10) / 10 + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB')
+  const ext = (name: string) => /\.([a-z0-9]+)$/i.exec(name)?.[1] ?? 'file'
+  const why = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
+  async function loadMore() {
+    more = true
+    try {
+      const page = await list({ cursor })
+      // by key: a file uploaded here may come back in a later page; it's shown once
+      const shown = new Set(files.map((f) => f.key))
+      files = [...files, ...page.files.filter((f) => !shown.has(f.key))]
+      cursor = page.cursor
+    } catch (e) {
+      said = why(e, 'The next page failed to load.')
+    } finally {
+      more = false
+    }
+  }
+  async function send(item: Sending) {
+    try {
+      const media = await upload(item.file, { onProgress: (done) => { sending = sending.map((s) => (s.id === item.id ? { ...s, done } : s)) } })
+      files = [media, ...files.filter((f) => f.key !== media.key)]
+      said = item.file.name + ' uploaded.'
+    } catch (e) {
+      said = item.file.name + ': ' + why(e, 'the upload failed.')
+    } finally {
+      sending = sending.filter((s) => s.id !== item.id)
+    }
+  }
+  function added(picked: File[]) {
+    const fresh = picked.filter((f) => !seen.has(f)).map((file) => (seen.add(file), { id: next++, file, done: 0 }))
+    sending = [...fresh, ...sending]
+    for (const item of fresh) send(item)
+  }
+  async function copy(item: Media) {
+    try {
+      await navigator.clipboard.writeText(new URL(item.url, location.href).href)
+      said = 'Link to ' + item.name + ' copied.'
+    } catch {
+      said = "The link couldn't be copied."
+    }
+  }
+  async function confirmDelete() {
+    const item = pending
+    document.querySelector<HTMLDialogElement>('#media-library-delete')?.close()
+    if (!item) return
+    // this deletion's own: an alert opened for another file meanwhile keeps that file
+    pending = null
+    try {
+      await remove(item.key)
+      files = files.filter((f) => f.key !== item.key)
+      said = item.name + ' deleted.'
+    } catch (e) {
+      said = item.name + " couldn't be deleted: " + why(e, 'try again.')
+    }
+    // its Delete button went with it: focus goes to the library's heading, unless the alert is open again for another
+    requestAnimationFrame(() => { if (!pending) document.getElementById('media-library-title')?.focus() })
+  }
+</script>
+
+<cl-head>
+  <title>Media</title>
+</cl-head>
+
+<main class="media-library" aria-labelledby="media-library-title">
+  <uiCard>
+    @slot('header') {
+      <h1 id="media-library-title" class="media-library-title" tabindex="-1">Media</h1>
+      <p class="media-library-lead">Images and documents for your site.</p>
+    }
+    <uiFileUpload id="media-library-files" label="Add files" description="Images and PDFs, up to 10 MB each." accept="image/*,.pdf" [maxSize]="10 * 1024 * 1024" (change)="added($event)" />
+    <p class="media-library-said" role="status">{{ said }}</p>
+    @if (first.error) {
+      <p class="media-library-error" role="alert">The files didn't load. <uiButton variant="link" (click)="first.refetch()">Try again</uiButton></p>
+    } @else if (first.loading && !files.length) {
+      <p class="media-library-loading">Loading files…</p>
+    } @else if (!files.length && !sending.length) {
+      <uiEmpty>
+        @slot('title') { No files yet }
+        Drop images or PDFs above to add them.
+      </uiEmpty>
+    } @else {
+      <ul class="media-library-grid" aria-label="Files">
+        @for (item of sending; track item.id) {
+          <li class="media-library-tile" data-status="sending">
+            <span class="media-library-preview" aria-hidden="true">{{ ext(item.file.name) }}</span>
+            <span class="media-library-name">{{ item.file.name }}</span>
+            <uiProgress [value]="Math.round(item.done * 100)" [label]="'Uploading ' + item.file.name" />
+          </li>
+        }
+        @for (item of files; track item.key) {
+          <li class="media-library-tile">
+            @if (item.type.startsWith('image/')) {
+              <img class="media-library-preview" [src]="item.url" [alt]="item.name" loading="lazy" width="160" height="120" />
+            } @else {
+              <span class="media-library-preview" aria-hidden="true">{{ ext(item.name) }}</span>
+            }
+            <span class="media-library-name">{{ item.name }}</span>
+            <span class="media-library-size">{{ units(item.size) }}</span>
+            <span class="media-library-actions">
+              <uiButton variant="ghost" size="sm" [aria-label]="'Copy link to ' + item.name" (click)="copy(item)">Copy link</uiButton>
+              <button type="button" class="media-library-delete" commandfor="media-library-delete" command="show-modal" aria-haspopup="dialog" [aria-label]="'Delete ' + item.name" (click)="pending = item">Delete</button>
+            </span>
+          </li>
+        }
+      </ul>
+      @if (cursor) {
+        <uiButton variant="outline" [loading]="more" (click)="loadMore()">Load more</uiButton>
+      }
+    }
+  </uiCard>
+  <uiAlertDialog id="media-library-delete">
+    @slot('title') { Delete {{ pending ? pending.name : 'this file' }}? }
+    Pages that show it will show a broken image. This can't be undone.
+    @slot('actions') {
+      <uiDialogClose target="media-library-delete">Keep it</uiDialogClose>
+      <uiButton variant="destructive" (click)="confirmDelete()">Delete</uiButton>
+    }
+  </uiAlertDialog>
+</main>
+
+<style scoped>
+  @layer theme, base, components, utilities;
+  @layer components {
+    :where(:scope) {
+      display: grid;
+      place-items: start center;
+      min-height: 100vh;
+      padding: var(--ui-space-6) var(--ui-space-4);
+      background: var(--ui-muted-bg);
+      color: var(--ui-fg);
+      font: var(--ui-font-size) var(--ui-font);
+    }
+    :where(:scope [data-part='card']) {
+      width: 100%;
+      max-width: 880px;
+    }
+  }
+</style>
+
+<style global>
+  /* What sits inside the card: global (a block's scoped rules stop at the card), on media-library- classes, zero specificity. */
+  @layer theme, base, components, utilities;
+  @layer components {
+    :where(.media-library-title) {
+      margin: 0;
+      font-size: calc(var(--ui-font-size) * 1.25);
+    }
+    :where(.media-library-title):focus {
+      outline: none;
+    }
+    :where(.media-library-lead),
+    :where(.media-library-loading) {
+      margin: 0;
+      color: var(--ui-muted);
+    }
+    :where(.media-library-said) {
+      min-height: 1lh;
+      margin: var(--ui-space-2) 0 0;
+      color: var(--ui-muted);
+      font-size: calc(var(--ui-font-size) * 0.875);
+    }
+    :where(.media-library-error) {
+      margin: 0;
+      color: var(--ui-danger);
+    }
+    :where(.media-library-grid) {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: var(--ui-space-4);
+      margin: var(--ui-space-2) 0 var(--ui-space-4);
+      padding: 0;
+      list-style: none;
+    }
+    :where(.media-library-tile) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-content: start;
+      gap: var(--ui-space-1) var(--ui-space-2);
+      padding: var(--ui-space-2);
+      border: 1px solid var(--ui-border);
+      border-radius: var(--ui-radius);
+      background: var(--ui-bg);
+    }
+    :where(.media-library-preview) {
+      grid-column: 1 / -1;
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 3;
+      border-radius: var(--ui-radius-sm);
+      background: var(--ui-muted-bg);
+      color: var(--ui-muted);
+      font-size: calc(var(--ui-font-size) * 0.875);
+      font-weight: 600;
+      text-transform: uppercase;
+      object-fit: cover;
+    }
+    :where(.media-library-name) {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 500;
+    }
+    :where(.media-library-size) {
+      color: var(--ui-muted);
+      font-size: calc(var(--ui-font-size) * 0.875);
+      font-variant-numeric: tabular-nums;
+    }
+    :where(.media-library-tile [data-part='progress']),
+    :where(.media-library-actions) {
+      grid-column: 1 / -1;
+    }
+    :where(.media-library-actions) {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--ui-space-1);
+    }
+    :where(.media-library-delete) {
+      min-height: 32px;
+      padding: 0 var(--ui-space-3);
+      border: 0;
+      border-radius: var(--ui-radius-sm);
+      background: transparent;
+      color: var(--ui-danger);
+      font: inherit;
+      font-size: calc(var(--ui-font-size) * 0.875);
+      cursor: pointer;
+    }
+    :where(.media-library-delete):hover {
+      background: color-mix(in oklab, var(--ui-danger) 10%, transparent);
+    }
+  }
+</style>

@@ -87,8 +87,8 @@ A form can post to its own page instead, when that page is a [server route](/gui
 
 ```ts
 // src/pages/signup.load.ts
-import { defineHandler, fail, redirect, type LoadContext } from 'clarusjs/server'
-import { signupSchema } from '~/signup.ts'
+import { defineHandler, fail, redirect, type LoadContext, type Posted } from 'clarusjs/server'
+import { signupSchema, type Signup } from '~/signup.ts'
 
 export const POST = defineHandler({ body: signupSchema }, async ({ body }) => {
   if (await users.has(body.email)) return fail(409, { values: body, errors: { email: 'That email already has an account.' } })
@@ -96,8 +96,9 @@ export const POST = defineHandler({ body: signupSchema }, async ({ body }) => {
   return redirect('/welcome', 303)
 })
 
+// values are as the visitor sent them, unchecked: Posted<V> says what you expect, and the page's input can match it
 export function load({ posted }: LoadContext) {
-  return { posted }
+  return { posted: posted as Posted<Partial<Signup>> | undefined }
 }
 ```
 

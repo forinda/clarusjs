@@ -117,6 +117,34 @@ test('#31: what load() returns is checked against the page inputs', () => {
   ])
 })
 
+test('#1800: the forms guide\'s "Errors on the page" sample passes: posted typed with Posted<V>', () => {
+  const page = [
+    '<script lang="ts">',
+    '  type Signup = { email: string; address: { city: string } }',
+    '  const { posted } = defProps<{ posted?: { values: Partial<Signup>; errors: Record<string, string> } }>()',
+    '</script>',
+    "<p>{{ posted?.values.email ?? '' }} {{ posted?.errors.email ?? '' }}</p>",
+    '',
+  ].join('\n')
+  const load = (ret: string) => [
+    "import type { LoadContext, Posted } from 'clarusjs/server'",
+    'type Signup = { email: string; address: { city: string } }',
+    `export function load({ posted }: LoadContext) {\n  return { posted: ${ret} }\n}`,
+    '',
+  ].join('\n')
+  // values arrive as the visitor sent them: unknown until you say what they are
+  const linked = (files: Record<string, string>) => {
+    const root = project(files)
+    mkdirSync(resolve(root, 'node_modules'))
+    symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+    return root
+  }
+  const plain = linked({ 'src/pages/signup.tscl': page, 'src/pages/signup.load.ts': load('posted') })
+  expect(check({ root: plain, typescript }).diagnostics).toEqual([expect.objectContaining({ code: 'TS2322', message: expect.stringMatching(/^load\(\) returns/) })])
+  const typed = linked({ 'src/pages/signup.tscl': page, 'src/pages/signup.load.ts': load('posted as Posted<Partial<Signup>> | undefined') })
+  expect(check({ root: typed, typescript }).diagnostics).toEqual([])
+})
+
 test('#31: a load exported as export { load } or export { x as load } is checked too', () => {
   const page = '@input name: string\n<p>{{ name }}</p>\n'
   for (const loader of ['const load = () => ({ name: 42 })\nexport { load }\n', 'function get() {\n  return { name: 42 }\n}\nexport { get as load }\n']) {
