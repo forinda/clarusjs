@@ -16,6 +16,7 @@ description: "Where uploaded files go on each host: a disk folder on cPanel, a V
 | [cPanel](/guide/deploy#uploads) | a folder in your account, served by Apache | [`cpanelStorage()`](/guide/deploy#uploads) |
 | a VPS, [Docker](#on-a-disk-docker-and-a-vps) | a folder on a disk that lasts (a volume) | `cpanelStorage()` with `UPLOADS_DIR` |
 | Netlify, Vercel, Cloudflare | a bucket: their disks don't last between requests | the recipes below |
+| anywhere, for images and video | [Cloudinary](/guide/cloudinary), which also resizes them | its upload API |
 
 Whichever it is, keep the choice in [one module](#one-module-for-your-files), so moving host changes a variable, not your code.
 
