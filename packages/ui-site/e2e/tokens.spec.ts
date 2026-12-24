@@ -34,12 +34,27 @@ test('#tokens: every component\'s focus ring takes the theme\'s brand', async ({
         // Rings drawn on purpose off the focused element: a tree item's row (its tree-label child), a range's thumb
         const label = node.querySelector(':scope > [data-part~="tree-label"]')
         if (label) { const s = getComputedStyle(label); colours.push(s.outlineColor, s.boxShadow) }
-        // Chromium computes no style for ::-webkit-slider-thumb: the ring's token (--ui-ring), resolved where the range is
+        // Chromium computes no style for ::-webkit-slider-thumb: the focused thumb's rules as applied (the last that
+        // matches wins), each outline's colour resolved where the range is. None, or one with no outline, adds nothing.
         if (node instanceof HTMLInputElement && node.type === 'range') {
-          const probe = node.parentElement!.appendChild(document.createElement('span'))
-          probe.style.color = 'var(--ui-ring)'
-          colours.push(getComputedStyle(probe).color)
-          probe.remove()
+          let ring: CSSStyleDeclaration | undefined
+          const walk = (rules: CSSRuleList) => {
+            for (const r of Array.from(rules)) {
+              if (r instanceof CSSStyleRule && /:focus-visible::-webkit-slider-thumb/.test(r.selectorText) && (r.style.outline || r.style.outlineStyle)) {
+                const host = r.selectorText.split(',').filter((x) => x.includes('::-webkit-slider-thumb')).map((x) => x.replace('::-webkit-slider-thumb', ''))
+                if (host.some((x) => node.matches(x))) ring = r.style
+              } else if ('cssRules' in r) walk((r as CSSGroupingRule).cssRules)
+            }
+          }
+          for (const sheet of Array.from(document.styleSheets)) if (!sheet.disabled) walk(sheet.cssRules)
+          if (ring) {
+            // with var() in the shorthand the longhands read empty: resolved whole, on a probe beside the range
+            const probe = node.parentElement!.appendChild(document.createElement('span'))
+            probe.style.outline = ring.outline || `${ring.outlineWidth} ${ring.outlineStyle} ${ring.outlineColor}`
+            const seen = getComputedStyle(probe)
+            if (seen.outlineStyle !== 'none') colours.push(seen.outlineColor)
+            probe.remove()
+          }
         }
         return { focused: document.activeElement === node, colours: colours.join(' ') }
       })
