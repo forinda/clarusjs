@@ -22,9 +22,9 @@ test('parses brace imports and non-.tscl default imports as data', () => {
 })
 
 test('a component without a script renders imported data on the server', async () => {
-  const src = `@import { nav, site } from './nav.js'\n@import meta from './nav.js'\n<nav>@for (item of nav) {<a [href]="item.href">{{ item.title }}</a>}</nav><p>{{ site }}: {{ meta.tagline }}</p>`
+  const src = `@import { nav, site } from './nav.js'\n@import meta from './nav.js'\n<div><nav>@for (item of nav) {<a [href]="item.href">{{ item.title }}</a>}</nav><p>{{ site }}: {{ meta.tagline }}</p></div>`
   const { render } = await importCode(compile(src, { file: 'x.tscl', target: 'server' }).code, 'data-s', { './nav.js': nav })
-  expect(render()).toBe('<nav><a href="/intro">Intro</a><a href="/islands">Islands</a></nav><p>clarusjs: Clear</p>')
+  expect(render()).toBe('<div><nav><a href="/intro">Intro</a><a href="/islands">Islands</a></nav><p>clarusjs: Clear</p></div>')
 })
 
 test('a component without a script may import node: modules (server-only); its client module stays empty', () => {

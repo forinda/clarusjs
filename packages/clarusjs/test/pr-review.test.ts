@@ -74,7 +74,7 @@ describe('major', () => {
   test('components with names that differ only by - and _ get distinct aliases', async () => {
     const a = compile('<i>dash</i>', { file: 'foo-bar.tscl', target: 'server' }).code
     const b = compile('<i>under</i>', { file: 'foo_bar.tscl', target: 'server' }).code
-    const page = compile(`@import foo-bar from './foo-bar.tscl'\n@import foo_bar from './foo_bar.tscl'\n<foo-bar /><foo_bar />`, { file: 'p.tscl', target: 'server' }).code
+    const page = compile(`@import foo-bar from './foo-bar.tscl'\n@import foo_bar from './foo_bar.tscl'\n<foo-bar /><foo_bar />`, { file: 'pages/p.tscl', target: 'server' }).code
     const { render } = await importCode(page, 'pr-names', { './foo-bar.tscl': a, './foo_bar.tscl': b })
     expect(render()).toBe('<i>dash</i><i>under</i>')
   })

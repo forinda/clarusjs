@@ -36,9 +36,8 @@ test('other names are not attributes: a page\'s data or a layout\'s path never l
   expect(unscoped(await r({ user: 'ada', path: '/x', title: 'T', 'data-x': '1' }))).toBe('<main data-x="1">page</main>')
 })
 
-test('several top-level elements: nothing falls through (no root to choose)', async () => {
-  const html = await render('<p>a</p>\n<p>b</p>\n', "@import child from './child.tscl'\n<child id=\"x\" />\n")
-  expect(html).toBe('<p>a</p><p>b</p>')
+test('several top-level elements are a compile error since 0.39: there is no root for what a parent passes', () => {
+  expect(() => compile('<p>a</p>\n<p>b</p>\n', { file: 'child.tscl', target: 'server', clientUrl: '/c.js' })).toThrow(/^child\.tscl:2:1 a component has one root element: wrap these in one \(clarusjs migrate does it\)$/)
 })
 
 test('a root that is itself a component passes them on', async () => {

@@ -30,7 +30,7 @@ const storeSrc = (name: string) => `<script>
   import { todos } from '/store.js'
   let items = shared(todos)
 </script>
-<p class="${name}">{{ items.length }}</p><b class="add-${name}" (click)="items = [...items, '${name}']">+</b>`
+<div><p class="${name}">{{ items.length }}</p><b class="add-${name}" (click)="items = [...items, '${name}']">+</b></div>`
 
 async function mountTwo(store: unknown) {
   ;(globalThis as any).__testStore = store
@@ -72,7 +72,9 @@ test('each server render gets its own copy of a store\'s initial value', async (
   let items = shared(todos)
   items.push('added during render')
 </script>
-<p>{{ items.length }}</p><b (click)="items = []">x</b>`
+<div>
+<p>{{ items.length }}</p><b (click)="items = []">x</b>
+</div>`
   const { render } = await importCode(compile(src, { file: 'm.tscl', target: 'server', clientUrl: '/m.js' }).code, 'st-mut', { '/store.js': 'export const todos = globalThis.__testStore' })
   expect(render()).toContain('<!--[0-->2<!--]-->')
   expect(render()).toContain('<!--[0-->2<!--]-->')

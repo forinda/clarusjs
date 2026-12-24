@@ -7,4 +7,4 @@
 - the factories' old names, `props()`, `model()`, `events()` and `context()`: write `defProps()`, `defModel()`, `defEvents()` and `defContext()`;
 - an `@for` item or `let` alias starting with `__cl_` in an island (the compiler's prefix).
 
-`clarusjs migrate --write` rewrites both. Several root elements in a component stay a warning for now.
+`clarusjs migrate --write` rewrites both. Several root elements in a component are an error too (one-root-error changeset).

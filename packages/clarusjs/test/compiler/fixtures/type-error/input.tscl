@@ -4,5 +4,7 @@
   let n = state(0)
 </script>
 
+<div>
 <p>{{ count.toUpperCase() }}</p>
 <button (click)="n.push(1)">{{ n }}</button>
+</div>

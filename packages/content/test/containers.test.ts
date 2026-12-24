@@ -33,7 +33,7 @@ test('with a container component, blocks render through it; a title fills its ti
   // Every block passes its resolved title (the type's default, a configured title or an alert's name).
   expect(out).toContain('<callout [type]="\'tip\'">@slot(\'title\') {Tip}\n<p>Use it.</p>\n</callout>')
   expect(out).toContain("<callout [type]=\"'danger'\">@slot('title') {Watch &#123;&#123; out &#125;&#125; &#64;here}")
-  expect(() => compile(out, { file: 'x.tscl', target: 'server' })).not.toThrow()
+  expect(() => compile(out, { file: 'pages/x.tscl', target: 'server' })).not.toThrow()
   // details stays a native <details> even with a component.
   expect(markdown(opts).toTscl('::: details\nx\n:::\n', '/a/src/pages/x.md', { route: '/x', root: '/a', addDependency: () => {} })).toContain('<details class="custom-block details"><summary>Details</summary>')
 })

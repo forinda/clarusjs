@@ -12,9 +12,9 @@ const CARD = "@input title: string\n@input tone: string = 'plain'\n<p>{{ title }
 const server = (src: string, file: string) => compile(src, { file, target: 'server', clientUrl: '/x.js' }).code
 
 test('every key of the spread is a prop; a prop written on the tag wins, wherever the spread sits', async () => {
-  const page = "@import card from './card.tscl'\n@input p: { title: string; tone?: string }\n<card [...]=\"p\" /><card [tone]=\"'loud'\" [...]=\"p\" />\n"
+  const page = "@import card from './card.tscl'\n@input p: { title: string; tone?: string }\n<div><card [...]=\"p\" /><card [tone]=\"'loud'\" [...]=\"p\" /></div>\n"
   const { render } = await importCode(server(page, 'page.tscl'), 'sprc', { './card.tscl': server(CARD, 'card.tscl') })
-  expect(render({ p: { title: 'Hi', tone: 'soft' } })).toBe('<p>Hi (soft)</p><p>Hi (loud)</p>')
+  expect(render({ p: { title: 'Hi', tone: 'soft' } })).toBe('<div><p>Hi (soft)</p><p>Hi (loud)</p></div>')
 })
 
 function project(files: Record<string, string>): string {

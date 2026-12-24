@@ -14,8 +14,10 @@ const src = `<script>
   // The server renders all four; the browser starts from what it knows (here: two), as with ?q= in the URL.
   const shown = derived(() => all.slice(0, globalThis.__seen).filter((x) => !only || x.id === only))
 </script>
+<div>
 <ul>@for (x of shown; track x.id) {<li>{{ x.id }}</li>} @empty {<li class="none">none</li>}</ul>
 <button (click)="only = 'zz'">none</button>
+</div>
 `
 let n = 0
 async function mount() {
@@ -45,8 +47,10 @@ test('#1753: a list that lost a row before attach keeps the server\'s other rows
   const all = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }]
   const shown = state(all.filter((x) => globalThis.__keep.includes(x.id)))
 </script>
+<div>
 <ul>@for (x of shown; track x.id) {<li>{{ x.id }}</li>}</ul>
 <button (click)="shown = [...shown, { id: 'e' }]">add</button>
+</div>
 `
   const s = await importCode(compile(src2, { file: 'y.tscl', target: 'server', clientUrl: '/y.js' }).code, `fad-s-${n}`)
   const c = await importCode(compile(src2, { file: 'y.tscl', target: 'client' }).code, `fad-c-${n++}`)
@@ -68,8 +72,10 @@ test('#1753: kept rows are put in the browser\'s order, and a key with --> in it
   const all = [{ id: 'a-->' }, { id: 'b' }, { id: 'c' }]
   const shown = state(globalThis.__order.map((i) => all[i]))
 </script>
+<div>
 <ul>@for (x of shown; track x.id) {<li>{{ x.id }}</li>}</ul>
 <button (click)="shown = []">clear</button>
+</div>
 `
   const s = await importCode(compile(src3, { file: 'z.tscl', target: 'server', clientUrl: '/z.js' }).code, `fad-s-${n}`)
   const c = await importCode(compile(src3, { file: 'z.tscl', target: 'client' }).code, `fad-c-${n++}`)
@@ -109,8 +115,10 @@ test('#1753: a track key with markup in it writes none into the marker (raw text
   const src5 = `<script>
   const shown = state([{ id: '</noscript><img src=x onerror=alert(1)>' }, { id: '&"\\'' }])
 </script>
+<div>
 <ul>@for (x of shown; track x.id) {<li>{{ x.id }}</li>}</ul>
 <button (click)="shown = []">clear</button>
+</div>
 `
   const s = await importCode(compile(src5, { file: 'v.tscl', target: 'server', clientUrl: '/v.js' }).code, `fad-s-${n++}`)
   const html: string = s.render({})

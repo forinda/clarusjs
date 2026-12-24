@@ -35,16 +35,16 @@ test('errors at their place: @then or @catch on their own, a name that isn\'t on
 })
 
 test('outside islands the server awaits it: @then with the value, @catch with the error (escaped as usual)', async () => {
-  const src = "@input fail: boolean = false\n@await (fail ? Promise.reject(new Error('<down>')) : Promise.resolve(['a', 'b'])) { <p>Loading</p> } @then (rows) { <ul>@for (r of rows; track r) {<li>{{ r }}</li>}</ul> } @catch (e) { <p>{{ e.message }}</p> }\n"
+  const src = "@input fail: boolean = false\n<div>@await (fail ? Promise.reject(new Error('<down>')) : Promise.resolve(['a', 'b'])) { <p>Loading</p> } @then (rows) { <ul>@for (r of rows; track r) {<li>{{ r }}</li>}</ul> } @catch (e) { <p>{{ e.message }}</p> }</div>\n"
   const { render } = await importCode(server(src), 'aw-s')
   const ok = render({})
   expect(ok).toBeInstanceOf(Promise)
-  expect(unscoped(await ok)).toBe(' <ul><li>a</li><li>b</li></ul> ')
-  expect(unscoped(await render({ fail: true }))).toBe(' <p>&lt;down&gt;</p> ')
+  expect(unscoped(await ok)).toBe('<div> <ul><li>a</li><li>b</li></ul> </div>')
+  expect(unscoped(await render({ fail: true }))).toBe('<div> <p>&lt;down&gt;</p> </div>')
 })
 
 test('outside islands, without @catch, a rejection fails the render (like a failing load())', async () => {
-  const { render } = await importCode(server("@await (Promise.reject(new Error('gone'))) { } @then (v) { {{ v }} }\n"), 'aw-r')
+  const { render } = await importCode(server("<div>\n@await (Promise.reject(new Error('gone'))) { } @then (v) { {{ v }} }\n</div>\n"), 'aw-r')
   await expect(render({})).rejects.toThrow('gone')
 })
 

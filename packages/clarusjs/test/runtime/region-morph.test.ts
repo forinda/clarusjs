@@ -26,7 +26,7 @@ async function mount(outer: string) {
   await attachAll(document, async (src) => modules[src] as never)
 }
 
-const page = '<script>\n  let n = state(0)\n</script>\n<button class="inc" (click)="n++">+</button>\n<field [label]="n > 1 ? \'big\' : \'small\'" [off]="n === 3" />\n'
+const page = '<script>\n  let n = state(0)\n</script>\n<div>\n<button class="inc" (click)="n++">+</button>\n<field [label]="n > 1 ? \'big\' : \'small\'" [off]="n === 3" />\n</div>\n'
 
 test('focus, typed text and an open <details> in a stateless child survive the island updating it', async () => {
   await mount(page.replace("n > 1 ? 'big' : 'small'", "'n' + n"))
@@ -71,7 +71,7 @@ test('a nested island a patched child drops is disposed, once', async () => {
   const { onDispose } = await import('../../src/runtime/signals.ts')
   const ctr = "<script lang=\"ts\">\n  let k = state(0)\n</script>\n<button type=\"button\" class=\"ctr\" (click)=\"k++\">{{ k }}</button>\n"
   const wrap = "@import ctr from './ctr.tscl'\n@input show: boolean = false\n<div class=\"w\">@if (show) {\n<ctr />\n}</div>\n"
-  const outer = "@import wrap from './wrap.tscl'\n<script>\n  let show = state(true)\n</script>\n<button class=\"tog\" (click)=\"show = !show\">t</button>\n<wrap [show]=\"show\" />\n"
+  const outer = "@import wrap from './wrap.tscl'\n<script>\n  let show = state(true)\n</script>\n<div>\n<button class=\"tog\" (click)=\"show = !show\">t</button>\n<wrap [show]=\"show\" />\n</div>\n"
   const server = (src: string, file: string) => compile(src, { file, target: 'server', clientUrl: `/${file}.js` }).code
   const ctrS = server(ctr, 'ctr.tscl'), wrapS = server(wrap, 'wrap.tscl')
   const deps = { './wrap.tscl': wrapS, './wrap.tscl?render': wrapS, './ctr.tscl': ctrS, './ctr.tscl?render': ctrS }

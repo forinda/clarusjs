@@ -11,20 +11,20 @@ const load = (src: string, deps: Record<string, string> = {}, file?: string) => 
 const error = (src: string) => { try { server(src); return '' } catch (e) { return e instanceof ClarusError ? e.message : String(e) } }
 
 test('its names reach the template; the component stays static (no island, nothing for the browser)', async () => {
-  const src = "<script server>\n  const title = 'Posts'\n  const posts = [{ id: 1, t: 'a' }, { id: 2, t: '<b>' }]\n</script>\n<h1>{{ title }}</h1>@for (p of posts; track p.id) {<p>{{ p.t }}</p>}\n"
+  const src = "<script server>\n  const title = 'Posts'\n  const posts = [{ id: 1, t: 'a' }, { id: 2, t: '<b>' }]\n</script>\n<div><h1>{{ title }}</h1>@for (p of posts; track p.id) {<p>{{ p.t }}</p>}</div>\n"
   const { render } = await load(src)
-  expect(render({})).toBe('<h1>Posts</h1><p>a</p><p>&lt;b&gt;</p>')
+  expect(render({})).toBe('<div><h1>Posts</h1><p>a</p><p>&lt;b&gt;</p></div>')
   expect(compile(src, { file: 'c.tscl', target: 'client' }).stateful).toBe(false)
   expect(client(src)).toBe('export {}\n')
 })
 
 test('top-level await: render is async and resolves to the HTML with the awaited data', async () => {
-  const src = "<script server>\n  const posts = await Promise.resolve([{ id: 1, title: 'Hello' }])\n</script>\n@for (p of posts; track p.id) {<h2>{{ p.title }}</h2>}\n"
+  const src = "<script server>\n  const posts = await Promise.resolve([{ id: 1, title: 'Hello' }])\n</script>\n<div>@for (p of posts; track p.id) {<h2>{{ p.title }}</h2>}</div>\n"
   expect(server(src)).toContain('export async function render(')
   const { render } = await load(src)
   const out = render({})
   expect(out).toBeInstanceOf(Promise)
-  expect(unscoped(await out)).toBe('<h2>Hello</h2>')
+  expect(unscoped(await out)).toBe('<div><h2>Hello</h2></div>')
 })
 
 test('its imports are hoisted to the server module (node: too); inputs are readable in it', async () => {

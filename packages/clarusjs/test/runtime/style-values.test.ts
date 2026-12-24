@@ -26,7 +26,7 @@ test('styleValue drops a single property value that could add declarations, and 
 })
 
 test('[style.prop] and [style] drop such values when rendered on the server', async () => {
-  const src = "@input c: string\n<p style=\"margin: 0\" [style.color]=\"c\">x</p><i [style]=\"c\">y</i>"
-  expect(await html(src, { c: 'red; position: fixed' })).toBe('<p style="margin: 0;">x</p><i style="red; position: fixed">y</i>')
-  expect(await html(src, { c: 'x}a{b: c' })).toBe('<p style="margin: 0;">x</p><i>y</i>')
+  const src = "@input c: string\n<div><p style=\"margin: 0\" [style.color]=\"c\">x</p><i [style]=\"c\">y</i></div>"
+  expect(await html(src, { c: 'red; position: fixed' })).toBe('<div><p style="margin: 0;">x</p><i style="red; position: fixed">y</i></div>')
+  expect(await html(src, { c: 'x}a{b: c' })).toBe('<div><p style="margin: 0;">x</p><i>y</i></div>')
 })

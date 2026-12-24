@@ -4,7 +4,9 @@
   let size = state('big')
 </script>
 
+<div>
 <button type="button" class="tab" [class.open]="open" (click)="open = !open">Toggle</button>
 <p [class]="{ shown: open, [size]: true }">Object</p>
 <p [class]="['card', open && 'card-open']">Array</p>
 <p class="note">Untouched</p>
+</div>

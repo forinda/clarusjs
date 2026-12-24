@@ -180,8 +180,8 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   checkExtends(parsed, options.file, source)
   const parentFills = FOLDER_LAYOUT.test(options.file) ? takeParentFills(parsed, source, options) : undefined
   // #810, before <fragment>s are unwrapped: a root <fragment> is several roots
-  // ponytail: a warning in this minor; throw it as a ClarusError from the next
   const severalRoots = oneRoot(parsed.nodes, options.file)
+  if (severalRoots !== undefined) throw new ClarusError(ONE_ROOT, options.file, source, severalRoots)
   // #944: the factories' old names, an error since 0.39 (clarusjs migrate renames them)
   const old = parsed.script?.oldFactories?.[0]
   if (old) throw new ClarusError(deprecatedFactory(old.name), options.file, source, old.start)
@@ -193,7 +193,6 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   if (fills && options.components) autoImport(fills, options.components, options.file, source)
   if (options.layouts?.length && parsed.layout !== 'none') wrapInLayouts(parsed, options.layouts, options.layoutSlots, options.file, source, options.layoutFills)
   const warnings: ClarusError[] = []
-  if (severalRoots !== undefined) warnings.push(new ClarusError(ONE_ROOT, options.file, source, severalRoots))
   // Every component's top-level elements carry its scope class, styled or not: a parent's scope then takes in a
   // child's top-level element and stops inside it.
   const id = options.scope ?? scopeId(options.file)

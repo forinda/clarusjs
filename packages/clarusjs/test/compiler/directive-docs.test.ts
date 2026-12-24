@@ -12,9 +12,11 @@ const src = `/** The people to list. */
 @model open: boolean = false
 /** A row. */
 @type Row = { id: number }
+<div>
 <p>{{ people.length }}</p>
 /** not a doc: markup follows */
 <i>x</i>
+</div>
 `
 
 test("a doc comment before a directive is that declaration's doc", () => {

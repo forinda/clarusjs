@@ -33,6 +33,7 @@ const src = (sections: number, items: number, engine = true) => `@import section
   function addSection() { order = { ...order, sections: [...order.sections, { title: '', items: [make(9, 0)] }] } }
   function removeSection(s) { order = { ...order, sections: order.sections.filter((_, i) => i !== s) } }
 </script>
+<div>
 <form${engine ? ' [engine]="f"' : ''}>
   <input class="city" required [(value)]="order.customer.address.city">
   @for (section of order.sections; track $index) {
@@ -41,6 +42,7 @@ const src = (sections: number, items: number, engine = true) => `@import section
   <button type="button" class="add" (click)="addSection()">add</button>
 </form>
 <output>{{ f.error('sections.1.items.0.name') }}|{{ f.touched('sections.1.items.0.name') }}|{{ f.changed('sections.1.items.0.name') }}|{{ JSON.stringify(order.sections[1]?.items[0]) }}</output>
+</div>
 `
 async function mount(sections: number, items: number, name: string, engine = true) {
   const code = src(sections, items, engine)

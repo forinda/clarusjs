@@ -6,7 +6,9 @@
   const posts = (await res.json()).slice(0, limit)
 </script>
 
+<div>
 <h1>Latest posts</h1>
 @for (post of posts; track post.id) {
   <h2>{{ post.title }}</h2>
 }
+</div>

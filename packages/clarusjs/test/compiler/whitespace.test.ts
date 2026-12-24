@@ -6,7 +6,7 @@ import { compile } from '../../src/compiler/index.ts'
 import { importCode } from '../helpers.ts'
 
 const render = async (source: string, collapseWhitespace?: boolean) =>
-  (await importCode(compile(source, { file: 'x.tscl', target: 'server', clientUrl: '/x', collapseWhitespace }).code, 'ws')).render({}) as string
+  (await importCode(compile(source, { file: 'pages/x.tscl', target: 'server', clientUrl: '/x', collapseWhitespace }).code, 'ws')).render({}) as string
 
 test('runs of whitespace in text become one character (a newline if the run had one)', async () => {
   const src = '<section>\n    <p>\n      Hello   there,\n      friend\n    </p>\t\t<b>x</b>\n</section>\n'

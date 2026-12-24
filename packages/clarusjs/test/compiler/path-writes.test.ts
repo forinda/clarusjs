@@ -99,7 +99,9 @@ test('the server copies too: an initial value from outside the component is neve
   let items = state(seed)
   items.push(2)
 </script>
-<p>{{ items.length }}</p><button (click)="items.push(3)">x</button>`
+<div>
+<p>{{ items.length }}</p><button (click)="items.push(3)">x</button>
+</div>`
   const code = compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x.js' }).code
   expect(code).toContain('__cl_at(')
   expect(code).not.toMatch(/items\.push\(2\)/)
@@ -172,7 +174,7 @@ test('a row of a nested @for, its outer loop naming its index, changes the outer
 
 test("rows the compiler can't write keep the warning: a list worked out in the template, an outer loop with no index name", () => {
   const ws = (t: string) => warnings(`<script>\n  let items = state([])\n</script>\n<ul>${t}</ul>`).filter((w) => /in place/.test(w))
-  expect(ws('@for (t of items; track t.id) {<li (click)="t.n++">x</li>}')).toEqual([])
-  expect(ws('@for (t of items.slice(1); track t.id) {<li (click)="t.n++">x</li>}')).toHaveLength(1)
-  expect(ws('@for (g of items; track g.id) {<li><ul>@for (t of g.ts; track t.id) {<li (click)="g.open = true">x</li>}</ul></li>}')).toHaveLength(1)
+  expect(ws('<div>\n@for (t of items; track t.id) {<li (click)="t.n++">x</li>}\n</div>')).toEqual([])
+  expect(ws('<div>\n@for (t of items.slice(1); track t.id) {<li (click)="t.n++">x</li>}\n</div>')).toHaveLength(1)
+  expect(ws('<div>\n@for (g of items; track g.id) {<li><ul>@for (t of g.ts; track t.id) {<li (click)="g.open = true">x</li>}</ul></li>}\n</div>')).toHaveLength(1)
 })

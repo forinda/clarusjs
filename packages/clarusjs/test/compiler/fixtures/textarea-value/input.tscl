@@ -5,5 +5,7 @@
   let note = state(start)
 </script>
 
+<div>
 <label>Note <textarea [(value)]="note" rows="3"></textarea></label>
 <textarea [value]="'Draft: ' + note" readonly></textarea>
+</div>

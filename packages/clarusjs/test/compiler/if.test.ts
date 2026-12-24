@@ -81,8 +81,10 @@ const toggle = `<script>
   let open = state(false)
   let n = state(0)
 </script>
+<div>
 <button class="t" (click)="open = !open">toggle</button>
-@if (open) {<div class="panel"><b class="inc" (click)="n++">{{ n }}</b></div>} @else {<em>closed</em>}`
+@if (open) {<div class="panel"><b class="inc" (click)="n++">{{ n }}</b></div>} @else {<em>closed</em>}
+</div>`
 
 test('the server marks the rendered branch', async () => {
   const html = await render(toggle)
@@ -117,7 +119,9 @@ test('the server-rendered branch is wired in place, not re-rendered', async () =
 
 test('holes outside blocks keep working next to blocks', async () => {
   const island = await mount(`<script>let n = state(0)</script>
-<p class="top">{{ n }}</p>@if (n > 1) {<i>big {{ n }}</i>}<b class="inc" (click)="n++">+</b>`)
+<div>
+<p class="top">{{ n }}</p>@if (n > 1) {<i>big {{ n }}</i>}<b class="inc" (click)="n++">+</b>
+</div>`)
   click(island, '.inc'); click(island, '.inc'); click(island, '.inc')
   expect(island.querySelector('.top')!.textContent).toBe('3')
   expect(island.querySelector('i')!.textContent).toBe('big 3')
@@ -128,8 +132,10 @@ test('nested blocks in islands switch independently', async () => {
   let a = state(true)
   let b = state(false)
 </script>
+<div>
 <button class="a" (click)="a = !a">a</button><button class="b" (click)="b = !b">b</button>
-@if (a) {<div class="outer">@if (b) {<i>B</i>} @else {<u>not B</u>}</div>}`)
+@if (a) {<div class="outer">@if (b) {<i>B</i>} @else {<u>not B</u>}</div>}
+</div>`)
   expect(island.querySelector('u')).not.toBeNull()
   click(island, '.b')
   expect(island.querySelector('i')!.textContent).toBe('B')
@@ -141,7 +147,9 @@ test('nested blocks in islands switch independently', async () => {
 
 test('attributes inside a branch stay reactive', async () => {
   const island = await mount(`<script>let n = state(1)</script>
-<b class="inc" (click)="n++">+</b>@if (n > 0) {<a [title]="'n=' + n">x</a>}`)
+<div>
+<b class="inc" (click)="n++">+</b>@if (n > 0) {<a [title]="'n=' + n">x</a>}
+</div>`)
   click(island, '.inc')
   expect(island.querySelector('a')!.getAttribute('title')).toBe('n=2')
 })

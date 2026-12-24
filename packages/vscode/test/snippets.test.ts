@@ -31,7 +31,7 @@ test('every .tscl snippet compiles: whole files on their own, template pieces in
       ? text
       : name.startsWith('@input') || name.startsWith('@model') || name.startsWith('@type') || name.startsWith('@interface') || name.startsWith('@import')
         ? `${text}\n<p>x</p>\n`
-        : `@import card from './card.tscl'\n<script>\n  let condition = state(true)\n  let items = state([{ id: 1 }])\n  let value = state(1)\n  let form = state({ name: '' })\n  function handler() {}\n</script>\n<card>${text}</card>\n<input ${name === 'binding' || name === 'event' || name === 'two-way binding' ? text : ''}>\n`
+        : `@import card from './card.tscl'\n<script>\n  let condition = state(true)\n  let items = state([{ id: 1 }])\n  let value = state(1)\n  let form = state({ name: '' })\n  function handler() {}\n</script>\n<div>\n<card>${text}</card>\n<input ${name === 'binding' || name === 'event' || name === 'two-way binding' ? text : ''}>\n</div>\n`
     for (const target of ['server', 'client'] as const) {
       expect(() => compile(source, { file: `${name}.tscl`, target, clientUrl: '/x.js' }), `${name}:\n${source}`).not.toThrow()
     }

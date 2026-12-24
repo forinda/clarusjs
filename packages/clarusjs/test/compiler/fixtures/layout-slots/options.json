@@ -1,1 +1,1 @@
-{ "layouts": ["/src/pages/+layout.tscl", "/src/pages/docs/+layout.tscl"], "layoutSlots": [["sidebar"], ["crumbs"]] }
+{ "file": "src/pages/docs/intro.tscl", "layouts": ["/src/pages/+layout.tscl", "/src/pages/docs/+layout.tscl"], "layoutSlots": [["sidebar"], ["crumbs"]] }

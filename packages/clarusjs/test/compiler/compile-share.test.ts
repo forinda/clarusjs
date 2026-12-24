@@ -3,7 +3,8 @@
 import { expect, test } from 'vitest'
 import { ClarusError, compile, type CompileOptions } from '../../src/compiler/index.ts'
 
-const SOURCE = '<script>\n  let n = state(0)\n</script>\n<div><button type="button" (click)="n++">{{ n }}</button><p><icon name="t:a" /></p></div>\n<div>two roots</div>\n'
+// <style module> is a warning: the client compile repeats it from the shared lowering
+const SOURCE = '<script>\n  let n = state(0)\n</script>\n<div>\n<div><button type="button" (click)="n++">{{ n }}</button><p><icon name="t:a" /></p></div>\n<div>two roots</div>\n</div>\n<style module>p {}</style>\n'
 const icons = (body: string): CompileOptions['icon'] => () => ({ data: { body, width: 24, height: 24, left: 0, top: 0 } })
 
 test('#887 P3: the client compile after the server one reuses its lowering (the same warnings), the outputs unchanged', () => {

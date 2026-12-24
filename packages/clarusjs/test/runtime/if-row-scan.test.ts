@@ -14,12 +14,14 @@ test('clearing a filter over 200 rows (@if per row) scans for islands no time at
   let q = state('x')
   const rows = Array.from({ length: 200 }, (_, i) => 'row ' + i)
 </script>
+<div>
 <button (click)="q = q ? '' : 'x'">toggle</button>
 <table><tbody>
 @for (r of rows; track r) {
   @if (!q || r.endsWith('0')) {<tr><td>{{ r }}</td></tr>}
 }
-</tbody></table>`
+</tbody></table>
+</div>`
   const s = await importCode(compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x.js' }).code, 'ifscan-s')
   const c = await importCode(compile(src, { file: 'x.tscl', target: 'client' }).code, 'ifscan-c')
   document.body.innerHTML = s.render({})
@@ -50,8 +52,8 @@ for (const [name, other] of [['an island-free @else', ' @else {<p class="none">n
     const components = { 'x-kid': './kid.tscl' }
     const deps = { './kid.tscl': compile(kid, { file: 'kid.tscl', target: 'server', clientUrl: '/kid.js' }).code, './kid.tscl?render': compile(kid, { file: 'kid.tscl', target: 'server', clientUrl: '/kid.js' }).code }
     const key = name.replace(/\W/g, '')
-    const s = await importCode(compile(page, { file: 'p.tscl', target: 'server', clientUrl: '/p.js', components }).code, `ifgone-s-${key}`, deps)
-    const c = await importCode(compile(page, { file: 'p.tscl', target: 'client', components }).code, `ifgone-c-${key}`, deps)
+    const s = await importCode(compile(page, { file: 'pages/p.tscl', target: 'server', clientUrl: '/p.js', components }).code, `ifgone-s-${key}`, deps)
+    const c = await importCode(compile(page, { file: 'pages/p.tscl', target: 'client', components }).code, `ifgone-c-${key}`, deps)
     const k = await importCode(compile(kid, { file: 'kid.tscl', target: 'client' }).code, `ifgone-k-${key}`)
     document.body.innerHTML = s.render({})
     await attachAll(document, async (url) => (url === '/kid.js' ? k : c))
@@ -71,8 +73,10 @@ test('an @if branch with a form holding a field named querySelector still swaps'
   const src = `<script>
   let on = state(true)
 </script>
+<div>
 <button class="flip" (click)="on = !on">flip</button>
-<div>@if (on) {<form><input name="querySelector"></form>} @else {<p class="none">none</p>}</div>`
+<div>@if (on) {<form><input name="querySelector"></form>} @else {<p class="none">none</p>}</div>
+</div>`
   const s = await importCode(compile(src, { file: 'f.tscl', target: 'server', clientUrl: '/f.js' }).code, 'ifform-s')
   const c = await importCode(compile(src, { file: 'f.tscl', target: 'client' }).code, 'ifform-c')
   document.body.innerHTML = s.render({})

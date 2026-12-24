@@ -16,12 +16,14 @@ const app = `@import uiMenu from './menu.tscl'
   let items = state(['a'])
   let show = state(false)
 </script>
+<div>
 <button id="add" (click)="items = [...items, 'b']">add</button>
 <button id="tog" (click)="show = !show">tog</button>
 <uiMenu id="m1">
   @for (it of items; track it) { <uiItem [l]="it" /> }
   @if (show) { <uiItem l="c" /> }
 </uiMenu>
+</div>
 `
 
 test('#864: rows and branches added in the browser read the context of the island around them', async () => {

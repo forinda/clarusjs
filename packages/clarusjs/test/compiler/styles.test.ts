@@ -44,13 +44,13 @@ test('every component\'s top-level elements carry its scope class, styled or not
 
 test('the scope class is merged with the element\'s own class: static, with holes, or bound', async () => {
   const src = '@input b: string = "B"\n<p class="a">1</p><p class="a {{ b }}">2</p><p [class]="b">3</p>'
-  const { render } = await importCode(compile(src, { file: 'm.tscl', target: 'server', scope: 'm-1' }).code, 'styles-merge', {}, true)
+  const { render } = await importCode(compile(src, { file: 'pages/m.tscl', target: 'server', scope: 'm-1' }).code, 'styles-merge', {}, true)
   expect(render()).toBe('<p class="a cl-c-m-1">1</p><p class="a B cl-c-m-1">2</p><p class="B cl-c-m-1">3</p>')
 })
 
-test('top-level elements inside @if and @for are marked too; components, text, <cl-head> and <script> are not', async () => {
+test('top-level elements inside @if and @for are marked too; components, text, <cl-head> and <script> are not (a page: several roots)', async () => {
   const src = '@import badge from "./badge.tscl"\n@input on: boolean = true\n@if (on) { <p>a</p> } @else { <span>b</span> }\n@for (n of [1, 2]) { <i>{{ n }}</i> }\n<badge />text\n<cl-head><title>t</title></cl-head>\n<style scoped>p{}</style>'
-  const out = compile(src, { file: 'x.tscl', target: 'server', scope: 's' })
+  const out = compile(src, { file: 'pages/x.tscl', target: 'server', scope: 's' })
   const { render } = await importCode(out.code, 'styles-blocks', { './badge.tscl': 'export const render = () => "<b>badge</b>"' }, true)
   expect(render()).toBe(' <p class="cl-c-s">a</p>  <i class="cl-c-s">1</i>  <i class="cl-c-s">2</i> <b>badge</b>text\n<cl-head><title>t</title></cl-head>')
 })

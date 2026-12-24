@@ -69,8 +69,8 @@ test('@empty renders for an empty or missing list', async () => {
 })
 
 test('loops nest and combine with @if', async () => {
-  const src = '@input rows: number[][]\n@for (row of rows) {<p>@for (n of row) {@if (n > 1) {<b>{{ n }}</b>} @else {{{ n }}}}</p>}'
-  expect(await render(src, { rows: [[1, 2], [3]] })).toBe('<p>1<b>2</b></p><p><b>3</b></p>')
+  const src = '@input rows: number[][]\n<div>@for (row of rows) {<p>@for (n of row) {@if (n > 1) {<b>{{ n }}</b>} @else {{{ n }}}}</p>}</div>'
+  expect(await render(src, { rows: [[1, 2], [3]] })).toBe('<div><p>1<b>2</b></p><p><b>3</b></p></div>')
 })
 
 // --- inside islands ---
@@ -85,10 +85,12 @@ const list = `<script>
   function rename() { items = items.map((i) => (i.id === 2 ? { ...i, name: 'B' } : i)) }
   function clear() { items = [] }
 </script>
+<div>
 <button class="add" (click)="add()">add</button><button class="rev" (click)="reverse()">rev</button>
 <button class="ren" (click)="rename()">ren</button><button class="clr" (click)="clear()">clr</button>
 <ul>@for (item of items; track item.id) {<li [data-id]="item.id"><span>{{ item.name }}</span> #{{ $index }} <b class="x" (click)="remove(item); total++">x</b></li>} @empty {<li class="none">none</li>}</ul>
-<p class="total">{{ total }}</p>`
+<p class="total">{{ total }}</p>
+</div>`
 
 test('the server marks the list and its rows', async () => {
   const html = await render(list)
@@ -144,7 +146,9 @@ test('removed rows stop listening, and @empty shows and hides', async () => {
 
 test('without track, rows are keyed by index', async () => {
   const island = await mount(`<script>let xs = state(['a', 'b'])</script>
-<button class="add" (click)="xs = [...xs, 'c']">+</button>@for (x of xs) {<i>{{ x }}</i>}`)
+<div>
+<button class="add" (click)="xs = [...xs, 'c']">+</button>@for (x of xs) {<i>{{ x }}</i>}
+</div>`)
   click(island.querySelector('.add'))
   expect(texts(island, 'i')).toEqual(['a', 'b', 'c'])
 })
@@ -154,7 +158,9 @@ test('@if inside a row and component state in a row both update', async () => {
   let xs = state([1, 2, 3])
   let limit = state(1)
 </script>
-<button class="up" (click)="limit++">up</button>@for (x of xs) {<i>@if (x > limit) {big} @else {small}</i>}`)
+<div>
+<button class="up" (click)="limit++">up</button>@for (x of xs) {<i>@if (x > limit) {big} @else {small}</i>}
+</div>`)
   expect(texts(island, 'i')).toEqual(['small', 'big', 'big'])
   click(island.querySelector('.up'))
   expect(texts(island, 'i')).toEqual(['small', 'small', 'big'])
@@ -167,7 +173,7 @@ test('#249: $first, $last, $even, $odd and $count in rows (server HTML, and a pl
 })
 
 test('#249: in an island the derived names follow the list: adding a row moves $last and updates $count', async () => {
-  const island = await mount('<script>\n  let xs = state(["a", "b"])\n</script>\n<ul>@for (x of xs; track x) { <li>{{ x }}{{ $last ? "!" : "" }} of {{ $count }}{{ $odd ? " odd" : "" }}</li> }</ul>\n<button (click)="xs = [...xs, \'c\']">add</button>')
+  const island = await mount('<script>\n  let xs = state(["a", "b"])\n</script>\n<div>\n<ul>@for (x of xs; track x) { <li>{{ x }}{{ $last ? "!" : "" }} of {{ $count }}{{ $odd ? " odd" : "" }}</li> }</ul>\n<button (click)="xs = [...xs, \'c\']">add</button>\n</div>')
   const items = () => [...island.querySelectorAll('li')].map((li) => li.textContent)
   expect(items()).toEqual(['a of 2', 'b! of 2 odd'])
   click(island.querySelector('button'))

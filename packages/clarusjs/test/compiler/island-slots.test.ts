@@ -55,24 +55,24 @@ test('an island takes content from inside another island (#465): it renders, ins
 })
 
 test('in an island, <slot /> inside a block or component content is a located build error', () => {
-  const s = (body: string) => `<script>\n  let on = state(true)\n</script>\n${body}\n`
-  expect(compileError(s('@if (on) { <slot /> }'))).toMatch(/^x\.tscl:4:12 .*outside @if, @for and @await/)
-  expect(compileError(s('@for (i of [1]; track i) { <slot /> }'))).toMatch(/^x\.tscl:4:28 .*outside @if, @for and @await/)
-  expect(compileError(`@import card from './card.tscl'\n${s('<card><slot /></card>')}`)).toMatch(/^x\.tscl:5:7 .*outside @if, @for and @await/)
+  const s = (body: string) => `<script>\n  let on = state(true)\n</script>\n<div>${body}</div>\n`
+  expect(compileError(s('@if (on) { <slot /> }'))).toMatch(/^x\.tscl:4:17 .*outside @if, @for and @await/)
+  expect(compileError(s('@for (i of [1]; track i) { <slot /> }'))).toMatch(/^x\.tscl:4:33 .*outside @if, @for and @await/)
+  expect(compileError(`@import card from './card.tscl'\n${s('<card><slot /></card>')}`)).toMatch(/^x\.tscl:5:12 .*outside @if, @for and @await/)
 })
 
 test('in an island, a slot passes no data; its fallback content may not change (it is server HTML, as a fill is)', () => {
-  const s = (body: string) => `<script>\n  let on = state(true)\n</script>\n${body}\n`
-  expect(compileError(s('<slot [on]="on" />'))).toMatch(/^x\.tscl:4:1 .*in an island, a slot passes no data/)
-  expect(compileError(s('<slot><b>{{ on }}</b></slot>'))).toMatch(/^x\.tscl:4:1 .*in an island, a slot's fallback content is rendered once, on the server: it can't read state or inputs, or bind events/)
-  expect(compileError(s('<slot><button (click)="on = !on">x</button></slot>'))).toMatch(/in an island, a slot's fallback content is rendered once/)
-  expect(compileError(`<script lang="ts">\n  const { t } = defProps<{ t: string }>()\n  let on = state(true)\n</script>\n<slot>{{ t }}</slot>\n`)).toMatch(/fallback content is rendered once/) // an input can change when a parent island re-renders
+  const s = (body: string) => `<script>\n  let on = state(true)\n</script>\n<div>${body}</div>\n`
+  expect(compileError(s('<slot [on]="on" />'))).toMatch(/^x\.tscl:4:6 .*in an island, a slot passes no data/)
+  expect(compileError(s('<slot><b>{{ on }}</b></slot>'))).toMatch(/^x\.tscl:4:6 .*in an island, a slot's fallback content is rendered once, on the server: it can't read state or inputs, or bind events/)
+  expect(compileError(s('<div>\n<slot><button (click)="on = !on">x</button></slot>\n</div>'))).toMatch(/in an island, a slot's fallback content is rendered once/)
+  expect(compileError(`<script lang="ts">\n  const { t } = defProps<{ t: string }>()\n  let on = state(true)\n</script>\n<div>\n<slot>{{ t }}</slot>\n</div>\n`)).toMatch(/fallback content is rendered once/) // an input can change when a parent island re-renders
 })
 
 // #1263: the server picks the fallback when no fill is given, inside the slot range; the island wires around it.
 test('in an island, a slot\'s fallback renders when no content is given; content replaces it; the island still attaches', async () => {
   const list = `<script lang="ts">\n  let n = state(0)\n</script>\n<div><button class="more" (click)="n++">{{ n }}</button><slot><p class="none">Nothing here yet</p></slot></div>\n`
-  const page = server(`@import list from './list.tscl'\n<list /><list><p class="mine">mine</p></list>`, 'page.tscl')
+  const page = server(`@import list from './list.tscl'\n<div>\n<list /><list><p class="mine">mine</p></list>\n</div>`, 'page.tscl')
   const p = await importCode(page, 'islslot-fallback', { './list.tscl': server(list, 'list.tscl') })
   const c = await importCode(client(list, 'list.tscl'), 'islslot-fallback-c')
   document.body.innerHTML = await p.render({})

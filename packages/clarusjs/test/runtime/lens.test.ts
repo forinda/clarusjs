@@ -42,6 +42,6 @@ test('a lens of a lens writes through both', () => {
 })
 
 test("in an island's script, lens() of the island's own state is a located error: write the path instead", () => {
-  const src = `<script>\n  import { lens } from 'clarusjs/runtime'\n  let cart = state({ qty: 1 })\n  const qty = lens(cart, 'qty')\n</script>\n<p>{{ cart.qty }}</p><button (click)="cart.qty++">+</button>`
+  const src = `<script>\n  import { lens } from 'clarusjs/runtime'\n  let cart = state({ qty: 1 })\n  const qty = lens(cart, 'qty')\n</script>\n<div>\n<p>{{ cart.qty }}</p><button (click)="cart.qty++">+</button>\n</div>`
   expect(() => compile(src, { file: 'x.tscl', target: 'client' })).toThrow(/x\.tscl:4:\d+ lens\(\) takes a store.*cart\.qty/)
 })

@@ -22,7 +22,7 @@ test('an interpolated or bound URL gets the base once; a full URL from data stay
   const route = await server('@input url: string = \'\'\n<a [href]="url">x</a>', { url: '/guide/intro' }, 'route')
   expect(urls(route)).toEqual(['href=/docs/guide/intro'])
   // a URL already under the base (href() from clarusjs/navigation gives one) is left as it is
-  const made = await server('@input url: string = \'\'\n<a [href]="url">x</a><a href="/docs/written">y</a>', { url: '/docs/guide' }, 'made')
+  const made = await server('@input url: string = \'\'\n<div>\n<a [href]="url">x</a><a href="/docs/written">y</a>\n</div>', { url: '/docs/guide' }, 'made')
   expect(urls(made)).toEqual(['href=/docs/guide', 'href=/docs/written'])
 })
 
@@ -46,7 +46,7 @@ test('in an island: the base stays after attach, after a change, and in rows the
 })
 
 test('base / compiles exactly as no base does', () => {
-  const src = '@input u: string = \'\'\n<script>let x = state(\'/a\')</script>\n<a href="/g" [title]="x">{{ x }}</a><a [href]="u">u</a>'
+  const src = '@input u: string = \'\'\n<script>let x = state(\'/a\')</script>\n<div>\n<a href="/g" [title]="x">{{ x }}</a><a [href]="u">u</a>\n</div>'
   for (const target of ['server', 'client'] as const) {
     expect(compile(src, { file: 'x.tscl', target, clientUrl: '/x.js', base: '/' }).code).toBe(compile(src, { file: 'x.tscl', target, clientUrl: '/x.js' }).code)
   }

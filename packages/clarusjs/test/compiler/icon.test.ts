@@ -125,7 +125,7 @@ test('title is not a label: an svg is named by aria-label or aria-labelledby, so
 // #777: a bound name picks from [map], an object literal or a const of the component's own script; it compiles to the
 // @if chain over static icons, one branch per distinct icon.
 test('#777: <icon [name] [map]> draws the mapped icon; a key not in the map draws nothing', async () => {
-  const src = `@for (k of ['home', 'team', 'people', 'nope']; track k) {<i><icon [name]="k" [map]="{ home: 'test:rocket', team: 'test:users', 'people': 'test:users' }" class="nav" /></i>}`
+  const src = `<div>\n@for (k of ['home', 'team', 'people', 'nope']; track k) {<i><icon [name]="k" [map]="{ home: 'test:rocket', team: 'test:users', 'people': 'test:users' }" class="nav" /></i>}\n</div>`
   const out = await html(src)
   const items = out.match(/<i[^>]*>.*?<\/i>/g)!
   expect(items).toHaveLength(4)
@@ -138,7 +138,7 @@ test('#777: <icon [name] [map]> draws the mapped icon; a key not in the map draw
 })
 
 test("#777: [map] names a top-level const of the component's script, as const allowed", async () => {
-  const src = `<script lang="ts">\n  const ICONS = { home: 'test:rocket', team: 'test:users' } as const\n</script>\n@for (k of ['team']; track k) {<i><icon [name]="k" [map]="ICONS" /></i>}`
+  const src = `<script lang="ts">\n  const ICONS = { home: 'test:rocket', team: 'test:users' } as const\n</script>\n<div>\n@for (k of ['team']; track k) {<i><icon [name]="k" [map]="ICONS" /></i>}\n</div>`
   // A script statement makes an island (an inline map keeps a component without state shipping nothing)
   const { code } = compile(src, { file: 'c.tscl', target: 'server', icon, scope: 'x', clientUrl: '/c.js' })
   const out = ((await importCode(code, 'icon-const', {}, true)) as { render: (p?: object) => string }).render({})
@@ -175,10 +175,10 @@ test('#1669 review: an empty [map] and a [map] name hidden by a template binding
   }
   expect(at(`<p><icon [name]="'home'" [map]="{}" /></p>`)).toMatch(/^1:4 \[map\] is empty/)
   const script = `<script>\n  const ICONS = { home: 'test:rocket' }\n</script>\n`
-  expect(at(`${script}@for (ICONS of [{ team: 'test:users' }]; track ICONS.team) {<p><icon [name]="'team'" [map]="ICONS" /></p>}`)).toMatch(/^4:\d+ \[map\] "ICONS" is also a name in this template/)
-  expect(at(`${script}@await (p) {} @then (ICONS) {<p><icon [name]="'home'" [map]="ICONS" /></p>}`)).toMatch(/\[map\] "ICONS" is also a name in this template/)
+  expect(at(`${script}<div>@for (ICONS of [{ team: 'test:users' }]; track ICONS.team) {<p><icon [name]="'team'" [map]="ICONS" /></p>}</div>`)).toMatch(/^4:\d+ \[map\] "ICONS" is also a name in this template/)
+  expect(at(`${script}<div>@await (p) {} @then (ICONS) {<p><icon [name]="'home'" [map]="ICONS" /></p>}</div>`)).toMatch(/\[map\] "ICONS" is also a name in this template/)
   // a different loop name leaves the script const usable
-  expect(() => compile(`${script}@for (k of ['home']; track k) {<p><icon [name]="k" [map]="ICONS" /></p>}`, { file: 'c.tscl', target: 'server', icon, scope: 'x', clientUrl: '/c.js' })).not.toThrow()
+  expect(() => compile(`${script}<div>@for (k of ['home']; track k) {<p><icon [name]="k" [map]="ICONS" /></p>}</div>`, { file: 'c.tscl', target: 'server', icon, scope: 'x', clientUrl: '/c.js' })).not.toThrow()
 })
 
 test('#1669 review: only the names a pattern binds hide a [map] name, not its property keys', () => {

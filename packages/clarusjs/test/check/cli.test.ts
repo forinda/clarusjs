@@ -402,7 +402,7 @@ test('#779: state<T>() starts from a readonly input without a clone or a cast; w
       '  let same = state(initial)',
       "  function bad() { same.tags.push('x') }",
       '</script>',
-      '<input [(value)]="row.name" /><button (click)="edit()">{{ row.tags.length }} {{ same.name }}</button>',
+      '<div><input [(value)]="row.name" /><button (click)="edit()">{{ row.tags.length }} {{ same.name }}</button></div>',
       '',
     ].join('\n'),
   })

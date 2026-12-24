@@ -36,9 +36,8 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
     // ponytail: the editor doesn't read the Vite config (its `lint` levels, `lintRules`); `clarusjs check` does.
     // Upgrade path: the trusted project's levels and rules, loaded as check loads them.
     const linted = (lint?.(text, path) ?? []).map((m) => ({ ...lintDiagnostic(m), code: m.rule }))
-    // A warning lint also reports (#810: one-root) once, as lint's: that one has the rule's name and its quick fix.
-    const same = (a: Diagnostic, b: Diagnostic) => a.message === b.message && a.range.start.line === b.range.start.line && a.range.start.character === b.range.start.character
-    return [...warnings.filter((w) => !linted.some((l) => same(w, l))), ...linted]
+    // A warning lint also reports once, as lint's: that one has the rule's name and its quick fix.
+    return [...warnings.filter((w) => !linted.some((l) => sameAt(w, l))), ...linted]
   } catch (err) {
     if (!(err instanceof ClarusError)) return []
     // An icon error stops the compile at the first; checkIcons finds the rest, as clarusjs check reports them.
@@ -47,9 +46,17 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
     if (project.mapperConfigured(path)) {
       try { parse(text, path) } catch { return [] } // a syntax error: the mapper's
     }
-    return [diagnostic(err, 1)]
+    // An error lint also reports (one-root, an error since 0.39) is lint's, with the rule's name and its quick fix,
+    // shown with lint's other findings (the template parses).
+    const error = diagnostic(err, 1)
+    let linted: Diagnostic[] = []
+    try { linted = (lint?.(text, path) ?? []).map((m) => ({ ...lintDiagnostic(m), code: m.rule })) } catch {}
+    return linted.some((l) => sameAt(error, l)) ? linted : [error]
   }
 }
+
+/** The same message at the same place. */
+const sameAt = (a: Diagnostic, b: Diagnostic): boolean => a.message === b.message && a.range.start.line === b.range.start.line && a.range.start.character === b.range.start.character
 
 /** The lint findings on the lines of `range` that have a fix, as quick fixes. */
 export function quickFixes(project: Project, path: string, text: string, range: Range): CodeAction[] {

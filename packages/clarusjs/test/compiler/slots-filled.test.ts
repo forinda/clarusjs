@@ -75,11 +75,11 @@ test('in an island, the branch not rendered is not wired, and no block markers a
 
 test('an island sends which of its slots were filled with its state, only when its template reads $slots', () => {
   expect(server(field, 'field.tscl')).toMatch(/\{ n, \$slots \}/)
-  expect(server('<script>let n = state(0)</script><button (click)="n++">{{ n }}</button><slot />', 'x.tscl')).not.toContain('$slots')
+  expect(server('<script>let n = state(0)</script><div>\n<button (click)="n++">{{ n }}</button><slot />\n</div>', 'x.tscl')).not.toContain('$slots')
 })
 
 test('a <slot /> in an island\'s @if that also reads state is still an error', () => {
-  expect(compileError('<script>let n = state(0)</script>\n@if ($slots.a && n) { <slot name="a" /> }')).toMatch(/outside @if, @for and @await/)
+  expect(compileError('<script>let n = state(0)</script>\n<div>@if ($slots.a && n) { <slot name="a" /> }</div>')).toMatch(/outside @if, @for and @await/)
 })
 
 test('a script that declares its own $slots keeps it', () => {
@@ -87,7 +87,7 @@ test('a script that declares its own $slots keeps it', () => {
 })
 
 test('the script reads $slots too: a function the template calls', async () => {
-  const src = `<script>\n  let n = state(0)\n  const label = () => ($slots.help ? 'with help' : 'plain') + n\n</script>\n<b (click)="n++">{{ label() }}</b><slot name="help" />`
+  const src = `<script>\n  let n = state(0)\n  const label = () => ($slots.help ? 'with help' : 'plain') + n\n</script>\n<div>\n<b (click)="n++">{{ label() }}</b><slot name="help" />\n</div>`
   const { render } = await importCode(server(`@import x from './x.tscl'\n<x>@slot('help') { h }</x>`, 'page.tscl'), 'filled-script', { './x.tscl': server(src, 'x.tscl') })
   document.body.innerHTML = render({})
   await attachAll(document, async () => importCode(client(src, 'x.tscl'), 'filled-script-c'))

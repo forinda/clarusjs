@@ -3,6 +3,7 @@
   let open = state(false)
 </script>
 
+<div>
 <button type="button" (click)="open = !open">
   <icon name="test:rocket" class="glyph" />
   Launch
@@ -10,3 +11,4 @@
 @if (open) {
   <p><icon name="test:rocket" aria-label="Launched" /> Launched</p>
 }
+</div>

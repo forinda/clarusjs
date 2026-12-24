@@ -93,7 +93,7 @@ test('option 1: an island reading context by name, or context() without a key, i
 })
 
 test('provide(key, value) with a typed key; a context() without a fallback and no provider is a clear error', async () => {
-  const provider = `<script lang="ts">\n  import { themeKey } from './keys.ts'\n  provide(themeKey, 'dark')\n  let n = state(0)\n</script>\n<slot />\n`
+  const provider = `<script lang="ts">\n  import { themeKey } from './keys.ts'\n  provide(themeKey, 'dark')\n  let n = state(0)\n</script>\n<div>\n<slot />\n</div>\n`
   const code = compile(provider, { file: 'p.tscl', target: 'server', clientUrl: '/p.js' }).code
   expect(code).toMatch(/provide\(themeKey, \(\) => \('dark'\)\)/)
   expect(code).toContain("typeof k === 'string' ? k : k.name")
