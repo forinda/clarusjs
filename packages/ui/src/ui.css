@@ -4,6 +4,7 @@
   your own CSS always wins. Only a pseudo-class (:hover, :focus-visible…) or pseudo-element (::after) stays outside,
   so a state keeps winning over a part's resting look. Change the look with the --ui- tokens (on :root, or on any
   element around the parts).
+  TODO(#1209): base colour tokens in oklch() with light-dark() and one dark palette, kept for the 1.0 theming pass.
 */
 
 @layer theme, base, components, utilities; /* Tailwind's order, declared first: components always rank above base. */
