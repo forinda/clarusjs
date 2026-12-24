@@ -308,7 +308,7 @@ type RowParts = { html: (item: any, i: number, list: unknown[]) => string; wire:
 export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyOf: (item: any, i: number) => unknown, row: RowParts, empty: { html: () => string; wire: (ctx: Ctx) => void } | null, name: string, options?: TransitionOptions): void {
   const o = options ?? {}
   const island = 'root' in ctx ? ctx.root : ctx
-  const { enter, leave } = motions(name, o)
+  const { entering, enter, leave } = motions(name, o)
   // Each key's row still leaving: gone at once when the key comes back, so it never shows twice (#912 P4; as
   // transitionBlock's branches, #909).
   const leaving = new Map<unknown, Node[]>()
@@ -329,6 +329,8 @@ export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyO
     out(nodes, key) {
       if (still(nodes[0])) {
         const parent = nodes[0]!.parentNode
+        // a row still entering stops entering, as one that leaves does (its hooks never run on a detached element)
+        for (const el of targets(nodes)) entering.get(el)?.()
         for (const n of nodes) (n as ChildNode).remove()
         return reattach(parent)
       }

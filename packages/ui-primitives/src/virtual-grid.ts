@@ -64,10 +64,11 @@ export function virtualGrid(viewport: HTMLElement, options: VirtualGridOptions):
     const now = JSON.stringify(range)
     if (now === key) return
     key = now
-    // Recycled cells, not added or removed: data-cl-still tells @transition to swap them at once (#912 P6)
+    // Recycled cells, not added or removed: data-cl-still tells @transition to swap them at once (#912 P6), as the
+    // list does (taken off a microtask later, only if the app hadn't set it)
+    const own = viewport.dataset.clStill
     viewport.dataset.clStill = ''
-    onRange(range)
-    delete viewport.dataset.clStill
+    try { onRange(range) } finally { own ?? queueMicrotask(() => delete viewport.dataset.clStill) }
   }
   const cell = () => viewport.querySelector(`[data-row="${row}"][data-col="${col}"]`) as HTMLElement | null
   /** The scroll that shows a..b in a view of `length` px from `from`. */

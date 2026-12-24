@@ -821,3 +821,19 @@ test('#912 P6: inside an element with data-cl-still, rows come and go at once (a
   press(island, 'add')
   expect([...island.querySelector('li[data-x="5"]')!.classList]).toEqual(['list-enter-from', 'list-enter-active'])
 })
+
+test('#912 P6 review: a row still entering that a virtual list recycles has its enter cancelled (onEnterCancelled), not finished on a detached element', async () => {
+  const seen: string[] = []
+  ;(globalThis as Record<string, unknown>).__still = { onEnterCancelled: () => seen.push('cancelled'), onAfterEnter: () => seen.push('after') }
+  const island = await mount(list('globalThis.__still'))
+  const ul = island.querySelector('ul')!
+  press(island, 'add') // a real insertion: 4 enters
+  const li = island.querySelector('li[data-x="4"]')!
+  animate(li)
+  ul.setAttribute('data-cl-still', '')
+  for (let i = 0; i < 4; i++) press(island, 'drop') // recycled while it's still entering
+  expect(li.isConnected).toBe(false)
+  await frame()
+  await frame()
+  expect(seen).toEqual(['cancelled'])
+})

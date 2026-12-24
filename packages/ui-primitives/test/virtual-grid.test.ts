@@ -107,5 +107,21 @@ test('#912 P6: onRange runs with data-cl-still on the viewport (cells are recycl
   const seen: boolean[] = []
   virtualGrid(el, { rows: () => 100, cols: 10, onRange: () => seen.push(el.hasAttribute('data-cl-still')) })
   expect(seen).toEqual([true])
+  await Promise.resolve()
   expect(el.hasAttribute('data-cl-still')).toBe(false)
+})
+
+test('#912 P6 review: an app\'s own data-cl-still stays, and onRange throwing doesn\'t leave the list\'s on', async () => {
+  const { virtualGrid } = await import('../src/virtual-grid.ts')
+  document.body.innerHTML = '<div id="g" tabindex="0" data-cl-still></div><div id="h" tabindex="0"></div>'
+  for (const id of ['g', 'h']) {
+    const el = document.getElementById(id)!
+    Object.defineProperty(el, 'clientHeight', { value: 100 })
+    Object.defineProperty(el, 'clientWidth', { value: 300 })
+  }
+  virtualGrid(document.getElementById('g')!, { rows: () => 100, cols: 10, onRange: () => {} })
+  expect(() => virtualGrid(document.getElementById('h')!, { rows: () => 100, cols: 10, onRange: () => { throw new Error('bad') } })).toThrow('bad')
+  await Promise.resolve()
+  expect(document.getElementById('g')!.hasAttribute('data-cl-still')).toBe(true)
+  expect(document.getElementById('h')!.hasAttribute('data-cl-still')).toBe(false)
 })

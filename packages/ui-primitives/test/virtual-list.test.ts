@@ -67,5 +67,27 @@ test('#912 P6: onRange runs with data-cl-still on the viewport (rows are recycle
   el.scrollTop = 400
   el.dispatchEvent(new Event('scroll'))
   expect(seen).toEqual([true, true])
+})
+
+test('#912 P6 review: data-cl-still stays until the effects a batch ran after onRange are done (a microtask), goes when onRange throws, and an app\'s own stays', async () => {
+  const el = viewport(100)
+  let fail = false
+  virtualList(el, { count: () => 1000, size: 20, onRange: () => { if (fail) throw new Error('bad') } })
+  el.scrollTop = 400
+  el.dispatchEvent(new Event('scroll'))
+  expect(el.hasAttribute('data-cl-still')).toBe(true) // a batch's effects run after onRange returns, in this task
+  await Promise.resolve()
   expect(el.hasAttribute('data-cl-still')).toBe(false)
+  fail = true
+  el.scrollTop = 800
+  expect(() => el.dispatchEvent(new Event('scroll'))).toThrow('bad')
+  await Promise.resolve()
+  expect(el.hasAttribute('data-cl-still')).toBe(false)
+  const own = viewport(100)
+  own.dataset.clStill = ''
+  virtualList(own, { count: () => 1000, size: 20, onRange: () => {} })
+  own.scrollTop = 400
+  own.dispatchEvent(new Event('scroll'))
+  await Promise.resolve()
+  expect(own.hasAttribute('data-cl-still')).toBe(true)
 })
