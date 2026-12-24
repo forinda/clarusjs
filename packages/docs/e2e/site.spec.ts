@@ -765,6 +765,16 @@ test('#279: <style scoped>: the scope class; a parent styles a child component\'
   expect(await child.locator('p').evaluate(color)).not.toBe('rgb(11, 110, 112)')
 })
 
+test('#826: a component whose top-level element is a component styles that one\'s top-level element, not its inside', async ({ page }) => {
+  await page.goto('/guide/styles')
+  const root = page.locator('.scope-child.wrapped')
+  await expect(root).toHaveClass(/\bcl-c-scope-child-[a-z0-9]+\b/)
+  await expect(root).toHaveClass(/\bcl-c-scope-wrap-[a-z0-9]+-r\b/)
+  await expect(root).toHaveCSS('border-left-style', 'dashed') // the wrapper's :scope
+  await expect(root.locator('p').first()).not.toHaveCSS('text-decoration-line', 'underline') // its p rule stops at the child
+  await expect(root.locator('p.wrap-note')).toHaveCSS('text-decoration-line', 'underline') // and reaches what it passes in
+})
+
 test('#807: in <style scoped>, a plain .class rule styles the component\'s own top-level element', async ({ page }) => {
   await page.goto('/guide/component-api-recipes')
   // api-badge.tscl: `.api-badge { display: inline-flex; … }`, the class of its root, written without :scope

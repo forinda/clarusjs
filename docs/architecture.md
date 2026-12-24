@@ -296,7 +296,12 @@ apply inside the component's elements (the top-level element itself is
 `:scope`) and to the top-level elements of the components it renders, but not
 inside those (Vue's rule: a parent can style a child's outer element, not its
 inside). Every component is marked, styled or not, so a scope always stops at a
-child component. A static `class="…"` on a component tag is appended to the
+child component. A component whose top-level element is another component
+(#826) passes the class passed to it on to that one's top-level elements (render
+option `class`) and, with scoped styles, `cl-c-<id>-r` too; its block is then
+`@scope (:is(.cl-c-<id>, .cl-c-<id>-r)) to (…, :scope:is(.cl-c-<id>-r) > *)`, so
+its rules reach that root and stop inside it (a limit is matched only strictly
+inside the root, hence `:scope`). A page's generated layouts never get it. A static `class="…"` on a component tag is appended to the
 component's top-level elements (render option `class`; an island carries it to
 the browser in its props as `__cl_class`, for the blocks it re-renders). Other
 attribute-like props a component doesn't declare (`id`, `role`, `tabindex`, `hidden`, `lang`, `dir`, `style`,

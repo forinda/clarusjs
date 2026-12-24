@@ -22,12 +22,14 @@ test('the top-level elements of the content passed to a layout get the page\'s s
   expect(html).toContain('<div class="card cl-c-card-1">card</div>') // the child component's root: its own class only
 })
 
-test('in a browser, the page\'s scoped rule applies to its content inside the layout', async () => {
-  const { render } = await importCode(server(page, 'page.tscl', 'page-1'), 'ssc2', { './layout.tscl': server(layout, 'layout.tscl', 'layout-1') }, true)
-  const css = compile(page, { file: 'page.tscl', target: 'server', scope: 'page-1' }).css
-  document.head.innerHTML = `<style>${css}</style>`
-  document.body.innerHTML = render({})
-  expect(getComputedStyle(document.querySelector('.note')!).color).toMatch(/^(red|rgb\(255, 0, 0\))$/) // happy-dom keeps the keyword
+// The page's scoped rule applying to its content inside a top-level <layout> in a browser: that layout's root is the
+// page's too since 0.38 (cl-c-page-1-r, #826), a scope root nested under which happy-dom drops; Chromium gets it right,
+// and the docs e2e proves it (#826, /guide/styles). The shape is pinned here by its markup and CSS.
+test('#826: a top-level <layout> is the page\'s root too: its root takes cl-c-page-1-r, a scope root whose children are limits', async () => {
+  const { render } = await importCode(server(page, 'page.tscl', 'page-1'), 'ssc4', { './layout.tscl': server(layout, 'layout.tscl', 'layout-1') }, true)
+  const html = render({})
+  expect(html).toMatch(/^<main class="layout cl-c-layout-1 cl-c-page-1-r"><p class="note cl-c-page-1">Hi<\/p>/)
+  expect(compile(page, { file: 'page.tscl', target: 'server', scope: 'page-1' }).css).toContain('@scope (:is(.cl-c-page-1, .cl-c-page-1-r)) to (:is([class^="cl-c-"], [class*=" cl-c-"]):not(.cl-c-page-1) > *, :scope:is(.cl-c-page-1-r) > *)')
 })
 
 test('without scoped styles, slot content gets no class (no class on every paragraph of every Markdown page)', async () => {

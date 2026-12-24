@@ -201,7 +201,7 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   if (!fragmentRoot) fallThrough(parsed, isIsland(parsed, options.file, source)) // a <fragment> root renders no element for them
   const components = new Set(parsed.imports.map((imp) => imp.name))
   foldClass([...parsed.nodes, ...parentFills ?? []], components)
-  markRoots(parsed.nodes, `cl-c-${id}`, components)
+  const rootComponent = markRoots(parsed.nodes, `cl-c-${id}`, components, parsed.styles.some((st) => st.mode === 'scoped'))
   // Slot content is marked only when this component has scoped styles to reach it (#418): no class on every
   // paragraph of every Markdown page otherwise.
   if (parsed.styles.some((st) => st.mode === 'scoped')) markPassed([...parsed.nodes, ...parentFills ?? []], `cl-c-${id}`, components)
@@ -228,7 +228,11 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
     // The limit matches a cl-c- class token (first or after a space), not a class that only contains "cl-c-" (#826).
     // #826·3: a rule starting outside the component warns (body is inside it when it's the template's top level)
     const warn = (text: string, at: number, context: string) => { if (context !== 'body' || !bodyRoot) warnings.push(new ClarusError(text, options.file, source, s.start + head.length + at)) }
-    css += `${statements}@scope (.cl-c-${id}) to (:is([class^="cl-c-"], [class*=" cl-c-"]):not(.cl-c-${id}) > *) {${scopeCss(s.css.slice(head.length), id, names, vars, warn).replace(/\s*$/, '')}\n}\n`
+    // A root component's root (cl-c-ID-r, #826) is a scope root whose children are limits: :scope, as a limit's
+    // selector is matched only strictly inside the root.
+    const roots = rootComponent ? `:is(.cl-c-${id}, .cl-c-${id}-r)` : `.cl-c-${id}`
+    const limit = `:is([class^="cl-c-"], [class*=" cl-c-"]):not(.cl-c-${id}) > *${rootComponent ? `, :scope:is(.cl-c-${id}-r) > *` : ''}`
+    css += `${statements}@scope (${roots}) to (${limit}) {${scopeCss(s.css.slice(head.length), id, names, vars, warn).replace(/\s*$/, '')}\n}\n`
   }
   // Lowered as components (__cl_fills_k) after the rest, so nothing above takes them for the layout's own markup.
   if (parentFills) parsed.nodes.push(...parentFills)
@@ -450,7 +454,8 @@ function markPassed(nodes: TemplateNode[], cls: string, components: Set<string>)
   }
 }
 
-function markRoots(nodes: TemplateNode[], cls: string, components: Set<string>): void {
+function markRoots(nodes: TemplateNode[], cls: string, components: Set<string>, scoped = false): boolean {
+  let rootComponent = false
   for (const node of nodes) {
     if (node.type === 'element' && !components.has(node.tag) && !UNMARKED.has(node.tag)) {
       const at = node.attrs.findIndex((a) => a.name === 'class' && a.kind !== 'event')
@@ -462,15 +467,28 @@ function markRoots(nodes: TemplateNode[], cls: string, components: Set<string>):
       // ponytail: a bound [class] that is null/false still gets the scope class (the class can't go away entirely).
       // classValue: the bound value may be an object or an array (#403), joined here with the scope class as text.
       else if (own.kind === 'prop') node.attrs[at] = { kind: 'interp', name: 'class', parts: [{ expr: own.expr.startsWith('__cl_classValue(') ? own.expr : `__cl_classValue((${own.expr}))`, start: own.start }, ` ${cls}`, passed], start: own.start }
+    } else if (node.type === 'element' && components.has(node.tag) && !node.tag.startsWith('__cl_')) {
+      // A root that is a component (#826): its root gets this one's scope class as cl-c-ID-r and the class passed to this
+      // one, so this one's scoped CSS reaches that root (an @scope root too) and stops at it (the limit takes any other
+      // cl-c- class), Vue's rule. Not a page's generated layouts (__cl_): a page's styles never reach its layout. Only
+      // with scoped styles to reach it; the class passed to this one always goes on.
+      node.attrs.push({ kind: 'static', name: '__cl_passclass', value: true, start: node.start })
+      if (!scoped) continue
+      const at = node.attrs.findIndex((a) => a.name === 'class' && a.kind === 'static')
+      const own = node.attrs[at] as Extract<Attr, { kind: 'static' }> | undefined
+      if (own) own.value = own.value === true || !own.value ? `${cls}-r` : `${own.value} ${cls}-r`
+      else node.attrs.push({ kind: 'static', name: 'class', value: `${cls}-r`, start: node.start })
+      rootComponent = true
     } else if (node.type === 'if') {
-      for (const b of node.branches) markRoots(b.children, cls, components)
+      for (const b of node.branches) rootComponent = markRoots(b.children, cls, components, scoped) || rootComponent
     } else if (node.type === 'for') {
-      markRoots(node.children, cls, components)
-      if (node.empty) markRoots(node.empty, cls, components)
+      rootComponent = markRoots(node.children, cls, components, scoped) || rootComponent
+      if (node.empty) rootComponent = markRoots(node.empty, cls, components, scoped) || rootComponent
     } else if (node.type === 'await') {
-      for (const kids of awaitLists(node)) markRoots(kids, cls, components)
+      for (const kids of awaitLists(node)) rootComponent = markRoots(kids, cls, components, scoped) || rootComponent
     }
   }
+  return rootComponent
 }
 
 /**

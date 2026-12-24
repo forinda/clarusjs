@@ -17,7 +17,7 @@ export type IRNode =
   // region: inside an island, a component whose props read state or that wraps content gets markers so the browser
   // can re-render it (-1 otherwise).
   // models: [(name)]="path" bindings: each write from the child runs `set` (a statement using __cl_v).
-  | { kind: 'component'; name: string; props: { name: string; expr: string }[]; models?: { name: string; set: string }[]; listens?: { name: string; handler: string }[]; children: IRNode[]; fills: { name: string; params?: string; nodes: IRNode[] }[]; region: number; attach?: string; paths?: { name: string; expr: string }[]; class?: string; marks?: { name: string; expr: string }[]; given?: string }
+  | { kind: 'component'; name: string; props: { name: string; expr: string }[]; models?: { name: string; set: string }[]; listens?: { name: string; handler: string }[]; children: IRNode[]; fills: { name: string; params?: string; nodes: IRNode[] }[]; region: number; attach?: string; paths?: { name: string; expr: string }[]; class?: string; /** A root component (#826): it takes this one's __cl_class too. */ passClass?: true; marks?: { name: string; expr: string }[]; given?: string }
   // Where a stateless component renders content it is given ('default' or a name); fallback shows when none is given.
   // props: what the slot passes to the content filling it (#455): <slot name="row" [item]="r" />.
   | { kind: 'slot'; name: string; props: { name: string; expr: string }[]; fallback: IRNode[] }
@@ -643,6 +643,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const models: { name: string; set: string }[] = []
       let attach: string | undefined
       let cls: string | undefined
+      let passClass = false
       let given: string | undefined
       const marks: { name: string; expr: string }[] = [] // TAG_MARKS written on the tag, for the child's root
       const paths: { name: string; expr: string }[] = []
@@ -677,6 +678,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
           else cls = a.value
           continue
         }
+        if (a.name === '__cl_passclass') { passClass = true; continue } // a root component takes this one's __cl_class (#826)
         if (a.kind === 'prop' && a.name === '__cl_fills') given = a.expr // a layout's fills from the layouts inside it (#850 P2)
         else if (a.kind === 'prop') { readExpr(a.expr, a.start); props.push({ name: a.name, expr: a.expr }) }
         else if (a.kind === 'model') {
@@ -761,7 +763,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const children = rest.every((c) => c.type === 'text' && !c.value.trim()) ? [] : lowerList(rest)
       if (children.length && fills.some((f) => f.name === 'default')) fail('the default slot is filled twice: by @slot(\'default\') and by content outside any @slot', node.start)
       scopeKey = parentScope
-      out.push({ kind: 'component', name: node.tag, props, ...(models.length ? { models } : {}), ...(listens.length ? { listens } : {}), children, fills, region, ...(attach ? { attach } : {}), ...(paths.length ? { paths } : {}), ...(cls ? { class: cls } : {}), ...(marks.length ? { marks } : {}), ...(given ? { given } : {}) })
+      out.push({ kind: 'component', name: node.tag, props, ...(models.length ? { models } : {}), ...(listens.length ? { listens } : {}), children, fills, region, ...(attach ? { attach } : {}), ...(paths.length ? { paths } : {}), ...(cls ? { class: cls } : {}), ...(passClass ? { passClass } : {}), ...(marks.length ? { marks } : {}), ...(given ? { given } : {}) })
       return
     }
     if (node.tag === 'slot') {

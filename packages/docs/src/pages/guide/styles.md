@@ -61,9 +61,22 @@ Pass a class to a component with `class="…"` on its tag: it lands on the compo
 
 Only a static `class` passes through; `[class]` and `{{ }}` in it aren't supported on a component yet.
 
-Rendering only `<card />` and writing `:scope {}` styles nothing: `:scope` is the parent's own top-level element, and a component on its own has none.
-
 <scopeDemo />
+
+A component whose top-level element is another component, `<card class="featured" />` on its own, styles that component's top-level element as its own {since=0.38.0}: `:scope {}` and `.featured {}` both reach it, and nothing inside it does. Before 0.38 such a component's scoped rules matched nothing.
+
+```tscl
+@import scopeChild from './scope-child.tscl'
+
+<scopeChild class="wrapped" />
+
+<style scoped>
+  :scope { border-left: 3px dashed teal; }   /* the child's top-level element */
+  p { text-decoration: underline; }          /* not the child's paragraph */
+</style>
+```
+
+<scopeWrap />
 
 The `cl-c-` class prefix is reserved for these marks.
 

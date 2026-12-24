@@ -11,5 +11,5 @@ export function render(__cl_props = {}, __cl_slots, __cl_opts) {
   const __cl_cx = __cl_opts?.cx;
   const __cl_d = __cl_depth(__cl_opts, "slot-forwarding");
   
-  return __cl_join([__cl_render_data$table({ ...__cl_attrs, rows: props.rows }, { "cell": __cl_slots?.["cell"] != null ? ({ row }, __cl_cx) => __cl_join([__cl_slot(__cl_slots?.["cell"], { row: row }, () => "", __cl_cx)]) : undefined, "caption": __cl_slots?.["caption"] != null ? (_, __cl_cx) => __cl_join([__cl_slot(__cl_slots?.["caption"], undefined, () => "", __cl_cx)]) : (_, __cl_cx) => "People" }, { cx: __cl_cx, d: __cl_d, marks: { ...__cl_opts?.marks } })]);
+  return __cl_join([__cl_render_data$table({ ...__cl_attrs, rows: props.rows }, { "cell": __cl_slots?.["cell"] != null ? ({ row }, __cl_cx) => __cl_join([__cl_slot(__cl_slots?.["cell"], { row: row }, () => "", __cl_cx)]) : undefined, "caption": __cl_slots?.["caption"] != null ? (_, __cl_cx) => __cl_join([__cl_slot(__cl_slots?.["caption"], undefined, () => "", __cl_cx)]) : (_, __cl_cx) => "People" }, { cx: __cl_cx, d: __cl_d, class: "" + __cl_class, marks: { ...__cl_opts?.marks } })]);
 }
