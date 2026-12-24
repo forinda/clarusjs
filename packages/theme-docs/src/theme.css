@@ -1526,7 +1526,7 @@
     color: var(--td-muted);
     font: 600 var(--text-xs) var(--sans);
   }
-  .code-block .td-full-button:hover, .code-block .td-full-button[aria-pressed="true"] {
+  .code-block .td-full-button:hover, .code-block .td-full-button.td-full-on {
     border-color: var(--td-accent);
     color: var(--td-accent);
   }
@@ -1545,9 +1545,12 @@
   .code-block.td-full pre {
     overflow: auto;
     height: 100%;
-    border: 0;
+    border-width: 0;
     border-radius: 0;
     white-space: pre;
+  }
+  .code-block.td-full.line-numbers pre {
+    border-left-width: var(--line-numbers-width);
   }
   .code-block.td-full .line-numbers-column {
     overflow: hidden;

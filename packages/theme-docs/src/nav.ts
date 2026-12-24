@@ -202,6 +202,7 @@ export const LABELS = {
   fullScreen: 'Full screen',
   fullScreenCode: 'Show the code full screen',
   fullScreenOf: 'Show {label} full screen',
+  exitFullScreen: 'Exit full screen',
   darkTheme: 'Dark theme',
   lightTheme: 'Light theme',
   darkThemeSwitch: 'Dark theme (switch to light)',
