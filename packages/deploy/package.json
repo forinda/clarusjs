@@ -1,6 +1,6 @@
 {
   "name": "@clarusjs/deploy",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Deployment adapters for clarusjs: Netlify, Vercel, Cloudflare and cPanel, each a Vite plugin (import netlify from '@clarusjs/deploy/netlify').",
   "type": "module",
   "license": "MIT",

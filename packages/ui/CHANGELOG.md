@@ -1,5 +1,12 @@
 # @clarusjs/ui
 
+## 0.8.1
+
+### Patch Changes
+
+- Updated dependencies [[`cb3ac08`](https://github.com/forinda/clarusjs/commit/cb3ac0897693090f9c0b2e2097306d2179f1060e), [`913a587`](https://github.com/forinda/clarusjs/commit/913a58791363e571bdc9498fc2b9489994aba61e)]:
+  - @clarusjs/ui-primitives@0.9.0
+
 ## 0.8.0
 
 ### Minor Changes

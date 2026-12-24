@@ -1,5 +1,19 @@
 # @clarusjs/language-server
 
+## 0.10.0
+
+### Minor Changes
+
+- [#1794](https://github.com/forinda/clarusjs/pull/1794) [`c343dd4`](https://github.com/forinda/clarusjs/commit/c343dd41c653cf101d970112f4c570c262b609ce) Thanks [@forinda](https://github.com/forinda)! - Renaming a component's prop renames it everywhere ([#878](https://github.com/forinda/clarusjs/issues/878)): from its declaration (an `@input`, a `defProps<T>()` key, a model), a read in the component or an attribute where the component is used, the language server renames the declaration, the component's reads (`props.x`, and the local `x` where it has one) and `x="…"`, `[x]` and `[(x)]` on each of its tags, in every project of the workspace. TypeScript 7.1 refused it before. The content mapper (`clarusjs mapper`) no longer maps an input's local onto its declaration for rename, so a rename from a read can't write `heading: renamed` over `@input heading` or `const { renamed } = defProps<{ title: string }>()`; the local still hovers. A shorthand read (`{ name }`) keeps its key, `props['name']`, a quoted key and a `defProps()` default's key follow the prop, strings, regular expressions and template text keep the old name, and a name the component declares again (a parameter, an `@for` item) declines the rename.
+
+### Patch Changes
+
+- [#1793](https://github.com/forinda/clarusjs/pull/1793) [`27c7313`](https://github.com/forinda/clarusjs/commit/27c7313f28f94901f8b8766840ef35cc2b8ba5e7) Thanks [@forinda](https://github.com/forinda)! - The editor finds components as the app does in two more setups ([#879](https://github.com/forinda/clarusjs/issues/879)). A monorepo opened at its root: each app inside it (a folder with a package.json and a src folder) is a project of its own, so its components by name, its `.clarusjs/components.json` and its clarusjs are found, with no false errors. A fresh clone, before the dev server or `clarusjs check` has written `.clarusjs/components.json`: the app's dependencies that describe their components in their package.json are used, in the language server and the TypeScript content mapper. An app also gets the clarusjs, Prettier and `@clarusjs/prettier-plugin` its monorepo hoisted (inside the trusted folder only), Find References reaches every app that imports a shared component, and an app inside an app is a project of its own. A library's components folder or `.tscl` file that links outside its package isn't read.
+
+- [#1790](https://github.com/forinda/clarusjs/pull/1790) [`86c5c37`](https://github.com/forinda/clarusjs/commit/86c5c378709316e58569fcd77ed5d508e273ef89) Thanks [@forinda](https://github.com/forinda)! - **Breaking:** a component with several root elements is a compile error, no longer a warning ([#810](https://github.com/forinda/clarusjs/issues/810), warned about since 0.25): several elements at the top, a root `<fragment>`, an `@for` or `@await` at the top, a lone `<slot />` or text. Pages, layouts and whole `<html>` documents are exempt, as before. `clarusjs migrate --write` (or `clarusjs check --fix`) wraps them in a `<div>`; pick the element that fits.
+
+  The `one-root` lint rule is an error by default to match, and `clarusjs check` and the language server report the compile error once, as that rule's, with its quick fix.
+
 ## 0.9.1
 
 ### Patch Changes
