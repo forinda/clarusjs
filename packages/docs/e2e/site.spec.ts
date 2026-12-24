@@ -3980,7 +3980,7 @@ test('#464 ui-primitives: roving focus, typeahead, and a popover that positions,
   const details = demo.getByRole('button', { name: 'Details' })
   await details.click()
   const popup = demo.getByRole('dialog', { name: 'Details' })
-  await expect(popup).toHaveAttribute('data-open', '')
+  await expect(popup).toHaveAttribute('data-state', 'open')
   await expect(popup).toHaveAttribute('data-side', /^(bottom|top)$/)
   await popup.getByRole('button', { name: 'Done' }).focus()
   await page.keyboard.press('Escape')

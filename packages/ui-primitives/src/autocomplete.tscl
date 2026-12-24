@@ -87,7 +87,7 @@
   }
 </script>
 
-<div data-part="autocomplete" [data-open]="shown ? '' : false" [data-state]="shown ? 'open' : 'closed'">
+<div data-part="autocomplete" [data-state]="shown ? 'open' : 'closed'">
   <label [for]="id" data-part="label">{{ label }}</label>
   <input
     [id]="id"

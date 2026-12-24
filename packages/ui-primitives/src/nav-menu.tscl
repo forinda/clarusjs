@@ -39,11 +39,10 @@
     const show = (t: HTMLElement) => { const p = panelOf(t); if (p && !isOpen(p)) p.showPopover() }
     const hide = () => { const t = openTrigger(); if (t) panelOf(t)?.hidePopover() }
 
-    // The indicator under the open trigger; aria-expanded and data-open in step with the panels
+    // The indicator under the open trigger; aria-expanded and data-state in step with the panels
     const sync = () => {
       const open = openTrigger()
       for (const t of triggers()) t.setAttribute('aria-expanded', String(t === open))
-      nav.toggleAttribute('data-open', !!open)
       nav.setAttribute('data-state', open ? 'open' : 'closed')
       if (indicator && open) {
         const n = nav.getBoundingClientRect(), r = open.getBoundingClientRect()

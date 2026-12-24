@@ -1,5 +1,5 @@
-// enter and exit: Base UI's state attributes for CSS transitions. data-state="open" / "closed" says the state
-// (data-open / data-closed too, aliases kept one minor: #910·7);
+// enter and exit: Base UI's state attributes for CSS transitions. data-state="open" / "closed" says the state (the
+// data-open / data-closed aliases went in 0.38: #910·7);
 // data-starting-style is there for the first frame of opening, so a transition from it runs; data-ending-style while
 // closing, until the element's animations finish. Style them:
 //   .popup { transition: opacity 150ms } .popup[data-starting-style], .popup[data-ending-style] { opacity: 0 }
@@ -18,9 +18,7 @@ const latest = new WeakMap<Element, object>()
  */
 export async function enter(el: HTMLElement): Promise<void> {
   latest.set(el, {})
-  el.removeAttribute('data-closed')
   el.removeAttribute('data-ending-style')
-  el.setAttribute('data-open', '')
   el.setAttribute('data-state', 'open')
   el.setAttribute('data-starting-style', '')
   await frame()
@@ -29,7 +27,7 @@ export async function enter(el: HTMLElement): Promise<void> {
 }
 
 /**
- * Mark `el` closing: data-closed and data-ending-style, until its and its children's animations and transitions finish
+ * Mark `el` closing: data-state="closed" and data-ending-style, until its and its children's animations and transitions finish
  * (an infinite one, a spinner, or a paused one isn't waited for; the wait ends by the longest one's time left).
  * @returns `true` once closed: remove or hide it then. `false` when enter() or another exit() came meanwhile: leave it.
  * @example
@@ -39,8 +37,6 @@ export async function enter(el: HTMLElement): Promise<void> {
 export async function exit(el: HTMLElement): Promise<boolean> {
   const me = {}
   latest.set(el, me)
-  el.removeAttribute('data-open')
-  el.setAttribute('data-closed', '')
   el.setAttribute('data-state', 'closed')
   el.setAttribute('data-ending-style', '')
   await frame() // the ending style applies, and its transitions start
