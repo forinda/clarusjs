@@ -39,8 +39,16 @@ export function save(progress: Progress, storage?: Storage): boolean {
   }
 }
 
+/**
+ * Starts over. Under a base, an empty progress is saved rather than the key removed: load() would otherwise read the
+ * shared key's (another site's, or this one's from before #914) back. The shared key is left for that other site.
+ */
 export function reset(storage?: Storage): void {
-  try { (storage ?? local()).removeItem(KEY) } catch {}
+  try {
+    const s = storage ?? local()
+    if (KEY === 'clarusjs-learn') s.removeItem(KEY)
+    else s.setItem(KEY, JSON.stringify(empty()))
+  } catch {}
 }
 
 export function step(p: Progress, lesson: string, id: string): Progress {

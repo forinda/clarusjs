@@ -235,10 +235,12 @@ export function linkLatest(html, base, live) {
  * @param {string} html
  * @param {string} base the site's base ('/')
  * @param {string} version the archived page's version ('0.37')
+ * @param {Set<string>} versions every version versions.json lists, served or retired: only a link to one of them is
+ *   the menu's (a folder of the archive's own named v2/ is left alone, #1804 review)
  */
-export function linkSiblings(html, base, version) {
+export function linkSiblings(html, base, version, versions) {
   const own = `${base}v${version}/`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return html.replace(new RegExp(`href="${own}v(\\d+(?:\\.\\d+)?)(?=[/"?#])`, 'g'), (_, v) => `href="${base}v${v}`)
+  return html.replace(new RegExp(`href="${own}v(\\d+(?:\\.\\d+)?)(?=[/"?#])`, 'g'), (all, v) => (versions.has(v) ? `href="${base}v${v}` : all))
 }
 
 /**
@@ -281,16 +283,18 @@ export const archivePaths = (files) =>
  * @param {string} html
  * @param {string} base the site's base ('/')
  * @param {Map<string, Set<string>>} pages each served version's paths, as archivePaths gives them
+ * @param {string} [own] on an archived page, its version: its links into itself were checked when it was built and stay
  */
-export function linkArchived(html, base, pages) {
+export function linkArchived(html, base, pages, own) {
   return html.replace(/href="([^"]*)"/g, (all, href) => {
     const m = /^v(\d+(?:\.\d+)?)(\/[^?#]*)?/.exec(href.startsWith(base) ? href.slice(base.length) : '')
-    const has = m && pages.get(/** @type {string} */ (m[1]))
+    const has = m && m[1] !== own && pages.get(/** @type {string} */ (m[1]))
     if (!has) return all
     const path = (m[2] ?? '/').replace(/(.)\/$/, '$1')
     // The archive's paths are file names; a link spells them as a URL (a%20b): compare decoded (#1741 review).
+    // Each segment decoded whole: decodeURI keeps %2B, %2F, %23… as they are, and C++.pdf would not match (#1804 review)
     let named = path
-    try { named = decodeURI(path) } catch {}
+    try { named = path.split('/').map(decodeURIComponent).join('/') } catch {}
     return has.has(named) ? all : `href="${base}v${m[1]}/"`
   })
 }

@@ -239,7 +239,8 @@ export function readPages(dir) {
   for (const file of files.map((f) => f.replaceAll('\\', '/')).sort()) {
     const m = /^(.+)\.(md|tscl)$/.exec(file)
     // not pages: _partials, and a folder's +layout or +error (#916)
-    if (!m || m[1].split('/').some((part) => part.startsWith('_') || part.startsWith('+'))) continue
+    // _ hides a file or folder; + names a file the router treats specially (+layout, +error), never a folder (#916 review)
+    if (!m || m[1].split('/').some((part) => part.startsWith('_')) || /(^|\/)\+[^/]*$/.test(m[1])) continue
     const text = readFileSync(join(dir, file), 'utf8')
     const data = m[2] === 'md' ? frontmatter(text) : {}
     const parts = m[1].split('/')
@@ -415,13 +416,41 @@ export function llmsTxt(dir, options) {
  * other tags dropped, entities decoded. Other lines, and code samples, as they are.
  * @param {string} md
  */
-const htmlParagraphs = (md) =>
-  md.split(/(^(?:```|~~~)[^\n]*\n[\s\S]*?^(?:```|~~~)[ \t]*$)/m).map((part, i) => (i % 2 ? part : paragraphs(part))).join('')
+const htmlParagraphs = (md) => {
+  // As CommonMark reads fences: up to three spaces in, three or more of one marker; closed by at least as many of the
+  // same marker, alone on its line (#916 review). An unclosed fence runs to the end.
+  const out = []
+  let text = []
+  /** @type {{ char: string, length: number } | null} */
+  let fence = null
+  for (const line of md.split('\n')) {
+    if (fence) {
+      out.push(line)
+      const close = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line)
+      if (close && close[1][0] === fence.char && close[1].length >= fence.length) fence = null
+      continue
+    }
+    const open = /^ {0,3}(`{3,}|~{3,})/.exec(line)
+    if (open && !(open[1][0] === '`' && line.slice(open[0].length).includes('`'))) {
+      if (text.length) out.push(paragraphs(text.join('\n')))
+      out.push(line)
+      text = []
+      fence = { char: open[1][0], length: open[1].length }
+    } else text.push(line)
+  }
+  if (text.length) out.push(paragraphs(text.join('\n')))
+  return out.join('\n')
+}
 /** @param {string} md */
 const paragraphs = (md) =>
   md.replace(/^<p\b[^>]*>([\s\S]*?)<\/p>$/gm, (_, inner) =>
     /** @type {string} */ (inner)
-      .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/g, '`$1`')
+      .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/g, (_, code) => {
+        // A delimiter longer than any run of backticks inside, padded where the code starts or ends with one (#916 review)
+        const ticks = '`'.repeat(Math.max(0, ...(code.match(/`+/g) ?? []).map((run) => run.length)) + 1)
+        const pad = /^`|`$/.test(code) ? ' ' : ''
+        return ticks + pad + code + pad + ticks
+      })
       .replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/g, '**$2**')
       .replace(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/g, '*$2*')
       .replace(/<a\b[^>]*\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, '[$2]($1)')

@@ -35,3 +35,22 @@ test('under a base, progress saved before under the shared key is read once, the
   expect(JSON.parse(storage.data.get('clarusjs-learn:/a/')!).steps['/learn/a']).toEqual(['read', 'write'])
   expect(storage.data.get('clarusjs-learn')).toBe(JSON.stringify(old)) // the other site's copy stays
 })
+
+test('#914 review: under a base, a reset stays reset: the shared key\'s progress isn\'t read back', async () => {
+  vi.stubEnv('BASE_URL', '/a/')
+  const { load, reset } = await import('../src/progress.ts')
+  const old = { v: 1, steps: { '/learn/a': ['read'] }, done: ['/learn/a'], quizzes: {} }
+  const storage = memory({ 'clarusjs-learn': JSON.stringify(old) })
+  expect(load(storage).done).toEqual(['/learn/a'])
+  reset(storage)
+  expect(load(storage).done).toEqual([])
+  expect(storage.data.get('clarusjs-learn')).toBe(JSON.stringify(old)) // another site's progress is left alone
+})
+
+test('#914 review: at the root, a reset removes the key, as before', async () => {
+  vi.stubEnv('BASE_URL', '/')
+  const { reset } = await import('../src/progress.ts')
+  const storage = memory({ 'clarusjs-learn': '{}' })
+  reset(storage)
+  expect(storage.data.has('clarusjs-learn')).toBe(false)
+})

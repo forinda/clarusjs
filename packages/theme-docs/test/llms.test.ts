@@ -76,3 +76,35 @@ test('#916: an HTML paragraph inside a code sample stays as written', () => {
   writeFileSync(resolve(own, 'page.md'), '---\ntitle: Page\n---\n\n# Page\n\n```html\n<p class="x">Hi <b>there</b></p>\n```\n')
   expect(llmsFull(own, { title: 't' }, () => '')).toContain('<p class="x">Hi <b>there</b></p>')
 })
+
+test('#916 review: only a +file is left out; a page inside a +folder is a page (the router takes it)', () => {
+  const own = mkdtempSync(resolve(tmpdir(), 'theme-llms-plusdir-'))
+  mkdirSync(resolve(own, '+examples'), { recursive: true })
+  writeFileSync(resolve(own, '+examples/intro.md'), '---\ntitle: Example intro\n---\n\n# Example intro\n')
+  writeFileSync(resolve(own, '+examples/+layout.tscl'), '<slot />\n')
+  const text = llmsTxt(own, { title: 't' })
+  expect(text).toContain('[Example intro](/+examples/intro)')
+  expect(text).not.toContain('+layout')
+})
+
+test('#916 review: code samples in longer, indented or tilde fences stay as written, whatever closes them', () => {
+  const own = mkdtempSync(resolve(tmpdir(), 'theme-llms-fences-'))
+  const html = '<p class="x">Hi <b>there</b></p>'
+  writeFileSync(resolve(own, 'page.md'), [
+    '---', 'title: Page', '---', '', '# Page', '',
+    '````md', '```', html, '```', html, '````', '',
+    '  ```html', '  ' + html, '  ```', '',
+    '~~~html', html, '```', html, '~~~', '',
+    '<p>After <b>all</b></p>', '',
+  ].join('\n'))
+  const text = llmsFull(own, { title: 't' }, () => '')
+  expect(text.split(html).length - 1).toBe(5) // every copy in a fence, as written
+  expect(text).toContain('  ' + html)
+  expect(text).toContain('After **all**')
+})
+
+test('#916 review: code with backticks in it gets a longer delimiter, so the span stays one span', () => {
+  const own = mkdtempSync(resolve(tmpdir(), 'theme-llms-ticks-'))
+  writeFileSync(resolve(own, 'page.md'), '---\ntitle: Page\n---\n\n# Page\n\n<p>Write <code>```mermaid</code> or <code>a`b</code> or <code>x</code>.</p>\n')
+  expect(llmsFull(own, { title: 't' }, () => '')).toContain('Write ```` ```mermaid ```` or ``a`b`` or `x`.')
+})

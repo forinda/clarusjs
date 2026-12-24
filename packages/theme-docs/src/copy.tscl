@@ -6,6 +6,7 @@
 <script lang="ts">
   import { onDispose } from 'clarusjs/runtime'
   import { en, say, type LabelsOf } from './nav.ts'
+  import { commandsOf } from './console.ts'
   const props = defProps<{ label?: string; /** The site's language and labels (#1671), as labelsOf(config) gives them; none: English. */ labels?: LabelsOf }>()
   let copied = state(false)
   let failed = state(false)
@@ -53,10 +54,7 @@
       })
     let code = clone?.textContent ?? ''
     // A terminal session (console): its commands, without the "$ " prompts and the output, which a paste would run (#914)
-    if (button.closest('.code-block')?.matches('.language-console, .language-shell-session')) {
-      const commands = code.split('\n').filter((line) => line.startsWith('$ ')).map((line) => line.slice(2))
-      if (commands.length) code = commands.join('\n')
-    }
+    if (button.closest('.code-block')?.matches('.language-console, .language-shell-session')) code = commandsOf(code)
     failed = false
     try {
       await navigator.clipboard.writeText(code)
@@ -66,6 +64,7 @@
       }, 1500)
     } catch {
       // No clipboard (a plain-HTTP preview, a denied permission): said, on the button and to screen readers (#914)
+      copied = false // a copy just before that worked: this one's failure shows now, not its "Copied" (#914 review)
       failed = true
       setTimeout(() => {
         failed = false

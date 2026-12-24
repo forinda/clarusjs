@@ -189,6 +189,7 @@ async function fetchCommand() {
   // banner link to the latest docs, to a page they have (#1750)
   // Files only, as for the archives: a folder with no index.html is no page (#1774 review)
   const all = readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => !e.isDirectory()).map((e) => relative(out, join(e.parentPath, e.name)).replaceAll('\\', '/'))
+  const versions = new Set(listed.map((a) => a.version))
   const versionOf = (/** @type {string} */ rel) => /^v([^/]+)\//.exec(rel)?.[1] ?? ''
   const archived = (/** @type {string} */ rel) => pages.has(versionOf(rel))
   const live = archivePaths(all.filter((rel) => !archived(rel)))
@@ -198,7 +199,7 @@ async function fetchCommand() {
     // An archived page's version menu: out of its own base, its own entry no longer "latest" (a latest entry before
     // it), then to pages each version has, as the live pages' are
     const linked = archived(rel)
-      ? linkArchived(markMenu(linkLatest(linkSiblings(html, siteBase, versionOf(rel)), siteBase, live), siteBase, versionOf(rel)), siteBase, pages)
+      ? linkArchived(markMenu(linkLatest(linkSiblings(html, siteBase, versionOf(rel), versions), siteBase, live), siteBase, versionOf(rel)), siteBase, pages, versionOf(rel))
       : linkArchived(html, siteBase, pages)
     if (linked !== html) writeFileSync(join(out, rel), linked)
   }

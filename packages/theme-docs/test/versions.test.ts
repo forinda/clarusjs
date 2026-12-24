@@ -376,9 +376,12 @@ test('linkLatest (#1750): the banner links to the same page in the latest docs w
 
 test('linkSiblings: an archived page\'s links to the other versions leave its base (/v0.37/v0.35/x was a 404)', () => {
   const html = '<a href="/v0.37/guide/start" aria-current="true">v0.37.0</a><a href="/v0.37/v0.35/guide/start">v0.35</a><a href="/v0.37/v0.3/">v0.3</a><a href="/v0.37/versions">All</a><a href="/v0.37/v0.35x">x</a>'
-  expect(linkSiblings(html, '/', '0.37')).toBe('<a href="/v0.37/guide/start" aria-current="true">v0.37.0</a><a href="/v0.35/guide/start">v0.35</a><a href="/v0.3/">v0.3</a><a href="/v0.37/versions">All</a><a href="/v0.37/v0.35x">x</a>')
-  expect(linkSiblings('<a href="/docs/v1.2/v1.1/a">', '/docs/', '1.2')).toBe('<a href="/docs/v1.1/a">')
-  expect(linkSiblings('<a href="/v1/v1.1">', '/', '1')).toBe('<a href="/v1.1">')
+  const known = new Set(['0.37', '0.35', '0.3', '1.1', '1.2', '1'])
+  expect(linkSiblings(html, '/', '0.37', known)).toBe('<a href="/v0.37/guide/start" aria-current="true">v0.37.0</a><a href="/v0.35/guide/start">v0.35</a><a href="/v0.3/">v0.3</a><a href="/v0.37/versions">All</a><a href="/v0.37/v0.35x">x</a>')
+  expect(linkSiblings('<a href="/docs/v1.2/v1.1/a">', '/docs/', '1.2', known)).toBe('<a href="/docs/v1.1/a">')
+  expect(linkSiblings('<a href="/v1/v1.1">', '/', '1', known)).toBe('<a href="/v1.1">')
+  // #1804 review: a folder of the archive's own that looks like a version (v2/) isn't one unless versions.json lists it
+  expect(linkSiblings('<a href="/v0.37/v2/migrating">', '/', '0.37', known)).toBe('<a href="/v0.37/v2/migrating">')
 })
 
 test('markMenu: an archived menu\'s own version is no longer "latest"; a latest entry before it goes to the banner\'s page', () => {
@@ -394,4 +397,17 @@ test('markMenu: an archived menu\'s own version is no longer "latest"; a latest 
   // No banner (a fragment): the latest docs' home; marking twice changes nothing
   expect(markMenu('<a href="/docs/v1.2/" aria-current="true">v1.2.0 (latest)</a>', '/docs/', '1.2')).toBe('<a href="/docs/">latest</a><a href="/docs/v1.2/" aria-current="true">v1.2.0</a>')
   expect(markMenu(markMenu(html, '/', '0.37'), '/', '0.37')).toBe(markMenu(html, '/', '0.37'))
+})
+
+test('#1804 review: linkArchived matches a percent-encoded file name to its file (C%2B%2B.pdf is C++.pdf)', () => {
+  const pages = new Map([['0.30', archivePaths(['downloads/C++.pdf', 'guide/a b/index.html'])]])
+  const kept = '<a href="/v0.30/downloads/C%2B%2B.pdf"><a href="/v0.30/guide/a%20b">'
+  expect(linkArchived(kept, '/', pages)).toBe(kept)
+})
+
+test('#1804 review: on an archived page, linkArchived leaves its links into its own version as they were', () => {
+  const pages = new Map([['0.30', archivePaths(['guide/a/index.html'])]])
+  const own = '<a href="/v0.30/guide/not-listed">'
+  expect(linkArchived(own, '/', pages, '0.30')).toBe(own)
+  expect(linkArchived(own, '/', pages)).toBe('<a href="/v0.30/">')
 })
