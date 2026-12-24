@@ -244,7 +244,7 @@ It uses only what Apache 2.4 and LiteSpeed share: `mod_rewrite`, `mod_headers` a
 4. Add the environment variable `ORIGIN` with the site's address (`https://example.com`): requests reach the app through Apache, so the [`Host` header](#node) isn't to be trusted.
 5. Press **Run NPM Install**, then **Restart**. Do both again after uploading a new build.
 
-In production mode, cPanel's install leaves out `devDependencies`: keep `clarusjs` (where [Getting started](/guide/getting-started) adds it) and the packages your server code imports in `dependencies`.
+In production mode, cPanel's install leaves out `devDependencies`: keep `clarusjs` (where [Getting started](/guide/getting-started) adds it) and the packages your server code imports in `dependencies`. `vite` stays in `devDependencies`: the running site never loads it, so the install leaves it out, with rolldown and lightningcss {since=0.39.0} (`clarusjs` alone installs in about 3 MB).
 
 cPanel writes its own Passenger lines into `public_html/.htaccess` for the app; the app serves the static files too, so don't upload `dist/client` there.
 
