@@ -40,6 +40,11 @@
         const drawing = out.querySelector('svg')
         const natural = parseFloat(drawing?.style.maxWidth ?? '')
         if (drawing && natural) drawing.style.minWidth = natural + 'px'
+        // Mermaid 13 marks the drawing role="img" and names it only from an accTitle: without one, its labels name it
+        if (drawing?.getAttribute('role') === 'img' && !drawing.hasAttribute('aria-label') && !drawing.hasAttribute('aria-labelledby')) {
+          const labels = [...new Set([...drawing.querySelectorAll('text')].map((t) => t.textContent?.trim()).filter(Boolean))]
+          if (labels.length) drawing.setAttribute('aria-label', labels.join(', '))
+        }
         pre.hidden = true
         box.dataset.state = 'drawn'
       } catch (error) {
