@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A new `spread-shadowed` rule warns at a key of a literal `[...]` object that an attribute (or a component's prop) written on the same tag takes: written ones win whatever the order, so the key is dropped.
 - Several root elements in a component are an error, no longer a warning: shown once, as the `one-root` rule's, with its quick fix (wrap them in a `<div>`).
 - The bundled compiler reports `props()`, `model()`, `events()` and `context()` (now `defProps()`, `defModel()`, `defEvents()` and `defContext()`) and an `@for` item or alias starting with `__cl_` in an island as errors, no longer warnings; the quick fix for the old names stays.
 - The `unused-input` rule reports a `defProps<T>()` prop that nothing reads; it saw none before.

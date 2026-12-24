@@ -92,7 +92,7 @@ Set one property with `[style.prop]`, or bind `[style]` to an object:
 <a [...]="link">{{ label }}</a>
 ```
 
-- **Written attributes win.** An attribute written on the element is kept, whatever the order or case (`TITLE` in the object loses to `title="…"`). `class` and `style` merge, the spread's first.
+- **Written attributes win.** An attribute written on the element is kept, whatever the order or case (`TITLE` in the object loses to `title="…"`). `class` and `style` merge, the spread's first. For a literal object, the `spread-shadowed` [lint rule](/guide/lint#rules) points out a key that loses.
 - **Same rules as one attribute.** Each value is escaped and URL-checked (`href: 'javascript:…'` becomes `about:invalid#unsafe`); `true`, `false` and `null` work the same.
 - **Dropped, with a warning** (in development and at build, naming the place): event handlers (`onclick`: use `(click)` in an island), `srcdoc`, names that aren't attribute names, clarusjs's own markers (`data-cl-…`), JSX names (`className`: use `class`; `htmlFor`: use `for`), and objects or functions as values (write flat keys: `'aria-label'`, `'data-id'`).
 - **Refused** on `<iframe>`, `<frame>`, `<embed>`, `<object>`, `<base>`, `<link>` and `<meta>`: a spread could set what they load. Write their attributes one by one.

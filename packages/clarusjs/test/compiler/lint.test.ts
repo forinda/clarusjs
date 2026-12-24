@@ -406,7 +406,7 @@ test('for-outer-row: the innermost loop of three is checked against its own item
 
 test('LintRule names every built-in rule, and only those', () => {
   // satisfies: each LintRule is listed, and nothing else; the test: each is a built-in rule, and each built-in is listed.
-  const named = { 'unused-input': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1, 'attribute-name': 1, 'non-reactive-update': 1, 'html-nesting': 1, 'script-css-import': 1, 'state-snapshot': 1 } satisfies Record<LintRule, 1>
+  const named = { 'unused-input': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1, 'attribute-name': 1, 'non-reactive-update': 1, 'html-nesting': 1, 'script-css-import': 1, 'state-snapshot': 1, 'spread-shadowed': 1 } satisfies Record<LintRule, 1>
   expect(Object.keys(named).sort()).toEqual(lintRules.map((r) => r.name).sort())
 })
 
@@ -747,4 +747,21 @@ test('unused-input: a defProps<T>() prop never read is reported; its declaration
   expect(unused('<script lang="ts">\n  const props = defProps<{ name?: string; spare?: number }>()\n</script>\n<p>{{ props.name }}</p>\n')).toEqual(['prop spare is never used'])
   expect(unused('<script>\n  /** @type {{ name?: string, spare?: number }} */\n  const props = defProps()\n</script>\n<p>{{ props.name }}</p>\n')).toEqual(['prop spare is never used'])
   expect(unused('<script lang="ts">\n  const props = defProps<{ name?: string; spare?: number }>()\n  const all = () => ({ ...props })\n</script>\n<p>{{ all() }}</p>\n')).toEqual([])
+})
+
+test('#1792 spread-shadowed: a literal spread key that loses to what is written on its tag, at the key', () => {
+  const source = `<div>
+  <a TITLE="Docs" [...]="{ title: 'Read', rel: 'external', class: 'x', style: 'color: red' }" class="y">a</a>
+  <a [...]="{ 'aria-label': 'x' }" [aria-label]="'y'">b</a>
+  <card label="A" [...]="{ label: 'B', Label: 'C' }" />
+  <a [...]="attrs" title="t">c</a>
+  <a [...]="{ [k]: 1, ...more }" title="t">d</a>
+</div>
+`
+  const src = `@import card from './card.tscl'\n<script lang="ts">\n  const attrs = {}, k = 'title', more = {}\n</script>\n${source}`
+  expect(lint(src, file).filter((m) => m.rule === 'spread-shadowed').map((m) => `${m.line}:${m.column} ${m.message}`)).toEqual([
+    "6:28 the spread's title loses to TITLE written on this tag: written attributes win, whatever the order. Drop one",
+    "7:15 the spread's aria-label loses to aria-label written on this tag: written attributes win, whatever the order. Drop one",
+    "8:28 the spread's label loses to label written on this component tag: written props win, whatever the order. Drop one",
+  ])
 })
