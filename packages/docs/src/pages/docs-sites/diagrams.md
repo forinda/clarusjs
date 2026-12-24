@@ -74,6 +74,7 @@ stateDiagram-v2
 ```
 
 - **Dark mode:** each diagram is drawn in the page's theme and again when the reader switches it. Leave colours to the theme: a `classDef` or `style` with fixed colours is the same in both themes, so one of them may be unreadable.
+- **A name:** screen readers announce a diagram by its `accTitle` (and `accDescr` for more), or by its labels when it has none {since=0.17.0}.
 - **Variants:** `flowchart` for steps and choices, `sequenceDiagram` for calls in order, `stateDiagram-v2` for states, `erDiagram` for data. A diagram wider than a phone scrolls sideways rather than shrinking its text.
 
 ## When a diagram beats an image

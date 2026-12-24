@@ -4734,6 +4734,8 @@ test('a ```mermaid block is drawn as a diagram when it scrolls into view, every 
     await expect(box).toHaveAttribute('data-state', 'drawn')
     await expect(box.locator('.td-mermaid-svg svg')).toBeVisible()
     await expect(box.locator('pre.mermaid')).toBeHidden()
+    // named for assistive tech: mermaid 13 draws role="img" with no name unless the diagram has an accTitle
+    await expect(box.locator('.td-mermaid-svg svg')).toHaveAccessibleName(/page\.md, \.tscl, server module, island modules, HTML/)
     await readable()
   }
   // every label is there, visible, and reads against the page: contrast at least 4.5:1 (WCAG AA)
@@ -4742,7 +4744,14 @@ test('a ```mermaid block is drawn as a diagram when it scrolls into view, every 
       await expect(box.locator('.td-mermaid-svg').getByText(label, { exact: true }).first()).toBeVisible()
     }
     const worst = await box.evaluate((el) => {
-      const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
+      // any CSS colour as 0–255 sRGB: mermaid 13's SVG text reports its fill as color(srgb 0.9 0.91 0.97), not rgb()
+      const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+      const rgb = (c: string) => {
+        ctx.clearRect(0, 0, 1, 1)
+        ctx.fillStyle = c
+        ctx.fillRect(0, 0, 1, 1)
+        return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+      }
       const lum = ([r, g, b]: number[]) => {
         const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
         return 0.2126 * f(r!) + 0.7152 * f(g!) + 0.0722 * f(b!)
