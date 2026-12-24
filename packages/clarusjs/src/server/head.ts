@@ -74,7 +74,8 @@ function key(tag: string): string | undefined {
 }
 
 // The head's top-level tags: elements with content (title, script, style, noscript) or void ones.
-const TAGS = /<(title|script|style|noscript|template)\b[^>]*>[\s\S]*?<\/\1\s*>|<(?:meta|link|base)\b[^>]*>/gi
+// A `>` inside a quoted value (content="A > B") is the value's, not the tag's end.
+const TAGS = /<(title|script|style|noscript|template)\b(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?<\/\1\s*>|<(?:meta|link|base)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi
 
 /** Tags are found in the comment-masked text (same offsets) and copied from the original: comments stay comments. */
 type Span = { at: number; text: string }
@@ -179,7 +180,7 @@ function headOf(html: string, mask: (html: string) => string): [number, number] 
 export function fragmentTags(html: string, mask: (html: string) => string): string {
   const at = headOf(html, mask)
   if (!at) return ''
-  return spansOf(html.slice(...at), mask).map((t) => t.text).filter((t) => /^(meta:(name|property)|link:canonical)/.test(key(t) ?? '') && !/^meta:name:(viewport|cl-build)\b/i.test(key(t)!)).join('')
+  return spansOf(html.slice(...at), mask).map((t) => t.text).filter((t) => /^(meta:(name|property)|link:canonical)/.test(key(t) ?? '') && !/^meta:name:(viewport|cl-build)( |$)/i.test(key(t)!)).join('')
 }
 
 /**
