@@ -41,7 +41,7 @@ Copy `media-library.tscl` into `src/pages/` (as `media.tscl`), `data.ts` beside 
 import { request, upload as send } from 'clarusjs/fetch'
 
 export const list = ({ cursor, signal }: { cursor?: string; signal?: AbortSignal } = {}) =>
-  request<Page>('/api/media', { query: cursor ? { cursor } : {}, signal })
+  request<Page>(cursor ? `/api/media?${new URLSearchParams({ cursor })}` : '/api/media', { signal })
 
 export const upload = (file: File, { onProgress, signal }: { onProgress: (done: number) => void; signal?: AbortSignal }) => {
   const form = new FormData()
@@ -68,9 +68,11 @@ export const GET: RequestHandler = async ({ url }) => {
   return Response.json({ files: page.files.map(show), cursor: page.cursor })
 }
 
-const file = z.object({ file: z.instanceof(File).refine((f) => /^image\/|^application\/pdf$/.test(f.type) && f.size <= MAX) })
+// The types taken, each with the extension it's stored under (the type it's served with comes from the extension)
+const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/avif': 'avif', 'image/svg+xml': 'svg', 'application/pdf': 'pdf' }
+const file = z.object({ file: z.instanceof(File).refine((f) => f.type in EXT && f.size <= MAX) })
 export const POST = defineHandler({ body: file, bodyLimit: MAX + 64 * 1024 }, async ({ body }) => {
-  const key = `media/${crypto.randomUUID()}.${body.file.type === 'application/pdf' ? 'pdf' : body.file.type.split('/')[1]}`
+  const key = `media/${crypto.randomUUID()}.${EXT[body.file.type]}`
   await app.files.put(key, body.file)
   return show((await app.files.stat(key))!)
 })

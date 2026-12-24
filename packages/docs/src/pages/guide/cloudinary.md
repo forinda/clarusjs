@@ -94,18 +94,30 @@ The Admin API that lists files is rate-limited (500 calls an hour on the free pl
 
 ## In your files module
 
-To keep Cloudinary behind the same [`files()`](/guide/storage#one-module-for-your-files) as a bucket or a disk folder, give it the same methods:
+To keep Cloudinary behind the same [`files()`](/guide/storage#one-module-for-your-files) as a bucket or a disk folder, give it the same methods. Each key maps to one Cloudinary id, and its type (image, video or other) comes from its extension, so `url()` and `delete()` find the file `put()` stored:
 
 ```ts
+const VIDEO = /\.(mp4|webm|mov)$/i
+const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg)$/i
+// One id per key, never two keys to one id: "_" is written "__" and "." is written "_d"
+const asset = (key: string) => ({
+  public_id: key.replace(/[_.]/g, (c) => (c === '_' ? '__' : '_d')),
+  resource_type: VIDEO.test(key) ? 'video' : IMAGE.test(key) ? 'image' : 'raw',
+})
+
 function media(): Store {
   return {
     async put(key, file) {
       const bytes = Buffer.from(await file.arrayBuffer())
-      await new Promise((done, fail) => cloudinary.uploader.upload_stream({ public_id: key.replace(/\.[^.]+$/, ''), resource_type: 'auto' }, (err) => (err ? fail(err) : done(null))).end(bytes))
+      await new Promise((done, fail) => cloudinary.uploader.upload_stream(asset(key), (err) => (err ? fail(err) : done(null))).end(bytes))
     },
-    url: (key) => cloudinary.url(key.replace(/\.[^.]+$/, ''), { secure: true, fetch_format: 'auto', quality: 'auto' }),
+    url: (key) => {
+      const { public_id, resource_type } = asset(key)
+      return cloudinary.url(public_id, { resource_type, secure: true, ...(resource_type === 'raw' ? {} : { fetch_format: 'auto', quality: 'auto' }) })
+    },
     async delete(key) {
-      await cloudinary.uploader.destroy(key.replace(/\.[^.]+$/, ''))
+      const { public_id, resource_type } = asset(key)
+      await cloudinary.uploader.destroy(public_id, { resource_type })
     },
   }
 }

@@ -54,7 +54,7 @@ import { defineHandler } from 'clarusjs/server'
 import { files } from '../../server/files.ts'
 
 export const POST = defineHandler({ body }, async ({ body }) => { // body: the file's checks, as in Uploads
-  const key = `avatars/${crypto.randomUUID()}.png`
+  const key = `avatars/${crypto.randomUUID()}.${body.file.type === 'image/png' ? 'png' : 'jpg'}` // the type Uploads' checks allow
   await files().put(key, body.file)
   return { url: files().url(key) }
 })

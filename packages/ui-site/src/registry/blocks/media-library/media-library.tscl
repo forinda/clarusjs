@@ -35,7 +35,9 @@
     more = true
     try {
       const page = await list({ cursor })
-      files = [...files, ...page.files]
+      // by key: a file uploaded here may come back in a later page; it's shown once
+      const shown = new Set(files.map((f) => f.key))
+      files = [...files, ...page.files.filter((f) => !shown.has(f.key))]
       cursor = page.cursor
     } catch (e) {
       said = why(e, 'The next page failed to load.')
@@ -46,7 +48,7 @@
   async function send(item: Sending) {
     try {
       const media = await upload(item.file, { onProgress: (done) => { sending = sending.map((s) => (s.id === item.id ? { ...s, done } : s)) } })
-      files = [media, ...files]
+      files = [media, ...files.filter((f) => f.key !== media.key)]
       said = item.file.name + ' uploaded.'
     } catch (e) {
       said = item.file.name + ': ' + why(e, 'the upload failed.')
@@ -71,6 +73,8 @@
     const item = pending
     document.querySelector<HTMLDialogElement>('#media-library-delete')?.close()
     if (!item) return
+    // this deletion's own: an alert opened for another file meanwhile keeps that file
+    pending = null
     try {
       await remove(item.key)
       files = files.filter((f) => f.key !== item.key)
@@ -78,9 +82,8 @@
     } catch (e) {
       said = item.name + " couldn't be deleted: " + why(e, 'try again.')
     }
-    pending = null
-    // its Delete button went with it: focus goes to the library's heading, not to nothing
-    requestAnimationFrame(() => document.getElementById('media-library-title')?.focus())
+    // its Delete button went with it: focus goes to the library's heading, unless the alert is open again for another
+    requestAnimationFrame(() => { if (!pending) document.getElementById('media-library-title')?.focus() })
   }
 </script>
 

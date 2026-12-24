@@ -18,22 +18,24 @@ const wait = (ms: number, signal?: AbortSignal) =>
 const swatch = (hue: number) =>
   'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue} 70% 62%)"/><stop offset="1" stop-color="hsl(${hue + 40} 70% 42%)"/></linearGradient></defs><rect width="160" height="120" fill="url(#g)"/><circle cx="118" cy="34" r="14" fill="#fff" fill-opacity=".6"/><path d="M0 120 50 62l30 30 22-20 58 48z" fill="#000" fill-opacity=".22"/></svg>`)
 const names = ['harbour', 'meadow', 'dune', 'glacier', 'canyon', 'orchard', 'lagoon', 'summit', 'prairie', 'reef', 'delta', 'grove']
-let stored: Media[] = [
+let stored: Media[] = (<Media[]>[
   ...names.map((n, i) => ({ key: `media/${n}.svg`, name: `${n}.svg`, url: swatch(i * 30), size: 18_000 + i * 2_311, type: 'image/svg+xml' })),
   { key: 'media/brand-guide.pdf', name: 'brand-guide.pdf', url: '#', size: 2_400_000, type: 'application/pdf' },
   { key: 'media/prices.csv', name: 'prices.csv', url: '#', size: 4_200, type: 'text/csv' },
-]
+]).sort((a, b) => (a.key < b.key ? -1 : 1)) // in key order, as app.files.list() answers
 
 /**
- * A page of your files. The stub serves its own, eight at a time. Replace it with, for example,
- * `request('/api/media', { query: { cursor }, signal })` from clarusjs/fetch, an endpoint answering
+ * A page of your files, in key order: `cursor` is the last key of the page before. The stub serves its own, eight at a
+ * time. Replace it with, for example, `request(cursor ? `/api/media?${new URLSearchParams({ cursor })}` : '/api/media', { signal })`
+ * from clarusjs/fetch, an endpoint answering
  * `app.files.list({ prefix: 'media/', cursor, limit: 24 })` with each file's url.
  */
 export async function list({ cursor, signal }: { cursor?: string; signal?: AbortSignal } = {}): Promise<Page> {
   await wait(150, signal)
-  const start = cursor ? stored.findIndex((m) => m.key === cursor) + 1 : 0
-  const files = stored.slice(start, start + 8)
-  return start + 8 < stored.length ? { files, cursor: files[files.length - 1]!.key } : { files }
+  // the files after the cursor's key, which needn't still exist (a file deleted since is no gap and no repeat)
+  const after = cursor === undefined ? stored : stored.filter((m) => m.key > cursor)
+  const files = after.slice(0, 8)
+  return after.length > 8 ? { files, cursor: files[files.length - 1]!.key } : { files }
 }
 
 /**
@@ -47,7 +49,7 @@ export async function upload(file: File, { onProgress, signal }: { onProgress: (
     onProgress(tenth / 10)
   }
   const media = { key: `media/${crypto.randomUUID()}-${file.name}`, name: file.name, url: file.type.startsWith('image/') ? URL.createObjectURL(file) : '#', size: file.size, type: file.type }
-  stored = [media, ...stored]
+  stored = [...stored, media].sort((a, b) => (a.key < b.key ? -1 : 1))
   return media
 }
 
