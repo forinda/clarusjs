@@ -424,7 +424,7 @@ test('#22: the built server exports render(), which renders any view by name', a
 
 test('#39: component styles are bundled into a stylesheet each page links (#824 P1: pages using the same components share one)', () => {
   const html = read('index.html')
-  const href = /<link rel="stylesheet" href="(\/assets\/cl-styles-[^"]+\.css)">/.exec(html)?.[1]
+  const href = /<link rel="stylesheet" href="(\/assets\/cl-styles-[^"]+\.css)" data-cl-c>/.exec(html)?.[1]
   expect(href).toBeDefined()
   const css = read(href!.slice(1))
   expect(css).toMatch(/@scope ?\(\.cl-c-greeting-[a-z0-9]+\)/) // minified: spaces may go
@@ -437,7 +437,7 @@ test('#39: component styles are bundled into a stylesheet each page links (#824 
 
 test('#40: a page links the stylesheets it imports, processed and hashed by Vite, before the component styles', () => {
   const team = read('about/team/index.html')
-  const hrefs = [...team.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((m) => m[1]!)
+  const hrefs = [...team.matchAll(/<link rel="stylesheet" href="([^"]+)"( data-cl-c)?>/g)].map((m) => m[1]!)
   expect(hrefs).toHaveLength(3)
   expect(hrefs[0]).toMatch(/^\/assets\/.*base-[\w-]+\.css$/)
   expect(hrefs[1]).toMatch(/^\/assets\/.*team-[\w-]+\.css$/)

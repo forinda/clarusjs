@@ -342,6 +342,11 @@ branch, row or island goes. Behaviours like `@clarusjs/ui-primitives`' get their
 `data-cl-still` (#912 P6), set at runtime on an element, not by the server: `@transition`'s `@for` rows inside it
 come and go at once, and none slides, while it's there. `virtualList()` and `virtualGrid()` set it around each
 change of the rows in view (rows recycled, not added or removed) and take it off after.
+`data-cl-c` (#824) on a `<link rel="stylesheet">`: the sheet holds components' `<style>`s (in a build, one per set of
+components a page uses). The server links them after a page's other sheets (the client-route shell too, once all of
+theirs are in); after a swap the fragment navigator turns off those the new page doesn't list, and on again those it
+does. Marked, not recognised by URL: an app's `assetFileNames` may name them anything, and a layout's own sheet is
+never one.
 
 `<cl-head>…</cl-head>`, anywhere in a server-rendered page, holds tags for the
 page's `<head>`. The server moves them there before anything else sees the page

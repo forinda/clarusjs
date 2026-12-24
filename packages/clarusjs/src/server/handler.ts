@@ -572,6 +572,11 @@ export function createHandler(
     build?: string
     /** URL of the stylesheet with every component's <style>, linked from every page. */
     stylesUrl?: string
+    /**
+     * The component stylesheets among `css`'s (#824: in a build, one per set of components a page uses): marked
+     * data-cl-c and linked after a page's other sheets, so the fragment navigator can tell them from a layout's own.
+     */
+    componentCss?: string[]
     /** Stylesheets each page imports (directly or through its components), by route as its file names it. */
     css?: Record<string, string[]>
     /** Title template, site-wide head tags and a transform (see head.ts). */
@@ -736,7 +741,12 @@ export function createHandler(
   // route's shell has this one, then its page's own: the router sets that one from page to page, or this one's).
   const siteViewport = options.head?.tags?.find(([tag, attrs]) => tag === 'meta' && attrs.name === 'viewport')
   const viewport = siteViewport ? renderTag(siteViewport) : '<meta name="viewport" content="width=device-width, initial-scale=1">'
-  const links = (urls: string[]) => [...new Set([...urls, ...(options.stylesUrl ? [options.stylesUrl] : [])])].map((u) => `<link rel="stylesheet" href="${u}">`).join('')
+  const components = new Set([...(options.componentCss ?? []), ...(options.stylesUrl ? [options.stylesUrl] : [])])
+  // The component sheets last (a client shell's after every route's other sheets), marked data-cl-c
+  const links = (urls: string[]) => {
+    const all = [...new Set([...urls, ...(options.stylesUrl ? [options.stylesUrl] : [])])]
+    return [...all.filter((u) => !components.has(u)), ...all.filter((u) => components.has(u))].map((u) => `<link rel="stylesheet" href="${u}"${components.has(u) ? ' data-cl-c' : ''}>`).join('')
+  }
   const pageLinks = (route: Route) => links(options.css?.[route.path] ?? [])
 
   // A client page's load() from its shell, until its __data.json takes it (see below).

@@ -11,7 +11,7 @@ import clarusjs from '../../src/vite/plugin.ts'
 let root = ''
 const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
 const read = (path: string) => readFileSync(resolve(root, 'dist/client', path), 'utf8')
-const sheets = (page: string) => [...read(page).matchAll(/<link rel="stylesheet" href="\/(assets\/cl-styles-[^"]+\.css)">/g)].map((m) => m[1]!)
+const sheets = (page: string) => [...read(page).matchAll(/<link rel="stylesheet" href="\/(assets\/cl-styles-[^"]+\.css)" data-cl-c>/g)].map((m) => m[1]!)
 
 beforeAll(async () => {
   root = mkdtempSync(resolve(tmpdir(), 'clarus-page-styles-'))
@@ -54,3 +54,19 @@ test('#824 P1 review: client routes share one sheet, so the shell (which links e
   // a static page that uses blue-title alone has its own
   expect(sheets('index.html')).not.toEqual([x])
 })
+
+test('#824 review: the component stylesheet is marked data-cl-c in the page, whatever assetFileNames calls it', async () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'clarus-page-styles-names-'))
+  const put = (path: string, text: string) => { mkdirSync(resolve(dir, path, '..'), { recursive: true }); writeFileSync(resolve(dir, path), text) }
+  put('src/components/promo-box.tscl', '<p>Promo</p>\n<style> h1 { color: red } </style>\n')
+  put('src/pages/index.tscl', '<html><head><title>T</title><link rel="stylesheet" href="/cl-styles-brand.css"></head><body><promo-box /></body></html>\n')
+  mkdirSync(resolve(dir, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(dir, 'node_modules/clarusjs'), 'junction')
+  await (await createBuilder({ root: dir, configFile: false, logLevel: 'silent', plugins: [clarusjs()], build: { rollupOptions: { output: { assetFileNames: 'assets/[hash][extname]' } } } })).buildApp()
+  const html = readFileSync(resolve(dir, 'dist/client/index.html'), 'utf8')
+  const marked = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)" data-cl-c>/g)].map((m) => m[1]!)
+  expect(marked).toHaveLength(1)
+  expect(marked[0]).not.toContain('cl-styles')
+  expect(readFileSync(resolve(dir, 'dist/client', marked[0]!.slice(1)), 'utf8')).toMatch(/h1\{color:red\}/)
+  expect(html).toContain('<link rel="stylesheet" href="/cl-styles-brand.css">') // the layout's own: not marked
+}, 120_000)

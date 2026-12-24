@@ -81,19 +81,20 @@ test('#824-P3: a new stylesheet goes in the cascade where the new page lists it,
   expect(document.head.querySelector('link[href="/b.css"]')!.getAttribute('media')).toBe('print') // the page's own link, as written
 })
 
-test('#824 review: the component-style sheets (cl-styles-*) the new page doesn\'t list are turned off as it swaps in, and on again coming back, with no new link; other sheets stay', async () => {
+test('#824 review: the component-style sheets (data-cl-c) the new page doesn\'t list are turned off as it swaps in, and on again coming back, with no new link; other sheets stay', async () => {
   // Each page's components' styles are one cl-styles sheet, and two repeat a shared component's rules: kept on, an
   // earlier page's would reorder the cascade. The layout's own <head> link (site.css), which no fragment lists, stays.
-  document.head.innerHTML = '<link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/assets/cl-styles-aa-1.css">'
+  document.head.innerHTML = '<link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/cl-styles-brand.css"><link rel="stylesheet" href="/assets/aa1.css" data-cl-c>'
   document.body.innerHTML = '<main data-cl-swap>old</main>'
-  const page = (title: string, ...css: string[]) => async () => new Response(`<title>${title}</title>${css.map((c) => `<link rel="stylesheet" href="${c}">`).join('')}<main data-cl-swap>${title}</main>`)
+  const page = (title: string, ...css: string[]) => async () => new Response(`<title>${title}</title>${css.map((c) => `<link rel="stylesheet" href="${c}" data-cl-c>`).join('')}<main data-cl-swap>${title}</main>`)
   const on = () => [...document.head.querySelectorAll('link')].map((l) => `${l.getAttribute('href')}${(l as HTMLLinkElement).disabled ? ' off' : ''}`)
   let before: string[] = []
-  await loadAdded(swap(new URL('http://x/b'), page('B', '/assets/cl-styles-bb-2.css'), () => { before = on(); return true }))
-  expect(before).toEqual(['/site.css', '/assets/cl-styles-aa-1.css', '/assets/cl-styles-bb-2.css']) // the old page keeps its styles until it leaves
-  expect(on()).toEqual(['/site.css', '/assets/cl-styles-aa-1.css off', '/assets/cl-styles-bb-2.css'])
-  await swap(new URL('http://x/a'), page('A', '/assets/cl-styles-aa-1.css'))
-  expect(on()).toEqual(['/site.css', '/assets/cl-styles-aa-1.css', '/assets/cl-styles-bb-2.css off'])
+  await loadAdded(swap(new URL('http://x/b'), page('B', '/assets/bb2.css'), () => { before = on(); return true }))
+  expect(before).toEqual(['/site.css', '/cl-styles-brand.css', '/assets/aa1.css', '/assets/bb2.css']) // the old page keeps its styles until it leaves
+  // a layout's own sheet stays, whatever it's called; marked ones the new page doesn't list go off
+  expect(on()).toEqual(['/site.css', '/cl-styles-brand.css', '/assets/aa1.css off', '/assets/bb2.css'])
+  await swap(new URL('http://x/a'), page('A', '/assets/aa1.css'))
+  expect(on()).toEqual(['/site.css', '/cl-styles-brand.css', '/assets/aa1.css', '/assets/bb2.css off'])
 })
 
 test('#1017 review: a stylesheet linked only inside the outgoing region is added to <head>: it leaves with the region', async () => {

@@ -178,10 +178,13 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     if (sheets.length) css[route] = [...new Set([...(css[route] ?? []), ...sheets])]
   }
   // Built (#824 P1): each page's component stylesheet, last, as dev links its components' own after its sheets (above).
+  // Marked data-cl-c by the server (componentCss), so the fragment navigator knows them whatever assetFileNames calls them.
+  const componentSheets = new Set<string>()
   if (urls) for (const [route, name] of styleGroups(root, files, graph, clientPages(root, modes, files).keys()).byRoute) {
     const url = urls.get(name)
     if (!url) throw new Error(`clarusjs: no built stylesheet for ${name}`)
     css[route] = [...(css[route] ?? []), url]
+    componentSheets.add(url)
   }
   // vite dev (#1655): each request's trace, to the plugin for devtools (dev-server.ts sets the hook, per root).
   const trace = command === 'serve' ? `  trace: __cl_tracer((r) => globalThis.__clTraces?.get(${JSON.stringify(root)})?.(r)),\n` : ''
@@ -233,6 +236,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     // in the browser's code changes it.
     `  build: ${JSON.stringify(urls && createHash('sha256').update([...new Set(urls.values())].sort().join()).digest('base64url').slice(0, 12))},\n` +
     `  css: ${JSON.stringify(css)},\n` +
+    `  componentCss: ${JSON.stringify([...componentSheets])},\n` +
     // src/head.ts is optional: its transformHead (a function, so not a plugin option) runs on every page's head.
     `  site: ${JSON.stringify(options.site)},\n` +
     `  csrf: ${JSON.stringify(options.csrf)},\n` +
