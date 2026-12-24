@@ -198,6 +198,7 @@ test('#180: clarusjs/navigation ships only with islands that import it', async (
 // 1,608 B (was 1,584): batch 27, #904 (a swap sets <html lang> and dir): 1,601 B, raise pre-approved by the maintainer, 2026-12-16.
 // 1,584 B (was 1,568): async beforeNavigate (#1544), shared with the router: 1,567 → 1,575 B, approved by the
 // maintainer, 2026-12-15 (cap 1,584 B).
+// TODO(#906): prefetching needs navigation-script bytes this budget doesn't have: raise it, or a smaller design.
 test('#36: with fragments on, static pages load the navigation script, which stays within 1,952 B gzip', async () => {
   const { gzipSync } = await import('node:zlib')
   const html = readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')

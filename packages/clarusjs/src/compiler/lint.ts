@@ -451,6 +451,8 @@ export const lintRules: LintRuleDef[] = [
   {
     // A component's name in two words or more (Vue's rule): only then has it a kebab-case tag (uiButton → <ui-button>),
     // and no one-word name can stand in for an HTML element, today's or a future one.
+    // TODO: our own code moves to kebab-case tags (<ui-button>, not <uiButton>); open: also a rule preferring them, with
+    // a `clarusjs migrate` step for existing code?
     name: 'multi-word-name',
     check({ parsed, report }) {
       for (const i of parsed.imports) {

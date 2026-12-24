@@ -15,7 +15,8 @@ allowBuilds:
   workerd: false
 
 # vite 8.4.6 (2026-12-24) is younger than pnpm's minimum release age (1 day), so installs refuse it. It is let in early
-# because 8.4.5's minifier puts clarusjs/fetch over its size budget. Remove this once 8.4.6 is a day old.
+# because 8.4.5's minifier puts clarusjs/fetch over its size budget. TODO: remove this once 8.4.6 is a day old
+# (after 2026-12-25 05:12 UTC). While an exclusion exists, the Docker smoke's standalone images don't see it.
 minimumReleaseAgeExclude:
   - vite@8.4.6
 

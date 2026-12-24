@@ -26,8 +26,9 @@ import { ENTRY } from './shared.ts'
  * `getModuleById(null)` throws inside the socket listener: the dev server exits. While that listener runs, the browser
  * environment's graph lists only modules with an id, so the frame keeps its file path. Must run before Vite's own
  * configureServer hooks (the plugin's configureServer is order 'pre').
- * ponytail: Vite bug (formatError's getUrlId in forwardConsole.ts, still in 8.4.1); remove once a Vite release skips
- * id-less entries there and the package's Vite range starts at it.
+ * ponytail: Vite bug (formatError's getUrlId in forwardConsole.ts, still in 8.4.6 and 8.5.0-beta.0); remove once a Vite
+ * release skips id-less entries there and the package's Vite range starts at it.
+ * TODO(#1288): the upstream Vite issue is drafted but not posted yet.
  */
 function guardForwardConsole(server: ViteDevServer): void {
   const hot = server.environments.client.hot
