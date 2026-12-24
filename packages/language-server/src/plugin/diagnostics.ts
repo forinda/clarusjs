@@ -46,7 +46,7 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
     if (project.mapperConfigured(path)) {
       try { parse(text, path) } catch { return [] } // a syntax error: the mapper's
     }
-    // An error lint also reports (one-root, an error since 0.39) is lint's, with the rule's name and its quick fix,
+    // An error lint also reports (one-root, an error since 0.38) is lint's, with the rule's name and its quick fix,
     // shown with lint's other findings (the template parses).
     const error = diagnostic(err, 1)
     let linted: Diagnostic[] = []

@@ -4,7 +4,7 @@ import { compile } from '../../src/compiler/index.ts'
 import { ClarusError } from '../../src/compiler/errors.ts'
 import { importCode } from '../helpers.ts'
 
-// A page: its root may be a <fragment> or several nodes (a component's may not, since 0.39: one-root.test.ts)
+// A page: its root may be a <fragment> or several nodes (a component's may not, since 0.38: one-root.test.ts)
 const server = (src: string, file = 'pages/x.tscl') => compile(src, { file, target: 'server', clientUrl: '/x.js' }).code
 const render = async (src: string, props = {}) => (await importCode(server(src), 'frag')).render(props)
 const error = (src: string) => { try { server(src); return '' } catch (e) { return e instanceof ClarusError ? e.message : String(e) } }

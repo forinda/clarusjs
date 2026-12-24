@@ -99,7 +99,7 @@ A component renders one root element, with everything else inside it. What a par
 
 The root is one element (a component there counts), or an `@if` chain whose branches each hold one element. These don't count: whitespace, comments, `<script>`, `<style>`, `<cl-head>`, and what renders no box: head tags (`<meta>`, `<title>`, `<link>`), `<input type="hidden">` and an element written with `hidden`. Pages, layouts and whole `<html>` documents are exempt.
 
-Several elements at the top, a root `<fragment>`, an `@for` or `@await` at the top, a lone `<slot />` or text are a compile error {since=0.39.0}, which `clarusjs check` and editors report as the `one-root` rule. [`clarusjs migrate`](/reference/cli#clarusjs-migrate) wraps them in a `<div>`; pick the element that fits.
+Several elements at the top, a root `<fragment>`, an `@for` or `@await` at the top, a lone `<slot />` or text are a compile error {since=0.38.0}, which `clarusjs check` and editors report as the `one-root` rule. [`clarusjs migrate`](/reference/cli#clarusjs-migrate) wraps them in a `<div>`; pick the element that fits.
 
 ```tscl
 {{-- components/term.tscl: a term and its definition, for a <dl> (a <div> may group them) --}}

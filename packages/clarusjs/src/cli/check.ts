@@ -322,7 +322,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     // The compiler's own rules too (what an island may hold, and the like), so check fails where the build would.
     // Kept below only where nothing else is reported on that line (TypeScript often says the same thing first).
     // Its warnings too (#874: @for without track, a state changed in place…), as the build prints them; one lint
-    // reports at the same place (one-root, an error since 0.39) is lint's, as in the editor.
+    // reports at the same place (one-root, an error since 0.38) is lint's, as in the editor.
     if (generatedOk) try {
       const { warnings } = compile(source, { file, target: 'client', components: names, icon: (name) => resolveIcon(name, path), renderImports: inIslands.has(realpathSync(path)), layouts, parentLayouts })
       const before = diagnostics.length

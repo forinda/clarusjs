@@ -182,7 +182,7 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   // #810, before <fragment>s are unwrapped: a root <fragment> is several roots
   const severalRoots = oneRoot(parsed.nodes, options.file)
   if (severalRoots !== undefined) throw new ClarusError(ONE_ROOT, options.file, source, severalRoots)
-  // #944: the factories' old names, an error since 0.39 (clarusjs migrate renames them)
+  // #944: the factories' old names, an error since 0.38 (clarusjs migrate renames them)
   const old = parsed.script?.oldFactories?.[0]
   if (old) throw new ClarusError(deprecatedFactory(old.name), options.file, source, old.start)
   const fragmentRoot = unwrapFragments(parsed, options.file, source)

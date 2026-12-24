@@ -571,7 +571,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       blockInRawText('for', rawText, node.start)
       const block = stateful ? forCount++ : -1
       // A browser row's code uses __cl_ names of its own (#864 review): an item or alias named like one of them breaks
-      // the row: an error (since 0.39; clarusjs migrate renames them). A loop that renders only on the server has no such
+      // the row: an error (since 0.38; clarusjs migrate renames them). A loop that renders only on the server has no such
       // row, so its names stay free.
       if (stateful) for (const [name, start] of [[node.item.trim(), node.itemStart], ...node.aliases.map((x) => [x.name, x.start])] as [string, number][]) {
         if (name.startsWith('__cl_')) fail(`"${name}": names starting with __cl_ are the compiler's in an island's @for: rename it, or run clarusjs migrate`, start)
