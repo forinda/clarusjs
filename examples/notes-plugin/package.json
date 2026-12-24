@@ -32,13 +32,13 @@
   ],
   "peerDependencies": {
     "clarusjs": "workspace:*",
-    "vite": "^8.4.2"
+    "vite": "^8.4.6"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "clarusjs": "workspace:*",
     "typescript": "^7.0.2",
-    "vite": "^8.4.2",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "private": true
