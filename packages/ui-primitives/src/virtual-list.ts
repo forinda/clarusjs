@@ -43,7 +43,11 @@ export function virtualList(viewport: HTMLElement, options: VirtualListOptions):
     if (now === key) return
     key = now
     if (focused >= 0 && (focused < start || focused >= end) && viewport.contains(document.activeElement)) viewport.focus({ preventScroll: true })
+    // Rows that leave or enter the range are recycled, not removed or added: data-cl-still tells @transition to swap
+    // them at once (#912 P6). A list's own changes, outside this call, still animate.
+    viewport.dataset.clStill = ''
     onRange(range)
+    delete viewport.dataset.clStill
     // The rows it renders, measured once they're in
     requestAnimationFrame(() => { for (const row of viewport.querySelectorAll('[data-index]')) measure.observe(row) })
   }

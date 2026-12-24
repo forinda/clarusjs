@@ -335,6 +335,9 @@ field in a row has one small effect for it, forms or not. An element bound `[eng
 (`novalidate`, `aria-invalid`, `aria-describedby`, `hidden` on steps). An element with `[use]="fn"` (#464) has
 `data-cl-u="<index>"`: the island calls `fn(element)` when it attaches, and what that returns when the element's
 branch, row or island goes. Behaviours like `@clarusjs/ui-primitives`' get their elements this way.
+`data-cl-still` (#912 P6), set at runtime on an element, not by the server: `@transition`'s `@for` rows inside it
+come and go at once, and none slides, while it's there. `virtualList()` and `virtualGrid()` set it around each
+change of the rows in view (rows recycled, not added or removed) and take it off after.
 
 `<cl-head>…</cl-head>`, anywhere in a server-rendered page, holds tags for the
 page's `<head>`. The server moves them there before anything else sees the page

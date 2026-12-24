@@ -807,3 +807,17 @@ test('#1711 review: @for: a moved row with transform: none gets a plain inverse 
     restore()
   }
 })
+
+test('#912 P6: inside an element with data-cl-still, rows come and go at once (a virtual list recycling rows); without it they animate again', async () => {
+  const island = await mount(list())
+  const ul = island.querySelector('ul')!
+  ul.setAttribute('data-cl-still', '')
+  animate(island.querySelector('li[data-x="1"]')!)
+  press(island, 'drop')
+  expect(rowsOf(island)).toEqual(['2', '3'])
+  press(island, 'add')
+  expect([...island.querySelector('li[data-x="4"]')!.classList]).toEqual([])
+  ul.removeAttribute('data-cl-still')
+  press(island, 'add')
+  expect([...island.querySelector('li[data-x="5"]')!.classList]).toEqual(['list-enter-from', 'list-enter-active'])
+})

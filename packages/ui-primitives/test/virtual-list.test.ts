@@ -59,3 +59,13 @@ test('#843: keys in a field inside a row are the field\'s (Home moves its caret,
   el.querySelector('[data-index="2"]')!.dispatchEvent(onRow)
   expect(onRow.defaultPrevented).toBe(true)
 })
+
+test('#912 P6: onRange runs with data-cl-still on the viewport (rows are recycled, not added), and it is gone after', () => {
+  const el = viewport(100)
+  const seen: boolean[] = []
+  virtualList(el, { count: () => 1000, size: 20, onRange: () => seen.push(el.hasAttribute('data-cl-still')) })
+  el.scrollTop = 400
+  el.dispatchEvent(new Event('scroll'))
+  expect(seen).toEqual([true, true])
+  expect(el.hasAttribute('data-cl-still')).toBe(false)
+})

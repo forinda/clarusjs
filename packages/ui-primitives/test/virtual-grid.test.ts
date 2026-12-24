@@ -97,3 +97,15 @@ test('#843: keys in a field inside a cell are the field\'s; on the cell they mov
   el.querySelector('[data-row="1"][data-col="1"]')!.dispatchEvent(onCell)
   expect(onCell.defaultPrevented).toBe(true)
 })
+
+test('#912 P6: onRange runs with data-cl-still on the viewport (cells are recycled, not added), and it is gone after', async () => {
+  const { virtualGrid } = await import('../src/virtual-grid.ts')
+  document.body.innerHTML = '<div id="g" tabindex="0"></div>'
+  const el = document.getElementById('g')!
+  Object.defineProperty(el, 'clientHeight', { value: 100 })
+  Object.defineProperty(el, 'clientWidth', { value: 300 })
+  const seen: boolean[] = []
+  virtualGrid(el, { rows: () => 100, cols: 10, onRange: () => seen.push(el.hasAttribute('data-cl-still')) })
+  expect(seen).toEqual([true])
+  expect(el.hasAttribute('data-cl-still')).toBe(false)
+})
