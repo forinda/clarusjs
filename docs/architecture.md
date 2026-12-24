@@ -396,7 +396,7 @@ selects a fragment, so it works on static hosts and caches like any file.
 | Part | Meaning |
 |---|---|
 | `data-cl-swap` | the region a fragment replaces (one per page); without it, the body |
-| `<path>/index.frag.html` | `<title>…</title>` + the page's stylesheet links + `<meta name="cl-build">` (built sites) + the swap region's HTML |
+| `<path>/index.frag.html` | `<title>…</title>` + the page's stylesheet links + `<meta name="cl-build">` (built sites) + the page's keyed head tags (`<meta>` by `name`, not its viewport, or by `property`, and `<link rel="canonical">`; #849 P8), which the navigator puts in for the old page's + the swap region's HTML |
 | `<meta name="cl-build" content="ID">` | in built pages and fragments: the build's id, a hash of the client entries' URLs. A fragment whose id differs from the page's comes from another deploy: the navigator loads the page normally instead of mixing two builds' modules (#923) |
 | `data-cl-persist="key"` | an element kept across swaps: the one already on the page moves into the new region, in place of the new page's element with the same key. Written on a component's tag, it goes on the island's `<cl-island>` (the island moves whole, wiring and all), or on a static component's root element |
 | `data-cl-reload` or `rel="external"` on a link (or around it) | the link loads as the browser loads it: no fragment is asked for, and no client route takes it |
@@ -602,7 +602,7 @@ API, and a browser without it loads pages normally. The parts they read are in �
   brings the loader) and also answers at `<path>/index.frag.html`: a file beside `index.html` for static pages, the
   handler for server pages. The URL selects the fragment, not a request header, so it works on static hosts and
   caches like any file. The navigator swaps the page's `data-cl-swap` region (or its `<body>`), sets the title and
-  `<html lang>`/`dir`, adds any missing stylesheets first, and moves each `data-cl-persist="key"` element into the new
+  `<html lang>`/`dir`, replaces the head's description, canonical and other keyed tags with the new page's, adds any missing stylesheets first, and moves each `data-cl-persist="key"` element into the new
   page as it is. It loads the page normally instead when the fragment fails, is a redirect, carries another build's
   `<meta name="cl-build">`, or would swap a body for a marked region. Without `fragments`, links load pages normally.
 - **Islands re-attach on their own** after a swap: the loader attaches the new region's islands and releases those

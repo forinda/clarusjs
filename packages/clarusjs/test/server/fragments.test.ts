@@ -119,3 +119,12 @@ test('#904: toFragment carries the page\'s <html lang> and dir, and nothing else
   expect(toFragment(html(' data-note="a > b" lang="fr" dir="rtl"'))).toBe('<title>T</title><html lang="fr" dir="rtl"><body><h1>Hi</h1></body>')
   expect(toFragment(html(` data-note="a dir=rtl " title='x lang=yy' lang="fr"`))).toBe('<title>T</title><html lang="fr"><body><h1>Hi</h1></body>')
 })
+
+test('#849 P8: a fragment carries the page\'s keyed head tags (meta by name or property, the canonical link), not its viewport or charset', async () => {
+  const html = '<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>A</title><meta name="description" content="page a/two"><meta property="og:title" content="A two"><link rel="canonical" href="https://x.dev/a/two/"><script>1</script></head><body><h1>A</h1></body></html>'
+  const h = createHandler({ '/src/pages/index.tscl': page(html) }, { fragments: true })
+  const text = await (await h.fetch(new Request('http://x/index.frag.html'))).text()
+  expect(text).toContain('<meta name="description" content="page a/two"><meta property="og:title" content="A two"><link rel="canonical" href="https://x.dev/a/two/">')
+  expect(text.indexOf('og:title')).toBeLessThan(text.indexOf('<body'))
+  expect(text).not.toMatch(/viewport|charset|<script>1/)
+})

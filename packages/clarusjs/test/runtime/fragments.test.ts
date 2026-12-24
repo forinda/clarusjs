@@ -398,3 +398,12 @@ test('#868·5: a superseded swap takes away the stylesheets it added, unless a n
   expect(hrefs()).toEqual(['/base.css', '/a.css'])
   expect(document.querySelector('main')!.textContent).toBe('new')
 })
+
+// A browser parses the fragment's leading tags into its <head> (happy-dom doesn't: written out here; the docs e2e runs the real one)
+test('#849 P8: the new page\'s keyed head tags replace the old page\'s; one it doesn\'t set goes; the viewport and other tags stay', async () => {
+  document.head.innerHTML = '<meta name="viewport" content="width=device-width"><meta name="description" content="page a/one"><meta property="og:image" content="/a.png"><link rel="canonical" href="/a/one/"><link rel="icon" href="/i.png">'
+  document.body.innerHTML = '<h1>A</h1>'
+  await swap(new URL('http://x/b/one/'), async () => new Response('<head><title>B</title><meta name="description" content="page b/one"><link rel="canonical" href="/b/one/"></head><body><h1>B</h1></body>'))
+  document.head.querySelector('title')?.remove() // document.title's own
+  expect(document.head.innerHTML).toBe('<meta name="viewport" content="width=device-width"><link rel="icon" href="/i.png"><meta name="description" content="page b/one"><link rel="canonical" href="/b/one/">')
+})

@@ -172,6 +172,17 @@ function headOf(html: string, mask: (html: string) => string): [number, number] 
 }
 
 /**
+ * The head tags a page's fragment carries (#849 P8): its meta tags by name (not the viewport, the site's, or cl-build,
+ * the fragment's own) or property, and its canonical link. Fragment navigation puts them in for the old page's, so
+ * a description, canonical or og:* tag never stays from the page before.
+ */
+export function fragmentTags(html: string, mask: (html: string) => string): string {
+  const at = headOf(html, mask)
+  if (!at) return ''
+  return spansOf(html.slice(...at), mask).map((t) => t.text).filter((t) => /^(meta:(name|property)|link:canonical)/.test(key(t) ?? '') && !/^meta:name:(viewport|cl-build)\b/i.test(key(t)!)).join('')
+}
+
+/**
  * The completed `shell` with the completed `page`'s head tags that have a key (title, meta name/property, canonical;
  * not its charset) in place of its own, or after its viewport: a client route's shell, so a shared link
  * unfurls without JavaScript (#852). Set after the shell's own completion, so a tag both add (a transform's) isn't doubled.

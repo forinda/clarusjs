@@ -79,6 +79,10 @@ export async function swap(
   // Its scripts, taken now: a kept element's, which come in with it, already ran (#1711 review)
   const scripts = [...next.querySelectorAll('script')]
   document.title = doc.title
+  // Its keyed head tags in place of the old page's (#849 P8): description, canonical, og:*… (the site's viewport stays)
+  const HEAD = 'meta[name]:not([name=viewport],[name=cl-build]),meta[property],link[rel=canonical]'
+  document.head.querySelectorAll(HEAD).forEach((e) => e.remove())
+  document.head.append(...doc.head.querySelectorAll(HEAD))
   // The new page's language and direction (#904), none if it sets none.
   const h = document.documentElement
   h.lang = doc.documentElement.lang

@@ -4,7 +4,7 @@ import { toBrowser } from '../runtime/server.ts'
 import { checkData, checkPage } from './data-check.ts'
 import { maskRaw, swapRegion } from './swap.ts'
 import './data-check.ts'
-import { completeHead, renderTag, withPageTags, type HeadOptions, type SiteOptions } from './head.ts'
+import { completeHead, fragmentTags, renderTag, withPageTags, type HeadOptions, type SiteOptions } from './head.ts'
 import { escape } from '../runtime/html.ts'
 
 const DATA = '__data.json'
@@ -1250,8 +1250,9 @@ export function createHandler(
         return new Response(head ? null : page, { headers: { 'content-type': 'text/html; charset=utf-8' } })
       }
       if (wantsFrag) {
-        // The page's stylesheet links go right after its title, so fragment navigation can load any that are missing.
-        const fragment = toFragment(html).replace(/^(<title\b[^>]*>[\s\S]*?<\/title\s*>)/i, (t) => t + pageLinks(found.route) + buildMeta)
+        // The page's stylesheet links go right after its title, so fragment navigation can load any that are missing;
+        // then its keyed head tags (#849 P8), which it swaps in for the old page's.
+        const fragment = toFragment(html).replace(/^(<title\b[^>]*>[\s\S]*?<\/title\s*>)/i, (t) => t + pageLinks(found.route) + buildMeta + fragmentTags(html, mask))
         return new Response(head ? null : fragment, { status, headers: { 'content-type': 'text/html; charset=utf-8' } })
       }
       const visible = mask(html)
