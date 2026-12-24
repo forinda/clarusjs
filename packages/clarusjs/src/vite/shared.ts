@@ -43,8 +43,8 @@ export const LOADER_ENTRY = 'cl-loader'
 export const ROUTER_ENTRY = 'cl-router'
 export const NAV_ENTRY = 'cl-nav'
 export const STYLES_ENTRY = 'cl-styles'
-// Every component's <style>, generated into one stylesheet (gitignored, like the rest of .clarusjs/).
-export const STYLES_FILE = '.clarusjs/styles.css'
+/** Where a build's component stylesheets are written, one per set of components pages use (#824 P1). */
+export const STYLES_DIR = '.clarusjs/styles'
 /**
  * Scope ids come from the path relative to the app root, so server, client and stylesheet always agree: both real
  * paths, as the builds and the page graph may reach a root or a file by different spellings (a Windows 8.3 short name, a

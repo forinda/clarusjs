@@ -1,10 +1,12 @@
 // Component styles: each component's compiled CSS (cached by its source), served on its own in dev (note.tscl.css,
-// #728) and gathered into one stylesheet for a build.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+// #728) and gathered for a build into one stylesheet per set of components that pages use (#824 P1).
+import { createHash } from 'node:crypto'
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
-import { clientCompile, type Files } from './graph.ts'
+import { routeFromFile } from '../server/handler.ts'
+import { clientCompile, type pageGraph, type Files } from './graph.ts'
 import { normalizePath } from 'vite'
-import { real, STYLES_FILE } from './shared.ts'
+import { real, STYLES_ENTRY, STYLES_DIR } from './shared.ts'
 
 /** A component's compiled CSS ('' without a top-level <style>), from the cache while its source is unchanged. */
 export function componentCss(root: string, files: Files, file: string, text = files.read(file, root)): string {
@@ -37,14 +39,67 @@ export function styleOrder(root: string, files: Pick<Files, 'find'>): (a: string
   }
 }
 
-/** Write .clarusjs/styles.css (the build's one stylesheet) from every component under src/; false when none has a <style>. */
-export function writeStyles(root: string, files: Files): boolean {
+/**
+ * #824 P1: each page's component stylesheet in a build, by entry name, and what each holds: the styled components the
+ * page uses (its own file, its layouts and everything they reach), as dev links them, in styleOrder; plus those no page
+ * reaches (views for render(name)), which every page keeps, as before. Pages with the same set share one, named by a
+ * hash of it, so the plugin's config hook and the server entry agree.
+ * ponytail: one sheet per set, so a component on most pages is in many sheets (cached once per set, not once per
+ * site); a shared sheet would need the cascade order kept across two files. Dev doesn't link the unreached ones.
+ */
+export function styleGroups(root: string, files: Files, graph: ReturnType<typeof pageGraph>): { byRoute: Map<string, string>; sheets: Map<string, string[]> } {
+  const key = (f: string) => normalizePath(real(f))
+  const known = new Map<string, boolean>()
+  const styled = (f: string) => {
+    const k = key(f)
+    if (!known.has(k)) { let has = false; try { has = componentCss(root, files, f) !== '' } catch {} known.set(k, has) }
+    return known.get(k)!
+  }
+  const posix = (f: string) => relative(root, f).split(sep).join('/')
+  const pageOf = new Map(files.pages(root).map((p) => [routeFromFile(`/${posix(p)}`, files.folders), p]))
+  const reached = new Set<string>()
+  const sets = new Map<string, string[]>()
+  for (const [route, { components }] of graph) {
+    const mine = new Map([...components, pageOf.get(route) ?? ''].filter((f) => f && styled(f)).map((f) => [key(f), f]))
+    for (const k of mine.keys()) reached.add(k)
+    sets.set(route, [...mine.values()])
+  }
+  const unreached = files.components(root).filter((f) => !reached.has(key(f)) && styled(f))
+  const order = styleOrder(root, files)
+  const byRoute = new Map<string, string>()
+  const sheets = new Map<string, string[]>()
+  for (const [route, list] of sets) {
+    const all = [...list, ...unreached].sort(order)
+    if (!all.length) continue
+    const name = `${STYLES_ENTRY}-${createHash('sha256').update(all.map(posix).join('\n')).digest('hex').slice(0, 8)}`
+    byRoute.set(route, name)
+    sheets.set(name, all)
+  }
+  return { byRoute, sheets }
+}
+
+/**
+ * Write each sheet (styleGroups()) to .clarusjs/styles/NAME.css, taking away the ones no page links any more: the
+ * written files, by entry name.
+ */
+export function writeStyles(root: string, files: Files, sheets: Map<string, string[]>): Map<string, string> {
+  const dir = resolve(root, STYLES_DIR)
+  const out = new Map<string, string>()
+  for (const [name, list] of sheets) out.set(name, writeSheet(root, files, list, resolve(dir, `${name}.css`)))
+  let have: string[] = []
+  try { have = readdirSync(dir) } catch {}
+  for (const f of have) if (f.endsWith('.css') && !sheets.has(f.slice(0, -4))) rmSync(resolve(dir, f), { force: true })
+  return out
+}
+
+/** One sheet: the components' CSS in the order given, their @reference and @import statements at the top. */
+function writeSheet(root: string, files: Files, list: string[], target: string): string {
   let css = ''
   // @reference and @import statements (the compiler puts them first) gather at the top of the file, once each, with
   // relative paths rewritten from the component's folder to .clarusjs/ ("tailwindcss" and URLs stay as written).
   const head = new Set<string>()
-  const outDir = resolve(root, '.clarusjs')
-  for (const file of [...files.components(root)].sort(styleOrder(root, files))) {
+  const outDir = resolve(target, '..')
+  for (const file of list) {
     try {
       let out = componentCss(root, files, file)
       if (!out) continue
@@ -62,12 +117,11 @@ export function writeStyles(root: string, files: Files): boolean {
   }
   css = [...head].map((x) => `${x}\n`).join('') + css
   // Written only when it changed (#1051): the config hook runs per environment, and a rewrite wakes file watchers.
-  const out = resolve(root, STYLES_FILE)
   let old: string | undefined
-  try { old = readFileSync(out, 'utf8') } catch {}
+  try { old = readFileSync(target, 'utf8') } catch {}
   if (old !== css) {
     mkdirSync(outDir, { recursive: true })
-    writeFileSync(out, css)
+    writeFileSync(target, css)
   }
-  return css !== ''
+  return target
 }

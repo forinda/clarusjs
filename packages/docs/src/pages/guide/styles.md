@@ -185,7 +185,7 @@ Import stylesheets in the template, not in the `<script>`: an `import './card.cs
 
 ## How styles reach the page
 
-A page links its imported stylesheets, then its components' `<style>`s: in a build, one stylesheet with every component's; in dev, one per component the page uses (`note.tscl.css`), so editing a component's `<style>` updates just that stylesheet in the browser, without a reload. With fragment navigation, a page that needs a stylesheet the current page doesn't have gets it before the swap.
+A page links its imported stylesheets, then its components' `<style>`s: the components it uses, in the same order in dev and in a build. In a build that's one stylesheet, shared by the pages that use the same components {since=0.39.0} (before, every page got every component's, so a plain `<style>` in a component one page uses reached them all); components no page uses by its tag or `@import` (views your server code renders with `render(name)`) are in every page's. In dev it's one per component (`note.tscl.css`), so editing a component's `<style>` updates just that stylesheet in the browser, without a reload. With fragment navigation, a page that needs a stylesheet the current page doesn't have gets it before the swap.
 
 ::: info
 `@scope` is supported in all current major browsers. In older ones, scoped rules are ignored.
@@ -198,7 +198,7 @@ Put a site's base CSS (resets, fonts, custom properties, Tailwind) in the layout
 | Way | Where it ends up | Through Vite |
 |---|---|---|
 | `@import '~/styles.css'` in the layout | a `<link>` clarusjs adds before the page's `</head>`, before the components' styles | yes: bundled, hashed, PostCSS, `url()`s |
-| `<style global>` in the layout | the components' stylesheet: in a build, one `cl-styles-….css` linked on every page; in dev, the layout's own `.tscl.css` | yes |
+| `<style global>` in the layout | the components' stylesheet: in a build, the page's `cl-styles-….css`, which holds it for every page the layout wraps; in dev, the layout's own `.tscl.css` | yes |
 | `<link rel="stylesheet" href="/site.css">` written in the layout's `<head>` | where you write it | no: a file in `public/`, served as is |
 
 ```tscl

@@ -310,8 +310,10 @@ by the server (`passed()`, `passedHtml()`). Since 0.38 a passed attribute wins o
 is added after the root's own `[...]` (#830 P3/P4); `style` and ARIA id lists merge. An island ships the passed values
 its root's own bindings would overwrite in its props as `__cl_attrs` (`shipAttrs()`), so the browser keeps them. A plain
 `<style>` and `<style global>` are global, plain CSS
-(a plain one warns, for one minor version, since it used to be scoped). All
-component styles are bundled into one stylesheet that every page links.
+(a plain one warns, for one minor version, since it used to be scoped). In a
+build, a page links one stylesheet with the styles of the components it uses (its layouts', and everything they
+reach), in the order dev links them one by one, plus those of components no page reaches (views for `render(name)`);
+pages that use the same components share it (#824 P1). Before 0.39 every page linked every component's.
 
 `@import './x.css'` declares a stylesheet a component needs. Each page links
 the stylesheets it imports, directly or through its components (dependencies

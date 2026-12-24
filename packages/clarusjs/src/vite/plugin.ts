@@ -51,12 +51,12 @@ import { checkModes, checkPattern, modeFor, type ModeTable } from '../server/mod
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf } from '../server/folders.ts'
 import { resolveFolders } from './folders.ts'
-import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, scopeFor, sourceName } from './shared.ts'
+import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, scopeFor, sourceName } from './shared.ts'
 // The browser app's module, as Vite names it (forward slashes on every platform).
 const APP = real(here('../runtime/app')).replace(/\\/g, '/')
 import { clientPages, componentLoaderOf, id as fileId, isStateful, layoutFillsOf, layoutsFor, layoutSlotsOf, layoutWarnings, parentLayoutsFor, pageGraph, parseFile, type Files } from './graph.ts'
 import { isIsland } from '../compiler/ir.ts'
-import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
+import { componentCss, STYLE_SUFFIX, styleGroups, writeStyles } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
 import { routeEndpointFiles, segmentWarnings, serverEntry } from './server-entry.ts'
 import { hotUpdate, styleEdits } from './hmr.ts'
@@ -433,7 +433,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         const client = clientPages(appRoot, modes, files)
         if (client.size) add(ROUTER_ENTRY, '/cl-router.js')
         if (options.fragments) add(NAV_ENTRY, here('../runtime/fragments'))
-        if (writeStyles(appRoot, files)) add(STYLES_ENTRY, resolve(appRoot, STYLES_FILE))
+        const graph = pageGraph(appRoot, files, aliases)
+        // Each page's component stylesheet (#824 P1): one entry per set of components pages use.
+        for (const [name, file] of writeStyles(appRoot, files, styleGroups(appRoot, files, graph).sheets)) add(name, file)
         const components = files.components(appRoot)
         const finding = progress('finding islands', components.length, say)
         let islands = 0
@@ -444,7 +446,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         finding.done(`${islands} of ${components.length} components`)
         // Client routes: each page's render function for the browser (the router was added above).
         // Stylesheets imported by pages and components: each goes through Vite's CSS pipeline as its own entry.
-        for (const sheet of new Set([...pageGraph(appRoot, files, aliases).values()].flatMap((p) => p.css))) {
+        for (const sheet of new Set([...graph.values()].flatMap((p) => p.css))) {
           if (!existsSync(sheet)) throw new Error(`clarusjs: imported stylesheet not found: ${relative(appRoot, sheet)}`)
           add(`css/${sourceName(appRoot, sheet).replace(/\.css$/, '')}`, sheet)
         }

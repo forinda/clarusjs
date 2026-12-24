@@ -1,5 +1,5 @@
 // Component styles (#728 review): compiled CSS is cached per source and per scope; dev and build order them alike.
-import { mkdirSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
@@ -29,21 +29,25 @@ test('styleOrder: src/ files in the order src/ lists them, then the rest (packag
   expect(['/pkg/z/x.tscl', '/app/src/a.tscl', '/pkg/a/y.tscl', '/app/src/b.tscl'].sort(order)).toEqual(['/app/src/b.tscl', '/app/src/a.tscl', '/pkg/a/y.tscl', '/pkg/z/x.tscl'])
 })
 
-test('writeStyles leaves .clarusjs/styles.css alone when its content is unchanged (#1051: the config hook runs per environment)', () => {
+test('writeStyles leaves a sheet alone when its content is unchanged (#1051: the config hook runs per environment); one no page links goes (#824 P1)', () => {
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-styles-write-'))
   const card = resolve(root, 'src/card.tscl')
   mkdirSync(resolve(root, 'src'), { recursive: true })
   writeFileSync(card, '<p>card</p>\n<style>\n  p { color: red; }\n</style>\n')
   const app = { ...files([card]), components: () => [card] } as unknown as Files
-  expect(writeStyles(root, app)).toBe(true)
-  const out = resolve(root, '.clarusjs/styles.css')
+  const sheets = new Map([['cl-styles-x', [card]]])
+  const out = resolve(root, '.clarusjs/styles/cl-styles-x.css')
+  expect(writeStyles(root, app, sheets)).toEqual(new Map([['cl-styles-x', out]]))
   const past = new Date(Date.now() - 60_000)
   utimesSync(out, past, past)
   const before = statSync(out).mtimeMs
-  expect(writeStyles(root, app)).toBe(true)
+  writeStyles(root, app, sheets)
   expect(statSync(out).mtimeMs).toBe(before)
   // A change is written.
   writeFileSync(card, '<p>card</p>\n<style>\n  p { color: blue; }\n</style>\n')
-  writeStyles(root, app)
+  writeStyles(root, app, sheets)
   expect(readFileSync(out, 'utf8')).toContain('blue')
+  // A set no page has any more: its sheet goes
+  writeStyles(root, app, new Map([['cl-styles-y', [card]]]))
+  expect(existsSync(out)).toBe(false)
 })

@@ -422,7 +422,7 @@ test('#22: the built server exports render(), which renders any view by name', a
   expect(await render('components/greeting', { name: 'again' })).toContain('Hello, again!')
 })
 
-test('#39: component styles are bundled into one stylesheet that every page links', () => {
+test('#39: component styles are bundled into a stylesheet each page links (#824 P1: pages using the same components share one)', () => {
   const html = read('index.html')
   const href = /<link rel="stylesheet" href="(\/assets\/cl-styles-[^"]+\.css)">/.exec(html)?.[1]
   expect(href).toBeDefined()
