@@ -114,7 +114,7 @@ An enter or leave ends when the element's animations do (CSS transitions, CSS an
 |---|---|
 | `mode: 'out-in'` | the new branch comes once the old one has left, as the steps above do. `'in-out'`: the new one enters first, then the old one leaves. By default both run at once |
 | `appear: true` | the branch the page loaded with enters too, when the island attaches: it takes its `-enter-from` style at once, then animates in. The server rendered it already shown, so it disappears and comes back as the island attaches (later still with `attach="idle"` or `"visible"`). To animate what the page loads with, use [`@starting-style`](#entering-starting-style), which runs before the first paint |
-| `duration: 300` or `{ enter, leave }` | wait this long (ms) instead of the animations |
+| `duration: 300` or `{ enter, leave }` | wait this long (ms) instead of the animations; under reduced motion, no wait and no classes, so its CSS doesn't start {since=0.40.0} |
 | `css: false` | no classes: only the hooks run |
 | `onBeforeEnter(el)`, `onEnter(el, done)`, `onAfterEnter(el)`, `onEnterCancelled(el)` | Vue's hooks. With a `done` parameter, the enter waits until it's called |
 | `onBeforeLeave(el)`, `onLeave(el, done)`, `onAfterLeave(el)` | the same for leaving |

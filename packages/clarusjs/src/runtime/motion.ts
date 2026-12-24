@@ -100,7 +100,10 @@ function between(start: Node, end: Node): Node[] {
  * classes taken off.
  */
 function run(el: Element, dir: Dir, name: string, o: TransitionOptions, appear?: unknown): { done: Promise<void>; cancel(): void } {
-  const css = o.css !== false
+  const ms = typeof o.duration === 'number' ? o.duration : o.duration?.[dir]
+  // An explicit duration isn't waited under reduced motion: its CSS doesn't start either, or it would be cut midway (#909)
+  const quick = ms !== undefined && reduced()
+  const css = o.css !== false && !quick
   const cls = (s: string) => `${name}-${dir}-${s}`
   const hook = (what: string) => (o as Record<string, ((el: Element, done: () => void) => void) | undefined>)[`on${what}`]
   let cancelled = false
@@ -117,14 +120,12 @@ function run(el: Element, dir: Dir, name: string, o: TransitionOptions, appear?:
     if (cancelled) return
     if (css) { el.classList.remove(cls('from')); el.classList.add(cls('to')) }
     const on = hook(dir === 'enter' ? 'Enter' : 'Leave')
-    const ms = typeof o.duration === 'number' ? o.duration : o.duration?.[dir]
     let wait: Promise<unknown>
     if (on && on.length >= 2) wait = new Promise<void>((resolve) => on(el, resolve))
     else {
       on?.(el, () => {})
-      // An explicit duration replaces the animations; under reduced motion there is nothing the user wants to wait for.
-      wait = ms !== undefined ? (reduced() ? Promise.resolve() : sleep(ms))
-        : css ? settled(el) : Promise.resolve()
+      // An explicit duration replaces the animations; under reduced motion (quick) no CSS ran, so nothing is waited for.
+      wait = ms !== undefined && !quick ? sleep(ms) : css ? settled(el) : Promise.resolve()
     }
     // The safety net: an animation that never ends (infinite, or never started) can't hold the element.
     await capped(wait, Math.max(5000, 2 * (ms ?? 0)))
