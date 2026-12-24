@@ -669,3 +669,60 @@ test.describe('bucket-upload block (#1618)', () => {
     expect(await axeViolations(page)).toEqual([])
   })
 })
+
+test.describe('media-library block (#1799)', () => {
+  const open = async (page: import('@playwright/test').Page) => {
+    await page.goto('/view/media-library')
+    await page.locator('cl-island[c="media-library"][data-cl-ready]').waitFor({ state: 'attached' })
+    await expect(tiles(page)).toHaveCount(8)
+  }
+  const tiles = (page: import('@playwright/test').Page) => page.getByRole('list', { name: 'Files' }).getByRole('listitem')
+  const tile = (page: import('@playwright/test').Page, name: string) => page.locator('.media-library-tile', { hasText: name })
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
+
+  test('files a page at a time: Load more adds the rest, then goes', async ({ page }) => {
+    await open(page)
+    await expect(tile(page, 'harbour.svg').getByRole('img', { name: 'harbour.svg' })).toBeVisible()
+    await page.getByRole('button', { name: 'Load more' }).click()
+    await expect(tiles(page)).toHaveCount(14)
+    await expect(tile(page, 'brand-guide.pdf').locator('.media-library-preview')).toHaveText('pdf')
+    await expect(page.getByRole('button', { name: 'Load more' })).toBeHidden()
+  })
+
+  test('a dropped or picked image uploads with its progress and comes first', async ({ page }) => {
+    await open(page)
+    await page.locator('#media-library-files').setInputFiles([{ name: 'new-logo.png', mimeType: 'image/png', buffer: png }])
+    await expect(page.locator('.media-library-said')).toHaveText('new-logo.png uploaded.')
+    await expect(tiles(page).first()).toContainText('new-logo.png')
+    await expect(tiles(page).first().getByRole('img', { name: 'new-logo.png' })).toBeVisible()
+  })
+
+  test('Delete asks first, by keyboard: Keep it leaves the file; Delete removes it and focus goes to the heading', async ({ page }) => {
+    await open(page)
+    const dialog = page.getByRole('alertdialog')
+    await tile(page, 'meadow.svg').getByRole('button', { name: 'Delete meadow.svg' }).focus()
+    await page.keyboard.press('Enter')
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toContainText('Delete meadow.svg?')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(tile(page, 'meadow.svg')).toHaveCount(1)
+    await tile(page, 'meadow.svg').getByRole('button', { name: 'Delete meadow.svg' }).focus()
+    await page.keyboard.press('Enter')
+    await dialog.getByRole('button', { name: 'Delete' }).focus()
+    await page.keyboard.press('Enter')
+    await expect(dialog).toBeHidden()
+    await expect(tile(page, 'meadow.svg')).toHaveCount(0)
+    await expect(page.locator('.media-library-said')).toHaveText('meadow.svg deleted.')
+    await expect(page.getByRole('heading', { name: 'Media' })).toBeFocused()
+  })
+
+  test('no accessibility violations, with files listed and with the alert open', async ({ page }) => {
+    await open(page)
+    expect(await axeViolations(page)).toEqual([])
+    await tile(page, 'dune.svg').getByRole('button', { name: 'Delete dune.svg' }).focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('alertdialog')).toBeVisible()
+    expect(await axeViolations(page)).toEqual([])
+  })
+})

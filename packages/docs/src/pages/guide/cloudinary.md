@@ -90,7 +90,7 @@ const page = await cloudinary.api.resources({ type: 'upload', prefix: 'avatars/'
 // page.resources: [{ public_id, secure_url, bytes, width, height, created_at, … }]; page.next_cursor for the next page
 ```
 
-The Admin API that lists files is rate-limited (500 calls an hour on the free plan): keep your own record of each upload's `public_id` (step 4 above), and list from it, rather than asking Cloudinary on every page view. A [media library](https://ui.clarusjs.com/components/media-library) shows such a list.
+The Admin API that lists files is rate-limited (500 calls an hour on the free plan): keep your own record of each upload's `public_id` (step 4 above), and list from it, rather than asking Cloudinary on every page view. A [media library](https://ui.clarusjs.com/blocks/media-library) shows such a list.
 
 ## In your files module
 
