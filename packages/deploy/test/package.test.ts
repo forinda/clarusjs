@@ -25,6 +25,6 @@ test('#1799: the storage modules cpanelStorage() runs on the server import only 
   for (const dir of ['storage', 'cpanel-storage'])
     for (const file of readdirSync(resolve(src, dir))) {
       const imports = [...readFileSync(resolve(src, dir, file), 'utf8').matchAll(/^import\b.*?from\s+'([^']+)'/gm)].map((m) => m[1]!)
-      for (const spec of imports) expect(/^(node:|clarusjs\/(server|env)$|\.\.\/storage\/)/.test(spec), `${dir}/${file}: ${spec}`).toBe(true)
+      for (const spec of imports) expect(/^(node:|clarusjs\/(server|env)$|\.\.\/storage\/|\.\/)/.test(spec), `${dir}/${file}: ${spec}`).toBe(true)
     }
 })

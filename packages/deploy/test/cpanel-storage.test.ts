@@ -92,7 +92,10 @@ test.skipIf(!docker)('Apache with the .htaccess: scripts denied, no listing, HTM
   writeFileSync(resolve(dir, 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
   writeFileSync(resolve(dir, 'shell.php'), '<?php echo 1;')
   writeFileSync(resolve(dir, 'SHELL.PHTML'), '<?php echo 1;')
-  const conf = "sed -i -e 's/^#\\(LoadModule headers_module\\)/\\1/' -e 's/AllowOverride None/AllowOverride All/' /usr/local/apache2/conf/httpd.conf && exec httpd-foreground"
+  writeFileSync(resolve(dir, 'shell.php.jpg'), '<?php echo 1;') // run as PHP where a handler maps .php by AddHandler
+  writeFileSync(resolve(dir, 'page.html.txt'), '<script>alert(1)</script>')
+  // the server maps .php to a handler, as a host running PHP through AddHandler does
+  const conf = "sed -i -e 's/^#\\(LoadModule headers_module\\)/\\1/' -e 's/AllowOverride None/AllowOverride All/' /usr/local/apache2/conf/httpd.conf && echo 'AddHandler application/x-httpd-php .php' >> /usr/local/apache2/conf/httpd.conf && exec httpd-foreground"
   const id = execFileSync('docker', ['run', '-d', '--rm', '-p', '127.0.0.1::80', '-v', `${dir}:/usr/local/apache2/htdocs/uploads:ro`, 'httpd:2.4-alpine', 'sh', '-c', conf], { encoding: 'utf8' }).trim()
   stop.push(() => spawnSync('docker', ['stop', '-t', '0', id], { stdio: 'ignore' }))
   const port = execFileSync('docker', ['port', id, '80/tcp'], { encoding: 'utf8' }).trim().split(':').at(-1)
@@ -100,7 +103,7 @@ test.skipIf(!docker)('Apache with the .htaccess: scripts denied, no listing, HTM
   for (let i = 0; i < 50; i++) { try { await fetch(`${url}/a.png`); break } catch { await new Promise((r) => setTimeout(r, 200)) } }
   const png = await fetch(`${url}/a.png`)
   expect([png.status, png.headers.get('x-content-type-options'), png.headers.get('content-security-policy'), png.headers.get('content-disposition')]).toEqual([200, 'nosniff', 'sandbox', null])
-  for (const file of ['page.html', 'logo.svg']) expect((await fetch(`${url}/${file}`)).headers.get('content-disposition'), file).toBe('attachment')
-  for (const file of ['shell.php', 'SHELL.PHTML', '.htaccess']) expect((await fetch(`${url}/${file}`)).status, file).toBe(403)
+  for (const file of ['page.html', 'logo.svg', 'page.html.txt']) expect((await fetch(`${url}/${file}`)).headers.get('content-disposition'), file).toBe('attachment')
+  for (const file of ['shell.php', 'SHELL.PHTML', 'shell.php.jpg', '.htaccess']) expect((await fetch(`${url}/${file}`)).status, file).toBe(403)
   expect((await fetch(`${url}/`)).status).toBe(403) // no listing
 }, 120_000)

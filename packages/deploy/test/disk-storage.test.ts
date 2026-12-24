@@ -40,7 +40,7 @@ test('maxBytes: a larger body is refused, and nothing is left behind', async () 
 
 test('keys stay inside the folder: no .., no absolute path, no backslash, no hidden file (the .htaccess)', async () => {
   const files = diskStorage({ root: root() })
-  for (const key of ['../x', 'a/../../x', '/etc/passwd', 'a\\b', '', 'a//b', '.htaccess', 'a/.env', 'a\0b'])
+  for (const key of ['../x', 'a/../../x', '/etc/passwd', 'a\\b', '', 'a//b', '.htaccess', 'a/.env', 'a\0b', 'shell.php', 'shell.php.jpg', 'a/x.PHTML', 'x.phar.png', 'x.cgi'])
     await expect(files.put(key, 'x'), key).rejects.toThrow(/invalid key/)
 })
 

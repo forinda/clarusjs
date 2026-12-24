@@ -284,7 +284,7 @@ export const POST = defineHandler({ body, bodyLimit: MAX + 64 * 1024 }, async ({
   ```
 
   `respond()` sends the file with its type, `Range` support and the same protective headers as below.
-- **The folder's `.htaccess`,** written when the app first uses `app.files`, keeps uploads from running: PHP and other scripts are refused, there's no folder listing, HTML, SVG and XML are sent as downloads, and every file gets `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`. It's rewritten while its first line is clarusjs's; remove that line to keep your own.
+- **The folder's `.htaccess`,** written when the app first uses `app.files`, keeps uploads from running: PHP and other scripts are refused, by an extension anywhere in the name (`shell.php.jpg` too, which some servers run as PHP), and `put()` refuses such names in the first place; there's no folder listing, HTML, SVG and XML are sent as downloads, and every file gets `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`. It's rewritten while its first line is clarusjs's; remove that line to keep your own.
 - **A media subdomain is safer still:** in cPanel, add a subdomain (`media.example.com`) whose document root is the uploads folder, and set `UPLOADS_URL=https://media.example.com`. User files then live on their own origin.
 - **Limits:** `UPLOADS_MAX` caps a file, in bytes. Your plan's disk quota and file count still apply, and so do the checks [every upload needs](/guide/uploads#checks-every-upload-needs).
 - **Listing:** `app.files.list({ prefix: 'avatars/' })` gives the files under a prefix, a page at a time; `get`, `getStream`, `stat`, `exists` and `delete` do the rest. A file's type comes from its extension.

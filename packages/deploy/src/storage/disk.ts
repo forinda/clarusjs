@@ -6,6 +6,7 @@ import { createReadStream, createWriteStream } from 'node:fs'
 import { lstat, mkdir, readdir, readFile, realpath, rename, rm } from 'node:fs/promises'
 import { dirname, resolve, sep } from 'node:path'
 import { Readable, Writable } from 'node:stream'
+import { SCRIPT } from './htaccess.ts'
 
 /** What `put()` takes: bytes, text, a Blob (a `File` from a form) or a stream. */
 export type Body = Uint8Array | ArrayBuffer | Blob | ReadableStream<Uint8Array> | string
@@ -70,7 +71,8 @@ const SEGMENT = /^(?!\.)[^/\\\0]+$/
 export function diskStorage(options: DiskStorageOptions): Files {
   const root = resolve(options.root)
   const check = (key: string) => {
-    if (key.length > 1024 || !key.split('/').every((s) => SEGMENT.test(s))) throw new Error(`clarusjs storage: invalid key ${JSON.stringify(key)}`)
+    // a name a server could run (shell.php, shell.php.jpg) is refused too, whatever serves the folder
+    if (key.length > 1024 || SCRIPT.test(key) || !key.split('/').every((s) => SEGMENT.test(s))) throw new Error(`clarusjs storage: invalid key ${JSON.stringify(key)}`)
     return resolve(root, ...key.split('/'))
   }
   // The real path of the folder a key's file is in, if it's inside the root (a link out of it isn't followed)
