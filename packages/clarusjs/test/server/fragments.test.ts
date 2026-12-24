@@ -119,3 +119,29 @@ test('#904: toFragment carries the page\'s <html lang> and dir, and nothing else
   expect(toFragment(html(' data-note="a > b" lang="fr" dir="rtl"'))).toBe('<title>T</title><html lang="fr" dir="rtl"><body><h1>Hi</h1></body>')
   expect(toFragment(html(` data-note="a dir=rtl " title='x lang=yy' lang="fr"`))).toBe('<title>T</title><html lang="fr"><body><h1>Hi</h1></body>')
 })
+
+test('#849 P8: a fragment carries the page\'s keyed head tags (meta by name or property, the canonical link), not its viewport or charset', async () => {
+  const html = '<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>A</title><meta name="description" content="page a/two"><meta property="og:title" content="A two"><link rel="canonical" href="https://x.dev/a/two/"><script>1</script></head><body><h1>A</h1></body></html>'
+  const h = createHandler({ '/src/pages/index.tscl': page(html) }, { fragments: true })
+  const text = await (await h.fetch(new Request('http://x/index.frag.html'))).text()
+  expect(text).toContain('<meta name="description" content="page a/two"><meta property="og:title" content="A two"><link rel="canonical" href="https://x.dev/a/two/">')
+  expect(text.indexOf('og:title')).toBeLessThan(text.indexOf('<body'))
+  expect(text).not.toMatch(/viewport|charset|<script>1/)
+})
+
+test('#849 P8 review: a `>` inside a quoted value stays inside its tag, and only the exact viewport and cl-build names are left out', async () => {
+  const html = '<html><head><meta name="viewport" content="width=device-width"><meta name="viewport-extra" content="x"><meta name="cl-build-info" content="y"><meta name="description" content="A > B"><title>A</title></head><body><h1>A</h1></body></html>'
+  const h = createHandler({ '/src/pages/index.tscl': page(html) }, { fragments: true })
+  const text = await (await h.fetch(new Request('http://x/index.frag.html'))).text()
+  expect(text).toContain('<meta name="viewport-extra" content="x"><meta name="cl-build-info" content="y"><meta name="description" content="A > B">')
+  expect(text).not.toContain('width=device-width')
+  expect(text).toContain('<h1>A</h1>')
+})
+
+test('#849 P8 review: a description whose text says charset is carried (only a charset attribute is the charset tag)', async () => {
+  const html = '<html><head><meta charset="utf-8"><meta name="description" content="A charset guide"><title>A</title></head><body><h1>A</h1></body></html>'
+  const h = createHandler({ '/src/pages/index.tscl': page(html) }, { fragments: true })
+  const text = await (await h.fetch(new Request('http://x/index.frag.html'))).text()
+  expect(text).toContain('<meta name="description" content="A charset guide">')
+  expect(text).not.toContain('utf-8')
+})

@@ -4,7 +4,7 @@ import { toBrowser } from '../runtime/server.ts'
 import { checkData, checkPage } from './data-check.ts'
 import { maskRaw, swapRegion } from './swap.ts'
 import './data-check.ts'
-import { completeHead, renderTag, withPageTags, type HeadOptions, type SiteOptions } from './head.ts'
+import { completeHead, fragmentTags, renderTag, withPageTags, type HeadOptions, type SiteOptions } from './head.ts'
 import { escape } from '../runtime/html.ts'
 
 const DATA = '__data.json'
@@ -572,6 +572,11 @@ export function createHandler(
     build?: string
     /** URL of the stylesheet with every component's <style>, linked from every page. */
     stylesUrl?: string
+    /**
+     * The component stylesheets among `css`'s (#824: in a build, one per set of components a page uses): marked
+     * data-cl-c and linked after a page's other sheets, so the fragment navigator can tell them from a layout's own.
+     */
+    componentCss?: string[]
     /** Stylesheets each page imports (directly or through its components), by route as its file names it. */
     css?: Record<string, string[]>
     /** Title template, site-wide head tags and a transform (see head.ts). */
@@ -736,7 +741,12 @@ export function createHandler(
   // route's shell has this one, then its page's own: the router sets that one from page to page, or this one's).
   const siteViewport = options.head?.tags?.find(([tag, attrs]) => tag === 'meta' && attrs.name === 'viewport')
   const viewport = siteViewport ? renderTag(siteViewport) : '<meta name="viewport" content="width=device-width, initial-scale=1">'
-  const links = (urls: string[]) => [...new Set([...urls, ...(options.stylesUrl ? [options.stylesUrl] : [])])].map((u) => `<link rel="stylesheet" href="${u}">`).join('')
+  const components = new Set([...(options.componentCss ?? []), ...(options.stylesUrl ? [options.stylesUrl] : [])])
+  // The component sheets last (a client shell's after every route's other sheets), marked data-cl-c
+  const links = (urls: string[]) => {
+    const all = [...new Set([...urls, ...(options.stylesUrl ? [options.stylesUrl] : [])])]
+    return [...all.filter((u) => !components.has(u)), ...all.filter((u) => components.has(u))].map((u) => `<link rel="stylesheet" href="${u}"${components.has(u) ? ' data-cl-c' : ''}>`).join('')
+  }
   const pageLinks = (route: Route) => links(options.css?.[route.path] ?? [])
 
   // A client page's load() from its shell, until its __data.json takes it (see below).
@@ -1250,8 +1260,9 @@ export function createHandler(
         return new Response(head ? null : page, { headers: { 'content-type': 'text/html; charset=utf-8' } })
       }
       if (wantsFrag) {
-        // The page's stylesheet links go right after its title, so fragment navigation can load any that are missing.
-        const fragment = toFragment(html).replace(/^(<title\b[^>]*>[\s\S]*?<\/title\s*>)/i, (t) => t + pageLinks(found.route) + buildMeta)
+        // The page's stylesheet links go right after its title, so fragment navigation can load any that are missing;
+        // then its keyed head tags (#849 P8), which it swaps in for the old page's.
+        const fragment = toFragment(html).replace(/^(<title\b[^>]*>[\s\S]*?<\/title\s*>)/i, (t) => t + pageLinks(found.route) + buildMeta + fragmentTags(html, mask))
         return new Response(head ? null : fragment, { status, headers: { 'content-type': 'text/html; charset=utf-8' } })
       }
       const visible = mask(html)

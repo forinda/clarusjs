@@ -422,9 +422,9 @@ test('#22: the built server exports render(), which renders any view by name', a
   expect(await render('components/greeting', { name: 'again' })).toContain('Hello, again!')
 })
 
-test('#39: component styles are bundled into one stylesheet that every page links', () => {
+test('#39: component styles are bundled into a stylesheet each page links (#824 P1: pages using the same components share one)', () => {
   const html = read('index.html')
-  const href = /<link rel="stylesheet" href="(\/assets\/cl-styles-[^"]+\.css)">/.exec(html)?.[1]
+  const href = /<link rel="stylesheet" href="(\/assets\/cl-styles-[^"]+\.css)" data-cl-c>/.exec(html)?.[1]
   expect(href).toBeDefined()
   const css = read(href!.slice(1))
   expect(css).toMatch(/@scope ?\(\.cl-c-greeting-[a-z0-9]+\)/) // minified: spaces may go
@@ -437,7 +437,7 @@ test('#39: component styles are bundled into one stylesheet that every page link
 
 test('#40: a page links the stylesheets it imports, processed and hashed by Vite, before the component styles', () => {
   const team = read('about/team/index.html')
-  const hrefs = [...team.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((m) => m[1]!)
+  const hrefs = [...team.matchAll(/<link rel="stylesheet" href="([^"]+)"( data-cl-c)?>/g)].map((m) => m[1]!)
   expect(hrefs).toHaveLength(3)
   expect(hrefs[0]).toMatch(/^\/assets\/.*base-[\w-]+\.css$/)
   expect(hrefs[1]).toMatch(/^\/assets\/.*team-[\w-]+\.css$/)
@@ -505,15 +505,17 @@ async function moduleSize(file: string): Promise<number> {
   return gzipSync(out[0]!.output.find((o) => o.type === 'chunk')!.code!, { level: 9 }).length
 }
 
+// 2,976 B (was 2,960): batch 60 second review (approved by the maintainer, 2026-12-24), an onEnterCancelled that throws is reported and what cancels it still goes (#912): 2,967 B.
+// 2,960 B (was 2,896): batch 60 (approved by the maintainer, 2026-12-24), rows a virtual list recycles come and go at once under data-cl-still (#912 P6): 2,948 B.
 // 2,896 B (was 2,880): batch 53 (approved by the maintainer, 2026-12-23), focus leaves a leaving branch at once (#909 item 5): 2,886 B.
 // 2,880 B (was 2,776): batch 41 (approved by the maintainer, 2026-12-19), a moved row keeps its inline transform (#911·4) and --cl-enter for staggers (#912 P5): 2,846 B.
 // 2,776 B (was 2,760; #1590 review, pre-approved 2026-12-16): an out-in branch wired after the leave updates after its
 // @transition (#1559): 2,767 B.
 // 2,760 B (was 2,736; #1346 review, approved by the maintainer, 2026-12-12): an animated @if swapped at attach
 // releases the server branch's child island: 2,754 B.
-test('size budget: clarusjs/motion stays within 2,896 B gzip on its own, and a site without @transition ships none of it', async () => {
+test('size budget: clarusjs/motion stays within 2,976 B gzip on its own, and a site without @transition ships none of it', async () => {
   const size = await moduleSize('motion.ts')
-  expect(size, `clarusjs/motion: ${size} B gzip`).toBeLessThanOrEqual(2896)
+  expect(size, `clarusjs/motion: ${size} B gzip`).toBeLessThanOrEqual(2976)
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   for (const f of assets) expect(read(`assets/${f}`), f).not.toContain('getAnimations')
 }, 60_000)

@@ -138,7 +138,8 @@ function run(el: Element, dir: Dir, name: string, o: TransitionOptions, appear?:
       if (cancelled) return
       cancelled = true
       clear()
-      if (dir === 'enter') hook('EnterCancelled')?.(el, () => {})
+      // a hook that throws is reported: what cancels it (a leave, a recycled row) still goes on
+      if (dir === 'enter') try { hook('EnterCancelled')?.(el, () => {}) } catch (err) { failed(err) }
     },
   }
 }
@@ -308,22 +309,32 @@ type RowParts = { html: (item: any, i: number, list: unknown[]) => string; wire:
 export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyOf: (item: any, i: number) => unknown, row: RowParts, empty: { html: () => string; wire: (ctx: Ctx) => void } | null, name: string, options?: TransitionOptions): void {
   const o = options ?? {}
   const island = 'root' in ctx ? ctx.root : ctx
-  const { enter, leave } = motions(name, o)
+  const { entering, enter, leave } = motions(name, o)
   // Each key's row still leaving: gone at once when the key comes back, so it never shows twice (#912 P4; as
   // transitionBlock's branches, #909).
   const leaving = new Map<unknown, Node[]>()
   // Rows entering in this update, counted for --cl-enter (#912 P5): a stagger by $index would delay a row appended to a
   // long list by the whole list
   let entered = 0
+  // Rows inside an element with data-cl-still come and go at once, and nothing slides (#912 P6): a virtual list sets
+  // it while it swaps the rows in view, which are recycled, not added or removed.
+  const still = (n?: Node | null) => n?.parentElement?.closest('[data-cl-still]')
   forBlock(ctx, index, list, keyOf, row, empty, {
     in(nodes, initial, key) {
       for (const n of leaving.get(key) ?? []) (n as ChildNode).remove()
-      if (initial && !o.appear) return
+      if ((initial && !o.appear) || still(nodes[0])) return
       for (const n of nodes) (n as HTMLElement).style?.setProperty('--cl-enter', '' + entered)
       entered++
       void enter(nodes, initial)
     },
     out(nodes, key) {
+      if (still(nodes[0])) {
+        const parent = nodes[0]!.parentNode
+        // a row still entering stops entering, as one that leaves does (its hooks never run on a detached element)
+        for (const el of targets(nodes)) entering.get(el)?.()
+        for (const n of nodes) (n as ChildNode).remove()
+        return reattach(parent)
+      }
       neutralise(nodes, island)
       // The row's markers and text go now; its elements leave, then go.
       for (const n of nodes) if (n.nodeType !== 1) n.parentNode?.removeChild(n)
@@ -335,7 +346,7 @@ export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyO
     frame(start, end, update) {
       entered = 0
       // Nothing slides under reduced motion: the rows take their places at once.
-      if (reduced() || o.css === false) return update()
+      if (reduced() || o.css === false || still(start)) return update()
       // Each row's place before the update; `top` is the row's top-level node, marked gone once the row leaves.
       const before = new Map<HTMLElement, [DOMRect, number, number, number, Element & Gone]>()
       for (const top of between(start, end) as (Element & Gone)[]) if (top.nodeType === 1 && !top.__cl_gone) for (const el of targets([top]) as HTMLElement[]) before.set(el, [el.getBoundingClientRect(), el.offsetLeft, el.offsetTop, el.offsetWidth, top])

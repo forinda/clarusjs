@@ -5,7 +5,8 @@ import { URI } from 'vscode-uri'
 import type { Project } from '../project.ts'
 import { completions, definition, hover } from '../components.ts'
 import { foldingRanges } from '../blank.ts'
-import { offsetAt } from '../positions.ts'
+import { offsetAt, positionAt } from '../positions.ts'
+import { propAt, propRenameEdits } from '../props.ts'
 import { references, renameEdits, renameRange } from '../references.ts'
 import { TOKEN_TYPES, tokensOf } from '../tokens.ts'
 import { diagnosticsFor, quickFixes } from './diagnostics.ts'
@@ -81,11 +82,20 @@ export function createTsclServicePlugin(projectFor: (path: string) => Project, a
         },
         provideRenameRange(document, position) {
           const doc = open(document)
-          return doc && renameRange(doc.project, doc.path, doc.text, offsetAt(doc.text, position))
+          if (!doc) return undefined
+          const offset = offsetAt(doc.text, position)
+          // A component's import name or tag, else a prop (#878): its name under the cursor
+          const prop = renameRange(doc.project, doc.path, doc.text, offset) ? undefined : propAt(doc.project, doc.path, doc.text, offset)
+          return prop ? { start: positionAt(doc.text, prop.at), end: positionAt(doc.text, prop.at + prop.name.length) } : renameRange(doc.project, doc.path, doc.text, offset)
         },
         provideRenameEdits(document, position, newName) {
           const doc = open(document)
-          return doc && renameEdits(doc.project, doc.path, doc.text, offsetAt(doc.text, position), newName)
+          if (!doc) return undefined
+          const offset = offsetAt(doc.text, position)
+          const edits = renameEdits(doc.project, doc.path, doc.text, offset, newName)
+          if (edits) return edits
+          const prop = propAt(doc.project, doc.path, doc.text, offset)
+          return prop && propRenameEdits([doc.project, ...allProjects().filter((p) => p !== doc.project)], prop, newName, { path: doc.path, text: doc.text })
         },
         provideDocumentSemanticTokens(document, range, legend) {
           const doc = open(document)

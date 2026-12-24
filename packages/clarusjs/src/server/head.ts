@@ -64,7 +64,8 @@ function key(tag: string): string | undefined {
   }
   if (name === 'title' || name === 'base') return name
   if (name === 'meta') {
-    if (/\scharset\b/i.test(tag)) return 'meta:charset'
+    // an attribute named charset, not the word in another's value (content="A charset guide")
+    if (/\scharset\b/i.test(tag.replace(/"[^"]*"|'[^']*'/g, '""'))) return 'meta:charset'
     if (MANY.test(attr('property') ?? '')) return `meta:property:${attr('property')}:${attr('content')}`
     // a meta's media is part of its key: a light and a dark theme-color are two tags (#1188)
     for (const n of ['name', 'property', 'http-equiv']) if (attr(n) !== undefined) return `meta:${n}:${attr(n)}${attr('media') ? ' ' + attr('media') : ''}`
@@ -74,7 +75,8 @@ function key(tag: string): string | undefined {
 }
 
 // The head's top-level tags: elements with content (title, script, style, noscript) or void ones.
-const TAGS = /<(title|script|style|noscript|template)\b[^>]*>[\s\S]*?<\/\1\s*>|<(?:meta|link|base)\b[^>]*>/gi
+// A `>` inside a quoted value (content="A > B") is the value's, not the tag's end.
+const TAGS = /<(title|script|style|noscript|template)\b(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?<\/\1\s*>|<(?:meta|link|base)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi
 
 /** Tags are found in the comment-masked text (same offsets) and copied from the original: comments stay comments. */
 type Span = { at: number; text: string }
@@ -169,6 +171,17 @@ function headOf(html: string, mask: (html: string) => string): [number, number] 
   const open = /<head\b[^>]*>/i.exec(masked)
   const close = masked.search(/<\/head\s*>/i)
   return open && close !== -1 ? [open.index + open[0].length, close] : undefined
+}
+
+/**
+ * The head tags a page's fragment carries (#849 P8): its meta tags by name (not the viewport, the site's, or cl-build,
+ * the fragment's own) or property, and its canonical link. Fragment navigation puts them in for the old page's, so
+ * a description, canonical or og:* tag never stays from the page before.
+ */
+export function fragmentTags(html: string, mask: (html: string) => string): string {
+  const at = headOf(html, mask)
+  if (!at) return ''
+  return spansOf(html.slice(...at), mask).map((t) => t.text).filter((t) => /^(meta:(name|property)|link:canonical)/.test(key(t) ?? '') && !/^meta:name:(viewport|cl-build)( |$)/i.test(key(t)!)).join('')
 }
 
 /**

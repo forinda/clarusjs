@@ -141,6 +141,8 @@ Around a `@for`, each row added enters and each row removed leaves, with the sam
 
 clarusjs measures each row before and after the change, puts a moved row back with an inverse `transform`, then takes it off with `-move` added, so your `transition: transform` animates the move. A leaving row is pinned where it was (`position: absolute` at its place and width), so rows removed together each leave from their own spot and the rows below move up at once. Under reduced motion, rows take their places at once. A row whose key comes back while its old copy is still leaving (filtering as you type) shows once: the old copy goes at once and a fresh one enters. `mode` doesn't apply to lists, and `@empty` content comes and goes at once.
 
+Inside an element with `data-cl-still`, rows come and go at once and nothing slides, for as long as it's there {since=0.38.0}. The [virtual list](https://ui.clarusjs.com/components/virtual-list) and grid set it while they swap the rows in view, so scrolling doesn't run leave transitions on rows that are only recycled, while rows the list itself adds or removes still animate. Set it yourself around a change that shouldn't animate. The demo above has it as a checkbox: with it on, rows added and removed swap at once.
+
 ### Loading {since=0.37.0}
 
 Around an `@await`, its branches are what come and go: the pending content leaves as the promise settles and the `@then` (or `@catch`) content enters, and a new promise brings the pending content back the same way. With `out-in`, the result waits for the placeholder to be gone:
@@ -171,7 +173,7 @@ To animate one value each time it changes (a count, a slide's title), make it a 
 
 The flip clock above works the same way, one row per digit.
 
-`@transition` needs an island (a `<script>` or a `@model` input), and wraps one `@if`, one `@for` or one `@await`. The transition code (2.8 KB gzip) loads only in islands that use it. A transition ends when the element's finite animations do, its descendants' included: an infinite one, such as a spinner inside the branch, is not waited for.
+`@transition` needs an island (a `<script>` or a `@model` input), and wraps one `@if`, one `@for` or one `@await`. The transition code (2.9 KB gzip) loads only in islands that use it. A transition ends when the element's finite animations do, its descendants' included: an infinite one, such as a spinner inside the branch, is not waited for.
 
 ## Page changes: view transitions
 

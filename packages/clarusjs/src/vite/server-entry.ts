@@ -12,8 +12,8 @@ import { PAGES, type Folder } from '../server/folders.ts'
 import type { Alias } from './aliases.ts'
 import { clientPages, componentLoaderOf, pageGraph, type Files } from './graph.ts'
 import type { ClarusOptions } from './options.ts'
-import { clientUrlFor, here, LOADER_ENTRY, NAV_ENTRY, real, ROUTER_ENTRY, STYLES_ENTRY } from './shared.ts'
-import { componentCss, STYLE_SUFFIX, styleOrder } from './styles.ts'
+import { clientUrlFor, here, LOADER_ENTRY, NAV_ENTRY, real, ROUTER_ENTRY } from './shared.ts'
+import { componentCss, STYLE_SUFFIX, styleGroups, styleOrder } from './styles.ts'
 
 /** What the server entry is generated from. `urls`: the client build's URLs by entry name or source key; none in dev. */
 export type EntryContext = {
@@ -166,8 +166,6 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
       return url
     }), ...mine]
   }
-  // Built: the hashed stylesheet, if any component has styles. Dev: each page links its components' own (above).
-  const stylesUrl = urls ? urls.get(STYLES_ENTRY) : undefined
   // Built: hashed chunk URLs. Dev: the source, served as JS by Vite.
   const client: Record<string, string> = {}
   for (const [route, file] of clientPages(root, modes, files)) {
@@ -178,6 +176,15 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     // The CSS its render module imports (#905): the shell links it with the page's other sheets.
     const sheets = (urls?.get(`${key}#css`) ?? urls?.get(`${real(file)}?render#css`))?.split('\n') ?? []
     if (sheets.length) css[route] = [...new Set([...(css[route] ?? []), ...sheets])]
+  }
+  // Built (#824 P1): each page's component stylesheet, last, as dev links its components' own after its sheets (above).
+  // Marked data-cl-c by the server (componentCss), so the fragment navigator knows them whatever assetFileNames calls them.
+  const componentSheets = new Set<string>()
+  if (urls) for (const [route, name] of styleGroups(root, files, graph, clientPages(root, modes, files).keys()).byRoute) {
+    const url = urls.get(name)
+    if (!url) throw new Error(`clarusjs: no built stylesheet for ${name}`)
+    css[route] = [...(css[route] ?? []), url]
+    componentSheets.add(url)
   }
   // vite dev (#1655): each request's trace, to the plugin for devtools (dev-server.ts sets the hook, per root).
   const trace = command === 'serve' ? `  trace: __cl_tracer((r) => globalThis.__clTraces?.get(${JSON.stringify(root)})?.(r)),\n` : ''
@@ -228,8 +235,8 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     // The build's id (#923): the client entries' URLs carry content hashes that include their imports', so any change
     // in the browser's code changes it.
     `  build: ${JSON.stringify(urls && createHash('sha256').update([...new Set(urls.values())].sort().join()).digest('base64url').slice(0, 12))},\n` +
-    `  stylesUrl: ${JSON.stringify(stylesUrl)},\n` +
     `  css: ${JSON.stringify(css)},\n` +
+    `  componentCss: ${JSON.stringify([...componentSheets])},\n` +
     // src/head.ts is optional: its transformHead (a function, so not a plugin option) runs on every page's head.
     `  site: ${JSON.stringify(options.site)},\n` +
     `  csrf: ${JSON.stringify(options.csrf)},\n` +

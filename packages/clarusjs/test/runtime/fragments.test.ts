@@ -81,24 +81,20 @@ test('#824-P3: a new stylesheet goes in the cascade where the new page lists it,
   expect(document.head.querySelector('link[href="/b.css"]')!.getAttribute('media')).toBe('print') // the page's own link, as written
 })
 
-// Skipped: turning sheets off takes the navigator from 1,458 B to 1,510 B gzip, over its 1,464 B budget
-// (test/modes-build.test.ts). Unskip with the code (the version measured is in #824's notes) if the budget is raised.
-test.skip('#824-P3: page sheets the new page doesn\'t list are disabled as it swaps in (not removed), and enabled again, with no new link, coming back; the layout\'s own never', async () => {
-  // /site.css: the layout's own <head> link, which no fragment lists (it is outside the region): never disabled.
-  document.head.innerHTML = '<link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/old.css">'
-  // happy-dom loads no stylesheets: give the links their sheets.
-  const [site, base, old] = [...document.head.querySelectorAll('link')].map((l) => Object.defineProperty(l, 'sheet', { value: { disabled: false } }).sheet as { disabled: boolean })
+test('#824 review: the component-style sheets (data-cl-c) the new page doesn\'t list are turned off as it swaps in, and on again coming back, with no new link; other sheets stay', async () => {
+  // Each page's components' styles are one cl-styles sheet, and two repeat a shared component's rules: kept on, an
+  // earlier page's would reorder the cascade. The layout's own <head> link (site.css), which no fragment lists, stays.
+  document.head.innerHTML = '<link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/cl-styles-brand.css"><link rel="stylesheet" href="/assets/aa1.css" data-cl-c>'
   document.body.innerHTML = '<main data-cl-swap>old</main>'
-  const page = (title: string, ...css: string[]) => async () => new Response(`<title>${title}</title>${css.map((c) => `<link rel="stylesheet" href="${c}">`).join('')}<main data-cl-swap>${title}</main>`)
-  await swap(new URL('http://x/o'), page('O', '/base.css', '/old.css'))
-  let before: boolean | undefined
-  await swap(new URL('http://x/n'), page('N', '/base.css'), () => { before = old!.disabled; return true })
-  expect(before).toBe(false) // the old page keeps its styles until it leaves
-  expect([site!.disabled, base!.disabled, old!.disabled]).toEqual([false, false, true])
-  expect(hrefs()).toEqual(['/site.css', '/base.css', '/old.css'])
-  await swap(new URL('http://x/o'), page('O', '/base.css', '/old.css'))
-  expect([site!.disabled, base!.disabled, old!.disabled]).toEqual([false, false, false])
-  expect(hrefs()).toEqual(['/site.css', '/base.css', '/old.css'])
+  const page = (title: string, ...css: string[]) => async () => new Response(`<title>${title}</title>${css.map((c) => `<link rel="stylesheet" href="${c}" data-cl-c>`).join('')}<main data-cl-swap>${title}</main>`)
+  const on = () => [...document.head.querySelectorAll('link')].map((l) => `${l.getAttribute('href')}${(l as HTMLLinkElement).disabled ? ' off' : ''}`)
+  let before: string[] = []
+  await loadAdded(swap(new URL('http://x/b'), page('B', '/assets/bb2.css'), () => { before = on(); return true }))
+  expect(before).toEqual(['/site.css', '/cl-styles-brand.css', '/assets/aa1.css', '/assets/bb2.css']) // the old page keeps its styles until it leaves
+  // a layout's own sheet stays, whatever it's called; marked ones the new page doesn't list go off
+  expect(on()).toEqual(['/site.css', '/cl-styles-brand.css', '/assets/aa1.css off', '/assets/bb2.css'])
+  await swap(new URL('http://x/a'), page('A', '/assets/aa1.css'))
+  expect(on()).toEqual(['/site.css', '/cl-styles-brand.css', '/assets/aa1.css', '/assets/bb2.css off'])
 })
 
 test('#1017 review: a stylesheet linked only inside the outgoing region is added to <head>: it leaves with the region', async () => {
@@ -397,4 +393,13 @@ test('#868·5: a superseded swap takes away the stylesheets it added, unless a n
   await loadAdded(Promise.all([stale, newer]) as unknown as Promise<void>)
   expect(hrefs()).toEqual(['/base.css', '/a.css'])
   expect(document.querySelector('main')!.textContent).toBe('new')
+})
+
+// A browser parses the fragment's leading tags into its <head> (happy-dom doesn't: written out here; the docs e2e runs the real one)
+test('#849 P8: the new page\'s keyed head tags replace the old page\'s; one it doesn\'t set goes; the viewport and other tags stay', async () => {
+  document.head.innerHTML = '<meta name="viewport" content="width=device-width"><meta name="description" content="page a/one"><meta property="og:image" content="/a.png"><link rel="canonical" href="/a/one/"><link rel="icon" href="/i.png">'
+  document.body.innerHTML = '<h1>A</h1>'
+  await swap(new URL('http://x/b/one/'), async () => new Response('<head><title>B</title><meta name="description" content="page b/one"><link rel="canonical" href="/b/one/"></head><body><h1>B</h1></body>'))
+  document.head.querySelector('title')?.remove() // document.title's own
+  expect(document.head.innerHTML).toBe('<meta name="viewport" content="width=device-width"><link rel="icon" href="/i.png"><meta name="description" content="page b/one"><link rel="canonical" href="/b/one/">')
 })

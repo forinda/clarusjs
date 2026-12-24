@@ -41,7 +41,9 @@ export async function swap(
   const have = [...document.head.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')]
   // Each of the new page's is <head>'s link for it, or its own link moved in before the next sheet the page lists
   // (#824), so the cascade keeps the page's order (the last one goes last). From the end, so that next one is known.
-  // ponytail: sheets the new page doesn't list stay on (the navigator's budget has no room to turn them off, #824).
+  // A page's component styles are one sheet (#824, marked data-cl-c), and two repeat a shared component's rules: the ones the
+  // new page doesn't list go off as it swaps in, so an earlier page's never reorders its cascade (on again coming back).
+  // ponytail: other sheets the new page doesn't list stay on (a layout's own <head> link looks the same as a page's).
   // A link this swap adds is marked (u) until a newer swap reuses it: superseded, the swap takes away those still
   // marked (#868·5), never one a newer swap wants or the page's own.
   let after: HTMLLinkElement & { u?: boolean } | null = null
@@ -53,6 +55,7 @@ export async function swap(
   }
   await Promise.all(loading)
   if (!(await isCurrent())) return links.forEach((l) => l.u && l.remove())
+  for (const l of have) if (l.hasAttribute('data-cl-c')) l.disabled = !links.some((n) => sheet(n) == sheet(l))
   // Persisted elements move into the new page as they are, with their state and attached islands: each of the new
   // page's spots takes the first live element with its key, if any. By spot, so a key used twice never swaps out
   // the element just moved in (#903). The spot becomes an empty text node (the page's own copy never connects: its
@@ -79,6 +82,10 @@ export async function swap(
   // Its scripts, taken now: a kept element's, which come in with it, already ran (#1711 review)
   const scripts = [...next.querySelectorAll('script')]
   document.title = doc.title
+  // Its keyed head tags in place of the old page's (#849 P8): description, canonical, og:*… (the site's viewport stays)
+  const HEAD = 'meta[name]:not([name=viewport],[name=cl-build]),meta[property],link[rel=canonical]'
+  document.head.querySelectorAll(HEAD).forEach((e) => e.remove())
+  document.head.append(...doc.head.querySelectorAll(HEAD))
   // The new page's language and direction (#904), none if it sets none.
   const h = document.documentElement
   h.lang = doc.documentElement.lang

@@ -310,8 +310,12 @@ by the server (`passed()`, `passedHtml()`). Since 0.38 a passed attribute wins o
 is added after the root's own `[...]` (#830 P3/P4); `style` and ARIA id lists merge. An island ships the passed values
 its root's own bindings would overwrite in its props as `__cl_attrs` (`shipAttrs()`), so the browser keeps them. A plain
 `<style>` and `<style global>` are global, plain CSS
-(a plain one warns, for one minor version, since it used to be scoped). All
-component styles are bundled into one stylesheet that every page links.
+(a plain one warns, for one minor version, since it used to be scoped). In a
+build, a page links one stylesheet with the styles of the components it uses (its layouts', and everything they
+reach), in the order dev links them one by one, plus those of components no page reaches (views for `render(name)`);
+pages that use the same components share it (#824 P1); client routes share one (their shell links every one's), and the
+fragment navigator turns off the `cl-styles-*` sheets a new page doesn't list. Before 0.38 every page linked every
+component's.
 
 `@import './x.css'` declares a stylesheet a component needs. Each page links
 the stylesheets it imports, directly or through its components (dependencies
@@ -335,6 +339,14 @@ field in a row has one small effect for it, forms or not. An element bound `[eng
 (`novalidate`, `aria-invalid`, `aria-describedby`, `hidden` on steps). An element with `[use]="fn"` (#464) has
 `data-cl-u="<index>"`: the island calls `fn(element)` when it attaches, and what that returns when the element's
 branch, row or island goes. Behaviours like `@clarusjs/ui-primitives`' get their elements this way.
+`data-cl-still` (#912 P6), set at runtime on an element, not by the server: `@transition`'s `@for` rows inside it
+come and go at once, and none slides, while it's there. `virtualList()` and `virtualGrid()` set it around each
+change of the rows in view (rows recycled, not added or removed) and take it off after.
+`data-cl-c` (#824) on a `<link rel="stylesheet">`: the sheet holds components' `<style>`s (in a build, one per set of
+components a page uses). The server links them after a page's other sheets (the client-route shell too, once all of
+theirs are in); after a swap the fragment navigator turns off those the new page doesn't list, and on again those it
+does. Marked, not recognised by URL: an app's `assetFileNames` may name them anything, and a layout's own sheet is
+never one.
 
 `<cl-head>…</cl-head>`, anywhere in a server-rendered page, holds tags for the
 page's `<head>`. The server moves them there before anything else sees the page
@@ -393,7 +405,7 @@ selects a fragment, so it works on static hosts and caches like any file.
 | Part | Meaning |
 |---|---|
 | `data-cl-swap` | the region a fragment replaces (one per page); without it, the body |
-| `<path>/index.frag.html` | `<title>…</title>` + the page's stylesheet links + `<meta name="cl-build">` (built sites) + the swap region's HTML |
+| `<path>/index.frag.html` | `<title>…</title>` + the page's stylesheet links + `<meta name="cl-build">` (built sites) + the page's keyed head tags (`<meta>` by `name`, not its viewport, or by `property`, and `<link rel="canonical">`; #849 P8), which the navigator puts in for the old page's + the swap region's HTML |
 | `<meta name="cl-build" content="ID">` | in built pages and fragments: the build's id, a hash of the client entries' URLs. A fragment whose id differs from the page's comes from another deploy: the navigator loads the page normally instead of mixing two builds' modules (#923) |
 | `data-cl-persist="key"` | an element kept across swaps: the one already on the page moves into the new region, in place of the new page's element with the same key. Written on a component's tag, it goes on the island's `<cl-island>` (the island moves whole, wiring and all), or on a static component's root element |
 | `data-cl-reload` or `rel="external"` on a link (or around it) | the link loads as the browser loads it: no fragment is asked for, and no client route takes it |
@@ -599,7 +611,7 @@ API, and a browser without it loads pages normally. The parts they read are in �
   brings the loader) and also answers at `<path>/index.frag.html`: a file beside `index.html` for static pages, the
   handler for server pages. The URL selects the fragment, not a request header, so it works on static hosts and
   caches like any file. The navigator swaps the page's `data-cl-swap` region (or its `<body>`), sets the title and
-  `<html lang>`/`dir`, adds any missing stylesheets first, and moves each `data-cl-persist="key"` element into the new
+  `<html lang>`/`dir`, replaces the head's description, canonical and other keyed tags with the new page's, adds any missing stylesheets first, and moves each `data-cl-persist="key"` element into the new
   page as it is. It loads the page normally instead when the fragment fails, is a redirect, carries another build's
   `<meta name="cl-build">`, or would swap a body for a marked region. Without `fragments`, links load pages normally.
 - **Islands re-attach on their own** after a swap: the loader attaches the new region's islands and releases those

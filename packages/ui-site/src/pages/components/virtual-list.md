@@ -54,6 +54,8 @@ description: "A list of thousands of rows that renders only those in view, with 
 | `size` | a row's height until it's measured, in px (default 40) |
 | `overscan` | rows rendered past each edge (default 4) |
 
+With `@transition` around the `@for`, rows scrolled in or out don't animate: `virtualList()` sets `data-cl-still` on the viewport while it changes the range, so they come and go at once. Rows the list itself adds or removes still animate.
+
 ## Keyboard
 
 <keyTable name="virtual-list" />
