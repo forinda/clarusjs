@@ -250,7 +250,19 @@ type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response | Promi
 
 A `.ts` file under `src/pages` (not a `.load.ts`) that exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS` is an endpoint, at its file's route: `src/pages/api/items.ts` answers `/api/items`, and `src/pages/api/items/[id].ts` answers `/api/items/42` with `params.id`. Each handler gets the same context as a `load()` (the request, its `url`, params, [cookies](#cookies) and [locals](#locals)), without `status()`: it sets its status on the `Response` it returns.
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
+// src/pages/api/items.ts
+import { defineHandler } from 'clarusjs/server'
+
+export const GET = defineHandler(({ locals }) => listFor(locals.user)) // data: sent as JSON
+
+export const POST = defineHandler(async ({ request, locals }) => {
+  const item = await save(locals.user, await request.json())
+  return Response.json(item, { status: 201 })
+})
+```
+```ts [RequestHandler]
 // src/pages/api/items.ts
 import type { RequestHandler } from 'clarusjs/server'
 
@@ -261,6 +273,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   return Response.json(item, { status: 201 })
 }
 ```
+:::
 
 An island calls it with `fetch('/api/items')`, and the visitor's cookies go along, so `handle()` has resolved the session. A token for a third-party API stays in the endpoint and never reaches the browser.
 
@@ -440,7 +453,20 @@ type ServerEvent = { data: unknown; event?: string; id?: string; retry?: number 
 
 A `Response` of [server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events), for an endpoint to return. The browser reads it with `new EventSource(url)`.
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
+// src/pages/api/clock.ts
+import { defineHandler, eventStream } from 'clarusjs/server'
+
+export const GET = defineHandler(() =>
+  eventStream(async ({ send, signal }) => {
+    while (!signal.aborted) {
+      send({ event: 'tick', data: { now: Date.now() } })
+      await new Promise((next) => setTimeout(next, 1000))
+    }
+  }))
+```
+```ts [RequestHandler]
 // src/pages/api/clock.ts
 import { eventStream, type RequestHandler } from 'clarusjs/server'
 
@@ -452,6 +478,7 @@ export const GET: RequestHandler = () =>
     }
   })
 ```
+:::
 
 ### Parameters
 
@@ -475,7 +502,8 @@ type Posted = { values: unknown; errors: Record<string, string> }
 
 A form post that didn't go through. A server page takes a form's `POST` when its `.load.ts` exports one (`export const POST = defineHandler(…)`, or any `RequestHandler`); when that returns `fail()`, the page renders again at `status`, and its `load()` gets `posted`: the `values` and the `errors` by dotted path. A [`defineHandler()`](#definehandler) body that fails its schema does the same at 400 when it came from a form (urlencoded or multipart), with the body as sent as `values` and the schema's first message per path as `errors`. Anything else `POST` returns is the answer, such as `redirect('/done', 303)`. From an endpoint, `fail()` is a `400`-style `application/problem+json` answer with `errors` (not `values`), for a `fetch()`.
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
 // src/pages/signup.load.ts (a server route)
 import { defineHandler, fail, redirect, type LoadContext } from 'clarusjs/server'
 
@@ -485,6 +513,20 @@ export const POST = defineHandler({ body: signupSchema }, async ({ body }) => {
 })
 export const load = ({ posted }: LoadContext) => ({ posted })
 ```
+```ts [RequestHandler]
+// src/pages/signup.load.ts (a server route)
+import { fail, redirect, type LoadContext, type RequestHandler } from 'clarusjs/server'
+
+export const POST: RequestHandler = async ({ request }) => {
+  const values = Object.fromEntries(await request.formData())
+  const parsed = signupSchema.safeParse(values)
+  if (!parsed.success) return fail(400, { values, errors: Object.fromEntries(parsed.error.issues.map((i) => [i.path.join('.'), i.message])) })
+  if (await users.has(parsed.data.email)) return fail(409, { values, errors: { email: 'That email already has an account.' } })
+  return redirect('/welcome', 303)
+}
+export const load = ({ posted }: LoadContext) => ({ posted })
+```
+:::
 
 ### Caveats
 
