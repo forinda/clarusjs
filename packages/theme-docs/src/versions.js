@@ -230,17 +230,52 @@ export function linkLatest(html, base, live) {
 }
 
 /**
- * An archived page's links to the other versions, out of its own base: built under /v0.37/, its version menu's
- * /v0.35/x came out /v0.37/v0.35/x, a 404. Archives already published are mended too: they are unpacked on each build.
+ * Each version menu in a page, as [start, end] offsets: the header's popover (<span id="version-menu">) and the
+ * drawer's <details class="version-menu"> (td-version-menu from 0.36), and the "All versions" page's
+ * <table class="version-list">, with what's nested inside them.
+ * @param {string} html
+ * @returns {[number, number][]}
+ */
+function versionMenus(html) {
+  /** @type {[number, number][]} */
+  const found = []
+  const opener = /<(span)\b[^>]*\bid="version-menu"[^>]*>|<(details)\b[^>]*\bclass="(?:td-)?version-menu\b[^"]*"[^>]*>|<(table)\b[^>]*\bclass="version-list\b[^"]*"[^>]*>/g
+  for (let m; (m = opener.exec(html));) {
+    const tag = m[1] ?? m[2] ?? m[3]
+    const tags = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'g')
+    tags.lastIndex = opener.lastIndex
+    let depth = 1
+    for (let t; depth && (t = tags.exec(html));) depth += t[1] ? -1 : 1
+    const end = depth ? html.length : tags.lastIndex
+    found.push([m.index, end])
+    opener.lastIndex = end
+  }
+  return found
+}
+
+/**
+ * An archived page's version menu links to the other versions, out of its own base: built under /v0.37/, the menu's
+ * /v0.35/x came out /v0.37/v0.35/x, a 404. Only inside the menus and only to versions versions.json lists: a link of
+ * the archive's own to a folder named like a version (v2/) is left alone (#1804 review). Archives already published
+ * are mended too: they are unpacked on each build.
  * @param {string} html
  * @param {string} base the site's base ('/')
  * @param {string} version the archived page's version ('0.37')
- * @param {Set<string>} versions every version versions.json lists, served or retired: only a link to one of them is
- *   the menu's (a folder of the archive's own named v2/ is left alone, #1804 review)
+ * @param {Set<string>} versions every version versions.json lists, served or retired
  */
 export function linkSiblings(html, base, version, versions) {
   const own = `${base}v${version}/`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return html.replace(new RegExp(`href="${own}v(\\d+(?:\\.\\d+)?)(?=[/"?#])`, 'g'), (all, v) => (versions.has(v) ? `href="${base}v${v}` : all))
+  const link = new RegExp(`href="${own}v(\\d+(?:\\.\\d+)?)(?=[/"?#])`, 'g')
+  let out = ''
+  let at = 0
+  for (const [start, end] of versionMenus(html)) {
+    out += html.slice(at, start) + html.slice(start, end)
+      .replace(link, (all, v) => (versions.has(v) ? `href="${base}v${v}` : all))
+      // The version list's own row: no longer the latest (the menus' own entry: markMenu)
+      .replace(new RegExp(`(<a href="${own}">v?\\d[^<]*</a>) \\((?:<span\\b[^>]*>)?[^<()]*(?:</span>)?\\)`), '$1')
+    at = end
+  }
+  return out + html.slice(at)
 }
 
 /**

@@ -188,7 +188,7 @@ test('fetch: unpacks each archive, with _redirects for each version\'s 404 and r
     writeFileSync(join(arch, 'guide/index.html'), '<body><div class="old-version-banner" role="note">0.19. <a href="/guide" target="_self">Same page in the latest docs</a></div></body>')
     // Its version menu, built under /v0.19/: links to other versions came out under that base (/v0.19/v0.18/…)
     mkdirSync(join(arch, 'guide/menu'), { recursive: true })
-    writeFileSync(join(arch, 'guide/menu/index.html'), '<a href="/v0.19/guide/menu">v0.19</a><a href="/v0.19/v0.18/guide/menu">v0.18</a>')
+    writeFileSync(join(arch, 'guide/menu/index.html'), '<details class="td-version-menu"><a href="/v0.19/guide/menu">v0.19</a><a href="/v0.19/v0.18/guide/menu">v0.18</a></details>')
     // A live page newer than 0.19: its version menu links to the same path there, which 0.19 doesn't have
     mkdirSync(join(site, 'dist/client/guide/security'), { recursive: true })
     writeFileSync(join(site, 'dist/client/guide/security/index.html'), '<a href="/v0.19/guide/security">v0.19</a><a href="/v0.19/guide/lists">l</a><a href="/v0.19/guide">g</a>')
@@ -205,7 +205,7 @@ test('fetch: unpacks each archive, with _redirects for each version\'s 404 and r
   expect(readFileSync(join(site, 'dist/client/_redirects'), 'utf8')).toBe('/v0.18/* /:splat 301\n/v0.19/* /v0.19/404.html 404\n')
   expect(readFileSync(join(site, 'dist/client/guide/security/index.html'), 'utf8')).toBe('<a href="/v0.19/">v0.19</a><a href="/v0.19/guide/lists">l</a><a href="/v0.19/guide">g</a>') // 0.19 has /guide
   expect(readFileSync(join(site, 'dist/client/v0.19/guide/old/index.html'), 'utf8')).toContain('<a href="/" target="_self">')
-  expect(readFileSync(join(site, 'dist/client/v0.19/guide/menu/index.html'), 'utf8')).toBe('<a href="/v0.19/guide/menu">v0.19</a><a href="/v0.18/guide/menu">v0.18</a>')
+  expect(readFileSync(join(site, 'dist/client/v0.19/guide/menu/index.html'), 'utf8')).toBe('<details class="td-version-menu"><a href="/v0.19/guide/menu">v0.19</a><a href="/v0.18/guide/menu">v0.18</a></details>')
   expect(readFileSync(join(site, 'dist/client/v0.19/guide/index.html'), 'utf8')).toContain('<a href="/" target="_self">')
   // Vercel (adapter: 'vercel'): into .vercel/output/static, with routes and overrides in its config.json
   const vsite = make()
@@ -374,14 +374,25 @@ test('linkLatest (#1750): the banner links to the same page in the latest docs w
   expect(out).toContain('<a href="/docs/v0.19/guide/removed">x</a>')
 })
 
-test('linkSiblings: an archived page\'s links to the other versions leave its base (/v0.37/v0.35/x was a 404)', () => {
-  const html = '<a href="/v0.37/guide/start" aria-current="true">v0.37.0</a><a href="/v0.37/v0.35/guide/start">v0.35</a><a href="/v0.37/v0.3/">v0.3</a><a href="/v0.37/versions">All</a><a href="/v0.37/v0.35x">x</a>'
-  const known = new Set(['0.37', '0.35', '0.3', '1.1', '1.2', '1'])
-  expect(linkSiblings(html, '/', '0.37', known)).toBe('<a href="/v0.37/guide/start" aria-current="true">v0.37.0</a><a href="/v0.35/guide/start">v0.35</a><a href="/v0.3/">v0.3</a><a href="/v0.37/versions">All</a><a href="/v0.37/v0.35x">x</a>')
-  expect(linkSiblings('<a href="/docs/v1.2/v1.1/a">', '/docs/', '1.2', known)).toBe('<a href="/docs/v1.1/a">')
-  expect(linkSiblings('<a href="/v1/v1.1">', '/', '1', known)).toBe('<a href="/v1.1">')
-  // #1804 review: a folder of the archive's own that looks like a version (v2/) isn't one unless versions.json lists it
-  expect(linkSiblings('<a href="/v0.37/v2/migrating">', '/', '0.37', known)).toBe('<a href="/v0.37/v2/migrating">')
+test('linkSiblings: an archived page\'s version menu links to the other versions out of its base (/v0.37/v0.35/x was a 404)', () => {
+  const known = new Set(['0.37', '0.35', '0.3', '2', '1.1', '1.2', '1'])
+  // Both menus an archive has: the header's popover (a <span> holding a <span>) and the drawer's <details>, old class or td-
+  const popover = '<span popover id="version-menu" style="x"><a href="/v0.37/guide/start" aria-current="true">v0.37.0 (<span>latest</span>)</a><a href="/v0.37/v0.35/guide/start">v0.35</a><a href="/v0.37/v0.3/">v0.3</a><a href="/v0.37/versions">All</a></span>'
+  const details = (cls: string) => `<details class="${cls} group"><summary>v0.37.0</summary><ul><li><a href="/v0.37/v0.35/guide/start">v0.35</a></li><li><a href="/v0.37/v0.35x">x</a></li></ul></details>`
+  expect(linkSiblings(popover, '/', '0.37', known)).toBe('<span popover id="version-menu" style="x"><a href="/v0.37/guide/start" aria-current="true">v0.37.0 (<span>latest</span>)</a><a href="/v0.35/guide/start">v0.35</a><a href="/v0.3/">v0.3</a><a href="/v0.37/versions">All</a></span>')
+  for (const cls of ['version-menu', 'td-version-menu'])
+    expect(linkSiblings(details(cls), '/', '0.37', known)).toBe(`<details class="${cls} group"><summary>v0.37.0</summary><ul><li><a href="/v0.35/guide/start">v0.35</a></li><li><a href="/v0.37/v0.35x">x</a></li></ul></details>`)
+  expect(linkSiblings('<details class="td-version-menu"><a href="/docs/v1.2/v1.1/a"></details>', '/docs/', '1.2', known)).toBe('<details class="td-version-menu"><a href="/docs/v1.1/a"></details>')
+  // #1804 review: outside the menus a link is the archive's own, even to a folder named like a listed version (v2/):
+  // after a popover's nested </span> too
+  const content = '<p><a href="/v0.37/v2/migrating">Migrating</a> <a href="/v0.37/v0.35/notes">notes</a></p>'
+  expect(linkSiblings(content, '/', '0.37', known)).toBe(content)
+  expect(linkSiblings(popover + content, '/', '0.37', known)).toBe(linkSiblings(popover, '/', '0.37', known) + content)
+  // The "All versions" page's table is one too; its own row is no longer "latest"
+  const table = '<table class="version-list x"><tr><td><a href="/v0.37/">v0.37.0</a> (<span>latest</span>)</td></tr><tr><td><a href="/v0.37/v0.35/">v0.35</a></td></tr></table>'
+  expect(linkSiblings(table, '/', '0.37', known)).toBe('<table class="version-list x"><tr><td><a href="/v0.37/">v0.37.0</a></td></tr><tr><td><a href="/v0.35/">v0.35</a></td></tr></table>')
+  // and inside one, only listed versions
+  expect(linkSiblings('<details class="td-version-menu"><a href="/v0.37/v9/x"></details>', '/', '0.37', known)).toBe('<details class="td-version-menu"><a href="/v0.37/v9/x"></details>')
 })
 
 test('markMenu: an archived menu\'s own version is no longer "latest"; a latest entry before it goes to the banner\'s page', () => {
