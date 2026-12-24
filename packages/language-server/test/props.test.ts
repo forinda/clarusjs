@@ -22,7 +22,8 @@ async function setup(files: Record<string, string>) {
     for (let i = 0; i <= nth; i++) offset = text.indexOf(needle, offset + 1)
     const prop = propAt(project, at(file), text, offset + needle.length - 1) // in the name, at the needle's end
     if (!prop) return undefined
-    const edit = propRenameEdits([project], prop, newName, { path: at(file), text })!
+    const edit = propRenameEdits([project], prop, newName, { path: at(file), text })
+    if (!edit) return undefined
     return Object.fromEntries(Object.entries(edit.changes ?? {}).map(([uri, edits]) => {
       const path = URI.parse(uri).fsPath
       let t = project.textOf(path)!
@@ -31,7 +32,7 @@ async function setup(files: Record<string, string>) {
       return [path.slice(root.length + 1), t]
     }))
   }
-  return { rename }
+  return { rename, project, at }
 }
 
 const card = `<script lang="ts">
@@ -78,4 +79,78 @@ test('#878 P4: a destructured prop (const { title } = defProps<T>()): its key an
   expect(rename('src/components/dest-box.tscl', '{{ title', 'label')).toEqual({
     'src/components/dest-box.tscl': '<script lang="ts">\n  const { label } = defProps<{ label: string }>()\n</script>\n<p>{{ label }}</p>\n',
   })
+})
+
+test('#878 review: a script\'s strings, regular expressions and template text keep the name; shorthand, computed and default keys follow the prop', async () => {
+  const box = `<script lang="ts">
+  const props = defProps<{ 'name'?: string }>(() => ({ name: 'Ada' }))
+  const tag = \`name: \${props.name}\`
+  const hit = /name/.test(props['name'] ?? '')
+  const json = () => JSON.stringify({ name: props.name, other: 'name' })
+</script>
+<p>{{ tag }} {{ hit }} {{ props["name"] }}</p>
+`
+  const { rename } = await setup({ 'src/components/name-box.tscl': box })
+  expect(rename('src/components/name-box.tscl', "'name", 'title')).toEqual({
+    'src/components/name-box.tscl': `<script lang="ts">
+  const props = defProps<{ 'title'?: string }>(() => ({ title: 'Ada' }))
+  const tag = \`name: \${props.title}\`
+  const hit = /name/.test(props['title'] ?? '')
+  const json = () => JSON.stringify({ name: props.title, other: 'name' })
+</script>
+<p>{{ tag }} {{ hit }} {{ props["title"] }}</p>
+`,
+  })
+})
+
+test('#878 review: an @input read as a shorthand property keeps its key ({ name } becomes { name: label })', async () => {
+  const box = '@input name: string\n<script>\n  const json = JSON.stringify({ name })\n</script>\n<p>{{ json }}</p>\n'
+  const { rename } = await setup({ 'src/components/json-box.tscl': box })
+  expect(rename('src/components/json-box.tscl', '@input name', 'label')).toEqual({
+    'src/components/json-box.tscl': '@input label: string\n<script>\n  const json = JSON.stringify({ name: label })\n</script>\n<p>{{ json }}</p>\n',
+  })
+})
+
+test('#878 review: data-testid on a component that has a data prop names no prop', async () => {
+  const { rename } = await setup({
+    'src/components/data-box.tscl': '@input data: string\n<p>{{ data }}</p>\n',
+    'src/pages/index.tscl': "@import dataBox from '../components/data-box.tscl'\n<data-box data-testid=\"x\" [data]=\"'y'\" />\n",
+  })
+  expect(rename('src/pages/index.tscl', ' data', 'info')).toBeUndefined()
+  expect(Object.keys(rename('src/pages/index.tscl', '[data', 'info')!)).toHaveLength(2)
+})
+
+test('#878 review: a name declared again in the component (a parameter, a local) declines the rename rather than renaming the wrong one', async () => {
+  const box = `<script lang="ts">
+  const props = defProps<{ name: string }>()
+  function format(props: { name: string }) { return props.name }
+</script>
+<p>{{ format(props) }}</p>
+`
+  const { rename } = await setup({ 'src/components/fmt-box.tscl': box, 'src/components/item-box.tscl': '@input item: string\n@for (item of [1]; track item) { <i>{{ item }}</i> }\n' })
+  expect(rename('src/components/fmt-box.tscl', '{ name', 'title')).toBeUndefined()
+  expect(rename('src/components/item-box.tscl', '@input item', 'thing')).toBeUndefined()
+})
+
+test('#878 review: the component\'s text is the open buffer\'s, and a parse that isn\'t this text\'s declines', async () => {
+  const { project, at } = await setup({
+    'src/components/user-card.tscl': card,
+    'src/pages/index.tscl': files['src/pages/index.tscl'],
+  })
+  const page = project.textOf(at('src/pages/index.tscl'))!
+  const prop = propAt(project, at('src/pages/index.tscl'), page, page.indexOf('[name') + 2)!
+  // edited before the declaration in a way that doesn't parse: the last good parse's offsets aren't this text's
+  project.update(at('src/components/user-card.tscl'), '@if (\n' + card)
+  expect(propRenameEdits([project], prop, 'title', { path: at('src/pages/index.tscl'), text: page })).toBeUndefined()
+})
+
+test('#878 review: the component\'s project is the one holding its text, not the first that would read it from disk', async () => {
+  const { project, at } = await setup({ 'src/components/user-card.tscl': card })
+  const other = new Project(mkdtempSync(resolve(tmpdir(), 'cl-ls-other-')), await loadCompiler(tmpdir(), false, () => {}))
+  const buffer = '\n\n' + card // the open buffer: two lines more than the disk copy
+  project.update(at('src/components/user-card.tscl'), buffer)
+  const prop = propAt(project, at('src/components/user-card.tscl'), buffer, buffer.indexOf('{ name') + 3)!
+  const edit = propRenameEdits([other, project], prop, 'title', { path: '/elsewhere.tscl', text: '' })!
+  const lines = Object.values(edit.changes!)[0]!.map((e) => e.range.start.line)
+  expect(lines[0]).toBe(3) // the declaration, in the buffer (line 1 on disk)
 })
