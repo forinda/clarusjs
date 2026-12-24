@@ -238,7 +238,8 @@ export function readPages(dir) {
   const pages = []
   for (const file of files.map((f) => f.replaceAll('\\', '/')).sort()) {
     const m = /^(.+)\.(md|tscl)$/.exec(file)
-    if (!m || m[1].split('/').some((part) => part.startsWith('_'))) continue
+    // not pages: _partials, and a folder's +layout or +error (#916)
+    if (!m || m[1].split('/').some((part) => part.startsWith('_') || part.startsWith('+'))) continue
     const text = readFileSync(join(dir, file), 'utf8')
     const data = m[2] === 'md' ? frontmatter(text) : {}
     const parts = m[1].split('/')
@@ -410,6 +411,24 @@ export function llmsTxt(dir, options) {
 }
 
 /**
+ * A line that is one HTML paragraph (a page's `<p class="td-lead">`), as Markdown: code, bold, emphasis and links kept,
+ * other tags dropped, entities decoded. Other lines, and code samples, as they are.
+ * @param {string} md
+ */
+const htmlParagraphs = (md) =>
+  md.split(/(^(?:```|~~~)[^\n]*\n[\s\S]*?^(?:```|~~~)[ \t]*$)/m).map((part, i) => (i % 2 ? part : paragraphs(part))).join('')
+/** @param {string} md */
+const paragraphs = (md) =>
+  md.replace(/^<p\b[^>]*>([\s\S]*?)<\/p>$/gm, (_, inner) =>
+    /** @type {string} */ (inner)
+      .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/g, '`$1`')
+      .replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/g, '**$2**')
+      .replace(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/g, '*$2*')
+      .replace(/<a\b[^>]*\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, '[$2]($1)')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'))
+
+/**
  * llms-full.txt: the same pages' text, one after another. A Markdown page is its Markdown (no frontmatter, no leading
  * component import lines); a template page is what `textOf(href)` gives (its built page's text).
  * @param {string} dir the pages folder
@@ -422,7 +441,7 @@ export function llmsFull(dir, options, textOf) {
   for (const { pages } of llmsPages(dir)) {
     for (const p of pages) {
       const body = /\.md$/.test(p.file ?? '')
-        ? p.text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').replace(/^(?:[ \t]*(?:@import\b[^\n]*)?\r?\n)+/, '').trim()
+        ? htmlParagraphs(p.text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').replace(/^(?:[ \t]*(?:@import\b[^\n]*)?\r?\n)+/, '')).trim()
         : textOf(p.href).trim()
       parts.push(`---\n\nSource: ${llmsUrl(options, p.href)}\n\n${body}\n`)
     }

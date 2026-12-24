@@ -51,3 +51,28 @@ test('llms-full.txt: every listed page, Markdown pages as their Markdown (no fro
 test('without a site, links are root-relative', () => {
   expect(llmsTxt(dir, { title: 't' })).toContain('- [Forms](/guide/forms): Two-way binding.')
 })
+
+test('#916: a layout or error file (+layout.tscl, +error.tscl) is not a page: not in llms.txt', () => {
+  const own = mkdtempSync(resolve(tmpdir(), 'theme-llms-plus-'))
+  mkdirSync(resolve(own, 'tour'), { recursive: true })
+  writeFileSync(resolve(own, 'tour/+layout.tscl'), '<slot />\n')
+  writeFileSync(resolve(own, 'tour/+error.tscl'), '<p>oops</p>\n')
+  writeFileSync(resolve(own, 'tour/intro.md'), '---\ntitle: Intro\n---\n\n# Intro\n')
+  const text = llmsTxt(own, { title: 't' })
+  expect(text).toContain('[Intro](/tour/intro)')
+  expect(text).not.toMatch(/\+layout|\+error/)
+})
+
+test('#916: llms-full.txt writes a Markdown page\'s HTML paragraphs (the lead) as Markdown, not raw HTML', () => {
+  const own = mkdtempSync(resolve(tmpdir(), 'theme-llms-html-'))
+  writeFileSync(resolve(own, 'page.md'), '---\ntitle: Page\n---\n\n# Page\n\n<p class="td-lead">Use <code>a &amp; b</code>, <strong>always</strong>, see <a href="/x">this</a>.</p>\n\nText.\n')
+  const text = llmsFull(own, { title: 't' }, () => '')
+  expect(text).toContain('Use `a & b`, **always**, see [this](/x).')
+  expect(text).not.toContain('<p class=')
+})
+
+test('#916: an HTML paragraph inside a code sample stays as written', () => {
+  const own = mkdtempSync(resolve(tmpdir(), 'theme-llms-fence-'))
+  writeFileSync(resolve(own, 'page.md'), '---\ntitle: Page\n---\n\n# Page\n\n```html\n<p class="x">Hi <b>there</b></p>\n```\n')
+  expect(llmsFull(own, { title: 't' }, () => '')).toContain('<p class="x">Hi <b>there</b></p>')
+})
