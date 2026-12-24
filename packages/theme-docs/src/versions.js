@@ -229,6 +229,18 @@ export function linkLatest(html, base, live) {
   })
 }
 
+/**
+ * An archived page's links to the other versions, out of its own base: built under /v0.37/, its version menu's
+ * /v0.35/x came out /v0.37/v0.35/x, a 404. Archives already published are mended too: they are unpacked on each build.
+ * @param {string} html
+ * @param {string} base the site's base ('/')
+ * @param {string} version the archived page's version ('0.37')
+ */
+export function linkSiblings(html, base, version) {
+  const own = `${base}v${version}/`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return html.replace(new RegExp(`href="${own}v(\\d+(?:\\.\\d+)?)(?=[/"?#])`, 'g'), (_, v) => `href="${base}v${v}`)
+}
+
 /** A page's path from its file in the built site: 'guide/lists/index.html' → '/guide/lists'. @param {string} file */
 export function pagePath(file) {
   const p = file.replace(/(^|\/)index(\.frag)?\.html$/, '').replace(/\.html$/, '')

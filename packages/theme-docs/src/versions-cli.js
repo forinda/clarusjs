@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
-import { archivePaths, assetName, downloadUrl, lineOf, linkArchived, linkLatest, markSnapshot, newestOf, pagePath, plan, settingsOf, toArchive } from './versions.js'
+import { archivePaths, assetName, downloadUrl, lineOf, linkArchived, linkLatest, linkSiblings, markSnapshot, newestOf, pagePath, plan, settingsOf, toArchive } from './versions.js'
 
 const site = process.cwd()
 const listFile = join(site, 'versions.json')
@@ -189,12 +189,16 @@ async function fetchCommand() {
   // banner link to the latest docs, to a page they have (#1750)
   // Files only, as for the archives: a folder with no index.html is no page (#1774 review)
   const all = readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => !e.isDirectory()).map((e) => relative(out, join(e.parentPath, e.name)).replaceAll('\\', '/'))
-  const archived = (/** @type {string} */ rel) => pages.has(/^v([^/]+)\//.exec(rel)?.[1] ?? '')
+  const versionOf = (/** @type {string} */ rel) => /^v([^/]+)\//.exec(rel)?.[1] ?? ''
+  const archived = (/** @type {string} */ rel) => pages.has(versionOf(rel))
   const live = archivePaths(all.filter((rel) => !archived(rel)))
   for (const rel of all) {
     if (!rel.endsWith('.html')) continue
     const html = readFileSync(join(out, rel), 'utf8')
-    const linked = archived(rel) ? linkLatest(html, siteBase, live) : linkArchived(html, siteBase, pages)
+    // An archived page's version menu: out of its own base, then to pages each version has, as the live pages' are
+    const linked = archived(rel)
+      ? linkArchived(linkLatest(linkSiblings(html, siteBase, versionOf(rel)), siteBase, live), siteBase, pages)
+      : linkArchived(html, siteBase, pages)
     if (linked !== html) writeFileSync(join(out, rel), linked)
   }
   if (!onVercel) return
