@@ -13,6 +13,8 @@ description: "From an empty folder to a running docs site: install, configure Vi
 
 <pm [commands]="['init', 'add -D vite clarusjs @clarusjs/content @clarusjs/theme-docs']" />
 
+Upgrade the three together: each release of the theme needs the clarusjs of its time (its peer dependency), and `@clarusjs/content` follows clarusjs too. What changed in the theme is in its `CHANGELOG.md`, in the package {since=0.17.0}; read it before upgrading a site that replaces the theme's parts or fills its slots.
+
 In `package.json`, make it an ES module project and add the scripts:
 
 ```json [package.json]
