@@ -1,5 +1,16 @@
 # @clarusjs/deploy
 
+## 0.4.0
+
+### Minor Changes
+
+- [#1802](https://github.com/forinda/clarusjs/pull/1802) [`7a7204c`](https://github.com/forinda/clarusjs/commit/7a7204c71f4ae8cb80e90d191e6ac15aa5574d12) Thanks [@forinda](https://github.com/forinda)! - `cpanelStorage()` from `@clarusjs/deploy/cpanel`: `app.files`, a folder for uploads outside the deployed project (`UPLOADS_DIR`, by default `~/public_html/uploads` on a cPanel account and `./.uploads` elsewhere), with put, get, getStream, stat, exists, delete, list, url and `respond()`. Its `.htaccess` refuses scripts, turns off listings, sends HTML, SVG and XML as downloads and sandboxes every file ([#1799](https://github.com/forinda/clarusjs/issues/1799)).
+
+### Patch Changes
+
+- Updated dependencies [[`d40a2d3`](https://github.com/forinda/clarusjs/commit/d40a2d3b5d678f71a6307b66bcf435555ec53c66), [`6cf02df`](https://github.com/forinda/clarusjs/commit/6cf02df4bfd7fffb712a66aa9f1122efd0dbae11), [`05d15d5`](https://github.com/forinda/clarusjs/commit/05d15d506f81ff9ae1b7c05a98d2421dd327f719)]:
+  - clarusjs@0.39.0
+
 ## 0.3.1
 
 ### Patch Changes

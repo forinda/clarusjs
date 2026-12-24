@@ -1,5 +1,17 @@
 # clarusjs
 
+## 0.39.0
+
+### Minor Changes
+
+- [#1802](https://github.com/forinda/clarusjs/pull/1802) [`6cf02df`](https://github.com/forinda/clarusjs/commit/6cf02df4bfd7fffb712a66aa9f1122efd0dbae11) Thanks [@forinda](https://github.com/forinda)! - `Posted` takes the shape you expect of a failed post's values, `Posted<Partial<Signup>>` (default `unknown`), so a page whose `load()` passes `posted` on can type its input and pass `clarusjs check` ([#1800](https://github.com/forinda/clarusjs/issues/1800)). The forms guide's "Errors on the page" sample and the reference show it.
+
+### Patch Changes
+
+- [#1802](https://github.com/forinda/clarusjs/pull/1802) [`d40a2d3`](https://github.com/forinda/clarusjs/commit/d40a2d3b5d678f71a6307b66bcf435555ec53c66) Thanks [@forinda](https://github.com/forinda)! - `clarusjs serve` starts without vite: the CLI loads each command's modules when it runs, so a production install (vite left out as an optional peer) serves a built site ([#1801](https://github.com/forinda/clarusjs/issues/1801)).
+
+- [#1802](https://github.com/forinda/clarusjs/pull/1802) [`05d15d5`](https://github.com/forinda/clarusjs/commit/05d15d506f81ff9ae1b7c05a98d2421dd327f719) Thanks [@forinda](https://github.com/forinda)! - `vite` is an optional peer dependency, so a production install (`npm install --omit=dev`, cPanel's "Run NPM Install") no longer brings vite, rolldown and lightningcss: `clarusjs` installs in about 3 MB. Building still needs vite, which Getting started adds as a dev dependency ([#1801](https://github.com/forinda/clarusjs/issues/1801)).
+
 ## 0.38.0
 
 ### Minor Changes

@@ -1,5 +1,13 @@
 # @clarusjs/theme-docs
 
+## 0.16.2
+
+### Patch Changes
+
+- [#1797](https://github.com/forinda/clarusjs/pull/1797) [`4caab1a`](https://github.com/forinda/clarusjs/commit/4caab1afea397c595d5508bb146d9dfd82108cc4) Thanks [@forinda](https://github.com/forinda)! - A code block shown full screen: its button reads "Exit full screen" (a new `exitFullScreen` label) while it's open, and with line numbers the code starts after them instead of under them. Open, it has a bar at the bottom with the block's name and length and its keys: Esc puts it back, C copies (new `oneLine`, `lines` and `exit` labels).
+- Updated dependencies [[`d40a2d3`](https://github.com/forinda/clarusjs/commit/d40a2d3b5d678f71a6307b66bcf435555ec53c66), [`6cf02df`](https://github.com/forinda/clarusjs/commit/6cf02df4bfd7fffb712a66aa9f1122efd0dbae11), [`05d15d5`](https://github.com/forinda/clarusjs/commit/05d15d506f81ff9ae1b7c05a98d2421dd327f719)]:
+  - clarusjs@0.39.0
+
 ## 0.16.1
 
 ### Patch Changes
