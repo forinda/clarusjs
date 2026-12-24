@@ -18,14 +18,15 @@ export const asWritten: Rewriter = { expr: (e) => e, without: () => asWritten }
  * islands, a level that calls a component or places a slot joins its parts with __cl_join (a string, or a promise
  * when an awaiting component is in it); inside an island, a component call is checked not to be a promise.
  */
-export type ServerCtx = { island: string | null; top?: boolean }
+/** `browser`: a render module that runs in the browser (renderImports), or names that would shadow them: no located @for helpers (#842 P7 review). */
+export type ServerCtx = { island: string | null; top?: boolean; browser?: boolean }
 
 /** Could this HTML be a promise: does it call a component or place a slot (whose content may await)? */
 const mayWait = (nodes: IRNode[]) => walk(nodes).some((n) => n.kind === 'component' || n.kind === 'slot' || (n.kind === 'await' && n.block < 0))
 
 export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: ServerCtx): string {
   // An island's own level (top) joins its parts when it places a slot: the content may await (#430, #465).
-  const ctx = top?.top ? { island: top.island } : top
+  const ctx = top?.top ? { island: top.island, browser: top.browser } : top
   const parts = nodes.map((n) => {
     // A root attribute a parent may pass (#830 P3): on the server, left out when one is passed (passedHtml renders it).
     if (n.kind === 'static') return n.unless && ctx ? `(${JSON.stringify(n.unless)} in __cl_attrs ? "" : ${JSON.stringify(n.html)})` : JSON.stringify(n.html)
@@ -70,16 +71,22 @@ export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: Server
       return `__cl_awaitHtml(${wrapExpr(rw.expr(n.expr))}, ${branch(n.then)}, ${branch(n.catch)})`
     }
     if (n.kind === 'for') {
-      const list = wrapExpr(rw.expr(n.list))
-      const row = `(${rowParams(n)}) => ${htmlExpr(n.nodes, rw.without([n.item, ...FOR_IMPLICIT, ...n.aliases.map((a) => a.name)]), ctx)}`
+      // On the server, a list that isn't one and an error in a row say where the @for is (#842 P7); the browser's
+      // runtime stays as it is (its bytes are counted).
+      const at = JSON.stringify(n.at)
+      const located = !!ctx && !ctx.browser
+      const list = located ? `__cl_rows(${wrapExpr(rw.expr(n.list))}, ${at})` : wrapExpr(rw.expr(n.list))
+      const plain = `(${rowParams(n)}) => ${htmlExpr(n.nodes, rw.without([n.item, ...FOR_IMPLICIT, ...n.aliases.map((a) => a.name)]), ctx)}`
+      const row = located ? `__cl_row(${at}, ${plain})` : plain
       const empty = n.empty ? `() => ${htmlExpr(n.empty, rw, ctx)}` : 'null'
       // With track, each row's marker carries its key, for the browser to adopt rows by (#1753).
       const keyParams = [n.item, '$index', ...n.aliases.filter((a) => a.of === '$index').map((a) => `${a.name} = $index`)].join(', ')
-      const key = n.track === null ? '' : `, (${keyParams}) => ${wrapExpr(rw.without([n.item, ...FOR_IMPLICIT, ...n.aliases.map((a) => a.name)]).expr(n.track))}`
+      const keyFn = n.track === null ? '' : `(${keyParams}) => ${wrapExpr(rw.without([n.item, ...FOR_IMPLICIT, ...n.aliases.map((a) => a.name)]).expr(n.track))}`
+      const key = n.track === null ? '' : `, ${located ? `__cl_row(${at}, ${keyFn})` : keyFn}` // its track key runs first
       if (n.block >= 0) return `__cl_forHtml(${n.block}, ${list}, ${row}, ${empty}${key})`
       // Outside islands: a plain loop, no markers. Rows that may await are joined (a promise if one does).
       const rows = ctx && !ctx.island && mayWait(n.nodes) ? `__cl_join(__cl_l.map(${row}))` : `__cl_l.map(${row}).join("")`
-      return `((__cl_l) => __cl_l.length ? ${rows} : ${n.empty ? `(${htmlExpr(n.empty, rw, ctx)})` : '""'})([...(${list} ?? [])])`
+      return `((__cl_l) => __cl_l.length ? ${rows} : ${n.empty ? `(${htmlExpr(n.empty, rw, ctx)})` : '""'})(${located ? list : `[...(${list} ?? [])]`})`
     }
     if (n.kind === 'component') {
       // #1570: a component written with data-cl-persist (a prop) or data-cl-swap (a mark) renders in that id space.

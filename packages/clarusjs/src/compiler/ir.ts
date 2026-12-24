@@ -44,7 +44,7 @@ export type IRNode =
   | { kind: 'await'; expr: string; pending: IRNode[]; then: { name: string; nodes: IRNode[] } | null; catch: { name: string; nodes: IRNode[] } | null; block: number; transition?: { name: string | null; options: string | null } }
   // @for / @empty. block = -1 outside islands; inside an island, the list's marker index. `item` and `$index` are in
   // scope in `nodes`; `track` (or the index) keys rows.
-  | { kind: 'for'; item: string; list: string; track: string | null; aliases: { name: string; of: string }[]; nodes: IRNode[]; empty: IRNode[] | null; block: number; transition?: { name: string | null; options: string | null } }
+  | { kind: 'for'; item: string; list: string; /** file:line:col: @for (item of list), for the server's errors (#842 P7) */ at: string; track: string | null; aliases: { name: string; of: string }[]; nodes: IRNode[]; empty: IRNode[] | null; block: number; transition?: { name: string | null; options: string | null } }
 // scope: which @if branch the element is in ("block.branch"); undefined at the top level.
 /** An element's (type.mods)="handler"; mods are #444's modifiers, as written. */
 export type IREvent = { index: number; type: string; handler: string; scope?: string; mods?: string[] }
@@ -186,6 +186,10 @@ function preloadAssets(parsed: ParsedFile): void {
   }
   visit(parsed.nodes)
 }
+
+// A file as server messages name it (#842 P7 review): from its src/ folder on, else its last two parts, never the whole
+// path (the server module, or a client route's render module in the browser, carries it).
+const shortFile = (file: string) => { const f = file.replace(/\\/g, '/'); return /(?:^|\/)(src\/.*)$/.exec(f)?.[1] ?? f.split('/').slice(-2).join('/') }
 
 /**
  * The body of each <svg> an <icon> became, emitted right after its open tag. Keyed by the element object itself, so
@@ -608,7 +612,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       out = parent
       scopeKey = parentScope
       loopNames = parentLoop
-      out.push({ kind: 'for', item: node.item, list: node.list, track: node.track, aliases: node.aliases.map(({ name, of }) => ({ name, of })), nodes, empty, block, ...(tr ? { transition: { name: tr.name, options: tr.options } } : {}) })
+      const where = new ClarusError('', file, source, node.listStart)
+      out.push({ kind: 'for', item: node.item, list: node.list, at: `${shortFile(file)}:${where.line}:${where.column}: @for (${node.item} of ${node.list.replace(/\s+/g, ' ')})`, track: node.track, aliases: node.aliases.map(({ name, of }) => ({ name, of })), nodes, empty, block, ...(tr ? { transition: { name: tr.name, options: tr.options } } : {}) })
       return
     }
     if (node.type === 'raw') return emitStatic(node.value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
