@@ -11,7 +11,7 @@ import { analyzeScript, checkServerGlobals, importedAs, lensesOfState, sharedSto
 import { propLocal } from './shared.ts'
 
 export type IRNode =
-  | { kind: 'static'; html: string }
+  | { kind: 'static'; html: string; /** The server leaves it out when a parent passed this attribute (#830 P3). */ unless?: string }
   | { kind: 'hole'; expr: string; reactive: boolean; index: number; json?: true } // index = -1 when not reactive; json: JSON-LD
   // children: content for the default slot; fills: content for named slots (@slot('name') { … }).
   // region: inside an island, a component whose props read state or that wraps content gets markers so the browser
@@ -194,7 +194,7 @@ function preloadAssets(parsed: ParsedFile): void {
  */
 const iconBodies = new WeakMap<object, string>()
 
-export function lower(parsed: ParsedFile, file: string, source: string, options: { collapseWhitespace?: boolean; icon?: IconResolver; base?: string; passedBound?: string[] | '*' } = {}): ComponentIR {
+export function lower(parsed: ParsedFile, file: string, source: string, options: { collapseWhitespace?: boolean; icon?: IconResolver; base?: string; passedBound?: string[] | '*'; passable?: WeakSet<object> } = {}): ComponentIR {
   // Vite's base for root-relative URL attributes; none at '/' (the output is then exactly as without one).
   const base = options.base && options.base !== '/' ? options.base : undefined
   const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
@@ -452,7 +452,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
 
   const emitStatic = (html: string) => {
     const last = out[out.length - 1]
-    if (last?.kind === 'static') last.html += html
+    if (last?.kind === 'static' && !last.unless) last.html += html
     else out.push({ kind: 'static', html })
   }
 
@@ -965,7 +965,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     let selectValue: string | undefined
     let engine = false
     for (const a of attrs) {
-      if (a.kind === 'static') emitStatic(a.value === true ? ` ${a.name}` : ` ${a.name}="${base ? baseUrl(base, a.name, a.value) : a.value}"`)
+      if (a.kind === 'static' && options.passable?.has(a)) out.push({ kind: 'static', html: a.value === true ? ` ${a.name}` : ` ${a.name}="${base ? baseUrl(base, a.name, a.value) : a.value}"`, unless: a.name })
+      else if (a.kind === 'static') emitStatic(a.value === true ? ` ${a.name}` : ` ${a.name}="${base ? baseUrl(base, a.name, a.value) : a.value}"`)
       else if (a.kind === 'event') {
         if (!stateful) fail('event bindings need a <script> with state; this component is static', a.start)
         const { type, mods } = splitEvent(a.name)
@@ -986,7 +987,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         readExpr(a.expr, a.start)
         const reactive = stateful && (referencesNames(a.expr, scriptScope) || referencesNames(a.expr, loopNames))
         // Written attributes win over the spread's (class and style merge, in the fold): their names, lowercase.
-        const skip = [...new Set(attrs.filter((x) => x !== a && x.kind !== 'event').map((x) => x.name.toLowerCase()))]
+        // Not a passable static (#830 P3): the passed value renders in its place.
+        const skip = [...new Set(attrs.filter((x) => x !== a && x.kind !== 'event' && !(x.kind === 'static' && !!options.passable?.has(x) && a.kind === 'prop' && a.expr === '__cl_attrs')).map((x) => x.name.toLowerCase()))]
         const at = new ClarusError('', file, source, a.start)
         const node_ = { kind: 'attr' as const, name: '...', value: { expr: a.expr }, reactive, index: -1, tag: node.tag, skip, ...(a.expr === '__cl_attrs' ? {} : { where: `${file}:${at.line}:${at.column}` }), ...(base ? { base } : {}) }
         if (reactive) dynamic.push(node_)

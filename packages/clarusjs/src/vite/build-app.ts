@@ -187,7 +187,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     }
     // Pages, server routes, public files and redirects that start with the base itself (/about/ base, /about
     // route): their links look like the base's own. Before the redirects' old paths join the routes below.
-    checkPublicGuards(builder.config.root, builder.config.publicDir, files.folders)
+    checkPublicGuards(builder.config.root, builder.config.publicDir, files.folders, files.pages(builder.config.root).map((f) => relative(builder.config.root, f).split(sep).join('/')))
     for (const clash of baseClashes(builder.config.base, [...pageRoutes, ...server.map((x) => x.route)], publicFiles(builder.config.publicDir), Object.keys(options.redirects ?? {}))) {
       builder.config.logger.warn(`clarusjs: ${clash}: links to it can't be told from links under the base; rename it or the base`)
     }

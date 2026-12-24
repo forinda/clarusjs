@@ -541,3 +541,8 @@ test('#1713 review: a cancelled swap keeps the shared sheet while the current sw
   await Promise.all([a, b])
   expect([waited.isConnected, document.head.querySelectorAll('link[href="/shared3.css"]').length, document.body.textContent]).toEqual([true, 1, 'B'])
 })
+
+test('#1791 review: an empty title template is none, as on the server: the page keeps its own title', async () => {
+  await swapIn(doc('<html><head><title>L</title></head><body><cl-head data-cl-page><title>Pricing</title></cl-head></body></html>'), '')
+  expect(document.title).toBe('Pricing')
+})

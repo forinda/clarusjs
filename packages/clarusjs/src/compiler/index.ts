@@ -236,7 +236,7 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   }
   // Lowered as components (__cl_fills_k) after the rest, so nothing above takes them for the layout's own markup.
   if (parentFills) parsed.nodes.push(...parentFills)
-  const ir = lower(parsed, options.file, source, { collapseWhitespace: options.collapseWhitespace, icon: options.icon, base: options.base, passedBound: shipping.get(parsed) })
+  const ir = lower(parsed, options.file, source, { collapseWhitespace: options.collapseWhitespace, icon: options.icon, base: options.base, passedBound: shipping.get(parsed), passable })
   warnings.push(...ir.warnings)
   return { ir, css, warnings, source, ...(parsed.serverScript ? { serverScript: parsed.serverScript.tag } : {}) }
 }
@@ -378,6 +378,9 @@ function fallThrough(parsed: ReturnType<typeof parse>, island: boolean): void {
 const shipping = new WeakMap<ReturnType<typeof parse>, string[] | '*'>()
 
 type El = Extract<ReturnType<typeof parse>['nodes'][number], { type: 'element' }>
+// A root's static attributes a parent may pass (#830 P3): a WeakSet, so the syntax tree's public types don't change.
+const passable = new WeakSet<object>()
+
 function fallOnto(parsed: ReturnType<typeof parse>, root: El, island: boolean): void {
   // Not onto elements that load something (iframe, embed…): a spread could set what they load.
   if (SPREAD_REFUSED.has(root.tag.toLowerCase())) return
@@ -388,7 +391,9 @@ function fallOnto(parsed: ReturnType<typeof parse>, root: El, island: boolean): 
   const own = root.attrs.findIndex((a) => a.kind === 'prop' && a.name === '...')
   if (own !== -1) {
     const spread = root.attrs[own] as Extract<El['attrs'][number], { kind: 'prop' }>
-    root.attrs[own] = { ...spread, expr: `{ ...(${spread.expr}), ...(({ style: __cl_s, ...__cl_r }) => __cl_r)(__cl_attrs) }` }
+    // An ARIA id list both set is joined, own ids first, as on a written one (#1791 review): both relationships stay.
+    const lists = JSON.stringify(ID_LISTS)
+    root.attrs[own] = { ...spread, expr: `((__cl_o, __cl_p) => ({ ...__cl_o, ...__cl_p, ...Object.fromEntries(${lists}.filter((__cl_k) => __cl_o?.[__cl_k] != null && __cl_p[__cl_k] != null).map((__cl_k) => [__cl_k, __cl_o[__cl_k] + " " + __cl_p[__cl_k]])) }))((${spread.expr}), (({ style: __cl_s, ...__cl_r }) => __cl_r)(__cl_attrs))` }
     if (island) shipping.set(parsed, '*')
   } else root.attrs.push({ kind: 'prop', name: '...', expr: '__cl_attrs', start: root.start })
   // An attribute the root writes itself that a parent may pass: the passed one wins, null included (it removes it). In
@@ -400,21 +405,24 @@ function fallOnto(parsed: ReturnType<typeof parse>, root: El, island: boolean): 
     const name = a.name.toLowerCase()
     if (a.kind === 'event' || a.name === '...' || name === 'style' || name === 'class' || ID_LISTS.includes(name) || !(PASSED.test(name) || element.includes(name))) continue
     if (a.kind === 'prop' && a.name.startsWith('style.')) continue
-    const ownValue = a.kind === 'static' ? JSON.stringify(a.value) : a.kind === 'prop' ? `(${a.expr})` : a.kind === 'interp' ? `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')` : undefined
+    // Static: kept as written (its type, entities and property handling stay), the server leaves it out when one is
+    // passed. Bound: the passed value in its expression, shipped to an island for its browser wiring.
+    if (a.kind === 'static') { passable.add(a); continue }
+    const ownValue = a.kind === 'prop' ? `(${a.expr})` : a.kind === 'interp' ? `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')` : undefined
     if (ownValue === undefined) continue
     const key = JSON.stringify(a.name)
     root.attrs[i] = { kind: 'prop', name: a.name, expr: `(${key} in __cl_attrs ? __cl_attrs[${key}] : ${ownValue})`, start: a.start }
-    if (island && a.kind !== 'static') shipped.push(a.name)
+    if (island) shipped.push(a.name)
   }
   if (shipped.length && shipping.get(parsed) !== '*') shipping.set(parsed, shipped)
   // ponytail: a root with its own [...] takes no passed style (as before 0.38): its spread may set style itself, and the
   // fold of both needs styleWithout in the browser too. Upgrade path: fold the passed style into the merged spread.
-  if (own !== -1) return
   for (const [i, a] of root.attrs.entries()) {
     if (a.kind !== 'static' || typeof a.value !== 'string' || !ID_LISTS.includes(a.name.toLowerCase())) continue
     const more = `__cl_attrs[${JSON.stringify(a.name)}] == null ? "" : " " + __cl_attrs[${JSON.stringify(a.name)}]`
     root.attrs[i] = { kind: 'interp', name: a.name, parts: [a.value, { expr: more, start: a.start }], start: a.start }
   }
+  if (own !== -1) return
   // style, on an element (a component root gets it in the spread, as a prop): after a static one of the root's own; the
   // root's own [style] wins; else the passed one, since an element's spread skips style.
   if (parsed.imports.some((i) => i.name === root.tag)) return

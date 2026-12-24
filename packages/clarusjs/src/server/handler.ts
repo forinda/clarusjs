@@ -535,13 +535,16 @@ export function isPageFile(file: string): boolean {
 export function routeFromFile(file: string, folders: Folder[] = PAGES): string {
   // A (name) folder is a route group (#847·3, since 0.38): it organises pages, their layouts and guards, and leaves the
   // URL. Only the URL: what scopes by folder (guards, +config.ts, layouts) walks filePath, groups kept.
-  return filePath(file, folders).replace(/\/\([^/()]+\)(?=\/|$)/g, '') || '/'
+  // Folders only (#1791 review): a file named (report).tscl is a page at /(report).
+  return filePath(file, folders, true)
 }
 
-/** A route file's path under its folder's prefix, as routeFromFile but with its (name) folders kept. */
-function filePath(file: string, folders: Folder[]): string {
+/** A route file's path under its folder's prefix, as routeFromFile but with its (name) folders kept (unless `url`). */
+function filePath(file: string, folders: Folder[], url = false): string {
   const found = folderOf(file, folders)
-  const path = (found ? `/${found.rest}` : file).replace(/\.[^./]+$/, '').replace(/\/index$/, '')
+  let path = found ? `/${found.rest}` : file
+  if (url) path = path.replace(/\/\([^/()]+\)(?=\/)/g, '')
+  path = path.replace(/\.[^./]+$/, '').replace(/\/index$/, '')
   return ((found?.prefix ?? '') + path) || '/'
 }
 

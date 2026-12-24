@@ -1,7 +1,7 @@
 // #847·3: a (name) folder leaves the URL but still scopes what's in it: its +guard.ts guards its pages, endpoints and
 // client routes' data, and its +config.ts sets its endpoints' body limit, while pages outside the group stay unguarded.
 import { expect, test } from 'vitest'
-import { createHandler, folderChain } from '../../src/server/handler.ts'
+import { createHandler, folderChain, routeFromFile } from '../../src/server/handler.ts'
 import type { Folder } from '../../src/server/folders.ts'
 
 const deny = async () => ({ guard: () => new Response('no', { status: 401 }) })
@@ -61,4 +61,11 @@ test('a group\'s +config.ts sets the body limit of its endpoints', async () => {
   const h = app()
   expect(await h.routeBodyLimit('https://x.test/upload', 'POST')).toBe(5000)
   expect(await h.routeBodyLimit('https://x.test/api/save', 'POST')).toBeUndefined() // the site's
+})
+
+test('#1791 review: a file named (report) is a page at /(report); only folders are groups', () => {
+  expect(routeFromFile('/src/pages/(report).tscl')).toBe('/(report)')
+  expect(routeFromFile('/src/pages/(shop)/(report).ts')).toBe('/(report)')
+  expect(routeFromFile('/src/pages/(shop)/index.tscl')).toBe('/')
+  expect(routeFromFile('/src/pages/(shop)/cart/index.tscl')).toBe('/cart')
 })

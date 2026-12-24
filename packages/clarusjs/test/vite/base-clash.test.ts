@@ -65,3 +65,27 @@ test('#1347: [[...rest]] clashes like [...rest]; a bracketed literal (v[2]) is n
   expect(baseClashes('/[a-b]/', ['/[a-b]/x'], [])).toEqual(['route /[a-b]/x starts with the base /[a-b]/'])
   expect(baseClashes('/en/', ['/[a-b]'], [])).toEqual([])
 })
+
+test('#1791 review: a guarded group page covers what is served under its URL: its __data.json, its fragment', async () => {
+  const { publicUnderGuards } = await import('../../src/vite/base-clash.ts')
+  const found = publicUnderGuards(['/feed/__data.json', '/feed/index.frag.html', '/feeds.json'], ['src/pages/(app)/+guard.ts'], undefined, ['src/pages/(app)/feed.tscl'])
+  expect(found).toEqual(['/feed/__data.json ((app)/+guard.ts)', '/feed/index.frag.html ((app)/+guard.ts)'])
+})
+
+test('#1791 review: only real route files count; a colocated catalog.json is neither page nor endpoint', async () => {
+  const { checkPublicGuards } = await import('../../src/vite/base-clash.ts')
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const root = mkdtempSync(join(tmpdir(), 'cl-guard-'))
+  mkdirSync(join(root, 'src/pages/(shop)'), { recursive: true })
+  mkdirSync(join(root, 'public'))
+  writeFileSync(join(root, 'src/pages/(shop)/+guard.ts'), '')
+  writeFileSync(join(root, 'src/pages/(shop)/catalog.json'), '{}')
+  writeFileSync(join(root, 'src/pages/(shop)/orders.ts'), '')
+  writeFileSync(join(root, 'public/catalog'), '')
+  expect(() => checkPublicGuards(root, join(root, 'public'))).not.toThrow()
+  writeFileSync(join(root, 'public/orders'), '')
+  expect(() => checkPublicGuards(root, join(root, 'public'))).toThrow(/\/orders \(\(shop\)\/\+guard\.ts\)/)
+  expect(() => checkPublicGuards(root, join(root, 'public'), undefined, ['src/pages/(shop)/catalog.tscl'])).toThrow(/\/catalog \(\(shop\)\/\+guard\.ts\)/)
+})

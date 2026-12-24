@@ -27,7 +27,8 @@ export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: Server
   // An island's own level (top) joins its parts when it places a slot: the content may await (#430, #465).
   const ctx = top?.top ? { island: top.island } : top
   const parts = nodes.map((n) => {
-    if (n.kind === 'static') return JSON.stringify(n.html)
+    // A root attribute a parent may pass (#830 P3): on the server, left out when one is passed (passedHtml renders it).
+    if (n.kind === 'static') return n.unless && ctx ? `(${JSON.stringify(n.unless)} in __cl_attrs ? "" : ${JSON.stringify(n.html)})` : JSON.stringify(n.html)
     // The fill (called with what the slot passes, when it takes data: #455), or the fallback.
     if (n.kind === 'slot') {
       const data = n.props.length ? `{ ${n.props.map((p) => `${p.name === '__proto__' ? '["__proto__"]' : p.name}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }` : 'undefined'

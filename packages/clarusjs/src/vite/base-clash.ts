@@ -65,8 +65,9 @@ export function publicUnderGuards(files: readonly string[], guards: readonly str
     if (/\/\([^/()]+\)(?=\/|$)/.test(dir)) for (const r of routes) {
       if (!r.startsWith(`${found.dir}${dir}/`) || !isPageFile(r)) continue
       const route = routeFromFile(`/${r}`, folders)
+      // The route's own URL and what is served under it: its __data.json, its index.frag.html (#1791 review).
       const re = routeRegex(route)
-      covers.push((file) => re.test(file))
+      covers.push((file) => file.split('/').some((_, i, segs) => i > 0 && re.test(segs.slice(0, i + 1).join('/'))))
       const segs = route.split('/').filter(Boolean)
       for (let n = base.split('/').filter(Boolean).length + 1; n < segs.length; n++) {
         if (segs.slice(0, n).some((s) => segmentParam(s))) break
@@ -79,11 +80,14 @@ export function publicUnderGuards(files: readonly string[], guards: readonly str
   return files.flatMap((file) => at.filter((g) => g.covers.some((c) => c(file))).map((g) => `${file} (${g.name})`))
 }
 
-/** The route files (pages and endpoints) in the route folders, as root-relative paths. */
-function routeFilesIn(root: string, folders: Folder[]): string[] {
+/**
+ * The endpoints in the route folders, as root-relative paths: .ts files, as the server entry finds them (not .load.ts,
+ * .d.ts or + files). Pages come from the plugin, which knows the page extensions (#1791 review: not any file there).
+ */
+function endpointsIn(root: string, folders: Folder[]): string[] {
   return folders.flatMap((folder) => {
     try {
-      return readdirSync(join(root, folder.dir), { recursive: true, encoding: 'utf8' }).map((f) => `${folder.dir}/${f.split(sep).join('/')}`)
+      return readdirSync(join(root, folder.dir), { recursive: true, encoding: 'utf8' }).map((f) => `${folder.dir}/${f.split(sep).join('/')}`).filter((f) => /\.ts$/.test(f) && !/\.(load|d)\.ts$/.test(f) && !/(^|\/)\+[^/]*$/.test(f))
     } catch {
       return []
     }
@@ -102,7 +106,7 @@ export function guardsIn(root: string, folders: Folder[] = PAGES): string[] {
 }
 
 /** Throws when a public file sits under a guarded folder (build and dev alike, so it can't pass in dev and leak later). */
-export function checkPublicGuards(root: string, publicDir: string | false, folders: Folder[] = PAGES): void {
-  const found = publicUnderGuards(publicFiles(publicDir), guardsIn(root, folders), folders, routeFilesIn(root, folders))
+export function checkPublicGuards(root: string, publicDir: string | false, folders: Folder[] = PAGES, pages: readonly string[] = []): void {
+  const found = publicUnderGuards(publicFiles(publicDir), guardsIn(root, folders), folders, [...pages, ...endpointsIn(root, folders)])
   if (found.length) throw new Error(`clarusjs: public files are served before any route, so their folder's guard never runs for them: ${found.join(', ')}. Move them out of public/ and serve them from an endpoint under the guard.`)
 }

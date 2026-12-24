@@ -246,7 +246,7 @@ test('#910·7 (0.38): enter / exit say the state only as data-state: the data-op
   expect(fresh.hasAttribute('data-closed')).toBe(false)
   expect(fresh.getAttribute('data-state')).toBe('closed')
   await done
-  expect(el.hasAttribute('data-ending-style')).toBe(false)
+  expect(fresh.hasAttribute('data-ending-style')).toBe(false)
 })
 
 /** Stub getAnimations: `running` lists each element's animations (with their end time; Infinity never ends). */

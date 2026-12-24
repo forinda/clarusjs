@@ -78,6 +78,43 @@ test('an island ships only the passed values its own bindings would overwrite: n
 
 test('an @extends component\'s element attributes are passed too, so the passed one wins over the root\'s own', async () => {
   const child = "@extends button\n<button type=\"button\" class=\"btn\"><slot /></button>\n"
-  expect(tag(await render(child, "@import child from './child.tscl'\n<child type=\"submit\">Go</child>\n"), 'button')).toBe('<button type="submit" class="btn">')
+  expect(tag(await render(child, "@import child from './child.tscl'\n<child type=\"submit\">Go</child>\n"), 'button')).toBe('<button class="btn" type="submit">')
   expect(tag(await render(child, "@import child from './child.tscl'\n<child>Go</child>\n"), 'button')).toBe('<button type="button" class="btn">')
+})
+
+// #1791 review
+test('review: a static root attribute stays static: its entities render once, and none passed keeps it', async () => {
+  const child = '<div aria-label="A &amp; B" data-x="1&lt;2"><slot /></div>\n'
+  expect(tag(await render(child, "@import child from './child.tscl'\n<child>x</child>\n"), 'div')).toBe('<div aria-label="A &amp; B" data-x="1&lt;2">')
+  expect(tag(await render(child, "@import child from './child.tscl'\n<child aria-label=\"C\">x</child>\n"), 'div')).toBe('<div data-x="1&lt;2" aria-label="C">')
+})
+
+test('review: @extends input keeps its static type for [(value)], a number model writes a number', () => {
+  const src = "@extends input\n<script lang=\"ts\">\n  let n = defModel<number>(() => 0)\n</script>\n<input type=\"number\" [(value)]=\"n\" />\n"
+  const client = compile(src, { file: 'num.tscl', target: 'client' }).code
+  const plain = compile(src.replace('@extends input\n', ''), { file: 'num.tscl', target: 'client' }).code
+  expect(client.replace(/__cl_attrs[^\n]*\n/g, '')).toBe(plain.replace(/__cl_attrs[^\n]*\n/g, ''))
+})
+
+test('review: a custom element root with a static role attaches (no __cl_attrs it doesn\'t declare)', async () => {
+  const child = "<script>\n  let n = state(0)\n</script>\n<x-widget role=\"button\" (click)=\"n++\">{{ n }}</x-widget>\n"
+  const client = compile(child, { file: 'child.tscl', target: 'client' }).code
+  expect(client).not.toContain('__cl_attrs')
+  await mountIsland(child, "@import child from './child.tscl'\n<child role=\"link\" />\n")
+  expect(document.querySelector('x-widget')!.getAttribute('role')).toBe('link')
+})
+
+test('review: new props from a parent replace the passed attributes an island keeps for its bindings', () => {
+  const child = "<script>\n  let open = state(false)\n</script>\n<button type=\"button\" [data-state]=\"open ? 'open' : 'closed'\" (click)=\"open = !open\">t</button>\n"
+  const client = compile(child, { file: 'child.tscl', target: 'client' }).code
+  expect(client).toContain('let __cl_attrs = __cl_props.__cl_attrs ?? {};')
+  expect(client).toMatch(/return \(__cl_p\) => __cl_batch\(\(\) => \{\n {4}__cl_attrs = __cl_p\.__cl_attrs \?\? \{\};/)
+})
+
+test('review: a root with its own [...] keeps both ids of an ARIA id list, its own first', async () => {
+  const page = "@import child from './child.tscl'\n<child aria-describedby=\"extra\" role=\"note\">x</child>\n"
+  const spread = "<div [...]=\"{ 'aria-describedby': 'hint', role: 'group' }\"><slot /></div>\n"
+  expect(tag(await render(spread, page), 'div')).toBe('<div aria-describedby="hint extra" role="note">')
+  const written = "<div aria-describedby=\"hint\" [...]=\"{ title: 'own' }\"><slot /></div>\n"
+  expect(tag(await render(written, page), 'div')).toBe('<div aria-describedby="hint extra" title="own" role="note">')
 })
