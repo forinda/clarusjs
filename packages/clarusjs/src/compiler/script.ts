@@ -133,7 +133,7 @@ function memo(cache: Map<string, N>, code: string, parse: (code: string) => N): 
   return ast
 }
 
-function parseScript(code: string, file = '<script>', source = code, offset = 0): N {
+export function parseScript(code: string, file = '<script>', source = code, offset = 0): N {
   return memo(scripts, code, () => parseScriptOnce(code, file, source, offset))
 }
 
@@ -1405,6 +1405,29 @@ export function referencesNames(expr: string, names: Set<string>, direct = false
     if (node.type === 'Property' && node.shorthand && active.has(node.value?.name)) found = true
     return undefined
   })
+  return found
+}
+
+/**
+ * #884 P4: how a template expression reads `name` as another library's store, as the template renders: `name.get()`,
+ * `name.getState()`, `name.getSnapshot()` called, or with `value`, `name.value`. Code only (not strings or comments),
+ * not where a local binding shadows it (a callback's parameter), and not in a function the expression holds for later
+ * ([use]'s handlers); callbacks that run as it renders (map's) count. Undefined if none, or it doesn't parse.
+ */
+export function storeRead(expr: string, name: string, value: boolean): string | undefined {
+  let found: string | undefined
+  let js: string
+  try { js = stripExpr(expr).code } catch { return undefined }
+  try {
+    walkNames(parseExpr(js), js, new Set([name]), (node, active, parent, key) => {
+      if (found || held(node, parent, key)) return ''
+      if (node.type !== 'MemberExpression' || node.computed || node.object.type !== 'Identifier' || !active.has(node.object.name)) return undefined
+      const prop = node.property.name as string
+      if (value && prop === 'value') found = `${name}.value`
+      else if (/^(get|getState|getSnapshot)$/.test(prop) && parent?.type === 'CallExpression' && key === 'callee') found = `${name}.${prop}()`
+      return undefined
+    })
+  } catch { return undefined }
   return found
 }
 

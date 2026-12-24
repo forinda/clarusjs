@@ -73,6 +73,43 @@ export function depth(opts: { d?: number } | undefined, name: string): number {
   return d
 }
 
+const LOCATED = Symbol.for('clarusjs.located')
+
+/**
+ * A @for list's items, for the server (#842 P7): none for null or undefined (@empty renders), else what it iterates,
+ * and for anything that can't be iterated an error that names the @for (`where`: file:line:col: @for (r of list)).
+ * @internal
+ */
+export function forRows(list: unknown, where: string): unknown[] {
+  if (list == null) return []
+  // read once, as a spread does: a getter may give it only the first time
+  const iterate = (list as { [Symbol.iterator]?: unknown })[Symbol.iterator]
+  if (typeof iterate !== 'function') {
+    const kind = typeof list === 'object' ? 'an object' : `a${/^[aeiou]/.test(typeof list) ? 'n' : ''} ${typeof list}`
+    throw new TypeError(`${where} needs a list (an array or another iterable), not ${kind}`)
+  }
+  return [...{ [Symbol.iterator]: () => (iterate as () => Iterator<unknown>).call(list) }]
+}
+
+/**
+ * A @for row's render, for the server (#842 P7): an error in it says which @for and which row (the first error's
+ * place only, so a list inside a row says its own), the error kept as its cause. A promise (a row that awaits) too.
+ * @internal
+ */
+export function forRow<A extends unknown[], R>(where: string, render: (item: unknown, i: number, ...rest: A) => R): (item: unknown, i: number, ...rest: A) => R {
+  const located = (err: unknown, i: number) => {
+    if ((err as { [LOCATED]?: true } | null)?.[LOCATED]) return err
+    let text: string
+    try { text = err instanceof Error ? err.message : String(err) } catch { text = 'a value that has no text' } // Object.create(null)
+    return Object.assign(new Error(`${where}, row ${i + 1}: ${text}`, { cause: err }), { [LOCATED]: true })
+  }
+  return (item, i, ...rest) => {
+    let out: R
+    try { out = render(item, i, ...rest) } catch (err) { throw located(err, i) }
+    return out instanceof Promise ? (out.catch((err: unknown) => { throw located(err, i) }) as R) : out
+  }
+}
+
 /**
  * The parts of a template level that calls components or places slots (#430): joined into a string, or into a
  * promise of one when a part is a promise (a component that awaits in its <script server>). @internal

@@ -6,6 +6,7 @@ import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { componentIndex, type ComponentNames, type ParsedFile } from 'clarusjs/compiler'
 import { projectAliases, resolveAlias, type Alias } from '../../clarusjs/src/vite/aliases.ts' // the build's own rules, bundled
+import { installedLibraryNames } from '../../clarusjs/src/vite/libraries.ts' // likewise
 import { blankFences, blankOut, scan } from './blank.ts'
 import { kebabOf } from './tag-names.ts'
 import type { Compiler } from './compiler.ts'
@@ -44,7 +45,8 @@ export class Project {
   /** Format Document: the project's Prettier with the plugin (trusted, and both installed), else none. */
   format: Formatter | undefined
 
-  constructor(readonly root: string, readonly compiler: Compiler) {}
+  /** `apps`: folders under the root that are projects of their own (appRoots()), left to them. */
+  constructor(readonly root: string, readonly compiler: Compiler, private readonly apps: readonly string[] = []) {}
 
   /** Index every .tscl file under the root, and Markdown files under a src/pages folder. */
   async load(): Promise<void> {
@@ -53,7 +55,7 @@ export class Project {
       try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return [] }
       return entries.flatMap((e) => {
         const path = join(dir, e.name)
-        if (e.isDirectory()) return IGNORED.has(e.name) ? [] : walk(path)
+        if (e.isDirectory()) return IGNORED.has(e.name) || this.apps.includes(path) ? [] : walk(path)
         if (e.name.endsWith('.tscl')) return [path]
         if (e.name.endsWith('.md') && path.includes(`${sep}src${sep}pages${sep}`)) return [path]
         return []
@@ -152,7 +154,8 @@ export class Project {
     // A tool writes it, but it may be stale or hand-edited: only names to package paths (one, or several) count.
     const pkg = (v: unknown) => typeof v === 'string' && !v.startsWith('/')
     const entries = written?.names && typeof written.names === 'object' ? Object.entries(written.names) : []
-    const libraries: ComponentNames = Object.fromEntries(entries.filter(([, v]) => pkg(v) || (Array.isArray(v) && v.length > 0 && v.every(pkg))))
+    // None written yet (a fresh clone, #879·5): the dependencies that describe their components.
+    const libraries: ComponentNames = written === undefined ? installedLibraryNames(this.root) : Object.fromEntries(entries.filter(([, v]) => pkg(v) || (Array.isArray(v) && v.length > 0 && v.every(pkg))))
     return { ...libraries, ...own }
   }
 
@@ -195,7 +198,33 @@ export class Project {
   }
 }
 
-/** The project a file belongs to: the deepest workspace folder holding it, else the loose one. */
+/**
+ * The apps inside a workspace folder (#879·2): each folder below it with a package.json and a src folder, as the build
+ * and the content mapper see an app (its components, its .clarusjs/components.json, its clarusjs). A monorepo opened at
+ * its root gets one project per app, so names resolve as they do in that app.
+ */
+export function appRoots(root: string): string[] {
+  const found: string[] = []
+  const walk = (dir: string): void => {
+    let entries: import('node:fs').Dirent[] = []
+    try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return }
+    if (dir !== root && entries.some((e) => e.isFile() && e.name === 'package.json') && entries.some((e) => e.isDirectory() && e.name === 'src')) found.push(dir)
+    for (const e of entries) if (e.isDirectory() && !IGNORED.has(e.name)) walk(join(dir, e.name))
+  }
+  walk(root)
+  return found
+}
+
+/**
+ * A workspace folder's projects (#879·2): the folder, then each app in it, each leaving the apps below it to theirs
+ * (an app inside an app too, #879·2 review).
+ */
+export function projectRoots(root: string): { dir: string; apps: string[] }[] {
+  const apps = appRoots(root)
+  return [root, ...apps].map((dir) => ({ dir, apps: apps.filter((a) => a.startsWith(dir + sep)) }))
+}
+
+/** The project a file belongs to: the deepest project root holding it (an app in a folder, the folder), else the loose one. */
 export function pickProject(projects: Project[], path: string, loose: Project): Project {
   let best: Project | undefined
   for (const p of projects) if ((path === p.root || path.startsWith(p.root + sep)) && (!best || p.root.length > best.root.length)) best = p

@@ -111,6 +111,8 @@ test('in an island, a wrapped @for compiles to transitionFor from clarusjs/motio
   expect(client).toContain("import { transitionFor as __cl_tf } from 'clarusjs/motion'")
   expect(client).toMatch(/__cl_tf\(__cl_root, 0, [\s\S]*, 'list', undefined\)/)
   expect(client).not.toContain('__cl_for(')
-  expect(compile(list(true), { file: 'x.tscl', target: 'server', clientUrl: '/x' }).code).toBe(compile(list(false), { file: 'x.tscl', target: 'server', clientUrl: '/x' }).code)
+  // the same but for the @for's column in its error location (#842 P7): the wrapper comes before it on its line
+  const server = (wrapped: boolean) => compile(list(wrapped), { file: 'x.tscl', target: 'server', clientUrl: '/x' }).code.replace(/x\.tscl:\d+:\d+/g, 'x.tscl')
+  expect(server(true)).toBe(server(false))
   expect(compileError("<ul>@transition ('list') { @for (x of [1]; track x) { <li>{{ x }}</li> } }</ul>").message).toContain('@transition runs in the browser')
 })

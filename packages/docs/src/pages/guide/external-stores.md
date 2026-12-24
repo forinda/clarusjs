@@ -23,6 +23,8 @@ Both buttons below use one store with Zustand's contract. Click one and both upd
 <externalCounter />
 <externalCounter />
 
+Read straight in an island's template (`{{ counter.getState().n }}`), a store shows the value it had on the server and never updates: nothing subscribes to it. The `foreign-store` [lint rule](/guide/lint#rules) points that out.
+
 `from(source, options)` takes:
 
 - `get()`: reads the store's value. It runs when `from()` is called (that's the value the server renders, and the one an island starts from) and again on each change, whatever the store passes to its listeners.

@@ -24,20 +24,29 @@ function importAt(project: Project, path: string, text: string, offset: number):
   return tag && imports.find((i) => namesImport(tag.name, i.name))
 }
 
-export function references(project: Project, path: string, text: string, offset: number): Location[] {
+/**
+ * The component's references: resolved in the file's own project, then looked up in `projects` (#879·2 review: every
+ * app in a monorepo is a project of its own, and two may import one shared component), each file once.
+ */
+export function references(project: Project, path: string, text: string, offset: number, projects: Project[] = [project]): Location[] {
   const imp = importAt(project, path, text, offset)
   if (!imp?.target) return []
   const out: Location[] = []
-  // A component used by name (#458) has no @import line: any .tscl file may use it.
-  // ponytail: reads every file's imports, so a by-name component's references cost O(files); index them if it's slow.
-  const byName = project.files().some((f) => f.endsWith('.tscl') && project.importsOf(f).some((i) => i.nameStart < 0 && i.target === imp.target))
-  const files = byName ? new Set([...project.importersOf(imp.target), ...project.files().filter((f) => f.endsWith('.tscl'))]) : project.importersOf(imp.target)
-  for (const file of files) {
-    const fileText = file === path ? text : project.textOf(file) ?? ''
-    const uri = URI.file(file).toString()
-    for (const i of project.importsOf(file).filter((x) => x.target === imp.target)) {
-      if (i.nameStart >= 0) out.push({ uri, range: rangeOf(fileText, i.nameStart, i.nameStart + i.name.length) })
-      for (const t of tagsNamed(fileText, i.name, file)) out.push({ uri, range: rangeOf(fileText, t.at, t.at + t.length) })
+  const seen = new Set<string>()
+  for (const p of projects.includes(project) ? projects : [project, ...projects]) {
+    // A component used by name (#458) has no @import line: any .tscl file may use it.
+    // ponytail: reads every file's imports, so a by-name component's references cost O(files); index them if it's slow.
+    const byName = p.files().some((f) => f.endsWith('.tscl') && p.importsOf(f).some((i) => i.nameStart < 0 && i.target === imp.target))
+    const files = byName ? new Set([...p.importersOf(imp.target), ...p.files().filter((f) => f.endsWith('.tscl'))]) : p.importersOf(imp.target)
+    for (const file of files) {
+      if (seen.has(file)) continue
+      seen.add(file)
+      const fileText = file === path ? text : p.textOf(file) ?? ''
+      const uri = URI.file(file).toString()
+      for (const i of p.importsOf(file).filter((x) => x.target === imp.target)) {
+        if (i.nameStart >= 0) out.push({ uri, range: rangeOf(fileText, i.nameStart, i.nameStart + i.name.length) })
+        for (const t of tagsNamed(fileText, i.name, file)) out.push({ uri, range: rangeOf(fileText, t.at, t.at + t.length) })
+      }
     }
   }
   return out

@@ -135,3 +135,43 @@ test('#1609: a route\'s limit is looked up on the URL toRequest() builds: //x af
   expect(new URL(requestUrl(req('//evil/api/upload'))).pathname).toBe('//evil/api/upload')
   expect(await app.routeBodyLimit(requestUrl(req('//evil/api/upload')), 'POST')).toBeUndefined()
 })
+
+test('#875·4: a response body that fails mid-stream is logged with the request; a client that goes away is not', async () => {
+  const { vi } = await import('vitest')
+  const { createServer, request: send } = await import('node:http')
+  const { sendResponse } = await import('../../src/vite/node.ts')
+  const errors: string[] = []
+  const spy = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => void errors.push(args.map(String).join(' ')))
+  let stopped = false
+  const server = createServer((req, res) => {
+    const body = new ReadableStream<string>({
+      async pull(c) {
+        if (req.url === '/gone') { await new Promise((r) => setTimeout(r, 20)); return void (stopped || c.enqueue('tick\n')) }
+        c.enqueue('one\n')
+        await new Promise((r) => setTimeout(r, 20))
+        // #875·4 review: a source's own error with a code a closed connection also has is still the source's
+        c.error(req.url === '/reset' ? Object.assign(new Error('UPSTREAM_RESET'), { code: 'ECONNRESET' }) : new Error('UPSTREAM_MODEL_FAILED'))
+      },
+      cancel() { stopped = true },
+    }).pipeThrough(new TextEncoderStream())
+    void sendResponse(res, new Response(body))
+  })
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  const { port } = server.address() as import('node:net').AddressInfo
+  try {
+    await new Promise<void>((done) => send({ port, host: '127.0.0.1', path: '/fails?token=s3cret', method: 'POST' }, (res) => res.resume().on('error', () => done()).on('close', done)).on('error', () => done()).end())
+    await expect.poll(() => errors.join('\n')).toMatch(/\[clarusjs\] POST \/fails: the response body failed after it started: Error: UPSTREAM_MODEL_FAILED/)
+    expect(errors.join('\n')).not.toContain('s3cret')
+    await new Promise<void>((done) => send({ port, host: '127.0.0.1', path: '/reset' }, (res) => res.resume().on('error', () => done()).on('close', done)).on('error', () => done()).end())
+    await expect.poll(() => errors.join('\n')).toMatch(/GET \/reset: the response body failed after it started: Error: UPSTREAM_RESET/)
+    const gone = send({ port, host: '127.0.0.1', path: '/gone' }, (res) => res.once('data', () => gone.destroy())).on('error', () => {})
+    gone.end()
+    await expect.poll(() => stopped).toBe(true)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(errors.filter((e) => e.includes('/gone'))).toEqual([])
+  } finally {
+    spy.mockRestore()
+    server.closeAllConnections()
+    await new Promise((done) => server.close(done))
+  }
+})

@@ -140,7 +140,20 @@ export async function sendResponse(res: ServerResponse, response: Response): Pro
   const cookies = response.headers.getSetCookie()
   if (cookies.length) res.setHeader('set-cookie', [...before('set-cookie'), ...cookies])
   if (!response.body) return void res.end()
-  await pipeline(Readable.fromWeb(response.body as import('node:stream/web').ReadableStream), res).catch(() => {})
+  const body = Readable.fromWeb(response.body as import('node:stream/web').ReadableStream)
+  // Which side ended it first (#875·4 review): the connection closing, or the body failing. Listened to before the
+  // pipeline's own listeners, so each is seen before the pipeline tears the other side down. An error's name or code
+  // can't tell them apart: a body's source can fail with ECONNRESET or an AbortError of its own.
+  let first: 'client' | 'body' | undefined
+  res.once('close', () => { first ??= res.writableFinished ? undefined : 'client' })
+  body.once('error', () => { first ??= 'body' })
+  await pipeline(body, res).catch((err: unknown) => {
+    // The client going away (a closed tab, Stop) is normal: the body is cancelled. Anything else is the body's own
+    // failure after the status went out (a model failing mid-answer, #875·4), which nothing else would report.
+    if (first === 'client') return
+    // The path only: a query string may carry a token or a reset code, which a log mustn't keep.
+    console.error(`[clarusjs] ${res.req?.method ?? ''} ${(res.req?.url ?? '').split('?')[0]}: the response body failed after it started:`, err)
+  })
 }
 
 /** Whether an Accept-Encoding header allows `encoding`: named, or through `*`, and not with q=0. */

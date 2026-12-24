@@ -9,9 +9,16 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   // A folder layout's fills for the layouts around it (#850 P2): its `fills` export, by each layout's specifier.
   const given = ir.nodes.filter((n): n is Extract<typeof n, { kind: 'component' }> => n.kind === 'component' && n.name.startsWith('__cl_fills_'))
   if (given.length) ir = { ...ir, nodes: ir.nodes.filter((n) => !given.includes(n as never)), imports: ir.imports.filter((i) => !i.name.startsWith('__cl_fills_')) }
-  const fills = given.length ? `{ ${given.map((n) => `${n.props.find((p) => p.name === 'for')!.expr}: ${slotsObject(n, asWritten, { island: null })}`).join(', ')} }` : ''
   const all = walk([...ir.nodes, ...given])
-  const html = htmlExpr(ir.nodes, asWritten, { island: ir.stateful ? ir.name : null, top: true })
+  // A template name that a located @for's helpers would be shadowed by (#842 P7 review: @for (__cl_row of …), free
+  // outside an island): its loops render as before, without the location.
+  const plainFor = renderImports || all.some((n) => [
+    ...(n.kind === 'for' ? [n.item, ...n.aliases.map((a) => a.name)] : []),
+    ...(n.kind === 'let' ? [n.name] : []),
+    ...(n.kind === 'await' ? [n.then?.name, n.catch?.name] : []),
+  ].some((x) => x?.includes('__cl_row')))
+  const fills = given.length ? `{ ${given.map((n) => `${n.props.find((p) => p.name === 'for')!.expr}: ${slotsObject(n, asWritten, { island: null, browser: plainFor })}`).join(', ')} }` : ''
+  const html = htmlExpr(ir.nodes, asWritten, { island: ir.stateful ? ir.name : null, top: true, browser: plainFor })
   const used = html + fills
   // A model with options is a signal, read and written as the browser does (#1789)
   const kept = ir.inputs.filter((i) => i.options).map((i) => propLocal(ir, i.name))
@@ -34,6 +41,8 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
     all.some((n) => (n.kind === 'if' || n.kind === 'await') && n.block >= 0) && 'blockHtml as __cl_blockHtml',
     all.some((n) => n.kind === 'await' && n.block < 0) && 'awaitHtml as __cl_awaitHtml',
     all.some((n) => n.kind === 'for' && n.block >= 0) && 'forHtml as __cl_forHtml',
+    used.includes('__cl_rows(') && 'forRows as __cl_rows',
+    used.includes('__cl_row(') && 'forRow as __cl_row',
     all.some((n) => n.kind === 'component' && n.region >= 0) && 'regionHtml as __cl_regionHtml',
     all.some((n) => n.kind === 'slot') && 'slot as __cl_slot',
     used.includes('__cl_persistIds(') && 'persistIds as __cl_persistIds',

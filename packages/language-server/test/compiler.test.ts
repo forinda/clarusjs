@@ -50,3 +50,16 @@ test('a clarusjs above the trusted folder (a parent\'s node_modules) is not the 
   expect(c.source).toBe('bundled')
   expect((globalThis as { __clOuter?: boolean }).__clOuter).toBeUndefined()
 })
+
+test('#879·2 review: an app in a trusted monorepo gets the clarusjs the monorepo hoisted; never one above the trusted folder', async () => {
+  const good = 'export const compile = () => ({ code: "hoisted" }); export const parse = () => ({}); export class ClarusError extends Error {}'
+  const mono = project(good)
+  const app = resolve(mono, 'apps/web')
+  mkdirSync(resolve(app, 'src'), { recursive: true })
+  writeFileSync(resolve(app, 'package.json'), '{"name":"web"}')
+  expect((await loadCompiler(app, true, () => {}, mono)).source).toBe('project')
+  // the app opened as the trusted folder itself: the monorepo's is above it
+  expect((await loadCompiler(app, true, () => {})).source).toBe('bundled')
+  // and nothing without trust
+  expect((await loadCompiler(app, false, () => {}, mono)).source).toBe('bundled')
+})

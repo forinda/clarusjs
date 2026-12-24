@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { installedWithin } from './compiler.ts'
 
 let empty: string | undefined
 /** A `{}` Prettier config file, written once per server. */
@@ -17,10 +18,11 @@ const emptyConfig = () => {
 /** Formats a .tscl file's text (`path` picks the Prettier config). */
 export type Formatter = (text: string, path: string) => Promise<string>
 
-export async function loadFormatter(root: string, trusted: boolean, log: (message: string) => void): Promise<Formatter | undefined> {
+export async function loadFormatter(root: string, trusted: boolean, log: (message: string) => void, boundary = root): Promise<Formatter | undefined> {
   if (!trusted) return undefined
+  // As the compiler is found: the app's, or hoisted by its monorepo inside the trusted folder (#879·2 review).
   const find = (name: string) => {
-    if (!existsSync(join(root, 'node_modules', name, 'package.json'))) return undefined
+    if (!installedWithin(root, boundary, name)) return undefined
     try { return createRequire(join(root, 'package.json')).resolve(name) } catch { return undefined }
   }
   const prettierEntry = find('prettier')

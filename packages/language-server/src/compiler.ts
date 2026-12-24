@@ -3,7 +3,7 @@
 // never the project's code without trust.
 import { createRequire } from 'node:module'
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as bundled from 'clarusjs/compiler'
 
@@ -20,16 +20,29 @@ export type Compiler = {
 
 const BUNDLED: Compiler = { compile: bundled.compile, parse: bundled.parse, ClarusError: bundled.ClarusError, lint: bundled.lint, checkIcons: bundled.checkIcons, source: 'bundled' }
 
-export async function loadCompiler(root: string, trusted: boolean, log: (message: string) => void): Promise<Compiler> {
+/**
+ * Whether `name` is installed for `root`: in its node_modules or one in a folder above it up to `boundary` (the trusted
+ * workspace folder: an app in a monorepo, #879·2 review, gets what the monorepo hoisted), never above that.
+ */
+export function installedWithin(root: string, boundary: string, name: string): boolean {
+  const top = resolve(boundary)
+  for (let dir = resolve(root); ; dir = dirname(dir)) {
+    if (existsSync(join(dir, 'node_modules', name, 'package.json'))) return true
+    if (dir === top || dirname(dir) === dir || !(dir + sep).startsWith(top + sep)) return false
+  }
+}
+
+export async function loadCompiler(root: string, trusted: boolean, log: (message: string) => void, boundary = root): Promise<Compiler> {
   if (!trusted) {
     log('clarusjs: using the compiler bundled with the language server (the workspace isn\'t trusted)')
     return BUNDLED
   }
-  // The project's own clarusjs: the trusted folder's node_modules/clarusjs only. Not a parent folder's (outside what
-  // was trusted), NODE_PATH, or the server's own node_modules. A monorepo opened at a package with clarusjs hoisted
-  // above it gets the bundled compiler.
+  // The project's own clarusjs: in node_modules inside the trusted folder only (the app's, or one the monorepo it's in
+  // hoisted it to). Not a folder's above the trusted one (outside what was trusted), NODE_PATH, or the server's own
+  // node_modules. A monorepo opened at a package with clarusjs hoisted above it gets the bundled compiler. Node then
+  // resolves from the app, so the nearest one wins, which is inside the folder too.
   let entry: string | undefined
-  if (existsSync(join(root, 'node_modules', 'clarusjs', 'package.json'))) {
+  if (installedWithin(root, boundary, 'clarusjs')) {
     try { entry = createRequire(join(root, 'package.json')).resolve('clarusjs/compiler') } catch {}
   }
   if (!entry) {

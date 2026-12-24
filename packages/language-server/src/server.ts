@@ -10,9 +10,10 @@ import { bindingsProvider } from './bindings.ts'
 import { loadCompiler, type Compiler } from './compiler.ts'
 import { loadFormatter } from './format.ts'
 import { createTsclServicePlugin } from './plugin/index.ts'
-import { pickProject, Project } from './project.ts'
+import { projectRoots, pickProject, Project } from './project.ts'
 import { fileRenameEdits } from './references.ts'
 import { tsclLanguagePlugin } from './virtual-code.ts'
+import { sep } from 'node:path'
 
 /** `initializationOptions`: whether the editor trusts the workspace (so the project's own clarusjs may load). */
 export type ServerOptions = { trusted?: boolean }
@@ -33,10 +34,15 @@ export function startServer(): void {
    * the bundled compiler (the trust check runs again when the editor restarts the server).
    */
   const addFolder = async (root: string, mayTrust: boolean) => {
-    const project = new Project(root, await loadCompiler(root, trusted && mayTrust, log))
-    project.format = await loadFormatter(root, trusted && mayTrust, log)
-    projects.push(project)
-    await project.load()
+    // A monorepo's apps are projects of their own (#879·2), each with its own clarusjs and formatter.
+    for (const { dir, apps } of projectRoots(root)) {
+      if (projects.some((p) => p.root === dir)) continue // opened as a folder of its own too
+      // Tools hoisted to the folder count (#879·2 review).
+      const project = new Project(dir, await loadCompiler(dir, trusted && mayTrust, log, root), apps)
+      project.format = await loadFormatter(dir, trusted && mayTrust, log, root)
+      projects.push(project)
+      await project.load()
+    }
   }
 
   connection.listen()
@@ -48,7 +54,7 @@ export function startServer(): void {
     loose = new Project(process.cwd(), compiler)
     // clarusjs first: where one answer wins (hover, rename), a component tag is ours, not the HTML service's.
     const result = await server.initialize(params, createSimpleProject([tsclLanguagePlugin]), [
-      createTsclServicePlugin(projectFor),
+      createTsclServicePlugin(projectFor, () => projects),
       // The binding forms of HTML attributes ([disabled], (click), [(value)]) as extra HTML data.
       createHtmlService({ getCustomData: () => [bindingsProvider()] }),
       createCssService(),
@@ -59,24 +65,30 @@ export function startServer(): void {
   })
   connection.onInitialized(async () => {
     server.initialized()
-    void server.fileWatcher.watchFiles(['**/*.tscl', '**/src/pages/**/*.md', '**/tsconfig.json', '**/jsconfig.json', '**/.clarusjs/components.json'])
+    void server.fileWatcher.watchFiles(['**/*.tscl', '**/src/pages/**/*.md', '**/tsconfig.json', '**/jsconfig.json', '**/.clarusjs/components.json', '**/package.json'])
     for (const root of folders) await addFolder(root, true)
     await server.languageFeatures.requestRefresh(false)
     // Folders added later are indexed too; removed ones dropped.
     if (watchFolders) connection.workspace.onDidChangeWorkspaceFolders(async ({ added, removed }) => {
       for (const f of removed) {
         const root = URI.parse(f.uri).fsPath
-        const at = projects.findIndex((p) => p.root === root)
-        if (at !== -1) projects.splice(at, 1)
+        // and its apps (#879·2), unless another open folder holds them
+        const others = folders.filter((x) => x !== root)
+        for (let i = projects.length - 1; i >= 0; i--) {
+          const p = projects[i]!.root
+          if ((p === root || p.startsWith(root + sep)) && !others.some((o) => p === o || p.startsWith(o + sep))) projects.splice(i, 1)
+        }
+        folders = others
       }
-      for (const f of added) await addFolder(URI.parse(f.uri).fsPath, false)
+      for (const f of added) { folders.push(URI.parse(f.uri).fsPath); await addFolder(URI.parse(f.uri).fsPath, false) }
       await server.languageFeatures.requestRefresh(false)
     })
   })
   server.fileWatcher.onDidChangeWatchedFiles(({ changes }) => {
     for (const change of changes) {
       const path = URI.parse(change.uri).fsPath
-      if (path.endsWith('tsconfig.json') || path.endsWith('jsconfig.json') || /[\\/]\.clarusjs[\\/]components\.json$/.test(path)) { for (const p of projects) p.forgetConfig(); continue }
+      // A package.json too: before components.json is written, an app's names come from its dependencies (#879·5 review).
+      if (path.endsWith('tsconfig.json') || path.endsWith('jsconfig.json') || /[\\/]\.clarusjs[\\/]components\.json$/.test(path) || /[\\/]package\.json$/.test(path)) { for (const p of projects) p.forgetConfig(); continue }
       if (change.type === 3) projectFor(path).remove(path) // deleted
       else {
         // An open buffer is what counts (its unsaved edits); disk only for closed files.

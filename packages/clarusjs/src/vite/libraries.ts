@@ -3,7 +3,7 @@
 // resolve the names and write them to .clarusjs/components.json, which the editor reads (it doesn't run the Vite config).
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, relative, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { COMPONENT_DIRS, componentIndex, libraryNames, withLibraries, type ComponentNames, type Library } from '../compiler/components.ts'
 import { findClarusFiles, packageOf } from './build.ts'
 
@@ -21,6 +21,10 @@ export type LibraryOption = string | {
 }
 
 const posix = (path: string) => path.split(sep).join('/')
+// `path` is `dir` or below it (a relative path that climbs out, or one on another drive, isn't).
+const inside = (dir: string, path: string) => { const r = relative(dir, path); return !r.startsWith('..') && !isAbsolute(r) }
+// An npm package name, scoped or not: no path separators but the scope's, no `..`, no backslash.
+const NPM_NAME = /^(?:@[a-z0-9~-][\w.~-]*\/)?[a-z0-9~-][\w.~-]*$/i
 
 /** The installed package's folder, found as Node does: node_modules in the root and each folder above it. */
 function packageDir(root: string, name: string): string | undefined {
@@ -59,6 +63,36 @@ export function resolveLibraries(root: string, list: LibraryOption[]): Library[]
     }
     return { name, prefix, files }
   })
+}
+
+/**
+ * @internal The libraries among the app's dependencies (and devDependencies), as each describes itself in its
+ * package.json: for the editor before the plugin or `clarusjs check` has written .clarusjs/components.json (#879·5).
+ * One that doesn't resolve is left out, not an error: the build says what's wrong with it.
+ * ponytail: every dependency that describes components, not only those `components.libraries` lists, and with their
+ * own prefixes (the Vite config isn't read). Upgrade path: the config's list, once the editor loads it.
+ */
+export function installedLibraryNames(root: string): ComponentNames {
+  let meta: Record<string, Record<string, string> | undefined>
+  try { meta = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as typeof meta } catch { return {} }
+  // Read in an editor before the workspace is trusted, from a cloned repo: only package names (no path, no \\host
+  // share a lookup would reach out to), and a components folder inside the package, both checked before any read.
+  const libraries = Object.keys({ ...meta.dependencies, ...meta.devDependencies }).filter((name) => NPM_NAME.test(name)).flatMap((name) => {
+    const dir = packageDir(root, name)
+    if (!dir) return []
+    try {
+      const components = (JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8')) as { clarusjs?: { components?: unknown } }).clarusjs?.components
+      if (typeof components !== 'string' || !/^[\w./-]+$/.test(components) || components.startsWith('/') || !inside(dir, resolve(dir, components))) return []
+      // And where it really is (#879·5 review): a components folder or a .tscl file that links out of the package
+      // isn't read. The package's own folder may be a link (pnpm's, a workspace's): compared once both are resolved.
+      const real = realpathSync(dir)
+      if (!inside(real, realpathSync(resolve(dir, components)))) return []
+      return resolveLibraries(root, [name]).map((lib) => ({ ...lib, files: lib.files.filter((f) => inside(real, realpathSync(resolve(dir, components, f)))) }))
+    } catch {
+      return []
+    }
+  })
+  return libraryNames(libraries)
 }
 
 /**
