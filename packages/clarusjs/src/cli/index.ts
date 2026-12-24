@@ -1,13 +1,9 @@
 #!/usr/bin/env node
 // The clarusjs command line. Node only: nothing here is reachable from a browser bundle.
+// Each command loads its modules when it runs (#1801): `serve` runs a built site where a production install has no vite,
+// so nothing loaded at startup may import it. test/dist.test.ts walks this file's static imports.
 import { Command } from 'commander'
-import { check } from './check.ts'
-import { loadProject } from './project.ts'
-import { explain, type Flow } from './explain.ts'
-import { migrateFiles } from './migrate-files.ts'
-import { serve as mapper } from './mapper.ts'
-import { serve } from '../node/serve.ts'
-import { writeEnvTypes, writePluginTypes } from '../vite/env.ts'
+import type { Flow } from './explain.ts'
 
 const program = new Command('clarusjs').description('clarusjs: clear, compiled views')
 
@@ -25,6 +21,7 @@ program
       // ponytail: console only; a module writing to process.stdout directly still reaches it.
       const log = console.log
       if (options.json) console.log = console.error
+      const [{ loadProject }, { check }, { writeEnvTypes, writePluginTypes }] = await Promise.all([import('./project.ts'), import('./check.ts'), import('../vite/env.ts')])
       const project = await loadProject(dir, { clashes: true }).finally(() => { console.log = log })
       // The env option's types too (.clarusjs/env.d.ts), as dev and build write them: a fresh clone checks the same.
       if (project.env) writeEnvTypes(dir, project.env)
@@ -62,6 +59,7 @@ program
   .option('--flow <kind>', 'trace one navigation to the route, step by step: full, fragment, back, client or endpoint')
   .action(async (route: string | undefined, options: { root: string; json?: boolean; flow?: Flow }) => {
     // The route folders (#1620) from the Vite config, as check reads them; only to name a route's source file.
+    const [{ loadProject }, { explain }] = await Promise.all([import('./project.ts'), import('./explain.ts')])
     const { folders } = route === undefined ? { folders: undefined } : await loadProject(options.root)
     const result = explain({ root: options.root, route, flow: options.flow, folders })
     if (result.exitCode) console.error(result.text)
@@ -74,7 +72,8 @@ program
   .description('move @input, @model and @event (and @type, @interface, @import type) into each component\'s <script lang="ts"> as defProps(), defModel() and defEvents(); reads of an input become props.name; and rename the old factories (props(), model(), events(), context()) to their new names; in vite.config, the deprecated adapter option becomes its @clarusjs/deploy plugin. Without --write it only lists what would change')
   .argument('[paths...]', '.tscl files or folders (default: src)', ['src'])
   .option('--write', 'write the changed files')
-  .action((paths: string[], options: { write?: boolean }) => {
+  .action(async (paths: string[], options: { write?: boolean }) => {
+    const { migrateFiles } = await import('./migrate-files.ts')
     const result = migrateFiles(paths, !!options.write)
     for (const file of result.changed) console.log(`${options.write ? 'migrated' : 'would migrate'} ${file}`)
     for (const note of result.notes) console.log(`note: ${note}`)
@@ -85,7 +84,7 @@ program
 program
   .command('mapper', { hidden: true }) // TypeScript starts it; not a command people run (1.0: hidden, free to change)
   .description('the TypeScript 7.1 content mapper for .tscl files (TypeScript starts it; see https://clarusjs.com/guide/editor)')
-  .action(() => mapper())
+  .action(async () => (await import('./mapper.ts')).serve())
 
 program
   .command('serve')
@@ -99,6 +98,7 @@ program
     const hosts = options.allowedHosts
     const allowedHosts = hosts === undefined ? undefined : hosts === '*' || hosts === 'true' ? true : hosts.split(',')
     // A setup error (no build yet, a bad BODY_LIMIT) is a message, not an unhandled rejection's stack.
+    const { serve } = await import('../node/serve.ts')
     const server = await serve({ root: dir, port: options.port === undefined ? undefined : Number(options.port), host: options.host, origin: options.origin, allowedHosts })
       .catch((err: Error) => { console.error(err.message); process.exitCode = 1 })
     if (!server) return

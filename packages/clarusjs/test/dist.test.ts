@@ -314,3 +314,22 @@ test('#1801: a production install leaves vite out: it is an optional peer, and w
   expect(seen.size).toBeGreaterThan(1)
   expect(banned).toEqual([])
 })
+
+test('#1801: `clarusjs serve` starts without vite: the CLI loads build-time commands only when they run', () => {
+  const pkg = JSON.parse(readFileSync(`${pkgDir}/package.json`, 'utf8'))
+  // what the CLI's entry loads at startup (static imports, followed): never vite, rolldown or lightningcss
+  const seen = new Set<string>()
+  const banned: string[] = []
+  const walk = (file: string) => {
+    if (seen.has(file) || !existsSync(file)) return
+    seen.add(file)
+    for (const m of readFileSync(file, 'utf8').matchAll(/^\s*(?:import|export)\b[^'"()]*?['"]([^'"]+)['"]/gm)) {
+      const spec = m[1]!
+      if (/^(vite|rolldown|lightningcss)(\/|$)/.test(spec)) banned.push(`${file.slice(pkgDir.length + 1)} imports ${spec}`)
+      if (spec.startsWith('.')) walk(resolve(dirname(file), spec))
+    }
+  }
+  walk(resolve(pkgDir, pkg.bin.clarusjs))
+  expect(seen.size).toBeGreaterThan(0) // the entry was built
+  expect(banned).toEqual([])
+})
