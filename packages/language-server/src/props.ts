@@ -131,6 +131,8 @@ function masked(code: string, strings: boolean): string {
       if (code[k] === '$') { holes.push(depth); j = k + 2 } else j = k + 1
     }
     if (j !== -1) { j = Math.min(j, code.length); out += blank(i, j); i = j; prev = 'a'; continue }
+    // x++ / y: ++ and -- after an operand end it (a / after them divides)
+    if ((c === '+' || c === '-') && code[i + 1] === c && prev === 'a') { out += c + c; i += 2; continue }
     if (c === '{') depth++
     else if (c === '}') depth--
     out += c
@@ -163,7 +165,7 @@ function reads(parsed: Parsed, text: string, name: string): Read[] {
       if (m[1]) out.push({ at })
       // a local read: not a member (x.name), not an object's key ({ name: 1 }; a ternary's `? name :` is a read);
       // a shorthand property ({ name }) keeps its key
-      else if (local && !/\.\s*$/.test(before) && !(/[{,]\s*$/.test(before) && /^\s*:/.test(after))) out.push(/(?:^|[^{])\{\s*$|,\s*$/.test(before) && /^\s*(?:,|\}(?!\}))/.test(after) ? { at, key: true } : { at }) // {{ name }} is a hole
+      else if (local && !/\.\s*$/.test(before) && !(/[{,]\s*$/.test(before) && /^\s*:/.test(after))) out.push(shorthand(code, m.index!, after) ? { at, key: true } : { at })
     }
     if (!via) continue
     // props['name']: the key, inside its quotes
@@ -174,6 +176,36 @@ function reads(parsed: Parsed, text: string, name: string): Read[] {
   }
   const own = [input.nameStart, nameAt(text, input.nameStart), input.bindingStart]
   return out.filter((r) => !own.includes(r.at))
+}
+
+/** Whether the name at `i` in `code` is a shorthand property: between `{` or `,` and `,` or `}`, inside an object's braces. */
+function shorthand(code: string, i: number, after: string): boolean {
+  if (!/[{,]\s*$/.test(code.slice(0, i)) || !/^\s*[,}]/.test(after)) return false
+  // the bracket it's in: an argument list or an array isn't an object; a hole's {{ }} isn't either
+  for (let k = i - 1, depth = 0; k >= 0; k--) {
+    const c = code[k]!
+    if (c === ')' || c === ']' || c === '}') depth++
+    else if (c === '(' || c === '[' || c === '{') {
+      if (depth) { depth--; continue }
+      return c === '{' && code[k - 1] !== '{' && code[k + 1] !== '{'
+    }
+  }
+  return false
+}
+
+/** The names a parameter list binds: each parameter without its default and type (`value = props.name`, `n: T`). */
+function bound(params: string): string {
+  const out: string[] = []
+  let depth = 0, from = 0, cut = -1
+  for (let k = 0; k <= params.length; k++) {
+    const c = params[k]
+    if (c === '=' && params[k + 1] === '>') { k++; continue }
+    if (c === '(' || c === '[' || c === '{' || c === '<') depth++
+    else if (c === ')' || c === ']' || c === '}' || c === '>') depth--
+    else if (!depth && (c === '=' || c === ':') && cut === -1) cut = k
+    else if (c === undefined || (!depth && c === ',')) { out.push(params.slice(from, cut === -1 ? k : cut)); from = k + 1; cut = -1 }
+  }
+  return out.join(',')
 }
 
 /** Whether the component declares the prop's name again (or its defProps variable's, for props.name reads). */
@@ -191,7 +223,7 @@ function shadowed(parsed: Parsed, text: string, input: Input): boolean {
         const g = m.slice(1).findIndex(Boolean) + 1
         if (!own.has(a + m.index! + m[0].lastIndexOf(m[g]!))) return true
       }
-      for (const m of code.matchAll(/\bfunction\b[^(]*\(([^)]*)\)|\(([^()]*)\)\s*=>/g)) if (new RegExp(w).test(m[1] ?? m[2]!)) return true
+      for (const m of code.matchAll(/\bfunction\b[^(]*\(([^)]*)\)|\(([^()]*)\)\s*=>/g)) if (new RegExp(w).test(bound(m[1] ?? m[2]!))) return true
     }
   }
   return false

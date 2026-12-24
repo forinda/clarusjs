@@ -154,3 +154,29 @@ test('#878 review: the component\'s project is the one holding its text, not the
   const lines = Object.values(edit.changes!)[0]!.map((e) => e.range.start.line)
   expect(lines[0]).toBe(3) // the declaration, in the buffer (line 1 on disk)
 })
+
+test('#878 review 2: a division after count++ is a read, an argument between commas isn\'t a shorthand, and a parameter\'s default reading props doesn\'t decline', async () => {
+  const box = `@input divisor: number
+<script>
+  let count = 1
+  const ratio = count++ / divisor
+  const top = Math.max(1, divisor, 2)
+  const list = [divisor, 3]
+</script>
+<p>{{ ratio }} {{ top }} {{ list }}</p>
+`
+  const card2 = `<script lang="ts">
+  const props = defProps<{ name: string }>()
+  function format(value = props.name, n: number = 1) { return value + n }
+  const shout = (v: string = props.name) => v
+</script>
+<p>{{ format() }} {{ shout() }}</p>
+`
+  const { rename } = await setup({ 'src/components/ratio-box.tscl': box, 'src/components/fmt2-box.tscl': card2 })
+  expect(rename('src/components/ratio-box.tscl', '@input divisor', 'denominator')).toEqual({
+    'src/components/ratio-box.tscl': box.replaceAll('divisor', 'denominator'),
+  })
+  expect(rename('src/components/fmt2-box.tscl', '{ name', 'title')).toEqual({
+    'src/components/fmt2-box.tscl': card2.replace('{ name', '{ title').replaceAll('props.name', 'props.title'),
+  })
+})
