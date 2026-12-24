@@ -249,6 +249,14 @@ pre code { background: none; padding: 0; font-size: var(--text-md); line-height:
 }
 
 .td-sample { position: relative; }
+/* A sidebar link: one class, not its utilities on each of a section's links (#917: they were most of every page's bytes). */
+.td-side-link {
+  @apply flex items-center border-transparent text-fg/80 no-underline transition-colors;
+  margin-left: -1px; gap: calc(var(--spacing) * 2); border-left: 2px solid transparent; border-radius: 0 var(--ui-radius-sm, 4px) var(--ui-radius-sm, 4px) 0;
+  padding: 5px calc(var(--spacing) * 2) 5px calc(var(--spacing) * 3); font-size: var(--text-md);
+}
+@media (hover: hover) { .td-side-link:hover { @apply text-fg; } }
+.td-side-link[aria-current='page'] { @apply border-accent bg-accent-soft text-accent; font-weight: var(--ui-weight-semibold, 600); }
 .td-copy-root { display: contents; } /* the button and its status region, in the code's box */
 .td-sample pre { padding-right: 72px; }
 .td-copy {
