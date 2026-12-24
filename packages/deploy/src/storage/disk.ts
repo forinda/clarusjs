@@ -180,7 +180,7 @@ export function diskStorage(options: DiskStorageOptions): Files {
       // through a link (O_NOFOLLOW, where the platform has it)
       const handle = await open(found.path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)).catch(() => null)
       if (!handle) return new Response('Not found', { status: 404 })
-      const now = await handle.stat()
+      const now = await handle.stat().catch(async (err) => { await handle.close(); throw err }) // the stream owns it only from here
       const size = now.size
       const body = (start: number, end: number) => {
         if (end < start) return (void handle.close(), null)
