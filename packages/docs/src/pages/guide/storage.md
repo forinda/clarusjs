@@ -2,7 +2,7 @@
 title: "Storage"
 group: "Server & APIs"
 order: 4
-description: "Where uploaded files go on each host: a disk folder on cPanel, a VPS or Docker, or an S3-compatible bucket, chosen in one module; presigned uploads straight to the bucket."
+description: "Where uploads go on each host: a disk folder (cPanel, a VPS, Docker) or an S3-compatible bucket, chosen in one module, with presigned uploads to the bucket."
 ---
 
 # Storage
