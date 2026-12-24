@@ -24,11 +24,11 @@ The drawer and the ⋯ menu are native popovers: they open and close without Jav
 Add your own content in place, without copying the layout:
 
 ```tscl
-<theme [config]="config" [title]="title" [path]="path">
+<docsTheme [config]="config" [title]="title" [path]="path">
   <slot />
   @slot('sidebar-top') {<a class="banner" href="/learn">New: the learning path</a>}
   @slot('footer') {<p>© Acme</p>}
-</theme>
+</docsTheme>
 ```
 
 The slots are `header-end` (in the header, before the theme toggle: a site's own button or menu, kept across navigations), `sidebar-top`, `sidebar-bottom`, `content-top`, `content-bottom` and `footer` (it replaces `config.footer`).

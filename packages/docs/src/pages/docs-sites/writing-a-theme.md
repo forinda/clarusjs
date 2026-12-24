@@ -117,7 +117,7 @@ A site uses it the way it uses the docs theme:
 
 ```tscl
 {{-- src/layouts/docs.tscl --}}
-@import theme from 'acme-theme/layout.tscl'
+@import acmeTheme from 'acme-theme/layout.tscl'
 <script lang="ts">
   import type { Heading } from '@clarusjs/theme-docs/nav.ts'
   import { config } from '../config.ts'
@@ -128,7 +128,7 @@ A site uses it the way it uses the docs theme:
   }>()
 </script>
 
-<theme [config]="config" [title]="title" [path]="path" [headings]="headings"><slot /></theme>
+<acmeTheme [config]="config" [title]="title" [path]="path" [headings]="headings"><slot /></acmeTheme>
 ```
 
 A test builds and type-checks this theme as a site's, so it keeps working as the docs theme changes.

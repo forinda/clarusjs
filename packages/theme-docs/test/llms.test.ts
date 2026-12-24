@@ -51,3 +51,60 @@ test('llms-full.txt: every listed page, Markdown pages as their Markdown (no fro
 test('without a site, links are root-relative', () => {
   expect(llmsTxt(dir, { title: 't' })).toContain('- [Forms](/guide/forms): Two-way binding.')
 })
+
+test('#916: a layout or error file (+layout.tscl, +error.tscl) is not a page: not in llms.txt', () => {
+  const own = mkdtempSync(resolve(tmpdir(), 'theme-llms-plus-'))
+  mkdirSync(resolve(own, 'tour'), { recursive: true })
+  writeFileSync(resolve(own, 'tour/+layout.tscl'), '<slot />\n')
+  writeFileSync(resolve(own, 'tour/+error.tscl'), '<p>oops</p>\n')
+  writeFileSync(resolve(own, 'tour/intro.md'), '---\ntitle: Intro\n---\n\n# Intro\n')
+  const text = llmsTxt(own, { title: 't' })
+  expect(text).toContain('[Intro](/tour/intro)')
+  expect(text).not.toMatch(/\+layout|\+error/)
+})
+
+test('#916: llms-full.txt writes a Markdown page\'s HTML paragraphs (the lead) as Markdown, not raw HTML', () => {
+  const own = mkdtempSync(resolve(tmpdir(), 'theme-llms-html-'))
+  writeFileSync(resolve(own, 'page.md'), '---\ntitle: Page\n---\n\n# Page\n\n<p class="td-lead">Use <code>a &amp; b</code>, <strong>always</strong>, see <a href="/x">this</a>.</p>\n\nText.\n')
+  const text = llmsFull(own, { title: 't' }, () => '')
+  expect(text).toContain('Use `a & b`, **always**, see [this](/x).')
+  expect(text).not.toContain('<p class=')
+})
+
+test('#916: an HTML paragraph inside a code sample stays as written', () => {
+  const own = mkdtempSync(resolve(tmpdir(), 'theme-llms-fence-'))
+  writeFileSync(resolve(own, 'page.md'), '---\ntitle: Page\n---\n\n# Page\n\n```html\n<p class="x">Hi <b>there</b></p>\n```\n')
+  expect(llmsFull(own, { title: 't' }, () => '')).toContain('<p class="x">Hi <b>there</b></p>')
+})
+
+test('#916 review: only a +file is left out; a page inside a +folder is a page (the router takes it)', () => {
+  const own = mkdtempSync(resolve(tmpdir(), 'theme-llms-plusdir-'))
+  mkdirSync(resolve(own, '+examples'), { recursive: true })
+  writeFileSync(resolve(own, '+examples/intro.md'), '---\ntitle: Example intro\n---\n\n# Example intro\n')
+  writeFileSync(resolve(own, '+examples/+layout.tscl'), '<slot />\n')
+  const text = llmsTxt(own, { title: 't' })
+  expect(text).toContain('[Example intro](/+examples/intro)')
+  expect(text).not.toContain('+layout')
+})
+
+test('#916 review: code samples in longer, indented or tilde fences stay as written, whatever closes them', () => {
+  const own = mkdtempSync(resolve(tmpdir(), 'theme-llms-fences-'))
+  const html = '<p class="x">Hi <b>there</b></p>'
+  writeFileSync(resolve(own, 'page.md'), [
+    '---', 'title: Page', '---', '', '# Page', '',
+    '````md', '```', html, '```', html, '````', '',
+    '  ```html', '  ' + html, '  ```', '',
+    '~~~html', html, '```', html, '~~~', '',
+    '<p>After <b>all</b></p>', '',
+  ].join('\n'))
+  const text = llmsFull(own, { title: 't' }, () => '')
+  expect(text.split(html).length - 1).toBe(5) // every copy in a fence, as written
+  expect(text).toContain('  ' + html)
+  expect(text).toContain('After **all**')
+})
+
+test('#916 review: code with backticks in it gets a longer delimiter, so the span stays one span', () => {
+  const own = mkdtempSync(resolve(tmpdir(), 'theme-llms-ticks-'))
+  writeFileSync(resolve(own, 'page.md'), '---\ntitle: Page\n---\n\n# Page\n\n<p>Write <code>```mermaid</code> or <code>a`b</code> or <code>x</code>.</p>\n')
+  expect(llmsFull(own, { title: 't' }, () => '')).toContain('Write ```` ```mermaid ```` or ``a`b`` or `x`.')
+})

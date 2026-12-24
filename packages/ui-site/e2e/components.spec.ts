@@ -653,6 +653,44 @@ test('sortable list (#685): the keyboard and the pointer reorder rows; [(value)]
   await expect(order).toHaveText('ship, build, design, test')
 })
 
+test('sortable list: rows show they can be dragged (a grip, a hover state, a hint) and the picked-up one lifts', async ({ page }) => {
+  await page.goto('/components/sortable-list')
+  await page.locator('cl-island[c="sortable-list"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  await expect(page.locator('.demo .hint').first()).toHaveText('Drag a row to reorder, or focus one and press Space, then the arrow keys.')
+  const row = page.locator('[data-part="sortable-item"]').first()
+  const grip = () => row.evaluate((el) => { const s = getComputedStyle(el, '::before'); return { w: parseFloat(s.width), h: parseFloat(s.height), image: s.backgroundImage, color: s.color } })
+  const g = await grip()
+  expect(g.w).toBeGreaterThanOrEqual(10)
+  expect(g.h).toBeGreaterThanOrEqual(15)
+  expect(g.image).toContain('radial-gradient')
+  // The grip sits before the text, on its line
+  const [gripBox, text] = await row.evaluate((el) => { const r = el.getBoundingClientRect(); const range = document.createRange(); range.selectNodeContents(el); const t = [...range.getClientRects()].at(-1)!; return [r.left, t.left] })
+  expect(text).toBeGreaterThan(gripBox + 10)
+  const look = () => row.evaluate((el) => { const s = getComputedStyle(el); return { border: s.borderTopColor, bg: s.backgroundColor, scale: s.scale } })
+  const rest = await look()
+  await row.hover()
+  await expect.poll(look).not.toEqual(rest)
+  expect((await look()).border).not.toBe(rest.border)
+  expect((await grip()).color).not.toBe(g.color)
+  // Picked up with Space: lifted (scale) with the accent edge; Escape puts it back
+  await page.mouse.move(0, 0)
+  await row.focus()
+  await page.keyboard.press('Space')
+  await expect(row).toHaveAttribute('data-grabbed', '')
+  await expect.poll(async () => (await look()).scale).toBe('1.02')
+  await page.keyboard.press('Escape')
+  // Picked up by the pointer, so hovered too: the accent edge still wins over the hover one
+  const accent = await row.evaluate((el) => { const p = document.createElement('i'); p.style.color = 'var(--ui-accent)'; el.append(p); const c = getComputedStyle(p).color; p.remove(); return c })
+  const box = (await row.boundingBox())!
+  await page.mouse.move(box.x + 40, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 40, box.y + box.height / 2 + 6, { steps: 3 })
+  await expect(row).toHaveAttribute('data-grabbed', '')
+  await expect.poll(async () => (await look()).border).toBe(accent)
+  await page.mouse.up()
+  await expect(row).not.toHaveAttribute('data-grabbed', '')
+})
+
 test('#844: the sortable list is one Tab stop; arrows move focus, and move the item only once it is picked up', async ({ page }) => {
   await page.goto('/components/sortable-list')
   await page.locator('cl-island[c="sortable-list"][data-cl-ready]').first().waitFor({ state: 'attached' })

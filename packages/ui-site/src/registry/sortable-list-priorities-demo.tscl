@@ -9,6 +9,7 @@
 
 <div class="survey">
   <p class="question" id="rank-question">Rank what matters most to your team, the most important first.</p>
+  <p class="hint">Drag a row to reorder, or focus one and press Space, then the arrow keys.</p>
   <uiSortableList label="Features, most important first" [labels]="names" [(value)]="ranking" />
   <p class="pick">Your top pick: <output>{{ names[ranking[0]] }}</output></p>
 </div>
@@ -24,5 +25,10 @@
   }
   .pick {
     color: var(--ui-muted-fg);
+  }
+  .hint {
+    margin: 0;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
   }
 </style>

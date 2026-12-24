@@ -117,10 +117,14 @@ export function diskStorage(options: DiskStorageOptions): Files {
           out.enqueue(chunk)
         },
       }))
+      const out = createWriteStream(temp)
       try {
-        await counted.pipeTo(Writable.toWeb(createWriteStream(temp)) as WritableStream<Uint8Array>)
+        await counted.pipeTo(Writable.toWeb(out) as WritableStream<Uint8Array>)
         await rename(temp, path)
       } catch (err) {
+        // Closed first: the abort closes the file a moment later, and Windows keeps a file deleted while still open
+        // listed until it closes (CI found the temp file left behind). Its open may also come after this point.
+        if (!out.closed) await new Promise((done) => { out.once('close', done); out.destroy() })
         await rm(temp, { force: true })
         throw err
       }

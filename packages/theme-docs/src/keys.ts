@@ -1,0 +1,16 @@
+// The theme's localStorage keys, one set per site (#914): two docs sites on one origin (user.github.io/a and /b) keep
+// their own tab picks and learning progress. A site at the root keeps the key it always had; under a base the key
+// carries the base, and a value saved before under the shared key is read until the site saves its own.
+
+// Written out as import.meta.env.BASE_URL, which Vite replaces (its dev module runner refuses a cast), as search.js does
+// @ts-ignore import.meta.env is Vite's
+const base = (): string => import.meta.env?.BASE_URL ?? '/'
+
+/** This site's name for a key: the key itself at the root, `key:/base/` under a base. */
+export const siteKey = (key: string): string => (base() === '/' ? key : `${key}:${base()}`)
+
+/** The value under this site's key, else under the shared one it had before. Throws as `getItem` does (storage blocked). */
+export function readKey(storage: Pick<Storage, 'getItem'>, key: string): string | null {
+  const own = siteKey(key)
+  return storage.getItem(own) ?? (own === key ? null : storage.getItem(key))
+}

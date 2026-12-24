@@ -1,6 +1,7 @@
 // Learning progress: steps seen, lessons finished and first answers to quizzes, in one versioned localStorage key.
 // Nothing leaves the browser. XP and badges are computed from it, never stored. Used by the Learn islands.
 
+import { readKey, siteKey } from './keys.ts'
 export type Progress = {
   v: 1
   /** Step ids done, by lesson path. */
@@ -12,7 +13,7 @@ export type Progress = {
 }
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>
 
-export const KEY = 'clarusjs-learn'
+export const KEY = siteKey('clarusjs-learn') // per site under a base (#914)
 export const empty = (): Progress => ({ v: 1, steps: {}, done: [], quizzes: {} })
 
 // Storage is looked up inside try: a blocked localStorage throws as soon as it is read.
@@ -21,7 +22,7 @@ const local = (): Storage => globalThis.localStorage
 /** The saved progress; a fresh start when there is none, it is from another version, or storage is blocked. */
 export function load(storage?: Storage): Progress {
   try {
-    const saved = JSON.parse((storage ?? local()).getItem(KEY) ?? 'null') as Progress | null
+    const saved = JSON.parse(readKey(storage ?? local(), 'clarusjs-learn') ?? 'null') as Progress | null
     return saved?.v === 1 && Array.isArray(saved.done) ? saved : empty()
   } catch {
     return empty()
@@ -38,8 +39,16 @@ export function save(progress: Progress, storage?: Storage): boolean {
   }
 }
 
+/**
+ * Starts over. Under a base, an empty progress is saved rather than the key removed: load() would otherwise read the
+ * shared key's (another site's, or this one's from before #914) back. The shared key is left for that other site.
+ */
 export function reset(storage?: Storage): void {
-  try { (storage ?? local()).removeItem(KEY) } catch {}
+  try {
+    const s = storage ?? local()
+    if (KEY === 'clarusjs-learn') s.removeItem(KEY)
+    else s.setItem(KEY, JSON.stringify(empty()))
+  } catch {}
 }
 
 export function step(p: Progress, lesson: string, id: string): Progress {

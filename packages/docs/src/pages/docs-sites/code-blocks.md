@@ -35,6 +35,15 @@ import clarusjs from 'clarusjs/vite'
 export default defineConfig({ plugins: [clarusjs()] })
 ```
 
+A `console` block is a terminal session: commands after `$ `, and what they print. Its Copy button {since=0.39.0} copies the commands only, without the prompts or the output, so a paste runs as it is. When the browser refuses the clipboard (a plain-HTTP preview, a denied permission), the button says Copy failed, and so does its status for screen readers.
+
+```console
+$ pnpm create clarusjs my-docs
+Created my-docs
+$ pnpm dev
+  ➜  Local:   http://localhost:5173/
+```
+
 Mark lines with comments: `// [!code ++]`, `// [!code --]`, `// [!code focus]`, `// [!code highlight]`, `// [!code error]`. Add `:line-numbers` after the language for line numbers, and `{1,3-5}` to highlight lines. To number every block, pass `markdown({ lineNumbers: true })`: shell commands (`sh`, `bash`, `console`…) stay without, since they're copied rather than referred to by line, but a shell script is numbered: give it a file title (` ```bash [deploy.sh] `) or start it with `#!`. `:no-line-numbers` turns one block off.
 
 ```ts

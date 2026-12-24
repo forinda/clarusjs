@@ -190,6 +190,13 @@ test('duration waits that long instead of the animations, and not at all under r
   expect(p.isConnected).toBe(false) // no 300 ms wait under reduced motion
   vi.useRealTimers()
 
+  // #909: and nothing of its CSS starts either (it would be cut midway): the branch comes and goes with no classes
+  const quick = await mount(fade('{ duration: 300 }'))
+  toggle(quick)
+  const q = quick.querySelector('p.panel')!
+  expect([...q.classList]).toEqual(['panel'])
+  vi.unstubAllGlobals()
+
   const bare = await mount(fade('{ css: false }'))
   toggle(bare)
   expect([...bare.querySelector('p.panel')!.classList]).toEqual(['panel'])

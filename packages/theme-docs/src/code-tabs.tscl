@@ -7,10 +7,11 @@
 --}}
 
 <script>
-  const KEY = 'clarusjs-tabs'
+  import { readKey, siteKey } from './keys.ts'
+  const KEY = siteKey('clarusjs-tabs') // per site under a base (#914)
   function saved() {
     try {
-      return JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}
+      return JSON.parse(readKey(localStorage, 'clarusjs-tabs') ?? '{}') ?? {}
     } catch {
       return {}
     }

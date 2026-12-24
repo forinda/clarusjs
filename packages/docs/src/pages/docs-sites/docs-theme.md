@@ -21,7 +21,7 @@ Wrap the theme's layout in your own, with your settings:
 
 ```tscl
 {{-- src/layouts/docs.tscl --}}
-@import theme from '@clarusjs/theme-docs/layout.tscl'
+@import docsTheme from '@clarusjs/theme-docs/layout.tscl'
 <script lang="ts">
   import type { Heading } from '@clarusjs/theme-docs/nav.ts'
   import { config } from '../theme.config.ts'
@@ -33,7 +33,7 @@ Wrap the theme's layout in your own, with your settings:
   }>()
 </script>
 
-<theme [config]="config" [title]="title" [path]="path" [description]="description" [headings]="headings"><slot /></theme>
+<docsTheme [config]="config" [title]="title" [path]="path" [description]="description" [headings]="headings"><slot /></docsTheme>
 ```
 
 With [Markdown pages](/docs-sites/markdown-pages), point `layout` at this file: each page's title, description and headings are passed along.

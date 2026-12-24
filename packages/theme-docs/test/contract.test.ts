@@ -12,7 +12,7 @@ import type { LayoutInputs } from '../src/nav.ts'
 
 test("LayoutInputs is layout.tscl's inputs: the same names, optional where the layout has a default", () => {
   // Every key of the type, so a change to the type shows up here (TypeScript) and in the comparison (the layout).
-  const all: { [K in keyof Required<LayoutInputs>]: boolean } = { config: true, title: true, description: false, path: false, source: false, url: false, headings: false, app: false, wide: false }
+  const all: { [K in keyof Required<LayoutInputs>]: boolean } = { config: true, title: true, description: false, path: false, source: false, url: false, headings: false, app: false, wide: false, frontmatter: false }
   const inputs = parse(readFileSync(resolve(import.meta.dirname, '../src/layout.tscl'), 'utf8'), 'layout.tscl').inputs
   expect(Object.fromEntries(inputs.map((i) => [i.name, i.default === undefined]))).toEqual(all)
 })

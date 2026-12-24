@@ -36,6 +36,10 @@ test('maxBytes: a larger body is refused, and nothing is left behind', async () 
   const files = diskStorage({ root: dir, maxBytes: 4 })
   await expect(files.put('big.bin', new Blob(['12345']).stream())).rejects.toThrow(/larger than 4 bytes/)
   expect(readdirSync(dir)).toEqual([])
+  // Nor a moment later: the temp file's stream opens it asynchronously, so an rm() that ran before the open found
+  // nothing and the open then made the file (Windows CI)
+  await new Promise((done) => setTimeout(done, 100))
+  expect(readdirSync(dir)).toEqual([])
 })
 
 test('keys stay inside the folder: no .., no absolute path, no backslash, no hidden file (the .htaccess)', async () => {

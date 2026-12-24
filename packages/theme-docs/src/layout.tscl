@@ -11,7 +11,7 @@
 @import pageFooter from './parts/page-footer.tscl'
 @import siteFooter from './parts/footer.tscl'
 <script lang="ts">
-  import { en, say, labelsOf, sectionKey, sectionAccent, crumb } from './nav.ts'
+  import { en, say, labelsOf, sectionKey, sectionAccent, crumb, pageParts } from './nav.ts'
   import type { ThemeConfig, Heading } from './nav.ts'
   const props = defProps<{
     config: ThemeConfig
@@ -28,7 +28,13 @@
     app?: boolean
     /** Content as wide as the page allows, instead of the reading column (--td-content-width): galleries, wide tables. */
     wide?: boolean
-  }>(() => ({ description: '', path: '/', source: '', url: '', headings: [], app: false, wide: false }))
+    /**
+     * The page's frontmatter (a Markdown page passes it): `toc: false` leaves out "On this page", `prev: false` and
+     * `next: false` a side of the pager, `editLink: false` the edit link, `lastUpdated: false` the date, `wide: true`
+     * widens the page (#915).
+     */
+    frontmatter?: Record<string, unknown>
+  }>(() => ({ description: '', path: '/', source: '', url: '', headings: [], app: false, wide: false, frontmatter: {} }))
 </script>
 
 @import './theme.css'
@@ -48,18 +54,18 @@
         {{-- A drawer below 1024px (popover: Escape and a click outside close it), always visible from 1024px. --}}
         <docsSidebar [config]="props.config" [path]="props.path">@slot('top') {<slot name="sidebar-top"></slot>}@slot('bottom') {<slot name="sidebar-bottom"></slot>}</docsSidebar>
         {{-- tabindex -1: the skip link (and navigation) can move focus here. --}}
-        <main [class]="props.wide ? 'td-content td-wide' : 'td-content'" id="content" tabindex="-1">
+        <main [class]="pageParts(props.frontmatter, props.wide).wide ? 'td-content td-wide' : 'td-content'" id="content" tabindex="-1">
           <p class="td-crumb">{{ crumb(props.config.sections, props.path) }}</p>
-          <pageContents [labels]="labelsOf(props.config)" [headings]="props.headings" [inline]="true" />
+          <pageContents [labels]="labelsOf(props.config)" [headings]="pageParts(props.frontmatter).toc ? props.headings : []" [inline]="true" />
           <slot name="content-top"></slot>
           <slot />
           <slot name="content-bottom"></slot>
-          <pageFooter [config]="props.config" [path]="props.path" [source]="props.source" />
+          <pageFooter [config]="props.config" [path]="props.path" [source]="props.source" [prev]="pageParts(props.frontmatter).prev" [next]="pageParts(props.frontmatter).next" [edit]="pageParts(props.frontmatter).edit" [updated]="pageParts(props.frontmatter).updated" />
         </main>
-        <pageContents [labels]="labelsOf(props.config)" [headings]="props.headings" />
+        <pageContents [labels]="labelsOf(props.config)" [headings]="pageParts(props.frontmatter).toc ? props.headings : []" />
       </div>
     } @else {
-      <main [class]="props.wide ? 'td-content td-home td-wide' : 'td-content td-home'" id="content" tabindex="-1"><slot /></main>
+      <main [class]="pageParts(props.frontmatter, props.wide).wide ? 'td-content td-home td-wide' : 'td-content td-home'" id="content" tabindex="-1"><slot /></main>
     }
     @if (!props.app) {
       <siteFooter [config]="props.config"><slot name="footer">@if (props.config.footer) {<p>{{ props.config.footer }}</p>}</slot></siteFooter>

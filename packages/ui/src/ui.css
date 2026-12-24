@@ -2001,12 +2001,52 @@
     list-style: none;
   }
   :where([data-part='sortable-item']) {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2);
     padding: var(--ui-space-2) var(--ui-space-3);
     border: 1px solid var(--ui-border);
     border-radius: var(--ui-radius-sm);
     background: var(--ui-bg);
     color: var(--ui-fg);
     font: var(--ui-font-size) var(--ui-font);
+    /* Each cue eases in: the hover shade, the lift when picked up (scale and the drag-drop shadow), and the line that
+       marks where the row would land (an inset shadow too). */
+    transition-property: border-color, background-color, scale, box-shadow;
+    transition-duration: var(--ui-duration-fast);
+    transition-timing-function: var(--ui-ease-standard);
+  }
+  /* The grip: two columns of dots before the text, the familiar sign that a row can be dragged. Drawn, so it needs
+     no icon and isn't read out (the item's role description says it is sortable). */
+  :where([data-part='sortable-item'])::before {
+    content: '';
+    flex: none;
+    width: max(10px, calc(var(--ui-space) * 2.5));
+    height: max(15px, calc(var(--ui-space) * 3.75));
+    background: radial-gradient(circle, currentColor 1.5px, transparent 2px) 0 0 / 50% 33.333%;
+    color: var(--ui-muted);
+    transition: color var(--ui-duration-fast) var(--ui-ease-standard);
+  }
+  /* Under reduced motion the grip changes at once: the motion part's rule for parts doesn't reach a ::before. */
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part='sortable-item'])::before {
+      transition: none;
+    }
+  }
+  /* Under the pointer the row answers before it's pressed: its edge darkens and it shades, as a button does. */
+  :where([data-part='sortable-item']):hover {
+    border-color: var(--ui-input);
+    background: var(--ui-muted-bg);
+  }
+  :where([data-part='sortable-item']):hover::before {
+    color: var(--ui-fg);
+  }
+  /* Picked up (pointer or Space): lifted a little, its edge in the accent, so it reads as the one in hand. */
+  /* (:hover too: under the pointer while dragged, the hover rule would win) */
+  :where([data-part='sortable-item'][data-grabbed]),
+  :where([data-part='sortable-item'][data-grabbed]):hover {
+    border-color: var(--ui-accent);
+    scale: 1.02;
   }
   /* end part */
   /* part: swipe */

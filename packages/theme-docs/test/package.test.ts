@@ -22,3 +22,7 @@ test("the Tailwind CLI runs in this package (the stylesheet's build)", async () 
   const env = { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' }
   expect(execFileSync(process.execPath, [cli, '--help'], { encoding: 'utf8', env })).toMatch(/tailwindcss v4\.3\.5/)
 })
+
+test('#917: the tarball carries CHANGELOG.md: what changed for a customised site is there, next to the source', () => {
+  expect(pkg.files).toContain('CHANGELOG.md')
+})

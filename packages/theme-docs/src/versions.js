@@ -229,6 +229,75 @@ export function linkLatest(html, base, live) {
   })
 }
 
+/**
+ * Each version menu in a page, as [start, end] offsets: the header's popover (<span id="version-menu">) and the
+ * drawer's <details class="version-menu"> (td-version-menu from 0.36), and the "All versions" page's
+ * <table class="version-list">, with what's nested inside them.
+ * @param {string} html
+ * @returns {[number, number][]}
+ */
+function versionMenus(html) {
+  /** @type {[number, number][]} */
+  const found = []
+  const opener = /<(span)\b[^>]*\bid="version-menu"[^>]*>|<(details)\b[^>]*\bclass="(?:td-)?version-menu\b[^"]*"[^>]*>|<(table)\b[^>]*\bclass="version-list\b[^"]*"[^>]*>/g
+  for (let m; (m = opener.exec(html));) {
+    const tag = m[1] ?? m[2] ?? m[3]
+    const tags = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'g')
+    tags.lastIndex = opener.lastIndex
+    let depth = 1
+    for (let t; depth && (t = tags.exec(html));) depth += t[1] ? -1 : 1
+    const end = depth ? html.length : tags.lastIndex
+    found.push([m.index, end])
+    opener.lastIndex = end
+  }
+  return found
+}
+
+/**
+ * An archived page's version menu links to the other versions, out of its own base: built under /v0.37/, the menu's
+ * /v0.35/x came out /v0.37/v0.35/x, a 404. Only inside the menus and only to versions versions.json lists: a link of
+ * the archive's own to a folder named like a version (v2/) is left alone (#1804 review). Archives already published
+ * are mended too: they are unpacked on each build.
+ * @param {string} html
+ * @param {string} base the site's base ('/')
+ * @param {string} version the archived page's version ('0.37')
+ * @param {Set<string>} versions every version versions.json lists, served or retired
+ */
+export function linkSiblings(html, base, version, versions) {
+  const own = `${base}v${version}/`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const link = new RegExp(`href="${own}v(\\d+(?:\\.\\d+)?)(?=[/"?#])`, 'g')
+  let out = ''
+  let at = 0
+  for (const [start, end] of versionMenus(html)) {
+    out += html.slice(at, start) + html.slice(start, end)
+      .replace(link, (all, v) => (versions.has(v) ? `href="${base}v${v}` : all))
+      // The version list's own row: no longer the latest (the menus' own entry: markMenu)
+      .replace(new RegExp(`(<a href="${own}">v?\\d[^<]*</a>) \\((?:<span\\b[^>]*>)?[^<()]*(?:</span>)?\\)`), '$1')
+    at = end
+  }
+  return out + html.slice(at)
+}
+
+/**
+ * An archived page's version menu, as of now: built when its version was the latest, its own entry said "(latest)".
+ * The label leaves that entry, and an entry before it, in the archive's own word for latest, goes to the same page in
+ * the latest docs (the banner's link; without a banner, their home). Archives already published are mended on fetch.
+ * ponytail: the menu still lists only the versions older than the archive; newer ones are a click away, in the latest.
+ * @param {string} html
+ * @param {string} base the site's base ('/')
+ * @param {string} version the archived page's version ('0.37')
+ */
+export function markMenu(html, base, version) {
+  const own = `${base}v${version}/`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const latest = new RegExp(`<div class="${BANNER}"[^>]*>[^<]*<a href="([^"]*)"`).exec(html)?.[1] ?? base
+  const current = new RegExp(`(<li>)?<a\\b([^>]*\\bhref="${own}[^"]*"[^>]*\\baria-current="true"[^>]*)>(v?\\d[^<]*?) \\(((?:<span\\b[^>]*>)?[^<()]*(?:</span>)?)\\)</a>`, 'g')
+  return html.replace(current, (_, li, attrs, name, word) => {
+    const rest = attrs.replace(/\s*\bhref="[^"]*"/, '').replace(/\s*\baria-current="true"/, '').replace(/\bfont-semibold text-accent\b/, 'text-fg')
+    const entry = `<a href="${latest}"${rest}>${word}</a>`
+    return li ? `<li>${entry}</li><li><a${attrs}>${name}</a>` : `${entry}<a${attrs}>${name}</a>`
+  })
+}
+
 /** A page's path from its file in the built site: 'guide/lists/index.html' → '/guide/lists'. @param {string} file */
 export function pagePath(file) {
   const p = file.replace(/(^|\/)index(\.frag)?\.html$/, '').replace(/\.html$/, '')
@@ -249,16 +318,18 @@ export const archivePaths = (files) =>
  * @param {string} html
  * @param {string} base the site's base ('/')
  * @param {Map<string, Set<string>>} pages each served version's paths, as archivePaths gives them
+ * @param {string} [own] on an archived page, its version: its links into itself were checked when it was built and stay
  */
-export function linkArchived(html, base, pages) {
+export function linkArchived(html, base, pages, own) {
   return html.replace(/href="([^"]*)"/g, (all, href) => {
     const m = /^v(\d+(?:\.\d+)?)(\/[^?#]*)?/.exec(href.startsWith(base) ? href.slice(base.length) : '')
-    const has = m && pages.get(/** @type {string} */ (m[1]))
+    const has = m && m[1] !== own && pages.get(/** @type {string} */ (m[1]))
     if (!has) return all
     const path = (m[2] ?? '/').replace(/(.)\/$/, '$1')
     // The archive's paths are file names; a link spells them as a URL (a%20b): compare decoded (#1741 review).
+    // Each segment decoded whole: decodeURI keeps %2B, %2F, %23… as they are, and C++.pdf would not match (#1804 review)
     let named = path
-    try { named = decodeURI(path) } catch {}
+    try { named = path.split('/').map(decodeURIComponent).join('/') } catch {}
     return has.has(named) ? all : `href="${base}v${m[1]}/"`
   })
 }
