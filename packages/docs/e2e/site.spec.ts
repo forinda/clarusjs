@@ -4202,7 +4202,11 @@ const partChecks: Record<string, (demo: Locator, page: Page) => Promise<void>> =
     await file.press('ArrowRight')
     await expect(demo.getByRole('menuitem', { name: 'Edit' })).toBeFocused()
     await demo.getByRole('menuitem', { name: 'Edit' }).press('ArrowDown')
-    await page.getByRole('menuitem', { name: 'Redo' }).click()
+    // By keyboard, not a pointer click: a click on an item of an anchored menu still settling can time out (a flake)
+    await expect(page.getByRole('menuitem', { name: 'Undo' })).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(page.getByRole('menuitem', { name: 'Redo' })).toBeFocused()
+    await page.keyboard.press('Enter')
     await expect(demo.locator('.part-out')).toHaveText('Last: Edit: redo')
   },
   'nav-menu': async (demo) => {
