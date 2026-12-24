@@ -250,3 +250,17 @@ test('1.0: `mapper` is hidden from --help (TypeScript starts it, people don\'t);
   const own = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', cli, 'mapper', '--help'], { encoding: 'utf8' })
   expect(own.status).toBe(0)
 })
+
+test('#878 P4: an input\'s local (const { heading } = …) has no rename at its declaration (the key unmapped, the pattern\'s variable hover-only): the language server renames the prop', () => {
+  for (const content of ['@input heading: string\n<p>{{ heading }}</p>\n', '<script lang="ts">\n  const { title } = defProps<{ title: string }>()\n</script>\n<p>{{ title }}</p>\n']) {
+    const name = content.includes('heading') ? 'heading' : 'title'
+    const out = transform({ fileName: '/app/src/components/box.tscl', content })
+    const line = (re: RegExp) => { const m = re.exec(out.text)!; return [m.index, m.index + m[0].length] }
+    const within = ([a, b]: number[]) => out.mappings.filter((m) => m[0] >= a! && m[0] + m[1] <= b!)
+    // the Inputs member stays exact: it hovers, at the declaration
+    expect(within(line(new RegExp(`\\n  ${name}: string\\n`))).some((m) => m[4] === 0)).toBe(true)
+    // the local: its key unmapped; where a pattern names it, an atom that only hovers (1). No rename edit lands there.
+    const local = within(line(new RegExp(`const \\{ ${name}[^}]*\\} = __cl_props`)))
+    expect(local.map((m) => [m[4], m[5]])).toEqual(name === 'title' ? [[1, 1]] : [])
+  }
+})

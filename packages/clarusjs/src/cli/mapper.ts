@@ -51,7 +51,7 @@ function layoutsOf(fileName: string): string[] | undefined {
  * [virtual start, virtual length, original start, original length, kind, features?]: kind 0 = verbatim, 1 = atom (a
  * whole span). Features (a bitmask of language-service operations; all when absent) are none for atoms: they are
  * generated stand-ins (`__cl_p` for a component's props), so only their errors belong in the template, not hover,
- * completion or rename. Diagnostics can't be switched off per span.
+ * completion or rename; a stand-in that should hover says so (1 = hover). Diagnostics can't be switched off per span.
  */
 type Span = [number, number, number, number, 0 | 1] | [number, number, number, number, 1, number]
 type Diagnostic = { messageText: string; start: number; length: number; code: number }
@@ -67,11 +67,11 @@ export function transform(params: { fileName: string; content: string }): { text
   // Still broken: a module still, so imports of this file resolve (to nothing typed) while its template is fixed.
   if (!result) return { text: 'export {}\n', extension: '.ts', mappings: [], diagnostics }
   const { code, mappings } = result
-  const spans: Span[] = mappings.map(([v, length, s, exact, sourceLength]): Span => {
+  const spans: Span[] = mappings.map(([v, length, s, exact, sourceLength, features]): Span => {
     if (exact && code.slice(v, v + length) === content.slice(s, s + length)) return [v, length, s, length, 0]
     // A copy that isn't the template's text at that place (a trimmed, rearranged or repaired span) maps as a whole.
     if (exact) return [v, length, s, Math.min(length, content.length - s), 1]
-    return [v, length, s, Math.min(sourceLength ?? 1, content.length - s), 1, 0]
+    return [v, length, s, Math.min(sourceLength ?? 1, content.length - s), 1, features ?? 0]
   })
   return { text: code, extension: '.ts', mappings: spans, diagnostics }
 }

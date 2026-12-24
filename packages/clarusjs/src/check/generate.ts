@@ -19,9 +19,12 @@ import { checkScript, formName, handlerAwaits, importedAs, runtimeBindings, scri
 /**
  * [virtual offset, length, source offset, exact, source length]. Exact spans are verbatim copies (offsets map one to
  * one); other spans stand for a whole template construct (a component's tag, a binding's name): the source length
- * says how much of the template that is.
+ * says how much of the template that is. Features: the editor operations a stand-in has (TypeScript 7.1's content mapper
+ * bitmask, 1 = hover; none when absent).
  */
-export type Mapping = [number, number, number, boolean, number?]
+/** A stand-in's features: hover only (TypeScript 7.1's content mapper bitmask; measured, #878). */
+const HOVER = 1
+export type Mapping = [number, number, number, boolean, number?, number?]
 
 /** The name a page's layouts go by in its generated file (#847): their slots, the innermost layout's winning (#850). */
 const LAYOUT = '__cl_layout'
@@ -101,7 +104,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const emit = (text: string) => { code += text }
   const factoryNames = new Set<string>() // the factories declared for hovers (below)
   const copy = (text: string, sourceStart: number) => { mappings.push([code.length, text.length, sourceStart, true]); code += text }
-  const point = (text: string, sourceStart: number, sourceLength = 1) => { mappings.push([code.length, text.length, sourceStart, false, sourceLength]); code += text }
+  const point = (text: string, sourceStart: number, sourceLength = 1, features = 0) => { mappings.push(features ? [code.length, text.length, sourceStart, false, sourceLength, features] : [code.length, text.length, sourceStart, false, sourceLength]); code += text }
   // Where a trimmed expression starts in the source, searching from `from`.
   const at = (text: string, from: number) => source.indexOf(text, from)
   // #1505: a template expression, each call it tests through __cl_guard (declared at the end, when used). `cond`: the
@@ -415,11 +418,14 @@ export function generateTs(source: string, file: string, options: { loader?: str
     emit(`  ${keyword} { `)
     list.forEach((input, i) => {
       if (i) emit(', ')
-      copy(input.name, input.nameStart)
-      // const { name } = defProps<T>(): name: name, the key at its member, the variable where the pattern names it (each hovers)
+      // #878 P4: the local is a second symbol at the prop's place (the Inputs member, mapped exactly, is the first).
+      // Mapped exactly, renaming the local wrote "name: renamed" over the declaration; now no rename lands there: the
+      // key isn't mapped, and where a pattern names the variable (const { name } = defProps<T>()) it only hovers. The
+      // language server renames the prop, its reads and its call sites (packages/language-server/src/props.ts).
+      emit(input.name)
       if (input.bindingStart !== undefined) {
         emit(': ')
-        copy(input.name, input.bindingStart)
+        point(input.name, input.bindingStart, input.name.length, HOVER)
       }
       if (input.default !== undefined && input.defaultStart !== undefined) {
         emit(' = ')

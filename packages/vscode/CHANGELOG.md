@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Rename a component's prop (an `@input`, a `defProps<T>()` key, a model) from its declaration, a read in the component or an attribute where it's used: the declaration, its reads (`props.x`, the local), and `x="…"`, `[x]` and `[(x)]` on every tag of the component, in every app of the workspace, are renamed together. Renaming from a read no longer writes `heading: renamed` over an `@input heading` (#878).
 - A new `foreign-store` rule warns when an island's template reads another library's store (`counter.getState()`, a Preact signal's `.value`): it would show the server's value and never update.
 - A monorepo opened at its root: each app in it gets its own components, hover and definitions, with no false errors on components used by name. It uses the clarusjs and Prettier its monorepo hoisted, and Find References covers every app that imports a shared component.
 - In a fresh clone, components from libraries are known before `vite dev` or `clarusjs check` has run once.
