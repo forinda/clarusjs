@@ -1,5 +1,11 @@
 # @clarusjs/ui
 
+## 0.9.0
+
+### Minor Changes
+
+- [#1804](https://github.com/forinda/clarusjs/pull/1804) [`a504c77`](https://github.com/forinda/clarusjs/commit/a504c77a13cd9b6e4f2dcee719709123cc6788f3) Thanks [@forinda](https://github.com/forinda)! - Sortable list rows show they can be dragged: a grip of dots before the text, a hover state (a darker edge and a shade), and a picked-up row that lifts a little with an accent edge. The hover shade, the lift, the shadow and the drop line ease in (150 ms), and nothing eases under reduced motion.
+
 ## 0.8.1
 
 ### Patch Changes

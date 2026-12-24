@@ -1,5 +1,13 @@
 # @clarusjs/deploy
 
+## 0.4.1
+
+### Patch Changes
+
+- [#1804](https://github.com/forinda/clarusjs/pull/1804) [`988a23d`](https://github.com/forinda/clarusjs/commit/988a23df0acda7372cbf1566160f809d9b05957a) Thanks [@forinda](https://github.com/forinda)! - `cpanelStorage()` / disk storage: an upload refused for its size (or failing midway) no longer leaves its temporary file behind on Windows. The file is closed before it is deleted.
+- Updated dependencies [[`278890a`](https://github.com/forinda/clarusjs/commit/278890a434c7db13ebc9feb63b58e7b6a24d0094)]:
+  - clarusjs@0.39.1
+
 ## 0.4.0
 
 ### Minor Changes

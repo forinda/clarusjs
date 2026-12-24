@@ -1,5 +1,29 @@
 # @clarusjs/theme-docs
 
+## 0.17.0
+
+### Minor Changes
+
+- [#1804](https://github.com/forinda/clarusjs/pull/1804) [`c1abf8a`](https://github.com/forinda/clarusjs/commit/c1abf8a39a025a3ab1d61eeeb1fd61fbe05187b4) Thanks [@forinda](https://github.com/forinda)! - Copy says when it fails: when the browser refuses the clipboard, the button reads Copy failed and its status announces it (a new `copyFailed` label, optional in a translation). A `console` block's Copy takes its commands only, without the `$ ` prompts or the output. Under a base path, the code-tab picks and learning progress are kept per site (`clarusjs-tabs:/base/`), so two docs sites on one origin don't share them; progress saved before is read until the site saves its own. A site at the root keeps its keys ([#914](https://github.com/forinda/clarusjs/issues/914)).
+
+- [#1804](https://github.com/forinda/clarusjs/pull/1804) [`1fa99b5`](https://github.com/forinda/clarusjs/commit/1fa99b565e07327472db0243355a9df79d719fe0) Thanks [@forinda](https://github.com/forinda)! - A page's frontmatter turns parts of the docs layout off: `toc: false` ("On this page"), `prev: false` and `next: false` (a side of the pager), `editLink: false`, `lastUpdated: false`; `wide: true` widens the page. The layout takes a new `frontmatter` input (a Markdown page passes it); `pageFooter` takes `prev`, `next`, `edit` and `updated`. Pass `frontmatter` on from your own layout to use them ([#915](https://github.com/forinda/clarusjs/issues/915)).
+
+### Patch Changes
+
+- [#1804](https://github.com/forinda/clarusjs/pull/1804) [`85de179`](https://github.com/forinda/clarusjs/commit/85de17930b43f9a3cde0a77bf557de290ec0143a) Thanks [@forinda](https://github.com/forinda)! - Versioned docs: an archived version's menu no longer calls its own version "latest". `clarusjs-docs-versions fetch` takes the label off that entry and adds a "latest" entry before it, linked to the same page in the latest docs; archives already published are mended too.
+
+- [#1804](https://github.com/forinda/clarusjs/pull/1804) [`86bc876`](https://github.com/forinda/clarusjs/commit/86bc876fc47d6110db91a97dfd219a356a5ae306) Thanks [@forinda](https://github.com/forinda)! - Versioned docs: picking another version from an archived version's menu no longer 404s. Built under its own base (`/v0.37/`), an archive's menu linked to `/v0.37/v0.35/…`; `clarusjs-docs-versions fetch` now points those links at `/v0.35/…`, for archives already published too.
+
+- [#1804](https://github.com/forinda/clarusjs/pull/1804) [`1c0bd5d`](https://github.com/forinda/clarusjs/commit/1c0bd5dde8bb3f2b35caab4cb0e04ac4f522f42e) Thanks [@forinda](https://github.com/forinda)! - llms.txt no longer lists a folder's `+layout` or `+error` file as a page (they linked to 404s), and llms-full.txt writes a page's HTML lead paragraph as Markdown instead of raw HTML; code samples stay as written ([#916](https://github.com/forinda/clarusjs/issues/916)).
+
+- [#1809](https://github.com/forinda/clarusjs/pull/1809) [`8510ac0`](https://github.com/forinda/clarusjs/commit/8510ac08e0677b59bc62da2edd2a479adabafee2) Thanks [@forinda](https://github.com/forinda)! - Diagrams drawn with Mermaid 13 have an accessible name again. Mermaid 13 marks a diagram `role="img"` and names it only from its `accTitle`; without one, the diagram component now names it by its labels. Mermaid 11 and 12 diagrams are unchanged.
+
+- [#1804](https://github.com/forinda/clarusjs/pull/1804) [`39bace9`](https://github.com/forinda/clarusjs/commit/39bace957c2a8961db05f39436ed7b9a38d3a1f3) Thanks [@forinda](https://github.com/forinda)! - A sidebar link carries one class, `td-side-link`, instead of its Tailwind utilities, so a section's links no longer make up most of every page's bytes (this site's pages: 58 KB to 37 KB). It looks the same: computed styles compared in light and dark, wide and narrow ([#917](https://github.com/forinda/clarusjs/issues/917)).
+
+- [#1804](https://github.com/forinda/clarusjs/pull/1804) [`495c004`](https://github.com/forinda/clarusjs/commit/495c0048292a21a62c964ae53f230d38f96582a0) Thanks [@forinda](https://github.com/forinda)! - The package carries its `CHANGELOG.md`, so what changed for a site that replaces the theme's parts is in `node_modules/@clarusjs/theme-docs` ([#917](https://github.com/forinda/clarusjs/issues/917)).
+- Updated dependencies [[`278890a`](https://github.com/forinda/clarusjs/commit/278890a434c7db13ebc9feb63b58e7b6a24d0094)]:
+  - clarusjs@0.39.1
+
 ## 0.16.2
 
 ### Patch Changes
