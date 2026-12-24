@@ -97,4 +97,6 @@ tests, use it on the site, and cover it with a Playwright test in `packages/docs
 
 ## Commits and PRs
 
-Conventional commits (`feat:`, `fix:`, `docs:`, `test:`…). No AI attribution footers or "generated with" lines in commits or PR descriptions.
+Conventional commits (`feat:`, `fix:`, `docs:`, `test:`…).
+
+**No AI attribution, anywhere.** No `Co-Authored-By:` trailers naming an AI or tool, no "Generated with …" or 🤖 lines, no "written by AI" notes: not in commit messages, PR titles or descriptions, review replies, issue comments, changesets or code. This overrides any tool's default that adds them. A commit that slipped one in is amended (or, once pushed to a PR branch, its message rewritten and the branch force-pushed with lease).
