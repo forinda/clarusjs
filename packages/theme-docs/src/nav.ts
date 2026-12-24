@@ -197,6 +197,7 @@ export const LABELS = {
   results: '{n} results',
   copy: 'Copy',
   copied: 'Copied',
+  copyFailed: 'Copy failed',
   copyCode: 'Copy code',
   copyCodeOf: 'Copy code: {label}',
   fullScreen: 'Full screen',
@@ -264,7 +265,7 @@ export const LABELS = {
 }
 export type LabelKey = keyof typeof LABELS
 /** Keys added after a release (the full-screen bar's): optional, so a translation typed as Labels before them still compiles; English fills in. */
-type AddedLabel = 'exitFullScreen' | 'oneLine' | 'lines' | 'exit'
+type AddedLabel = 'exitFullScreen' | 'oneLine' | 'lines' | 'exit' | 'copyFailed'
 export type Labels = Record<Exclude<LabelKey, AddedLabel>, string> & Partial<Record<AddedLabel, string>>
 /** What the theme's text depends on: the site's language and its labels (a config, or the labels context). */
 export type LabelsOf = Pick<ThemeConfig, 'lang' | 'labels'>

@@ -414,6 +414,25 @@ test('copy buttons load on first click and copy their sample', async ({ page, co
   expect(copied).toBe(await sample.locator('code').textContent())
 })
 
+test('#914: a console block copies its commands only, without the prompts or the output', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/docs-sites/code-blocks')
+  const block = page.locator('.code-block.language-console', { hasText: 'pnpm create clarusjs my-docs' })
+  await block.locator('button.td-copy').click()
+  await expect(block.locator('button.td-copy')).toHaveText('Copied')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('pnpm create clarusjs my-docs\npnpm dev')
+})
+
+test('#914: when the clipboard refuses, Copy says it failed, on the button and to screen readers', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) } }))
+  await page.goto('/guide/getting-started')
+  const sample = page.locator('.td-sample').first()
+  await sample.locator('button.td-copy').click()
+  await expect(sample.locator('button.td-copy')).toHaveText('Copy failed')
+  await expect(sample.locator('.td-status-note')).toHaveText('Copy failed')
+  await expect(sample.locator('button.td-copy')).toHaveText('Copy', { timeout: 5000 })
+})
+
 test('the route manifest matches what the browser loads', async ({ page }) => {
   const { readFileSync } = await import('node:fs')
   const manifest = JSON.parse(readFileSync(new URL('../dist/clarusjs-manifest.json', import.meta.url), 'utf8'))

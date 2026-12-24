@@ -764,6 +764,10 @@
     border-color: var(--td-accent);
     color: var(--td-accent);
   }
+  .td-copy.td-copy-failed {
+    color: var(--line-error-bar);
+    border-color: currentColor;
+  }
   .td-theme-toggle {
     cursor: pointer;
     border-style: var(--tw-border-style);

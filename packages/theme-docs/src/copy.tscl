@@ -8,6 +8,7 @@
   import { en, say, type LabelsOf } from './nav.ts'
   const props = defProps<{ label?: string; /** The site's language and labels (#1671), as labelsOf(config) gives them; none: English. */ labels?: LabelsOf }>()
   let copied = state(false)
+  let failed = state(false)
   let full = state(false)
   let lines = state(0)
   let shown: Element | null = null
@@ -50,15 +51,27 @@
         if (line.nextSibling?.nodeType === 3 && line.nextSibling.textContent === '\n') line.nextSibling.remove() // its newline too
         line.remove()
       })
-    const code = clone?.textContent ?? ''
+    let code = clone?.textContent ?? ''
+    // A terminal session (console): its commands, without the "$ " prompts and the output, which a paste would run (#914)
+    if (button.closest('.code-block')?.matches('.language-console, .language-shell-session')) {
+      const commands = code.split('\n').filter((line) => line.startsWith('$ ')).map((line) => line.slice(2))
+      if (commands.length) code = commands.join('\n')
+    }
+    failed = false
     try {
       await navigator.clipboard.writeText(code)
       copied = true
       setTimeout(() => {
         copied = false
       }, 1500)
-    } catch {}
+    } catch {
+      // No clipboard (a plain-HTTP preview, a denied permission): said, on the button and to screen readers (#914)
+      failed = true
+      setTimeout(() => {
+        failed = false
+      }, 2500)
+    }
   }
 </script>
 
-<span class="td-copy-root"><button type="button" class="td-copy" [aria-label]="props.label ? say(props.labels, 'copyCodeOf', { label: props.label }) : say(props.labels, 'copyCode')" [lang]="en(props.labels, props.label ? 'copyCodeOf' : 'copyCode')" (click)="copy($event.currentTarget)">{{ say(props.labels, copied ? 'copied' : 'copy') }}</button><button type="button" class="td-full-button" [class.td-full-on]="full" [aria-label]="full ? say(props.labels, 'exitFullScreen') : props.label ? say(props.labels, 'fullScreenOf', { label: props.label }) : say(props.labels, 'fullScreenCode')" [lang]="en(props.labels, full ? 'exitFullScreen' : props.label ? 'fullScreenOf' : 'fullScreenCode')" (click)="show(!full, $event.currentTarget)">{{ say(props.labels, full ? 'exitFullScreen' : 'fullScreen') }}</button><span class="td-full-bar"><span class="td-full-what">{{ props.label ? props.label + ' · ' : '' }}{{ lines === 1 ? say(props.labels, 'oneLine') : say(props.labels, 'lines', { n: String(lines) }) }}</span><span class="td-full-keys"><kbd>Esc</kbd> {{ say(props.labels, 'exit') }} <kbd>C</kbd> {{ say(props.labels, 'copy') }}</span></span><span class="td-status-note" role="status" [lang]="en(props.labels, 'copied')">{{ copied ? say(props.labels, 'copied') : '' }}</span></span>
+<span class="td-copy-root"><button type="button" class="td-copy" [aria-label]="props.label ? say(props.labels, 'copyCodeOf', { label: props.label }) : say(props.labels, 'copyCode')" [lang]="en(props.labels, props.label ? 'copyCodeOf' : 'copyCode')" [class.td-copy-failed]="failed" (click)="copy($event.currentTarget)">{{ say(props.labels, copied ? 'copied' : failed ? 'copyFailed' : 'copy') }}</button><button type="button" class="td-full-button" [class.td-full-on]="full" [aria-label]="full ? say(props.labels, 'exitFullScreen') : props.label ? say(props.labels, 'fullScreenOf', { label: props.label }) : say(props.labels, 'fullScreenCode')" [lang]="en(props.labels, full ? 'exitFullScreen' : props.label ? 'fullScreenOf' : 'fullScreenCode')" (click)="show(!full, $event.currentTarget)">{{ say(props.labels, full ? 'exitFullScreen' : 'fullScreen') }}</button><span class="td-full-bar"><span class="td-full-what">{{ props.label ? props.label + ' · ' : '' }}{{ lines === 1 ? say(props.labels, 'oneLine') : say(props.labels, 'lines', { n: String(lines) }) }}</span><span class="td-full-keys"><kbd>Esc</kbd> {{ say(props.labels, 'exit') }} <kbd>C</kbd> {{ say(props.labels, 'copy') }}</span></span><span class="td-status-note" role="status" [lang]="en(props.labels, failed ? 'copyFailed' : 'copied')">{{ copied ? say(props.labels, 'copied') : failed ? say(props.labels, 'copyFailed') : '' }}</span></span>
