@@ -13,7 +13,8 @@
     description?: string
     headings?: Heading[]
     app?: boolean
-  }>(() => ({ path: '/', source: '', url: '', description: 'clarusjs: clear, compiled views. Server HTML with JavaScript only where it is interactive.', headings: [], app: false }))
+    frontmatter?: Record<string, unknown>
+  }>(() => ({ path: '/', source: '', url: '', description: 'clarusjs: clear, compiled views. Server HTML with JavaScript only where it is interactive.', headings: [], app: false, frontmatter: {} }))
 </script>
 
 @import '~/styles/docs.css'
@@ -27,6 +28,7 @@
   [description]="props.description"
   [headings]="props.headings"
   [app]="props.app"
+  [frontmatter]="props.frontmatter"
 >
   <slot />
   {{-- This site's own touches, through the theme's slots (#373). --}}

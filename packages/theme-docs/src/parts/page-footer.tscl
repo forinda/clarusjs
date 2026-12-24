@@ -10,16 +10,21 @@
     path?: string
     /** The page's own route, when it differs from its sidebar entry (see the layout's source input). */
     source?: string
-  }>(() => ({ path: '/', source: '' }))
+    /** Each part, shown unless turned off (a page's frontmatter: prev, next, editLink, lastUpdated: false). */
+    prev?: boolean
+    next?: boolean
+    edit?: boolean
+    updated?: boolean
+  }>(() => ({ path: '/', source: '', prev: true, next: true, edit: true, updated: true }))
 </script>
 
 <footer class="td-page-footer">
-  @if (editHref(props.config, props.source || props.path)) {<a class="td-edit" [href]="editHref(props.config, props.source || props.path)" [lang]="en(props.config, 'editPage')">{{ say(props.config, 'editPage') }}</a>}
-  @if (updatedOf(props.config, props.source || props.path)) {
+  @if (props.edit && editHref(props.config, props.source || props.path)) {<a class="td-edit" [href]="editHref(props.config, props.source || props.path)" [lang]="en(props.config, 'editPage')">{{ say(props.config, 'editPage') }}</a>}
+  @if (props.updated && updatedOf(props.config, props.source || props.path)) {
     <p class="td-updated">
       <span [lang]="en(props.config, 'lastUpdated')">{{ say(props.config, 'lastUpdated') }}</span>
       <time [datetime]="updatedOf(props.config, props.source || props.path)?.iso">{{ updatedOf(props.config, props.source || props.path)?.text }}</time>
     </p>
   }
-  <nav class="td-pager" [aria-label]="say(props.config, 'previousAndNext')">@if (pager(props.config.sections, props.path).prev.href) {<a class="td-prev" [href]="pager(props.config.sections, props.path).prev.href"><small [lang]="en(props.config, 'previous')">{{ say(props.config, 'previous') }}</small>{{ pager(props.config.sections, props.path).prev.title }}</a>} @if (pager(props.config.sections, props.path).next.href) {<a class="td-next" [href]="pager(props.config.sections, props.path).next.href"><small [lang]="en(props.config, 'next')">{{ say(props.config, 'next') }}</small>{{ pager(props.config.sections, props.path).next.title }}</a>}</nav>
+  @if (props.prev || props.next) {<nav class="td-pager" [aria-label]="say(props.config, 'previousAndNext')">@if (props.prev && pager(props.config.sections, props.path).prev.href) {<a class="td-prev" [href]="pager(props.config.sections, props.path).prev.href"><small [lang]="en(props.config, 'previous')">{{ say(props.config, 'previous') }}</small>{{ pager(props.config.sections, props.path).prev.title }}</a>} @if (props.next && pager(props.config.sections, props.path).next.href) {<a class="td-next" [href]="pager(props.config.sections, props.path).next.href"><small [lang]="en(props.config, 'next')">{{ say(props.config, 'next') }}</small>{{ pager(props.config.sections, props.path).next.title }}</a>}</nav>}
 </footer>

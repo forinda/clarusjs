@@ -28,6 +28,17 @@ Write **Markdown** as usual.
 
 `title` (or the first `#` heading) and `description` go to the layout, with the page's route as `path`. Set `layout:` in the frontmatter to use another layout, or `layout: false` for none at all (not even the [folder layouts](/guide/layouts#folder-layouts) that otherwise wrap it).
 
+With the docs theme, a page's frontmatter turns parts of its page off {since=0.17.0}: `toc: false` leaves out "On this page", `prev: false` and `next: false` a side of the pager, `editLink: false` the edit link, and `lastUpdated: false` the date. `wide: true` gives the page the width beside the sidebar instead of the reading column. Your layout passes `frontmatter` on to the theme's, as in the [Quick start](/docs-sites/quick-start#3-the-layout).
+
+```md
+---
+title: Changelog
+toc: false
+prev: false
+next: false
+---
+```
+
 `steps: true` (for lessons) wraps each `##` heading and what follows it, up to the next one, in a `<section class="step" aria-labelledby="…">`. The page is still a plain page; a layout can show one step at a time (see [Docs theme](/docs-sites/lessons#lessons)).
 
 ## Headings and text

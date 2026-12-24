@@ -38,6 +38,9 @@ beforeAll(async () => {
   w('src/pages/guide/next.tscl', page('Next', '/guide/next', '<h1>Next</h1>'))
   w('src/pages/guide/extra.tscl', page('Extra', '/guide/extra', '<h1>Extra</h1>'))
   w('src/pages/guide/inner.tscl', page('Inner', '/guide/inner', '<h1>Inner</h1>'))
+  // #915: a page's frontmatter turns parts off (a Markdown page passes its frontmatter; this page writes it out)
+  w('src/pages/guide/quiet.tscl', "@import layout from '@clarusjs/theme-docs/layout.tscl'\n@import { config } from '../../config.ts'\n<layout [config]=\"config\" [title]=\"'Quiet'\" [path]=\"'/guide/start'\" [headings]=\"[{ id: 'one', text: 'One', level: 2 }]\" [frontmatter]=\"{ toc: false, prev: false, next: false, editLink: false, lastUpdated: false, wide: true }\"><h1>Quiet</h1><h2 id=\"one\">One</h2></layout>\n")
+  w('src/pages/guide/half.tscl', "@import layout from '@clarusjs/theme-docs/layout.tscl'\n@import { config } from '../../config.ts'\n<layout [config]=\"config\" [title]=\"'Half'\" [path]=\"'/guide/start'\" [frontmatter]=\"{ prev: false }\"><h1>Half</h1></layout>\n")
   w('src/pages/index.tscl', "@import layout from '@clarusjs/theme-docs/layout.tscl'\n@import { config } from '../config.ts'\n<layout [config]=\"config\" [title]=\"'Home'\"><h1>Home</h1></layout>\n")
   const lesson = (path: string, body: string) => `@import lesson from '@clarusjs/theme-docs/lesson.tscl'\n@import { config } from '../../config.ts'\n<lesson [config]="config" [title]="'One'" [path]="'${path}'" [headings]="[{ id: 'read', text: 'Read', level: 2 }, { id: 'sub', text: 'Sub', level: 3 }, { id: 'write', text: 'Write', level: 2 }]">${body}</lesson>\n`
   w('src/pages/learn/one.tscl', '@import quiz from \'@clarusjs/theme-docs/quiz.tscl\'\n' + lesson('/learn/one', '<h1>One</h1><p>Intro</p><section class="step" aria-labelledby="read"><h2 id="read">Read</h2></section><section class="step" aria-labelledby="write"><h2 id="write">Write</h2><quiz [name]="\'quiz-0\'" [question]="\'Pick b\'" [options]="[\'a\', \'b\']" [answer]="1"><p>Because.</p></quiz><quiz [name]="\'quiz-1\'" [question]="\'How many times does for (1..4) run?\'" [options]="[\'3\', \'4\']" [answer]="1">@slot(\'question\') {How many times does <code>for (1..4)</code> run?}<p>Four.</p></quiz></section>'))
@@ -268,4 +271,14 @@ test('#1707: a page in a section with an accent carries data-section and that ac
   expect(lesson).toMatch(/<body[^>]*style="--td-accent: light-dark\(#8a6100, #ffd23f\);/)
   const home = unscoped(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8'))
   expect(home).not.toMatch(/<body[^>]*(data-section|style=)/) // no section, nothing set
+})
+
+test('#915: frontmatter turns off "On this page", the pager (each side), the edit link and Last updated, and widens the page', () => {
+  const quiet = unscoped(readFileSync(resolve(root, 'dist/client/guide/quiet/index.html'), 'utf8'))
+  for (const part of ['td-toc', 'td-toc-inline', 'td-edit', 'td-updated', 'td-pager']) expect(quiet, part).not.toMatch(new RegExp(`class="${part}"`))
+  expect(quiet).toContain('class="td-content td-wide"')
+  const half = unscoped(readFileSync(resolve(root, 'dist/client/guide/half/index.html'), 'utf8'))
+  expect(half).not.toContain('class="td-prev"')
+  expect(half).toContain('class="td-next"')
+  expect(half).toContain('class="td-edit"')
 })

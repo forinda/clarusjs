@@ -82,6 +82,14 @@ export type LayoutInputs = {
   app?: boolean
   /** Content as wide as the page allows, instead of the reading column. */
   wide?: boolean
+  /** The page's frontmatter: `toc`, `prev`, `next`, `editLink` and `lastUpdated: false` turn those off, `wide: true` widens it. */
+  frontmatter?: Record<string, unknown>
+}
+
+/** What a page's frontmatter turns off (`toc: false`…) or on (`wide: true`), for the layout's parts (#915). */
+export function pageParts(frontmatter: Record<string, unknown> | undefined, wide = false) {
+  const on = (key: string) => frontmatter?.[key] !== false
+  return { toc: on('toc'), prev: on('prev'), next: on('next'), edit: on('editLink'), updated: on('lastUpdated'), wide: wide || frontmatter?.wide === true }
 }
 
 export type ThemeConfig = {
