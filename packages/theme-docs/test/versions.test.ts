@@ -160,7 +160,7 @@ test('themeDocs({ versions }): the menu\'s data as a virtual module, and the arc
   const off = themeDocs() as any
   off.configResolved({ root: mkdtempSync(join(tmpdir(), 'theme-noversions-')), base: '/' })
   expect(off.api.clarusLinksIgnore()).toEqual([])
-})
+}, 30_000) // its first import loads clarusjs/vite (and Vite): near 5 s on CI while every package's tests run
 
 test('the theme\'s page head carries the same guard as LATEST_GUARD', async () => {
   const { readFileSync } = await import('node:fs')
