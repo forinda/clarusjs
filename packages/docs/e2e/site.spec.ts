@@ -4548,6 +4548,27 @@ test('animations guide: @transition on a list: rows enter, leave before they go,
   await expect(demo.locator('li.list-move')).toHaveCount(0)
 })
 
+test('#912 P6: with data-cl-still on the list, rows come and go at once; a row still entering when it goes has its enter cancelled', async ({ page }) => {
+  await page.goto('/guide/animations')
+  const demo = page.locator('cl-island[c="transition-demo"]')
+  await expect(demo).toHaveAttribute('data-cl-ready', '')
+  // a row entering, slowed so it's still entering when it goes
+  await page.addStyleTag({ content: '.list-enter-active { transition-duration: 5s !important }' })
+  await demo.getByRole('button', { name: 'Add a fruit' }).click()
+  const date = demo.locator('li[data-fruit="Date"]')
+  await expect(date).toHaveClass(/list-enter-active/)
+  await demo.getByRole('checkbox', { name: /Swap at once/ }).check()
+  await expect(demo.locator('ul.transition-list')).toHaveAttribute('data-cl-still', '')
+  for (let i = 0; i < 4; i++) await demo.getByRole('button', { name: 'Remove the first' }).click()
+  await expect(date).toHaveCount(0) // gone at once, not after its 5 s enter
+  await expect(demo.locator('.transition-list li')).toHaveCount(0)
+  await demo.getByRole('button', { name: 'Add a fruit' }).click()
+  await expect(demo.locator('li[data-fruit="Date"]')).toHaveClass('') // no enter classes
+  await demo.getByRole('checkbox', { name: /Swap at once/ }).uncheck()
+  await demo.getByRole('button', { name: 'Add a fruit' }).click()
+  await expect(demo.locator('li[data-fruit="Elderberry"]')).toHaveClass(/list-enter-active/)
+})
+
 test('#912 review: in a scaled list, a leaving row keeps the box it had (pinned at its own width, not the scaled one)', async ({ page }) => {
   await page.goto('/guide/animations')
   const demo = page.locator('cl-island[c="transition-demo"]')

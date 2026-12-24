@@ -138,7 +138,8 @@ function run(el: Element, dir: Dir, name: string, o: TransitionOptions, appear?:
       if (cancelled) return
       cancelled = true
       clear()
-      if (dir === 'enter') hook('EnterCancelled')?.(el, () => {})
+      // a hook that throws is reported: what cancels it (a leave, a recycled row) still goes on
+      if (dir === 'enter') try { hook('EnterCancelled')?.(el, () => {}) } catch (err) { failed(err) }
     },
   }
 }
@@ -317,7 +318,7 @@ export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyO
   let entered = 0
   // Rows inside an element with data-cl-still come and go at once, and nothing slides (#912 P6): a virtual list sets
   // it while it swaps the rows in view, which are recycled, not added or removed.
-  const still = (n?: Node | null) => !!n?.parentElement?.closest('[data-cl-still]')
+  const still = (n?: Node | null) => n?.parentElement?.closest('[data-cl-still]')
   forBlock(ctx, index, list, keyOf, row, empty, {
     in(nodes, initial, key) {
       for (const n of leaving.get(key) ?? []) (n as ChildNode).remove()

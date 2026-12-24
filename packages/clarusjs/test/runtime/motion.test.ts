@@ -837,3 +837,21 @@ test('#912 P6 review: a row still entering that a virtual list recycles has its 
   await frame()
   expect(seen).toEqual(['cancelled'])
 })
+
+test('#912 P6 review: an onEnterCancelled that throws is reported, and the recycled row still goes', async () => {
+  const errors: unknown[] = []
+  const error = console.error
+  console.error = (...a: unknown[]) => errors.push(a)
+  try {
+    ;(globalThis as Record<string, unknown>).__throws = { onEnterCancelled: () => { throw new Error('hook') } }
+    const island = await mount(list('globalThis.__throws'))
+    press(island, 'add')
+    const li = island.querySelector('li[data-x="4"]')!
+    animate(li)
+    island.querySelector('ul')!.setAttribute('data-cl-still', '')
+    for (let i = 0; i < 4; i++) press(island, 'drop')
+    expect(li.isConnected).toBe(false)
+    expect(rowsOf(island)).toEqual([])
+    expect(errors).toHaveLength(1)
+  } finally { console.error = error }
+})
