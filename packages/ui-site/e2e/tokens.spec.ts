@@ -1,5 +1,6 @@
 // The token audit: with a saved theme whose brand is pink, every component demo's focus ring (outline, ring shadow or
-// focus border, on the control or the box around it) is the brand's, not the default teal. One list of misses.
+// focus border, on the control or the box around it, or where a part draws it instead: a tree item's row, a range's
+// thumb) is the brand's, not the default teal. One list of misses.
 import { expect, test } from '@playwright/test'
 import { brandTokens, siteCss, toCss } from '../src/theme/model.ts'
 import { presets } from '../src/theme/presets.ts'
@@ -29,6 +30,16 @@ test('#tokens: every component\'s focus ring takes the theme\'s brand', async ({
           const s = getComputedStyle(e)
           if (s.outlineStyle !== 'none') colours.push(s.outlineColor)
           colours.push(s.boxShadow, s.borderTopColor)
+        }
+        // Rings drawn on purpose off the focused element: a tree item's row (its tree-label child), a range's thumb
+        const label = node.querySelector(':scope > [data-part~="tree-label"]')
+        if (label) { const s = getComputedStyle(label); colours.push(s.outlineColor, s.boxShadow) }
+        // Chromium computes no style for ::-webkit-slider-thumb: the ring's token (--ui-ring), resolved where the range is
+        if (node instanceof HTMLInputElement && node.type === 'range') {
+          const probe = node.parentElement!.appendChild(document.createElement('span'))
+          probe.style.color = 'var(--ui-ring)'
+          colours.push(getComputedStyle(probe).color)
+          probe.remove()
         }
         return { focused: document.activeElement === node, colours: colours.join(' ') }
       })
