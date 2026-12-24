@@ -103,9 +103,27 @@ On a host, the adapters send a server catch-all's paths to the server:
 This site has a catch-all endpoint: [/api/demo-rest/a/b](/api/demo-rest/a/b) answers `{"path":"a/b"}`, from `src/pages/api/demo-rest/[...path].ts`.
 :::
 
-## Folders in parentheses {since=0.35.0}
+## Route groups {since=0.38.0}
 
-A folder named in parentheses, `src/pages/(marketing)/pricing.tscl`, is part of the URL today: that page is `/(marketing)/pricing`. From the next breaking minor it becomes a route group: it organises pages and their [folder layouts](/guide/layouts) without adding a segment, so the page is `/pricing`. Until then, the dev server, the build and `clarusjs check` warn once per such folder; rename it if you want the segment kept.
+A folder named in parentheses is a route group: it organises pages, their [folder layouts](/guide/layouts) and guards without adding a URL segment. `src/pages/(marketing)/pricing.tscl` is `/pricing`, and `src/pages/(marketing)/+layout.tscl` wraps every page in that folder, not the rest of the site.
+
+```txt
+src/pages/
+  index.tscl               →  /
+  (marketing)/
+    +layout.tscl           (wraps /pricing and /about only)
+    pricing.tscl           →  /pricing
+    about.tscl             →  /about
+  (app)/
+    +guard.ts              (guards /dashboard only)
+    dashboard.tscl         →  /dashboard
+```
+
+- **Only the whole name:** `(marketing)` is a group; `(a)b` is an ordinary segment, `/(a)b`.
+- **A clash is an error:** `pricing.tscl` next to `(marketing)/pricing.tscl` are both `/pricing`, and the build, the dev server and `clarusjs check` name both files.
+- **Patterns don't see groups:** [`routes`](/reference/vite-plugin#routes) and [`layouts`](/reference/vite-plugin#layouts) patterns match the URL, so `/pricing`, not `/(marketing)/pricing`.
+
+Before 0.38 a `(name)` folder was part of the URL (`/(marketing)/pricing`); from 0.35 the dev server, the build and `clarusjs check` warned at each one. To keep such a segment, rename the folder.
 
 ## Other page folders {since=0.30.0}
 

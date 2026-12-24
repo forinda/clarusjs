@@ -58,7 +58,7 @@ import { clientPages, componentLoaderOf, id as fileId, isStateful, layoutFillsOf
 import { isIsland } from '../compiler/ir.ts'
 import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
-import { routeEndpointFiles, routeGroupWarnings, segmentWarnings, serverEntry } from './server-entry.ts'
+import { routeEndpointFiles, segmentWarnings, serverEntry } from './server-entry.ts'
 import { hotUpdate, styleEdits } from './hmr.ts'
 import { buildApp } from './build-app.ts'
 import { legacyAdapter, setupPlugins, type PluginState } from '../plugin.ts'
@@ -510,10 +510,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         said.add(w)
         config.logger.warn(w)
       }
-      // #847·3: (name) folders leave the URL from the next breaking minor; said once per folder.
       const pageList = files.pages(root).map((f) => relative(root, f).split(sep).join('/'))
       // #1724: a name mixing a [param] with other text is one literal segment; said once per file.
-      for (const w of [...routeGroupWarnings(pageList, files.folders), ...segmentWarnings([...pageList, ...routeEndpointFiles(root, files.folders)], files.folders)]) {
+      for (const w of [...segmentWarnings([...pageList, ...routeEndpointFiles(root, files.folders)], files.folders)]) {
         const text = `clarusjs: ${w.file}: ${w.message}`
         if (!said.has(text)) { said.add(text); config.logger.warn(text) }
       }

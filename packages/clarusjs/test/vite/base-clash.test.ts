@@ -52,6 +52,14 @@ test('a public file at exactly a guarded folder\'s path is named too (an extensi
   expect(publicUnderGuards(['/members', '/membership'], ['src/pages/members/+guard.ts'])).toEqual(['/members (members/+guard.ts)'])
 })
 
+test('#847·3: a guard in a route group guards its folder\'s URLs, group left out; one at a group\'s top, its pages\' URLs', async () => {
+  const { publicUnderGuards } = await import('../../src/vite/base-clash.ts')
+  const guards = ['src/pages/(app)/members/+guard.ts', 'src/pages/(shop)/+guard.ts']
+  const routes = ['src/pages/(shop)/cart.tscl', 'src/pages/(shop)/orders/[id].tscl', 'src/pages/(shop)/+layout.tscl', 'src/pages/about.tscl']
+  const files = ['/members/a.pdf', '/cart', '/orders/1.json', '/orders.css', '/about/x.png', '/(app)/members/b.pdf']
+  expect(publicUnderGuards(files, guards, undefined, routes)).toEqual(['/members/a.pdf ((app)/members/+guard.ts)', '/cart ((shop)/+guard.ts)', '/orders/1.json ((shop)/+guard.ts)'])
+})
+
 test('#1347: [[...rest]] clashes like [...rest]; a bracketed literal (v[2]) is not a param, as in the router', () => {
   expect(baseClashes('/en/', ['/[[...all]]', '/x[1]/a'], [])).toEqual(['route /[[...all]] starts with the base /en/ when all starts with "en"'])
   expect(baseClashes('/[a-b]/', ['/[a-b]/x'], [])).toEqual(['route /[a-b]/x starts with the base /[a-b]/'])

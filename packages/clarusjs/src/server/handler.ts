@@ -272,17 +272,30 @@ const GUARD_EXTENSIONS = ['ts', 'js', 'mts', 'mjs']
 /**
  * @internal The folders over a route file, outer first, from the root ('src/pages', 'src/pages/admin'); x.tscl counts as
  * inside x/. Chosen by URL (#1620): every route folder whose prefix covers the route gives its folder at each depth, so
- * src/pages/admin/+guard.ts guards /admin/* whichever folder serves it.
+ * src/pages/admin/+guard.ts guards /admin/* whichever folder serves it. A route group's folders (#847·3) are in the
+ * chain too, though not in the URL: the file's own folders below a (name) one, each after the URL's at its depth, so
+ * (app)/+guard.ts guards what's in (app) and admin/+guard.ts still guards (app)/admin/users.tscl.
  */
 export function folderChain(file: string, folders: Folder[] = PAGES): string[] {
-  const segs = routeFromFile(file.startsWith('/') ? file : `/${file}`, folders).split('/').filter(Boolean)
-  const out: string[] = []
+  const at = file.startsWith('/') ? file : `/${file}`
+  const segs = routeFromFile(at, folders).split('/').filter(Boolean)
+  const out: [number, string][] = []
   for (let depth = 0; depth <= segs.length; depth++) for (const folder of folders) {
     const prefix = folder.prefix.split('/').filter(Boolean)
     if (prefix.length > depth || prefix.some((p, i) => p !== segs[i])) continue
-    out.push([folder.dir, ...segs.slice(prefix.length, depth)].join('/'))
+    out.push([depth, [folder.dir, ...segs.slice(prefix.length, depth)].join('/')])
   }
-  return out
+  const found = folderOf(at, folders)
+  if (found) {
+    const rest = filePath(`/${found.dir}/${found.rest}`, [{ ...found, prefix: '' }]).split('/').filter(Boolean)
+    let depth = found.prefix.split('/').filter(Boolean).length, grouped = false
+    for (let k = 0; k < rest.length; k++) {
+      if (/^\([^/()]+\)$/.test(rest[k]!)) grouped = true
+      else depth++
+      if (grouped) out.push([depth, [found.dir, ...rest.slice(0, k + 1)].join('/')])
+    }
+  }
+  return [...new Set(out.sort((a, b) => a[0] - b[0]).map(([, dir]) => dir))]
 }
 /** @internal The +guard files over a page file, outer first; x.tscl counts as inside x/. */
 export function guardFiles(file: string, folders: Folder[] = PAGES): string[][] {
@@ -520,6 +533,13 @@ export function isPageFile(file: string): boolean {
 
 /** @internal clarusjs's own build and server code call this; apps don't. */
 export function routeFromFile(file: string, folders: Folder[] = PAGES): string {
+  // A (name) folder is a route group (#847·3, since 0.38): it organises pages, their layouts and guards, and leaves the
+  // URL. Only the URL: what scopes by folder (guards, +config.ts, layouts) walks filePath, groups kept.
+  return filePath(file, folders).replace(/\/\([^/()]+\)(?=\/|$)/g, '') || '/'
+}
+
+/** A route file's path under its folder's prefix, as routeFromFile but with its (name) folders kept. */
+function filePath(file: string, folders: Folder[]): string {
   const found = folderOf(file, folders)
   const path = (found ? `/${found.rest}` : file).replace(/\.[^./]+$/, '').replace(/\/index$/, '')
   return ((found?.prefix ?? '') + path) || '/'

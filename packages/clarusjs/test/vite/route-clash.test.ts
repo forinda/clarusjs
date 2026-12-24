@@ -1,11 +1,14 @@
 // #847: two files that are the same route fail the build (and the dev server's pages) naming both, instead of one
 // winning silently.
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createBuilder, createServer } from 'vite'
 import { expect, test } from 'vitest'
-import { routeClash, routeGroupWarnings, segmentWarnings } from '../../src/vite/server-entry.ts'
+import * as entry from '../../src/vite/server-entry.ts'
+import { routeFromFile } from '../../src/server/handler.ts'
+const { routeClash, segmentWarnings } = entry
+const routeGroupWarnings = (entry as Record<string, unknown>).routeGroupWarnings
 import clarusjs from '../../src/vite/plugin.ts'
 
 test('routeClash names the two files of one route', () => {
@@ -60,13 +63,27 @@ test('#1347: [...a] and [[...b]] in one folder clash; [id] beside [...slug] does
   expect(routeClash(['src/pages/[...slug]/edit.tscl'])).toBe('clarusjs: src/pages/[...slug]/edit.tscl: [...slug] must be the last segment of /[...slug]/edit (a catch-all takes the rest of the path)')
 })
 
-test('#847·3: a (name) folder is a URL segment today; each one warns once that it becomes a route group next breaking minor', () => {
-  const warnings = routeGroupWarnings(['src/pages/index.tscl', 'src/pages/(marketing)/pricing.tscl', 'src/pages/(marketing)/about.tscl', 'src/pages/docs/(guides)/intro.md', 'src/pages/(a)b/x.tscl'])
-  expect(warnings).toEqual([
-    { file: 'src/pages/(marketing)/pricing.tscl', message: 'the folder (marketing) is part of the URL (/(marketing)/pricing, and 1 more page); from the next breaking minor a (name) folder is a route group and leaves the URL (/pricing). Rename the folder to keep the segment' },
-    { file: 'src/pages/docs/(guides)/intro.md', message: 'the folder (guides) is part of the URL (/docs/(guides)/intro); from the next breaking minor a (name) folder is a route group and leaves the URL (/docs/intro). Rename the folder to keep the segment' },
-  ])
+test('#847·3 (0.38): a (name) folder is a route group: it leaves the URL; a name with other text around it stays a segment', () => {
+  expect(routeFromFile('/src/pages/(marketing)/pricing.tscl')).toBe('/pricing')
+  expect(routeFromFile('/src/pages/(marketing)/index.tscl')).toBe('/')
+  expect(routeFromFile('/src/pages/docs/(guides)/(deep)/intro.md')).toBe('/docs/intro')
+  expect(routeFromFile('/src/pages/(a)b/x.tscl')).toBe('/(a)b/x')
+  expect(routeGroupWarnings).toBeUndefined()
 })
+
+test('#847·3: a page in a group and one outside it at the same URL are a clash', () => {
+  expect(routeClash(['src/pages/pricing.tscl', 'src/pages/(marketing)/pricing.tscl'])).toBe('clarusjs: src/pages/pricing.tscl and src/pages/(marketing)/pricing.tscl are both the page /pricing: rename or remove one')
+  expect(routeClash(['src/pages/index.tscl', 'src/pages/(app)/index.tscl'])).toMatch(/are both the page \/:/)
+})
+
+test('#847·3: a build serves a group\'s pages without the group, inside the group\'s +layout.tscl', async () => {
+  const root = app({ 'src/pages/index.tscl': '<h1>Home</h1>\n', 'src/pages/(marketing)/+layout.tscl': '<div class="mk"><slot /></div>\n', 'src/pages/(marketing)/pricing.tscl': '<h1>Pricing</h1>\n' })
+  const builder = await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs()] })
+  await builder.buildApp()
+  const html = readFileSync(resolve(root, 'dist/client/pricing/index.html'), 'utf8')
+  expect(html).toMatch(/<div class="mk[^"]*"><h1[^>]*>Pricing<\/h1>/)
+  expect(existsSync(resolve(root, 'dist/client/(marketing)'))).toBe(false)
+}, 120_000)
 
 // #1724: a [param] takes a whole segment. A file named in another framework's dotted style ([id].task.create.ts) is one
 // literal segment, /api/[id].task.create: warned, with the folders to use instead.
