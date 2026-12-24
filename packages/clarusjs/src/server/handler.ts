@@ -616,13 +616,6 @@ export function createHandler(
     const table = envTable(options.env.map(([owner, module, exports]) => [owner, contractOf(owner, module, exports)]))
     try { parsed = parseEnv(table.server, table.owners.server, globalThis.process?.env ?? {}) } catch (e) { if (!options.dev) throw e; parsed = (e as { values?: Record<string, unknown> }).values ?? {} }
   }
-  // #850·5: once per page file in dev, a page <title> the site template will wrap from the next breaking minor.
-  const warnedTitles = new Set<string>()
-  const untemplated = (file: string) => {
-    if (warnedTitles.has(file)) return
-    warnedTitles.add(file)
-    console.warn(`[clarusjs] ${file}: its <cl-head> <title> is used as written, but from the next breaking minor the site's title template (head.titleTemplate) wraps it. Add template to wrap it now, or template="false" to keep it as written.`)
-  }
   const provide = providers(options.providers, options.dev ? 'development' : 'production', parsed)
   // Each folder's +config.ts (#1621), checked now: a bad value stops the server (and the build), naming the file.
   const folderLimits = new Map<string, number>()
@@ -1221,7 +1214,7 @@ export function createHandler(
       const mask = masker()
       if (!/<html[\s>]/i.test(mask(html))) html = `<!doctype html><html lang="${escape(options.site?.lang ?? 'en')}"><head><meta charset="utf-8">${viewport}<title>clarusjs</title></head><body>${html}</body></html>`
       try {
-        html = completeHead(html, mask, { ...options.head, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, wantsFrag) }, options.dev ? () => untemplated(found.route.file) : undefined)
+        html = completeHead(html, mask, { ...options.head, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, wantsFrag) })
       } catch (err) {
         return fail(`${found.route.file}: ${(err as Error).message}`, err)
       }

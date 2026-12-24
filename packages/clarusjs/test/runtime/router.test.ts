@@ -429,7 +429,7 @@ test('#850·5: on a client navigation the page\'s <cl-head> wins over its layout
   // The layout's <cl-head> comes after the page's (it sits after the <slot />): the page's still wins
   await swapIn(doc('<html><head><title>L</title></head><body><main><cl-head data-cl-page><meta name="description" content="page"><title>Page</title></cl-head></main><cl-head><meta name="description" content="layout"></cl-head></body></html>'), '%s · Site')
   expect(desc()).toBe('page')
-  expect(document.title).toBe('Page') // a page's own title as written (until the next breaking minor)
+  expect(document.title).toBe('Page · Site') // a page's own title gets the template (since 0.38)
   await swapIn(doc('<html><head><title>L</title></head><body><cl-head data-cl-page><title template>Page</title></cl-head></body></html>'), '%s · Site')
   expect(document.title).toBe('Page · Site')
   await swapIn(doc('<html><head><title>L</title></head><body><cl-head data-cl-page><title template="false">Home</title></cl-head></body></html>'), '%s · Site')

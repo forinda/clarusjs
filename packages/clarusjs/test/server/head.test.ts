@@ -179,17 +179,12 @@ test('#850·5: <title template> wraps a page title in the site template now; tem
   expect(await of('<title template="false">Pricing</title>')).toContain('<title>Pricing</title>')
 })
 
-test('#850·5: in dev, a page title the template will wrap next minor warns once per route; template or template="false" silences it', async () => {
+test('#850·5 (0.38): the site template wraps a page\'s own <title> by default, with no dev warning; a layout\'s stays as written', async () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   try {
-    const h = (title: string) => createHandler({ '/src/pages/index.tscl': async () => ({ render: () => `<cl-head data-cl-page>${title}</cl-head><h1>x</h1>` }) }, { dev: true, head: { titleTemplate: '%s · Site' } })
-    const plain = h('<title>Pricing</title>')
-    await get(plain)
-    await get(plain)
-    expect(warn.mock.calls.filter(([m]) => /title template/.test(String(m)))).toHaveLength(1)
-    warn.mockClear()
-    await get(h('<title template="false">Pricing</title>'))
-    await get(h('<title template>Pricing</title>'))
-    expect(warn.mock.calls.filter(([m]) => /title template/.test(String(m)))).toHaveLength(0)
+    const page = async (head: string) => headOf(await get(createHandler({ '/src/pages/index.tscl': async () => ({ render: () => head }) }, { dev: true, head: { titleTemplate: '%s · Site' } })))
+    expect(await page('<cl-head data-cl-page><title>Pricing</title></cl-head><h1>x</h1>')).toContain('<title>Pricing · Site</title>')
+    expect(await page('<cl-head><title>Layout</title></cl-head><h1>x</h1>')).toContain('<title>Layout</title>')
+    expect(warn.mock.calls.filter(([m]) => /title/.test(String(m)))).toHaveLength(0)
   } finally { warn.mockRestore() }
 })

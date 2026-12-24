@@ -106,9 +106,9 @@ export async function swapIn(doc: Document, template = '%s', isCurrent: () => Pr
   for (const { name } of [...root.attributes]) root.removeAttribute(name)
   for (const { name, value } of [...doc.documentElement.attributes]) root.setAttribute(name, value)
   newRoot(root)
-  // its own <title> is used as written, or with the template for <title template> (not template="false")
+  // its own <title> gets the template (since 0.38, #850·5), but for template="false"; else the document's title does
   const t = doc.querySelector<HTMLTitleElement>(own + 'title')
-  document.title = t && !t.matches('[template]:not([template=false]),[data-cl-template]') ? t.text : template.replace('%s', () => (t ? t.text : doc.title)) // before islands attach: the loader announces it
+  document.title = t?.matches('[template=false]') ? t.text : template.replace('%s', () => (t ? t.text : doc.title)) // before islands attach: the loader announces it
   // The page's <cl-head> tags and its own head's <meta>s (a layout's description, its viewport) go into the head, as on
   // a full load (server/head.ts), in place of the head's tags with the same key (description, canonical, og:*…; the
   // site's viewport, the shell's first, stays: a page without one gets it); the next swap takes them out again. (Its
