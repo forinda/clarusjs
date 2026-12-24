@@ -6,7 +6,10 @@
 // Only directives Apache 2.4 and LiteSpeed share: mod_rewrite (with E= flags), mod_headers (env=), ErrorDocument.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { ClarusPlugin, SiteBuild } from 'clarusjs/plugin'
+
+export type { Body, ByteRange, FileInfo, Files, ListPage } from './storage/disk.ts'
 
 /**
  * Deploy to cPanel: `plugins: [clarusjs(), cpanel()]`. Writes `dist/client/.htaccess` for Apache or LiteSpeed, and, with
@@ -26,6 +29,29 @@ export default function cpanel(): ClarusPlugin {
     },
   }
 }
+
+/**
+ * Uploads on cPanel (#1799): `plugins: [clarusjs(), cpanel(), cpanelStorage()]`. Server code gets `app.files`, the
+ * uploads folder as storage (put, get, list, delete, url, respond). The folder is outside the deployed project, so a new
+ * build keeps the files, and cPanel's backups cover it: `UPLOADS_DIR`, by default `~/public_html/uploads` on a cPanel
+ * account and `./.uploads` elsewhere (your machine). Its `.htaccess` keeps uploads from running: scripts denied, HTML and
+ * SVG sent as downloads, every response sandboxed. Works on any Node host with a lasting disk, with or without `cpanel()`.
+ * @experimental
+ */
+export function cpanelStorage(): ClarusPlugin {
+  return {
+    name: '@clarusjs/deploy/cpanel-storage',
+    clarusjs: {
+      setup(ctx) {
+        ctx.provide.server(here('cpanel-storage/server'))
+        ctx.env(here('cpanel-storage/env'))
+      },
+    },
+  }
+}
+
+// A module of this package by name, without its extension: Vite finds src/<name>.ts in tests, dist/<name>.js built.
+const here = (name: string) => fileURLToPath(new URL(`./${name}`, import.meta.url))
 
 // A value in an Apache double-quoted argument
 const quoted = (s: string) => `"${s.replace(/[\\"]/g, '\\$&')}"`
