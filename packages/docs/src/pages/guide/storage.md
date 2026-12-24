@@ -2,12 +2,86 @@
 title: "Storage"
 group: "Server & APIs"
 order: 4
-description: "Files in S3, R2 and S3-compatible stores: the endpoint signs an upload URL and the browser sends the file straight to the bucket."
+description: "Where uploaded files go on each host: a disk folder on cPanel, a VPS or Docker, or an S3-compatible bucket, chosen in one module; presigned uploads straight to the bucket."
 ---
 
 # Storage
 
-<p class="td-lead">Keep files in an object store (Amazon S3, Cloudflare R2, or any S3-compatible one) rather than on your server's disk. The usual way: your endpoint <strong>signs</strong> a short-lived upload URL, and the browser sends the file <strong>straight to the bucket</strong>. The file never passes through your server, so its body limit and memory don't matter.</p>
+<p class="td-lead">Uploaded files go to a folder on a disk that lasts (cPanel, a VPS, a Docker volume) or to an object store (Amazon S3, Cloudflare R2, or any S3-compatible one). With a bucket, the usual way is for your endpoint to <strong>sign</strong> a short-lived upload URL, so the browser sends the file <strong>straight to the bucket</strong>: it never passes through your server, so its body limit and memory don't matter.</p>
+
+## Where files go
+
+| Host | Files go | How |
+|---|---|---|
+| [cPanel](/guide/deploy#uploads) | a folder in your account, served by Apache | [`cpanelStorage()`](/guide/deploy#uploads) |
+| a VPS, [Docker](#on-a-disk-docker-and-a-vps) | a folder on a disk that lasts (a volume) | `cpanelStorage()` with `UPLOADS_DIR` |
+| Netlify, Vercel, Cloudflare | a bucket: their disks don't last between requests | the recipes below |
+
+Whichever it is, keep the choice in [one module](#one-module-for-your-files), so moving host changes a variable, not your code.
+
+## One module for your files {since=0.39.0}
+
+The rest of the app imports `files()` from here, and never knows where the files are: a bucket when `S3_BUCKET` is set, the uploads folder of [`cpanelStorage()`](/guide/deploy#uploads) otherwise.
+
+```ts
+// src/server/files.ts
+import { app } from 'clarusjs/server'
+import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+
+export type Store = { put(key: string, file: Blob): Promise<void>; url(key: string): string; delete(key: string): Promise<void> }
+
+function bucket(name: string): Store {
+  const s3 = new S3Client({ region: process.env.S3_REGION, endpoint: process.env.S3_ENDPOINT, forcePathStyle: Boolean(process.env.S3_ENDPOINT) })
+  return {
+    async put(key, file) {
+      await s3.send(new PutObjectCommand({ Bucket: name, Key: key, Body: new Uint8Array(await file.arrayBuffer()), ContentType: file.type }))
+    },
+    url: (key) => `${process.env.S3_PUBLIC_URL}/${key}`, // the bucket's public address, or a CDN in front of it
+    async delete(key) {
+      await s3.send(new DeleteObjectCommand({ Bucket: name, Key: key }))
+    },
+  }
+}
+
+let store: Store | undefined
+export const files = (): Store => (store ??= process.env.S3_BUCKET ? bucket(process.env.S3_BUCKET) : app.files)
+```
+
+```ts
+// src/pages/api/avatar.ts: the same on every host
+import { defineHandler } from 'clarusjs/server'
+import { files } from '../../server/files.ts'
+
+export const POST = defineHandler({ body }, async ({ body }) => { // body: the file's checks, as in Uploads
+  const key = `avatars/${crypto.randomUUID()}.png`
+  await files().put(key, body.file)
+  return { url: files().url(key) }
+})
+```
+
+- **The vendor's SDK stays in your code,** not in clarusjs: when it changes, this file changes, nothing else. Another store is another function with the same three methods.
+- **Through your server, the file counts against the host's body limit** (4.5 MB on Vercel, about 6 MB on Netlify). Larger files go [straight to the bucket](#presigned-uploads).
+
+## On a disk: Docker and a VPS
+
+A container's own disk goes when it's replaced: keep uploads on a volume, and point `cpanelStorage()` at it.
+
+```sh
+docker run -p 3000:3000 -v uploads:/data/uploads -e UPLOADS_DIR=/data/uploads -e ORIGIN=https://example.com my-site
+```
+
+The site serves them through [one route](/guide/deploy#uploads) (`app.files.respond()`, with `Range` and the protective headers), or a reverse proxy serves the folder itself, with the same headers:
+
+```nginx
+location /uploads/ {
+  alias /data/uploads/;
+  add_header X-Content-Type-Options nosniff always;
+  add_header Content-Security-Policy sandbox always;
+  location ~* \.(html?|svg|xml)$ { add_header Content-Disposition attachment always; add_header X-Content-Type-Options nosniff always; add_header Content-Security-Policy sandbox always; }
+}
+```
+
+Back up the volume: unlike cPanel's, a container host doesn't do it for you.
 
 ## Presigned uploads
 
