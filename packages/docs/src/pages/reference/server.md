@@ -497,27 +497,27 @@ export const GET: RequestHandler = () =>
 
 ```ts
 fail(status: number, posted: { values?: unknown; errors?: Record<string, string> }): Response
-type Posted = { values: unknown; errors: Record<string, string> }
+type Posted<Values = unknown> = { values: Values; errors: Record<string, string> }
 ```
 
 A form post that didn't go through. A server page takes a form's `POST` when its `.load.ts` exports one (`export const POST = defineHandler(…)`, or any `RequestHandler`); when that returns `fail()`, the page renders again at `status`, and its `load()` gets `posted`: the `values` and the `errors` by dotted path. A [`defineHandler()`](#definehandler) body that fails its schema does the same at 400 when it came from a form (urlencoded or multipart), with the body as sent as `values` and the schema's first message per path as `errors`. Anything else `POST` returns is the answer, such as `redirect('/done', 303)`. From an endpoint, `fail()` is a `400`-style `application/problem+json` answer with `errors` (not `values`), for a `fetch()`.
 
 ```ts
 // src/pages/signup.load.ts (a server route)
-import { defineHandler, fail, redirect, type LoadContext } from 'clarusjs/server'
+import { defineHandler, fail, redirect, type LoadContext, type Posted } from 'clarusjs/server'
 
 export const POST = defineHandler({ body: signupSchema }, async ({ body }) => {
   if (await users.has(body.email)) return fail(409, { values: body, errors: { email: 'That email already has an account.' } })
   return redirect('/welcome', 303)
 })
-export const load = ({ posted }: LoadContext) => ({ posted })
+export const load = ({ posted }: LoadContext) => ({ posted: posted as Posted<Partial<Signup>> | undefined })
 ```
 
 ### Caveats
 
 - **Only server routes take a POST.** A static or client route answers 405: it's built once, as files a host serves. Pages without a `POST` export answer 405 with `Allow: GET, HEAD`.
 - **The page's guards run before `POST`,** and a post from another site is refused (403) as an endpoint's write is; `export const csrf = false` in the `.load.ts` turns that off.
-- **`values` is what the visitor sent,** secrets included: don't put a password back in its field.
+- **`values` is what the visitor sent,** secrets included: don't put a password back in its field. It's `unknown` until you say what you expect, `Posted<Partial<Signup>>` {since=0.39.0}, so a page typing its `posted` input passes `clarusjs check`.
 - See [Errors on the page](/guide/forms-without-js#errors-on-the-page).
 
 ## redirect()
