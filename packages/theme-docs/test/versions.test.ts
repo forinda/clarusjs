@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { archivedGuard, archivePaths, downloadUrl, LATEST_GUARD, lineOf, linkArchived, linkLatest, linkSiblings, markSnapshot, pagePath, plan, settingsOf, toArchive } from '../src/versions.js'
+import { archivedGuard, archivePaths, downloadUrl, LATEST_GUARD, lineOf, linkArchived, linkLatest, linkSiblings, markMenu, markSnapshot, pagePath, plan, settingsOf, toArchive } from '../src/versions.js'
 
 const page = (head: string, body = '<main>Lists</main>') =>
   `<!doctype html><html lang="en"><head><title>Lists</title>${head}</head><body class="x">${body}</body></html>`
@@ -379,4 +379,19 @@ test('linkSiblings: an archived page\'s links to the other versions leave its ba
   expect(linkSiblings(html, '/', '0.37')).toBe('<a href="/v0.37/guide/start" aria-current="true">v0.37.0</a><a href="/v0.35/guide/start">v0.35</a><a href="/v0.3/">v0.3</a><a href="/v0.37/versions">All</a><a href="/v0.37/v0.35x">x</a>')
   expect(linkSiblings('<a href="/docs/v1.2/v1.1/a">', '/docs/', '1.2')).toBe('<a href="/docs/v1.1/a">')
   expect(linkSiblings('<a href="/v1/v1.1">', '/', '1')).toBe('<a href="/v1.1">')
+})
+
+test('markMenu: an archived menu\'s own version is no longer "latest"; a latest entry before it goes to the banner\'s page', () => {
+  const banner = '<div class="old-version-banner" role="note">0.37. <a href="/guide/start" target="_self">Same page in the latest docs</a></div>'
+  const cls = 'block px-2 py-1.5 font-semibold text-accent no-underline'
+  const html = banner + `<span popover><a href="/v0.37/guide/start" aria-current="true">v0.37.0 (<span lang="en">latest</span>)</a><a href="/v0.35/guide/start">v0.35</a></span>` +
+    `<ul><li><a href="/v0.37/guide/start" aria-current="true" class="${cls}">v0.37.0 (latest)</a></li></ul>`
+  expect(markMenu(html, '/', '0.37')).toBe(banner + '<span popover><a href="/guide/start"><span lang="en">latest</span></a><a href="/v0.37/guide/start" aria-current="true">v0.37.0</a><a href="/v0.35/guide/start">v0.35</a></span>' +
+    `<ul><li><a href="/guide/start" class="block px-2 py-1.5 text-fg no-underline">latest</a></li><li><a href="/v0.37/guide/start" aria-current="true" class="${cls}">v0.37.0</a></li></ul>`)
+  // A section link is current too (aria-current="true"), and may end in parentheses: not a version, left alone
+  const section = '<a href="/v0.37/api/" aria-current="true">API (beta)</a>'
+  expect(markMenu(section, '/', '0.37')).toBe(section)
+  // No banner (a fragment): the latest docs' home; marking twice changes nothing
+  expect(markMenu('<a href="/docs/v1.2/" aria-current="true">v1.2.0 (latest)</a>', '/docs/', '1.2')).toBe('<a href="/docs/">latest</a><a href="/docs/v1.2/" aria-current="true">v1.2.0</a>')
+  expect(markMenu(markMenu(html, '/', '0.37'), '/', '0.37')).toBe(markMenu(html, '/', '0.37'))
 })

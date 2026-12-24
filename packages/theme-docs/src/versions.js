@@ -241,6 +241,26 @@ export function linkSiblings(html, base, version) {
   return html.replace(new RegExp(`href="${own}v(\\d+(?:\\.\\d+)?)(?=[/"?#])`, 'g'), (_, v) => `href="${base}v${v}`)
 }
 
+/**
+ * An archived page's version menu, as of now: built when its version was the latest, its own entry said "(latest)".
+ * The label leaves that entry, and an entry before it, in the archive's own word for latest, goes to the same page in
+ * the latest docs (the banner's link; without a banner, their home). Archives already published are mended on fetch.
+ * ponytail: the menu still lists only the versions older than the archive; newer ones are a click away, in the latest.
+ * @param {string} html
+ * @param {string} base the site's base ('/')
+ * @param {string} version the archived page's version ('0.37')
+ */
+export function markMenu(html, base, version) {
+  const own = `${base}v${version}/`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const latest = new RegExp(`<div class="${BANNER}"[^>]*>[^<]*<a href="([^"]*)"`).exec(html)?.[1] ?? base
+  const current = new RegExp(`(<li>)?<a\\b([^>]*\\bhref="${own}[^"]*"[^>]*\\baria-current="true"[^>]*)>(v?\\d[^<]*?) \\(((?:<span\\b[^>]*>)?[^<()]*(?:</span>)?)\\)</a>`, 'g')
+  return html.replace(current, (_, li, attrs, name, word) => {
+    const rest = attrs.replace(/\s*\bhref="[^"]*"/, '').replace(/\s*\baria-current="true"/, '').replace(/\bfont-semibold text-accent\b/, 'text-fg')
+    const entry = `<a href="${latest}"${rest}>${word}</a>`
+    return li ? `<li>${entry}</li><li><a${attrs}>${name}</a>` : `${entry}<a${attrs}>${name}</a>`
+  })
+}
+
 /** A page's path from its file in the built site: 'guide/lists/index.html' → '/guide/lists'. @param {string} file */
 export function pagePath(file) {
   const p = file.replace(/(^|\/)index(\.frag)?\.html$/, '').replace(/\.html$/, '')
