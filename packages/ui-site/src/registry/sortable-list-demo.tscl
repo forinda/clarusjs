@@ -7,6 +7,7 @@
 </script>
 
 <div class="demo">
+  <p class="hint">Drag a row to reorder, or focus one and press Space, then the arrow keys.</p>
   <uiSortableList label="Release steps" [labels]="names" [(value)]="order" />
   <p class="order">Order: <output>{{ order.join(', ') }}</output></p>
 </div>
@@ -20,5 +21,10 @@
   .order {
     margin: 0;
     color: var(--ui-muted-fg);
+  }
+  .hint {
+    margin: 0;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
   }
 </style>

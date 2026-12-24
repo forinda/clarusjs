@@ -51,7 +51,28 @@
     @apply grid gap-(--ui-space-2) m-0 p-0 list-none;
   }
   :where([data-part='sortable-item']) {
-    @apply py-(--ui-space-2) px-(--ui-space-3) border border-solid border-(color:--ui-border) rounded-(--ui-radius-sm) bg-(color:--ui-bg) text-(color:--ui-fg) font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font);
+    @apply flex items-center gap-(--ui-space-2) py-(--ui-space-2) px-(--ui-space-3) border border-solid border-(color:--ui-border) rounded-(--ui-radius-sm) bg-(color:--ui-bg) text-(color:--ui-fg) font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font) transition-[border-color,background-color,scale,box-shadow] duration-(--ui-duration-fast) ease-(--ui-ease-standard);
+  }
+  /* The grip: two columns of dots before the text, the familiar sign that a row can be dragged. */
+  :where([data-part='sortable-item'])::before {
+    @apply content-[''] flex-none w-[max(10px,calc(var(--ui-space)*2.5))] h-[max(15px,calc(var(--ui-space)*3.75))] bg-[radial-gradient(circle,currentColor_1.5px,transparent_2px)] bg-position-[0_0] bg-size-[50%_33.333%] text-(color:--ui-muted) transition-[color] duration-(--ui-duration-fast) ease-(--ui-ease-standard);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part='sortable-item'])::before {
+      @apply transition-none;
+    }
+  }
+  /* Under the pointer the row answers before it's pressed. */
+  :where([data-part='sortable-item']):hover {
+    @apply border-(color:--ui-input) bg-(color:--ui-muted-bg);
+  }
+  :where([data-part='sortable-item']):hover::before {
+    @apply text-(color:--ui-fg);
+  }
+  /* Picked up: lifted a little, its edge in the accent. */
+  :where([data-part='sortable-item'][data-grabbed]),
+  :where([data-part='sortable-item'][data-grabbed]):hover {
+    @apply border-(color:--ui-accent) scale-[1.02];
   }
 
   @media (prefers-reduced-motion: reduce) {
