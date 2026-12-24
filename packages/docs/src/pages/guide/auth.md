@@ -41,7 +41,30 @@ The pieces, each a few lines:
 
 2. **An endpoint** signs in: it checks the credentials, then sets an HttpOnly cookie holding a random session id (not the user's data):
 
-   ```ts
+   ::: code-group handler
+   ```ts [defineHandler()]
+   // src/pages/api/session.ts
+   import { defineHandler } from 'clarusjs/server'
+
+   export const POST = defineHandler(async ({ request, cookies }) => {
+     const { email, password } = await request.json()
+     const user = await users.verify(email, password)
+     if (!user) return Response.json({ error: 'Wrong email or password' }, { status: 401 })
+     cookies.set('session', await sessions.create(user), { maxAge: 60 * 60 * 24 * 7 })
+     return { name: user.name }
+   })
+
+   export const DELETE = defineHandler(async ({ cookies }) => {
+     await sessions.end(cookies.get('session'))
+     cookies.delete('session')
+     return { ok: true }
+   })
+
+   // Who is signed in, for the page's islands (see the session store below).
+   export const GET = defineHandler(({ locals }) =>
+     Response.json({ user: locals.user ? { name: locals.user.name } : null }, { headers: { 'cache-control': 'private, no-store' } }))
+   ```
+   ```ts [RequestHandler]
    // src/pages/api/session.ts
    import type { RequestHandler } from 'clarusjs/server'
 
@@ -63,6 +86,7 @@ The pieces, each a few lines:
    export const GET: RequestHandler = ({ locals }) =>
      Response.json({ user: locals.user ? { name: locals.user.name } : null }, { headers: { 'cache-control': 'private, no-store' } })
    ```
+   :::
 
 3. **A server route** uses `locals.user`, and sends visitors who aren't signed in to the sign-in page:
 

@@ -4,7 +4,7 @@
 import { effect } from 'clarusjs/runtime'
 import { afterEach, expect, test, vi } from 'vitest'
 import { Decoration, DecorationSet, Plugin, TextSelection, type NodeViewConstructor } from '../src/pm.ts'
-import { createEditor } from '../src/core/editor.ts'
+import { createEditor } from './editors.ts'
 import { defineExtension } from '../src/core/extension.ts'
 import { composerExtensions } from '../src/extensions/composer.ts'
 

@@ -59,7 +59,16 @@ export async function load({ params, status }: LoadContext) {
 
 What the host passes with the request, to a `load()`, a [guard](#guard) and an [endpoint](#endpoints): on [Cloudflare](/guide/deploy#cloudflare), the Worker's `env` (its bindings: variables, secrets, R2 buckets, KV, D1) and `ctx` (`waitUntil()`). Undefined on Node, where `process.env` holds the variables and services are reached by their SDKs.
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
+// src/pages/api/files/[key].ts
+import { defineHandler } from 'clarusjs/server'
+
+export const PUT = defineHandler(async ({ params, request, platform }) => {
+  await platform!.env.FILES.put(params.key, request.body)
+}) // nothing returned: a 204
+```
+```ts [RequestHandler]
 // src/pages/api/files/[key].ts
 import type { RequestHandler } from 'clarusjs/server'
 
@@ -68,6 +77,7 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
   return new Response(null, { status: 204 })
 }
 ```
+:::
 
 Type it for your app by adding to the `Platform` interface, with the types Wrangler generates (`wrangler types`):
 
@@ -240,7 +250,19 @@ type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response | Promi
 
 A `.ts` file under `src/pages` (not a `.load.ts`) that exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS` is an endpoint, at its file's route: `src/pages/api/items.ts` answers `/api/items`, and `src/pages/api/items/[id].ts` answers `/api/items/42` with `params.id`. Each handler gets the same context as a `load()` (the request, its `url`, params, [cookies](#cookies) and [locals](#locals)), without `status()`: it sets its status on the `Response` it returns.
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
+// src/pages/api/items.ts
+import { defineHandler } from 'clarusjs/server'
+
+export const GET = defineHandler(({ locals }) => listFor(locals.user)) // data: sent as JSON
+
+export const POST = defineHandler(async ({ request, locals }) => {
+  const item = await save(locals.user, await request.json())
+  return Response.json(item, { status: 201 })
+})
+```
+```ts [RequestHandler]
 // src/pages/api/items.ts
 import type { RequestHandler } from 'clarusjs/server'
 
@@ -251,6 +273,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   return Response.json(item, { status: 201 })
 }
 ```
+:::
 
 An island calls it with `fetch('/api/items')`, and the visitor's cookies go along, so `handle()` has resolved the session. A token for a third-party API stays in the endpoint and never reaches the browser.
 
@@ -430,7 +453,20 @@ type ServerEvent = { data: unknown; event?: string; id?: string; retry?: number 
 
 A `Response` of [server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events), for an endpoint to return. The browser reads it with `new EventSource(url)`.
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
+// src/pages/api/clock.ts
+import { defineHandler, eventStream } from 'clarusjs/server'
+
+export const GET = defineHandler(() =>
+  eventStream(async ({ send, signal }) => {
+    while (!signal.aborted) {
+      send({ event: 'tick', data: { now: Date.now() } })
+      await new Promise((next) => setTimeout(next, 1000))
+    }
+  }))
+```
+```ts [RequestHandler]
 // src/pages/api/clock.ts
 import { eventStream, type RequestHandler } from 'clarusjs/server'
 
@@ -442,6 +478,7 @@ export const GET: RequestHandler = () =>
     }
   })
 ```
+:::
 
 ### Parameters
 

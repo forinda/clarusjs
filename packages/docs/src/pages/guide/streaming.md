@@ -13,7 +13,21 @@ description: "Sending an answer as it's made: server-sent events with eventStrea
 
 [`eventStream()`](/reference/server#eventstream) answers with events the browser reads with `EventSource`:
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
+// src/pages/api/progress.ts
+import { defineHandler, eventStream } from 'clarusjs/server'
+
+export const GET = defineHandler(() =>
+  eventStream(async ({ send, signal }) => {
+    for (let n = 1; n <= 5 && !signal.aborted; n++) {
+      send({ event: 'tick', id: String(n), data: { n } })
+      await new Promise((next) => setTimeout(next, 400))
+    }
+    send({ event: 'done', data: '' }) // a Response returned as it is
+  }))
+```
+```ts [RequestHandler]
 // src/pages/api/progress.ts
 import { eventStream, type RequestHandler } from 'clarusjs/server'
 
@@ -26,6 +40,7 @@ export const GET: RequestHandler = () =>
     send({ event: 'done', data: '' })
   })
 ```
+:::
 
 ```ts
 // in an island
@@ -46,7 +61,27 @@ Try it:
 
 For a list the browser can show as it arrives, send a JSON value per line:
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
+// src/pages/api/rows.ts
+import { defineHandler } from 'clarusjs/server'
+
+export const GET = defineHandler(() => {
+  const encoder = new TextEncoder()
+  const rows = db.rows()[Symbol.asyncIterator]()
+  // A row per pull(): read as fast as the client reads, so a slow one doesn't queue the whole result.
+  const body = new ReadableStream({
+    async pull(controller) {
+      const { done, value } = await rows.next()
+      if (done) controller.close()
+      else controller.enqueue(encoder.encode(JSON.stringify(value) + '\n'))
+    },
+    cancel: () => rows.return?.(), // the visitor left: stop the query
+  })
+  return new Response(body, { headers: { 'content-type': 'application/x-ndjson' } })
+})
+```
+```ts [RequestHandler]
 // src/pages/api/rows.ts
 import type { RequestHandler } from 'clarusjs/server'
 
@@ -65,6 +100,7 @@ export const GET: RequestHandler = () => {
   return new Response(body, { headers: { 'content-type': 'application/x-ndjson' } })
 }
 ```
+:::
 
 Read it with [`ndjson()`](/reference/fetch#ndjson) from `clarusjs/fetch`, a value at a time as the lines arrive:
 
@@ -82,7 +118,19 @@ for await (const row of ndjson<Row>('/api/rows')) rows = [...rows, row]
 
 A large file is sent as it's read, without holding it: pass a stream as the body, and name it with `Content-Disposition`:
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
+// src/pages/api/export.ts (on clarusjs serve)
+import { defineHandler } from 'clarusjs/server'
+import { createReadStream } from 'node:fs'
+import { Readable } from 'node:stream'
+
+export const GET = defineHandler(() =>
+  new Response(Readable.toWeb(createReadStream('/var/exports/latest.csv')) as ReadableStream, {
+    headers: { 'content-type': 'text/csv', 'content-disposition': 'attachment; filename="export.csv"' },
+  }))
+```
+```ts [RequestHandler]
 // src/pages/api/export.ts (on clarusjs serve)
 import type { RequestHandler } from 'clarusjs/server'
 import { createReadStream } from 'node:fs'
@@ -93,6 +141,7 @@ export const GET: RequestHandler = () =>
     headers: { 'content-type': 'text/csv', 'content-disposition': 'attachment; filename="export.csv"' },
   })
 ```
+:::
 
 A file in a bucket is better sent [from the bucket](/guide/storage#downloads), with a redirect to a signed URL.
 

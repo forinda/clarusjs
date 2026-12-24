@@ -3,7 +3,8 @@
 // the server (validate, renderHTML, plainText, toMarkdown).
 import { afterEach, expect, test } from 'vitest'
 import { TextSelection } from 'prosemirror-state'
-import { createEditor, type Editor } from '../src/core/editor.ts'
+import { createEditor } from './editors.ts'
+import type { Editor } from '../src/core/editor.ts'
 import { plainText } from '../src/core/plain-text.ts'
 import { base } from '../src/extensions/base.ts'
 import { chip } from '../src/extensions/chip.ts'

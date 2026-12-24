@@ -2,7 +2,7 @@
 // PR #648 review (CodeRabbit on the editor): each case a finding, failing before its fix.
 import { EditorState, TextSelection } from 'prosemirror-state'
 import { afterEach, expect, test, vi } from 'vitest'
-import { createEditor } from '../src/core/editor.ts'
+import { createEditor } from './editors.ts'
 import { defineExtension } from '../src/core/extension.ts'
 import { buildSchema } from '../src/core/schema.ts'
 import { plainText } from '../src/core/plain-text.ts'

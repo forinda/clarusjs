@@ -1,6 +1,7 @@
 {{-- A copy button for the code it sits next to: a .sample wrapper, or a highlighted .code-block from Markdown.
      label names the code (a file title, a language), so each button has its own name; "Copied" is announced.
-     In a .code-block, Full screen shows the block over the page, scrolling both ways inside the window (#1728). --}}
+     In a .code-block, Full screen shows the block over the page, scrolling both ways inside the window (#1728), with a
+     bar at the bottom: what the block is, its length, and the keys (Esc puts it back, C copies). --}}
 
 <script lang="ts">
   import { onDispose } from 'clarusjs/runtime'
@@ -8,6 +9,7 @@
   const props = defProps<{ label?: string; /** The site's language and labels (#1671), as labelsOf(config) gives them; none: English. */ labels?: LabelsOf }>()
   let copied = state(false)
   let full = state(false)
+  let lines = state(0)
   let shown: Element | null = null
   // The block over the page (a fixed layer, which every browser has: phones lack the Fullscreen API for elements),
   // the page behind it still; Esc or the button puts it back.
@@ -15,6 +17,7 @@
     shown = on ? (button?.closest('.code-block') ?? null) : shown
     if (!shown) return
     full = on
+    lines = shown.querySelectorAll('code > .line').length
     shown.classList.toggle('td-full', on)
     document.documentElement.classList.toggle('td-full-open', on)
     if (on) addEventListener('keydown', escape)
@@ -31,6 +34,11 @@
   }
   function escape(event: KeyboardEvent) {
     if (event.key === 'Escape') show(false)
+    // C copies the block, unless a modifier is held or text is selected (Ctrl/Cmd+C copies that)
+    else if ((event.key === 'c' || event.key === 'C') && !event.ctrlKey && !event.metaKey && !event.altKey && !getSelection()?.toString()) {
+      const button = shown?.querySelector('.td-copy')
+      if (button) copy(button)
+    }
   }
   onDispose(() => show(false))
   async function copy(button: Element) {
@@ -53,4 +61,4 @@
   }
 </script>
 
-<span class="td-copy-root"><button type="button" class="td-copy" [aria-label]="props.label ? say(props.labels, 'copyCodeOf', { label: props.label }) : say(props.labels, 'copyCode')" [lang]="en(props.labels, props.label ? 'copyCodeOf' : 'copyCode')" (click)="copy($event.currentTarget)">{{ say(props.labels, copied ? 'copied' : 'copy') }}</button><button type="button" class="td-full-button" [aria-label]="props.label ? say(props.labels, 'fullScreenOf', { label: props.label }) : say(props.labels, 'fullScreenCode')" [aria-pressed]="full ? 'true' : 'false'" [lang]="en(props.labels, props.label ? 'fullScreenOf' : 'fullScreenCode')" (click)="show(!full, $event.currentTarget)">{{ say(props.labels, 'fullScreen') }}</button><span class="td-status-note" role="status" [lang]="en(props.labels, 'copied')">{{ copied ? say(props.labels, 'copied') : '' }}</span></span>
+<span class="td-copy-root"><button type="button" class="td-copy" [aria-label]="props.label ? say(props.labels, 'copyCodeOf', { label: props.label }) : say(props.labels, 'copyCode')" [lang]="en(props.labels, props.label ? 'copyCodeOf' : 'copyCode')" (click)="copy($event.currentTarget)">{{ say(props.labels, copied ? 'copied' : 'copy') }}</button><button type="button" class="td-full-button" [class.td-full-on]="full" [aria-label]="full ? say(props.labels, 'exitFullScreen') : props.label ? say(props.labels, 'fullScreenOf', { label: props.label }) : say(props.labels, 'fullScreenCode')" [lang]="en(props.labels, full ? 'exitFullScreen' : props.label ? 'fullScreenOf' : 'fullScreenCode')" (click)="show(!full, $event.currentTarget)">{{ say(props.labels, full ? 'exitFullScreen' : 'fullScreen') }}</button><span class="td-full-bar"><span class="td-full-what">{{ props.label ? props.label + ' · ' : '' }}{{ lines === 1 ? say(props.labels, 'oneLine') : say(props.labels, 'lines', { n: String(lines) }) }}</span><span class="td-full-keys"><kbd>Esc</kbd> {{ say(props.labels, 'exit') }} <kbd>C</kbd> {{ say(props.labels, 'copy') }}</span></span><span class="td-status-note" role="status" [lang]="en(props.labels, 'copied')">{{ copied ? say(props.labels, 'copied') : '' }}</span></span>

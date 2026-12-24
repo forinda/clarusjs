@@ -3,7 +3,8 @@
 // (a chevron with aria-expanded, a labelled emoji button), the commands and keys, and the callout's "! " rule.
 import { afterEach, expect, test } from 'vitest'
 import { TextSelection } from 'prosemirror-state'
-import { createEditor, type Editor } from '../src/core/editor.ts'
+import { createEditor } from './editors.ts'
+import type { Editor } from '../src/core/editor.ts'
 import { base } from '../src/extensions/base.ts'
 import { history } from '../src/extensions/history.ts'
 import { callout, toggle } from '../src/extensions/toggle-callout.ts'

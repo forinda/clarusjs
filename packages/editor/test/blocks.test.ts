@@ -3,7 +3,8 @@
 // with its commands, keys and Markdown shortcuts, and the same HTML in the browser, from renderHTML() and validate().
 import { afterEach, expect, test } from 'vitest'
 import { TextSelection } from 'prosemirror-state'
-import { createEditor, type Editor } from '../src/core/editor.ts'
+import { createEditor } from './editors.ts'
+import type { Editor } from '../src/core/editor.ts'
 import { richTextExtensions } from '../src/extensions/blocks.ts'
 import { renderHTML, validate } from '../src/server.ts'
 

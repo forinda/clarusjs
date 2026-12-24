@@ -3,7 +3,7 @@
 import { EditorState, Plugin, AllSelection, TextSelection } from 'prosemirror-state'
 import { effect } from 'clarusjs/runtime'
 import { afterEach, expect, test, vi } from 'vitest'
-import { createEditor } from '../src/core/editor.ts'
+import { createEditor } from './editors.ts'
 import { defineExtension } from '../src/core/extension.ts'
 import { buildSchema } from '../src/core/schema.ts'
 import { fromText } from '../src/core/from-text.ts'

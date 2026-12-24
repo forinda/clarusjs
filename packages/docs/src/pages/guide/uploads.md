@@ -66,7 +66,30 @@ A large file doesn't need to pass through your server at all: have the endpoint 
 
 On your own server (`clarusjs serve`), a plain endpoint can pass the body on as it arrives, without holding it:
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
+// src/pages/api/files/[name].ts
+import { defineHandler } from 'clarusjs/server'
+import { createWriteStream } from 'node:fs'
+import { rm } from 'node:fs/promises'
+import { Writable } from 'node:stream'
+
+export const config = { bodyLimit: 500 * 1024 * 1024 } // 500 MB, this route only (a +config.ts sets it for a folder)
+
+// No body schema, so the body is left unread for the handler to stream.
+export const PUT = defineHandler(async ({ request }) => {
+  const key = crypto.randomUUID()
+  const path = `/var/uploads/${key}`
+  try {
+    await request.body!.pipeTo(Writable.toWeb(createWriteStream(path)))
+  } catch (err) {
+    await rm(path, { force: true }) // no partial file left behind (past the limit, or the client left)
+    throw err // past config.bodyLimit, this is still answered 413
+  }
+  return Response.json({ key }, { status: 201 })
+})
+```
+```ts [RequestHandler]
 // src/pages/api/files/[name].ts
 import type { RequestHandler } from 'clarusjs/server'
 import { createWriteStream } from 'node:fs'
@@ -87,6 +110,7 @@ export const PUT: RequestHandler = async ({ request }) => {
   return Response.json({ key }, { status: 201 })
 }
 ```
+:::
 
 The browser sends the file itself as the body (`fetch(url, { method: 'PUT', body: file })`), not a form. Past `config.bodyLimit` the read fails and the answer is `413`.
 

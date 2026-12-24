@@ -58,7 +58,16 @@ A last segment written `[...name]` matches the rest of the URL, one or more segm
 
 An endpoint can be a catch-all as well, to hand every path under a folder to a library that does its own routing, such as Auth.js or a sub-router:
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
+// src/pages/api/auth/[...auth].ts: /api/auth/signin, /api/auth/callback/github, …
+import { defineHandler } from 'clarusjs/server'
+import { auth } from '../../../auth.ts'
+
+export const GET = defineHandler(({ request }) => auth.handler(request))
+export const POST = defineHandler(({ request }) => auth.handler(request))
+```
+```ts [RequestHandler]
 // src/pages/api/auth/[...auth].ts: /api/auth/signin, /api/auth/callback/github, …
 import type { RequestHandler } from 'clarusjs/server'
 import { auth } from '../../../auth.ts'
@@ -66,6 +75,7 @@ import { auth } from '../../../auth.ts'
 export const GET: RequestHandler = ({ request }) => auth.handler(request)
 export const POST: RequestHandler = ({ request }) => auth.handler(request)
 ```
+:::
 
 When more than one route matches, a literal segment wins over `[param]`, which wins over `[...name]`, which wins over `[[...name]]`. So `src/pages/docs/index.tscl` answers `/docs`, `src/pages/docs/[page].tscl` answers `/docs/intro`, and `src/pages/docs/[...slug].tscl` answers anything deeper. Every route without a catch-all is tried first; among catch-alls, the one with more segments before it goes first.
 

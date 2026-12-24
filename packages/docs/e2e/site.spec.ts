@@ -1051,26 +1051,44 @@ test("#916: the inline contents' links are 24px targets, the first one too (it s
 
 // #1728: a long block shown full screen, for reading or presenting: it fills the window and scrolls both ways inside
 // it; the page behind doesn't scroll; Esc or the button puts it back
-test('#1728: a code block can be shown full screen, scrolling inside the window', async ({ page }) => {
+test('#1728: a code block can be shown full screen, scrolling inside the window', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.setViewportSize({ width: 800, height: 600 })
   await page.goto('/reference/server')
   const block = page.locator('.code-block').filter({ has: page.locator('code > .line:nth-child(10)'), visible: true }).first()
   const full = block.getByRole('button', { name: /^Show .+ full screen$/ })
   // only long blocks have it (from 10 lines): a one-line command doesn't
   await expect(page.locator('.code-block').filter({ hasNot: page.locator('code > .line:nth-child(10)') }).first().locator('.td-full-button')).toBeHidden()
+  await expect(full).toHaveText('Full screen')
   await full.click()
-  await expect(full).toHaveAttribute('aria-pressed', 'true')
+  // open, the button says what it does now
+  const exit = block.getByRole('button', { name: 'Exit full screen' })
+  await expect(exit).toHaveText('Exit full screen')
+  await expect(full).toHaveCount(0)
   expect(await block.boundingBox()).toEqual({ x: 0, y: 0, width: 800, height: 600 })
+  // a bar at the bottom: what the block is, its length, and the keys
+  const bar = block.locator('.td-full-bar')
+  const lines = await block.locator('code > .line').count()
+  await expect(bar).toBeVisible()
+  await expect(bar).toContainText(`${lines} lines`)
+  await expect(bar.locator('kbd')).toHaveText(['Esc', 'C'])
+  expect((await bar.boundingBox())!.y + (await bar.boundingBox())!.height).toBeCloseTo(600, 0)
+  // nothing covers it (the line numbers stop above it)
+  expect(await bar.locator('.td-full-what').evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + 2, r.top + r.height / 2)) })).toBe(true)
+  // C copies (nothing selected), and Copy says so
+  await page.keyboard.press('c')
+  await expect(block.locator('.td-copy')).toHaveText('Copied')
   const pre = block.locator('pre')
   expect(await pre.evaluate((el) => getComputedStyle(el).overflow)).toBe('auto')
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden')
   await page.keyboard.press('Escape')
-  await expect(full).toHaveAttribute('aria-pressed', 'false')
+  await expect(full).toHaveText('Full screen')
   expect((await block.boundingBox())!.width).toBeLessThan(800)
+  await expect(bar).toBeHidden()
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe('hidden')
   await full.click()
-  await full.click()
-  await expect(full).toHaveAttribute('aria-pressed', 'false')
+  await exit.click()
+  await expect(full).toHaveText('Full screen')
 })
 
 // #1728 review: line numbers scroll with the code; a block of a scrolling code group (sticky, 100cqi there) fills the window too
@@ -1079,6 +1097,11 @@ test('#1728: full screen keeps line numbers beside their lines, and covers a scr
   await page.goto('/reference/server')
   const block = page.locator('.code-block').filter({ has: page.locator('code > .line:nth-child(13)'), visible: true }).filter({ has: page.locator('.line-numbers-column') }).first()
   await block.getByRole('button', { name: /^Show .+ full screen$/ }).click()
+  // the code starts after the numbers, not under them; a long line scrolls sideways
+  const gutter = await block.locator('.line-numbers-column').evaluate((el) => el.getBoundingClientRect().right)
+  expect(await block.locator('code').evaluate((el) => el.getBoundingClientRect().left)).toBeGreaterThanOrEqual(gutter)
+  await block.locator('code > .line').first().evaluate((el) => el.append('x'.repeat(400)))
+  expect(await block.locator('pre').evaluate((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).overflowX)).toBe('auto')
   await block.locator('pre').evaluate((el) => { el.scrollTop = 60 })
   await expect.poll(() => block.locator('.line-numbers-column').evaluate((el) => el.scrollTop)).toBe(60)
   await page.keyboard.press('Escape')
@@ -5733,4 +5756,27 @@ test('#833 defModel() options: the quantity reads get(-3) = 0, keeps set(1.4) = 
   await expect(demo.locator('.note')).toHaveText('At most 10')
   await expect(demo.locator('.count')).toHaveText('1')
   await expect(demo.locator('.parent')).toHaveText('1')
+})
+
+test('endpoint examples show both forms, defineHandler() and RequestHandler, and the pick follows to other pages', async ({ page }) => {
+  const pages = ['/guide/api-routes', '/guide/forms-without-js', '/guide/uploads', '/guide/fetching-recipes', '/guide/fetching', '/guide/routing', '/guide/streaming', '/guide/auth', '/reference/server']
+  for (const path of pages) {
+    await page.goto(path)
+    const groups = page.locator('.code-group[data-sync="handler"]')
+    expect(await groups.count(), path).toBeGreaterThan(0)
+    for (const g of await groups.all()) {
+      await expect(g.locator('label'), path).toHaveText(['defineHandler()', 'RequestHandler'])
+      await expect(g.locator('.code-block').nth(0), path).toContainText('defineHandler')
+      await expect(g.locator('.code-block').nth(1), path).toContainText('RequestHandler')
+    }
+  }
+  await page.goto('/guide/api-routes')
+  await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
+  const first = page.locator('.code-group[data-sync="handler"]').first()
+  await first.locator('label', { hasText: 'RequestHandler' }).click()
+  const picked = page.locator('.code-group[data-sync="handler"] input:checked + label')
+  await expect(picked).toHaveText(Array(await page.locator('.code-group[data-sync="handler"]').count()).fill('RequestHandler'))
+  await page.goto('/guide/streaming')
+  await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
+  await expect(picked).toHaveText(Array(await page.locator('.code-group[data-sync="handler"]').count()).fill('RequestHandler')) // remembered
 })

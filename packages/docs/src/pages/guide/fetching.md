@@ -305,7 +305,25 @@ This site's [explained page](/guide/explained) uses one: it computes its numbers
 
 Server code that needs what one of your [endpoints](/guide/api-routes) answers should call the code behind it, not the endpoint. Put that code in a server-only module (under `src/server/`, or named `*.server.ts`) and import it from both:
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
+// src/server/posts.ts
+export async function latestPosts(limit: number) {
+  return db.posts.findMany({ orderBy: { date: 'desc' }, take: limit })
+}
+
+// src/pages/api/posts.ts
+import { defineHandler } from 'clarusjs/server'
+import { latestPosts } from '../../server/posts.ts'
+export const GET = defineHandler(() => latestPosts(10))
+
+// src/pages/index.load.ts
+import { latestPosts } from '../server/posts.ts'
+export async function load() {
+  return { posts: await latestPosts(5) }
+}
+```
+```ts [RequestHandler]
 // src/server/posts.ts
 export async function latestPosts(limit: number) {
   return db.posts.findMany({ orderBy: { date: 'desc' }, take: limit })
@@ -322,6 +340,7 @@ export async function load() {
   return { posts: await latestPosts(5) }
 }
 ```
+:::
 
 Fetching the endpoint from the server instead doesn't work well:
 
