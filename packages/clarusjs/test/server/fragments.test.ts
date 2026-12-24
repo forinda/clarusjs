@@ -137,3 +137,11 @@ test('#849 P8 review: a `>` inside a quoted value stays inside its tag, and only
   expect(text).not.toContain('width=device-width')
   expect(text).toContain('<h1>A</h1>')
 })
+
+test('#849 P8 review: a description whose text says charset is carried (only a charset attribute is the charset tag)', async () => {
+  const html = '<html><head><meta charset="utf-8"><meta name="description" content="A charset guide"><title>A</title></head><body><h1>A</h1></body></html>'
+  const h = createHandler({ '/src/pages/index.tscl': page(html) }, { fragments: true })
+  const text = await (await h.fetch(new Request('http://x/index.frag.html'))).text()
+  expect(text).toContain('<meta name="description" content="A charset guide">')
+  expect(text).not.toContain('utf-8')
+})

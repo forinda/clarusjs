@@ -64,7 +64,8 @@ function key(tag: string): string | undefined {
   }
   if (name === 'title' || name === 'base') return name
   if (name === 'meta') {
-    if (/\scharset\b/i.test(tag)) return 'meta:charset'
+    // an attribute named charset, not the word in another's value (content="A charset guide")
+    if (/\scharset\b/i.test(tag.replace(/"[^"]*"|'[^']*'/g, '""'))) return 'meta:charset'
     if (MANY.test(attr('property') ?? '')) return `meta:property:${attr('property')}:${attr('content')}`
     // a meta's media is part of its key: a light and a dark theme-color are two tags (#1188)
     for (const n of ['name', 'property', 'http-equiv']) if (attr(n) !== undefined) return `meta:${n}:${attr(n)}${attr('media') ? ' ' + attr('media') : ''}`
