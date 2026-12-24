@@ -40,8 +40,8 @@ function matches(path: string, actual: string): void {
   expect(actual, path).toBe(readFileSync(path, 'utf8'))
 }
 
-/** clarusjs check on a project holding just this component: its diagnostics, one per line. */
-function diagnostics(name: string, source: string): string {
+/** clarusjs check on a project holding just this component (at options.json's `file`, if set): its diagnostics, one per line. */
+function diagnostics(name: string, source: string, file = `src/components/${name}.tscl`): string {
   const root = mkdtempSync(resolve(tmpdir(), 'clarusjs-fixture-'))
   mkdirSync(resolve(root, 'src/components'), { recursive: true })
   for (const [path, text] of Object.entries(others(name))) {
@@ -51,7 +51,8 @@ function diagnostics(name: string, source: string): string {
   iconSet(root)
   // As an app has it: clarusjs installed (@transition's options are typed from clarusjs/motion).
   symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
-  writeFileSync(resolve(root, `src/components/${name}.tscl`), source)
+  mkdirSync(resolve(root, file, '..'), { recursive: true })
+  writeFileSync(resolve(root, file), source)
   return check({ root, typescript }).diagnostics.map((d) => `${d.line}:${d.column} ${d.code} ${d.message}\n`).join('')
 }
 
@@ -84,5 +85,5 @@ test.each(cases)('%s', (name) => {
     matches(resolve(dir, name, 'server.js'), compile(source, { file, target: 'server', clientUrl: `/${file}?import`, icon, components, ...extra }).code)
     matches(resolve(dir, name, 'client.js'), compile(source, { file, target: 'client', icon, components, ...extra }).code)
   }
-  matches(resolve(dir, name, 'check.txt'), diagnostics(name, source))
+  matches(resolve(dir, name, 'check.txt'), diagnostics(name, source, extra.file))
 }, 60_000)

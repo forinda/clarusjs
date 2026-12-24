@@ -307,6 +307,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     // A folder layout's own fills are the layouts' around it (#850 P2), typed by their slots.
     const parentLayouts = layouts ? undefined : parentLayoutsFor(root, path, options.layouts ?? [], folders)
     let generatedOk = true
+    const lintSaid = (w: Diagnostic): boolean => diagnostics.some((d) => d.file === w.file && d.line === w.line && d.column === w.column && d.message === w.message)
     try {
       const loader = loaderOf(path)
       const { code, mappings, loaderSpan, fills, events } = generateTs(source, file, { ...(loader ? { loader } : {}), components: names, layouts: layouts ?? parentLayouts, ...(parsed ? { parsed } : {}) })
@@ -321,17 +322,17 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     // The compiler's own rules too (what an island may hold, and the like), so check fails where the build would.
     // Kept below only where nothing else is reported on that line (TypeScript often says the same thing first).
     // Its warnings too (#874: @for without track, a state changed in place…), as the build prints them; one lint
-    // reports at the same place (one-root) is lint's, as in the editor.
+    // reports at the same place (one-root, an error since 0.39) is lint's, as in the editor.
     if (generatedOk) try {
       const { warnings } = compile(source, { file, target: 'client', components: names, icon: (name) => resolveIcon(name, path), renderImports: inIslands.has(realpathSync(path)), layouts, parentLayouts })
       const before = diagnostics.length
       for (const w of warnings) located(w, 'warning')
-      compilerOnly.push(...diagnostics.splice(before).filter((w) => !diagnostics.some((d) => d.file === w.file && d.line === w.line && d.column === w.column && d.message === w.message)))
+      compilerOnly.push(...diagnostics.splice(before).filter((w) => !lintSaid(w)))
     } catch (err) {
       if (!(err instanceof ClarusError)) throw err
       const before = diagnostics.length
       located(err)
-      compilerOnly.push(...diagnostics.splice(before))
+      compilerOnly.push(...diagnostics.splice(before).filter((e) => !lintSaid(e)))
     }
     // <icon> names, against the sets installed for this package (a template error was reported above).
     try {

@@ -28,9 +28,9 @@ test('static text with backticks, ${, backslashes and quotes is byte-identical',
 
 test('page renders imported stateless components in place', async () => {
   const greeting = server(fixture('greeting.tscl'), 'greeting.tscl').code
-  const page = server(`@import greeting from './greeting.tscl'\n<h1>Hi</h1>\n<greeting [name]="'world'" />`, 'index.tscl').code
+  const page = server(`@import greeting from './greeting.tscl'\n<div><h1>Hi</h1>\n<greeting [name]="'world'" /></div>`, 'index.tscl').code
   const { render } = await importCode(page, 'page', { './greeting.tscl': greeting })
-  expect(render()).toBe('<h1>Hi</h1><p>Hello, world!</p>')
+  expect(render()).toBe('<div><h1>Hi</h1>\n<p>Hello, world!</p></div>')
 })
 
 test('stateful server compile requires clientUrl', () => {

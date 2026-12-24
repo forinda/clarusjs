@@ -1,0 +1,62 @@
+@import gridBackdrop from './grid-backdrop.tscl'
+@import gridEffect from './grid-effect.tscl'
+@import uiButton from './button.tscl'
+{{-- A launch hero: the grid's spotlight follows the pointer, and the buttons on top still take every click. --}}
+
+<script lang="ts">
+  let joined = state(false)
+</script>
+
+<div class="frame">
+  <section class="hero" aria-labelledby="grid-hero-title">
+    <gridBackdrop />
+    <gridEffect effect="spotlight" />
+    <div class="content">
+      <h3 id="grid-hero-title">Pages that load before you blink</h3>
+      <p>Server HTML first, a few kilobytes of JavaScript only where something moves.</p>
+      @if (joined) {
+        <p class="out" role="status">You're on the list. We'll write when the beta opens.</p>
+      } @else {
+        <uiButton (click)="joined = true">Join the beta</uiButton>
+      }
+    </div>
+  </section>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+  }
+  section {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 260px;
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    overflow: hidden;
+    text-align: center;
+  }
+  .content {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: center;
+    max-width: 32rem;
+  }
+  h3,
+  p {
+    margin: 0;
+  }
+  h3 {
+    font-size: var(--ui-text-2xl, 1.5rem);
+  }
+  p {
+    color: var(--ui-muted);
+  }
+  .out {
+    color: var(--ui-fg);
+  }
+</style>

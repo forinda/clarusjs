@@ -25,12 +25,14 @@ const list = `@import menu from './menu.tscl'
   let next = 4
   function dup(f) { const at = files.indexOf(f); files = [...files.slice(0, at + 1), { id: next++, name: f.name + '2' }, ...files.slice(at + 1)] }
 </script>
+<div>
 <ul>
   @for (f of files; track f.id) {
     <li><span>{{ f.name }}</span><menu [id]="'m' + f.id" (select)="dup(f)"><trigger [aria-label]="'Actions for ' + f.name"><i>…</i></trigger></menu></li>
   }
 </ul>
 <button class="go" (click)="dup(files[1])">go</button>
+</div>
 `
 afterEach(() => { document.body.innerHTML = '' })
 

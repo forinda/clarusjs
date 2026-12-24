@@ -28,10 +28,10 @@ import { frameDoc } from '../src/repl/frame.ts'
 
 const counter = '<script>\nlet n = state(0)\n</script>\n<button (click)="n++">Clicked {{ n }}</button>\n@if (n > 1) {<p class="big">big</p>}\n'
 const thrower = '<script>\nthrow new Error("boom in the script")\n</script>\n<p>x</p>\n'
-// What the page posts: compiled, then prepared (imports rewritten, loops guarded).
+// What the page posts: compiled as the playground compiles it (a page), then prepared (imports rewritten, loops guarded).
 const both = (source: string) => ({
-  server: prepare(compile(source, { file: 'App.tscl', target: 'server', clientUrl: '/app.js' }).code),
-  client: compile(source, { file: 'App.tscl', target: 'client' }).stateful ? prepare(compile(source, { file: 'App.tscl', target: 'client' }).code) : null,
+  server: prepare(compile(source, { file: 'src/pages/App.tscl', target: 'server', clientUrl: '/app.js' }).code),
+  client: compile(source, { file: 'src/pages/App.tscl', target: 'client' }).stateful ? prepare(compile(source, { file: 'src/pages/App.tscl', target: 'client' }).code) : null,
 })
 
 test.describe('the preview frame', () => {

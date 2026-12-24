@@ -36,9 +36,8 @@ test('other names are not attributes: a page\'s data or a layout\'s path never l
   expect(unscoped(await r({ user: 'ada', path: '/x', title: 'T', 'data-x': '1' }))).toBe('<main data-x="1">page</main>')
 })
 
-test('several top-level elements: nothing falls through (no root to choose)', async () => {
-  const html = await render('<p>a</p>\n<p>b</p>\n', "@import child from './child.tscl'\n<child id=\"x\" />\n")
-  expect(html).toBe('<p>a</p><p>b</p>')
+test('several top-level elements are a compile error since 0.39: there is no root for what a parent passes', () => {
+  expect(() => compile('<p>a</p>\n<p>b</p>\n', { file: 'child.tscl', target: 'server', clientUrl: '/c.js' })).toThrow(/^child\.tscl:2:1 a component has one root element: wrap these in one \(clarusjs migrate does it\)$/)
 })
 
 test('a root that is itself a component passes them on', async () => {
@@ -56,8 +55,8 @@ test('review: clarusjs\'s own markers can\'t be passed (data-cl-*, cl-*): they w
 
 test('#720: the same @if / @else root with its inputs in the script form (props()): a declaring script is no island, so they land', async () => {
   for (const script of [
-    "<script lang=\"ts\">\n  const props = props<{ href?: string }>(() => ({ href: '' }))\n</script>\n",
-    "<script lang=\"ts\">\n  const { href = '' } = props<{ href?: string }>()\n</script>\n",
+    "<script lang=\"ts\">\n  const props = defProps<{ href?: string }>(() => ({ href: '' }))\n</script>\n",
+    "<script lang=\"ts\">\n  const { href = '' } = defProps<{ href?: string }>()\n</script>\n",
   ]) {
     const ref = script.includes('const props') ? 'props.href' : 'href'
     const child = `${script}@if (${ref}) {\n  <a [href]="${ref}" data-part="b"><slot /></a>\n} @else {\n  <button type="button" data-part="b"><slot /></button>\n}\n`

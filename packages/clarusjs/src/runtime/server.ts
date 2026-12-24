@@ -5,6 +5,22 @@ import { deepest, stringify } from './serialize.ts'
 export { escape, json, blockHtml, forHtml, regionHtml, spreadHtml, passedHtml } from './html.ts'
 export { classValue, styleValue, styleWithout, passed, baseUrl, baseAttrs } from './attrs.ts'
 export { at } from './paths.ts'
+import { at } from './paths.ts'
+
+/**
+ * @internal A defModel() with options on the server (#1789), kept as the browser's model is: it holds set(v) and is
+ * read through get. The compiled script reads and writes it as the browser's does.
+ */
+export function model<T>(v: T, o: { get?: (v: T) => T; set?: (v: T) => T }): { get(): T; set(next: T): void } {
+  return { get: () => (o.get ? o.get(v) : v), set: (next) => { v = o.set ? o.set(next) : next } }
+}
+
+/** @internal The browser's write() for a server model: copied along `keys`, `f` run on the copy, set on it. */
+export function write<T>(s: { get(): T; set(v: T): void }, keys: unknown[], f: (o: any) => unknown): unknown {
+  const [v, r] = at(s.get(), keys, f)
+  s.set(v as T)
+  return r
+}
 
 const BIG = 32 * 1024
 const big = new Set<string>() // components warned about (#837·2)

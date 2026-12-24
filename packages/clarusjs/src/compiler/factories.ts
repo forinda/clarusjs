@@ -21,12 +21,12 @@ export type FactoryEvent = { name: string; type: string; nameStart: number; type
 export type FactoryContext = Omit<FactoryInput, 'model'> & { key?: string }
 export type Factories = { inputs: FactoryInput[]; events: FactoryEvent[]; contexts: FactoryContext[]; props?: { name: string; keys: string[]; nameStart: number }; /** Where const emit = defEvents<T>() names emit. */ emitStart?: number; blank: [number, number][]; /** Each factory call's name, where it is, and where its type argument list is (for check's hovers, and so the types it names count as used, #1715). */ calls: { name: string; start: number; typeArgs?: [number, number] }[]; /** The names their arguments use at runtime (a key, a default's import): not type members. */ refs: string[]; /** Old-name calls (#944) */ old: { name: string; start: number }[] }
 
-// #944: each factory by its name, the old ones (one minor, deprecated) by the new name they stand for.
+// #944: each factory by its name, the old ones (an error since 0.39; clarusjs migrate renames them) by the new name they stand for.
 export const OLD: Record<string, 'defProps' | 'defModel' | 'defEvents' | 'defContext'> = { props: 'defProps', model: 'defModel', events: 'defEvents', context: 'defContext' }
 // How each old name's statement reads with the new one, for the deprecation warning.
 export const RENAMED: Record<string, string> = { props: 'const props = defProps<T>()', model: 'let value = defModel<T>()', events: 'const emit = defEvents<T>()', context: 'const theme = defContext(key)' }
-// The deprecation message for a call by an old name (compile warnings, the deprecated-factory lint rule).
-export const deprecatedFactory = (name: string) => `${name}() is now ${OLD[name]}(): ${RENAMED[name]} (clarusjs migrate renames it). The old name is an error from the next minor`
+// The message for a call by an old name (the compile error, and the deprecated-factory lint rule migrate fixes with).
+export const deprecatedFactory = (name: string) => `${name}() is now ${OLD[name]}(): ${RENAMED[name]} (clarusjs migrate renames it)`
 const FACTORIES: Record<string, 'defProps' | 'defModel' | 'defEvents' | 'defContext'> = { defProps: 'defProps', defModel: 'defModel', defEvents: 'defEvents', defContext: 'defContext', ...OLD }
 
 /** The names an expression reads (not property names, object keys, or what's inside a type). */

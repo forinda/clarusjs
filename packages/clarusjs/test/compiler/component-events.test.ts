@@ -90,11 +90,10 @@ test('errors at their place: @event without a script, an undeclared emit is fine
 })
 
 // #833: emit() is a no-op on the server, so a script that calls it at the top level still renders.
-test('#833: a top-level emit() renders on the server (@event, defEvents() and the old events())', async () => {
+test('#833: a top-level emit() renders on the server (@event and defEvents())', async () => {
   const sources = {
     directive: `@event ready: string\n<script>\n  emit('ready', 'now')\n</script>\n<p>hi</p>\n`,
     factory: `<script lang="ts">\n  const emit = defEvents<{ ready: string }>()\n  const sent = emit('ready', 'now')\n</script>\n<p>{{ sent }}</p>\n`,
-    old: `<script lang="ts">\n  const emit = events<{ ready: string }>()\n  emit('ready', 'now')\n</script>\n<p>hi</p>\n`,
   }
   for (const [name, source] of Object.entries(sources)) {
     const { render } = await importCode(compile(source, { file: `${name}.tscl`, target: 'server', clientUrl: '/x.js' }).code, `emit-ssr-${name}`)
@@ -102,8 +101,8 @@ test('#833: a top-level emit() renders on the server (@event, defEvents() and th
   }
 })
 
-test('#1165: defEvents() and events() with no members still define emit, on the server and in the browser (it sends nothing declared)', async () => {
-  for (const [factory, i] of [['defEvents<{}>', 0], ['events<{}>', 1]] as const) {
+test('#1165: defEvents() with no members still defines emit, on the server and in the browser (it sends nothing declared)', async () => {
+  for (const [factory, i] of [['defEvents<{}>', 0]] as const) {
     const source = `<script lang="ts">\n  const emit = ${factory}()\n  const ready = emit('ready')\n  let sent = state('')\n  function go() { sent = String(emit('go', 1)) }\n</script>\n<button (click)="go()">{{ ready }}:{{ sent }}</button>\n`
     const s = await importCode(compile(source, { file: 'e.tscl', target: 'server', clientUrl: '/e.js' }).code, `ev-empty-s${i}`)
     const c = await importCode(compile(source, { file: 'e.tscl', target: 'client' }).code, `ev-empty-c${i}`)

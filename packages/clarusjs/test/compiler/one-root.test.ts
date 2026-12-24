@@ -1,24 +1,27 @@
-// #810: a component has exactly one root element. A warning for one minor version, then an error.
+// #810: a component has exactly one root element. A warning from 0.25, a compile error since 0.39.
 import { expect, test } from 'vitest'
 import { applyFixes, compile } from '../../src/compiler/index.ts'
 import { lint } from '../../src/compiler/lint.ts'
 
-const MSG = 'a component has one root element: wrap these in one (clarusjs migrate does it); an error from the next minor version'
-const warn = (src: string, file = 'src/components/x.tscl') => compile(src, { file, target: 'server', clientUrl: '/x.js' }).warnings.map((w) => w.message)
+const MSG = 'a component has one root element: wrap these in one (clarusjs migrate does it)'
+// the compile error's message, in a list as the warnings were (empty: it compiles)
+const roots = (src: string, file = 'src/components/x.tscl') => {
+  try { compile(src, { file, target: 'server', clientUrl: '/x.js' }); return [] } catch (e) { return [(e as Error).message] }
+}
 
 test('one root: one element, one child component, or an @if … @else of one element each', () => {
-  expect(warn('<section><h2>a</h2><p>b</p></section>')).toEqual([])
-  expect(warn('@import badge from "./badge.tscl"\n<badge />')).toEqual([])
-  expect(warn('@if (a) { <p>x</p> } @else if (b) { <i>y</i> } @else { <div>z</div> }')).toEqual([])
+  expect(roots('<section><h2>a</h2><p>b</p></section>')).toEqual([])
+  expect(roots('@import badge from "./badge.tscl"\n<badge />')).toEqual([])
+  expect(roots('@if (a) { <p>x</p> } @else if (b) { <i>y</i> } @else { <div>z</div> }')).toEqual([])
   // Not roots: whitespace, comments, <script>, <style>, <cl-head>
-  expect(warn('<!-- c -->\n<cl-head><title>t</title></cl-head>\n<section>x</section>\n<script>\n  let a = 1\n</script>\n<style scoped>p{}</style>\n')).toEqual([])
+  expect(roots('<!-- c -->\n<cl-head><title>t</title></cl-head>\n<section>x</section>\n<script>\n  let a = 1\n</script>\n<style scoped>p{}</style>\n')).toEqual([])
 })
 
-test('several roots: warned once, at the second root', () => {
-  expect(warn('<h2>a</h2>\n<p>b</p>\n<p>c</p>')).toEqual([`src/components/x.tscl:2:1 ${MSG}`])
+test('several roots: a compile error, at the second root', () => {
+  expect(roots('<h2>a</h2>\n<p>b</p>\n<p>c</p>')).toEqual([`src/components/x.tscl:2:1 ${MSG}`])
 })
 
-test('also warned: a <fragment> root, @for or @await at the top, a lone <slot />, an @if without @else or with several in a branch, text', () => {
+test('also an error: a <fragment> root, @for or @await at the top, a lone <slot />, an @if without @else or with several in a branch, text', () => {
   for (const src of [
     '<fragment><h2>a</h2><p>b</p></fragment>',
     '@for (x of [1]) { <li>{{ x }}</li> }',
@@ -26,27 +29,27 @@ test('also warned: a <fragment> root, @for or @await at the top, a lone <slot />
     '<slot />',
     '@if (a) { <p>x</p><p>y</p> } @else { <p>z</p> }',
     'Hello',
-  ]) expect(warn(src), src).toEqual([`src/components/x.tscl:1:1 ${MSG}`])
+  ]) expect(roots(src), src).toEqual([`src/components/x.tscl:1:1 ${MSG}`])
 })
 
 test('one root at most: an @if chain without @else, of one element each', () => {
-  expect(warn('@if (a) { <p>x</p> }')).toEqual([])
-  expect(warn('@if (a) { <p>x</p> } @else if (b) { <aside>y</aside> }')).toEqual([])
+  expect(roots('@if (a) { <p>x</p> }')).toEqual([])
+  expect(roots('@if (a) { <p>x</p> } @else if (b) { <aside>y</aside> }')).toEqual([])
 })
 
 test('not roots: what renders no box (head tags, hidden inputs, a static hidden), and @if of only those', () => {
-  expect(warn('<meta charset="utf-8" />\n@if (a) { <meta name="d" content="x" /> }\n<title>t</title>\n<link rel="icon" href="/i.png" />\n<script inline>1</script>\n')).toEqual([])
-  expect(warn('<button>a</button>\n<input type="file" hidden />\n')).toEqual([])
-  expect(warn('@if (a) { <div>x</div>\n@if (n) { <input type="hidden" name="n" /> } } @else { <textarea></textarea><input type="hidden" name="f" /> }')).toEqual([])
+  expect(roots('<meta charset="utf-8" />\n@if (a) { <meta name="d" content="x" /> }\n<title>t</title>\n<link rel="icon" href="/i.png" />\n<script inline>1</script>\n')).toEqual([])
+  expect(roots('<button>a</button>\n<input type="file" hidden />\n')).toEqual([])
+  expect(roots('@if (a) { <div>x</div>\n@if (n) { <input type="hidden" name="n" /> } } @else { <textarea></textarea><input type="hidden" name="f" /> }')).toEqual([])
   // a [hidden] binding can show it: still a root
-  expect(warn('<button>a</button>\n<p [hidden]="h">b</p>\n')).toEqual([`src/components/x.tscl:2:1 ${MSG}`])
+  expect(roots('<button>a</button>\n<p [hidden]="h">b</p>\n')).toEqual([`src/components/x.tscl:2:1 ${MSG}`])
 })
 
 test('exempt: pages, layouts, whole documents, an empty template', () => {
-  expect(warn('<h2>a</h2>\n<p>b</p>', 'src/pages/a.tscl')).toEqual([])
-  expect(warn('<h2>a</h2>\n<p>b</p>', 'src/layouts/a.tscl')).toEqual([])
-  expect(warn('<html><head></head><body><p>a</p></body></html>')).toEqual([])
-  expect(warn('')).toEqual([])
+  expect(roots('<h2>a</h2>\n<p>b</p>', 'src/pages/a.tscl')).toEqual([])
+  expect(roots('<h2>a</h2>\n<p>b</p>', 'src/layouts/a.tscl')).toEqual([])
+  expect(roots('<html><head></head><body><p>a</p></body></html>')).toEqual([])
+  expect(roots('')).toEqual([])
 })
 
 const findings = (src: string) => lint(src, 'src/components/two-roots.tscl').filter((m) => m.rule === 'one-root')

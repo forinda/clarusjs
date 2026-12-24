@@ -7,7 +7,7 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
 
   __cl_on(__cl_root, 0, "click", ($event) => { open.set(!open.get()) });
   __cl_block(__cl_root, 0, () => (open.get() ? 0 : -1), [
-    { html: () => "\n    <p" + __cl_attrHtml("class", ["cl-c-fragments-d0xbdg", (__cl_class)].join("")) + ">One</p><p" + __cl_attrHtml("class", ["cl-c-fragments-d0xbdg", (__cl_class)].join("")) + ">Two</p>\n  ", wire: () => {} },
+    { html: () => "\n    <p>One</p><p>Two</p>\n  ", wire: () => {} },
   ]);
   __cl_for(__cl_root, 0, () => items.get(), (item, $index) => item, {
     html: (item, $index) => "\n      <dt>" + "<!--[0-->" + __cl_escape(item) + "<!--]-->" + "</dt><dd>" + "<!--[1-->" + __cl_escape(item.toUpperCase()) + "<!--]-->" + "</dd>\n    ",

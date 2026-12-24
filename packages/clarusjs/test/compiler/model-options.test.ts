@@ -20,7 +20,9 @@ const stepper = `<script lang="ts">
     set(v) { if (v > 10) throw new RangeError('at most 10'); return Math.round(v) },
   })
 </script>
+<div>
 <span class="n">{{ count }}</span><button class="add" (click)="count = count + 1.4">+</button><button class="big" (click)="count = 99">big</button><button class="neg" (click)="count = -5">neg</button>
+</div>
 `
 const parent = `@import stepper from './stepper.tscl'
 <script>
@@ -96,7 +98,7 @@ test('a set that throws writes nothing, here or in the parent; the error is repo
 })
 
 test('the options are an object of get and set, which use no name the script declares (get runs before the script)', () => {
-  const m = (opts: string, script = '') => `<script lang="ts">\n  ${script}\n  let v = defModel<number>(() => 0, ${opts})\n</script>\n<span>{{ v }}</span><button (click)="v = 1">x</button>\n`
+  const m = (opts: string, script = '') => `<script lang="ts">\n  ${script}\n  let v = defModel<number>(() => 0, ${opts})\n</script>\n<div><span>{{ v }}</span><button (click)="v = 1">x</button></div>\n`
   expect(compileError(m('{ get: (v) => v, other: 1 }')).message).toMatch(/defModel\(\): its options are \{ get, set \}: "other" isn't one/)
   expect(compileError(m('opts')).message).toMatch(/defModel\(\): its options are an object written here, \{ get\(v\) \{ … \}, set\(v\) \{ … \} \}/)
   expect(compileError(m('{ get: (v) => Math.min(v, max) }', 'const max = 5')).message).toMatch(/defModel\(\): get and set run before the script: "max" isn't set yet \(use an import, or a constant written in them\)/)
@@ -117,7 +119,7 @@ test('the options are an object of get and set, which use no name the script dec
 })
 
 test('defModel(undefined, { get }): options without a fallback, the model still required (#1788 review)', async () => {
-  const src = `<script lang="ts">\n  let v = defModel<number>(undefined, { get: (x) => Math.max(0, x) })\n</script>\n<span class="n">{{ v }}</span><button (click)="v = -1">x</button>\n`
+  const src = `<script lang="ts">\n  let v = defModel<number>(undefined, { get: (x) => Math.max(0, x) })\n</script>\n<div>\n<span class="n">{{ v }}</span><button (click)="v = -1">x</button>\n</div>\n`
   const out = compile(src, { file: 'r.tscl', target: 'server', clientUrl: '/r.js' })
   const s = await importCode(out.code, 'req-model-s')
   expect(s.render({ v: -4 })).toContain('>0<')
@@ -141,7 +143,7 @@ test('a script that assigns a model with options as it starts: the server shows 
     ['{ const count = 5; void count }', '0', 'nor a block\'s const'],
   ]
   for (const [k, [line, want, what]] of cases.entries()) {
-    const src = `<script lang="ts">\n  let count = defModel<number>(() => 0, ${opts})\n  ${line}\n</script>\n<span class="n">{{ count }}</span><button (click)="count = 1">x</button>\n`
+    const src = `<script lang="ts">\n  let count = defModel<number>(() => 0, ${opts})\n  ${line}\n</script>\n<div><span class="n">{{ count }}</span><button (click)="count = 1">x</button></div>\n`
     const s = await importCode(compile(src, { file: 'w.tscl', target: 'server', clientUrl: '/w.js' }).code, `write-s-${k}`)
     const c = await importCode(compile(src, { file: 'w.tscl', target: 'client' }).code, `write-c-${k}`)
     document.body.innerHTML = s.render({})
@@ -158,12 +160,33 @@ test('the server box names nothing after the model: a model named v is written, 
     ['let count = defModel<number>(() => 0, { get: (n) => n * 2, set: (n) => n + 1 })\n  const seen = count++', '{{ seen }}', '0'],
   ]
   for (const [k, [script, hole, want]] of cases.entries()) {
-    const src = `<script lang="ts">\n  ${script}\n</script>\n<span class="n">${hole}</span><button (click)="void 0">x</button>\n`
+    const src = `<script lang="ts">\n  ${script}\n</script>\n<div><span class="n">${hole}</span><button (click)="void 0">x</button></div>\n`
     const s = await importCode(compile(src, { file: 'b.tscl', target: 'server', clientUrl: '/b.js' }).code, `box-s-${k}`)
     const c = await importCode(compile(src, { file: 'b.tscl', target: 'client' }).code, `box-c-${k}`)
     document.body.innerHTML = s.render({})
     expect(n(), `server ${k}`).toBe(want)
     await attachAll(document, async () => c)
     expect(n(), `browser ${k}`).toBe(want)
+  }
+})
+
+test('the server keeps a model with options as the browser does: a field written in place, a default reading it, when a throwing get runs (#1789)', async () => {
+  const cases: [string, string, string][] = [
+    ['let cart = defModel<{ n: number }>(() => ({ n: 0 }), { set: (v) => ({ n: Math.round(v.n) }) })\n  cart.n = 1.5', '{{ cart.n }}', '2'],
+    ['let cart = defModel<{ n: number[] }>(() => ({ n: [] }), { set: (v) => ({ n: v.n.slice(-1) }) })\n  cart.n.push(1, 2)', '{{ cart.n.join() }}', '2'],
+    ['let count = defModel<number>(() => 0, { get: (v) => v * 2, set: (v) => v + 1 })\n  let mirror = 0\n  ;[count, mirror = count] = [3]\n  const seen = `${count},${mirror}`', '{{ seen }}', '8,3'],
+    ['let count = defModel<number>(() => 0, { get: (v) => v * 2, set: (v) => v + 1 })\n  let mirror = 0\n  ;[count, mirror = count] = [3, 5]\n  const seen = `${count},${mirror}`', '{{ seen }}', '8,5'],
+    ['let count = defModel<number>(() => 0, { get(v) { if (v < 0) throw new RangeError(\'negative\'); return v } })\n  let caught = false\n  try { count = -1 } catch { caught = true }\n  count = 2\n  const seen = `${count},${caught}`', '{{ seen }}', '2,false'],
+    ['let count = defModel<number>(() => 0, { get: (v) => v * 2 })\n  const twice = () => count + 1\n  count = 4', '{{ twice() }}', '9'],
+    ['let count = defModel<number>(() => 0, { get: (v) => v * 2 })\n  const o = { count }', '{{ o.count }}', '0'],
+  ]
+  for (const [k, [script, hole, want]] of cases.entries()) {
+    const src = `<script lang="ts">\n  ${script}\n</script>\n<div><span class="n">${hole}</span><button (click)="void 0">x</button></div>\n`
+    const s = await importCode(compile(src, { file: 'k.tscl', target: 'server', clientUrl: '/k.js' }).code, `kept-s-${k}`)
+    const c = await importCode(compile(src, { file: 'k.tscl', target: 'client' }).code, `kept-c-${k}`)
+    document.body.innerHTML = s.render({})
+    const server = n()
+    await attachAll(document, async () => c)
+    expect([server, n()], `case ${k}`).toEqual([want, want])
   }
 })

@@ -34,8 +34,10 @@ test('#1226: a chained assignment sets every state, in the script and in a handl
   let b = state(2)
   a = b = 5
 </script>
+<div>
 <button type="button" (click)="a = b = 7">set</button>
 <output>{{ a }}|{{ b }}</output>
+</div>
 `)
   expect(server).toBe('5|5')
   expect(log()).toBe('5|5')
@@ -52,8 +54,10 @@ test('#1226: a compound assignment used as a value gives the new value', async (
   x = (a += 1)
   function more() { x = (a *= 3); s = (s ||= 'z') + (m ??= 'q') }
 </script>
+<div>
 <button type="button" (click)="more()">more</button>
 <output>{{ a }}|{{ x }}|{{ s }}|{{ m }}</output>
+</div>
 `)
   expect(server).toBe('2|2||')
   expect(log()).toBe('2|2||')
@@ -68,8 +72,10 @@ test('#1226: a form reset a = b = c = "" clears every field', async () => {
   let c = state('z')
   const r = derived(() => a + b + c)
 </script>
+<div>
 <button type="button" (click)="a = b = c = ''">reset</button>
 <output>{{ a }}|{{ b }}|{{ c }}|{{ r }}</output>
+</div>
 `)
   expect(log()).toBe('x|y|z|xyz')
   click('button')
@@ -101,8 +107,10 @@ test('#883 C3: a let in a switch case shadows a signal of the same name', async 
   }
   const w = outer()
 </script>
+<div>
 <button type="button" (click)="k++">+</button>
 <output>{{ k }}|{{ label }}|{{ w }}</output>
+</div>
 `)
   expect(server).toBe('0|one|zero')
   click('button') // attached: the script ran in the browser without reading 'one'.get()
@@ -121,8 +129,10 @@ test('#883 C3: a let in a class static block shadows a signal of the same name',
   }
   const v = C.v
 </script>
+<div>
 <button type="button" (click)="k++">+</button>
 <output>{{ k }}|{{ v }}</output>
+</div>
 `)
   expect(server).toBe('0|5')
   click('button')
@@ -148,8 +158,10 @@ test('#883 C3: a var in a nested block shadows a signal of the same name in the 
   const a = f(true)
   const b = g()
 </script>
+<div>
 <button type="button" (click)="count++">+</button>
 <output>{{ count }}|{{ a }}|{{ b }}|{{ k() }}</output>
+</div>
 `)
   expect(server).toBe('0|5|g|0')
   click('button')
@@ -201,11 +213,13 @@ test('#883 C2: a destructuring assignment sets each state it names, in a functio
   function load(p) { const r = ({ a, b: plain, c = 'd' + a } = p); last = JSON.stringify(r) }
   function rest(xs) { [a, ...c] = xs }
 </script>
+<div>
 <button type="button" class="swap" (click)="swap()">swap</button>
 <button type="button" class="load" (click)="load({ a: 9, b: 4 })">load</button>
 <button type="button" class="rest" (click)="rest([5, 'x', 'y'])">rest</button>
 <button type="button" class="inline" (click)="[b, a] = [a * 10, b * 10]">inline</button>
 <output>{{ a }}|{{ b }}|{{ String(c) }}|{{ plain }}|{{ last }}</output>
+</div>
 `)
   expect(server).toBe('1|2||0|')
   expect(log()).toBe('1|2||0|')
@@ -226,8 +240,10 @@ test('#883 C2 review: a right side written as a sequence stays one value', async
   let a = state(1)
   let b = state(2)
 </script>
+<div>
 <button type="button" class="seq" (click)="[a, b] = (0, [3, 4])">seq</button>
 <output>{{ a }}|{{ b }}</output>
+</div>
 `)
   click('.seq')
   expect(log()).toBe('3|4')
@@ -240,8 +256,10 @@ test('#883 C2 review: an effect that destructures into signals follows only what
   let b = state({ x: 0 })
   effect(() => { [a, b] = src.map((x) => ({ x })) }) // new objects each run: following a and b would loop
 </script>
+<div>
 <button type="button" class="next" (click)="src = [3, 4]">next</button>
 <output>{{ a.x }}|{{ b.x }}</output>
+</div>
 `)
   expect(log()).toBe('1|2')
   click('.next')
@@ -255,8 +273,10 @@ test('#883 C2 review 2: a target that throws keeps the writes made before it, as
   const box = { set c(v) { throw Error('no') } }
   function go() { try { [a, box.c, b] = [1, 2, 3] } catch {} }
 </script>
+<div>
 <button type="button" class="go" (click)="go()">go</button>
 <output>{{ a }}|{{ b }}</output>
+</div>
 `)
   click('.go')
   expect(log()).toBe('1|0')
@@ -267,7 +287,9 @@ test('#883 C2 review 2: await or yield in such a pattern is a located error', ()
   let a = state(0)
   async function load(p) { ({ a = await p.fallback } = p) }
 </script>
-<p>{{ a }}</p><button (click)="load({})">x</button>`
+<div>
+<p>{{ a }}</p><button (click)="load({})">x</button>
+</div>`
   expect(() => compile(src, { file: 'x.tscl', target: 'client' })).toThrow(/x\.tscl:3:\d+ .*await/)
 })
 
@@ -278,8 +300,10 @@ test('#883 C2 review 3: a target a later default reads, but never reached, is no
   const box = { set c(v) { a = 9; throw Error('stop') } }
   function go() { try { [box.c, a, b = a] = [1, 2] } catch {} }
 </script>
+<div>
 <button type="button" class="go" (click)="go()">go</button>
 <output>{{ a }}|{{ b }}</output>
+</div>
 `)
   click('.go')
   expect(log()).toBe('9|0') // as JavaScript: box.c's setter wrote a, then threw before a and b were assigned
@@ -289,6 +313,8 @@ test('#883 C2 review 3: await in such a pattern in an event handler is a located
   const src = `<script>
   let a = state(0)
 </script>
-<p>{{ a }}</p><button (click)="[a = await Promise.resolve(7)] = []">x</button>`
-  expect(() => compile(src, { file: 'x.tscl', target: 'client' })).toThrow(/x\.tscl:4:\d+ .*await/)
+<div>
+<p>{{ a }}</p><button (click)="[a = await Promise.resolve(7)] = []">x</button>
+</div>`
+  expect(() => compile(src, { file: 'x.tscl', target: 'client' })).toThrow(/x\.tscl:5:\d+ .*await/)
 })

@@ -3,4 +3,6 @@
 
 <script>let open = state(false)</script>
 
+<div>
 <button class="open" (click)="open = !open">open</button><badge [label]="open ? 'open' : 'closed'">panel</badge>@if (open) {<counter [start]="7" />}
+</div>

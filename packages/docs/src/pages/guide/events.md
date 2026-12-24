@@ -102,7 +102,7 @@ Events that happen before an island's code has loaded are not lost. A click, key
 ## From a child island to its parent
 
 ::: tip Renamed in 0.25
-`defEvents()` was `events()` until 0.25. The old name still works for one minor, with a warning; `clarusjs migrate` renames the calls.
+`defEvents()` was `events()` until 0.25. The old name is an error since 0.39; `clarusjs migrate` renames the calls.
 :::
 
 Inputs go down; events go up. A component declares what it sends in its script with `defEvents<T>()`, one event per member of `T`, and sends one with `emit()`. The parent handles it on the component's tag, like an element's event:

@@ -37,11 +37,12 @@ test('a correct template has none', async () => {
   expect(diagnosticsFor(project, file, '<p>hello</p>\n')).toEqual([])
 })
 
-test('compile warnings are warnings at their place; one lint also reports is shown once (#810)', async () => {
+test('a compile error lint also reports (#810: one-root) is shown once, as lint\'s, with its other findings', async () => {
   const { project, file } = await setup()
   const found = diagnosticsFor(project, file, '<h2>a</h2>\n<p>b</p>\n')
   expect(found).toHaveLength(1)
-  expect(found[0]).toMatchObject({ message: expect.stringMatching(/^a component has one root element/), severity: 2, source: 'clarusjs', code: 'one-root', range: { start: { line: 1, character: 0 } } })
+  expect(found[0]).toMatchObject({ message: expect.stringMatching(/^a component has one root element/), severity: 1, source: 'clarusjs', code: 'one-root', range: { start: { line: 1, character: 0 } } })
+  expect(diagnosticsFor(project, file, '<img src="/a.png" />\n<p>b</p>\n').map((d) => d.code)).toEqual(['img-alt', 'one-root'])
   expect(diagnosticsFor(project, file, '<p>x</p>\n<style>\n  p { color: red; }\n</style>\n')).toEqual([]) // a plain <style> is global, quietly
 })
 
@@ -54,7 +55,7 @@ test('#304: lint findings are warnings at their place, tagged with their rule; a
 
 test('#304: a template that does not compile has its error only (no lint on top)', async () => {
   const { project, file } = await setup()
-  expect(diagnosticsFor(project, file, '<form [engine]="f"></form>\n<img src="/a.png" />\n')).toHaveLength(1)
+  expect(diagnosticsFor(project, file, '<div><form [engine]="f"></form>\n<img src="/a.png" /></div>\n')).toHaveLength(1)
 })
 
 test('a lint finding with a fix is a quick fix: one-root wraps the top level in a <div>', async () => {
@@ -98,7 +99,7 @@ test('#847: a page\'s top-level @slot fill is its folder layout\'s: no error; wi
   // A page with no layout, and a component (not a page): the fill has no component to go to.
   const unwrapped = { message: expect.stringMatching(/^@slot only works directly inside a component tag/), severity: 1 }
   expect(diagnosticsFor(project, resolve(project.root, 'src/pages/page.tscl'), fill)).toEqual([expect.objectContaining(unwrapped)])
-  expect(diagnosticsFor(project, resolve(project.root, 'src/a.tscl'), fill)).toEqual([expect.objectContaining(unwrapped)])
+  expect(diagnosticsFor(project, resolve(project.root, 'src/a.tscl'), `<div>\n${fill}</div>\n`)).toEqual([expect.objectContaining({ ...unwrapped, range: expect.objectContaining({ start: { line: 2, character: 0 } }) })])
   // @layout none: the page has no layout, so its fill has none either.
   expect(diagnosticsFor(project, resolve(docs, 'bare.tscl'), `@layout none\n${fill}`)).toEqual([expect.objectContaining(unwrapped)])
 })

@@ -1,9 +1,9 @@
 // #810: a component renders one root element, where what a parent passes lands and `:scope` is one element. Used
-// by the compiler (a warning, then an error) and the `one-root` lint rule (what check and editors show).
+// by the compiler (an error since 0.39) and the `one-root` lint rule (what check and editors show).
 import { rootNodes, type TemplateNode } from './parse.ts'
 
 // The message, compiler and lint alike.
-export const ONE_ROOT: string = 'a component has one root element: wrap these in one (clarusjs migrate does it); an error from the next minor version'
+export const ONE_ROOT: string = 'a component has one root element: wrap these in one (clarusjs migrate does it)'
 
 // ponytail: pages and layouts known by their folder; a config layout kept elsewhere is reported. A flag from the
 // plugin (it knows them) if that matters.

@@ -99,7 +99,7 @@ test('a handler that also changes the list keeps its row write uncompiled (the i
 })
 
 test("lens(): a local function named lens isn't the runtime's; a model is the island's own too", () => {
-  const ok = `<script>\n  import { lens } from 'clarusjs/runtime'\n  let cart = state({ x: 1 })\n  function f(lens) { return lens(cart, 'x') }\n</script>\n<p>{{ cart.x }}</p><button (click)="f(() => 0)">x</button>`
+  const ok = `<script>\n  import { lens } from 'clarusjs/runtime'\n  let cart = state({ x: 1 })\n  function f(lens) { return lens(cart, 'x') }\n</script>\n<div>\n<p>{{ cart.x }}</p><button (click)="f(() => 0)">x</button>\n</div>`
   expect(() => compile(ok, { file: 'x.tscl', target: 'client' })).not.toThrow()
   const model = `<script>\n  import { lens } from 'clarusjs/runtime'\n  let value = defModel(() => ({ qty: 1 }))\n  const q = lens(value, 'qty')\n</script>\n<p>{{ value.qty }}</p>`
   expect(() => compile(model, { file: 'x.tscl', target: 'client' })).toThrow(/x\.tscl:4:\d+ lens\(\) takes a store/)

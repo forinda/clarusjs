@@ -22,7 +22,7 @@ test('#1138: JSON-LD in an island points to a component with neither a <script> 
 })
 
 test('#778: a textarea from state points to [value]', () => {
-  const { message } = compileError('<script>let text = state("a")</script>\n<textarea>{{ text }}</textarea><button (click)="text = \'b\'">x</button>')
+  const { message } = compileError('<script>let text = state("a")</script>\n<div>\n<textarea>{{ text }}</textarea><button (click)="text = \'b\'">x</button>\n</div>')
   expect(message).toContain('[value]="text"')
 })
 

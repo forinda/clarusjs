@@ -764,7 +764,7 @@ function inPlaceCall(found: InPlace, call: string, parent: N | null): string {
   return parent?.type === 'ExpressionStatement' && out[0] === '(' ? `void ${out}` : out
 }
 
-function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new WeakSet(), forms?: string): Hook {
+function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new WeakSet(), forms?: string, server = false): Hook {
   const hook: Hook = (node, parent, key) => {
     const rec = (n: N) => print(n, code, hook, node, '')
     const isSignal = (n: N) => n.type === 'Identifier' && signals.has(n.name)
@@ -779,13 +779,13 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
         entered.add(node)
         const inner: Signals = new Map([...signals].filter(([n]) => !shadowed.includes(n)))
         try {
-          return print(node, code, clientHook(code, inner, entered, formHidden ? undefined : forms), parent, key)
+          return print(node, code, clientHook(code, inner, entered, formHidden ? undefined : forms, server), parent, key)
         } finally {
           entered.delete(node)
         }
       }
     }
-    if (node.type === 'VariableDeclaration' && node.kind === 'let' && (node.declarations as N[]).every((d) => signalCall(d.init))) {
+    if (!server && node.type === 'VariableDeclaration' && node.kind === 'let' && (node.declarations as N[]).every((d) => signalCall(d.init))) {
       return 'const' + print({ ...node, kind: 'const', start: node.start + 3 }, code, hook, parent, key)
     }
     // form(x) from clarusjs/forms takes the signal itself, as shared() does: the engine reads and follows it.
@@ -793,7 +793,7 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
       const [first, ...rest] = node.arguments as N[]
       return `${forms}(${first!.name}${rest.map((a) => `, ${rec(a)}`).join('')})`
     }
-    const provided = provideCall(node, rec)
+    const provided = !server && provideCall(node, rec)
     if (provided) return provided
     // #1299: a change in place to a state, a shared store or a model: a copy along its path, set on it.
     const found = inPlace(node, (n) => n.type === 'Identifier' && WRITABLE.has(signals.get(n.name)!), rec)
@@ -1091,34 +1091,20 @@ export function provideGetters(code: string): string {
 
 /** `browser`: a render module that runs in the browser (a client route, a child an island re-renders). */
 /**
- * The server's script with each write to a model with options (`names`) sent through its __cl_m_ box (inputsLine in
- * shared.ts): `count = 3`, `count++`, `[count] = xs`, `({ count } = o)`, `for (count of xs)`, wherever it runs, by
- * scope (a parameter or local of that name is left alone). Returns the code and the names it found written.
+ * The server's script with each model with options (`names`) as the browser has it (#1789): a signal (__cl_s_x, made
+ * by __cl_model in inputsLine) the script reads and writes through the browser's own rewrite, so a field written in
+ * place, a destructuring default reading it and when a throwing get runs are the same on both sides. The template
+ * reads its value after the script (emit-server.ts); a function of the script's that the template calls reads it live.
  */
-export function modelWrites(code: string, names: Set<string>, local: (name: string) => string = (n) => n): { code: string; written: Set<string> } {
-  const written = new Set<string>()
-  if (!names.size) return { code, written }
-  const ast = parseScript(code)
-  const at = resolve(ast).filter((x) => x.write && names.has(x.id.name))
-  // ++count gives what the browser's model reads after (get(set(…))), so the whole expression is rewritten; count++
-  // gives the value before, as the box's does
-  const ids = new Set(at.map((x) => x.id))
-  const prefix = new Map<N, N>()
-  const find = (n: N): void => {
-    if (!n || typeof n !== 'object' || typeof n.type !== 'string') return
-    if (n.type === 'UpdateExpression' && n.prefix && ids.has(n.argument)) prefix.set(n.argument, n)
-    for (const [k, v] of Object.entries(n)) if (k !== 'loc') Array.isArray(v) ? v.forEach(find) : v && typeof v === 'object' && find(v as N)
-  }
-  find(ast)
-  const edits = at.map((x) => {
-    written.add(x.id.name)
-    const box = `__cl_m_${local(x.id.name)}.v`
-    const p = prefix.get(x.id)
-    return p ? { start: p.start, end: p.end, text: `(${p.operator}${box}, ${local(x.id.name)})` } : { start: x.id.start, end: x.id.end, text: (x.shorthand ? `${x.id.name}: ` : '') + box }
-  }).sort((a, b) => b.start - a.start)
+export function serverModels(code: string, names: Set<string>, local: (name: string) => string = (n) => n): string {
+  if (!names.size) return code
+  const at = resolve(parseScript(code)).filter((x) => names.has(x.id.name)).sort((a, b) => b.id.start - a.id.start)
+  if (!at.length) return code
   let out = code
-  for (const e of edits) out = out.slice(0, e.start) + e.text + out.slice(e.end)
-  return { code: out, written }
+  for (const x of at) out = out.slice(0, x.id.start) + (x.shorthand ? `${x.id.name}: ` : '') + `__cl_s_${local(x.id.name)}` + out.slice(x.id.end)
+  const signals: Signals = new Map([...names].map((n) => [`__cl_s_${local(n)}`, 'model'] as const))
+  const ast = parseScript(out)
+  return out.slice(0, ast.start) + print(ast, out, clientHook(out, signals, new WeakSet(), undefined, true)) + out.slice(ast.end)
 }
 
 export function rewriteServer(code: string, browser = false): string {

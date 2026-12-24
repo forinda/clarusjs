@@ -73,11 +73,11 @@ test('tools/list: check, explain, compile and docs_search, each with an input sc
 })
 
 test('compile: a component compiles, with its lint findings; a mistake is an error at file:line:col', async () => {
-  const ok = await call(mcp(), 'compile', { source: '<script>\n  let n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n<img src="/a.png" />\n', file: 'src/components/c.tscl' })
+  const ok = await call(mcp(), 'compile', { source: '<script>\n  let n = state(0)\n</script>\n<div>\n<button (click)="n++">{{ n }}</button>\n<img src="/a.png" />\n</div>\n', file: 'src/components/c.tscl' })
   expect(ok.result.isError).toBeFalsy()
   expect(text(ok)).toContain('island: yes')
   expect(text(ok)).toContain('export function attach')
-  expect(text(ok)).toContain('src/components/c.tscl:5:1 warning img-alt')
+  expect(text(ok)).toContain('src/components/c.tscl:6:1 warning img-alt')
   const bad = await call(mcp(), 'compile', { source: '<p>\n  @if (x {\n' })
   expect(bad.result.isError).toBe(true)
   expect(text(bad)).toMatch(/^component\.tscl:2:\d+ /)

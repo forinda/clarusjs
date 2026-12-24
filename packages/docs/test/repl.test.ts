@@ -123,7 +123,7 @@ describe('starters', () => {
     const { starters } = await import('../src/repl/starters.ts')
     const { compile } = await import('clarusjs/compiler')
     const several = starters.filter((s) =>
-      compile(s.source, { file: 'src/components/Example.tscl', target: 'server', clientUrl: '/x.js' }).warnings.some((w) => w.message.includes('one root element')),
+      { try { compile(s.source, { file: 'src/components/Example.tscl', target: 'server', clientUrl: '/x.js' }); return false } catch (e) { return (e as Error).message.includes('one root element') } },
     )
     expect(several.map((s) => s.name)).toEqual([])
   })

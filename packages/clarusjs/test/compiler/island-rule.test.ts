@@ -13,10 +13,10 @@ const error = (source: string) => {
 }
 
 test('#1138: browser work in a template without a <script> or @model is an error at it, not a static page', () => {
-  expect(error('<p>x</p>\n<button (click)="$event.currentTarget.remove()">go</button>')).toMatch(/^x\.tscl:2:9 event bindings need a <script>/)
-  expect(error('<p>x</p>\n<p [use]="(el) => el.focus()">x</p>')).toMatch(/^x\.tscl:2:4 \[use\] needs a <script>/)
-  expect(error('<p>x</p>\n<form [engine]="f">x</form>')).toMatch(/^x\.tscl:2:7 \[engine\] needs a <script>/)
-  expect(error('<p>x</p>\n<input [(value)]="x">')).toMatch(/^x\.tscl:2:8 \[\(value\)\] needs a <script>/)
+  expect(error('<div>\n<p>x</p>\n<button (click)="$event.currentTarget.remove()">go</button>\n</div>')).toMatch(/^x\.tscl:3:9 event bindings need a <script>/)
+  expect(error('<div>\n<p>x</p>\n<p [use]="(el) => el.focus()">x</p>\n</div>')).toMatch(/^x\.tscl:3:4 \[use\] needs a <script>/)
+  expect(error('<div><p>x</p>\n<form [engine]="f">x</form></div>')).toMatch(/^x\.tscl:2:7 \[engine\] needs a <script>/)
+  expect(error('<div>\n<p>x</p>\n<input [(value)]="x">\n</div>')).toMatch(/^x\.tscl:3:8 \[\(value\)\] needs a <script>/)
   expect(error("<div>\n  @transition ('fade') { @if (true) { <p>A</p> } }\n</div>")).toMatch(/^x\.tscl:2:3 @transition runs in the browser/)
 })
 

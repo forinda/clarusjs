@@ -28,6 +28,7 @@ test('.prevent stops the submit, and $values has the fields: repeated names as a
   const { log } = await mount(`<script>
   let got = state('')
 </script>
+<div>
 <form (submit.prevent)="got = JSON.stringify($values)">
   <input name="email" value="a@b.c">
   <input type="checkbox" name="tag" value="x" checked>
@@ -36,6 +37,7 @@ test('.prevent stops the submit, and $values has the fields: repeated names as a
   <button name="intent" value="save">Save</button>
 </form>
 <output>{{ got }}</output>
+</div>
 `, 'prevent')
   const form = document.querySelector('form')!
   const e = submit(form, form.querySelector('button')!)
@@ -47,10 +49,12 @@ test('$values from a field inside a form is that form\'s; without .prevent the d
   const { log } = await mount(`<script>
   let got = state('')
 </script>
+<div>
 <form>
   <input name="q" value="cats" (input)="got = $values.q">
 </form>
 <output>{{ got }}</output>
+</div>
 `, 'field')
   const input = document.querySelector('input')!
   const e = new Event('input', { bubbles: true, cancelable: true })
@@ -63,12 +67,14 @@ test('.stop, .self and .once', async () => {
   const { log } = await mount(`<script>
   let n = state('')
 </script>
+<div>
 <div class="outer" (click)="n += 'o'">
   <div class="self" (click.self)="n += 's'"><span class="in">in</span></div>
   <button class="stop" (click.stop)="n += 't'">t</button>
   <button class="once" (click.once)="n += '1'">1</button>
 </div>
 <output>{{ n }}</output>
+</div>
 `, 'mods')
   const click = (sel: string) => (document.querySelector(sel) as HTMLElement).click()
   click('.in') // .self: not from the div itself, so only the outer handler
@@ -86,8 +92,10 @@ test('keys and system keys: (keydown.enter), (keydown.ctrl.s)', async () => {
   const { log } = await mount(`<script>
   let n = state('')
 </script>
+<div>
 <input (keydown.enter)="n += 'e'" (keydown.ctrl.s.prevent)="n += 's'" (keydown.esc)="n += 'x'">
 <output>{{ n }}</output>
+</div>
 `, 'keys')
   const input = document.querySelector('input')!
   const key = (key: string, init: KeyboardEventInit = {}) => {
@@ -107,8 +115,10 @@ test('#832·11: a key modifier skips a keystroke an IME is composing (isComposin
   const { log } = await mount(`<script>
   let n = state('')
 </script>
+<div>
 <input (keydown.enter)="n += 'e'" (keydown.ctrl.s)="n += 's'" (keydown)="n += '.'">
 <output>{{ n }}</output>
+</div>
 `, 'ime')
   const input = document.querySelector('input')!
   const key = (key: string, init: KeyboardEventInit = {}) => input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...init }))
@@ -139,8 +149,10 @@ test('a handler that declares its own $values keeps it', async () => {
   const { log } = await mount(`<script>
   let got = state('')
 </script>
+<div>
 <button (click)="const $values = { n: 1 }; got = String($values.n)">b</button>
 <output>{{ got }}</output>
+</div>
 `, 'own')
   document.querySelector('button')!.click()
   expect(log()).toBe('1')
@@ -150,10 +162,12 @@ test('$values keeps a field named __proto__ as a field, one value or several', a
   const { log } = await mount(`<script>
   let got = state('')
 </script>
+<div>
 <form (submit.prevent)="got = JSON.stringify($values) + Object.getPrototypeOf($values).constructor.name">
   <input name="__proto__" value="x"><input name="__proto__" value="y"><input name="a" value="1">
 </form>
 <output>{{ got }}</output>
+</div>
 `, 'proto')
   submit(document.querySelector('form')!)
   expect(log()).toBe('{"__proto__":["x","y"],"a":"1"}Object')
@@ -251,9 +265,11 @@ test('#832·11: .exact runs only with exactly the system keys written; with none
   const { log } = await mount(`<script>
   let got = state('')
 </script>
+<div>
 <input (keydown.ctrl.enter.exact)="got += 'C'" (keydown.enter.exact)="got += 'E'">
 <button (click.exact)="got += 'k'">b</button>
 <output>{{ got }}</output>
+</div>
 `, 'exact')
   const input = document.querySelector('input')!
   const key = (init: KeyboardEventInit) => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, ...init }))
@@ -271,9 +287,11 @@ test('#832·11: .left, .middle and .right are mouse buttons on mouse events, and
   const { log } = await mount(`<script>
   let got = state('')
 </script>
+<section>
 <div (mousedown.middle)="got += 'm'" (mousedown.right)="got += 'r'" (mousedown.left.shift)="got += 'L'"></div>
 <input (keydown.left)="got += '←'">
 <output>{{ got }}</output>
+</section>
 `, 'buttons')
   const div = document.querySelector('div')!
   const down = (init: MouseEventInit) => div.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, ...init }))

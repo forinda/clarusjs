@@ -40,8 +40,8 @@ async function mount(outer: string, opts: object = {}, loader: Loader = (modules
   const source = imports + outer
   const deps = Object.fromEntries(names.map((x) => [`./${x}.tscl`, serverOf(x)]))
   const renderDeps = { ...deps, ...Object.fromEntries(names.map((x) => [`./${x}.tscl?render`, serverOf(x)])) } // plain ones too: a component may render another
-  const s = await importCode(compile(source, { file: 'page.tscl', target: 'server', clientUrl: '/page.js' }).code, `ic-s-${n}`, deps)
-  const modules: Record<string, unknown> = { '/page.js': await importCode(compile(source, { file: 'page.tscl', target: 'client' }).code, `ic-c-${n}`, renderDeps) }
+  const s = await importCode(compile(source, { file: 'pages/page.tscl', target: 'server', clientUrl: '/page.js' }).code, `ic-s-${n}`, deps)
+  const modules: Record<string, unknown> = { '/page.js': await importCode(compile(source, { file: 'pages/page.tscl', target: 'client' }).code, `ic-c-${n}`, renderDeps) }
   for (const x of names) modules[`/${x}.js`] = await importCode(compile(parts[x]!, { file: `${x}.tscl`, target: 'client' }).code, `ic-${x}-${n}`, {})
   n++
   document.body.innerHTML = await s.render({}, undefined, opts)
@@ -62,7 +62,7 @@ test('the outer island\'s holes and handlers work inside the inner island; the i
 })
 
 test('an inner island in the outer island\'s @if: its content is wired again when the branch comes back', async () => {
-  await mount('<script>\n  let n = state(0)\n  let show = state(true)\n</script>\n<button class="tog" (click)="show = !show">s</button>\n@if (show) { <box><b class="n">{{ n }}</b><button class="inc" (click)="n++">+</button></box> }\n')
+  await mount('<script>\n  let n = state(0)\n  let show = state(true)\n</script>\n<div>\n<button class="tog" (click)="show = !show">s</button>\n@if (show) { <box><b class="n">{{ n }}</b><button class="inc" (click)="n++">+</button></box> }\n</div>\n')
   click('.tog')
   expect(document.querySelector('.box')).toBe(null)
   click('.tog')
@@ -72,7 +72,7 @@ test('an inner island in the outer island\'s @if: its content is wired again whe
 })
 
 test('inner islands in the outer island\'s @for rows: every row\'s content follows the outer state', async () => {
-  await mount('<script>\n  let n = state(0)\n  let items = state([1, 2])\n</script>\n<button class="add" (click)="items = [...items, 3]">a</button><button class="inc" (click)="n++">+</button>\n@for (i of items; track i) { <box><b class="row">{{ i }}-{{ n }}</b></box> }\n')
+  await mount('<script>\n  let n = state(0)\n  let items = state([1, 2])\n</script>\n<div>\n<button class="add" (click)="items = [...items, 3]">a</button><button class="inc" (click)="n++">+</button>\n@for (i of items; track i) { <box><b class="row">{{ i }}-{{ n }}</b></box> }\n</div>\n')
   click('.add')
   await attachAll(document)
   click('.inc')
@@ -80,7 +80,7 @@ test('inner islands in the outer island\'s @for rows: every row\'s content follo
 })
 
 test('[(value)] and a cancellable (change) across islands that hold content', async () => {
-  await mount("<script>\n  let v = state('a')\n  let locked = state(false)\n</script>\n<button class=\"lock\" (click)=\"locked = true\">l</button>\n<pick [(value)]=\"v\" (change)=\"if (locked) $info.cancel()\"><span class=\"v\">{{ v }}</span></pick>\n")
+  await mount("<script>\n  let v = state('a')\n  let locked = state(false)\n</script>\n<div>\n<button class=\"lock\" (click)=\"locked = true\">l</button>\n<pick [(value)]=\"v\" (change)=\"if (locked) $info.cancel()\"><span class=\"v\">{{ v }}</span></pick>\n</div>\n")
   click('.lock')
   click('.pick')
   expect($('.v').textContent).toBe('a')
@@ -99,7 +99,7 @@ test('Review Focus 1: an island written in the content attaches and works on its
 })
 
 test('Review Focus 2: two inner islands with content from the same outer island', async () => {
-  await mount('<script>\n  let n = state(0)\n</script>\n<box><b class="n1">{{ n }}</b></box><box><b class="n2">{{ n * 2 }}</b><button class="inc" (click)="n++">+</button></box>\n')
+  await mount('<script>\n  let n = state(0)\n</script>\n<div>\n<box><b class="n1">{{ n }}</b></box><box><b class="n2">{{ n * 2 }}</b><button class="inc" (click)="n++">+</button></box>\n</div>\n')
   click('.inc')
   expect($('.n1').textContent).toBe('1')
   expect($('.n2').textContent).toBe('2')
@@ -137,20 +137,20 @@ test('a click on the outer island\'s content before it attaches (attach="interac
 
 
 test('context from an island that holds content written by another island reaches that content, in the browser too', async () => {
-  await mount("<script>\n  let v = state('a')\n</script>\n<button class=\"set\" (click)=\"v = 'b'\">s</button>\n<prov [v]=\"v\"><reader /></prov>\n")
+  await mount("<script>\n  let v = state('a')\n</script>\n<div>\n<button class=\"set\" (click)=\"v = 'b'\">s</button>\n<prov [v]=\"v\"><reader /></prov>\n</div>\n")
   expect($('.reader').textContent).toBe('a')
   expect(document.querySelector('cl-island[c="page"]')!.hasAttribute('data-cl-error')).toBe(false)
 })
 
 test('a component in the content that the outer island re-renders gets the context of the island holding it', async () => {
-  await mount("<script>\n  let v = state('a')\n  let n = state(0)\n</script>\n<button class=\"inc\" (click)=\"n++\">+</button>\n<prov [v]=\"v\"><shell [n]=\"n\"><i>x</i></shell></prov>\n")
+  await mount("<script>\n  let v = state('a')\n  let n = state(0)\n</script>\n<div>\n<button class=\"inc\" (click)=\"n++\">+</button>\n<prov [v]=\"v\"><shell [n]=\"n\"><i>x</i></shell></prov>\n</div>\n")
   expect(document.querySelector('cl-island[c="page"]')!.hasAttribute('data-cl-error')).toBe(false)
   click('.inc')
   expect($('.shell').textContent).toContain('a:1')
 })
 
 test('an outer island doesn\'t wait for a nested island that holds none of its content (#465 review)', async () => {
-  const outer = compile("@import cnt from './cnt.tscl'\n<script>\n  let n = state(0)\n</script>\n<button class=\"inc\" (click)=\"n++\">{{ n }}</button>\n<cnt />\n", { file: 'o.tscl', target: 'client' }).code
+  const outer = compile("@import cnt from './cnt.tscl'\n<script>\n  let n = state(0)\n</script>\n<div>\n<button class=\"inc\" (click)=\"n++\">{{ n }}</button>\n<cnt />\n</div>\n", { file: 'o.tscl', target: 'client' }).code
   const o = await importCode(outer, 'ic-wait-o', { './cnt.tscl?render': compile(parts.cnt!, { file: 'cnt.tscl', target: 'server', clientUrl: '/cnt.js' }).code })
   document.body.innerHTML = '<cl-island c="o" src="/o.js" s="{&quot;n&quot;:0}"><button class="inc" data-cl-e="0"><!--[0-->0<!--]--></button><!--[c0--><cl-island c="cnt" src="/cnt.js"><button class="cnt" data-cl-e="0"><!--[0-->0<!--]--></button></cl-island><!--]--></cl-island>'
   void attachAll(document, (src) => (src === '/o.js' ? Promise.resolve(o) : new Promise(() => {}))) // cnt never loads
@@ -159,14 +159,14 @@ test('an outer island doesn\'t wait for a nested island that holds none of its c
 })
 
 test('#465 review: a provided key named __proto__ reaches content the outer island re-renders', async () => {
-  await mount("<script>\n  let n = state(0)\n</script>\n<button class=\"inc\" (click)=\"n++\">+</button>\n<protoProv v=\"p\"><protoShell [n]=\"n\" /></protoProv>\n")
+  await mount("<script>\n  let n = state(0)\n</script>\n<div>\n<button class=\"inc\" (click)=\"n++\">+</button>\n<protoProv v=\"p\"><protoShell [n]=\"n\" /></protoProv>\n</div>\n")
   click('.inc')
   expect($('.shell').textContent).toBe('p:1')
 })
 
 test('#465 review: a provider that failed to load doesn\'t disable the island whose content reads it; both attach on retry', async () => {
   let fail = true
-  const modules = await mount("<script>\n  let n = state(0)\n</script>\n<button class=\"inc\" (click)=\"n++\">+</button>\n<prov v=\"q\"><shell [n]=\"n\" /></prov>\n", {}, (m) => async (src) => {
+  const modules = await mount("<script>\n  let n = state(0)\n</script>\n<div>\n<button class=\"inc\" (click)=\"n++\">+</button>\n<prov v=\"q\"><shell [n]=\"n\" /></prov>\n</div>\n", {}, (m) => async (src) => {
     if (src === '/prov.js' && fail) throw new Error('offline')
     return m[src]
   })
@@ -180,7 +180,7 @@ test('#465 review: a provider that failed to load doesn\'t disable the island wh
 })
 
 test('#fallthrough: (click) on a component without @event click listens on what it renders; $event is the DOM event', async () => {
-  await mount("<script>\n  let got = state('')\n</script>\n<clickable (click)=\"got = $event.type\"><b>x</b></clickable><p class=\"got\">{{ got }}</p>\n")
+  await mount("<script>\n  let got = state('')\n</script>\n<div>\n<clickable (click)=\"got = $event.type\"><b>x</b></clickable><p class=\"got\">{{ got }}</p>\n</div>\n")
   click('.clk')
   expect($('.got').textContent).toBe('click')
 })
@@ -193,7 +193,7 @@ const focus = (el: Element, on: boolean) => {
 const enter = (...els: Element[]) => { for (const el of els) el.dispatchEvent(new MouseEvent('mouseenter')) }
 
 test('#825-5: (focus) and (blur) on a component fire when what it renders gains or loses focus (they never bubble)', async () => {
-  await mount("<script>\n  let log = state([])\n</script>\n<field (focus)=\"log = [...log, 'f']\" (blur)=\"log = [...log, 'b']\" /><p class=\"log\">{{ log.join(',') }}</p>\n")
+  await mount("<script>\n  let log = state([])\n</script>\n<div>\n<field (focus)=\"log = [...log, 'f']\" (blur)=\"log = [...log, 'b']\" /><p class=\"log\">{{ log.join(',') }}</p>\n</div>\n")
   focus($('.in'), true)
   expect($('.log').textContent).toBe('f')
   focus($('.in'), false)
@@ -201,7 +201,7 @@ test('#825-5: (focus) and (blur) on a component fire when what it renders gains 
 })
 
 test('#825-5: (mouseenter) and (mouseleave) on a component fire once for its root, not for what is inside it', async () => {
-  await mount("<script>\n  let log = state([])\n</script>\n<field (mouseenter)=\"log = [...log, 'in']\" (mouseleave)=\"log = [...log, 'out']\" /><cnt (mouseenter)=\"log = [...log, 'cnt']\" /><p class=\"log\">{{ log.join(',') }}</p>\n")
+  await mount("<script>\n  let log = state([])\n</script>\n<div>\n<field (mouseenter)=\"log = [...log, 'in']\" (mouseleave)=\"log = [...log, 'out']\" /><cnt (mouseenter)=\"log = [...log, 'cnt']\" /><p class=\"log\">{{ log.join(',') }}</p>\n</div>\n")
   enter($('.fld'), $('.in'))
   expect($('.log').textContent).toBe('in')
   $('.in').dispatchEvent(new MouseEvent('mouseleave'))
@@ -213,13 +213,13 @@ test('#825-5: (mouseenter) and (mouseleave) on a component fire once for its roo
 })
 
 test('#fallthrough: a child island that declares @event click: the handler gets the emitted value, once', async () => {
-  await mount("<script>\n  let calls = state([])\n</script>\n<emitter (click)=\"calls = [...calls, String($event)]\" /><p class=\"calls\">{{ calls.join(',') }}</p>\n")
+  await mount("<script>\n  let calls = state([])\n</script>\n<div>\n<emitter (click)=\"calls = [...calls, String($event)]\" /><p class=\"calls\">{{ calls.join(',') }}</p>\n</div>\n")
   click('.em')
   expect($('.calls').textContent).toBe('from-child')
 })
 
 test('#fallthrough: a child in an @if that comes back keeps exactly one listener', async () => {
-  await mount("<script>\n  let n = state(0)\n  let show = state(true)\n</script>\n<button class=\"tog\" (click)=\"show = !show\">t</button>\n@if (show) { <clickable (click)=\"n++\">c</clickable> }\n<p class=\"n\">{{ n }}</p>\n")
+  await mount("<script>\n  let n = state(0)\n  let show = state(true)\n</script>\n<div>\n<button class=\"tog\" (click)=\"show = !show\">t</button>\n@if (show) { <clickable (click)=\"n++\">c</clickable> }\n<p class=\"n\">{{ n }}</p>\n</div>\n")
   click('.tog')
   click('.tog')
   await attachAll(document)
@@ -230,7 +230,7 @@ test('#fallthrough: a child in an @if that comes back keeps exactly one listener
 test('#review: a click before the child island attaches is not taken as a DOM click; the replay sends it once', async () => {
   let release = () => {}
   const held = new Promise<void>((r) => { release = r })
-  const mounting = mount("<script>\n  let calls = state([])\n</script>\n<emitter (click)=\"calls = [...calls, String($event)]\" /><p class=\"calls\">{{ calls.join(',') }}</p>\n", {}, (modules) => async (src) => {
+  const mounting = mount("<script>\n  let calls = state([])\n</script>\n<div>\n<emitter (click)=\"calls = [...calls, String($event)]\" /><p class=\"calls\">{{ calls.join(',') }}</p>\n</div>\n", {}, (modules) => async (src) => {
     if (src === '/emitter.js') await held
     return modules[src]
   })
@@ -244,13 +244,13 @@ test('#review: a click before the child island attaches is not taken as a DOM cl
 })
 
 test('#review: (click) bound on a wrapper that declares nothing is its DOM click, once; an island in its content keeps its own events', async () => {
-  await mount("<script>\n  let calls = state([])\n</script>\n<wrapper (click)=\"calls = [...calls, typeof $event === 'string' ? $event : $event.type]\"><emitter /></wrapper><p class=\"calls\">{{ calls.join(',') }}</p>\n")
+  await mount("<script>\n  let calls = state([])\n</script>\n<div>\n<wrapper (click)=\"calls = [...calls, typeof $event === 'string' ? $event : $event.type]\"><emitter /></wrapper><p class=\"calls\">{{ calls.join(',') }}</p>\n</div>\n")
   click('.em')
   expect($('.calls').textContent).toBe('click')
 })
 
 test('#review: a stateless wrapper that renders only an island: the bound wrapper declares nothing, so the DOM click', async () => {
-  await mount("<script>\n  let calls = state([])\n</script>\n<onlyEmitter (click)=\"calls = [...calls, typeof $event === 'string' ? $event : $event.type]\" /><p class=\"calls\">{{ calls.join(',') }}</p>\n")
+  await mount("<script>\n  let calls = state([])\n</script>\n<div>\n<onlyEmitter (click)=\"calls = [...calls, typeof $event === 'string' ? $event : $event.type]\" /><p class=\"calls\">{{ calls.join(',') }}</p>\n</div>\n")
   click('.em')
   expect($('.calls').textContent).toBe('click')
 })
@@ -378,7 +378,7 @@ test('#524: … its markup too: a late island whose @if follows the changed inpu
 test('#833-5: an event and a model write a child island sends before its parent island attaches reach the parent once it does', async () => {
   let release = () => {}
   const held = new Promise<void>((r) => { release = r })
-  const mounting = mount("<script>\n  let v = state('a')\n  let got = state('')\n</script>\n<kid [(value)]=\"v\" (change)=\"got = got + $event\" /><p class=\"v\">{{ v }}</p><p class=\"got\">{{ got }}</p>\n", {}, (modules) => async (src) => {
+  const mounting = mount("<script>\n  let v = state('a')\n  let got = state('')\n</script>\n<div>\n<kid [(value)]=\"v\" (change)=\"got = got + $event\" /><p class=\"v\">{{ v }}</p><p class=\"got\">{{ got }}</p>\n</div>\n", {}, (modules) => async (src) => {
     if (src === '/page.js') await held // the parent's module is slower
     return modules[src]
   })

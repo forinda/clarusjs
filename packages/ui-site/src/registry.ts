@@ -395,6 +395,7 @@ export const registry: Entry[] = [
     parts: [],
     uses: [],
     island: true,
+    examples: ['shared', 'comments'],
   },
   {
     name: 'kbd',
@@ -811,6 +812,7 @@ export const registry: Entry[] = [
     island: true,
     since: '0.1.0',
     sections: ['focus', 'editor', 'motion'],
+    examples: ['reply', 'release'],
   },
   {
     name: 'progress',
@@ -1136,8 +1138,9 @@ export const registry: Entry[] = [
     files: ['grid-effect.tscl', 'grid-effect.ts'],
     parts: [],
     uses: [],
-    example: ['grid-backdrop'],
+    example: ['grid-backdrop', 'button'],
     island: true,
+    examples: ['hero', 'empty'],
   },
   {
     kind: 'section',

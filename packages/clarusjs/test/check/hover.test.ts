@@ -195,10 +195,10 @@ test('props()/model()/events(): props.name with its doc, a defaulted prop always
     /** Age in years. */
     age?: number
   }
-  const props = props<Props>(() => ({ age: 0 }))
+  const props = defProps<Props>(() => ({ age: 0 }))
   /** Whether the details show. */
-  let open = model<boolean>(() => false)
-  const emit = events<{ pick: string }>()
+  let open = defModel<boolean>(() => false)
+  const emit = defEvents<{ pick: string }>()
 </script>
 <p>{{ props.name }} {{ props.age.toFixed(0) }} {{ open }}</p>
 `
@@ -219,13 +219,13 @@ test('context(): typed by its key; providing the wrong shape is an error, and an
   const runtime = 'export type ContextKey<T> = { readonly name: string; readonly public?: true; readonly __clContext?: T }\nexport function contextKey<T>(name: string, options: { public: true }): ContextKey<T> & { readonly public: true }\nexport function contextKey<T>(name: string, options?: { public?: false }): ContextKey<T>\nexport function contextKey<T>(name: string, options?: { public?: boolean }): ContextKey<T> { return options?.public ? { name, public: true } : { name } }\n'
   const reader = `<script lang="ts">
   import { themeKey } from './keys.ts'
-  const theme = context(themeKey, () => 'light')
+  const theme = defContext(themeKey, () => 'light')
   let n = state(0)
 </script>
 <p>{{ theme }} {{ n }}</p>
 `
   const provider = `<script lang="ts">\n  import { themeKey } from './keys.ts'\n  provide(themeKey, 'blue')\n  let n = state(0)\n</script>\n<slot />\n`
-  const secret = `<script lang="ts">\n  import { secretKey } from './keys.ts'\n  const s = context(secretKey, () => '')\n  let n = state(0)\n</script>\n<p>{{ s }} {{ n }}</p>\n`
+  const secret = `<script lang="ts">\n  import { secretKey } from './keys.ts'\n  const s = defContext(secretKey, () => '')\n  let n = state(0)\n</script>\n<p>{{ s }} {{ n }}</p>\n`
   const files = { '/app/reader.tscl': reader, '/app/provider.tscl': provider, '/app/secret.tscl': secret, '/app/keys.ts': keys, '/app/runtime.ts': runtime }
   // option 1: an island reading through a key that isn't public is a type error at the key
   expect((hover(files, '/app/secret.tscl', '') as { errors: string[] }).errors.join('\n')).toMatch(/public/)
@@ -267,9 +267,9 @@ test('review (#670): factory defaults reach the checker as written (TypeScript),
   const src = `<script lang="ts">
   import { nameKey } from './keys.ts'
   type Size = 'sm' | 'lg'
-  const props = props<{ size?: Size }>(() => ({ size: 'sm' as Size }))
-  let open = model<boolean>(() => (0 as unknown) as boolean)
-  const label = context(nameKey, () => 1 as unknown as string)
+  const props = defProps<{ size?: Size }>(() => ({ size: 'sm' as Size }))
+  let open = defModel<boolean>(() => (0 as unknown) as boolean)
+  const label = defContext(nameKey, () => 1 as unknown as string)
 </script>
 <p>{{ props.size }} {{ open }} {{ label }}</p>
 `
@@ -282,8 +282,8 @@ test('review (#670): an exported type that stays with its script value (export t
   expect((hover({ '/app/a.tscl': src }, '/app/a.tscl', '') as { errors: string[] }).errors).toEqual([])
 })
 
-test('const { label, size = \'sm\' } = props<T>(): the names hover with their type and doc, in the template and in a parent', () => {
-  const child = "<script lang=\"ts\">\n  interface Props {\n    /** What it says. */\n    label: string\n    size?: 'sm' | 'lg'\n  }\n  const { label, size = 'sm' } = props<Props>()\n</script>\n<span [data-size]=\"size\">{{ label }}</span>\n"
+test('const { label, size = \'sm\' } = defProps<T>(): the names hover with their type and doc, in the template and in a parent', () => {
+  const child = "<script lang=\"ts\">\n  interface Props {\n    /** What it says. */\n    label: string\n    size?: 'sm' | 'lg'\n  }\n  const { label, size = 'sm' } = defProps<Props>()\n</script>\n<span [data-size]=\"size\">{{ label }}</span>\n"
   const parent = "@import tagLabel from './tag.tscl'\n<tagLabel label=\"x\" />\n"
   const files = { '/app/tag.tscl': child, '/app/page.tscl': parent }
   const h = hover(files, '/app/tag.tscl', 'label }}')

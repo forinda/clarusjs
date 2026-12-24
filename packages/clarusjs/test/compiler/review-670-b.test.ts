@@ -18,13 +18,13 @@ test('an emoji before a typed declaration: the checker restores the TypeScript a
 })
 
 test('props<T>() with a generic local interface is a located error (its members would name T)', () => {
-  expect(error('<script lang="ts">\n  interface Box<T> { value: T }\n  const props = props<Box<string>>()\n</script>\n<p></p>')).toMatch(/a\.tscl:3:\d+ .*generic/)
+  expect(error('<script lang="ts">\n  interface Box<T> { value: T }\n  const props = defProps<Box<string>>()\n</script>\n<p></p>')).toMatch(/a\.tscl:3:\d+ .*generic/)
 })
 
 test('an optional prop without a default stays optional (a parent may leave it out)', () => {
-  const p = parse('<script lang="ts">\n  const props = props<{ label?: string; name: string }>()\n</script>\n<p></p>', 'a.tscl')
+  const p = parse('<script lang="ts">\n  const props = defProps<{ label?: string; name: string }>()\n</script>\n<p></p>', 'a.tscl')
   expect(p.inputs.map((i) => [i.name, i.optional ?? false])).toEqual([['label', true], ['name', false]])
-  expect(generateTs('<script lang="ts">\n  const props = props<{ label?: string; name: string }>()\n</script>\n<p>{{ props.name }}</p>\n', '/app/a.tscl').code).toMatch(/label\?: string\n\s+name: string/)
+  expect(generateTs('<script lang="ts">\n  const props = defProps<{ label?: string; name: string }>()\n</script>\n<p>{{ props.name }}</p>\n', '/app/a.tscl').code).toMatch(/label\?: string\n\s+name: string/)
 })
 
 test('a <script server lang="ts">\'s type imports and types reach the checker', () => {
@@ -39,8 +39,8 @@ test('a callback passed to a parameter JSDoc types keeps its contextual type (no
 })
 
 test('context() takes an imported key (or a member of one): a key declared in the script is a located error', () => {
-  expect(error("<script lang=\"ts\">\n  const localKey = { name: 'x', public: true }\n  const v = context(localKey)\n</script>\n<p></p>")).toMatch(/a\.tscl:3:\d+ defContext\(localKey\).*imported/)
-  expect(error("<script lang=\"ts\">\n  import * as keys from './keys.ts'\n  const v = context(keys.themeKey)\n</script>\n<p></p>")).toBe('compiled')
+  expect(error("<script lang=\"ts\">\n  const localKey = { name: 'x', public: true }\n  const v = defContext(localKey)\n</script>\n<p></p>")).toMatch(/a\.tscl:3:\d+ defContext\(localKey\).*imported/)
+  expect(error("<script lang=\"ts\">\n  import * as keys from './keys.ts'\n  const v = defContext(keys.themeKey)\n</script>\n<p></p>")).toBe('compiled')
 })
 
 test('export { type A } and import { type A, b }: type specifiers go with their commas, the rest stays valid JavaScript', () => {
@@ -52,8 +52,8 @@ test('export { type A } and import { type A, b }: type specifiers go with their 
 })
 
 test('review (#670): context(keys[which]) with a computed key is a located error; a literal member is fine', () => {
-  expect(error("<script lang=\"ts\">\n  import * as keys from './keys.ts'\n  const which = 'themeKey'\n  const theme = context(keys[which], () => 'light')\n</script>\n<p></p>")).toMatch(/a\.tscl:4:\d+ defContext\(keys\[which\]\).*imported/)
-  expect(error("<script lang=\"ts\">\n  import * as keys from './keys.ts'\n  const theme = context(keys['themeKey'], () => 'light')\n</script>\n<p></p>")).toBe('compiled')
+  expect(error("<script lang=\"ts\">\n  import * as keys from './keys.ts'\n  const which = 'themeKey'\n  const theme = defContext(keys[which], () => 'light')\n</script>\n<p></p>")).toMatch(/a\.tscl:4:\d+ defContext\(keys\[which\]\).*imported/)
+  expect(error("<script lang=\"ts\">\n  import * as keys from './keys.ts'\n  const theme = defContext(keys['themeKey'], () => 'light')\n</script>\n<p></p>")).toBe('compiled')
 })
 
 test('review (#670): a comment between a type specifier and its comma doesn\'t leave the comma behind', () => {
@@ -73,7 +73,7 @@ test('review (#670): consent can\'t be forged by providing a context named like 
   const { importCode } = await import('../helpers.ts')
   const keys = 'export const privateKey = { name: "session" }\nexport const forger = { name: "__cl_public:session", public: true }\nexport const publicKey = { name: "session", public: true }\n'
   const deps = { './keys.ts': keys }
-  const reader = compile('<script lang="ts">\n  import { publicKey } from \'./keys.ts\'\n  const s = context(publicKey, () => \'none\')\n  let n = state(0)\n</script>\n<p>{{ s }} {{ n }}</p>\n', { file: 'reader.tscl', target: 'server', clientUrl: '/r.js' }).code
+  const reader = compile('<script lang="ts">\n  import { publicKey } from \'./keys.ts\'\n  const s = defContext(publicKey, () => \'none\')\n  let n = state(0)\n</script>\n<p>{{ s }} {{ n }}</p>\n', { file: 'reader.tscl', target: 'server', clientUrl: '/r.js' }).code
   const provider = compile('@import reader from \'./reader.tscl\'\n<script lang="ts">\n  import { privateKey, forger } from \'./keys.ts\'\n  provide(privateKey, \'secret\')\n  provide(forger, true)\n  let m = state(0)\n</script>\n<reader />\n', { file: 'page.tscl', target: 'server', clientUrl: '/p.js' }).code
   await expect((async () => (await importCode(provider, 'cx-forge', { ...deps, './reader.tscl': reader })).render({}))()).rejects.toThrow(/isn't public/)
 })
@@ -88,7 +88,7 @@ test('review (#670): contextKey() treats only public: true as public', async () 
 test('review (#670): a <script server> can provide: a session stays on the server, the provider stays static', async () => {
   const { importCode } = await import('../helpers.ts')
   const keys = { './keys.ts': 'export const sessionKey = { name: "session" }\n' }
-  const reader = compile("<script lang=\"ts\">\n  import { sessionKey } from './keys.ts'\n  const s = context(sessionKey, () => ({ name: 'guest' }))\n</script>\n<p>{{ s.name }}</p>\n", { file: 'reader.tscl', target: 'server' }).code
+  const reader = compile("<script lang=\"ts\">\n  import { sessionKey } from './keys.ts'\n  const s = defContext(sessionKey, () => ({ name: 'guest' }))\n</script>\n<p>{{ s.name }}</p>\n", { file: 'reader.tscl', target: 'server' }).code
   const section = "@import reader from './reader.tscl'\n<script server lang=\"ts\">\n  import { sessionKey } from './keys.ts'\n  const user = await Promise.resolve({ name: 'Ada', token: 'secret' })\n  provide(sessionKey, user)\n</script>\n<section><reader /></section>\n"
   expect(compile(section, { file: 'sec.tscl', target: 'client' }).code.trim()).toBe('export {}') // nothing of it ships
   const html = await (await importCode(compile(section, { file: 'sec.tscl', target: 'server' }).code, 'srv-provide', { ...keys, './reader.tscl': reader })).render({})
@@ -104,11 +104,11 @@ test('review (#670): the checker file parses with import { type A, b } and expor
 })
 
 test('review (#670): a factory default written in TypeScript (1 as number) compiles', () => {
-  expect(error('<script lang="ts">\n  const props = props<{ size?: number }>(() => ({ size: 1 as number }))\n  let open = model<boolean>(() => false as boolean)\n</script>\n<p>{{ props.size }} {{ open }}</p>')).toBe('compiled')
+  expect(error('<script lang="ts">\n  const props = defProps<{ size?: number }>(() => ({ size: 1 as number }))\n  let open = defModel<boolean>(() => false as boolean)\n</script>\n<p>{{ props.size }} {{ open }}</p>')).toBe('compiled')
 })
 
 test('review (#670): an imports-only script with template event handlers is an island; a doc comment alone is no code', () => {
   const client = (src: string) => compile(src, { file: 'a.tscl', target: 'client' }).code
   expect(client("<script lang=\"ts\">\n  import { handle } from './h.ts'\n</script>\n<button (click)=\"handle()\">x</button>\n")).toContain('export function attach')
-  expect(client("<script lang=\"ts\">\n  /** Item documentation */\n  interface Item { id: number }\n  const props = props<{ item: Item }>()\n</script>\n<p>{{ props.item.id }}</p>\n").trim()).toBe('export {}')
+  expect(client("<script lang=\"ts\">\n  /** Item documentation */\n  interface Item { id: number }\n  const props = defProps<{ item: Item }>()\n</script>\n<p>{{ props.item.id }}</p>\n").trim()).toBe('export {}')
 })

@@ -19,6 +19,24 @@ description: "Grid lines that react to a pointer or finger: a spotlight, a trail
 
 <<< ../../registry/grid-effect-demo.tscl
 
+## Examples
+
+### Launch hero
+
+The spotlight follows the pointer; the button on top still takes the click.
+
+<div class="demo-frame"><gridEffectHeroDemo /></div>
+
+<<< ../../registry/grid-effect-hero-demo.tscl
+
+### Empty dashboard
+
+The cells the pointer crosses fill and fade, behind the one thing to do next.
+
+<div class="demo-frame"><gridEffectEmptyDemo /></div>
+
+<<< ../../registry/grid-effect-empty-demo.tscl
+
 ## API
 
 <componentApi name="grid-effect" />

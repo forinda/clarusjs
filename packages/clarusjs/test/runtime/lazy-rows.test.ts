@@ -15,9 +15,11 @@ const list = `<script>
   let selected = state(0)
   let suffix = state('')
 </script>
+<div>
 <table><tbody>@for (row of rows; track row.id) {<tr [class.on]="row.id === selected"><td (click)="selected = row.id">{{ row.label + suffix }}</td></tr>}</tbody></table>
 <button class="s" (click)="suffix = '!'">s</button>
 <button class="add" (click)="rows = [...rows, { id: 4, label: 'd' }]">add</button>
+</div>
 `
 let wired: unknown[] = []
 ;(globalThis as any).__spyFor = (ctx: any, i: number, l: any, k: any, row: any, e: any, t: any) =>

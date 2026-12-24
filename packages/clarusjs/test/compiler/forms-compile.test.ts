@@ -29,9 +29,11 @@ test('every [(value)] / [(checked)] field carries its path, without the root nam
   const html = await renderOf(`<script>
   let order = state({ customer: { email: '' }, agree: false, lines: [{ item: 'a' }, { item: 'b' }] })
 </script>
+<div>
 <input [(value)]="order.customer.email"><input type="checkbox" [(checked)]="order.agree">
 @for (l of order.lines; track $index) {<input [(value)]="order.lines[$index].item">}
 <input [(value)]="order['customer'].email">
+</div>
 `)
   expect(html).toContain('data-cl-path="customer.email"')
   expect(html).toContain('data-cl-path="agree"')
@@ -79,7 +81,7 @@ test('[engine] needs an island; fields under one [engine] bind one object', () =
   expect(() => compile('<form [engine]="f"></form>\n', { file: 'a.tscl', target: 'client' })).toThrow(/^a\.tscl:1:7 \[engine\] needs a <script>/)
   expect(() => client(signup('<form [engine]="f"><input [(value)]="order.name">\n<input [(value)]="other.x"></form>'))).toThrow(/a\.tscl:8:8 fields under \[engine\] bind one object: found order and other/)
   // Outside the [engine] element, another object is fine.
-  expect(() => client(signup('<form [engine]="f"><input [(value)]="order.name"></form>\n<input [(value)]="other.x">'))).not.toThrow()
+  expect(() => client(signup('<div>\n<form [engine]="f"><input [(value)]="order.name"></form>\n<input [(value)]="other.x">\n</div>'))).not.toThrow()
 })
 
 test('review #233 (2): form imported under another name keeps the signal; a local `form` gets the value', () => {

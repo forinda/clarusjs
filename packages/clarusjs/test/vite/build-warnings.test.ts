@@ -1,4 +1,4 @@
-// The compiler's warnings reach the build, once per file, with their place (#810: several root elements).
+// The compiler's warnings reach the build, once per file, with their place; several root elements (#810) fail it.
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
@@ -6,7 +6,7 @@ import { createBuilder } from 'vite'
 import { expect, test } from 'vitest'
 import clarusjs from '../../src/vite/plugin.ts'
 
-test('vite build warns once about a component with several root elements, and not about one with one root or a page', async () => {
+test('vite build fails on a component with several root elements, at its place; a page may have several', async () => {
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-style-warn-'))
   const files: Record<string, string> = {
     'src/pages/index.tscl': "@import card from '../components/card.tscl'\n@import note from '../components/note.tscl'\n<card /><note />\n",
@@ -16,12 +16,11 @@ test('vite build warns once about a component with several root elements, and no
   for (const [path, text] of Object.entries(files)) { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
   mkdirSync(resolve(root, 'node_modules'))
   symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
-  const warnings: string[] = []
-  const logger = { info() {}, warn: (m: string) => warnings.push(m), warnOnce: (m: string) => warnings.push(m), error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
-  await (await createBuilder({ root, configFile: false, customLogger: logger, plugins: [clarusjs()] })).buildApp()
-  const ours = warnings.filter((w) => w.includes('one root element'))
-  expect(ours).toHaveLength(1)
-  expect(ours[0]).toContain('src/components/card.tscl:2:1 a component has one root element')
+  const logger = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
+  const build = async () => (await createBuilder({ root, configFile: false, customLogger: logger, plugins: [clarusjs()] })).buildApp()
+  await expect(build()).rejects.toThrow(/src\/components\/card\.tscl:2:1 a component has one root element/)
+  writeFileSync(resolve(root, 'src/components/card.tscl'), '<div>\n<h2>card</h2>\n<p>two roots</p>\n</div>\n')
+  await build()
 }, 60_000)
 
 test('#1023: vite build warns once per href about a font preload from public/, unless a headers rule caches it; an external one with a public file\'s path is not it', async () => {

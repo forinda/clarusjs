@@ -9,8 +9,10 @@ const source = `<script>
   let items = state([])
   function fill(n) { items = Array.from({ length: n }, (_, i) => ({ id: i, name: 'r' + i })) }
 </script>
+<div>
 <button class="fill" (click)="fill(Number($event.target.dataset.n))">fill</button>
-<table><tbody>@for (item of items; track item.id) {<tr [data-id]="item.id"><td>{{ item.name }}</td><td><b (click)="items = items.filter((x) => x !== item)">x</b></td></tr>}</tbody></table>`
+<table><tbody>@for (item of items; track item.id) {<tr [data-id]="item.id"><td>{{ item.name }}</td><td><b (click)="items = items.filter((x) => x !== item)">x</b></td></tr>}</tbody></table>
+</div>`
 
 async function mount() {
   const s = await importCode(compile(source, { file: 'x.tscl', target: 'server', clientUrl: '/x' }).code, 'perf-s')

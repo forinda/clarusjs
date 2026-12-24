@@ -1,0 +1,51 @@
+@import gridBackdrop from './grid-backdrop.tscl'
+@import gridEffect from './grid-effect.tscl'
+@import uiButton from './button.tscl'
+{{-- An empty dashboard: the cells the pointer crosses fill faintly and fade, behind the one thing to do next. --}}
+
+<script lang="ts">
+  let deploying = state(false)
+</script>
+
+<div class="frame">
+  <section class="empty" aria-labelledby="grid-empty-title">
+    <gridBackdrop />
+    <gridEffect effect="trail" />
+    <div class="content">
+      <h3 id="grid-empty-title">No deployments yet</h3>
+      <p>Connect a repository and every push to main goes live here.</p>
+      <uiButton variant="outline" [disabled]="deploying" (click)="deploying = true">{{ deploying ? 'Connecting…' : 'Connect a repository' }}</uiButton>
+    </div>
+  </section>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+  }
+  section {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 240px;
+    padding: var(--ui-space-6);
+    border: 1px dashed var(--ui-border);
+    border-radius: var(--ui-radius);
+    overflow: hidden;
+    text-align: center;
+  }
+  .content {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: var(--ui-space-2);
+    justify-items: center;
+  }
+  h3,
+  p {
+    margin: 0;
+  }
+  p {
+    color: var(--ui-muted);
+  }
+</style>

@@ -299,7 +299,7 @@ test('deprecated-factory (#944): an old factory name warns where it is called, n
 `
   const found = lint(source, file).filter((m) => m.rule === 'deprecated-factory')
   expect(found.map((m) => `${m.line}:${m.column} ${m.severity}`)).toEqual(['3:17 warning', '4:15 warning', '5:16 warning', '6:17 warning'])
-  expect(found[0]!.message).toBe('props() is now defProps(): const props = defProps<T>() (clarusjs migrate renames it). The old name is an error from the next minor')
+  expect(found[0]!.message).toBe('props() is now defProps(): const props = defProps<T>() (clarusjs migrate renames it)')
   const fixed = applyFixes(source, found)
   expect(fixed).toContain('const props = defProps<{ a: string }>()\n  let value = defModel<string>(() => \'\')\n  const emit = defEvents<{ go: number }>()\n  const theme = defContext(themeKey')
   expect(lint(fixed, file).filter((m) => m.rule === 'deprecated-factory')).toEqual([])
@@ -740,4 +740,11 @@ test('#1669 review attribute-name: model hints follow the element; clarusjs bind
 test('#850·5: <title template> and template="false" (the site title template, opted in or out) are not unknown attributes', () => {
   const messages = lint('<cl-head><title template>A</title><title template="false">B</title></cl-head><h1 template>x</h1>\n', 'src/pages/x.tscl').map((m) => m.message)
   expect(messages).toEqual(['<h1> has no attribute "template": For your own data, use data-template'])
+})
+
+test('unused-input: a defProps<T>() prop never read is reported; its declaration is no use of props as a whole', () => {
+  const unused = (src: string) => lint(src, 'a.tscl').filter((m) => m.rule === 'unused-input').map((m) => m.message)
+  expect(unused('<script lang="ts">\n  const props = defProps<{ name?: string; spare?: number }>()\n</script>\n<p>{{ props.name }}</p>\n')).toEqual(['prop spare is never used'])
+  expect(unused('<script>\n  /** @type {{ name?: string, spare?: number }} */\n  const props = defProps()\n</script>\n<p>{{ props.name }}</p>\n')).toEqual(['prop spare is never used'])
+  expect(unused('<script lang="ts">\n  const props = defProps<{ name?: string; spare?: number }>()\n  const all = () => ({ ...props })\n</script>\n<p>{{ all() }}</p>\n')).toEqual([])
 })

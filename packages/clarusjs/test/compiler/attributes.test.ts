@@ -32,7 +32,7 @@ test('bound values are escaped for the attribute', async () => {
 })
 
 test('javascript: and vbscript: URLs are refused in URL attributes only', async () => {
-  const src = '@input u: string\n<a [href]="u" [title]="u">x</a><img [src]="u">'
+  const src = '@input u: string\n<div>\n<a [href]="u" [title]="u">x</a><img [src]="u">\n</div>'
   for (const u of ['javascript:alert(1)', '  JaVaScRiPt:alert(1)', 'vbscript:msgbox(1)']) {
     const out = await render(src, { u })
     expect(out).toContain('href="about:invalid#unsafe"')
@@ -155,8 +155,8 @@ test('#248: iframe sandbox, allow and referrerpolicy are static only, so data ca
 })
 
 test('#248: still allowed: static resource URLs, links and images from data, and <link> rels that load nothing', async () => {
-  const html = await render('@input u: string = "https://example.com/p"\n<iframe src="/embed" sandbox="allow-scripts"></iframe><a [href]="u">a</a><img [src]="u"><link rel="canonical" [href]="u"><link rel="alternate prev" href="{{ u }}">')
-  expect(html).toBe('<iframe src="/embed" sandbox="allow-scripts"></iframe><a href="https://example.com/p">a</a><img src="https://example.com/p"><link rel="canonical" href="https://example.com/p"><link rel="alternate prev" href="https://example.com/p">')
+  const html = await render('@input u: string = "https://example.com/p"\n<div><iframe src="/embed" sandbox="allow-scripts"></iframe><a [href]="u">a</a><img [src]="u"><link rel="canonical" [href]="u"><link rel="alternate prev" href="{{ u }}"></div>')
+  expect(html).toBe('<div><iframe src="/embed" sandbox="allow-scripts"></iframe><a href="https://example.com/p">a</a><img src="https://example.com/p"><link rel="canonical" href="https://example.com/p"><link rel="alternate prev" href="https://example.com/p"></div>')
 })
 
 test('binding srcdoc is a located build error', () => {
@@ -176,7 +176,9 @@ test('in the browser, SVG animation attributes are also checked only on animatio
   let v = state('ready;status:active')
   let u = state('/ok')
 </script>
-<x-slider [values]="v"></x-slider><animate [values]="u" /><b (click)="v = 'next;status:done'; u = '/ok;javascript:alert(1)'">go</b>`)
+<div>
+<x-slider [values]="v"></x-slider><animate [values]="u" /><b (click)="v = 'next;status:done'; u = '/ok;javascript:alert(1)'">go</b>
+</div>`)
   ;(island.querySelector('b') as HTMLElement).click()
   expect(island.querySelector('x-slider')!.getAttribute('values')).toBe('next;status:done')
   expect(island.querySelector('animate')!.getAttribute('values')).toBe('about:invalid#unsafe')
@@ -193,7 +195,7 @@ test('#800: an iframe src may take values after a static same-origin path, each 
 })
 
 test('#800: in an island, the frame follows its values, encoded the same way', async () => {
-  const island = await mount('<script>\n  let slug = state("a")\n</script>\n<iframe title="P" src="/stores/{{ slug }}"></iframe><button (click)="slug = \'b/c\'">go</button>')
+  const island = await mount('<script>\n  let slug = state("a")\n</script>\n<div>\n<iframe title="P" src="/stores/{{ slug }}"></iframe><button (click)="slug = \'b/c\'">go</button>\n</div>')
   expect(island.querySelector('iframe')!.getAttribute('src')).toBe('/stores/a')
   island.querySelector('button')!.click()
   expect(island.querySelector('iframe')!.getAttribute('src')).toBe('/stores/b%2Fc')
@@ -222,7 +224,7 @@ test('#800: attaching an island leaves an attribute the server already wrote as 
   const original = Element.prototype.setAttribute
   Element.prototype.setAttribute = function (name: string, value: string) { sets.push(name); return original.call(this, name, value) }
   try {
-    await mount('<script>let page = "holes"</script>\n<iframe src="/guide/{{ page }}" (load)="page = page"></iframe><img [alt]="page">')
+    await mount('<script>let page = "holes"</script>\n<div>\n<iframe src="/guide/{{ page }}" (load)="page = page"></iframe><img [alt]="page">\n</div>')
   } finally {
     Element.prototype.setAttribute = original
   }
@@ -234,7 +236,7 @@ test('#800 review: a reactive spread leaves unchanged attributes alone too; a fo
   const original = Element.prototype.setAttribute
   Element.prototype.setAttribute = function (name: string, value: string) { sets.push(name); return original.call(this, name, value) }
   try {
-    await mount('<script>let src = state("/a.png")</script>\n<img [...]="{ src, alt: \'a\' }" (load)="src = src"><form [title]="src"><input name="getAttribute"></form>')
+    await mount('<script>let src = state("/a.png")</script>\n<div>\n<img [...]="{ src, alt: \'a\' }" (load)="src = src"><form [title]="src"><input name="getAttribute"></form>\n</div>')
   } finally {
     Element.prototype.setAttribute = original
   }

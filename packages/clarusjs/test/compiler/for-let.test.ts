@@ -23,6 +23,7 @@ const nested = `<script>
   let order = state({ sections: [{ title: 'A', items: [{ name: 'a0' }, { name: 'a1' }] }, { title: 'B', items: [{ name: 'b0' }] }] })
   function addSection() { order = { sections: [{ title: 'New', items: [{ name: 'n0' }] }, ...order.sections] } }
 </script>
+<div>
 @for (section of order.sections; track $index; let s = $index, last = $last) {
   <fieldset>
     <input class="title" [(value)]="order.sections[s].title">
@@ -33,6 +34,7 @@ const nested = `<script>
 }
 <button (click)="addSection()">add</button>
 <output>{{ JSON.stringify(order) }}</output>
+</div>
 `
 
 test('let s = $index: an inner row binds through the outer row\'s index, and reads it', async () => {
@@ -52,14 +54,16 @@ test('the alias follows its row when rows move: a section added above renumbers 
 })
 
 test('let in a static component (no script): the server renders the aliases', async () => {
-  const s = await importCode(compile(`@for (row of [['a', 'b'], ['c']]; track $index; let r = $index, n = $count) {
+  const s = await importCode(compile(`<div>
+@for (row of [['a', 'b'], ['c']]; track $index; let r = $index, n = $count) {
   @for (cell of row; track $index) {<i>{{ r }}/{{ n }}:{{ $index }}{{ cell }}</i>}
-}`, { file: 'x.tscl', target: 'server' }).code, 'static')
-  expect(s.render({}).replace(/<!--.*?-->/g, '').replace(/\s+/g, '')).toBe('<i>0/2:0a</i><i>0/2:1b</i><i>1/2:0c</i>')
+}
+</div>`, { file: 'x.tscl', target: 'server' }).code, 'static')
+  expect(s.render({}).replace(/<!--.*?-->/g, '').replace(/\s+/g, '')).toBe('<div><i>0/2:0a</i><i>0/2:1b</i><i>1/2:0c</i></div>')
 })
 
 test('let errors: only an implicit name, a name of its own, one each', () => {
-  const at = (head: string) => error(`<script>\n  let rows = state([1])\n</script>\n@for (${head}) {<i>{{ row }}</i>}\n`)
+  const at = (head: string) => error(`<script>\n  let rows = state([1])\n</script>\n<div>@for (${head}) {<i>{{ row }}</i>}</div>\n`)
   expect(at('row of rows; track $index; let i = $index')).toBe('')
   expect(at('row of rows; track $index; let i = index')).toMatch(/let takes the row's \$index, \$count, \$first, \$last, \$even or \$odd: i = index/)
   expect(at('row of rows; track $index; let row = $index')).toMatch(/"row" is this @for's item/)
@@ -68,29 +72,24 @@ test('let errors: only an implicit name, a name of its own, one each', () => {
   expect(at('row of rows; track $index; let i')).toMatch(/let takes name = \$index/)
 })
 
-test('#864 review: a __cl_ item or alias in an island\'s @for is deprecated: it compiles with a located warning, and works', async () => {
-  const src = `<script>\n  let rows = state(['a'])\n</script>\n<ul>@for (__cl_foo of rows; track $index; let __cl_n = $index) {<i (click)="rows = [...rows, 'b']">{{ __cl_n }}{{ __cl_foo }}</i>}</ul>\n`
-  const warnings = compile(src, { file: 'x.tscl', target: 'client' }).warnings.map((w) => w.message)
-  expect(warnings).toEqual([
-    expect.stringMatching(/x\.tscl:4:\d+ "__cl_foo": names starting with __cl_ are the compiler's in an island's @for: rename it, or run clarusjs migrate \(an error from the next minor\)/),
-    expect.stringMatching(/x\.tscl:4:\d+ "__cl_n": names starting with __cl_ are the compiler's/),
-  ])
-  await mount(src, 'clfoo')
-  const root = document.body
-  expect(root.textContent).toBe('0a')
-  root.querySelector('i')!.dispatchEvent(new Event('click', { bubbles: true }))
-  expect(root.textContent).toBe('0a1b')
+test('#864 review: a __cl_ item or alias in an island\'s @for is an error since 0.39, located, on both sides', () => {
+  const at = (src: string, target: 'server' | 'client') => { try { compile(src, { file: 'x.tscl', target, clientUrl: '/x.js' }); return 'compiled' } catch (e) { return (e as Error).message } }
+  const island = (head: string) => `<script>\n  let rows = state(['a'])\n</script>\n<ul>@for (${head}) {<i (click)="rows = [...rows, 'b']">{{ $index }}</i>}</ul>\n`
+  for (const target of ['server', 'client'] as const) {
+    expect(at(island('__cl_foo of rows; track $index'), target)).toMatch(/^x\.tscl:4:\d+ "__cl_foo": names starting with __cl_ are the compiler's in an island's @for: rename it, or run clarusjs migrate$/)
+    expect(at(island('row of rows; track $index; let __cl_n = $index'), target)).toMatch(/^x\.tscl:4:\d+ "__cl_n": names starting with __cl_ are the compiler's/)
+  }
 })
 
 test('an inner loop\'s $index indexing an outer loop\'s list is an error that names let, in a binding and in a read', () => {
   const src = (inner: string) => `<script>
   let order = state({ sections: [{ items: [{ name: '' }] }] })
 </script>
-@for (section of order.sections; track $index) {
+<div>@for (section of order.sections; track $index) {
   @for (item of section.items; track $index) {
     ${inner}
   }
-}
+}</div>
 `
   expect(error(src('<input [(value)]="order.sections[$index].items[$index].name">'))).toMatch(/^x\.tscl:6:\d+ .*\$index here is the inner @for's, not the one over order\.sections: name that one's index, @for \(section of order\.sections; …; let i = \$index\), and write order\.sections\[i\]/)
   expect(error(src('<b>{{ order.sections[$index].items.length }}</b>'))).toMatch(/\$index here is the inner @for's/)
@@ -100,30 +99,32 @@ test('an inner loop\'s $index indexing an outer loop\'s list is an error that na
 })
 
 test('a nested loop over the same list may index it with its own $index', () => {
-  expect(error(`<script>\n  let rows = state([1, 2])\n</script>\n@for (a of rows; track $index) {\n  @for (b of rows; track $index) {<i>{{ rows[$index] }}</i>}\n}\n`)).toBe('')
+  expect(error(`<script>\n  let rows = state([1, 2])\n</script>\n<div>\n@for (a of rows; track $index) {\n  @for (b of rows; track $index) {<i>{{ rows[$index] }}</i>}\n}\n</div>\n`)).toBe('')
 })
 
 test('#588 review: track may use an alias of $index (the key is the same); an alias of $count and the like may not', async () => {
   await mount(`<script>
   let rows = state(['a', 'b'])
 </script>
+<div>
 <ul>@for (row of rows; track at; let at = $index) {<li>{{ at }}{{ row }}</li>}</ul>
 <button (click)="rows = [...rows, 'c']">add</button>
+</div>
 `, 'track-alias')
   document.querySelector('button')!.click()
   expect([...document.querySelectorAll('li')].map((l) => l.textContent)).toEqual(['0a', '1b', '2c'])
-  expect(error(`<script>\n  let rows = state([1])\n</script>\n@for (row of rows; track n; let n = $count) {<i>{{ row }}</i>}\n`)).toMatch(/track can use the item and \$index/)
+  expect(error(`<script>\n  let rows = state([1])\n</script>\n<div>\n@for (row of rows; track n; let n = $count) {<i>{{ row }}</i>}\n</div>\n`)).toMatch(/track can use the item and \$index/)
 })
 
 test('#588 review: the guard ignores text in strings, and checks an inner loop’s track', () => {
   const src = (inner: string, track = '$index') => `<script>
   let order = state({ sections: [{ items: [{ id: 1 }] }] })
 </script>
-@for (section of order.sections; track $index) {
+<div>@for (section of order.sections; track $index) {
   @for (item of section.items; track ${track}) {
     ${inner}
   }
-}
+}</div>
 `
   expect(error(src(`<b>{{ 'order.sections[$index]' }}</b>`))).toBe('')
   expect(error(src('<b>{{ item.id }}</b>', 'order.sections[$index].items.length'))).toMatch(/\$index here is the inner @for's/)
@@ -133,8 +134,10 @@ test('#589 review: rows of a table bind and show their own values (in a <tbody>:
   await mount(`<script>
   let rows = state(['a', 'b', 'c'])
 </script>
+<div>
 <table><tbody>@for (row of rows; track $index) {<tr><td class="v">{{ row }}</td><td><input [(value)]="rows[$index]"></td></tr>}</tbody></table>
 <output>{{ rows.join(',') }}</output>
+</div>
 `, 'table')
   const inputs = [...document.querySelectorAll('input')] as HTMLInputElement[]
   type(inputs[0]!, 'A')

@@ -19,7 +19,7 @@ async function mount(src: string, name: string) {
 const type = (el: HTMLInputElement | HTMLTextAreaElement, v: string, ev = 'input') => { el.value = v; el.dispatchEvent(new Event(ev, { bubbles: true })) }
 
 test('.trim writes the value without the spaces around it; the field keeps what was typed', async () => {
-  const out = await mount(`<script>\n  let name = state('')\n</script>\n<input placeholder="Name" [(value.trim)]="name" /><output>[{{ name }}]</output>\n`, 'trim')
+  const out = await mount(`<script>\n  let name = state('')\n</script>\n<div>\n<input placeholder="Name" [(value.trim)]="name" /><output>[{{ name }}]</output>\n</div>\n`, 'trim')
   const input = document.querySelector('input')!
   input.focus() // typed in: what's typed stays as it is
   type(input, '  Ada  ')
@@ -29,7 +29,7 @@ test('.trim writes the value without the spaces around it; the field keeps what 
 })
 
 test('.number writes a number from a text field (a value that isn\'t one stays a string)', async () => {
-  const out = await mount(`<script lang="ts">\n  let n = state<number | string>(0)\n</script>\n<input placeholder="0" [(value.number)]="n" /><output>{{ typeof n }}:{{ n }}</output>\n`, 'number')
+  const out = await mount(`<script lang="ts">\n  let n = state<number | string>(0)\n</script>\n<div>\n<input placeholder="0" [(value.number)]="n" /><output>{{ typeof n }}:{{ n }}</output>\n</div>\n`, 'number')
   const input = document.querySelector('input')!
   type(input, '42.5')
   await Promise.resolve()
@@ -40,7 +40,7 @@ test('.number writes a number from a text field (a value that isn\'t one stays a
 })
 
 test('.lazy writes on change (the field left), not on each keystroke; it combines with .trim', async () => {
-  const out = await mount(`<script>\n  let q = state('')\n</script>\n<textarea placeholder="Note" [(value.lazy.trim)]="q"></textarea><output>[{{ q }}]</output>\n`, 'lazy')
+  const out = await mount(`<script>\n  let q = state('')\n</script>\n<div>\n<textarea placeholder="Note" [(value.lazy.trim)]="q"></textarea><output>[{{ q }}]</output>\n</div>\n`, 'lazy')
   const area = document.querySelector('textarea')!
   type(area, ' hi ')
   await Promise.resolve()
@@ -63,7 +63,7 @@ test('a [value] on an element whose value is a number (<progress>, <meter>) stil
   const was = console.error
   console.error = (...a: unknown[]) => { errors.push(a) }
   try {
-    await mount(`<script>let n = state(0.25)</script><progress max="1" [value]="n"></progress><button (click)="n = 0.75">go</button>`, 'progress-value')
+    await mount(`<script>let n = state(0.25)</script><div>\n<progress max="1" [value]="n"></progress><button (click)="n = 0.75">go</button>\n</div>`, 'progress-value')
     ;(document.querySelector('button') as HTMLElement).click()
     await Promise.resolve()
     expect(errors).toEqual([])

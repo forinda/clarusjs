@@ -21,6 +21,24 @@ Without a `src`, or when the picture fails to load (a 404, blocked, offline), th
 
 <<< ../../registry/avatar-demo.tscl
 
+## Examples
+
+### Shared with
+
+Who a document is shared with: the first four overlap, then how many more, each named for screen readers.
+
+<div class="demo-frame"><avatarSharedDemo /></div>
+
+<<< ../../registry/avatar-shared-demo.tscl
+
+### Comments
+
+A thread's authors: a picture, or initials when there's none or it fails to load.
+
+<div class="demo-frame"><avatarCommentsDemo /></div>
+
+<<< ../../registry/avatar-comments-demo.tscl
+
 ## API
 
 <componentApi name="avatar" />

@@ -118,8 +118,8 @@ test('rows: [(value)]="rows[$index].name" writes back into the list, copy-on-wri
   type(document.querySelectorAll('.row')[1]!, 'B')
   expect(document.querySelector('.out')!.textContent).toBe('a,B')
   expect(document.querySelector('.kept')!.textContent).toBe('b') // the old list is untouched
-  expect(compileError('<script>let rows = state([{ name: \'a\' }])</script>\n@for (row of rows; track $index) {<input [(value)]="row.name">}\n').message)
-    .toBe('x.tscl:2:42 [(value)] can\'t write back to the row variable "row": bind the list by index, like [(value)]="rows[$index].name"')
+  expect(compileError('<script>let rows = state([{ name: \'a\' }])</script>\n<div>\n@for (row of rows; track $index) {<input [(value)]="row.name">}\n</div>\n').message)
+    .toBe('x.tscl:3:42 [(value)] can\'t write back to the row variable "row": bind the list by index, like [(value)]="rows[$index].name"')
 })
 
 test('#267: radio groups: [(value)] on radios binds one value; checked when equal, writes its value when picked', async () => {

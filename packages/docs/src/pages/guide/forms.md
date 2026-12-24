@@ -38,7 +38,7 @@ The target is a state variable or a property path of one. A write replaces the s
 ## Field components
 
 ::: tip Renamed in 0.25
-`defModel()` was `model()` until 0.25. The old name still works for one minor, with a warning; `clarusjs migrate` renames the calls.
+`defModel()` was `model()` until 0.25. The old name is an error since 0.39; `clarusjs migrate` renames the calls.
 :::
 
 Inputs are read-only: a component never writes what its parent gives it. The one exception is a model, declared in its script with `defModel<T>()`, which a parent binds with `[(…)]`:

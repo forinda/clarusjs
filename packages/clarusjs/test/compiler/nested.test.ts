@@ -33,7 +33,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0))
 beforeEach(() => { document.body.innerHTML = '' })
 
 test('a stateless child with fixed props is plain HTML inside the island', async () => {
-  const src = `@import badge from './badge.tscl'\n<script>let n = state(0)</script>\n<badge [label]="'hi'" /><b (click)="n++">{{ n }}</b>`
+  const src = `@import badge from './badge.tscl'\n<script>let n = state(0)</script>\n<div>\n<badge [label]="'hi'" /><b (click)="n++">{{ n }}</b>\n</div>`
   const html = compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x.js' }).code
   expect(html).not.toContain('<!--[c')
   const island = await mount(src)
@@ -41,7 +41,7 @@ test('a stateless child with fixed props is plain HTML inside the island', async
 })
 
 test('a stateless child whose props read state re-renders when it changes', async () => {
-  const island = await mount(`@import badge from './badge.tscl'\n<script>let n = state(1)</script>\n<badge [label]="'n=' + n" /><b class="inc" (click)="n++">+</b>`)
+  const island = await mount(`@import badge from './badge.tscl'\n<script>let n = state(1)</script>\n<div>\n<badge [label]="'n=' + n" /><b class="inc" (click)="n++">+</b>\n</div>`)
   expect(island.querySelector('.badge')!.textContent).toBe('n=1')
   click(island.querySelector('.inc'))
   expect(island.querySelector('.badge')!.textContent).toBe('n=2')
@@ -59,7 +59,9 @@ test('slot content inside a child keeps its holes and events, without double-fir
 test('a stateful child is its own island: both attach once and update independently', async () => {
   const island = await mount(`@import counter from './counter.tscl'
 <script>let n = state(0)</script>
-<p class="outer" (click)="n++">{{ n }}</p><counter [start]="5" />`)
+<div>
+<p class="outer" (click)="n++">{{ n }}</p><counter [start]="5" />
+</div>`)
   const inner = island.querySelector('cl-island[c="counter"]')!
   expect(inner.hasAttribute('data-cl-ready')).toBe(true)
   click(inner.querySelector('button'))
@@ -73,7 +75,9 @@ test('a stateful child is its own island: both attach once and update independen
 test('a stateful child inserted by an @if branch is attached', async () => {
   const island = await mount(`@import counter from './counter.tscl'
 <script>let open = state(false)</script>
-<b class="t" (click)="open = !open">t</b>@if (open) {<counter [start]="1" />}`)
+<div>
+<b class="t" (click)="open = !open">t</b>@if (open) {<counter [start]="1" />}
+</div>`)
   click(island.querySelector('.t'))
   await flush()
   const inner = island.querySelector('cl-island[c="counter"]')!
@@ -85,7 +89,9 @@ test('a stateful child inserted by an @if branch is attached', async () => {
 test('children in @for rows render per item', async () => {
   const island = await mount(`@import badge from './badge.tscl'
 <script>let xs = state(['a'])</script>
-<b class="add" (click)="xs = [...xs, 'b']">+</b>@for (x of xs) {<badge [label]="x" />}`)
+<div>
+<b class="add" (click)="xs = [...xs, 'b']">+</b>@for (x of xs) {<badge [label]="x" />}
+</div>`)
   click(island.querySelector('.add'))
   expect([...island.querySelectorAll('.badge')].map((e) => e.textContent)).toEqual(['a', 'b'])
 })

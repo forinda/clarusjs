@@ -180,8 +180,11 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   checkExtends(parsed, options.file, source)
   const parentFills = FOLDER_LAYOUT.test(options.file) ? takeParentFills(parsed, source, options) : undefined
   // #810, before <fragment>s are unwrapped: a root <fragment> is several roots
-  // ponytail: a warning in this minor; throw it as a ClarusError from the next
   const severalRoots = oneRoot(parsed.nodes, options.file)
+  if (severalRoots !== undefined) throw new ClarusError(ONE_ROOT, options.file, source, severalRoots)
+  // #944: the factories' old names, an error since 0.39 (clarusjs migrate renames them)
+  const old = parsed.script?.oldFactories?.[0]
+  if (old) throw new ClarusError(deprecatedFactory(old.name), options.file, source, old.start)
   const fragmentRoot = unwrapFragments(parsed, options.file, source)
   if (options.components) autoImport(parsed, options.components, options.file, source)
   // A parent fill is content passed to a component: these passes, not the root's (one root, fallthrough, its scope class)
@@ -190,7 +193,6 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   if (fills && options.components) autoImport(fills, options.components, options.file, source)
   if (options.layouts?.length && parsed.layout !== 'none') wrapInLayouts(parsed, options.layouts, options.layoutSlots, options.file, source, options.layoutFills)
   const warnings: ClarusError[] = []
-  if (severalRoots !== undefined) warnings.push(new ClarusError(ONE_ROOT, options.file, source, severalRoots))
   // Every component's top-level elements carry its scope class, styled or not: a parent's scope then takes in a
   // child's top-level element and stops inside it.
   const id = options.scope ?? scopeId(options.file)
@@ -206,9 +208,7 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   // another's
   const names = new Set<string>(), vars = new Set<string>()
   for (const s of parsed.styles) if (s.mode === 'scoped') scopeCss(s.css, id, names, vars)
-  // ponytail: #944, for one minor after the factories were renamed; an error after it (Breaking), then drop the old names.
   for (const w of parsed.warnings ?? []) warnings.push(new ClarusError(w.text, options.file, source, w.start))
-  for (const o of parsed.script?.oldFactories ?? []) warnings.push(new ClarusError(deprecatedFactory(o.name), options.file, source, o.start))
   // #1475: a parent's class and style on a component's tag fall through to its root, so such a prop is set only by page or island props
   for (const i of parsed.inputs) if (i.name === 'class' || i.name === 'style') warnings.push(new ClarusError(`"${i.name}" as a prop: a parent's ${i.name}="…" on this component goes to its root element, not to this prop; name it for what it means (tone, variant)`, options.file, source, i.nameStart))
   const bodyRoot = parsed.nodes.some((n) => n.type === 'element' && n.tag === 'body')

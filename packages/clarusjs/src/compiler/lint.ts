@@ -389,8 +389,8 @@ export const lintRules: LintRuleDef[] = [
     },
   },
   {
-    // #810: one root element (see one-root.ts). The compiler warns too, but only a build shows that: this is what
-    // clarusjs check, editors and the ESLint plugin report. The fix (`check --fix`, `clarusjs migrate`) wraps the roots in a <div>.
+    // #810: one root element (see one-root.ts). A compile error since 0.39, so an error by default here too: this is
+    // what clarusjs check, editors and the ESLint plugin report, with its fix. The fix (`check --fix`, `clarusjs migrate`) wraps the roots in a <div>.
     name: 'one-root',
     check({ file, source, parsed, report }) {
       const at = oneRoot(parsed.nodes, file)
@@ -514,7 +514,8 @@ export const lintRules: LintRuleDef[] = [
     check({ parsed, source, reads, report }) {
       // A defProps<T>() prop is read as props.name, or with props as a whole (passed on, spread).
       const via = parsed.props
-      const whole = via && new RegExp(`\\b${via.name}\\b(?!\\s*\\??\\.)`).test(source.replace(/\b(const|let|var)\s+\w+\s*=\s*props\s*</, ''))
+      // its own declaration (const props = defProps<T>(), or defProps() with a JSDoc type) isn't a use
+      const whole = via && new RegExp(`\\b${via.name}\\b(?!\\s*\\??\\.)`).test(source.replace(/\b(const|let|var)\s+\w+\s*=\s*(defProps|props)\s*[<(]/, ''))
       const viaProps = (name: string) => !!via && via.keys.includes(name) && (whole || new RegExp(`\\b${via.name}\\s*\\??\\.\\s*${name}\\b`).test(source))
       for (const i of parsed.inputs) {
         if (reads(i.name) || viaProps(i.name)) continue
@@ -767,7 +768,7 @@ export function lintParsed(parsed: ParsedFile, source: string, file: string, con
   }
   for (const rule of [...lintRules, ...extra]) {
     // Code that doesn't do what it says is an error by default: the rest are warnings.
-    const level = config[rule.name] ?? (rule.name === 'server-env-in-browser' || rule.name === 'factory-shadow' ? 'error' : 'warn')
+    const level = config[rule.name] ?? (rule.name === 'server-env-in-browser' || rule.name === 'factory-shadow' || rule.name === 'one-root' ? 'error' : 'warn')
     if (level === 'off') continue
     try {
       rule.check({ ...base, report: (start, message, fix) => add(rule.name, level === 'error' ? 'error' : 'warning', start, message, fix) })

@@ -18,8 +18,8 @@ const page = (fill: string) => `@import list from './list.tscl'
   let mark = state('-')
   function more() { rows = [...rows, { id: 3, name: 'Edsger' }]; mark = '+' }
 </script>
-<list [rows]="rows">${fill}</list>
-<button (click)="more()">more</button>
+<div><list [rows]="rows">${fill}</list>
+<button (click)="more()">more</button></div>
 `
 let n = 0
 async function mount(src: string) {

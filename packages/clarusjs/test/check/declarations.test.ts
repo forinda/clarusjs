@@ -63,7 +63,7 @@ test('review (#670): views.d.ts carries a <script lang="ts">\'s own types and ty
   const source = `<script lang="ts">
   import type { Row } from '~/explained.ts'
   interface User { name: string; rows: Row[] }
-  const props = props<{ user: User; tone?: 'a' | 'b' }>(() => ({ tone: 'a' }))
+  const props = defProps<{ user: User; tone?: 'a' | 'b' }>(() => ({ tone: 'a' }))
 </script>
 <p>{{ props.user.name }}</p>
 `
@@ -79,7 +79,7 @@ test('review (#670): a script type that names a value import with typeof still r
   const source = `<script lang="ts">
   import { sidebar } from '~/sidebar.ts'
   interface Props { nav: typeof sidebar }
-  const props = props<Props>()
+  const props = defProps<Props>()
 </script>
 <p>{{ props.nav }}</p>
 `
@@ -98,7 +98,7 @@ test('review (#670): views.d.ts keeps generic, namespace and default type import
   import type { Box } from '../types.ts'
   import type * as Model from '../types.ts'
   import type Def from '../types.ts'
-  const props = props<{ item: Box<string>; user: Model.User; def: Def<string> }>()
+  const props = defProps<{ item: Box<string>; user: Model.User; def: Def<string> }>()
 </script>
 <p>{{ props.item.value }}</p>
 `
@@ -118,7 +118,7 @@ test('review (#670): typeof on a namespace value import (import * as theme) reso
   wf(resolve(root, 'src/keys.ts'), "export const themeKey = { name: 'theme' as const }\n")
   const source = `<script lang="ts">
   import * as theme from '../keys.ts'
-  const props = props<{ key: typeof theme.themeKey }>()
+  const props = defProps<{ key: typeof theme.themeKey }>()
 </script>
 <p>{{ props.key.name }}</p>
 `

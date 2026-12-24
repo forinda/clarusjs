@@ -47,7 +47,7 @@ test('giving content to an island without a <slot /> fails when rendering, namin
 })
 
 test('<slot /> in an island\'s block is a located build error (island-slots.test.ts has the rest)', () => {
-  expect(compileError('<script>let n = state(0)</script>\n@if (n) { <slot /> }').message).toMatch(/^x\.tscl:2:11 .*outside @if, @for and @await/)
+  expect(compileError('<script>let n = state(0)</script>\n<div>@if (n) { <slot /> }</div>').message).toMatch(/^x\.tscl:2:16 .*outside @if, @for and @await/)
 })
 
 // --- named slots (#12) ---
@@ -86,14 +86,14 @@ test('a fill for a slot the component does not have fails when rendering, naming
 })
 
 test('a slot name may repeat; both places get the content', async () => {
-  const twice = server('<p><slot name="x" /></p><p><slot name="x" /></p>', 'twice.tscl')
+  const twice = server('<div><p><slot name="x" /></p><p><slot name="x" /></p></div>', 'twice.tscl')
   const page = server(`@import twice from './twice.tscl'\n<twice>@slot('x') {hi}</twice>`, 'page.tscl')
   const { render } = await importCode(page, 'twice', { './twice.tscl': twice })
-  expect(render()).toBe('<p>hi</p><p>hi</p>')
+  expect(render()).toBe('<div><p>hi</p><p>hi</p></div>')
 })
 
 test('slot and @slot errors are located', () => {
-  expect(compileError('<slot class="x" />').message).toMatch(/^x\.tscl:1:7 .*<slot> only takes name="…", and the data it passes to its fill as \[item\]=/)
+  expect(compileError('<div><slot class="x" /></div>').message).toMatch(/^x\.tscl:1:12 .*<slot> only takes name="…", and the data it passes to its fill as \[item\]=/)
   // #862 item 7: a bound name isn't a dynamic slot name (nor data called "name"): an error, so dynamic names can come later.
   expect(compileError('<div><slot [name]="which" /></div>').message).toMatch(/^x\.tscl:1:12 .*a slot's name is fixed: write name="…"/)
   expect(compileError(`@import card from './card.tscl'\n<card>@slot('a') {1} @slot('a') {2}</card>`).message).toMatch(/^x\.tscl:2:22 .*filled twice/)

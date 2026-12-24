@@ -20,5 +20,5 @@ test('exporting a value is an error at the export, saying to put it in a .ts mod
 })
 
 test('exporting a type is fine, in TypeScript; in JavaScript a JSDoc @typedef is the type', () => {
-  expect(error('<script lang="ts">\n  export interface Props { name: string }\n  export type Size = \'sm\' | \'lg\'\n  const { name } = props<Props>()\n</script>\n<p>{{ name }}</p>')).toBe('')
+  expect(error('<script lang="ts">\n  export interface Props { name: string }\n  export type Size = \'sm\' | \'lg\'\n  const { name } = defProps<Props>()\n</script>\n<p>{{ name }}</p>')).toBe('')
 })

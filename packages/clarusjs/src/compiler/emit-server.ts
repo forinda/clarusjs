@@ -2,7 +2,7 @@
 import type { ComponentIR, IRNode } from './ir.ts'
 import { asWritten, htmlExpr, slotsObject, walk } from './html-expr.ts'
 import { valueClause } from './parse.ts'
-import { modelWrites, rewriteServer, useIdNames } from './script.ts'
+import { rewriteServer, serverModels, useIdNames } from './script.ts'
 import { contextLines, contextName, indentScript, inputsLine, propKey, propLocal, renderName } from './shared.ts'
 
 export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = false, loader?: string): string {
@@ -13,11 +13,13 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   const all = walk([...ir.nodes, ...given])
   const html = htmlExpr(ir.nodes, asWritten, { island: ir.stateful ? ir.name : null, top: true })
   const used = html + fills
-  // A model with options the script writes: its writes go through __cl_m_ (#1788 review)
-  const writes = modelWrites(ir.script ?? '', new Set(ir.inputs.filter((i) => i.options).map((i) => i.name)), (n) => propLocal(ir, n))
-  const script = ir.script ? rewriteServer(writes.code, renderImports) : ''
+  // A model with options is a signal, read and written as the browser does (#1789)
+  const kept = ir.inputs.filter((i) => i.options).map((i) => propLocal(ir, i.name))
+  const script = ir.script ? rewriteServer(serverModels(ir.script, new Set(ir.inputs.filter((i) => i.options).map((i) => i.name)), (n) => propLocal(ir, n)), renderImports) : ''
   const runtime = [
     script.includes('__cl_at(') && 'at as __cl_at',
+    kept.length && 'model as __cl_model',
+    script.includes('__cl_write(') && 'write as __cl_write',
     'escape as __cl_escape',
     all.some((n) => n.kind === 'hole' && n.json) && 'json as __cl_json',
     ir.stateful && 'island as __cl_island',
@@ -74,7 +76,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   let pre = ''
   // A component loader (#97): the data it loaded for this render fills the inputs; the parent's props win.
   if (loader) pre += `  __cl_props = { ...__cl_loaded(${JSON.stringify(loader)}), ...__cl_props };\n`
-  pre += inputsLine(ir, writes.written)
+  pre += inputsLine(ir)
   if (ir.props) pre += `  const ${ir.props.name} = { ${ir.props.keys.map((k) => (propLocal(ir, k) === k ? k : `${propKey(k)}: ${propLocal(ir, k)}`)).join(', ')} };\n` // defProps<T>(): read as props.name
   pre += `  const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";\n`
   // What the parent passed as attributes (#463), for the root element.
@@ -90,6 +92,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   // #833: no parent island on the server: emit() does nothing.
   if (ir.sends) pre += `  const emit = () => true;\n`
   if (ir.script) pre += indentScript(script)
+  for (const l of kept) pre += `  ${l} = __cl_s_${l}.get();\n` // what the template reads: the model's value now
   if (ir.server) pre += indentScript(ir.server.body)
   out += head + checks + pre
   out += ir.stateful

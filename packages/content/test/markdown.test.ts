@@ -31,7 +31,7 @@ test('template syntax in prose and code stays text: holes, directives and braces
   expect(out).toContain('<p>&#64;if is a directive.</p>')
   expect(out).not.toMatch(/@(if|for)\b/)
   // It still compiles: nothing in the output is read as a template.
-  expect(() => compile(out, { file: 'x.tscl', target: 'server' })).not.toThrow()
+  expect(() => compile(out, { file: 'pages/x.tscl', target: 'server' })).not.toThrow()
 })
 
 test('@import lines at the top pass through, so components can be used in the Markdown', () => {
@@ -151,7 +151,7 @@ test('CRLF: a closing fence with \\r\\n still ends the code, so later component 
 test('#115: frontmatter head tags and titleTemplate: false become <cl-head>', () => {
   const out = page('---\ntitle: Home\ntitleTemplate: false\nhead:\n  - [meta, { name: robots, content: noindex }]\n  - [link, { rel: alternate, href: "/feed.xml?a=1&b={{x}}" }]\n---\n# Home\n')
   expect(out).toContain('<cl-head><title template="false">Home</title><meta name="robots" content="noindex"><link rel="alternate" href="/feed.xml?a=1&amp;b=&#123;&#123;x}}"></cl-head>')
-  expect(() => compile(out.replace(/^@import.*\n/, '').replace(/<\/?cl-layout[^>]*>/g, ''), { file: 'x.tscl', target: 'server' })).not.toThrow()
+  expect(() => compile(out.replace(/^@import.*\n/, '').replace(/<\/?cl-layout[^>]*>/g, ''), { file: 'pages/x.tscl', target: 'server' })).not.toThrow()
   expect(page('---\ntitle: Plain\n---\nx\n')).not.toContain('cl-head')
 })
 
@@ -159,7 +159,7 @@ test('frontmatter jsonLd becomes JSON-LD scripts in <cl-head>, as JSON the templ
   const out = page('---\ntitle: T\njsonLd:\n  "@context": https://schema.org\n  "@type": Article\n  headline: "{{ not a hole }} </script>"\n---\nx\n')
   expect(out).toContain('<cl-head><script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"{\\u007b not a hole }} \\u003c/script\\u003e"}</script></cl-head>')
   // The JSON survives the template compiler unchanged.
-  expect(compile(out.replace(/^@import.*\n/, '').replace(/<\/?cl-layout[^>]*>/g, ''), { file: 'x.tscl', target: 'server' }).code).toContain('\\\\u007b not a hole')
+  expect(compile(out.replace(/^@import.*\n/, '').replace(/<\/?cl-layout[^>]*>/g, ''), { file: 'pages/x.tscl', target: 'server' }).code).toContain('\\\\u007b not a hole')
 })
 
 test('#116: frontmatter image is the page social card image', () => {
@@ -172,7 +172,7 @@ test('frontmatter sitemap: false opts the page out of the sitemap', () => {
 
 test('review: frontmatter head scripts keep their content exactly (JSON-LD, inline code) and compile', async () => {
   const out = page(`---\ntitle: T\nhead:\n  - [script, { type: application/ld+json }, '{"@type":"Article","name":"a {{ b }} @c"}']\n  - [script, { async: true, src: "https://x.dev/a.js" }]\n  - [script, {}, "window.x = 'a@b' && 1 < 2"]\n---\nx\n`)
-  const code = compile(out.replace(/^@import.*\n/, '').replace(/<\/?cl-layout[^>]*>/g, ''), { file: 'x.tscl', target: 'server' }).code
+  const code = compile(out.replace(/^@import.*\n/, '').replace(/<\/?cl-layout[^>]*>/g, ''), { file: 'pages/x.tscl', target: 'server' }).code
   const { render } = await import(`data:text/javascript,${encodeURIComponent(code.replace(/from 'clarusjs\/runtime\/server'/, `from '${new URL('../../clarusjs/src/runtime/server.ts', import.meta.url).href}'`))}`)
   const html = render({})
   expect(html).toContain('<script type="application/ld+json">{"@type":"Article","name":"a {\\u007b b }} @c"}</script>')
@@ -196,7 +196,7 @@ test('#157: steps: true wraps each h2 and what follows it in a <section class="s
   expect(out).toMatch(/<p>More\.<\/p>\n<\/section>\n<section class="step" aria-labelledby="write">\n<div class="heading-wrap"><h2 id="write"/)
   expect(out).toMatch(/<\/pre><\/div>\n<\/section>\n<\/cl-layout>/)
   expect(out.match(/<section/g)).toHaveLength(2)
-  expect(() => compile(out.replace(/^@import.*\n/, '').replace(/<\/?cl-layout[^>]*>/g, ''), { file: 'x.tscl', target: 'server' })).not.toThrow()
+  expect(() => compile(out.replace(/^@import.*\n/, '').replace(/<\/?cl-layout[^>]*>/g, ''), { file: 'pages/x.tscl', target: 'server' })).not.toThrow()
   // Without it, no sections.
   expect(page('# A\n\n## B\n\nx\n')).not.toContain('<section')
 })
@@ -211,7 +211,7 @@ test('a verbatim element is left as written: its text is already shown as text, 
   const out = page('<p class="lead"><code verbatim>{{ }} @if</code> holes, and {{ x }} outside.</p>\n')
   expect(out).toContain('<code verbatim>{{ }} @if</code> holes, and &#123;&#123; x }} outside.')
   // The page shows {{ }} @if in the code element (not &#123;…), and the entities elsewhere decode to {{ x }}.
-  const { code } = compile(out.replace(/^@import.*\n/, '').replace(/<\/?cl-layout[^>]*>/g, ''), { file: 'x.tscl', target: 'server' })
+  const { code } = compile(out.replace(/^@import.*\n/, '').replace(/<\/?cl-layout[^>]*>/g, ''), { file: 'pages/x.tscl', target: 'server' })
   expect(code).toContain('<code>{{ }} @if</code> holes, and &#123;&#123; x }} outside.')
 })
 

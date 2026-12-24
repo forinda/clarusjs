@@ -9,14 +9,16 @@ import { importCode } from '../helpers.ts'
 
 const counterSrc = readFileSync(`${import.meta.dirname}/../fixtures/counter.tscl`, 'utf8')
 const formSrc = `<script>let sent = state(0)</script>
-<form (submit)="$event.preventDefault(); sent++"><input name="q"><button type="submit">go</button></form><p class="sent">{{ sent }}</p>`
+<div>
+<form (submit)="$event.preventDefault(); sent++"><input name="q"><button type="submit">go</button></form><p class="sent">{{ sent }}</p>
+</div>`
 
 async function page(pageSrc: string) {
   const deps = {
     './counter.tscl': compile(counterSrc, { file: 'counter.tscl', target: 'server', clientUrl: '/counter.js' }).code,
     './form.tscl': compile(formSrc, { file: 'form.tscl', target: 'server', clientUrl: '/form.js' }).code,
   }
-  const { render } = await importCode(compile(pageSrc, { file: 'page.tscl', target: 'server' }).code, 'lazy-page', deps)
+  const { render } = await importCode(compile(pageSrc, { file: 'pages/page.tscl', target: 'server' }).code, 'lazy-page', deps)
   document.body.innerHTML = render()
   return {
     counter: await importCode(compile(counterSrc, { file: 'counter.tscl', target: 'client' }).code, 'lazy-counter'),
@@ -30,7 +32,7 @@ beforeEach(() => { document.body.innerHTML = '' })
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 test('attach="…" is written to the island as a; load is the default and writes nothing', async () => {
-  await page(`@import counter from './counter.tscl'\n<counter attach="visible" /><counter />`)
+  await page(`@import counter from './counter.tscl'\n<div>\n<counter attach="visible" /><counter />\n</div>`)
   const [lazy, eager] = document.querySelectorAll('cl-island')
   expect(lazy!.getAttribute('a')).toBe('visible')
   expect(eager!.hasAttribute('a')).toBe(false)
@@ -44,14 +46,14 @@ test('an invalid attach value is a located build error', () => {
 
 test('attach on a component without a script fails when rendering', async () => {
   const plain = compile('<p>static</p>', { file: 'plain.tscl', target: 'server' }).code
-  const { render } = await importCode(compile(`@import plain from './plain.tscl'\n<plain attach="idle" />`, { file: 'page.tscl', target: 'server' }).code, 'lazy-plain', { './plain.tscl': plain })
+  const { render } = await importCode(compile(`@import plain from './plain.tscl'\n<plain attach="idle" />`, { file: 'pages/page.tscl', target: 'server' }).code, 'lazy-plain', { './plain.tscl': plain })
   expect(() => render()).toThrow(/<plain> has no <script>, so attach="idle" does nothing/)
 })
 
 test('attach on a component whose script only declares says why it ships nothing', async () => {
   const src = `<script lang="ts">\n  import { useId } from 'clarusjs/runtime'\n  type P = { label: string }\n  const { label } = defProps<P>()\n  const id = useId()\n</script>\n<p [id]="id">{{ label }}</p>`
   const plain = compile(src, { file: 'plain.tscl', target: 'server' }).code
-  const { render } = await importCode(compile(`@import plain from './plain.tscl'\n<plain label="x" attach="idle" />`, { file: 'page.tscl', target: 'server' }).code, 'lazy-declares', { './plain.tscl': plain })
+  const { render } = await importCode(compile(`@import plain from './plain.tscl'\n<plain label="x" attach="idle" />`, { file: 'pages/page.tscl', target: 'server' }).code, 'lazy-declares', { './plain.tscl': plain })
   expect(() => render()).toThrow(/<plain> only declares, so attach="idle" does nothing/)
 })
 
@@ -70,7 +72,7 @@ test('interaction: nothing loads until the island is used, then the first click 
 test('a click on an SVG icon inside a button before attach is replayed on the button', async () => {
   const iconSrc = `<script>let n = state(0)</script>
 <button (click)="n++"><svg viewBox="0 0 1 1"><path d="M0 0h1"/></svg><span>{{ n }}</span></button>`
-  const { render } = await importCode(compile(`@import icon from './icon.tscl'\n<icon attach="interaction" />`, { file: 'page.tscl', target: 'server' }).code, 'lazy-icon-page', {
+  const { render } = await importCode(compile(`@import icon from './icon.tscl'\n<icon attach="interaction" />`, { file: 'pages/page.tscl', target: 'server' }).code, 'lazy-icon-page', {
     './icon.tscl': compile(iconSrc, { file: 'icon.tscl', target: 'server', clientUrl: '/icon.js' }).code,
   })
   document.body.innerHTML = render()
@@ -83,7 +85,7 @@ test('a click on an SVG icon inside a button before attach is replayed on the bu
 
 // PR #1027 review: one rule for every held click or submit: delivered once, after attach, with its real target.
 async function iconIsland(src: string, name: string) {
-  const { render } = await importCode(compile(`@import icon from './icon.tscl'\n<div class="outer"><icon attach="interaction" /></div>`, { file: 'page.tscl', target: 'server' }).code, `${name}-page`, {
+  const { render } = await importCode(compile(`@import icon from './icon.tscl'\n<div class="outer"><icon attach="interaction" /></div>`, { file: 'pages/page.tscl', target: 'server' }).code, `${name}-page`, {
     './icon.tscl': compile(src, { file: 'icon.tscl', target: 'server', clientUrl: '/icon.js' }).code,
   })
   document.body.innerHTML = render()
@@ -225,10 +227,12 @@ test('#1224: an island under an app-set [inert] ancestor attaches, at load and w
 
 test('typed before attach is kept: a field already changed is not reset to state at attach, and the replay writes it', async () => {
   const src = `<script>let name = state('start'); let note = state('')</script>
-<input class="name" [(value)]="name"><textarea class="note" [(value)]="note"></textarea><p class="out">{{ name }}|{{ note }}</p>`
+<div>
+<input class="name" [(value)]="name"><textarea class="note" [(value)]="note"></textarea><p class="out">{{ name }}|{{ note }}</p>
+</div>`
   const { render } = await importCode(compile(src, { file: 'f.tscl', target: 'server', clientUrl: '/f.js' }).code, 'lazy-typed-s')
   const client = await importCode(compile(src, { file: 'f.tscl', target: 'client' }).code, 'lazy-typed-c')
-  const { render: pageRender } = await importCode(compile(`@import f from './f.tscl'\n<f attach="interaction" />`, { file: 'page.tscl', target: 'server' }).code, 'lazy-typed-p', { './f.tscl': compile(src, { file: 'f.tscl', target: 'server', clientUrl: '/f.js' }).code })
+  const { render: pageRender } = await importCode(compile(`@import f from './f.tscl'\n<f attach="interaction" />`, { file: 'pages/page.tscl', target: 'server' }).code, 'lazy-typed-p', { './f.tscl': compile(src, { file: 'f.tscl', target: 'server', clientUrl: '/f.js' }).code })
   void render
   document.body.innerHTML = pageRender()
   await attachAll(document, async () => client)
@@ -246,7 +250,9 @@ test('typed before attach is kept: a field already changed is not reset to state
 
 test('review: a field the browser filled before attach (form restore, autofill: no input event) writes its value to state', async () => {
   const src = `<script>let name = state('')</script>
-<input class="name" [(value)]="name"><p class="out">{{ name }}</p>`
+<div>
+<input class="name" [(value)]="name"><p class="out">{{ name }}</p>
+</div>`
   const client = await importCode(compile(src, { file: 'g.tscl', target: 'client' }).code, 'lazy-restored-c')
   const { render } = await importCode(compile(src, { file: 'g.tscl', target: 'server', clientUrl: '/g.js' }).code, 'lazy-restored-s')
   document.body.innerHTML = render({})
@@ -258,9 +264,11 @@ test('review: a field the browser filled before attach (form restore, autofill: 
 
 test('PR #647 review: a field typed in before attach runs its (input) handler once, not twice (replay, then a sync)', async () => {
   const src = `<script>let name = state(''); let runs = state(0)</script>
-<input class="name" [(value)]="name" (input)="runs++"><p class="out">{{ runs }}</p>`
+<div>
+<input class="name" [(value)]="name" (input)="runs++"><p class="out">{{ runs }}</p>
+</div>`
   const client = await importCode(compile(src, { file: 'h.tscl', target: 'client' }).code, 'lazy-once-c')
-  const { render: pageRender } = await importCode(compile(`@import h from './h.tscl'\n<h attach="interaction" />`, { file: 'page.tscl', target: 'server' }).code, 'lazy-once-p', { './h.tscl': compile(src, { file: 'h.tscl', target: 'server', clientUrl: '/h.js' }).code })
+  const { render: pageRender } = await importCode(compile(`@import h from './h.tscl'\n<h attach="interaction" />`, { file: 'pages/page.tscl', target: 'server' }).code, 'lazy-once-p', { './h.tscl': compile(src, { file: 'h.tscl', target: 'server', clientUrl: '/h.js' }).code })
   document.body.innerHTML = pageRender()
   await attachAll(document, async () => client)
   const name = document.querySelector<HTMLInputElement>('.name')!
@@ -272,9 +280,11 @@ test('PR #647 review: a field typed in before attach runs its (input) handler on
 
 test('PR #647 review: a restored field reaches state before a replayed submit runs', async () => {
   const src = `<script>let name = state(''); let sent = state('')</script>
-<form (submit)="$event.preventDefault(); sent = name"><input class="name" [(value)]="name"><button type="submit">go</button></form><p class="out">{{ sent }}</p>`
+<div>
+<form (submit)="$event.preventDefault(); sent = name"><input class="name" [(value)]="name"><button type="submit">go</button></form><p class="out">{{ sent }}</p>
+</div>`
   const client = await importCode(compile(src, { file: 'k.tscl', target: 'client' }).code, 'lazy-submit-c')
-  const { render: pageRender } = await importCode(compile(`@import k from './k.tscl'\n<k attach="interaction" />`, { file: 'page.tscl', target: 'server' }).code, 'lazy-submit-p', { './k.tscl': compile(src, { file: 'k.tscl', target: 'server', clientUrl: '/k.js' }).code })
+  const { render: pageRender } = await importCode(compile(`@import k from './k.tscl'\n<k attach="interaction" />`, { file: 'pages/page.tscl', target: 'server' }).code, 'lazy-submit-p', { './k.tscl': compile(src, { file: 'k.tscl', target: 'server', clientUrl: '/k.js' }).code })
   document.body.innerHTML = pageRender()
   document.querySelector<HTMLInputElement>('.name')!.value = 'restored' // the browser restored it: no input event
   await attachAll(document, async () => client)
@@ -371,7 +381,7 @@ test('an attach whose deferred wiring (a [use] behaviour) throws: the wiring is 
 test('#834: before attach, a plain link in the island is not held; a (click) button is held and replayed once', async () => {
   const navSrc = `<script>let n = state(0)</script>
 <nav><a href="/next">next</a><button (click)="n++">{{ n }}</button></nav>`
-  const { render } = await importCode(compile(`@import nav from './nav.tscl'\n<nav />`, { file: 'page.tscl', target: 'server' }).code, 'hold-page', {
+  const { render } = await importCode(compile(`@import nav from './nav.tscl'\n<nav />`, { file: 'pages/page.tscl', target: 'server' }).code, 'hold-page', {
     './nav.tscl': compile(navSrc, { file: 'nav.tscl', target: 'server', clientUrl: '/nav.js' }).code,
   })
   document.body.innerHTML = render()

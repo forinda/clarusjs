@@ -1,0 +1,45 @@
+@import uiAvatar from './avatar.tscl'
+{{-- A comment thread: each comment's author by picture, or initials when there's none or it fails to load (Grace's). --}}
+
+<script lang="ts">
+  const comments = [
+    { name: 'Amina Wanjiru', initials: 'AW', src: '/logo.svg', when: '2 h ago', text: 'The new checkout copy reads much better. Ship it?' },
+    { name: 'Grace Hopper', initials: 'GH', src: 'data:image/png;base64,broken', when: '1 h ago', text: 'One thing: the error for an expired card still says "invalid".' },
+    { name: 'Brian Otieno', initials: 'BO', when: '20 min ago', text: 'Fixed in the last commit, it now says the card has expired.' },
+  ]
+</script>
+
+<ol class="thread" aria-label="Comments">
+  @for (c of comments; track c.name) {
+    <li class="comment">
+      <uiAvatar [src]="c.src ?? ''" [alt]="c.name" [fallback]="c.initials" />
+      <div>
+        <p class="meta"><strong>{{ c.name }}</strong> <span>{{ c.when }}</span></p>
+        <p class="text">{{ c.text }}</p>
+      </div>
+    </li>
+  }
+</ol>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .comment {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--ui-space-3);
+    align-items: start;
+  }
+  p {
+    margin: 0;
+  }
+  .meta span {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+  }
+</style>

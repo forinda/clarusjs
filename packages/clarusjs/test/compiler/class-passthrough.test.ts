@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// #279: class="…" on a component tag passes through to the component's top-level elements, merged with theirs, so
+// #279: class="…" on a component tag passes through to the component's root element, merged with its own, so
 // a parent's <style scoped> can style it by that class. Islands keep it when they re-render a block in the browser.
 import { expect, test } from 'vitest'
 import { compile } from '../../src/compiler/index.ts'
@@ -7,13 +7,13 @@ import { ClarusError } from '../../src/compiler/errors.ts'
 import { parse as parseProps } from '../../src/runtime/serialize.ts'
 import { importCode } from '../helpers.ts'
 
-const child = '<section class="card"><slot /></section>\n<p>two</p>\n'
+const child = '<section class="card"><slot /><p>two</p></section>\n'
 const server = (source: string, file: string, scope: string) => compile(source, { file, target: 'server', clientUrl: '/c.js', scope }).code
 
-test('a static class on a component tag lands on its top-level elements, after their own and the scope class', async () => {
+test('a static class on a component tag lands on its root element, after its own and the scope class', async () => {
   const parent = "@import card from './card.tscl'\n<card class=\"wide\">x</card><card>y</card>\n"
-  const { render } = await importCode(server(parent, 'p.tscl', 'p-1'), 'pass-p', { './card.tscl': server(child, 'card.tscl', 'card-1') }, true)
-  expect(render()).toBe('<section class="card cl-c-card-1 wide">x</section><p class="cl-c-card-1 wide">two</p><section class="card cl-c-card-1">y</section><p class="cl-c-card-1">two</p>')
+  const { render } = await importCode(server(parent, 'pages/p.tscl', 'p-1'), 'pass-p', { './card.tscl': server(child, 'card.tscl', 'card-1') }, true)
+  expect(render()).toBe('<section class="card cl-c-card-1 wide">x<p>two</p></section><section class="card cl-c-card-1">y<p>two</p></section>')
 })
 
 test('the class is escaped as an attribute value', async () => {

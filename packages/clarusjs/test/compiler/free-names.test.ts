@@ -26,6 +26,6 @@ test('a module\'s imports and declarations are in scope; a class expression sees
 test('a static block\'s var is its own; writes are told from reads (#1788 review)', async () => {
   expect(free('() => { class C { static { var limit = 0 } } return limit }')).toEqual(['limit'])
   const { resolve } = await import('../../src/compiler/free-names.ts')
-  const w = resolve(Parser.parse('a = b; c++; [d] = e; ({ f } = g); for (h of i); ({ j = (k = 1) } = l);', { ecmaVersion: 'latest' })).map((x: { id: { name: string }; write: boolean; shorthand: boolean }) => `${x.id.name}${x.write ? '!' : ''}${x.shorthand ? 's' : ''}`)
-  expect(w).toEqual(['a!', 'b', 'c!', 'd!', 'e', 'f!s', 'g', 'h!', 'i', 'j!s', 'k!', 'l']) // a shorthand's default isn't shorthand
+  const w = resolve(Parser.parse('a = b; c++; [d] = e; ({ f } = g); for (h of i); ({ j = (k = 1) } = l); ({ m });', { ecmaVersion: 'latest' })).map((x: { id: { name: string }; write: boolean; shorthand: boolean }) => `${x.id.name}${x.write ? '!' : ''}${x.shorthand ? 's' : ''}`)
+  expect(w).toEqual(['a!', 'b', 'c!', 'd!', 'e', 'f!s', 'g', 'h!', 'i', 'j!s', 'k!', 'l', 'ms']) // a shorthand's default isn't shorthand
 })

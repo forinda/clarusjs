@@ -37,11 +37,11 @@ function add(item: Item) { total += item.qty }
 `,
   // A component's API declared in the script form: the declarations hover like any variable.
   'src/card.tscl': `<script lang="ts">
-const props = props<{
+const props = defProps<{
   /** The card's heading. */
   title: string
 }>()
-const emit = events<{
+const emit = defEvents<{
   /** Sent when it's closed. */
   close: number
 }>()
@@ -49,7 +49,7 @@ const emit = events<{
 <h2 (click)="emit('close', 1)">{{ props.title }}</h2>
 `,
   'src/chip.tscl': `<script lang="ts">
-const { label, size = 'sm' } = props<{
+const { label, size = 'sm' } = defProps<{
   /** What the chip says. */
   label: string
   size?: 'sm' | 'lg'
@@ -174,7 +174,7 @@ test('<script lang="ts">: errors in the script and the template, hover through i
   expect(await tokens('src/ts.tscl')).toEqual(expect.arrayContaining(['Item:interface', 'qty:property', 'items:variable', 'add:function', 'item:parameter', 'total:variable']))
 }, 60_000)
 
-test('the script form\'s declarations hover: const props = props<T>(), destructured props, emit and its events', async () => {
+test('the script form\'s declarations hover: const props = defProps<T>(), destructured props, emit and its events', async () => {
   expect(await errors('src/card.tscl')).toEqual([])
   expect(await hover('src/card.tscl', 'props')).toMatch(/^const props: .*title: string/) // const props = …
   expect(await hover('src/card.tscl', 'emit')).toMatch(/^const emit: /)

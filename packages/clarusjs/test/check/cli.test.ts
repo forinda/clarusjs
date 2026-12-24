@@ -402,7 +402,7 @@ test('#779: state<T>() starts from a readonly input without a clone or a cast; w
       '  let same = state(initial)',
       "  function bad() { same.tags.push('x') }",
       '</script>',
-      '<input [(value)]="row.name" /><button (click)="edit()">{{ row.tags.length }} {{ same.name }}</button>',
+      '<div><input [(value)]="row.name" /><button (click)="edit()">{{ row.tags.length }} {{ same.name }}</button></div>',
       '',
     ].join('\n'),
   })
@@ -913,13 +913,12 @@ test('TypeScript 7.1 with contentMappers in the tsconfig: check runs without the
 
 // #874 (3): the compiler's warnings (what compiles but likely isn't meant) are check's too, so --strict, --json, the
 // editor and the MCP check see them, not only the build.
-test("#874: the compiler's warnings are reported: @for without track in an island, a state changed in place, a __cl_ name", () => {
-  const island = `<script>\n  let items = state([{ id: 1, name: 'a' }])\n  function add() { items?.push({ id: 2, name: 'b' }) }\n</script>\n<ul>\n  <button type="button" (click)="add()">add</button>\n  @for (__cl_x of items; track __cl_x.id) {\n    <li>{{ __cl_x.name }}</li>\n  }\n  @for (item of items) {\n    <li>{{ item.name }}</li>\n  }\n</ul>\n`
+test("#874: the compiler's warnings are reported: @for without track in an island, a state changed in place", () => {
+  const island = `<script>\n  let items = state([{ id: 1, name: 'a' }])\n  function add() { items?.push({ id: 2, name: 'b' }) }\n</script>\n<ul>\n  <button type="button" (click)="add()">add</button>\n  @for (x of items; track x.id) {\n    <li>{{ x.name }}</li>\n  }\n  @for (item of items) {\n    <li>{{ item.name }}</li>\n  }\n</ul>\n`
   const root = project({ 'src/components/todo-list.tscl': island })
   const result = check({ root, typescript })
   expect(result.diagnostics.map((d) => `${d.line} ${d.severity} ${d.code}: ${d.message}`)).toEqual([
     expect.stringMatching(/^3 warning clarus: .*changes items in place/),
-    expect.stringMatching(/^7 warning clarus: "__cl_x": names starting with __cl_/),
     expect.stringMatching(/^10 warning clarus: @for without track/),
   ])
   expect(result.exitCode).toBe(0)
