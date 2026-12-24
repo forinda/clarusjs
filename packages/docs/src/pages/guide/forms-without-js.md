@@ -85,8 +85,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 A form can post to its own page instead, when that page is a [server route](/guide/rendering-modes). Its `.load.ts` exports `POST`, and a post that fails renders the page again with what was sent and each error by its field: no redirect, nothing in the URL.
 
-::: code-group handler
-```ts [defineHandler()]
+```ts
 // src/pages/signup.load.ts
 import { defineHandler, fail, redirect, type LoadContext } from 'clarusjs/server'
 import { signupSchema } from '~/signup.ts'
@@ -101,25 +100,6 @@ export function load({ posted }: LoadContext) {
   return { posted }
 }
 ```
-```ts [RequestHandler]
-// src/pages/signup.load.ts
-import { fail, redirect, type LoadContext, type RequestHandler } from 'clarusjs/server'
-import { signupSchema } from '~/signup.ts'
-
-export const POST: RequestHandler = async ({ request }) => {
-  const values = Object.fromEntries(await request.formData())
-  const parsed = signupSchema.safeParse(values)
-  if (!parsed.success) return fail(400, { values, errors: Object.fromEntries(parsed.error.issues.map((i) => [i.path.join('.'), i.message])) })
-  if (await users.has(parsed.data.email)) return fail(409, { values, errors: { email: 'That email already has an account.' } })
-  await users.add(parsed.data)
-  return redirect('/welcome', 303)
-}
-
-export function load({ posted }: LoadContext) {
-  return { posted }
-}
-```
-:::
 
 ```tscl
 {{-- src/pages/signup.tscl, or a component it passes posted to --}}

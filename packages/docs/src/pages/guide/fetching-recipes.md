@@ -381,10 +381,10 @@ Here the number is in the page as built; once the island attaches, it asks the d
 ```ts [defineHandler()]
 // src/pages/api/weather.ts: a server route the island fetches as /api/weather?city=Nairobi
 import { defineHandler } from 'clarusjs/server'
-import { z } from 'zod'
 
-export const GET = defineHandler({ query: z.object({ city: z.string().default('Nairobi') }) }, async ({ query }) => {
-  const res = await fetch('https://api.weather.example/v1/now?city=' + encodeURIComponent(query.city), {
+export const GET = defineHandler(async ({ query }) => {
+  const city = typeof query.city === 'string' ? query.city : 'Nairobi'
+  const res = await fetch('https://api.weather.example/v1/now?city=' + encodeURIComponent(city), {
     headers: { authorization: 'Bearer ' + process.env.WEATHER_KEY },
   })
   if (!res.ok) return Response.json({ error: 'The weather service is down.' }, { status: 502 })

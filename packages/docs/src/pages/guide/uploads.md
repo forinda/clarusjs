@@ -13,8 +13,7 @@ description: "Files in an endpoint: a schema that checks them, a body limit per 
 
 [`defineHandler()`](/reference/server#definehandler) reads a `multipart/form-data` body into an object, a `File` for each file field, and checks it with your schema before the handler runs:
 
-::: code-group handler
-```ts [defineHandler()]
+```ts
 // src/pages/api/avatar.ts
 import { defineHandler } from 'clarusjs/server'
 import { z } from 'zod'
@@ -34,32 +33,6 @@ export const POST = defineHandler({ body, bodyLimit: MAX + 64 * 1024 }, async ({
   return { key }
 })
 ```
-```ts [RequestHandler]
-// src/pages/api/avatar.ts
-import type { RequestHandler } from 'clarusjs/server'
-import { z } from 'zod'
-
-const MAX = 2 * 1024 * 1024
-
-const body = z.object({
-  file: z
-    .instanceof(File)
-    .refine((f) => ['image/png', 'image/jpeg'].includes(f.type), 'PNG or JPEG only')
-    .refine((f) => f.size <= MAX, 'Up to 2 MB'),
-})
-
-export const config = { bodyLimit: MAX + 64 * 1024 }
-
-export const POST: RequestHandler = async ({ request }) => {
-  const parsed = body.safeParse(Object.fromEntries(await request.formData()))
-  if (!parsed.success) return Response.json({ issues: parsed.error.issues }, { status: 400 })
-  const { file } = parsed.data
-  const key = `avatars/${crypto.randomUUID()}.${file.type === 'image/png' ? 'png' : 'jpg'}`
-  await store(key, file) // your storage: a disk, a bucket (see Storage)
-  return Response.json({ key })
-}
-```
-:::
 
 - **A file that fails the schema** gets a `400` with the issues, as any body does.
 - **`bodyLimit`** is the most bytes this route takes. It may be above the site's limit ([`api.bodyLimit`](/reference/vite-plugin#apibodylimit), 1 MB by default): only this route takes more. A body past it gets a `413` (problem details, `title: 'Payload too large'`) while it arrives, before the whole of it is read. Leave room for the form's own bytes (field names, boundaries) above the file's size.

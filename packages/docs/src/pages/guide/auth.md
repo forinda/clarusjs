@@ -45,10 +45,10 @@ The pieces, each a few lines:
    ```ts [defineHandler()]
    // src/pages/api/session.ts
    import { defineHandler } from 'clarusjs/server'
-   import { z } from 'zod'
 
-   export const POST = defineHandler({ body: z.object({ email: z.string(), password: z.string() }) }, async ({ body, cookies }) => {
-     const user = await users.verify(body.email, body.password)
+   export const POST = defineHandler(async ({ request, cookies }) => {
+     const { email, password } = await request.json()
+     const user = await users.verify(email, password)
      if (!user) return Response.json({ error: 'Wrong email or password' }, { status: 401 })
      cookies.set('session', await sessions.create(user), { maxAge: 60 * 60 * 24 * 7 })
      return { name: user.name }

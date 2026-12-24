@@ -13,7 +13,7 @@ description: "Endpoints from file to deploy: a .ts file per route, defineHandler
 
 A `.ts` file under `src/pages` that exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS` is an endpoint, at its file's route, as for pages ([Routing](/guide/routing)): `src/pages/api/notes.ts` answers `/api/notes`, `src/pages/api/notes/[id].ts` answers `/api/notes/42`, and `[...path].ts` catches the rest.
 
-A handler is written in either of two forms, and the examples in these docs show both: [`defineHandler()`](#checked-and-typed-definehandler), which returns data (sent as JSON) and can check its input with schemas, or a plain `RequestHandler`, a function from the request's context to a `Response`. They're interchangeable: `defineHandler()` makes a `RequestHandler`. Pick a tab and the examples on every page follow.
+A handler is written in either of two forms, and the examples in these docs show both: [`defineHandler()`](#checked-and-typed-definehandler), which returns data (sent as JSON) and can check its input with schemas, or a plain `RequestHandler`, a function from the request's context to a `Response`. They're interchangeable: `defineHandler()` makes a `RequestHandler`. Pick a tab and the examples on every page follow. An example that checks its input with schemas shows `defineHandler()` alone: by hand, that's reading the body within the size limit, parsing JSON and forms alike, and writing the 400 yourself.
 
 ::: code-group handler
 ```ts [defineHandler()]
@@ -65,9 +65,7 @@ npm install zod
 
 :::
 
-::: code-group handler
-```ts [defineHandler()]
-// src/pages/api/greet.ts
+```ts [src/pages/api/greet.ts]
 import { defineHandler } from 'clarusjs/server'
 import { z } from 'zod'
 
@@ -75,21 +73,6 @@ export const POST = defineHandler({ body: z.object({ name: z.string().trim().min
   greeting: `Hello, ${body.name}!`,
 }))
 ```
-```ts [RequestHandler]
-// src/pages/api/greet.ts
-import type { RequestHandler } from 'clarusjs/server'
-import { z } from 'zod'
-
-const Body = z.object({ name: z.string().trim().min(1, 'Enter a name.') })
-
-// Checked by hand: the 400 and its shape are yours to write.
-export const POST: RequestHandler = async ({ request }) => {
-  const parsed = Body.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return Response.json({ issues: parsed.error.issues }, { status: 400 })
-  return Response.json({ greeting: `Hello, ${parsed.data.name}!` })
-}
-```
-:::
 
 A request its schemas refuse never reaches the handler: it gets a 400 with [problem details](https://www.rfc-editor.org/rfc/rfc9457) (`application/problem+json`), naming the part and its issues:
 
@@ -129,7 +112,7 @@ export const GET: RequestHandler = ({ params }) => {
 
 ## Calling it: api()
 
-An island calls an endpoint by its route with [`api()`](/reference/fetch#api) from `clarusjs/fetch`. `clarusjs check` and the dev server write `.clarusjs/endpoints.d.ts`, so a route or method that doesn't exist is a type error, and so is a body the schema doesn't take; the answer is typed as the handler's data. Add the file to your tsconfig's `include` ([Getting started](/guide/getting-started)).
+An island calls an endpoint by its route with [`api()`](/reference/fetch#api) from `clarusjs/fetch`. `clarusjs check` and the dev server write `.clarusjs/endpoints.d.ts`, so a route or method that doesn't exist is a type error, and so is a body the schema doesn't take; the answer is typed as the handler's data (a `defineHandler()`'s: a plain `RequestHandler` returns a `Response`, so its answer is `unknown`; type it yourself, `as { greeting: string }`). Add the file to your tsconfig's `include` ([Getting started](/guide/getting-started)).
 
 ```ts
 import { api } from 'clarusjs/fetch'

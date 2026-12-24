@@ -502,8 +502,7 @@ type Posted = { values: unknown; errors: Record<string, string> }
 
 A form post that didn't go through. A server page takes a form's `POST` when its `.load.ts` exports one (`export const POST = defineHandler(…)`, or any `RequestHandler`); when that returns `fail()`, the page renders again at `status`, and its `load()` gets `posted`: the `values` and the `errors` by dotted path. A [`defineHandler()`](#definehandler) body that fails its schema does the same at 400 when it came from a form (urlencoded or multipart), with the body as sent as `values` and the schema's first message per path as `errors`. Anything else `POST` returns is the answer, such as `redirect('/done', 303)`. From an endpoint, `fail()` is a `400`-style `application/problem+json` answer with `errors` (not `values`), for a `fetch()`.
 
-::: code-group handler
-```ts [defineHandler()]
+```ts
 // src/pages/signup.load.ts (a server route)
 import { defineHandler, fail, redirect, type LoadContext } from 'clarusjs/server'
 
@@ -513,20 +512,6 @@ export const POST = defineHandler({ body: signupSchema }, async ({ body }) => {
 })
 export const load = ({ posted }: LoadContext) => ({ posted })
 ```
-```ts [RequestHandler]
-// src/pages/signup.load.ts (a server route)
-import { fail, redirect, type LoadContext, type RequestHandler } from 'clarusjs/server'
-
-export const POST: RequestHandler = async ({ request }) => {
-  const values = Object.fromEntries(await request.formData())
-  const parsed = signupSchema.safeParse(values)
-  if (!parsed.success) return fail(400, { values, errors: Object.fromEntries(parsed.error.issues.map((i) => [i.path.join('.'), i.message])) })
-  if (await users.has(parsed.data.email)) return fail(409, { values, errors: { email: 'That email already has an account.' } })
-  return redirect('/welcome', 303)
-}
-export const load = ({ posted }: LoadContext) => ({ posted })
-```
-:::
 
 ### Caveats
 

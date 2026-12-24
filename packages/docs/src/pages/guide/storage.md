@@ -35,8 +35,7 @@ For progress, send it with [`upload()`](/reference/fetch#upload) instead, with t
 
 With the AWS SDK (`@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner`):
 
-::: code-group handler
-```ts [defineHandler()]
+```ts
 // src/pages/api/upload-url.ts
 import { defineHandler } from 'clarusjs/server'
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
@@ -54,27 +53,6 @@ export const POST = defineHandler({ body }, async ({ body, locals }) => {
   return { key, url: await getSignedUrl(s3, command, { expiresIn: 60, signableHeaders: new Set(['content-type']) }) }
 })
 ```
-```ts [RequestHandler]
-// src/pages/api/upload-url.ts
-import type { RequestHandler } from 'clarusjs/server'
-import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { z } from 'zod'
-
-// WHEN_REQUIRED: no checksum of an empty body in the URL, which some S3-compatible stores check against the upload.
-const s3 = new S3Client({ region: process.env.S3_REGION, requestChecksumCalculation: 'WHEN_REQUIRED' })
-const body = z.object({ type: z.enum(['image/png', 'image/jpeg', 'application/pdf']), size: z.number().max(50_000_000) })
-
-export const POST: RequestHandler = async ({ request, locals }) => {
-  const parsed = body.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return Response.json({ issues: parsed.error.issues }, { status: 400 })
-  const key = `uploads/${locals.user.id}/${crypto.randomUUID()}`
-  const command = new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, ContentType: parsed.data.type })
-  // content-type signed: a PUT with another type fails the signature check.
-  return Response.json({ key, url: await getSignedUrl(s3, command, { expiresIn: 60, signableHeaders: new Set(['content-type']) }) })
-}
-```
-:::
 
 Signing `content-type` means the bucket refuses a `PUT` with another type than the one you checked. The size isn't bound by the URL: check it when the upload is done, and delete an object that's too large:
 
@@ -94,8 +72,7 @@ if ((head.ContentLength ?? 0) > 50_000_000) {
 
 The R2 binding can't sign URLs. Sign with R2's S3 API and [`aws4fetch`](https://github.com/mhart/aws4fetch), which runs on Workers:
 
-::: code-group handler
-```ts [defineHandler()]
+```ts
 // src/pages/api/upload-url.ts
 import { defineHandler } from 'clarusjs/server'
 import { AwsClient } from 'aws4fetch'
@@ -111,25 +88,6 @@ export const POST = defineHandler({ body }, async ({ body }) => {
   return { key, url: signed.url }
 })
 ```
-```ts [RequestHandler]
-// src/pages/api/upload-url.ts
-import type { RequestHandler } from 'clarusjs/server'
-import { AwsClient } from 'aws4fetch'
-import { body } from './upload-schema.ts' // the type and size schema above
-
-const r2 = new AwsClient({ accessKeyId: process.env.R2_ACCESS_KEY_ID!, secretAccessKey: process.env.R2_SECRET_ACCESS_KEY! })
-
-export const POST: RequestHandler = async ({ request }) => {
-  const parsed = body.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return Response.json({ issues: parsed.error.issues }, { status: 400 })
-  const key = `uploads/${crypto.randomUUID()}`
-  const url = new URL(`https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${process.env.R2_BUCKET}/${key}`)
-  url.searchParams.set('X-Amz-Expires', '60')
-  const signed = await r2.sign(new Request(url, { method: 'PUT', headers: { 'content-type': parsed.data.type } }), { aws: { signQuery: true, allHeaders: true } })
-  return Response.json({ key, url: signed.url })
-}
-```
-:::
 
 Reading and writing from the Worker itself (no signing) goes through the binding, as [`platform.env`](/reference/server#platform): `await platform.env.FILES.put(key, request.body)`, `await platform.env.FILES.get(key)`.
 
