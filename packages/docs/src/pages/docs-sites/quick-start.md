@@ -51,7 +51,7 @@ export default defineConfig({
 Your layout wraps the theme's, passing it your settings and each page's title, description, headings and frontmatter:
 
 ```tscl [src/layouts/docs.tscl]
-@import theme from '@clarusjs/theme-docs/layout.tscl'
+@import docsTheme from '@clarusjs/theme-docs/layout.tscl'
 <script lang="ts">
   import type { Heading } from '@clarusjs/theme-docs/nav.ts'
   import { config } from '../theme.config.ts'
@@ -64,7 +64,7 @@ Your layout wraps the theme's, passing it your settings and each page's title, d
   }>(() => ({ path: '/', description: '', headings: [], frontmatter: {} }))
 </script>
 
-<theme [config]="config" [title]="props.title" [path]="props.path" [description]="props.description" [headings]="props.headings" [frontmatter]="props.frontmatter"><slot /></theme>
+<docsTheme [config]="config" [title]="props.title" [path]="props.path" [description]="props.description" [headings]="props.headings" [frontmatter]="props.frontmatter"><slot /></docsTheme>
 ```
 
 ## 4. The settings
