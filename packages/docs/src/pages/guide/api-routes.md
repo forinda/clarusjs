@@ -13,7 +13,23 @@ description: "Endpoints from file to deploy: a .ts file per route, defineHandler
 
 A `.ts` file under `src/pages` that exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS` is an endpoint, at its file's route, as for pages ([Routing](/guide/routing)): `src/pages/api/notes.ts` answers `/api/notes`, `src/pages/api/notes/[id].ts` answers `/api/notes/42`, and `[...path].ts` catches the rest.
 
-```ts [src/pages/api/notes.ts]
+A handler is written in either of two forms, and the examples in these docs show both: [`defineHandler()`](#checked-and-typed-definehandler), which returns data (sent as JSON) and can check its input with schemas, or a plain `RequestHandler`, a function from the request's context to a `Response`. They're interchangeable: `defineHandler()` makes a `RequestHandler`. Pick a tab and the examples on every page follow.
+
+::: code-group handler
+```ts [defineHandler()]
+// src/pages/api/notes.ts
+import { defineHandler } from 'clarusjs/server'
+import { listNotes, saveNote } from '../../server/notes.ts'
+
+export const GET = defineHandler(({ locals }) => listNotes(locals.user)) // data: sent as JSON
+
+export const POST = defineHandler(async ({ request, locals }) => {
+  const note = await saveNote(locals.user, await request.json())
+  return Response.json(note, { status: 201 })
+})
+```
+```ts [RequestHandler]
+// src/pages/api/notes.ts
 import type { RequestHandler } from 'clarusjs/server'
 import { listNotes, saveNote } from '../../server/notes.ts'
 
@@ -24,6 +40,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   return Response.json(note, { status: 201 })
 }
 ```
+:::
 
 - **Methods:** `HEAD` runs `GET` without the body. A method the file doesn't export gets a 405, with an `Allow` header listing those it does.
 - **The context** is a `load()`'s: `request`, `url`, `params`, [`cookies`](/reference/server#cookies), the [`locals`](/reference/server#locals) your `handle()` filled (the signed-in user, say) and [`platform`](/reference/server#platform) (the host's bindings, on Cloudflare). There is no `status()`: the status goes on the `Response`.
@@ -48,7 +65,9 @@ npm install zod
 
 :::
 
-```ts [src/pages/api/greet.ts]
+::: code-group handler
+```ts [defineHandler()]
+// src/pages/api/greet.ts
 import { defineHandler } from 'clarusjs/server'
 import { z } from 'zod'
 
@@ -56,6 +75,21 @@ export const POST = defineHandler({ body: z.object({ name: z.string().trim().min
   greeting: `Hello, ${body.name}!`,
 }))
 ```
+```ts [RequestHandler]
+// src/pages/api/greet.ts
+import type { RequestHandler } from 'clarusjs/server'
+import { z } from 'zod'
+
+const Body = z.object({ name: z.string().trim().min(1, 'Enter a name.') })
+
+// Checked by hand: the 400 and its shape are yours to write.
+export const POST: RequestHandler = async ({ request }) => {
+  const parsed = Body.safeParse(await request.json().catch(() => null))
+  if (!parsed.success) return Response.json({ issues: parsed.error.issues }, { status: 400 })
+  return Response.json({ greeting: `Hello, ${parsed.data.name}!` })
+}
+```
+:::
 
 A request its schemas refuse never reaches the handler: it gets a 400 with [problem details](https://www.rfc-editor.org/rfc/rfc9457) (`application/problem+json`), naming the part and its issues:
 
@@ -69,12 +103,25 @@ Params and query arrive as strings, so their schemas coerce (`z.coerce.number()`
 
 `clarusjs check` and the dev server write each route folder a `./$types` with its routes' params, named by their files: `Context` types a handler's context, `Params` the params alone (a `load()`'s, say). With `"rootDirs": [".", ".clarusjs/types"]` in `tsconfig.json` ([Getting started](/guide/getting-started#typescript-or-javascript)), it imports from beside the file:
 
-```ts [src/pages/api/notes/[id].ts]
+::: code-group handler
+```ts [defineHandler()]
+// src/pages/api/notes/[id].ts
 import { defineHandler } from 'clarusjs/server'
 import type { Context } from './$types'
 
 export const GET = defineHandler(({ params }: Context) => ({ id: params.id })) // params.slug: an error, the route has only id
 ```
+```ts [RequestHandler]
+// src/pages/api/notes/[id].ts
+import type { RequestHandler } from 'clarusjs/server'
+import type { Params } from './$types'
+
+export const GET: RequestHandler = ({ params }) => {
+  const { id } = params as Params // const { slug } = …: an error, the route has only id
+  return Response.json({ id })
+}
+```
+:::
 
 - **One route in the folder:** `Params` and `Context` are its. **Several** (`index.tscl` and `[item].ts`): name the one by its file, `Params<'[item]'>`, `Params<'index'>`.
 - **A catch-all** `[...path]` is a string; an optional one, `[[...path]]`, may be missing (`path?: string`).

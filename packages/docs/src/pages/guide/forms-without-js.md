@@ -46,7 +46,22 @@ This order form names nothing itself: its fields post as `customer.name`, `rows.
 
 The endpoint that takes the post answers with a redirect (`303 See Other`) to a page. The browser then loads that page with a `GET`, so a reload shows it again instead of posting twice.
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
+// src/pages/api/signup.ts
+import { defineHandler, redirect } from 'clarusjs/server'
+
+// No body schema: the form is read and checked here, so a failure can redirect.
+export const POST = defineHandler(async ({ request }) => {
+  const data = await request.formData()
+  const name = String(data.get('name') ?? '').trim()
+  const email = String(data.get('email') ?? '').trim()
+  if (!name || !email.includes('@')) return redirect('/signup?error=invalid', 303)
+  await signups.add({ name, email })
+  return redirect('/signup/thanks', 303)
+})
+```
+```ts [RequestHandler]
 // src/pages/api/signup.ts
 import { redirect, type RequestHandler } from 'clarusjs/server'
 
@@ -59,6 +74,7 @@ export const POST: RequestHandler = async ({ request }) => {
   return redirect('/signup/thanks', 303)
 }
 ```
+:::
 
 - **Check everything again on the server.** The browser's checks and the engine's are for the visitor; a request can come from anywhere. A [Standard Schema](https://standardschema.dev) in a `.ts` module runs in both places, and [`defineHandler()`](/reference/server#definehandler) checks a form body with one (it reads `application/x-www-form-urlencoded` and `multipart/form-data` as well as JSON). Its own answer to a body that fails is a `400` with JSON, which suits a `fetch()`: for a form posted without JavaScript, read and check the body yourself, and redirect.
 - **Say what went wrong on the page you redirect to,** from its URL: a [server route](/guide/rendering-modes) reads `url.searchParams` in its `load()`. Keep the values a visitor typed out of the URL.
@@ -69,7 +85,8 @@ export const POST: RequestHandler = async ({ request }) => {
 
 A form can post to its own page instead, when that page is a [server route](/guide/rendering-modes). Its `.load.ts` exports `POST`, and a post that fails renders the page again with what was sent and each error by its field: no redirect, nothing in the URL.
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
 // src/pages/signup.load.ts
 import { defineHandler, fail, redirect, type LoadContext } from 'clarusjs/server'
 import { signupSchema } from '~/signup.ts'
@@ -84,6 +101,25 @@ export function load({ posted }: LoadContext) {
   return { posted }
 }
 ```
+```ts [RequestHandler]
+// src/pages/signup.load.ts
+import { fail, redirect, type LoadContext, type RequestHandler } from 'clarusjs/server'
+import { signupSchema } from '~/signup.ts'
+
+export const POST: RequestHandler = async ({ request }) => {
+  const values = Object.fromEntries(await request.formData())
+  const parsed = signupSchema.safeParse(values)
+  if (!parsed.success) return fail(400, { values, errors: Object.fromEntries(parsed.error.issues.map((i) => [i.path.join('.'), i.message])) })
+  if (await users.has(parsed.data.email)) return fail(409, { values, errors: { email: 'That email already has an account.' } })
+  await users.add(parsed.data)
+  return redirect('/welcome', 303)
+}
+
+export function load({ posted }: LoadContext) {
+  return { posted }
+}
+```
+:::
 
 ```tscl
 {{-- src/pages/signup.tscl, or a component it passes posted to --}}

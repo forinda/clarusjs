@@ -13,7 +13,8 @@ description: "Files in an endpoint: a schema that checks them, a body limit per 
 
 [`defineHandler()`](/reference/server#definehandler) reads a `multipart/form-data` body into an object, a `File` for each file field, and checks it with your schema before the handler runs:
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
 // src/pages/api/avatar.ts
 import { defineHandler } from 'clarusjs/server'
 import { z } from 'zod'
@@ -33,6 +34,32 @@ export const POST = defineHandler({ body, bodyLimit: MAX + 64 * 1024 }, async ({
   return { key }
 })
 ```
+```ts [RequestHandler]
+// src/pages/api/avatar.ts
+import type { RequestHandler } from 'clarusjs/server'
+import { z } from 'zod'
+
+const MAX = 2 * 1024 * 1024
+
+const body = z.object({
+  file: z
+    .instanceof(File)
+    .refine((f) => ['image/png', 'image/jpeg'].includes(f.type), 'PNG or JPEG only')
+    .refine((f) => f.size <= MAX, 'Up to 2 MB'),
+})
+
+export const config = { bodyLimit: MAX + 64 * 1024 }
+
+export const POST: RequestHandler = async ({ request }) => {
+  const parsed = body.safeParse(Object.fromEntries(await request.formData()))
+  if (!parsed.success) return Response.json({ issues: parsed.error.issues }, { status: 400 })
+  const { file } = parsed.data
+  const key = `avatars/${crypto.randomUUID()}.${file.type === 'image/png' ? 'png' : 'jpg'}`
+  await store(key, file) // your storage: a disk, a bucket (see Storage)
+  return Response.json({ key })
+}
+```
+:::
 
 - **A file that fails the schema** gets a `400` with the issues, as any body does.
 - **`bodyLimit`** is the most bytes this route takes. It may be above the site's limit ([`api.bodyLimit`](/reference/vite-plugin#apibodylimit), 1 MB by default): only this route takes more. A body past it gets a `413` (problem details, `title: 'Payload too large'`) while it arrives, before the whole of it is read. Leave room for the form's own bytes (field names, boundaries) above the file's size.
@@ -66,7 +93,30 @@ A large file doesn't need to pass through your server at all: have the endpoint 
 
 On your own server (`clarusjs serve`), a plain endpoint can pass the body on as it arrives, without holding it:
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
+// src/pages/api/files/[name].ts
+import { defineHandler } from 'clarusjs/server'
+import { createWriteStream } from 'node:fs'
+import { rm } from 'node:fs/promises'
+import { Writable } from 'node:stream'
+
+export const config = { bodyLimit: 500 * 1024 * 1024 } // 500 MB, this route only (a +config.ts sets it for a folder)
+
+// No body schema, so the body is left unread for the handler to stream.
+export const PUT = defineHandler(async ({ request }) => {
+  const key = crypto.randomUUID()
+  const path = `/var/uploads/${key}`
+  try {
+    await request.body!.pipeTo(Writable.toWeb(createWriteStream(path)))
+  } catch (err) {
+    await rm(path, { force: true }) // no partial file left behind (past the limit, or the client left)
+    throw err // past config.bodyLimit, this is still answered 413
+  }
+  return Response.json({ key }, { status: 201 })
+})
+```
+```ts [RequestHandler]
 // src/pages/api/files/[name].ts
 import type { RequestHandler } from 'clarusjs/server'
 import { createWriteStream } from 'node:fs'
@@ -87,6 +137,7 @@ export const PUT: RequestHandler = async ({ request }) => {
   return Response.json({ key }, { status: 201 })
 }
 ```
+:::
 
 The browser sends the file itself as the body (`fetch(url, { method: 'PUT', body: file })`), not a form. Past `config.bodyLimit` the read fails and the answer is `413`.
 

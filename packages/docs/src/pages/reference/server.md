@@ -59,7 +59,16 @@ export async function load({ params, status }: LoadContext) {
 
 What the host passes with the request, to a `load()`, a [guard](#guard) and an [endpoint](#endpoints): on [Cloudflare](/guide/deploy#cloudflare), the Worker's `env` (its bindings: variables, secrets, R2 buckets, KV, D1) and `ctx` (`waitUntil()`). Undefined on Node, where `process.env` holds the variables and services are reached by their SDKs.
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
+// src/pages/api/files/[key].ts
+import { defineHandler } from 'clarusjs/server'
+
+export const PUT = defineHandler(async ({ params, request, platform }) => {
+  await platform!.env.FILES.put(params.key, request.body)
+}) // nothing returned: a 204
+```
+```ts [RequestHandler]
 // src/pages/api/files/[key].ts
 import type { RequestHandler } from 'clarusjs/server'
 
@@ -68,6 +77,7 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
   return new Response(null, { status: 204 })
 }
 ```
+:::
 
 Type it for your app by adding to the `Platform` interface, with the types Wrangler generates (`wrangler types`):
 

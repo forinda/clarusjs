@@ -377,7 +377,22 @@ Here the number is in the page as built; once the island attaches, it asks the d
 - **An API that allows the browser** (it sends CORS headers, and needs no secret), like JSONPlaceholder above: fetch it straight from the island.
 - **An API that doesn't**, or one that needs a key you can't put in the browser: call it from a server route, and fetch that route from the island. The key stays on the server, and the route can cache or trim the answer.
 
-```ts
+::: code-group handler
+```ts [defineHandler()]
+// src/pages/api/weather.ts: a server route the island fetches as /api/weather?city=Nairobi
+import { defineHandler } from 'clarusjs/server'
+import { z } from 'zod'
+
+export const GET = defineHandler({ query: z.object({ city: z.string().default('Nairobi') }) }, async ({ query }) => {
+  const res = await fetch('https://api.weather.example/v1/now?city=' + encodeURIComponent(query.city), {
+    headers: { authorization: 'Bearer ' + process.env.WEATHER_KEY },
+  })
+  if (!res.ok) return Response.json({ error: 'The weather service is down.' }, { status: 502 })
+  const { temp, summary } = await res.json()
+  return Response.json({ temp, summary }, { headers: { 'cache-control': 'public, max-age=300' } })
+})
+```
+```ts [RequestHandler]
 // src/pages/api/weather.ts: a server route the island fetches as /api/weather?city=Nairobi
 import type { RequestHandler } from 'clarusjs/server'
 
@@ -391,6 +406,7 @@ export const GET: RequestHandler = async ({ request }) => {
   return Response.json({ temp, summary }, { headers: { 'cache-control': 'public, max-age=300' } })
 }
 ```
+:::
 
 <recipeProxy />
 

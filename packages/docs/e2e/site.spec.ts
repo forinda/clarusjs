@@ -5734,3 +5734,26 @@ test('#833 defModel() options: the quantity reads get(-3) = 0, keeps set(1.4) = 
   await expect(demo.locator('.count')).toHaveText('1')
   await expect(demo.locator('.parent')).toHaveText('1')
 })
+
+test('endpoint examples show both forms, defineHandler() and RequestHandler, and the pick follows to other pages', async ({ page }) => {
+  const pages = ['/guide/api-routes', '/guide/forms-without-js', '/guide/uploads', '/guide/fetching-recipes', '/guide/fetching', '/guide/routing', '/guide/storage', '/guide/streaming', '/guide/auth', '/reference/server']
+  for (const path of pages) {
+    await page.goto(path)
+    const groups = page.locator('.code-group[data-sync="handler"]')
+    expect(await groups.count(), path).toBeGreaterThan(0)
+    for (const g of await groups.all()) {
+      await expect(g.locator('label'), path).toHaveText(['defineHandler()', 'RequestHandler'])
+      await expect(g.locator('.code-block').nth(0), path).toContainText('defineHandler')
+      await expect(g.locator('.code-block').nth(1), path).toContainText('RequestHandler')
+    }
+  }
+  await page.goto('/guide/api-routes')
+  await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
+  const first = page.locator('.code-group[data-sync="handler"]').first()
+  await first.locator('label', { hasText: 'RequestHandler' }).click()
+  const picked = page.locator('.code-group[data-sync="handler"] input:checked + label')
+  await expect(picked).toHaveText(Array(await page.locator('.code-group[data-sync="handler"]').count()).fill('RequestHandler'))
+  await page.goto('/guide/streaming')
+  await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
+  await expect(picked).toHaveText(Array(await page.locator('.code-group[data-sync="handler"]').count()).fill('RequestHandler')) // remembered
+})
