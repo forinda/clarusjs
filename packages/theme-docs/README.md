@@ -16,11 +16,20 @@ pnpm add -D @clarusjs/theme-docs
 {{-- src/layouts/docs.tscl --}}
 @import docsTheme from '@clarusjs/theme-docs/layout.tscl'
 <script lang="ts">
+  import type { Heading } from '@clarusjs/theme-docs/nav.ts'
   import { config } from '../theme.config.ts'
-  const { title, path = '/' } = defProps<{ title: string; path?: string }>()
+  const props = defProps<{
+    title: string
+    path?: string
+    description?: string
+    headings?: Heading[]
+    frontmatter?: Record<string, unknown>
+  }>(() => ({ path: '/', description: '', headings: [], frontmatter: {} }))
 </script>
 
-<docs-theme [config]="config" [title]="title" [path]="path"><slot /></docs-theme>
+<docsTheme [config]="config" [title]="props.title" [path]="props.path" [description]="props.description" [headings]="props.headings" [frontmatter]="props.frontmatter"><slot /></docsTheme>
 ```
+
+A Markdown page passes its layout `headings`, for On this page, and its `frontmatter`, where `toc`, `prev`, `next`, `editLink` or `lastUpdated: false` leaves that part out of the page and `wide: true` widens it.
 
 Customize through `config`, slots (`sidebar-top`, `sidebar-bottom`, `content-top`, `content-bottom`, `footer`) and CSS custom properties. See the [docs theme guide](https://clarusjs.com/guide/docs-theme).
