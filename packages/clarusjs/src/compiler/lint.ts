@@ -4,19 +4,20 @@
 
 import { ClarusError } from './errors.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, kebabOf, parse, rootNodes, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
-import { boundNames, formName, referencesNames, scriptDeclarations, scriptNames, snapshots, splitImports, unnotifiedLets } from './script.ts'
+import { boundNames, formName, parseScript, referencesNames, scriptDeclarations, scriptNames, snapshots, splitImports, storeRead, unnotifiedLets } from './script.ts'
 import { deprecatedFactory, OLD } from './factories.ts'
 import { parseExpressionAt, tokenizer } from 'acorn'
 import { ONE_ROOT, oneRoot } from './one-root.ts'
 import { closest, misspeltEvent, splitEvent, targetWarning } from './events.ts'
 import { ARIA, HTML_ATTRS, propertyOf } from './element-attrs.ts'
+import { isIsland } from './ir.ts'
 
 /**
  * The built-in rules' names.
  * @stability stable
  * @see https://clarusjs.com/guide/lint#rules
  */
-export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import' | 'state-snapshot' | 'spread-shadowed'
+export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import' | 'state-snapshot' | 'spread-shadowed' | 'foreign-store'
 /**
  * Each rule's level, built-in or a project's, keyed by rule name.
  * @stability stable
@@ -76,6 +77,9 @@ export type LintContext = {
  * @see https://clarusjs.com/guide/lint#writing-a-rule
  */
 export type LintRuleDef = { name: string; check(context: LintContext): void }
+
+// Libraries whose signals are read as .value (a Preact or Vue ref, an Angular-style signal polyfill).
+const SIGNAL_LIBRARIES = /^(@preact\/signals(-core|-react)?|@vue\/reactivity|vue|signal-polyfill|@angular\/core|alien-signals|@maverick-js\/signals|usignal)(\/|$)/
 
 // SVG elements a component may hold without an <svg> around them (camelCase ones are skipped by their case).
 const SVG = /^(svg|math|path|g|circle|rect|line|polyline|polygon|ellipse|text|tspan|use|defs|symbol|mask|stop|pattern|marker|image|filter|animate\w*|set|desc|metadata)$/
@@ -538,6 +542,34 @@ export const lintRules: LintRuleDef[] = [
             if (mine === undefined) continue
             report(at + p.key.start, `the spread's ${key} loses to ${mine} written on this ${component ? 'component tag' : 'tag'}: ${component ? 'written props win' : 'written attributes win'}, whatever the order. Drop one`)
           }
+        }
+      }
+    },
+  },
+  {
+    // #884 P4: an island's template that reads another library's store (Zustand's getState(), a Preact signal's
+    // .value) shows the server's value and never follows it: nothing subscribes. from() in clarusjs/interop does.
+    // A read through a name the script imports, not from clarusjs; .value only from a signals library (an ordinary
+    // object has a value too). ponytail: reads in the template only, not a script function the template calls.
+    name: 'foreign-store',
+    check({ file, source, parsed, report }) {
+      const script = parsed.script
+      if (!script) return
+      try { if (!isIsland(parsed, file, source)) return } catch { return } // a script that doesn't parse: the compiler says so
+      let body: { type: string; importKind?: string; source: { value: unknown }; specifiers: { type: string; importKind?: string; local: { name: string; start: number } }[] }[]
+      try { body = parseScript(script.code, file, source, script.start).body as never } catch { return }
+      for (const stmt of body) {
+        if (stmt.type !== 'ImportDeclaration' || stmt.importKind === 'type') continue
+        const from = String(stmt.source.value)
+        if (/^clarusjs(\/|$)/.test(from)) continue
+        const signals = SIGNAL_LIBRARIES.test(from)
+        for (const spec of stmt.specifiers) {
+          if (spec.importKind === 'type') continue
+          const name = spec.local.name
+          let how: string | undefined
+          for (const e of expressions(parsed.nodes, true, name)) if ((how = storeRead(e, name, signals))) break
+          if (!how) continue
+          report(script.start + spec.local.start, `${name} is read in the template with ${how}: another library's store renders once and never updates here. Make it a signal: shared(from(${name}, { get: () => … })) with from() from clarusjs/interop (/guide/external-stores)`)
         }
       }
     },

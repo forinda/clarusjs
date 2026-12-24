@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A new `foreign-store` rule warns when an island's template reads another library's store (`counter.getState()`, a Preact signal's `.value`): it would show the server's value and never update.
 - A monorepo opened at its root: each app in it gets its own components, hover and definitions, with no false errors on components used by name. It uses the clarusjs and Prettier its monorepo hoisted, and Find References covers every app that imports a shared component.
 - In a fresh clone, components from libraries are known before `vite dev` or `clarusjs check` has run once.
 - A new `spread-shadowed` rule warns at a key of a literal `[...]` object that an attribute (or a component's prop) written on the same tag takes: written ones win whatever the order, so the key is dropped.

@@ -406,7 +406,7 @@ test('for-outer-row: the innermost loop of three is checked against its own item
 
 test('LintRule names every built-in rule, and only those', () => {
   // satisfies: each LintRule is listed, and nothing else; the test: each is a built-in rule, and each built-in is listed.
-  const named = { 'unused-input': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1, 'attribute-name': 1, 'non-reactive-update': 1, 'html-nesting': 1, 'script-css-import': 1, 'state-snapshot': 1, 'spread-shadowed': 1 } satisfies Record<LintRule, 1>
+  const named = { 'unused-input': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1, 'attribute-name': 1, 'non-reactive-update': 1, 'html-nesting': 1, 'script-css-import': 1, 'state-snapshot': 1, 'spread-shadowed': 1, 'foreign-store': 1 } satisfies Record<LintRule, 1>
   expect(Object.keys(named).sort()).toEqual(lintRules.map((r) => r.name).sort())
 })
 
@@ -764,4 +764,35 @@ test('#1792 spread-shadowed: a literal spread key that loses to what is written 
     "7:15 the spread's aria-label loses to aria-label written on this tag: written attributes win, whatever the order. Drop one",
     "8:28 the spread's label loses to label written on this component tag: written props win, whatever the order. Drop one",
   ])
+})
+
+test('#884 P4 foreign-store: an island\'s template reading another library\'s store renders once and never updates', () => {
+  const island = (imports: string, template: string) => `<script lang="ts">\n${imports}\n  let n = state(0)\n</script>\n<button type="button" (click)="n++">${template}</button>\n`
+  const found = (src: string) => lint(src, file).filter((m) => m.rule === 'foreign-store').map((m) => `${m.line}:${m.column} ${m.message}`)
+  expect(found(island("  import { counter } from '../stores/counter.ts'", '{{ counter.getState().n }}'))).toEqual([
+    "2:12 counter is read in the template with counter.getState(): another library's store renders once and never updates here. Make it a signal: shared(from(counter, { get: () => … })) with from() from clarusjs/interop (/guide/external-stores)",
+  ])
+  expect(found(island("  import { count } from '@preact/signals'", '{{ count.value }}'))).toHaveLength(1)
+  expect(found(island("  import * as store from './store.ts'", '{{ store.get() }}'))).toHaveLength(1)
+  // .value from a module that isn't a signals library: an ordinary object
+  expect(found(island("  import { config } from './config.ts'", '{{ config.value }}'))).toEqual([])
+  // clarusjs's own, a type import, a name a row shadows, and a component that isn't an island
+  expect(found(island("  import { cart } from 'clarusjs/runtime'", '{{ cart.get() }}'))).toEqual([])
+  expect(found(island("  import type { Store } from './store.ts'", '{{ n }}'))).toEqual([])
+  expect(found(island("  import { counter } from './c.ts'", '@for (counter of [1]; track counter) { {{ counter.get() }} }'))).toEqual([])
+  expect(found("<script lang=\"ts\">\n  import { counter } from './c.ts'\n</script>\n<p>{{ counter.getState().n }}</p>\n")).toEqual([])
+})
+
+test('#884 P4 review: foreign-store reads the code, not its layout, its strings or its later callbacks', () => {
+  const island = (imports: string, template: string) => `<script lang="ts">\n${imports}\n  let n = state(0)\n</script>\n<button type="button" (click)="n++">${template}</button>\n`
+  const found = (src: string) => lint(src, file).filter((m) => m.rule === 'foreign-store').map((m) => m.message.split(':')[0])
+  // two imports on one line
+  expect(found(island("  import { from } from 'clarusjs/interop'; import { counter } from './store.ts'", '{{ counter.getState().n }}'))).toEqual(['counter is read in the template with counter.getState()'])
+  // a callback that runs as it renders
+  expect(found(island("  import { counter } from './store.ts'", "{{ [1].map(() => counter.get()).join('') }}"))).toHaveLength(1)
+  // text in a string or a comment; a callback's own parameter; a handler [use] keeps for later
+  expect(found(island("  import { counter } from './store.ts'", "{{ 'counter.getState()' }}"))).toEqual([])
+  expect(found(island("  import { counter } from './store.ts'", '{{ /* counter.get() */ n }}'))).toEqual([])
+  expect(found(island("  import { counter } from './store.ts'\n  const rows = [{ get: () => 1 }]", "{{ rows.map(counter => counter.get()).join(',') }}"))).toEqual([])
+  expect(found(island("  import { counter } from './store.ts'", '<span [use]="(el) => { el.onclick = () => counter.getState() }"></span>'))).toEqual([])
 })
