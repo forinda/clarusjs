@@ -13,7 +13,8 @@ const KB = 1024
 // roving-focus.js: 1.1 KB (was 1 KB). Batch 51, active-descendant mode (#1261): focus stays on a list or a combobox's
 // input while the arrows move aria-activedescendant and data-highlighted, measured at 1,069 B; approved by the
 // maintainer, 2026-12-23.
-const BUDGET: Record<string, number> = { 'drag-drop': 1.5 * KB, 'virtual-grid': 1.25 * KB, 'roving-focus': 1.1 * KB }
+const BUDGET: Record<string, number> = { 'drag-drop': 1.5 * KB, 'virtual-grid': 1.25 * KB, 'roving-focus': 1.1 * KB, 'virtual-list': 1.1 * KB }
+// virtual-list 1.1 KB (was 1 KB): batch 60 review, data-cl-still kept until a batch's effects ran, an app's own kept, cleared when onRange throws (#912), approved by the maintainer, 2026-12-24; measures 1,054 B.
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 const modules = ['roving-focus', 'typeahead', 'dismiss', 'transition', 'focus-return', 'position', 'toast', 'sidebar', 'resize-column', 'date-segments', 'drag-drop', 'swipe', 'virtual-list', 'virtual-grid', 'virtual-keyboard', 'calendar-grid', 'tooltip-trigger', 'tree']
 
