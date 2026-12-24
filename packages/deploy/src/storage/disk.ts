@@ -2,8 +2,8 @@
 // relative path of plain segments (no .., no hidden names, so never the folder's .htaccess); a symbolic link leading out
 // of the folder is never followed. Writes go to a hidden temporary file, renamed into place once complete.
 import { randomUUID } from 'node:crypto'
-import { createReadStream, createWriteStream } from 'node:fs'
-import { lstat, mkdir, readdir, readFile, realpath, rename, rm } from 'node:fs/promises'
+import { constants, createReadStream, createWriteStream } from 'node:fs'
+import { lstat, mkdir, open, readdir, readFile, realpath, rename, rm } from 'node:fs/promises'
 import { dirname, resolve, sep } from 'node:path'
 import { Readable, Writable } from 'node:stream'
 import { SCRIPT } from './htaccess.ts'
@@ -93,7 +93,19 @@ export function diskStorage(options: DiskStorageOptions): Files {
   const files: Files = {
     async put(key, body) {
       const path = check(key)
-      await mkdir(dirname(path), { recursive: true })
+      // Each folder on the way, made one at a time once the ones above it are known to be real folders, not links: a
+      // refused write leaves nothing behind outside the root
+      await mkdir(root, { recursive: true })
+      let dir = root
+      for (const segment of key.split('/').slice(0, -1)) {
+        dir = resolve(dir, segment)
+        let found = await lstat(dir).catch(() => null)
+        if (!found) {
+          await mkdir(dir).catch((err: NodeJS.ErrnoException) => { if (err.code !== 'EEXIST') throw err })
+          found = await lstat(dir)
+        }
+        if (!found.isDirectory()) throw new Error(`clarusjs storage: invalid key ${JSON.stringify(key)}`)
+      }
       if (!(await inside(path))) throw new Error(`clarusjs storage: invalid key ${JSON.stringify(key)}`)
       const temp = resolve(dirname(path), `.${randomUUID()}.tmp`)
       const stream = typeof body === 'string' || body instanceof Uint8Array || body instanceof ArrayBuffer ? new Blob([body as BlobPart]).stream() : body instanceof Blob ? body.stream() : body
@@ -145,8 +157,9 @@ export function diskStorage(options: DiskStorageOptions): Files {
           const key = at + entry.name
           if (entry.isDirectory()) await walk(resolve(dir, entry.name), key + '/')
           else if (entry.isFile() && key.startsWith(prefix) && (cursor === undefined || key > cursor)) {
-            const s = await lstat(resolve(dir, entry.name))
-            all.push(info(key, s.size, s.mtime))
+            // deleted since readdir: left out, not an error
+            const s = await lstat(resolve(dir, entry.name)).catch((err: NodeJS.ErrnoException) => { if (err.code === 'ENOENT') return null; throw err })
+            if (s) all.push(info(key, s.size, s.mtime))
           }
         }
       }
@@ -163,21 +176,33 @@ export function diskStorage(options: DiskStorageOptions): Files {
     async respond(key, request) {
       const found = await file(key)
       if (!found) return new Response('Not found', { status: 404 })
-      const size = found.info.size
+      // One open file for the headers and the body: a put() replacing it meanwhile can't make them disagree. Never
+      // through a link (O_NOFOLLOW, where the platform has it)
+      const handle = await open(found.path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)).catch(() => null)
+      if (!handle) return new Response('Not found', { status: 404 })
+      const now = await handle.stat()
+      const size = now.size
+      const body = (start: number, end: number) => {
+        if (end < start) return (void handle.close(), null)
+        return Readable.toWeb(handle.createReadStream({ start, end })) as ReadableStream<Uint8Array> // closes the file when done or cancelled
+      }
       const type = typeOf(key)
-      const headers = new Headers({ 'content-type': type, 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff', 'content-security-policy': 'sandbox', 'last-modified': found.info.mtime.toUTCString() })
+      const headers = new Headers({ 'content-type': type, 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff', 'content-security-policy': 'sandbox', 'last-modified': now.mtime.toUTCString() })
       if (ACTIVE.test(type)) headers.set('content-disposition', 'attachment')
       const asked = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') ?? '')
       if (asked && (asked[1] || asked[2])) {
         const start = asked[1] ? Number(asked[1]) : Math.max(size - Number(asked[2]), 0)
         const end = asked[1] && asked[2] ? Math.min(Number(asked[2]), size - 1) : size - 1
-        if (start >= size || start > end) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } })
+        if (start >= size || start > end) {
+          await handle.close()
+          return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } })
+        }
         headers.set('content-range', `bytes ${start}-${end}/${size}`)
         headers.set('content-length', String(end - start + 1))
-        return new Response(await files.getStream(key, { start, end }), { status: 206, headers })
+        return new Response(body(start, end), { status: 206, headers })
       }
       headers.set('content-length', String(size))
-      return new Response(await files.getStream(key), { headers })
+      return new Response(body(0, size - 1), { headers })
     },
   }
   return files

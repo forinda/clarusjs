@@ -1,5 +1,5 @@
 // #1799: the disk storage cpanelStorage() provides: files under one folder, by key, never outside it.
-import { mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
@@ -109,4 +109,23 @@ test('an empty file reads, streams and responds as empty', async () => {
   expect(await text(await files.getStream('empty.txt'))).toBe('')
   const res = await files.respond('empty.txt', new Request('http://x/'))
   expect([res.status, res.headers.get('content-length'), await res.text()]).toEqual([200, '0', ''])
+})
+
+test('a write through a link out of the folder creates nothing outside it, not even a folder', async () => {
+  const dir = root()
+  const outside = root()
+  symlinkSync(outside, resolve(dir, 'link'))
+  const files = diskStorage({ root: dir })
+  await expect(files.put('link/new/file.txt', 'x')).rejects.toThrow(/invalid key/)
+  expect(existsSync(resolve(outside, 'new'))).toBe(false)
+  await files.put('real/deep/file.txt', 'ok') // ordinary nested folders still work
+  expect(await files.get('real/deep/file.txt')).toEqual(new TextEncoder().encode('ok'))
+})
+
+test('respond: headers and body come from one version of the file, even if it is replaced mid-response', async () => {
+  const files = diskStorage({ root: root() })
+  await files.put('a.png', 'abcdef')
+  const res = await files.respond('a.png', new Request('http://x/'))
+  await files.put('a.png', 'x')
+  expect([res.headers.get('content-length'), await res.text()]).toEqual(['6', 'abcdef'])
 })

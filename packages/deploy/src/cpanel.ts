@@ -10,6 +10,11 @@ import { fileURLToPath } from 'node:url'
 import type { ClarusPlugin, SiteBuild } from 'clarusjs/plugin'
 
 export type { Body, ByteRange, FileInfo, Files, ListPage } from './storage/disk.ts'
+/**
+ * What `cpanelStorage()` provides: `{ files }`, as `app.files`. Exported so the published declarations keep the provider
+ * module, and with it the `App.files` augmentation apps rely on.
+ */
+export type CpanelStorageValues = { [K in keyof typeof import('./cpanel-storage/server.ts').default]: ReturnType<(typeof import('./cpanel-storage/server.ts').default)[K]> }
 
 /**
  * Deploy to cPanel: `plugins: [clarusjs(), cpanel()]`. Writes `dist/client/.htaccess` for Apache or LiteSpeed, and, with
