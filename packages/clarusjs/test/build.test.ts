@@ -505,6 +505,7 @@ async function moduleSize(file: string): Promise<number> {
   return gzipSync(out[0]!.output.find((o) => o.type === 'chunk')!.code!, { level: 9 }).length
 }
 
+// 2,976 B (was 2,960): batch 60 second review (approved by the maintainer, 2026-12-24), an onEnterCancelled that throws is reported and what cancels it still goes (#912): 2,967 B.
 // 2,960 B (was 2,896): batch 60 (approved by the maintainer, 2026-12-24), rows a virtual list recycles come and go at once under data-cl-still (#912 P6): 2,948 B.
 // 2,896 B (was 2,880): batch 53 (approved by the maintainer, 2026-12-23), focus leaves a leaving branch at once (#909 item 5): 2,886 B.
 // 2,880 B (was 2,776): batch 41 (approved by the maintainer, 2026-12-19), a moved row keeps its inline transform (#911·4) and --cl-enter for staggers (#912 P5): 2,846 B.
@@ -512,9 +513,9 @@ async function moduleSize(file: string): Promise<number> {
 // @transition (#1559): 2,767 B.
 // 2,760 B (was 2,736; #1346 review, approved by the maintainer, 2026-12-12): an animated @if swapped at attach
 // releases the server branch's child island: 2,754 B.
-test('size budget: clarusjs/motion stays within 2,960 B gzip on its own, and a site without @transition ships none of it', async () => {
+test('size budget: clarusjs/motion stays within 2,976 B gzip on its own, and a site without @transition ships none of it', async () => {
   const size = await moduleSize('motion.ts')
-  expect(size, `clarusjs/motion: ${size} B gzip`).toBeLessThanOrEqual(2960)
+  expect(size, `clarusjs/motion: ${size} B gzip`).toBeLessThanOrEqual(2976)
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   for (const f of assets) expect(read(`assets/${f}`), f).not.toContain('getAnimations')
 }, 60_000)
