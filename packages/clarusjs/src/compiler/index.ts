@@ -407,6 +407,8 @@ function fallOnto(parsed: ReturnType<typeof parse>, root: El, island: boolean): 
     if (a.kind === 'prop' && a.name.startsWith('style.')) continue
     // Static: kept as written (its type, entities and property handling stay), the server leaves it out when one is
     // passed. Bound: the passed value in its expression, shipped to an island for its browser wiring.
+    // Not the type of a root with a two-way binding (#1791 review): the binding is compiled for its own type.
+    if (a.kind === 'static' && name === 'type' && root.attrs.some((x) => x.kind === 'model')) continue
     if (a.kind === 'static') { passable.add(a); continue }
     const ownValue = a.kind === 'prop' ? `(${a.expr})` : a.kind === 'interp' ? `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')` : undefined
     if (ownValue === undefined) continue

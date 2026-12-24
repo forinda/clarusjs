@@ -145,7 +145,7 @@ A fragment takes no attributes.
 
 - **The root is that element:** one `<input>` here (or, in a stateless component, with no `<script>` and no `@model`, an `@if` … `@else` of one each). Anything else is a build error.
 - **Elements:** `button`, `input`, `textarea`, `select`, `option`, `a`, `img`, `form`, `label`, `details`, `dialog`, plus the attributes every element takes (`title`, `autofocus`, `popover`…).
-- **The rules above still hold:** the passed attribute wins over the root's own (`type` here, since 0.38), and a declared input is never an attribute.
+- **The rules above still hold:** the passed attribute wins over the root's own (`type` here, since 0.38; not on a root with a two-way binding such as `[(value)]`, which is compiled for its own `type`), and a declared input is never an attribute.
 
 ## Importing data
 

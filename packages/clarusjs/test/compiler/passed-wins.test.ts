@@ -118,3 +118,17 @@ test('review: a root with its own [...] keeps both ids of an ARIA id list, its o
   const written = "<div aria-describedby=\"hint\" [...]=\"{ title: 'own' }\"><slot /></div>\n"
   expect(tag(await render(written, page), 'div')).toBe('<div aria-describedby="hint extra" title="own" role="note">')
 })
+
+test('review: a root input with a two-way binding keeps its own type: a passed one would change what the binding reads', async () => {
+  const child = "@extends input\n<script lang=\"ts\">\n  let n = defModel<number>(() => 0)\n</script>\n<input type=\"number\" [(value)]=\"n\" />\n"
+  const html = await render(child, "@import child from './child.tscl'\n<child type=\"checkbox\" />\n")
+  expect(tag(html, 'input')).toContain('type="number"')
+  expect(tag(html, 'input')).not.toContain('checkbox')
+})
+
+test('review: an @extends option root keeps a static selected as written', async () => {
+  const child = "@extends option\n<option value=\"a\" selected>A</option>\n"
+  const option = tag(await render(child, "@import child from './child.tscl'\n<select><child /></select>\n"), 'option')
+  expect(option).toMatch(/ selected[ >]/)
+  expect(option).toContain('value="a"')
+})
