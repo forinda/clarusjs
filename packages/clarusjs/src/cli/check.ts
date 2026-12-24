@@ -16,7 +16,7 @@ import { resolveIcon } from '../icons.ts'
 import { writeRouteTypes } from '../check/route-types.ts'
 import { missingContexts } from '../check/contexts.ts'
 import { generateTs, islandInputMessage, toSourceOffset, unknownEventMessage, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
-import { documentIn, droppedAttrs, documentIslandMessage, findClarusFiles, importedComponents, reachableComponents } from '../vite/build.ts'
+import { documentIn, documentIslandMessage, findClarusFiles, importedComponents, reachableComponents } from '../vite/build.ts'
 import { layoutsFor, parentLayoutsFor, parseFile } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
@@ -218,10 +218,6 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   for (const island of islands) {
     touch()
     browser.push(...importedComponents(root, realpathSync(island), readRaw, ['.tscl'], aliases, names))
-  }
-  // #830·P3/P4: attributes passed to a component and dropped today (the next breaking minor keeps them)
-  for (const f of pageFiles.filter((x) => x.endsWith('.tscl'))) {
-    for (const d of droppedAttrs(root, realpathSync(f), readRaw, aliases, names)) diagnostics.push({ file: posix(relative(root, f)), ...position(readRaw(f), d.start), severity: 'warning', code: 'passed-attr', message: d.message })
   }
   // #864 P4: a context read below a page or layout that nothing around it provides
   // Each layout under every distinct chain above it: config layouts differ per route (missingContexts says each once)

@@ -86,6 +86,8 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   for (const line of ir.scriptImports) out += `${line}\n`
   out += `\nexport function attach(__cl_root, __cl_props = {}, __cl_state) {\n`
   out += `  const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";\n`
+  // The passed attributes its root's own bindings would overwrite (#830 P3): the server ships them for this.
+  if (ir.passedBound) out += `  const __cl_attrs = __cl_props.__cl_attrs ?? {};\n`
   if (ir.sends) out += `  __cl_declare(__cl_root, ${JSON.stringify(ir.sendNames)});\n`
   // emit('name', value, { reason, event }) (#442): false when the parent cancelled it.
   if (ir.sends) out += `  const emit = (name, value, info) => __cl_emit(__cl_root, name, value, info);\n`

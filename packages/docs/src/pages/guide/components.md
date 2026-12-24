@@ -77,11 +77,11 @@ Attributes you write on a component's tag land on its root element: an `id` to l
 ```
 
 - **Which names:** `id`, `role`, `tabindex`, `hidden`, `lang`, `dir`, `style`, and any `data-*` or `aria-*`, written as is or bound (`[aria-controls]="panelId"`). Other names are inputs, and `clarusjs check` reports one the component doesn't declare. `class` is passed too, and [merges](/guide/styles) with the component's own.
-- **The component's own attribute wins.** Except `style`, which is added after a written `style` (a string, an object or an array, as `[style]` takes on an element), and ARIA id lists (`aria-describedby`, `aria-labelledby`, `aria-controls`, `aria-owns`), which are joined: both ids are kept.
+- **The passed attribute wins** over the one the component's root writes itself {since=0.38.0}: `<card role="note">` on a root written `role="region"` renders `role="note"`, and a passed `null` removes it. Before 0.38 the root's own won. Except `style`, which is added after a written `style` (a string, an object or an array, as `[style]` takes on an element), and ARIA id lists (`aria-describedby`, `aria-labelledby`, `aria-controls`, `aria-owns`), which are joined: both ids are kept.
 - **The `data-cl-` attributes you write**, the forms engine's `data-cl-step`, `data-cl-field` and `data-cl-message` and fragment navigation's `data-cl-swap`, land on the root when written on the tag (`<address-step id="address" data-cl-step />`), as is or bound. From a spread (`[...]`) they're dropped, and the ones the framework sets or wires never pass, wherever they come from: data passed in can't mark a step or fake the runtime's wiring. (`data-cl-persist` passes like any `data-*`.)
 - **A declared input is never an attribute:** a component that declares `id` in `defProps()` gets `id` as its input.
 - **One root:** they land on the component's [one root element](#one-root-element) (or a component there, which passes them on); with an `@if` chain at the top, outside islands, on the branch that renders.
-- **Server HTML only:** they ship no JavaScript. In an island they're in the first HTML; an island whose root is a component takes none yet. A root with its own `[...]` spread takes none either, in any component, and an attribute the root writes itself wins over the one passed: `clarusjs check` warns at each attribute dropped this way, since from the next breaking minor the passed one is kept (after the root's spread, and over the root's own attribute) {since=0.35.0}. A passed `style` reaches a root that binds single properties (`[style.color]`): the island sets only those in the browser, so the passed ones stay, and a property the root binds is the root's even when its value is `null`. A root that binds a whole `[style]` takes no passed `style`.
+- **Mostly server HTML:** they ship no JavaScript, except in an island whose root binds one of them itself: it carries the passed value to the browser, so its binding doesn't overwrite it {since=0.38.0}. An island whose root is a component takes none yet. A root with its own `[...]` spread takes them after its own keys, so the passed ones win there too (all but `style`, which such a root doesn't take) {since=0.38.0}. A passed `style` reaches a root that binds single properties (`[style.color]`): the island sets only those in the browser, so the passed ones stay, and a property the root binds is the root's even when its value is `null`. A root that binds a whole `[style]` takes no passed `style`.
 
 <toneDemo />
 
@@ -145,7 +145,7 @@ A fragment takes no attributes.
 
 - **The root is that element:** one `<input>` here (or, in a stateless component, with no `<script>` and no `@model`, an `@if` … `@else` of one each). Anything else is a build error.
 - **Elements:** `button`, `input`, `textarea`, `select`, `option`, `a`, `img`, `form`, `label`, `details`, `dialog`, plus the attributes every element takes (`title`, `autofocus`, `popover`…).
-- **The rules above still hold:** the root's own attribute wins (`type` here; `clarusjs check` warns, as the passed one wins from the next breaking minor), and a declared input is never an attribute.
+- **The rules above still hold:** the passed attribute wins over the root's own (`type` here, since 0.38), and a declared input is never an attribute.
 
 ## Importing data
 

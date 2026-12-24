@@ -1,6 +1,6 @@
 // #463: attributes passed to a component land on its root element (Vue's attribute fallthrough). Attribute-like names
 // only (id, role, tabindex, hidden, lang, dir, style, data-*, aria-*), and only when the child doesn't declare them as
-// inputs; the root's own attributes win, except style and ARIA id lists, which merge.
+// inputs; a passed one wins over the root's own (since 0.38, passed-wins.test.ts), except style and ARIA id lists, which merge.
 import { expect, test } from 'vitest'
 import { compile } from '../../src/compiler/index.ts'
 import { importCode, unscoped } from '../helpers.ts'
@@ -19,12 +19,12 @@ test('static and bound attributes on a component land on its root element', asyn
   expect(html).toContain('>Save</button>')
 })
 
-test('the root\'s own attribute wins; style and ARIA id lists merge; a declared input is never an attribute', async () => {
+test('the passed attribute wins over the root\'s own; style and ARIA id lists merge; a declared input is never an attribute', async () => {
   const child = '@input id: string = \'own-input\'\n<div role="region" aria-describedby="hint" style="color: red" [title]="id"><slot /></div>\n'
   const html = await render(child, "@import child from './child.tscl'\n<child id=\"mine\" role=\"note\" aria-describedby=\"extra\" style=\"margin: 0\">x</child>\n")
   const div = tag(html, 'div')
-  expect(div).toContain('role="region"') // own wins
-  expect(div).not.toContain('role="note"')
+  expect(div).toContain('role="note"') // the passed one wins (0.38)
+  expect(div).not.toContain('role="region"')
   expect(div).toContain('aria-describedby="hint extra"') // joined
   expect(div).toMatch(/style="color: red;? ?margin: 0;?"|style="margin: 0;? ?color: red;?"/)
   expect(div).toContain('title="mine"') // id is the child's input

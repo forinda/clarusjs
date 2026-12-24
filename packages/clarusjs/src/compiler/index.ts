@@ -24,6 +24,8 @@ export type { ParsedFile, InputDecl, EventDecl, ImportDecl, TemplateNode, Attr }
 export { ARIA, HTML_ATTRS, propertyOf, ROLES } from './element-attrs.ts'
 /** @internal attrValue()'s boolean and enumerated attributes, for the language server's binding completions. */
 export { BOOLEAN_ATTRS, ENUMERATED } from '../runtime/attrs.ts'
+import { PASSED } from '../runtime/attrs.ts'
+import { extendedAttrs } from './element-attrs.ts'
 
 /**
  * `renderImports`: import child components' render functions with `?render`, for a render module that runs in the
@@ -230,7 +232,7 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   }
   // Lowered as components (__cl_fills_k) after the rest, so nothing above takes them for the layout's own markup.
   if (parentFills) parsed.nodes.push(...parentFills)
-  const ir = lower(parsed, options.file, source, { collapseWhitespace: options.collapseWhitespace, icon: options.icon, base: options.base })
+  const ir = lower(parsed, options.file, source, { collapseWhitespace: options.collapseWhitespace, icon: options.icon, base: options.base, passedBound: shipping.get(parsed) })
   warnings.push(...ir.warnings)
   return { ir, css, warnings, source, ...(parsed.serverScript ? { serverScript: parsed.serverScript.tag } : {}) }
 }
@@ -345,7 +347,8 @@ function unwrapFragments(parsed: ReturnType<typeof parse>, file: string, source:
 /**
  * Attributes a parent passes to this component land on its root element (#463): a spread of __cl_attrs (the passed
  * attribute-like props, see passed() in runtime/attrs.ts) onto the one top-level element, which can be a component too.
- * The root's own attributes win (the spread's rule), except style (the fold merges it) and ARIA id lists (joined here).
+ * A passed attribute wins over the root's own (#830 P3/P4, since 0.38), and over the root's own [...]; style (the fold
+ * merges it) and ARIA id lists (joined here) merge.
  * ponytail: nothing falls through with several top-level elements, or text or blocks beside one; Vue warns there.
  */
 function fallThrough(parsed: ReturnType<typeof parse>, island: boolean): void {
@@ -366,16 +369,43 @@ function fallThrough(parsed: ReturnType<typeof parse>, island: boolean): void {
   if (top.type === 'element') fallOnto(parsed, top, island)
 }
 
+/** #830 P3: the passed attributes an island's own root bindings would overwrite, which it ships to the browser as
+ * __cl_attrs (`'*'`: all of them, for a root's own bound [...]); lower() puts them in the IR. */
+const shipping = new WeakMap<ReturnType<typeof parse>, string[] | '*'>()
+
 type El = Extract<ReturnType<typeof parse>['nodes'][number], { type: 'element' }>
 function fallOnto(parsed: ReturnType<typeof parse>, root: El, island: boolean): void {
   // Not onto elements that load something (iframe, embed…): a spread could set what they load.
   if (SPREAD_REFUSED.has(root.tag.toLowerCase())) return
-  // ponytail: a root with its own [...] takes none (in an island its spread is wired in the browser, which doesn't have
-  // the passed attributes); merge them into it when a part needs both.
-  if (root.attrs.some((a) => a.kind === 'prop' && a.name === '...')) return
   // ponytail: an island whose root is a component re-renders it in the browser, which doesn't have the passed attributes.
   if (island && parsed.imports.some((i) => i.name === root.tag)) return
-  root.attrs.push({ kind: 'prop', name: '...', expr: '__cl_attrs', start: root.start })
+  // The root's own [...] takes the passed attributes after its own keys (style aside: the fold below has it), so they
+  // win; an island ships them all for it, since its spread is wired in the browser.
+  const own = root.attrs.findIndex((a) => a.kind === 'prop' && a.name === '...')
+  if (own !== -1) {
+    const spread = root.attrs[own] as Extract<El['attrs'][number], { kind: 'prop' }>
+    root.attrs[own] = { ...spread, expr: `{ ...(${spread.expr}), ...(({ style: __cl_s, ...__cl_r }) => __cl_r)(__cl_attrs) }` }
+    if (island) shipping.set(parsed, '*')
+  } else root.attrs.push({ kind: 'prop', name: '...', expr: '__cl_attrs', start: root.start })
+  // An attribute the root writes itself that a parent may pass: the passed one wins, null included (it removes it). In
+  // an island, a bound one is wired in the browser: the island ships the passed value for it (passedBound).
+  const shipped: string[] = []
+  // What a parent can pass: attribute-like names, and an @extends component's element attributes (button's type…)
+  const element = parsed.extends ? Object.keys(extendedAttrs(parsed.extends.tag)) : []
+  for (const [i, a] of root.attrs.entries()) {
+    const name = a.name.toLowerCase()
+    if (a.kind === 'event' || a.name === '...' || name === 'style' || name === 'class' || ID_LISTS.includes(name) || !(PASSED.test(name) || element.includes(name))) continue
+    if (a.kind === 'prop' && a.name.startsWith('style.')) continue
+    const ownValue = a.kind === 'static' ? JSON.stringify(a.value) : a.kind === 'prop' ? `(${a.expr})` : a.kind === 'interp' ? `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')` : undefined
+    if (ownValue === undefined) continue
+    const key = JSON.stringify(a.name)
+    root.attrs[i] = { kind: 'prop', name: a.name, expr: `(${key} in __cl_attrs ? __cl_attrs[${key}] : ${ownValue})`, start: a.start }
+    if (island && a.kind !== 'static') shipped.push(a.name)
+  }
+  if (shipped.length && shipping.get(parsed) !== '*') shipping.set(parsed, shipped)
+  // ponytail: a root with its own [...] takes no passed style (as before 0.38): its spread may set style itself, and the
+  // fold of both needs styleWithout in the browser too. Upgrade path: fold the passed style into the merged spread.
+  if (own !== -1) return
   for (const [i, a] of root.attrs.entries()) {
     if (a.kind !== 'static' || typeof a.value !== 'string' || !ID_LISTS.includes(a.name.toLowerCase())) continue
     const more = `__cl_attrs[${JSON.stringify(a.name)}] == null ? "" : " " + __cl_attrs[${JSON.stringify(a.name)}]`

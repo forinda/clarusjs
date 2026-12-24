@@ -267,11 +267,24 @@ export function spreadAttrs(obj: unknown, skip: readonly string[], tag?: string)
 
 // What a parent's attributes may set on a component's root (#463): attribute-like names only, so a page's load() data or
 // a layout's path never become attributes.
-const PASSED = /^(id|role|tabindex|hidden|lang|dir|style|(data|aria)-[\w:.-]+)$/
+/**
+ * What an island ships of the attributes passed to it (#830 P3): the ones its root's own bindings would overwrite in
+ * the browser (`'*'`: all but style, for its own bound [...]), as `{ __cl_attrs }`, or nothing when none was passed.
+ * @internal
+ */
+export function shipAttrs(attrs: Record<string, unknown>, names: readonly string[] | '*'): { __cl_attrs?: Record<string, unknown> } {
+  const out: Record<string, unknown> = {}
+  for (const k in attrs) if (names === '*' ? k !== 'style' : names.includes(k)) out[k] = attrs[k]
+  for (const _ in out) return { __cl_attrs: out }
+  return {}
+}
+
+/** The attribute-like names a parent passes to a component's root (#463). @internal */
+export const PASSED = /^(id|role|tabindex|hidden|lang|dir|style|(data|aria)-[\w:.-]+)$/
 
 /**
  * The attributes a parent passed to a component (#463): its props with an attribute-like name that it doesn't declare
- * as an input. They land on its root element (a spread, so the root's own attributes win; style merges).
+ * as an input. They land on its root element and win over the root's own attributes (#830 P3, since 0.38); style merges.
  * @internal Compiled components call this.
  */
 export function passed(props: Record<string, unknown>, inputs: readonly string[], element: readonly string[] = []): Record<string, unknown> {

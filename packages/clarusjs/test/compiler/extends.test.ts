@@ -19,9 +19,10 @@ test("the element's attributes land on its root; without @extends only the usual
   expect(plain).not.toContain('form=')
 })
 
-test("the root's own attributes win; a declared input isn't an attribute", async () => {
+test("a passed attribute wins over the root's own (since 0.38); a declared input isn't an attribute", async () => {
   const html = await render('@extends input\n@input value: string = ""\n<input type="text" [value]="value.toUpperCase()" />\n', { type: 'email', value: 'a', placeholder: 'p', required: true })
-  expect(html).toContain('type="text"')
+  expect(html).toContain('type="email"')
+  expect(html).not.toContain('type="text"')
   expect(html).toContain('value="A"')
   expect(html).toContain('placeholder="p"')
   expect(html).toContain(' required')
@@ -47,11 +48,11 @@ test('an island with one <button> root takes the attributes too', async () => {
   expect(html).toContain('name="n"')
 })
 
-test('#review: an attribute the root writes itself is written once, its own', async () => {
+test('#review: an attribute the root writes itself is written once: the passed one, which wins (since 0.38)', async () => {
   const html = await render('@extends button\n<button type="button" disabled>b</button>\n', { type: 'submit', disabled: false, title: 't' })
   expect(html.match(/ type=/g)).toHaveLength(1)
-  expect(html).toContain('type="button"')
-  expect(html.match(/ disabled/g)).toHaveLength(1)
+  expect(html).toContain('type="submit"')
+  expect(html).not.toMatch(/ disabled/) // passed false removes the root's own
   expect(html).toContain('title="t"')
 })
 

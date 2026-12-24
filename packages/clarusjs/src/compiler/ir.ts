@@ -56,6 +56,8 @@ export type ComponentIR = {
   props?: { name: string; keys: string[] }
   /** `@extends tag`: the attribute names passed through to the root besides the usual ones. */
   extends?: string[]
+  /** @internal The passed attributes an island ships for its root's own bindings (#830 P3), see ParsedFile. */
+  passedBound?: string[] | '*'
   imports: ImportDecl[]
   script?: string // without its import statements, which are in scriptImports
   scriptImports: string[]
@@ -192,7 +194,7 @@ function preloadAssets(parsed: ParsedFile): void {
  */
 const iconBodies = new WeakMap<object, string>()
 
-export function lower(parsed: ParsedFile, file: string, source: string, options: { collapseWhitespace?: boolean; icon?: IconResolver; base?: string } = {}): ComponentIR {
+export function lower(parsed: ParsedFile, file: string, source: string, options: { collapseWhitespace?: boolean; icon?: IconResolver; base?: string; passedBound?: string[] | '*' } = {}): ComponentIR {
   // Vite's base for root-relative URL attributes; none at '/' (the output is then exactly as without one).
   const base = options.base && options.base !== '/' ? options.base : undefined
   const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
@@ -1115,6 +1117,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     inputs: parsed.inputs,
     ...(parsed.props ? { props: parsed.props } : {}),
     ...(parsed.extends ? { extends: Object.keys(extendedAttrs(parsed.extends.tag)) } : {}),
+    ...(options.passedBound ? { passedBound: options.passedBound } : {}),
     imports: parsed.imports,
     script: parsed.script ? split.body : undefined,
     scriptImports: split.imports.map((imp) => imp.text),

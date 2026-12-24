@@ -300,8 +300,10 @@ child component. A static `class="…"` on a component tag is appended to the
 component's top-level elements (render option `class`; an island carries it to
 the browser in its props as `__cl_class`, for the blocks it re-renders). Other
 attribute-like props a component doesn't declare (`id`, `role`, `tabindex`, `hidden`, `lang`, `dir`, `style`,
-`data-*`, `aria-*`; #463) are rendered on its single root element by the server (`passed()`, `passedHtml()`): the
-root's own attributes win, `style` and ARIA id lists merge, and no browser code is involved. A plain
+`data-*`, `aria-*`, and an `@extends` component's element attributes; #463) are rendered on its single root element
+by the server (`passed()`, `passedHtml()`). Since 0.38 a passed attribute wins over the one the root writes itself and
+is added after the root's own `[...]` (#830 P3/P4); `style` and ARIA id lists merge. An island ships the passed values
+its root's own bindings would overwrite in its props as `__cl_attrs` (`shipAttrs()`), so the browser keeps them. A plain
 `<style>` and `<style global>` are global, plain CSS
 (a plain one warns, for one minor version, since it used to be scoped). All
 component styles are bundled into one stylesheet that every page links.
