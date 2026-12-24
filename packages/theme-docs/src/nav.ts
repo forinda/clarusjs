@@ -203,6 +203,10 @@ export const LABELS = {
   fullScreenCode: 'Show the code full screen',
   fullScreenOf: 'Show {label} full screen',
   exitFullScreen: 'Exit full screen',
+  // the bar at the bottom of a full-screen block: its length and keys
+  oneLine: '1 line',
+  lines: '{n} lines',
+  exit: 'Exit',
   darkTheme: 'Dark theme',
   lightTheme: 'Light theme',
   darkThemeSwitch: 'Dark theme (switch to light)',

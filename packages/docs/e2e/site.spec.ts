@@ -1051,7 +1051,8 @@ test("#916: the inline contents' links are 24px targets, the first one too (it s
 
 // #1728: a long block shown full screen, for reading or presenting: it fills the window and scrolls both ways inside
 // it; the page behind doesn't scroll; Esc or the button puts it back
-test('#1728: a code block can be shown full screen, scrolling inside the window', async ({ page }) => {
+test('#1728: a code block can be shown full screen, scrolling inside the window', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.setViewportSize({ width: 800, height: 600 })
   await page.goto('/reference/server')
   const block = page.locator('.code-block').filter({ has: page.locator('code > .line:nth-child(10)'), visible: true }).first()
@@ -1065,12 +1066,25 @@ test('#1728: a code block can be shown full screen, scrolling inside the window'
   await expect(exit).toHaveText('Exit full screen')
   await expect(full).toHaveCount(0)
   expect(await block.boundingBox()).toEqual({ x: 0, y: 0, width: 800, height: 600 })
+  // a bar at the bottom: what the block is, its length, and the keys
+  const bar = block.locator('.td-full-bar')
+  const lines = await block.locator('code > .line').count()
+  await expect(bar).toBeVisible()
+  await expect(bar).toContainText(`${lines} lines`)
+  await expect(bar.locator('kbd')).toHaveText(['Esc', 'C'])
+  expect((await bar.boundingBox())!.y + (await bar.boundingBox())!.height).toBeCloseTo(600, 0)
+  // nothing covers it (the line numbers stop above it)
+  expect(await bar.locator('.td-full-what').evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + 2, r.top + r.height / 2)) })).toBe(true)
+  // C copies (nothing selected), and Copy says so
+  await page.keyboard.press('c')
+  await expect(block.locator('.td-copy')).toHaveText('Copied')
   const pre = block.locator('pre')
   expect(await pre.evaluate((el) => getComputedStyle(el).overflow)).toBe('auto')
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden')
   await page.keyboard.press('Escape')
   await expect(full).toHaveText('Full screen')
   expect((await block.boundingBox())!.width).toBeLessThan(800)
+  await expect(bar).toBeHidden()
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe('hidden')
   await full.click()
   await exit.click()
