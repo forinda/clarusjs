@@ -178,7 +178,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     if (sheets.length) css[route] = [...new Set([...(css[route] ?? []), ...sheets])]
   }
   // Built (#824 P1): each page's component stylesheet, last, as dev links its components' own after its sheets (above).
-  if (urls) for (const [route, name] of styleGroups(root, files, graph).byRoute) {
+  if (urls) for (const [route, name] of styleGroups(root, files, graph, clientPages(root, modes, files).keys()).byRoute) {
     const url = urls.get(name)
     if (!url) throw new Error(`clarusjs: no built stylesheet for ${name}`)
     css[route] = [...(css[route] ?? []), url]

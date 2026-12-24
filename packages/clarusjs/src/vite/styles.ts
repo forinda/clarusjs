@@ -43,11 +43,13 @@ export function styleOrder(root: string, files: Pick<Files, 'find'>): (a: string
  * #824 P1: each page's component stylesheet in a build, by entry name, and what each holds: the styled components the
  * page uses (its own file, its layouts and everything they reach), as dev links them, in styleOrder; plus those no page
  * reaches (views for render(name)), which every page keeps, as before. Pages with the same set share one, named by a
- * hash of it, so the plugin's config hook and the server entry agree.
+ * hash of it, so the plugin's config hook and the server entry agree. `client`: the client routes, whose shell links
+ * every one's styles (and the 404 and 500 pages'): they share one sheet, their sets together, so each component's
+ * rules are in it once and in order (two sheets repeating a shared one's rules would reorder the cascade).
  * ponytail: one sheet per set, so a component on most pages is in many sheets (cached once per set, not once per
  * site); a shared sheet would need the cascade order kept across two files. Dev doesn't link the unreached ones.
  */
-export function styleGroups(root: string, files: Files, graph: ReturnType<typeof pageGraph>): { byRoute: Map<string, string>; sheets: Map<string, string[]> } {
+export function styleGroups(root: string, files: Files, graph: ReturnType<typeof pageGraph>, client: Iterable<string> = []): { byRoute: Map<string, string>; sheets: Map<string, string[]> } {
   const key = (f: string) => normalizePath(real(f))
   const known = new Map<string, boolean>()
   const styled = (f: string) => {
@@ -63,6 +65,12 @@ export function styleGroups(root: string, files: Files, graph: ReturnType<typeof
     const mine = new Map([...components, pageOf.get(route) ?? ''].filter((f) => f && styled(f)).map((f) => [key(f), f]))
     for (const k of mine.keys()) reached.add(k)
     sets.set(route, [...mine.values()])
+  }
+  const shell = new Set(client)
+  if (shell.size) {
+    for (const r of ['/404', '/500']) shell.add(r)
+    const together = [...new Map([...shell].flatMap((r) => sets.get(r) ?? []).map((f) => [key(f), f])).values()]
+    for (const r of shell) if (sets.has(r)) sets.set(r, together)
   }
   const unreached = files.components(root).filter((f) => !reached.has(key(f)) && styled(f))
   const order = styleOrder(root, files)

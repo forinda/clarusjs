@@ -21,9 +21,14 @@ beforeAll(async () => {
   w('src/pages/index.tscl', '<main><h1>Home</h1><status-badge /></main>\n')
   w('src/pages/a.tscl', '<main><h1>A</h1><promo-box /><status-badge /></main>\n')
   w('src/pages/b.tscl', '<main><h1>B</h1><status-badge /></main>\n')
+  // client routes: the shell links every client page's styles, so they share one sheet (each component once)
+  w('src/components/blue-title.tscl', '<p>t</p>\n<style> h2 { --t: blue-title } </style>\n')
+  w('src/components/red-title.tscl', '<p>t</p>\n<style> h2 { --r: red-title } </style>\n')
+  w('src/pages/app/x.tscl', '<main><h2>X</h2><blue-title /><red-title /></main>\n')
+  w('src/pages/app/y.tscl', '<main><h2>Y</h2><blue-title /></main>\n')
   mkdirSync(resolve(root, 'node_modules'))
   symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
-  await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs()] })).buildApp()
+  await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs({ routes: { '/app/*': 'client' } })] })).buildApp()
 }, 120_000)
 
 test('#824 P1: a page links only the styles of the components it uses (and of those no page reaches)', () => {
@@ -36,4 +41,16 @@ test('#824 P1: a page links only the styles of the components it uses (and of th
   // same components, same sheet
   expect(sheets('b/index.html')).toEqual([home])
   expect(sheets('index.html')).toHaveLength(1)
+})
+
+test('#824 P1 review: client routes share one sheet, so the shell (which links every client page\'s) has each component\'s rules once, in order', () => {
+  const [x] = sheets('app/x/index.html')
+  expect(sheets('app/x/index.html')).toEqual([x])
+  expect(sheets('app/y/index.html')).toEqual([x])
+  const css = read(x!)
+  expect(css.indexOf('blue-title')).toBeGreaterThan(-1)
+  expect(css.lastIndexOf('blue-title')).toBe(css.indexOf('blue-title'))
+  expect(css.indexOf('blue-title')).toBeLessThan(css.indexOf('red-title')) // styleOrder: by file name
+  // a static page that uses blue-title alone has its own
+  expect(sheets('index.html')).not.toEqual([x])
 })

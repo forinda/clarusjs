@@ -313,7 +313,9 @@ its root's own bindings would overwrite in its props as `__cl_attrs` (`shipAttrs
 (a plain one warns, for one minor version, since it used to be scoped). In a
 build, a page links one stylesheet with the styles of the components it uses (its layouts', and everything they
 reach), in the order dev links them one by one, plus those of components no page reaches (views for `render(name)`);
-pages that use the same components share it (#824 P1). Before 0.39 every page linked every component's.
+pages that use the same components share it (#824 P1); client routes share one (their shell links every one's), and the
+fragment navigator turns off the `cl-styles-*` sheets a new page doesn't list. Before 0.38 every page linked every
+component's.
 
 `@import './x.css'` declares a stylesheet a component needs. Each page links
 the stylesheets it imports, directly or through its components (dependencies

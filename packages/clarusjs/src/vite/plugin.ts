@@ -435,7 +435,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         if (options.fragments) add(NAV_ENTRY, here('../runtime/fragments'))
         const graph = pageGraph(appRoot, files, aliases)
         // Each page's component stylesheet (#824 P1): one entry per set of components pages use.
-        for (const [name, file] of writeStyles(appRoot, files, styleGroups(appRoot, files, graph).sheets)) add(name, file)
+        for (const [name, file] of writeStyles(appRoot, files, styleGroups(appRoot, files, graph, client.keys()).sheets)) add(name, file)
         const components = files.components(appRoot)
         const finding = progress('finding islands', components.length, say)
         let islands = 0
