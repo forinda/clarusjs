@@ -447,7 +447,7 @@ const paragraphs = (md) =>
     /** @type {string} */ (inner)
       .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/g, (_, code) => {
         // A delimiter longer than any run of backticks inside, padded where the code starts or ends with one (#916 review)
-        const ticks = '`'.repeat(Math.max(0, ...(code.match(/`+/g) ?? []).map((run) => run.length)) + 1)
+        const ticks = '`'.repeat(Math.max(0, ...(code.match(/`+/g) ?? []).map((/** @type {string} */ run) => run.length)) + 1)
         const pad = /^`|`$/.test(code) ? ' ' : ''
         return ticks + pad + code + pad + ticks
       })
