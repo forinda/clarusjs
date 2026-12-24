@@ -9,6 +9,6 @@
     "clarusjs": "workspace:*"
   },
   "devDependencies": {
-    "vite": "^8.4.2"
+    "vite": "^8.4.6"
   }
 }
