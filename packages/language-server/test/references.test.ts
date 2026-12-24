@@ -140,3 +140,22 @@ test('#1765: a script import of a .tscl file is renamed with its tags, and its p
   const moved = apply(project, fileRenameEdits([project], [[at('src/components/card.tscl'), at('src/ui/card.tscl')]]))
   expect(moved[at('src/pages/script.tscl')]).toContain("import Card from '../ui/card.tscl'")
 })
+
+test('#879·2 review: references reach every app of a monorepo that imports the shared component', async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'cl-ls-refs-mono-'))
+  const tree = {
+    'shared/card.tscl': '<div></div>\n',
+    'apps/web/package.json': '{}', 'apps/web/src/pages/index.tscl': "@import card from '../../../../shared/card.tscl'\n<card />\n",
+    'apps/docs/package.json': '{}', 'apps/docs/src/pages/index.tscl': "@import card from '../../../../shared/card.tscl'\n<card />\n",
+  }
+  for (const [p, t] of Object.entries(tree)) { mkdirSync(dirname(resolve(root, p)), { recursive: true }); writeFileSync(resolve(root, p), t) }
+  const compiler = await loadCompiler(root, false, () => {})
+  const web = new Project(resolve(root, 'apps/web'), compiler)
+  const docs = new Project(resolve(root, 'apps/docs'), compiler)
+  await web.load(); await docs.load()
+  const page = resolve(root, 'apps/web/src/pages/index.tscl')
+  const text = tree['apps/web/src/pages/index.tscl']
+  const found = references(web, page, text, text.indexOf('<card') + 2, [web, docs])
+  expect(new Set(found.map((l) => URI.parse(l.uri).fsPath))).toEqual(new Set([page, resolve(root, 'apps/docs/src/pages/index.tscl')]))
+  expect(found).toHaveLength(4) // each app's import name and tag
+})

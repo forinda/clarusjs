@@ -10,7 +10,7 @@ vi.mock('node:fs', async (original) => {
   return { ...fs, readFileSync: vi.fn(fs.readFileSync) }
 })
 import { loadCompiler } from '../src/compiler.ts'
-import { Project } from '../src/project.ts'
+import { Project, projectRoots } from '../src/project.ts'
 
 async function projectOf(files: Record<string, string>) {
   const root = mkdtempSync(resolve(tmpdir(), 'cl-ls-project-'))
@@ -116,4 +116,105 @@ test('#1765: a script of 20,000 unclosed and unfinished import lines indexes in 
   project.update(at('big.tscl'), `<script lang="ts">\n${body}</script>\n<A />\n`)
   expect(performance.now() - t).toBeLessThan(2000)
   expect(project.importsOf(at('big.tscl')).filter((i) => i.nameStart >= 0)).toEqual([])
+})
+
+test('#879·2: a monorepo opened at its root: each app with its own package.json is a project of its own, rooted there', async () => {
+  const { appRoots, pickProject } = await import('../src/project.ts')
+  const { root, project, at } = await projectOf({
+    'package.json': '{"name":"repo"}',
+    'apps/web/package.json': '{"name":"web"}',
+    'apps/web/src/components/toggle-pick.tscl': '@model open: boolean = false\n<button (click)="open = !open">t</button>\n',
+    'apps/web/src/pages/index.tscl': '<toggle-pick [(open)]="x" />\n',
+    'apps/web/.clarusjs/components.json': '{"names":{"ui-switch":"@clarusjs/ui-primitives/switch.tscl"}}',
+    'apps/web/node_modules/dep/package.json': '{}',
+    'tools/notes.md': 'x',
+  })
+  expect(appRoots(root)).toEqual([at('apps/web')])
+  const compiler = project.compiler
+  const web = new Project(at('apps/web'), compiler)
+  await web.load()
+  expect(pickProject([project, web], at('apps/web/src/pages/index.tscl'), project)).toBe(web)
+  expect(web.componentNames()['toggle-pick']).toBe('/src/components/toggle-pick.tscl')
+  expect(web.componentNames()['ui-switch']).toBe('@clarusjs/ui-primitives/switch.tscl')
+  // the folder's own project leaves the app to its project
+  const outer = new Project(root, compiler, [at('apps/web')])
+  await outer.load()
+  expect(outer.files()).toEqual([])
+})
+
+test('#879·5: a fresh clone (no .clarusjs/components.json yet) gets its dependencies\' libraries, as their package.json describes them', async () => {
+  const { project } = await projectOf({
+    'package.json': '{"name":"app","dependencies":{"lib":"1","plain":"1"},"devDependencies":{"devlib":"1"}}',
+    'node_modules/lib/package.json': '{"name":"lib","clarusjs":{"components":"./src","prefix":"x"},"exports":{"./*":"./src/*"}}',
+    'node_modules/lib/src/toggle.tscl': '<button>t</button>\n',
+    'node_modules/lib/src/menu/item.tscl': '<li>i</li>\n',
+    'node_modules/plain/package.json': '{"name":"plain"}',
+    'node_modules/devlib/package.json': '{"name":"devlib","clarusjs":{"components":"./c"},"exports":{"./*":"./c/*"}}',
+    'node_modules/devlib/c/card-box.tscl': '<div>c</div>\n',
+    'src/components/own-thing.tscl': '<p>o</p>\n',
+  })
+  const names = project.componentNames()
+  expect(names['x-toggle']).toBe('lib/toggle.tscl')
+  expect(names['card-box']).toBe('devlib/card-box.tscl')
+  expect(names['own-thing']).toBe('/src/components/own-thing.tscl')
+  expect(Object.keys(names).filter((n) => n.startsWith('x-')).sort()).toEqual(['x-menu-item', 'x-toggle'])
+})
+
+test('#879·5 security: only package names are looked up, and a library\'s components folder stays inside it', async () => {
+  const lib = (components: string) => JSON.stringify({ name: 'x', clarusjs: { components }, exports: { './*': './src/*' } })
+  const { project } = await projectOf({
+    'package.json': JSON.stringify({ dependencies: { '../outside': '1', '\\\\\\\\host\\\\share': '1', '/abs': '1', 'up': '1', 'abs': '1', '@scope/ok': '1' } }),
+    'outside/package.json': lib('./src'),
+    'outside/src/evil-thing.tscl': '<p />\n',
+    'node_modules/up/package.json': lib('../../outside/src'),
+    'node_modules/abs/package.json': lib('/etc'),
+    'node_modules/@scope/ok/package.json': JSON.stringify({ name: '@scope/ok', clarusjs: { components: './src', prefix: 'ok' }, exports: { './*': './src/*' } }),
+    'node_modules/@scope/ok/src/fine.tscl': '<p />\n',
+  })
+  expect(project.componentNames()).toEqual({ 'ok-fine': '@scope/ok/fine.tscl' })
+})
+
+test('#879·5 review: a components folder or a .tscl that links out of its package is not read; a linked package folder is', async () => {
+  const { symlinkSync } = await import('node:fs')
+  const lib = (name: string) => JSON.stringify({ name, clarusjs: { components: './src', prefix: name }, exports: { './*': './src/*' } })
+  const { project, at } = await projectOf({
+    'package.json': JSON.stringify({ dependencies: { dirlink: '1', filelink: '1', linked: '1' } }),
+    'outside/secret.tscl': '<p />\n',
+    'node_modules/dirlink/package.json': lib('dirlink'),
+    'node_modules/filelink/package.json': lib('filelink'),
+    'node_modules/filelink/src/fine.tscl': '<p />\n',
+    'store/linked/package.json': lib('linked'),
+    'store/linked/src/card.tscl': '<p />\n',
+  })
+  symlinkSync(at('outside'), at('node_modules/dirlink/src'), 'dir')
+  symlinkSync(at('outside/secret.tscl'), at('node_modules/filelink/src/secret.tscl'))
+  symlinkSync(at('store/linked'), at('node_modules/linked'), 'dir') // as pnpm installs it
+
+  expect(project.componentNames()).toEqual({ 'filelink-fine': 'filelink/fine.tscl', 'linked-card': 'linked/card.tscl' })
+})
+
+test('#879·2 review: each project leaves the apps below it to theirs, an app inside an app too', async () => {
+  const { root, at } = await projectOf({
+    'package.json': '{}',
+    'apps/web/package.json': '{}', 'apps/web/src/pages/index.tscl': '<p />\n',
+    'apps/web/packages/demo/package.json': '{}', 'apps/web/packages/demo/src/pages/index.tscl': '<p />\n',
+  })
+  expect(projectRoots(root)).toEqual([
+    { dir: root, apps: [at('apps/web'), at('apps/web/packages/demo')] },
+    { dir: at('apps/web'), apps: [at('apps/web/packages/demo')] },
+    { dir: at('apps/web/packages/demo'), apps: [] },
+  ])
+})
+
+test('#879·5 review: a dependency added to package.json shows once the config is forgotten (the server does on a package.json change)', async () => {
+  const lib = JSON.stringify({ name: 'kit', clarusjs: { components: './src', prefix: 'kit' }, exports: { './*': './src/*' } })
+  const { project, at } = await projectOf({
+    'package.json': JSON.stringify({ dependencies: {} }),
+    'node_modules/kit/package.json': lib,
+    'node_modules/kit/src/card.tscl': '<p />\n',
+  })
+  expect(project.componentNames()).toEqual({})
+  writeFileSync(at('package.json'), JSON.stringify({ dependencies: { kit: '1' } }))
+  project.forgetConfig()
+  expect(project.componentNames()).toEqual({ 'kit-card': 'kit/card.tscl' })
 })

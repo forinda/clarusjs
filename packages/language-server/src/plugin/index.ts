@@ -15,7 +15,7 @@ export function sourceUri(context: LanguageServiceContext, uri: string): string 
   return context.decodeEmbeddedDocumentUri?.(URI.parse(uri))?.[0].toString() ?? uri
 }
 
-export function createTsclServicePlugin(projectFor: (path: string) => Project): LanguageServicePlugin {
+export function createTsclServicePlugin(projectFor: (path: string) => Project, allProjects: () => Project[] = () => []): LanguageServicePlugin {
   return {
     name: 'clarusjs',
     capabilities: {
@@ -77,7 +77,7 @@ export function createTsclServicePlugin(projectFor: (path: string) => Project): 
         },
         provideReferences(document, position) {
           const doc = open(document)
-          return doc && references(doc.project, doc.path, doc.text, offsetAt(doc.text, position))
+          return doc && references(doc.project, doc.path, doc.text, offsetAt(doc.text, position), [doc.project, ...allProjects()])
         },
         provideRenameRange(document, position) {
           const doc = open(document)

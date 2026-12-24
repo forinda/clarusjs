@@ -170,6 +170,19 @@ test('transform: a library component used by name (from .clarusjs/components.jso
   expect(out.text).toContain('from "@acme/ui/dialog.tscl"')
 })
 
+test('#879·5: before any run writes .clarusjs/components.json, a dependency\'s library component is imported by its package path', () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'cl-map-fresh-'))
+  const files: Record<string, string> = {
+    'package.json': JSON.stringify({ dependencies: { '@acme/ui': '1' } }),
+    'node_modules/@acme/ui/package.json': JSON.stringify({ name: '@acme/ui', exports: { './*': './src/*' }, clarusjs: { components: './src', prefix: 'acme' } }),
+    'node_modules/@acme/ui/src/dialog.tscl': '<dialog />\n',
+    'src/pages/index.tscl': '<acme-dialog />\n',
+  }
+  for (const [path, text] of Object.entries(files)) { mkdirSync(dirname(resolve(root, path)), { recursive: true }); writeFileSync(resolve(root, path), text) }
+  const out = transform({ fileName: resolve(root, 'src/pages/index.tscl'), content: files['src/pages/index.tscl']! })
+  expect(out.text).toContain('from "@acme/ui/dialog.tscl"')
+})
+
 test('#review: a library name an app component shadowed comes back once that component is gone (no run in between)', async () => {
   const { componentNames } = await import('../../src/vite/libraries.ts')
   const root = mkdtempSync(resolve(tmpdir(), 'cl-map-shadow-'))
