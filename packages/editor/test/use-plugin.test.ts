@@ -4,7 +4,8 @@
 // PluginSpec path still there.
 import { afterEach, expect, test, vi } from 'vitest'
 import { Decoration, DecorationSet, TextSelection } from '../src/pm.ts'
-import { createEditor, type Editor } from '../src/core/editor.ts'
+import { createEditor } from './editors.ts'
+import type { Editor } from '../src/core/editor.ts'
 import { defineExtension } from '../src/core/extension.ts'
 import { definePlugin } from '../src/core/plugin.ts'
 import { composerExtensions } from '../src/extensions/composer.ts'

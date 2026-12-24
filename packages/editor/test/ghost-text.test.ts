@@ -3,7 +3,7 @@
 // Tab accepts, Escape dismisses, typing or moving dismisses; an open list's own Tab wins; a hint for screen readers.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { TextSelection } from 'prosemirror-state'
-import { createEditor } from '../src/core/editor.ts'
+import { createEditor } from './editors.ts'
 import { base } from '../src/extensions/base.ts'
 import { history } from '../src/extensions/history.ts'
 import { ghostText } from '../src/extensions/ghost-text.ts'

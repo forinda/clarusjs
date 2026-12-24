@@ -3,7 +3,8 @@
 // block), and the optional handle: labelled, reachable, a drag of its block through ProseMirror's own drag and drop.
 import { afterEach, expect, test } from 'vitest'
 import { NodeSelection, TextSelection } from 'prosemirror-state'
-import { createEditor, type Editor } from '../src/core/editor.ts'
+import { createEditor } from './editors.ts'
+import type { Editor } from '../src/core/editor.ts'
 import { base } from '../src/extensions/base.ts'
 import { history } from '../src/extensions/history.ts'
 import { moveBlocks } from '../src/extensions/move-blocks.ts'
