@@ -19,7 +19,7 @@ test('every part checks clean under strict TypeScript 7.1 with the content mappe
     contentMappers: [{ package: 'clarusjs', extensions: ['.tscl'] }],
     include: [resolve(import.meta.dirname, '../src/*.tscl')],
   }))
-  const run = spawnSync(process.execPath, [resolve(clarusjs, 'node_modules/typescript-beta/bin/tsc'), '-p', root, '--runExternalCode', '--pretty', 'false'], { encoding: 'utf8' })
+  const run = spawnSync(process.execPath, [resolve(clarusjs, 'node_modules/typescript/bin/tsc'), '-p', root, '--runExternalCode', '--pretty', 'false'], { encoding: 'utf8' })
   rmSync(root, { recursive: true, force: true })
   const errors = run.stdout.split('\n').filter((l) => l.includes('error TS')).map((l) => l.replace(/^.*\/src\//, ''))
   expect(errors).toEqual([])
