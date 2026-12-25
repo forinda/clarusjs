@@ -164,6 +164,7 @@ export type LoadContext = {
     url: URL;
     status(code: number): void;
     platform?: Platform;
+    fetch: typeof fetch;
     posted?: Posted;
 };
 

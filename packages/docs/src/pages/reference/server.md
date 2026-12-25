@@ -12,10 +12,10 @@ description: "Server code: load()'s context (cookies, locals), handle(), handleE
 ## LoadContext
 
 ```ts
-type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform; posted?: Posted }
+type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform; fetch: typeof fetch; posted?: Posted }
 ```
 
-What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, `url` {since=0.25.0}, `status()` {since=0.28.0}, [`platform`](#platform) {since=0.29.0} and `posted` {since=0.38.0}: on a server page whose form post failed, what was sent and the errors (see [fail()](#fail)).
+What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, `url` {since=0.25.0}, `status()` {since=0.28.0}, [`platform`](#platform) {since=0.29.0}, [`fetch`](#fetch) {since=0.41.0} and `posted` {since=0.38.0}: on a server page whose form post failed, what was sent and the errors (see [fail()](#fail)).
 
 `url` is the page's URL, with its query. When [fragment navigation](/guide/fragment-navigation) or the [client router](/guide/client-routes) fetches the page as `/index.frag.html` or `/__data.json`, `url` (and `request.url`) are still the page's, so `url.pathname` is the same either way. A route built once (static, or a client route's data) can read `url.pathname` but not its query: it is built without one, for everyone, so reading `url.search` or `url.searchParams` there is an error naming the route, as cookies and headers are. Make the route `'server'` to read the query.
 
@@ -34,6 +34,23 @@ export function load({ params, cookies, locals }: LoadContext) {
   return { id: params.id, user: locals.user, theme: cookies.get('theme') ?? 'light' }
 }
 ```
+
+### fetch() {since=0.41.0}
+
+```ts
+// src/pages/account.load.ts (a server route)
+export async function load({ fetch }: LoadContext) {
+  const orders = await (await fetch('/api/orders')).json()
+  return { orders }
+}
+```
+
+`fetch` on a `load()`, guard or endpoint context answers this site's own URLs in process, with no HTTP: the request runs through `handle()`, the guards and the endpoint as a visitor's would, with the visitor's `Cookie` and `Authorization` headers. A relative URL is this site's. Any other origin goes to the global `fetch`. When the request it runs for came from this site, a write through it passes the cross-site check, since it comes from the site itself. When that request came from another site, the inner request carries that request's `Origin` and `Referer` and is marked cross-site, so it can't be used to launder a write. So a loader or a tool can reuse an endpoint without repeating its checks or bypassing them.
+
+- **`Set-Cookie` stays on the inner answer:** a cookie the endpoint sets doesn't reach the visitor. Set it on the outer `cookies` too, if it should.
+- **A page built once fetches without credentials:** on a static page, `fetch` sends no `Cookie` or `Authorization`, in `vite dev` too, as at build time.
+- **Ten requests deep, it fails:** an endpoint that fetches itself is stopped, rather than looping.
+- **Build a URL from input with care:** `` fetch(`/api/${input}`) `` with a visitor's input can name any of the site's routes, with that visitor's cookies, as a write from the site itself.
 
 ### status()
 

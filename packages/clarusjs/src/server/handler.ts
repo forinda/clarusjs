@@ -249,7 +249,7 @@ export interface Platform {}
  * @stability stable
  * @see https://clarusjs.com/reference/server#loadcontext
  */
-export type LoadContext = { params: Params; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform; /** A form post to this page that failed (#1754): its `POST` returned fail(), or a body that failed its schema. */ posted?: Posted }
+export type LoadContext = { params: Params; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform; /** fetch, with this site's own URLs answered in process: through handle() and guards, with the visitor's cookies (#872). */ fetch: typeof fetch; /** A form post to this page that failed (#1754): its `POST` returned fail(), or a body that failed its schema. */ posted?: Posted }
 
 /**
  * What a folder's `+guard.ts` gets (#457): the page's load() context plus the URL. Return a `Response` (such as
@@ -813,6 +813,56 @@ export function createHandler(
   const siteLimit = bodyLimit(undefined, options.bodyLimit)
   // What the host passed with each request (#1613), for the contexts made while answering it.
   const platforms = new WeakMap<Request, Platform>()
+  // #872 P5: the context's fetch. A same-origin URL is answered by this handler in process, with the visitor's
+  // cookies and Authorization; any other URL is the global fetch. Its Set-Cookie stays on the inner answer. It speaks
+  // for the site (its Origin, so a write passes the cross-site check) only when the request it runs for came from the
+  // site; otherwise the inner request carries that request's Origin, Referer and Sec-Fetch-Site, so another site's
+  // request can't launder a write through it. A page built once fetches without the visitor's credentials, as the
+  // build does. Ten requests deep, it stops: a loop (the depth follows a status page's request too, in sitePage).
+  const depths = new WeakMap<Request, number>()
+  const fetchers = new WeakMap<Request, typeof fetch>()
+  const anonymous = new WeakMap<Request, typeof fetch>()
+  const fromSite = (r: Request): boolean => {
+    const mark = r.headers.get('sec-fetch-site')
+    if (mark === 'same-origin' || mark === 'none') return true
+    // credentials a browser sends by itself (Basic, Digest, Negotiate, NTLM), with no Origin or Referer: not the site's
+    if (!r.headers.has('origin') && !r.headers.has('referer') && /^(basic|digest|negotiate|ntlm)\b/i.test(r.headers.get('authorization') ?? '')) return false
+    // otherwise as a write is judged: with the visitor's cookies but nothing saying where it came from, not the site's
+    return sameOrigin(r, options.site?.url, options.csrf?.trustedOrigins)
+  }
+  const fetchFor = (outer: Request, credentials = true): typeof fetch => {
+    const cache = credentials ? fetchers : anonymous
+    let own = cache.get(outer)
+    if (own) return own
+    own = (input, init) => {
+      const inner = new Request(input instanceof Request ? input : new URL(input, outer.url), init)
+      const origin = new URL(outer.url).origin
+      if (new URL(inner.url).origin !== origin) return globalThis.fetch(inner)
+      const depth = (depths.get(outer) ?? 0) + 1
+      if (depth > 10) return Promise.reject(new Error(`fetch(${new URL(inner.url).pathname}): ten requests deep in this server's own fetches, a loop`))
+      const headers = new Headers(inner.headers)
+      if (credentials) for (const name of ['cookie', 'authorization']) if (!headers.has(name) && outer.headers.has(name)) headers.set(name, outer.headers.get(name)!)
+      if (fromSite(outer)) {
+        if (!headers.has('origin')) headers.set('origin', origin)
+        headers.delete('sec-fetch-site')
+      } else {
+        for (const name of ['origin', 'referer']) {
+          const value = outer.headers.get(name)
+          if (value === null) headers.delete(name)
+          else headers.set(name, value)
+        }
+        // another site's, whatever the outer mark said (same-site, or none): a write passes only from a trusted origin
+        headers.set('sec-fetch-site', 'cross-site')
+      }
+      const request = new Request(inner, { headers })
+      depths.set(request, depth)
+      // the visitor's platform, but not an adapter's "only the 404 page" mark: the inner request is a request of its own
+      const platform = platforms.get(outer) as (Platform & Record<symbol, unknown>) | undefined
+      return handler.fetch(request, platform?.[NOT_FOUND] ? Object.create(platform, { [NOT_FOUND]: { value: false } }) : platform)
+    }
+    cache.set(outer, own)
+    return own
+  }
   const listedRoute = (path: string) => routes.find((r) => r.path === path || `${r.path.replace(/\/$/, '')}/${DATA}` === path)
   const handler: ReturnType<typeof createHandler> = {
     routes: routes.map((r) => r.path).sort(),
@@ -982,6 +1032,8 @@ export function createHandler(
     // the same platform as the request it answers (#1711 review)
     const platform = platforms.get(request)
     if (platform) platforms.set(statusRequest, platform)
+    const depth = depths.get(request)
+    if (depth) depths.set(statusRequest, depth) // its load()'s fetches count from the request it answers (#872)
     const page = await answer(statusRequest, cookies, locals, visitor, true)
     // 200, or the page's own HTML at this status (its load() called status()); never an error() or a failure.
     if (page.status !== 200 && (page.status !== status || errorStatus(page) || !page.headers.get('content-type')?.startsWith('text/html'))) return undefined
@@ -1042,7 +1094,7 @@ export function createHandler(
         // Its folders' guards first (#457), per request like the endpoint.
         try {
           // A prerendered one (#872) is built once, a public file: under a guard it fails, in dev too, as a static page does.
-          const stop = await guarded(found.route.file, built(found.route), { request, params: found.params, cookies, locals, url: new URL(request.url), platform: platforms.get(request) })
+          const stop = await guarded(found.route.file, built(found.route), { request, params: found.params, cookies, locals, url: new URL(request.url), platform: platforms.get(request), fetch: fetchFor(request) })
           if (stop) {
             visitor.only = true
             // As callEndpoint() answers HEAD: the guard's answer without its body.
@@ -1063,7 +1115,7 @@ export function createHandler(
           if (options.dev) throw err
           return failure(`${found.route.file}: import failed: ${(err as Error)?.message ?? err}`, err)
         }
-        const context = { request, params: found.params, cookies, locals, url: new URL(request.url), platform: platforms.get(request) }
+        const context = { request, params: found.params, cookies, locals, url: new URL(request.url), platform: platforms.get(request), fetch: fetchFor(request) }
         // For a defineHandler() without its own bodyLimit (#1619): its file's config.bodyLimit (#1609), its folders'
         // (+config.ts, #1621; api.dirs, #1620), else the site's; not enumerable, so not in what a handler spreads.
         Object.defineProperty(context, SITE_LIMIT, { value: fileLimit(mod) ?? folderLimit(found.route.file) ?? siteLimit })
@@ -1151,7 +1203,7 @@ export function createHandler(
       // A guard over a route built once would never run in production: an error.
       if (mode === 'static' && !statusPage) {
         try {
-          await guarded(found.route.file, true, { params: found.params, locals, request, cookies, url: new URL(request.url), platform: platforms.get(request) })
+          await guarded(found.route.file, true, { params: found.params, locals, request, cookies, url: new URL(request.url), platform: platforms.get(request), fetch: fetchFor(request) })
         } catch (err) {
           return fail((err as Error).message, err)
         }
@@ -1161,7 +1213,7 @@ export function createHandler(
       try {
         // A status page renders within this request, whatever its mode: its guards run per request when they run.
         const guard = !statusPage || data[`/${found.route.file.replace(/\.[^./]+$/, '.load.ts')}`]
-        const stop = guard && !publicShell ? await guarded(found.route.file, !statusPage && mode !== 'server' && !perData, { params: found.params, locals, request: pageRequest, cookies, url, platform: platforms.get(request) }) : undefined
+        const stop = guard && !publicShell ? await guarded(found.route.file, !statusPage && mode !== 'server' && !perData, { params: found.params, locals, request: pageRequest, cookies, url, platform: platforms.get(request), fetch: fetchFor(request) }) : undefined
         if (stop) return errored(stop)
       } catch (err) {
         return fail((err as Error).message, err)
@@ -1186,7 +1238,7 @@ export function createHandler(
         const refuse = (why = '') => new Response(`Method Not Allowed${why}`, { status: 405, headers: { allow: 'GET, HEAD', 'content-type': 'text/plain; charset=utf-8' } })
         if (wantsData || wantsFrag || statusPage || typeof mod?.POST !== 'function') return refuse()
         if (mode !== 'server') return refuse(`: ${found.route.path} takes a POST only as a 'server' route (routes in vite.config.ts): a static or client route is built once, as files`)
-        const context = { request, params: found.params, cookies, locals, url, platform: platforms.get(request) }
+        const context = { request, params: found.params, cookies, locals, url, platform: platforms.get(request), fetch: fetchFor(request) }
         Object.defineProperty(context, SITE_LIMIT, { value: fileLimit(mod) ?? folderLimit(found.route.file) ?? siteLimit })
         const answer = (await timed('endpoint', dataFile, () => callEndpoint(dataFile, { POST: mod!.POST, csrf: mod!.csrf }, context, { ...options, report })))!
         posted = (answer as unknown as Record<symbol, Posted | undefined>)[FAILED]
@@ -1204,7 +1256,7 @@ export function createHandler(
             if (!Number.isInteger(code) || (code !== 200 && (code < 400 || code > 599))) throw new Error(`status(${code}): a page is served with 200 or an error status (400 to 599)`)
             status = code
           }
-          const run = () => mod.load!({ params: found.params, locals, status: setStatus, platform: platforms.get(request), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }), ...(posted && { posted }) })
+          const run = () => mod.load!({ params: found.params, locals, status: setStatus, platform: platforms.get(request), fetch: fetchFor(request, !once), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }), ...(posted && { posted }) })
           // Prerendering a client page: its shell's load() is its __data.json's too (prerender asks for both, in that
           // order), so the shell's head and the data describe the same page. The data request takes it. A server (or dev)
           // loads on every request: a shell nobody asks the data for would otherwise stay here.
@@ -1244,7 +1296,7 @@ export function createHandler(
       if (componentFiles.length) {
         const once = mode !== 'server'
         const refuse = () => { throw new Error("status() sets a page's status: call it in the page's own load()") }
-        const context = { params: found.params, locals, status: refuse, platform: platforms.get(request), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) }
+        const context = { params: found.params, locals, status: refuse, platform: platforms.get(request), fetch: fetchFor(request, !once), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) }
         try {
           componentData = new Map(await Promise.all(componentFiles.map(async (file) => {
             const name = file.replace(/^\//, '')
