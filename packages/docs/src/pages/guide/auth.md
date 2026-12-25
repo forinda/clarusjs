@@ -230,7 +230,7 @@ if (browser) {
   </script>
   ```
 
-- **Sign out with a full load** (`location.assign('/')`), or key what stays across pages by the user: a store, and a [`data-cl-persist`](/guide/fragment-navigation) island, keep their values across navigations, so they would show the old user's data to the next one.
+- **Sign out with a full load** (`location.assign('/')`), or key what stays across pages by the user: a store, and a [`data-cl-persist`](/guide/fragment-navigation) island, keep their values across navigations, so they would show the old user's data to the next one. With a service worker that caches pages, such as a Workbox setup, clear its caches first ([Offline](/guide/offline#with-vite-plugin-pwa-or-workbox)): `for (const key of await caches.keys()) await caches.delete(key)`. clarusjs's own worker never keeps a signed-in page.
 
 ### Auth SDKs
 
