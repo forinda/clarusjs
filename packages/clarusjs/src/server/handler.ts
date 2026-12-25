@@ -186,7 +186,19 @@ export interface Locals {}
  * @stability stable
  * @see https://clarusjs.com/reference/server#cookies
  */
-export type CookieOptions = { path?: string; domain?: string; maxAge?: number; expires?: Date; httpOnly?: boolean; secure?: boolean; sameSite?: 'lax' | 'strict' | 'none' }
+export type CookieOptions = {
+  path?: string
+  domain?: string
+  maxAge?: number
+  expires?: Date
+  httpOnly?: boolean
+  secure?: boolean
+  sameSite?: 'lax' | 'strict' | 'none'
+  /** Partitioned (CHIPS): kept per top-level site, for a page embedded in other sites. Always Secure. */
+  partitioned?: boolean
+  /** Which cookies the browser keeps longest when it has too many for the site (Chromium). */
+  priority?: 'low' | 'medium' | 'high'
+}
 
 /**
  * A request's cookies: read from its `Cookie` header; what's set or deleted goes on the answer as `Set-Cookie`.
@@ -204,7 +216,8 @@ export type Cookies = {
   get(name: string): string | undefined
   getAll(): Record<string, string>
   set(name: string, value: string, options?: CookieOptions): void
-  delete(name: string, options?: Pick<CookieOptions, 'path' | 'domain'>): void
+  /** Removes it. Pass the attributes it was set with (a partitioned one needs `partitioned`); set() in this request gave them already. */
+  delete(name: string, options?: Omit<CookieOptions, 'maxAge' | 'expires'>): void
 }
 
 /**
@@ -1453,6 +1466,7 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(re
   }
   const current = new Map(incoming)
   const out = new Map<string, string>() // name (and path, domain) → Set-Cookie value
+  const given = new Map<string, CookieOptions>() // the same key → the options set() gave it, for a delete() after it
   const write = (name: string, value: string, o: CookieOptions) => {
     if (!TOKEN.test(name)) throw new Error(`cookies.set: ${JSON.stringify(name)} isn't a valid cookie name`)
     const path = o.path ?? '/'
@@ -1461,6 +1475,7 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(re
     const host = /^__host-/i.test(name)
     const prefixed = host || /^__secure-/i.test(name)
     if (prefixed && o.secure === false) throw new Error(`cookies.set: ${name} must be secure (its prefix says so)`)
+    if (o.partitioned && o.secure === false) throw new Error(`cookies.set: ${name} must be secure (browsers drop a partitioned cookie without Secure)`)
     if (host && (path !== '/' || o.domain !== undefined)) throw new Error(`cookies.set: ${name} must have path '/' and no domain (its __Host- prefix says so)`)
     // An attribute value ends at ';': one with ;, a comma, whitespace or a control character would add attributes.
     for (const [key, v] of [['path', path], ['domain', o.domain]] as const) if (v !== undefined && /[;,\s\x00-\x1f\x7f]/.test(v)) throw new Error(`cookies.set: ${key} ${JSON.stringify(v)} has a character a cookie attribute can't hold`)
@@ -1472,8 +1487,11 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(re
     header += `; SameSite=${({ lax: 'Lax', strict: 'Strict', none: 'None' } as const)[o.sameSite ?? 'lax']}`
     // Secure unless the Vite dev server answers: never guessed from the request's URL, which behind a proxy can be
     // http://localhost in production. (Browsers accept Secure cookies on http://localhost, so vite preview works.)
-    if (o.secure ?? (prefixed || !dev)) header += '; Secure'
+    if (o.secure ?? (prefixed || o.partitioned || !dev)) header += '; Secure'
+    if (o.partitioned) header += '; Partitioned'
+    if (o.priority) header += `; Priority=${({ low: 'Low', medium: 'Medium', high: 'High' } as const)[o.priority]}`
     out.set(`${name};${path};${o.domain ?? ''}`, header)
+    given.set(`${name};${path};${o.domain ?? ''}`, o)
   }
   return {
     cookies: {
@@ -1484,9 +1502,10 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(re
         current.set(name, value)
       },
       delete(name, options = {}) {
-        // An expired cookie with the attributes it was set with (Max-Age=0 after them, so it reads as a removal).
-        write(name, '', { ...options, maxAge: undefined })
+        // An expired cookie with the attributes it was set with (Max-Age=0 after them, so it reads as a removal):
+        // those set() gave it in this request, then these.
         const key = `${name};${options.path ?? '/'};${options.domain ?? ''}`
+        write(name, '', { ...given.get(key), ...options, maxAge: undefined, expires: undefined })
         out.set(key, out.get(key)! + '; Max-Age=0')
         current.delete(name)
       },

@@ -96,14 +96,21 @@ declare module 'clarusjs/server' {
 cookies.get(name: string): string | undefined
 cookies.getAll(): Record<string, string>
 cookies.set(name: string, value: string, options?: CookieOptions): void
-cookies.delete(name: string, options?: { path?: string; domain?: string }): void
+cookies.delete(name: string, options?: Omit<CookieOptions, 'maxAge' | 'expires'>): void
 ```
 
 The request's cookies, read from its `Cookie` header. What `set()` and `delete()` change is sent on the answer as `Set-Cookie`, whatever the answer is: the page, its data or fragment, or a `redirect()`. `get()` sees this request's own changes.
 
 ### Options
 
-`CookieOptions`: `path`, `domain`, `maxAge` (seconds), `expires`, `httpOnly`, `secure`, `sameSite` (`'lax'`, `'strict'` or `'none'`).
+`CookieOptions`: `path`, `domain`, `maxAge` (seconds), `expires`, `httpOnly`, `secure`, `sameSite` (`'lax'`, `'strict'` or `'none'`), `partitioned` and `priority`.
+
+`delete()` takes the same options but `maxAge` and `expires`: a browser removes a cookie only for a removal with the attributes it was set with. A cookie `set()` earlier in the same request is removed with the ones `set()` gave it.
+
+### Partitioned and priority {since=0.41.0}
+
+- `partitioned: true` adds `Partitioned` (CHIPS): the browser keeps the cookie per top-level site, for a page embedded in other sites (with `sameSite: 'none'`). It is always `secure`, in the dev server too; `secure: false` with it is an error. Delete it with `partitioned: true` as well.
+- `priority: 'low' | 'medium' | 'high'` adds `Priority`: which cookies Chromium keeps longest when a site has too many.
 
 ### Caveats
 
