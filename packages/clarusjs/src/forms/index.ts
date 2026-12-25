@@ -216,10 +216,11 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
   }
 
   // A message, written: a message element may hold an island's {{ error }} (#1827), whose markers must stay for it to
-  // attach later: the text goes after the first, other content goes, as textContent would
+  // attach later: the text goes before its closing <!--]--> (an author's comment may come first), other content goes,
+  // as textContent would
   const say = (box: HTMLElement, text: string) => {
-    const marks = [...box.childNodes].filter((n) => n.nodeType == 8)
-    marks.length ? (box.replaceChildren(...marks), marks[0]!.after(text)) : (box.textContent = text)
+    const marks = [...box.childNodes].filter((n) => n.nodeType == 8), end = marks.find((n) => (n as Comment).data == ']')
+    end ? (box.replaceChildren(...marks), end.before(text)) : (box.textContent = text)
     box.hidden = !text
   }
 
@@ -617,7 +618,8 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       try {
         retry()
         // A server error no field has (#1828): no change to a field clears it, so a new attempt does
-        for (const p in server) if (!fields().some((f) => f.path == p)) delete server[p]
+        const bound = new Set(fields().map((f) => f.path))
+        for (const p in server) if (!bound.has(p)) delete server[p]
         await settle()
         refresh()
         if (!toFirstError()) return false

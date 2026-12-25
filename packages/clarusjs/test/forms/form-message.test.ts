@@ -135,7 +135,7 @@ for (const [name, check] of [['returns one', () => ({ '': 'Try another combinati
 test('#1827: writing a message keeps the markers of a {{ }} inside the message element, the text inside them', async () => {
   document.body.innerHTML = `<form data-cl-form="0">
   <p data-cl-message="form"><!--[0-->server says<!--]--></p>
-  <label>A <input data-cl-path="a"><small data-cl-message><!--[1--><!--]--></small></label>
+  <label>A <input data-cl-path="a"><small data-cl-message><!-- note --><!--[1--><!--]--></small></label>
   <button>Send</button>
 </form>`
   const values = state<Values>({ a: '', b: '' })
@@ -151,12 +151,12 @@ test('#1827: writing a message keeps the markers of a {{ }} inside the message e
   values.set({ a: 'x', b: '' })
   await f.submit()
   expect(fieldBox.textContent).toBe('Taken')
-  expect(markers(fieldBox)).toEqual(['[1', ']'])
-  expect(fieldBox.childNodes[1]!.textContent).toBe('Taken')
+  expect(markers(fieldBox)).toEqual([' note ', '[1', ']']) // an author's comment first: the text still goes inside the {{ }}
+  expect(fieldBox.childNodes[2]!.textContent).toBe('Taken')
   values.set({ a: 'y', b: '' }) // fixed: the message goes, the markers stay
   await Promise.resolve()
   expect(fieldBox.textContent).toBe('')
-  expect(markers(fieldBox)).toEqual(['[1', ']'])
+  expect(markers(fieldBox)).toEqual([' note ', '[1', ']'])
 })
 
 // #1828: a server error no field has can't be fixed by changing a field: the next submit runs submit again
