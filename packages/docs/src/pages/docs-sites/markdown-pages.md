@@ -46,13 +46,14 @@ next: false
 - Every heading gets an `id` and an anchor link, so `#install` links straight to it. [Choose the id](./links.md#heading-ids) with `{#id}` at the end of the heading.
 - Markdown is static: `{{ value }}` and `@if` in your prose are shown as written, never run as template code.
 
-## Beyond CommonMark {since=0.17.0}
+## Beyond CommonMark
 
 Besides GitHub's tables, alerts and autolinks:
 
-- **Task lists.** `- [ ]` and `- [x]` at the start of a list item become a checkbox, ticked or not, that readers can't change:
+- **Task lists** {since=0.17.0}. `- [ ]` and `- [x]` at the start of a list item become a checkbox, ticked or not, that readers can't change:
 
   - [x] Write the page
   - [ ] Ask for a review
 
   The list gets the class `contains-task-list` and each item `task-list-item`, as on GitHub. A [quiz](./quizzes.md) keeps its own reading of the same list.
+- **Highlights** {since=0.17.0}. `==text==` marks ==a passage== with `<mark>`.

@@ -689,6 +689,15 @@
     vertical-align: -0.1em;
     accent-color: var(--td-accent);
   }
+  mark {
+    background: var(--td-accent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background: color-mix(in srgb, var(--td-accent) 22%, transparent);
+    }
+    color: inherit;
+    padding: 0 0.15em;
+    border-radius: var(--ui-radius-sm, 4px);
+  }
   code {
     font: var(--text-md) var(--mono);
     background: var(--td-code-bg);

@@ -226,6 +226,8 @@ li { margin-bottom: 6px; }
 .contains-task-list { padding-left: 0; }
 .contains-task-list > .task-list-item { list-style: none; }
 .task-list-item-checkbox { margin: 0 0.4em 0 0; vertical-align: -0.1em; accent-color: var(--td-accent); }
+/* ==text== (#914): a tint of the accent, readable in both themes, rather than the browser's yellow */
+mark { background: color-mix(in srgb, var(--td-accent) 22%, transparent); color: inherit; padding: 0 0.15em; border-radius: var(--ui-radius-sm, 4px); }
 
 /* A long inline name breaks rather than widen the page at 320px (WCAG 1.4.10); code blocks scroll in their own box.
    break-word, not anywhere: anywhere also shrinks min-content, so table columns squeeze code mid-word at 375px. */

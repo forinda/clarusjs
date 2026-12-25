@@ -276,3 +276,8 @@ test('#914·9: GFM task lists: - [ ] and - [x] become disabled checkboxes, GitHu
   expect(out).toContain('<li>[ ]no space, not a task</li>')
   expect(() => compile(out, { file: 'pages/x.tscl', target: 'server' })).not.toThrow()
 })
+
+test('#914·9: ==text== is highlighted, as <mark>; not in code', () => {
+  const out = page('Keep ==this part== in mind, not `==code==`.\n')
+  expect(out).toContain('<p>Keep <mark>this part</mark> in mind, not <code>==code==</code>.</p>')
+})
