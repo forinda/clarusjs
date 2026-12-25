@@ -168,6 +168,8 @@ function refocus(): (() => void) | null {
   }
 }
 
+let stateWarned = false
+
 /**
  * Go to `to`, as a link click would: the page's navigator swaps or renders it. Resolves once the new page is shown,
  * and also when the navigation is cancelled or a newer one replaces it (so check `currentUrl` when it matters);
@@ -196,7 +198,14 @@ export async function navigate(to: string | URL, options: { replace?: boolean; s
   const smooth = style.scrollBehavior
   if (!scroll) style.scrollBehavior = 'auto'
   const stayPut = () => scroll || (scrollTo(x, y), (style.scrollBehavior = smooth))
-  if (!navigation) return void (options.replace ? location.replace(String(to)) : location.assign(String(to)), stayPut())
+  if (!navigation) {
+    // A page load carries no history state (#904·9): said once, in development
+    if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV && options.state !== undefined && !stateWarned) {
+      stateWarned = true
+      console.warn('[clarusjs] navigate(): no Navigation API here, so the page loads without its state; keep what it needs in the URL')
+    }
+    return void (options.replace ? location.replace(String(to)) : location.assign(String(to)), stayPut())
+  }
   const keep = (options.focus ?? scroll) === false
   // focus: false (#802): the loader leaves focus where it is and announces nothing after this navigation's swap. Set
   // here, not in the navigator, whose script every page with fragments loads (its size budget): a link click never

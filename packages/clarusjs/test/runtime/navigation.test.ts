@@ -44,6 +44,21 @@ test('without the Navigation API, navigate() is a normal page load', async () =>
   expect(replace).toHaveBeenCalledWith('/b')
 })
 
+// #904·9: a page load can't carry history state, so a state passed without the Navigation API would be dropped
+// silently: development says so (Vite drops it from a production build).
+test('without the Navigation API, a state passed to navigate() is reported in development, once', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.stubGlobal('location', { href: 'http://localhost:3000/', assign: vi.fn(), replace: vi.fn() })
+  const { navigate } = await import('../../src/runtime/navigation.ts')
+  await navigate('/a')
+  expect(warn).not.toHaveBeenCalled()
+  await navigate('/b', { state: { from: 'search' } })
+  await navigate('/c', { state: 1 })
+  expect(warn).toHaveBeenCalledTimes(1)
+  expect(String(warn.mock.calls[0]![0])).toMatch(/^\[clarusjs\] navigate\(\): no Navigation API here, so the page loads without its state/)
+  warn.mockRestore()
+})
+
 test('currentUrl follows the current entry', async () => {
   const navigation = new FakeNavigation()
   vi.stubGlobal('navigation', navigation)
