@@ -60,9 +60,14 @@ test('menu: arrows pass the separator and label; → opens Zoom on its first ite
 
 test('menu: a pointer resting on Zoom opens its submenu; moving to another item closes it', async ({ page }) => {
   const { menu } = await open(page)
-  await menu.getByRole('menuitem', { name: 'Zoom', exact: true }).hover()
   const sub = page.getByRole('menu', { name: 'Zoom' })
-  await expect(sub).toBeVisible()
+  // The anchored list may still be moving into place as the pointer arrives (it then rests on another item, or none):
+  // leave and come back until the rest opens the submenu, as a person's pointer would (a pointer test: no Enter here)
+  await expect(async () => {
+    await page.mouse.move(0, 0)
+    await menu.getByRole('menuitem', { name: 'Zoom', exact: true }).hover()
+    await expect(sub).toBeVisible({ timeout: 1000 })
+  }).toPass()
   await menu.getByRole('menuitem', { name: 'Full screen' }).hover()
   await expect(sub).toBeHidden()
   await expect(menu).toBeVisible()
