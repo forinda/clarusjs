@@ -208,12 +208,19 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       const p = box.getAttribute('data-cl-message')!
       const text = p == 'form' ? loose : shown(p) ? next[p] ?? '' : ''
       if (!box.id) box.id = `cl-msg-${++ids}`
-      box.textContent = text
-      box.hidden = !text
+      say(box, text)
       box.tabIndex = -1
       box.setAttribute('role', 'alert')
     }
     version.set(untrack(() => version.get()) + 1)
+  }
+
+  // A message, written: a message element may hold an island's {{ error }} (#1827), whose markers must stay for it to
+  // attach later: the text goes after the first, other content goes, as textContent would
+  const say = (box: HTMLElement, text: string) => {
+    const marks = [...box.childNodes].filter((n) => n.nodeType == 8)
+    marks.length ? (box.replaceChildren(...marks), marks[0]!.after(text)) : (box.textContent = text)
+    box.hidden = !text
   }
 
   const said = new WeakMap<Element, string>() // what the status region last said for each field
@@ -224,8 +231,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       if (!box.id) box.id = `cl-msg-${++ids}`
       const described = (el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean)
       if (!described.includes(box.id)) el.setAttribute('aria-describedby', [...described, box.id].join(' '))
-      box.textContent = message
-      box.hidden = !message
+      say(box, message)
     }
     if (message) el.setAttribute('aria-invalid', 'true')
     else el.removeAttribute('aria-invalid')

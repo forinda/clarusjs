@@ -129,3 +129,33 @@ for (const [name, check] of [['returns one', () => ({ '': 'Try another combinati
     expect(document.activeElement).toBe(box)
   })
 }
+
+// #1827: a message element may hold an island's {{ error }}: its markers must survive the form writing a message, or
+// the island, attaching after the form, finds no hole and fails
+test('#1827: writing a message keeps the markers of a {{ }} inside the message element, the text inside them', async () => {
+  document.body.innerHTML = `<form data-cl-form="0">
+  <p data-cl-message="form"><!--[0-->server says<!--]--></p>
+  <label>A <input data-cl-path="a"><small data-cl-message><!--[1--><!--]--></small></label>
+  <button>Send</button>
+</form>`
+  const values = state<Values>({ a: '', b: '' })
+  const f = form(values, { schema: either(), submit: () => ({ errors: { a: 'Taken' } }) })
+  scope(() => connect(document.body, 0, () => f))
+  const markers = (el: Element) => [...el.childNodes].filter((n) => n.nodeType === 8).map((n) => (n as Comment).data)
+  const formBox = document.querySelector('[data-cl-message="form"]')!
+  const fieldBox = document.querySelector('small[data-cl-message]')!
+  await f.submit()
+  expect(formBox.textContent).toBe('Give a or b')
+  expect(markers(formBox)).toEqual(['[0', ']'])
+  expect(formBox.childNodes[1]!.nodeType).toBe(3) // between them
+  values.set({ a: 'x', b: '' })
+  await f.submit()
+  expect(fieldBox.textContent).toBe('Taken')
+  expect(markers(fieldBox)).toEqual(['[1', ']'])
+  expect(fieldBox.childNodes[1]!.textContent).toBe('Taken')
+  values.set({ a: 'y', b: '' }) // fixed: the message goes, the markers stay
+  await Promise.resolve()
+  expect(fieldBox.textContent).toBe('')
+  expect(markers(fieldBox)).toEqual(['[1', ']'])
+})
+
