@@ -60,7 +60,7 @@
     height: max(16px, var(--ui-space-4));
     border-radius: var(--ui-radius-full);
     background: var(--ui-bg);
-    transition: inset-inline-start var(--ui-duration-fast) var(--ui-ease-standard);
+    transition: translate var(--ui-duration-fast) var(--ui-ease-standard);
   }
   /* Under reduced motion the thumb moves at once: the motion part's rule for parts doesn't reach a ::after. */
   @media (prefers-reduced-motion: reduce) {
@@ -72,7 +72,10 @@
     background: var(--ui-accent);
   }
   :where([data-part='switch'] input):checked::after {
-    inset-inline-start: calc(100% - max(18px, calc(var(--ui-space) * 4.5)));
+    translate: calc(max(36px, calc(var(--ui-space) * 9)) - max(18px, calc(var(--ui-space) * 4.5)) - max(2px, calc(var(--ui-space) * 0.5)));
+  }
+  :where([data-part='switch'] input:where([dir='rtl'] *, [dir='rtl'])):checked::after {
+    translate: calc(-1 * (max(36px, calc(var(--ui-space) * 9)) - max(18px, calc(var(--ui-space) * 4.5)) - max(2px, calc(var(--ui-space) * 0.5))));
   }
   /* A checkbox whose indicator slot has an icon: the box is drawn here and the icon sits on it while checked or mixed;
      empty, the slot takes no room and the native box shows. */
@@ -148,7 +151,9 @@
     :where([data-part]) *,
     :where([data-part])::backdrop,
     :where([data-part])::details-content {
-      transition: none !important;
+      /* Fades stay (WCAG 2.3.3 asks for no motion, not no change), shortened; what moves or resizes changes at once */
+      transition-property: opacity, color, background-color, border-color, outline-color, box-shadow !important;
+      transition-duration: var(--ui-duration-fast) !important;
     }
   }
 }

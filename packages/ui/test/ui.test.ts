@@ -289,7 +289,7 @@ test('D2: the sidebar\'s current page is a selection: the soft accent tint (in d
   const current = blockOf(":where([data-part='sidebar'] a[aria-current='page'])")
   expect(current).toContain('background: var(--ui-sidebar-accent);')
   expect(current).toContain('box-shadow: inset 3px 0 0 var(--ui-accent);')
-  expect(blockOf(":where([data-part='sidebar'] a[aria-current='page']):dir(rtl)")).toContain('box-shadow: inset -3px 0 0 var(--ui-accent);')
+  expect(blockOf(":where([data-part='sidebar'] a[aria-current='page']):where([dir='rtl'] *, [dir='rtl'])")).toContain('box-shadow: inset -3px 0 0 var(--ui-accent);')
 })
 
 test('R4: light neutrals are tinted toward the accent\'s hue (D2), lightly (OKLCH chroma 0.005 to 0.03)', () => {
@@ -530,4 +530,34 @@ test('#1257: a loading toast spins its icon, and stops under reduced motion', ()
   expect(css).toContain(spin)
   expect(css).toMatch(/@keyframes ui-spin \{\s*to \{\s*rotate: 1turn;/)
   expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:where\(\[data-part='toast'\]\[data-type='loading'\]\) :where\(\[data-part='toast-icon'\]\) > :where\(svg\) \{\s*animation: none;/)
+})
+
+// Vite 8 minifies CSS with Lightning CSS, which writes :dir(rtl) as :lang(ar, he, …) for its browser targets: a
+// dir="rtl" attribute never matches that, so right to left rules go by the attribute (in :where(), as every selector
+// here; each follows the rule it overrides).
+test('right to left rules go by the dir attribute, never :dir() (lowered to :lang() in a build)', () => {
+  expect(css).not.toMatch(/:dir\(/)
+  expect(css).toContain(":where([data-part='menu-sub-icon']):where([dir='rtl'] *, [dir='rtl'])")
+})
+
+// #911·6, #910·8: what slides moves on the compositor. The tabs and nav indicators scale (from a unitless width the
+// primitives set) and the switch thumb translates; only height: auto (details, a toast collapsing) animates a size.
+test('#911: transitions never animate width or an inset; the indicators scale and the switch thumb translates', () => {
+  for (const [, v] of css.matchAll(/transition(?:-property)?:\s*([^;]+);/g)) {
+    expect(v, v).not.toMatch(/(?<![-\w])(width|height|inset(-[a-z-]+)?|left|right|top|bottom)(?![-\w])/)
+  }
+  expect(css).toMatch(/\[data-part='nav-indicator'\]\) \{[^}]*width: 1px;[^}]*transform: translateX\(var\(--ui-nav-indicator-x, 0\)\) scaleX\(var\(--ui-nav-indicator-scale, 0\)\);[^}]*transform-origin: 0 0;/)
+  expect(css).toMatch(/\[data-indicator\]\)::after \{[^}]*width: 1px;[^}]*transform: translateX\(var\(--ui-tab-x, 0\)\) scaleX\(var\(--ui-tab-scale, 0\)\);[^}]*transform-origin: 0 0;/)
+  expect(css).toMatch(/\[data-part='switch'\] input\)::after \{[^}]*transition: translate /)
+  expect(css).toMatch(/\[data-part='switch'\] input\):checked::after \{[^}]*translate: /)
+  expect(css).toMatch(/\[data-part='switch'\] input:where\(\[dir='rtl'\] \*, \[dir='rtl'\]\)\):checked::after \{[^}]*translate: calc\(-1 \* /)
+})
+
+// #911·6: reduced motion takes away movement, not every change: opacity and colour fades stay (WCAG 2.3.3 is about
+// motion), shortened; what moves (transform, translate, scale, sizes) changes at once.
+test('#911: under reduced motion parts keep their opacity and colour fades, and nothing moves', () => {
+  const s = section('motion')
+  expect(s).not.toContain('transition: none !important')
+  expect(s).toMatch(/transition-property: opacity, color, background-color, border-color, outline-color, box-shadow !important;/)
+  expect(s).toMatch(/transition-duration: var\(--ui-duration-fast\) !important;/)
 })

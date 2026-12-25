@@ -84,7 +84,7 @@
   :where([data-part='menu-sub-icon']:not(:has(*)))::before {
     @apply content-['›'];
   }
-  :where([data-part='menu-sub-icon']):dir(rtl) {
+  :where([data-part='menu-sub-icon']):where([dir='rtl'] *, [dir='rtl']) {
     @apply [scale:-1_1];
   }
   :where([data-part='menu-group'], [data-part='menu-radio-group'], [data-part='menu-sub']) {
@@ -102,7 +102,8 @@
     :where([data-part]) *,
     :where([data-part])::backdrop,
     :where([data-part])::details-content {
-      @apply transition-none!;
+      /* Fades stay (WCAG 2.3.3 asks for no motion, not no change), shortened; what moves or resizes changes at once */
+      @apply transition-[opacity,color,background-color,border-color,outline-color,box-shadow]! duration-(--ui-duration-fast)!;
     }
   }
 }

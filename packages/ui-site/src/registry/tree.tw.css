@@ -52,7 +52,7 @@
       @apply transition-none;
     }
   }
-  :where([data-part='tree']:dir(rtl)) :where([role='treeitem'][aria-expanded]) > :where([data-part='tree-label'])::before {
+  :where([data-part='tree']:where([dir='rtl'] *, [dir='rtl'])) :where([role='treeitem'][aria-expanded]) > :where([data-part='tree-label'])::before {
     @apply rotate-[135deg];
   }
   :where([data-part='tree']) :where([role='treeitem'][aria-expanded='true']) > :where([data-part='tree-label'])::before {
@@ -73,7 +73,8 @@
     :where([data-part]) *,
     :where([data-part])::backdrop,
     :where([data-part])::details-content {
-      @apply transition-none!;
+      /* Fades stay (WCAG 2.3.3 asks for no motion, not no change), shortened; what moves or resizes changes at once */
+      @apply transition-[opacity,color,background-color,border-color,outline-color,box-shadow]! duration-(--ui-duration-fast)!;
     }
   }
 }

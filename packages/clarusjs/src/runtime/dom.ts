@@ -475,6 +475,7 @@ export function forBlock(
   let rows: Row[] = []
   let emptyRange: (Range & { dispose: () => void }) | null = null
   let first = true
+  let recreated = false
   const count = state(0) // the list's length, for rows using $count, $last…
 
   // #1301 P9: server rows the compiler marks lazy wait here, by their start marker, until something needs them
@@ -522,6 +523,15 @@ export function forBlock(
         seen.add(key)
         return key
       })
+
+      // #842 P6, development only: every row recreated as no new item is an old one (a refetch keyed by objects)
+      if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV && !same && !recreated && rows.length && keys.length) {
+        const had = new Set(rows.map((r) => r.key))
+        if (keys.every((k) => Object(k) === k && !had.has(k))) { // object keys, none old
+          recreated = true
+          console.warn('[clarusjs] @for: every row was recreated, its object keys all new; for the same records fetched again, track by an id (track item.id)')
+        }
+      }
 
       if (first) {
         first = false

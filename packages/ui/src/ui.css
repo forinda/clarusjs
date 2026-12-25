@@ -602,7 +602,7 @@
   :where([data-part='menu-sub-icon']:not(:has(*)))::before {
     content: '›';
   }
-  :where([data-part='menu-sub-icon']):dir(rtl) {
+  :where([data-part='menu-sub-icon']):where([dir='rtl'] *, [dir='rtl']) {
     scale: -1 1;
   }
   :where([data-part='menu-group'], [data-part='menu-radio-group'], [data-part='menu-sub']) {
@@ -681,12 +681,14 @@
     position: absolute;
     bottom: 0;
     left: 0;
-    width: var(--ui-nav-indicator-width, 0);
+    /* 1px scaled to the trigger's width (--ui-nav-indicator-scale, unitless): it slides and grows on the compositor */
+    width: 1px;
     height: 2px;
     background: var(--ui-accent);
     opacity: 0;
-    transform: translateX(var(--ui-nav-indicator-x, 0));
-    transition: transform var(--ui-duration-normal) var(--ui-ease-standard), width var(--ui-duration-normal) var(--ui-ease-standard), opacity var(--ui-duration-fast) var(--ui-ease-standard);
+    transform: translateX(var(--ui-nav-indicator-x, 0)) scaleX(var(--ui-nav-indicator-scale, 0));
+    transform-origin: 0 0;
+    transition: transform var(--ui-duration-normal) var(--ui-ease-standard), opacity var(--ui-duration-fast) var(--ui-ease-standard);
   }
   :where([data-part='nav-menu'][data-state='open']) > :where([data-part='nav-indicator']) {
     opacity: 1;
@@ -808,11 +810,13 @@
     position: absolute;
     bottom: calc(var(--ui-space) * -0.25);
     left: 0;
-    width: var(--ui-tab-w, 0);
+    /* 1px scaled to the tab's width (--ui-tab-scale, unitless): it slides and grows on the compositor */
+    width: 1px;
     height: 2px;
     background: var(--ui-accent);
-    transform: translateX(var(--ui-tab-x, 0));
-    transition: transform var(--ui-duration-normal) var(--ui-ease-standard), width var(--ui-duration-normal) var(--ui-ease-standard);
+    transform: translateX(var(--ui-tab-x, 0)) scaleX(var(--ui-tab-scale, 0));
+    transform-origin: 0 0;
+    transition: transform var(--ui-duration-normal) var(--ui-ease-standard);
   }
   :where([data-part='list'][data-indicator]) > :where([data-part='tab'][aria-selected='true']) {
     border-bottom-color: transparent;
@@ -1017,7 +1021,7 @@
     height: max(16px, var(--ui-space-4));
     border-radius: var(--ui-radius-full);
     background: var(--ui-bg);
-    transition: inset-inline-start var(--ui-duration-fast) var(--ui-ease-standard);
+    transition: translate var(--ui-duration-fast) var(--ui-ease-standard);
   }
   /* Under reduced motion the thumb moves at once: the motion part's rule for parts doesn't reach a ::after. */
   @media (prefers-reduced-motion: reduce) {
@@ -1028,8 +1032,12 @@
   :where([data-part='switch'] input):checked {
     background: var(--ui-accent);
   }
+  /* Checked, the thumb travels the track less itself and its two insets, by translate (compositor only) */
   :where([data-part='switch'] input):checked::after {
-    inset-inline-start: calc(100% - max(18px, calc(var(--ui-space) * 4.5)));
+    translate: calc(max(36px, calc(var(--ui-space) * 9)) - max(18px, calc(var(--ui-space) * 4.5)) - max(2px, calc(var(--ui-space) * 0.5)));
+  }
+  :where([data-part='switch'] input:where([dir='rtl'] *, [dir='rtl'])):checked::after {
+    translate: calc(-1 * (max(36px, calc(var(--ui-space) * 9)) - max(18px, calc(var(--ui-space) * 4.5)) - max(2px, calc(var(--ui-space) * 0.5))));
   }
   /* A checkbox whose indicator slot has an icon: the box is drawn here and the icon sits on it while checked or mixed;
      empty, the slot takes no room and the native box shows. */
@@ -2191,7 +2199,7 @@
       transition: none;
     }
   }
-  :where([data-part='tree']:dir(rtl)) :where([role='treeitem'][aria-expanded]) > :where([data-part='tree-label'])::before {
+  :where([data-part='tree']:where([dir='rtl'] *, [dir='rtl'])) :where([role='treeitem'][aria-expanded]) > :where([data-part='tree-label'])::before {
     rotate: 135deg;
   }
   :where([data-part='tree']) :where([role='treeitem'][aria-expanded='true']) > :where([data-part='tree-label'])::before {
@@ -2280,7 +2288,7 @@
     color: var(--ui-sidebar-accent-fg);
     box-shadow: inset 3px 0 0 var(--ui-accent);
   }
-  :where([data-part='sidebar'] a[aria-current='page']):dir(rtl) {
+  :where([data-part='sidebar'] a[aria-current='page']):where([dir='rtl'] *, [dir='rtl']) {
     box-shadow: inset -3px 0 0 var(--ui-accent);
   }
   :where([data-part='sidebar-trigger']) {
@@ -2831,7 +2839,9 @@
     :where([data-part]) *,
     :where([data-part])::backdrop,
     :where([data-part])::details-content {
-      transition: none !important;
+      /* Fades stay (WCAG 2.3.3 asks for no motion, not no change), shortened; what moves or resizes changes at once */
+      transition-property: opacity, color, background-color, border-color, outline-color, box-shadow !important;
+      transition-duration: var(--ui-duration-fast) !important;
     }
   }
   /* end part */

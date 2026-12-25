@@ -48,6 +48,7 @@
         const n = nav.getBoundingClientRect(), r = open.getBoundingClientRect()
         indicator.style.setProperty('--ui-nav-indicator-x', `${r.left - n.left}px`)
         indicator.style.setProperty('--ui-nav-indicator-width', `${r.width}px`)
+        indicator.style.setProperty('--ui-nav-indicator-scale', `${r.width}`) // unitless: 1px scaled to the trigger (#911)
       }
     }
     const enter = (event: PointerEvent) => {

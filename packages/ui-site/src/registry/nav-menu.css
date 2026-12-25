@@ -28,7 +28,7 @@
   }
 
   /* Navigation menu: links and triggers in a row; a line under the open trigger, moving to the next one (the island
-     sets --ui-nav-indicator-x and --ui-nav-indicator-width); the panels open under the whole bar. */
+     sets --ui-nav-indicator-x and --ui-nav-indicator-scale); the panels open under the whole bar. */
   :where([data-part='nav-menu']) {
     position: relative;
     font: var(--ui-font-size) var(--ui-font);
@@ -63,12 +63,13 @@
     position: absolute;
     bottom: 0;
     left: 0;
-    width: var(--ui-nav-indicator-width, 0);
+    width: 1px;
     height: 2px;
     background: var(--ui-accent);
     opacity: 0;
-    transform: translateX(var(--ui-nav-indicator-x, 0));
-    transition: transform var(--ui-duration-normal) var(--ui-ease-standard), width var(--ui-duration-normal) var(--ui-ease-standard), opacity var(--ui-duration-fast) var(--ui-ease-standard);
+    transform: translateX(var(--ui-nav-indicator-x, 0)) scaleX(var(--ui-nav-indicator-scale, 0)); /* 1px scaled: compositor only */
+    transform-origin: 0 0;
+    transition: transform var(--ui-duration-normal) var(--ui-ease-standard), opacity var(--ui-duration-fast) var(--ui-ease-standard);
   }
   :where([data-part='nav-menu'][data-state='open']) > :where([data-part='nav-indicator']) {
     opacity: 1;
@@ -88,7 +89,9 @@
     :where([data-part]) *,
     :where([data-part])::backdrop,
     :where([data-part])::details-content {
-      transition: none !important;
+      /* Fades stay (WCAG 2.3.3 asks for no motion, not no change), shortened; what moves or resizes changes at once */
+      transition-property: opacity, color, background-color, border-color, outline-color, box-shadow !important;
+      transition-duration: var(--ui-duration-fast) !important;
     }
   }
 }

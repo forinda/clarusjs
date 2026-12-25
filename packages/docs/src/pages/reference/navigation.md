@@ -49,7 +49,7 @@ Goes to `to`, as a link click would: the page's navigator swaps or renders the n
 
 - **`to`**: the address. A root-relative path (`/account`) gets the site's [base](/guide/deploy#a-site-under-a-path), unless it's already under it (as `href()`'s are).
 - **`options.replace`**: replace the current history entry instead of adding one.
-- **`options.state`**: history state for the new entry, read back with `navigationState()`.
+- **`options.state`**: history state for the new entry, read back with `navigationState()`. It needs the Navigation API: where a browser has none, `navigate()` is a plain page load, which carries no state (development warns once), so keep what the next page must have in the URL.
 - **`options.scroll`**: `false` keeps the scroll position; by default the new page starts at the top (or at its `#hash`), and Back and Forward restore where the visitor was.
 
 ### Returns

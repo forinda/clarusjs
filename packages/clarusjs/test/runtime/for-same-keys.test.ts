@@ -96,3 +96,28 @@ test('#842: the dev warning for a repeated key prints an object key readably, an
     expect(texts()).toBe('x,y,p,q')
   } finally { warn.mockRestore() }
 })
+
+// #842 P6: rows keyed by object identity (track r, or by an object) are all recreated when the same records come back
+// as new objects (a refetch): correct, but silent. Development says so once per list (Angular's NG0956); keys by id,
+// or a list that only grows, say nothing.
+test('#842: development warns once when every row of a list keyed by objects is recreated', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    await mount(`<script>
+  let rows = state([{ id: 1 }, { id: 2 }])
+  let byId = state([{ id: 1 }, { id: 2 }])
+  let more = state([{ id: 1 }])
+</script>
+<div><ul>@for (r of rows; track r) {<li>{{ r.id }}</li>}@for (r of byId; track r.id) {<li>{{ r.id }}</li>}@for (r of more; track r) {<li>{{ r.id }}</li>}</ul>
+<button type="button" class="refetch" (click)="rows = rows.map((r) => ({ ...r })); byId = byId.map((r) => ({ ...r }))">refetch</button>
+<button type="button" class="grow" (click)="more = [...more, { id: 2 }]">grow</button></div>
+`)
+    const said = () => warn.mock.calls.map((a) => String(a[0])).filter((m) => m.includes('recreated'))
+    ;(document.querySelector('.grow') as HTMLElement).click()
+    expect(said()).toEqual([])
+    ;(document.querySelector('.refetch') as HTMLElement).click()
+    expect(said()).toEqual(['[clarusjs] @for: every row was recreated, its object keys all new; for the same records fetched again, track by an id (track item.id)'])
+    ;(document.querySelector('.refetch') as HTMLElement).click()
+    expect(said()).toHaveLength(1) // once per list
+  } finally { warn.mockRestore() }
+})
