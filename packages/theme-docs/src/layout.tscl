@@ -41,7 +41,7 @@
 
 <html [lang]="props.config.lang ?? 'en'">
   <head>
-    <page-head [config]="props.config" [title]="props.title" [description]="props.description" [url]="props.url || props.path" />
+    <page-head [config]="props.config" [title]="props.title" [description]="props.description" [url]="props.url || props.path" [app]="props.app" />
   </head>
   <body [data-code-groups]="props.config.codeGroups" [data-section]="sectionKey(props.config.sections, props.path) || undefined" [style]="sectionAccent(props.config.sections, props.path)">
     {{-- First in the tab order: keyboard and screen reader users jump past the header and page list. --}}

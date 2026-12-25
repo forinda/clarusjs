@@ -141,6 +141,10 @@ jobs:
 
 Run `clarusjs check` rather than plain `tsc`: `tsc` can't resolve a test's `.tscl` imports (TS2307) unless TypeScript 7.1's content mapper is set up. See [plain tsc](./type-checking.md#plain-tsc).
 
+## With a coding agent
+
+`npx @clarusjs/ai agents` writes clarusjs's section of your `AGENTS.md`, its testing conventions included: tests next to what they test, `render()` in Vitest's `node` environment, islands with `mount` in a DOM one, pages through the built handler, the built site in Playwright after `data-cl-ready`. An agent that reads it writes tests the way this page does. [AI coding](/guide/ai-coding) has the rest of the setup.
+
 ## Not covered yet
 
 - **Nested islands** (an island inside another, `[(x)]` between two islands, a parent island handling a child's event) are wired by the page's island loader, which isn't public, so `mount` doesn't connect them. Test those with Playwright.

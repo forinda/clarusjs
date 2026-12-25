@@ -6,6 +6,9 @@
 // @ts-ignore import.meta.env is Vite's
 const base = (): string => import.meta.env?.BASE_URL ?? '/'
 
+/** The site's home page: `/`, or the base (with or without its slash), as the browser router passes it under one (#1844). */
+export const isHome = (url: string): boolean => url === '/' || url.replace(/\/?$/, '/') === base()
+
 /** This site's name for a key: the key itself at the root, `key:/base/` under a base. */
 export const siteKey = (key: string): string => (base() === '/' ? key : `${key}:${base()}`)
 

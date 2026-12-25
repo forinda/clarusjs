@@ -1959,6 +1959,12 @@ test('JSON-LD: the site WebSite entry and a TechArticle per page, as valid JSON'
   const data = await page.locator('script[type="application/ld+json"]').evaluateAll((els) => els.map((e) => JSON.parse(e.textContent!)))
   expect(data).toContainEqual(expect.objectContaining({ '@type': 'WebSite', name: 'clarusjs' }))
   expect(data).toContainEqual(expect.objectContaining({ '@type': 'TechArticle', headline: 'Markdown pages', url: 'https://clarusjs.com/docs-sites/markdown-pages' }))
+  // #852·3: the social card says the same, once; the home page stays a website
+  await expect(page.locator('meta[property="og:type"]')).toHaveAttribute('content', 'article')
+  await page.goto('/')
+  await expect(page.locator('meta[property="og:type"]')).toHaveAttribute('content', 'website')
+  await page.goto('/repl') // a tool page (#1844 review)
+  await expect(page.locator('meta[property="og:type"]')).toHaveAttribute('content', 'website')
 })
 
 test('canonical URL and social cards from site.url; the card image exists', async ({ page, request }) => {

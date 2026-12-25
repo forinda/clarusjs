@@ -133,6 +133,8 @@ export function guard({ locals, url }: GuardContext) {
 }
 ```
 
+The sign-in page sends the visitor back to `next` once they're in: check that it's a path on your site first, as [Security](/guide/security#links-and-redirects-to-other-sites) shows, or a link to your sign-in could end on another site.
+
 A signed-in visitor without the right role shouldn't be sent to sign in (sign-in would send them straight back). Answer with [`error(403)`](/reference/server#error) instead: the visitor gets your `src/pages/403.tscl` at status 403, in the site's layout and still signed in, or plain `Forbidden` without one. `Guard` types the function:
 
 ```ts

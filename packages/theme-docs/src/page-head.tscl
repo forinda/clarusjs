@@ -1,11 +1,14 @@
 {{-- The <head> of every theme page: the saved theme before the first paint, the title and description, JSON-LD. --}}
 <script lang="ts">
   import type { ThemeConfig } from './nav.ts'
+  import { isHome } from './keys.ts'
   const props = defProps<{
     config: ThemeConfig
     title: string
     description?: string
     url?: string
+    /** A tool page (the layout's `app`): a website to social cards, not an article. */
+    app?: boolean
   }>(() => ({ description: '', url: '/' }))
 </script>
 
@@ -32,6 +35,12 @@
   <meta name="description" content="{{ props.description }}" />
 }
 <title>{{ props.title }}</title>
+{{--
+  A docs page is an article, as its TechArticle says (#852); the home page, a tool page and the error pages (/404 and
+  /500, as the framework names them) are a website. Written on both, so a client route swapping from an article to the
+  home page puts website back (#1844 review).
+--}}
+<meta property="og:type" content="{{ props.app || isHome(props.url ?? '/') || props.url === '/404' || props.url === '/500' ? 'website' : 'article' }}" />
 @if (props.config.siteUrl) {
   <script type="application/ld+json">
     {{ { '@context': 'https://schema.org', '@type': 'TechArticle', headline: props.title, description: props.description, url: `${props.config.siteUrl}${props.url === '/' ? '' : props.url}` } }}

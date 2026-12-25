@@ -36,6 +36,7 @@ beforeAll(async () => {
   const page = (title: string, path: string, body: string) => `@import layout from '@clarusjs/theme-docs/layout.tscl'\n@import { config } from '../../config.ts'\n<layout [config]="config" [title]="'${title}'" [path]="'${path}'" [headings]="[{ id: 'one', text: 'One', level: 2 }, { id: 'two', text: 'Two', level: 3 }]">${body}</layout>\n`
   w('src/pages/guide/start.tscl', page('Start', '/guide/start', "<h1>Start</h1><h2 id=\"one\">One</h2>@slot('sidebar-top') {<p class=\"promo\">Promo</p>}@slot('footer') {<p>Custom footer</p>}@slot('header-end') {<button class=\"tune\">Tune</button>}"))
   w('src/pages/guide/next.tscl', page('Next', '/guide/next', '<h1>Next</h1>'))
+  w('src/pages/404.tscl', page('Page not found', '/404', '<h1>Page not found</h1>').replace("'../../config.ts'", "'../config.ts'"))
   w('src/pages/guide/extra.tscl', page('Extra', '/guide/extra', '<h1>Extra</h1>'))
   w('src/pages/guide/inner.tscl', page('Inner', '/guide/inner', '<h1>Inner</h1>'))
   // #915: a page's frontmatter turns parts off (a Markdown page passes its frontmatter; this page writes it out)
@@ -73,6 +74,18 @@ test('#852: <meta charset> is the first thing in <head>, before the theme\'s inl
   for (const page of ['guide/start', 'learn/one']) {
     const built = readFileSync(resolve(root, `dist/client/${page}/index.html`), 'utf8')
     expect(built, page).toMatch(/<head>\s*<meta charset="utf-8">/)
+  }
+})
+
+test('#852·3: a page or lesson is an article to social cards (og:type), as its TechArticle says; the home page stays a website', () => {
+  for (const page of ['guide/start', 'learn/one']) {
+    const built = readFileSync(resolve(root, `dist/client/${page}/index.html`), 'utf8')
+    expect(built.match(/<meta property="og:type" content="[^"]*">/g), page).toEqual(['<meta property="og:type" content="article">'])
+  }
+  // #1844 review: the home page, an app page and the error pages say website themselves, so a client swap from an article puts it back
+  for (const page of ['index.html', 'guide/tool/index.html', '404.html']) {
+    const built = readFileSync(resolve(root, `dist/client/${page}`), 'utf8')
+    expect(built.match(/<meta property="og:type" content="[^"]*">/g), page).toEqual(['<meta property="og:type" content="website">'])
   }
 })
 
