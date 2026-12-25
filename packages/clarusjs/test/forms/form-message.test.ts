@@ -129,3 +129,47 @@ for (const [name, check] of [['returns one', () => ({ '': 'Try another combinati
     expect(document.activeElement).toBe(box)
   })
 }
+
+// #1827: a message element may hold an island's {{ error }}: its markers must survive the form writing a message, or
+// the island, attaching after the form, finds no hole and fails
+test('#1827: writing a message keeps the markers of a {{ }} inside the message element, the text inside them', async () => {
+  document.body.innerHTML = `<form data-cl-form="0">
+  <p data-cl-message="form"><!--[0-->server says<!--]--></p>
+  <label>A <input data-cl-path="a"><small data-cl-message><!-- note --><!--[1--><!--]--></small></label>
+  <button>Send</button>
+</form>`
+  const values = state<Values>({ a: '', b: '' })
+  const f = form(values, { schema: either(), submit: () => ({ errors: { a: 'Taken' } }) })
+  scope(() => connect(document.body, 0, () => f))
+  const markers = (el: Element) => [...el.childNodes].filter((n) => n.nodeType === 8).map((n) => (n as Comment).data)
+  const formBox = document.querySelector('[data-cl-message="form"]')!
+  const fieldBox = document.querySelector('small[data-cl-message]')!
+  await f.submit()
+  expect(formBox.textContent).toBe('Give a or b')
+  expect(markers(formBox)).toEqual(['[0', ']'])
+  expect(formBox.childNodes[1]!.nodeType).toBe(3) // between them
+  values.set({ a: 'x', b: '' })
+  await f.submit()
+  expect(fieldBox.textContent).toBe('Taken')
+  expect(markers(fieldBox)).toEqual([' note ', '[1', ']']) // an author's comment first: the text still goes inside the {{ }}
+  expect(fieldBox.childNodes[2]!.textContent).toBe('Taken')
+  values.set({ a: 'y', b: '' }) // fixed: the message goes, the markers stay
+  await Promise.resolve()
+  expect(fieldBox.textContent).toBe('')
+  expect(markers(fieldBox)).toEqual([' note ', '[1', ']'])
+})
+
+// #1828: a server error no field has can't be fixed by changing a field: the next submit runs submit again
+test('#1828: a submit error at a path no field has doesn\'t block the next submit', async () => {
+  let sent = 0
+  const { f, values, box } = mount({ submit: () => (++sent === 1 ? { errors: { '': 'We are full. Try again later.' } as Record<string, string> } : sent === 2 ? { errors: { other: 'Nope' } as Record<string, string> } : undefined) })
+  values.set({ a: 'x', b: '' })
+  expect(await f.submit()).toBe(false)
+  expect(box.textContent).toBe('We are full. Try again later.')
+  await f.submit() // nothing changed: submit runs again
+  expect(sent).toBe(2)
+  expect(box.textContent).toBe('Nope')
+  expect(await f.submit()).toBe(true)
+  expect(sent).toBe(3)
+  expect(box.textContent).toBe('')
+})

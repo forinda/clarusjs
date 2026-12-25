@@ -208,12 +208,20 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       const p = box.getAttribute('data-cl-message')!
       const text = p == 'form' ? loose : shown(p) ? next[p] ?? '' : ''
       if (!box.id) box.id = `cl-msg-${++ids}`
-      box.textContent = text
-      box.hidden = !text
+      say(box, text)
       box.tabIndex = -1
       box.setAttribute('role', 'alert')
     }
     version.set(untrack(() => version.get()) + 1)
+  }
+
+  // A message, written: a message element may hold an island's {{ error }} (#1827), whose markers must stay for it to
+  // attach later: the text goes before its closing <!--]--> (an author's comment may come first), other content goes,
+  // as textContent would
+  const say = (box: HTMLElement, text: string) => {
+    const marks = [...box.childNodes].filter((n) => n.nodeType == 8), end = marks.find((n) => (n as Comment).data == ']')
+    end ? (box.replaceChildren(...marks), end.before(text)) : (box.textContent = text)
+    box.hidden = !text
   }
 
   const said = new WeakMap<Element, string>() // what the status region last said for each field
@@ -224,8 +232,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       if (!box.id) box.id = `cl-msg-${++ids}`
       const described = (el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean)
       if (!described.includes(box.id)) el.setAttribute('aria-describedby', [...described, box.id].join(' '))
-      box.textContent = message
-      box.hidden = !message
+      say(box, message)
     }
     if (message) el.setAttribute('aria-invalid', 'true')
     else el.removeAttribute('aria-invalid')
@@ -610,6 +617,9 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       busy(true)
       try {
         retry()
+        // A server error no field has (#1828): no change to a field clears it, so a new attempt does
+        const bound = new Set(fields().map((f) => f.path))
+        for (const p in server) if (!bound.has(p)) delete server[p]
         await settle()
         refresh()
         if (!toFirstError()) return false

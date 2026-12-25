@@ -588,21 +588,24 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const modelRoots = new Set(parsed.inputs.filter((i) => i.model).map((i) => i.name))
   const rootOf = (expr: string) => /^\s*([A-Za-z_$][\w$]*)/.exec(expr)
   // `value`: what the binding writes, when it's known here (a radio's static value, #267); else itself (writable?).
+  // A binding's path, written: inside a model (value.street) through a mutable view of it, the write going to the parent
+  // (an element's binding and a component's alike, #1826); anything else as written, so a read-only input is refused.
+  const modelTarget = (expr: string, start: number, write: (text: string, start: number) => void = copy) => {
+    const root = rootOf(expr)
+    if (root && modelRoots.has(root[1]!) && root[0].length < expr.trimEnd().length) {
+      emit('(')
+      copy(root[0], start)
+      emit(` as __cl_Mutable<typeof ${root[1]}>)`)
+      write(expr.slice(root[0].length), start + root[0].length)
+    } else write(expr, start)
+  }
   const writable = (a: Attr & { expr: string }, value?: string) => {
     emit('  ;(() => { ')
     guarded()
     // With a known value the target is written bare, so an error lands on it (a parenthesis would be unmapped).
     emit(value === undefined ? '(' : '')
-    const root = rootOf(a.expr)
     const start = at(a.expr, attrValueStart(a))
-    const target = () => {
-      if (root && modelRoots.has(root[1]!) && root[0].length < a.expr.trimEnd().length) {
-        emit('(')
-        copy(root[0], start)
-        emit(` as __cl_Mutable<typeof ${root[1]}>)`)
-        copy(a.expr.slice(root[0].length), start + root[0].length)
-      } else copy(a.expr, start)
-    }
+    const target = () => modelTarget(a.expr, start)
     target()
     emit(value === undefined ? ') = (' : ' = (')
     // Read through the same cast: a list inside a model reads as readonly string[], which the mutable target refuses.
@@ -791,7 +794,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
             // target, and the target must be writable.
             emit('  ;(() => { ') // no parentheses around the path: TypeScript reports the assignment at its left side
             guarded()
-            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
+            modelTarget(a.expr, at(a.expr, attrValueStart(a)), copyExpr)
             emit(` = (undefined as unknown as Exclude<${alias(node.tag)}[${JSON.stringify(a.name)}], undefined>) });\n`)
           }
           for (const a of node.attrs) {

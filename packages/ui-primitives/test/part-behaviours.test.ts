@@ -326,7 +326,8 @@ test('toast templates: one root element, which becomes the toast; a template wit
 })
 
 /** A part as the page has it: its server HTML (inside its <cl-island>), attached by its client module. */
-async function mounted(name: string, props: Record<string, unknown>, slots?: Record<string, string>, into: Element = document.body) {
+/** A part's server HTML for props, as the server sends it (before attach). */
+async function rendered(name: string, props: Record<string, unknown>, slots?: Record<string, string>): Promise<string> {
   const source = readFileSync(resolve(import.meta.dirname, '../src', `${name}.tscl`), 'utf8')
   const server = compile(source, { file: `${name}.tscl`, target: 'server', clientUrl: `/${name}.js` }).code
     .replaceAll("'clarusjs/runtime/server'", `'${clarus('runtime/server.ts')}'`).replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`).replaceAll("'clarusjs/fetch'", `'${clarus('fetch/index.ts')}'`)
@@ -335,7 +336,11 @@ async function mounted(name: string, props: Record<string, unknown>, slots?: Rec
   const dir = mkdtempSync(resolve(import.meta.dirname, `.tmp/${name}-server-`))
   writeFileSync(resolve(dir, 'server.mjs'), server)
   const { render } = (await import(href(resolve(dir, 'server.mjs')))) as { render(p: object, s?: object): Promise<string> }
-  into.innerHTML = await render(props, slots)
+  return render(props, slots)
+}
+
+async function mounted(name: string, props: Record<string, unknown>, slots?: Record<string, string>, into: Element = document.body) {
+  into.innerHTML = await rendered(name, props, slots)
   const { attach } = await client(name)
   const update = attach(into.querySelector('cl-island')!, props) as unknown as (p: object) => void
   return { update }
@@ -1175,4 +1180,43 @@ test('#1257 createToaster(name): its own queue, shown only by <toast-region toas
   expect(texts(main!)).toEqual(['Everywhere'])
   expect(texts(side!)).toEqual(['In the panel'])
   expect(createToaster('panel').toasts().map((t) => t.message)).toEqual(['In the panel']) // the same queue by name
+})
+
+// #1829: the keys move the highlight, and the list scrolls to keep it in sight (listbox does the same)
+test('#1829 combobox: the highlighted option is scrolled into view as the keys move it, and when the list opens on a pick', async () => {
+  const options = [...'ABCDEFGHIJ'].map((l) => ({ value: l, label: `Letter ${l}` }))
+  const seen: string[] = []
+  const was = HTMLElement.prototype.scrollIntoView
+  HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) { seen.push(this.id) }
+  onTestFinished(() => { HTMLElement.prototype.scrollIntoView = was })
+  await mounted('combobox', { id: 'l', label: 'Letter', options, value: 'H' })
+  const input = document.querySelector('input')!
+  const press = async (k: string) => { input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); await new Promise((r) => setTimeout(r, 5)) }
+  input.click() // opens on the pick, H
+  await new Promise((r) => setTimeout(r, 5))
+  expect(seen.at(-1)).toBe('l-H')
+  await press('ArrowDown')
+  expect(seen.at(-1)).toBe('l-I')
+  await press('End')
+  expect(seen.at(-1)).toBe('l-J')
+  await press('Home')
+  expect(seen.at(-1)).toBe('l-A')
+})
+
+// #1830: with a name, the pick (or each pick) goes with a form, as chip-input's do; without one, nothing is added
+test('#1830 combobox: [name] sends the pick with a form, one value per pick with multiple', async () => {
+  const options = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]
+  await mounted('combobox', { id: 'one', label: 'One', options, name: 'letter', value: 'b' })
+  const hidden = () => [...document.querySelectorAll<HTMLInputElement>('input[type="hidden"]')].map((i) => `${i.name}=${i.value}`)
+  expect(hidden()).toEqual(['letter=b'])
+  document.getElementById('one-a')!.click()
+  await new Promise((r) => setTimeout(r, 5))
+  expect(hidden()).toEqual(['letter=a'])
+  await mounted('combobox', { id: 'many', label: 'Many', options, multiple: true, name: 'tag', values: ['a', 'b'] })
+  expect(hidden()).toEqual(['tag=a', 'tag=b'])
+  await mounted('combobox', { id: 'none', label: 'None', options, value: 'a' })
+  expect(hidden()).toEqual([])
+  // Off until it attaches (review; the server's HTML: combobox-server.test.ts): on once it has
+  await mounted('combobox', { id: 'one', label: 'One', options, name: 'letter', value: 'b' })
+  expect(document.querySelector<HTMLInputElement>('input[type="hidden"]')!.disabled).toBe(false)
 })
