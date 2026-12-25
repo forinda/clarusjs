@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A model's field bound two ways on a component's tag (`<name-field [(value)]="value.city" />`) is no longer reported as read-only, as on an `<input>`: the write goes to the parent. A read-only input bound that way is still an error (#1826).
 - Rename a component's prop (an `@input`, a `defProps<T>()` key, a model) from its declaration, a read in the component or an attribute where it's used: the declaration, its reads (`props.x`, the local), and `x="…"`, `[x]` and `[(x)]` on every tag of the component, in every app of the workspace, are renamed together. Renaming from a read no longer writes `heading: renamed` over an `@input heading`; a shorthand `{ name }` keeps its key, and strings, regular expressions and template text keep the old name. When the component declares the name again (a parameter, an `@for` item), the rename is declined (#878).
 - A new `foreign-store` rule warns when an island's template reads another library's store (`counter.getState()`, a Preact signal's `.value`): it would show the server's value and never update.
 - A monorepo opened at its root: each app in it gets its own components, hover and definitions, with no false errors on components used by name. It uses the clarusjs and Prettier its monorepo hoisted, and Find References covers every app that imports a shared component.
