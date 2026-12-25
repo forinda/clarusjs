@@ -5517,7 +5517,7 @@ test('#1615 uploads: a file is checked by its schema, named by the server, and i
   await expect(box.getByRole('status')).toHaveText('Payload too large')
 })
 
-test('#1616 storage: the endpoint signs, the browser PUTs straight to the (simulated) bucket, and a bad signature is refused', async ({ page }) => {
+test('#1616 storage: the endpoint signs, the browser PUTs straight to the (simulated) bucket; a bad signature or another size is refused', async ({ page }) => {
   await page.goto('/guide/storage')
   const box = await recipe(page, 'storage-demo')
   await box.getByLabel('A file (up to 256 KB)').setInputFiles({ name: 'hello.txt', mimeType: 'text/plain', buffer: Buffer.from('hello bucket') })
@@ -5528,6 +5528,9 @@ test('#1616 storage: the endpoint signs, the browser PUTs straight to the (simul
   const download = await page.request.get(await box.getByRole('link', { name: 'Download it' }).getAttribute('href') as string)
   expect(await download.text()).toBe('hello bucket')
   expect(download.headers()['content-disposition']).toBe('attachment')
+  // #1813: the size is signed too, so the bucket refuses a file of another size on the same URL
+  expect((await page.request.put(signed.href, { data: 'hello bucket, and more', headers: { 'content-type': 'text/plain' } })).status()).toBe(403)
+  expect(await (await page.request.get(await box.getByRole('link', { name: 'Download it' }).getAttribute('href') as string)).text()).toBe('hello bucket')
   signed.searchParams.set('sig', '0'.repeat(64))
   expect((await page.request.put(signed.href, { data: 'x', headers: { 'content-type': 'text/plain' } })).status()).toBe(403)
   signed.searchParams.delete('sig')

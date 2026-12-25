@@ -9,9 +9,9 @@ const body: StandardSchemaV1<{ type: string; size: number }> = {
     vendor: 'clarusjs-docs',
     validate(value) {
       const v = value as { type?: unknown; size?: unknown } | null
-      if (typeof v?.type !== 'string' || typeof v.size !== 'number') return { issues: [{ message: 'Expected { type, size }', path: [] }] }
-      if (v.size > 256 * 1024) return { issues: [{ message: 'Files up to 256 KB in this demo.', path: ['size'] }] }
-      return { value: { type: v.type, size: v.size } }
+      if (typeof v?.type !== 'string' || !Number.isSafeInteger(v.size) || (v.size as number) < 0) return { issues: [{ message: 'Expected { type, size }', path: [] }] }
+      if ((v.size as number) > 256 * 1024) return { issues: [{ message: 'Files up to 256 KB in this demo.', path: ['size'] }] }
+      return { value: { type: v.type, size: v.size as number } }
     },
   },
 }
@@ -19,6 +19,6 @@ const body: StandardSchemaV1<{ type: string; size: number }> = {
 export const POST = defineHandler({ body }, async ({ body }) => {
   const key = crypto.randomUUID()
   const expires = Date.now() + 60_000
-  const sig = await sign('PUT', key, body.type, expires)
-  return { key, url: `/api/demo-bucket/${key}?expires=${expires}&type=${encodeURIComponent(body.type)}&sig=${sig}` }
+  const sig = await sign('PUT', key, body.type, body.size, expires)
+  return { key, url: `/api/demo-bucket/${key}?expires=${expires}&type=${encodeURIComponent(body.type)}&size=${body.size}&sig=${sig}` }
 })
