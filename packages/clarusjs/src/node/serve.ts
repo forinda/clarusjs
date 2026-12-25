@@ -296,7 +296,9 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
  */
 export async function serve(options: ServeOptions = {}): Promise<Server> {
   const listener = await createListener(options.root, options)
-  const server = createServer((req, res) => void listener(req, res))
+  // A request has 30 s to arrive whole (Node's default is 300 s): a slow client can't hold a connection for 5 minutes
+  // (#896). Change it on the server this returns, for uploads on slow links.
+  const server = createServer({ requestTimeout: 30_000 }, (req, res) => void listener(req, res))
   const port = options.port ?? Number(process.env.PORT ?? 3000)
   const host = options.host ?? process.env.HOST ?? '0.0.0.0'
   await new Promise<void>((done, fail) => server.once('error', fail).listen(port, host, done))

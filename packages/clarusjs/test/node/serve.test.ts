@@ -622,3 +622,14 @@ describe('#869: serve() ETags from the content', () => {
     await s.close()
   })
 })
+
+test('#896: serve() gives a request 30 s to arrive whole (Node: 300 s), and returns the server to change it', async () => {
+  const root = site({ 'src/pages/index.tscl': '<h1>Home</h1>' })
+  await build(root, {})
+  const server = await serve({ root, port: 0, host: '127.0.0.1' })
+  try {
+    expect(server.requestTimeout).toBe(30_000)
+  } finally {
+    await new Promise((done) => server.close(done))
+  }
+}, 120_000)
