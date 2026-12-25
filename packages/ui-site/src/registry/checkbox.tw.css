@@ -30,7 +30,7 @@
     @apply appearance-none w-[max(36px,calc(var(--ui-space)*9))] h-[max(20px,var(--ui-space-5))] rounded-full bg-(color:--ui-input) relative transition-[background] duration-(--ui-duration-fast) ease-(--ui-ease-standard) forced-colors:box-content forced-colors:border forced-colors:border-solid forced-colors:border-[CanvasText];
   }
   :where([data-part='switch'] input)::after {
-    @apply content-[''] absolute top-[max(2px,calc(var(--ui-space)*0.5))] start-[max(2px,calc(var(--ui-space)*0.5))] w-[max(16px,var(--ui-space-4))] h-[max(16px,var(--ui-space-4))] rounded-full bg-(color:--ui-bg) transition-[inset-inline-start] duration-(--ui-duration-fast) ease-(--ui-ease-standard) forced-colors:bg-[CanvasText];
+    @apply content-[''] absolute top-[max(2px,calc(var(--ui-space)*0.5))] start-[max(2px,calc(var(--ui-space)*0.5))] w-[max(16px,var(--ui-space-4))] h-[max(16px,var(--ui-space-4))] rounded-full bg-(color:--ui-bg) transition-[translate] duration-(--ui-duration-fast) ease-(--ui-ease-standard) forced-colors:bg-[CanvasText];
   }
   /* Under reduced motion the thumb moves at once: the motion part's rule for parts doesn't reach a ::after. */
   @media (prefers-reduced-motion: reduce) {
@@ -42,7 +42,10 @@
     @apply bg-(color:--ui-accent) forced-colors:border-[Highlight] forced-colors:bg-[Highlight];
   }
   :where([data-part='switch'] input):checked::after {
-    @apply start-[calc(100%-max(18px,calc(var(--ui-space)*4.5)))] forced-colors:bg-[HighlightText];
+    @apply translate-x-[calc(max(36px,calc(var(--ui-space)*9))-max(18px,calc(var(--ui-space)*4.5))-max(2px,calc(var(--ui-space)*0.5)))] forced-colors:bg-[HighlightText];
+  }
+  :where([data-part='switch'] input:where([dir='rtl'] *, [dir='rtl'])):checked::after {
+    @apply -translate-x-[calc(max(36px,calc(var(--ui-space)*9))-max(18px,calc(var(--ui-space)*4.5))-max(2px,calc(var(--ui-space)*0.5)))];
   }
 /* A checkbox whose indicator slot has an icon: the box is drawn here and the icon sits on it while checked or mixed;
    empty, the slot takes no room and the native box shows. */
@@ -70,7 +73,8 @@
     :where([data-part]) *,
     :where([data-part])::backdrop,
     :where([data-part])::details-content {
-      @apply transition-none!;
+      /* Fades stay (WCAG 2.3.3 asks for no motion, not no change), shortened; what moves or resizes changes at once */
+      @apply transition-[opacity,color,background-color,border-color,outline-color,box-shadow]! duration-(--ui-duration-fast)!;
     }
   }
 }

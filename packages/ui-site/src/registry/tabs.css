@@ -63,11 +63,12 @@
     position: absolute;
     bottom: calc(var(--ui-space) * -0.25);
     left: 0;
-    width: var(--ui-tab-w, 0);
+    width: 1px;
     height: 2px;
     background: var(--ui-accent);
-    transform: translateX(var(--ui-tab-x, 0));
-    transition: transform var(--ui-duration-normal) var(--ui-ease-standard), width var(--ui-duration-normal) var(--ui-ease-standard);
+    transform: translateX(var(--ui-tab-x, 0)) scaleX(var(--ui-tab-scale, 0)); /* 1px scaled to the tab: compositor only */
+    transform-origin: 0 0;
+    transition: transform var(--ui-duration-normal) var(--ui-ease-standard);
   }
   :where([data-part='list'][data-indicator]) > :where([data-part='tab'][aria-selected='true']) {
     border-bottom-color: transparent;
@@ -100,7 +101,9 @@
     :where([data-part]) *,
     :where([data-part])::backdrop,
     :where([data-part])::details-content {
-      transition: none !important;
+      /* Fades stay (WCAG 2.3.3 asks for no motion, not no change), shortened; what moves or resizes changes at once */
+      transition-property: opacity, color, background-color, border-color, outline-color, box-shadow !important;
+      transition-duration: var(--ui-duration-fast) !important;
     }
   }
 }

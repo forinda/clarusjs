@@ -54,6 +54,7 @@
       const t = tab.getBoundingClientRect()
       list.style.setProperty('--ui-tab-x', `${t.left - list.getBoundingClientRect().left - list.clientLeft + list.scrollLeft}px`)
       list.style.setProperty('--ui-tab-w', `${t.width}px`)
+      list.style.setProperty('--ui-tab-scale', `${t.width}`) // unitless: the bar is 1px scaled to the tab (#911)
       list.setAttribute('data-indicator', '')
     }
     const resized = new ResizeObserver(place)

@@ -802,7 +802,12 @@ test('direction (#689): under dir="rtl" arrows swap, joins and the switch thumb 
   const [s, m] = await Promise.all([small.boundingBox(), rtl.getByText('Medium').boundingBox()])
   expect(m!.x).toBeLessThan(s!.x)
   // Switch: checked, the thumb sits at the left end right to left, at the right left to right
-  const thumb = (scope: import('@playwright/test').Locator) => scope.locator('[data-part="switch"] input').evaluate((el) => parseFloat(getComputedStyle(el, '::after').left))
+  // Where it's drawn: its left plus its translate (#911: it travels by translate), once the slide is over
+  const thumb = (scope: import('@playwright/test').Locator) => scope.locator('[data-part="switch"] input').evaluate(async (el) => {
+    await Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished))
+    const s = getComputedStyle(el, '::after')
+    return parseFloat(s.left) + (s.translate === 'none' ? 0 : parseFloat(s.translate))
+  })
   expect(await thumb(rtl)).toBeLessThan(await thumb(page.getByRole('region', { name: 'Left to right' })))
   // Date field: ← goes to the next segment
   const segs = rtl.getByRole('spinbutton')

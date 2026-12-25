@@ -539,3 +539,25 @@ test('right to left rules go by the dir attribute, never :dir() (lowered to :lan
   expect(css).not.toMatch(/:dir\(/)
   expect(css).toContain(":where([data-part='menu-sub-icon']):where([dir='rtl'] *, [dir='rtl'])")
 })
+
+// #911·6, #910·8: what slides moves on the compositor. The tabs and nav indicators scale (from a unitless width the
+// primitives set) and the switch thumb translates; only height: auto (details, a toast collapsing) animates a size.
+test('#911: transitions never animate width or an inset; the indicators scale and the switch thumb translates', () => {
+  for (const [, v] of css.matchAll(/transition(?:-property)?:\s*([^;]+);/g)) {
+    expect(v, v).not.toMatch(/(?<![-\w])(width|height|inset(-[a-z-]+)?|left|right|top|bottom)(?![-\w])/)
+  }
+  expect(css).toMatch(/\[data-part='nav-indicator'\]\) \{[^}]*width: 1px;[^}]*transform: translateX\(var\(--ui-nav-indicator-x, 0\)\) scaleX\(var\(--ui-nav-indicator-scale, 0\)\);[^}]*transform-origin: 0 0;/)
+  expect(css).toMatch(/\[data-indicator\]\)::after \{[^}]*width: 1px;[^}]*transform: translateX\(var\(--ui-tab-x, 0\)\) scaleX\(var\(--ui-tab-scale, 0\)\);[^}]*transform-origin: 0 0;/)
+  expect(css).toMatch(/\[data-part='switch'\] input\)::after \{[^}]*transition: translate /)
+  expect(css).toMatch(/\[data-part='switch'\] input\):checked::after \{[^}]*translate: /)
+  expect(css).toMatch(/\[data-part='switch'\] input:where\(\[dir='rtl'\] \*, \[dir='rtl'\]\)\):checked::after \{[^}]*translate: calc\(-1 \* /)
+})
+
+// #911·6: reduced motion takes away movement, not every change: opacity and colour fades stay (WCAG 2.3.3 is about
+// motion), shortened; what moves (transform, translate, scale, sizes) changes at once.
+test('#911: under reduced motion parts keep their opacity and colour fades, and nothing moves', () => {
+  const s = section('motion')
+  expect(s).not.toContain('transition: none !important')
+  expect(s).toMatch(/transition-property: opacity, color, background-color, border-color, outline-color, box-shadow !important;/)
+  expect(s).toMatch(/transition-duration: var\(--ui-duration-fast\) !important;/)
+})

@@ -25,7 +25,7 @@
   }
 
   /* Navigation menu: links and triggers in a row; a line under the open trigger, moving to the next one (the island
-     sets --ui-nav-indicator-x and --ui-nav-indicator-width); the panels open under the whole bar. */
+     sets --ui-nav-indicator-x and --ui-nav-indicator-scale); the panels open under the whole bar. */
   :where([data-part='nav-menu']) {
     @apply relative font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font) text-(color:--ui-fg);
   }
@@ -39,7 +39,7 @@
     @apply bg-(color:--ui-muted-bg);
   }
   :where([data-part='nav-indicator']) {
-    @apply absolute bottom-0 left-0 w-(--ui-nav-indicator-width,0) h-[2px] bg-(color:--ui-accent) opacity-0 translate-x-(--ui-nav-indicator-x,0) [transition:transform_var(--ui-duration-normal)_var(--ui-ease-standard),width_var(--ui-duration-normal)_var(--ui-ease-standard),opacity_var(--ui-duration-fast)_var(--ui-ease-standard)];
+    @apply absolute bottom-0 left-0 w-px h-[2px] bg-(color:--ui-accent) opacity-0 [transform:translateX(var(--ui-nav-indicator-x,0))_scaleX(var(--ui-nav-indicator-scale,0))] origin-top-left [transition:transform_var(--ui-duration-normal)_var(--ui-ease-standard),opacity_var(--ui-duration-fast)_var(--ui-ease-standard)];
   }
   :where([data-part='nav-menu'][data-state='open']) > :where([data-part='nav-indicator']) {
     @apply opacity-100;
@@ -53,7 +53,8 @@
     :where([data-part]) *,
     :where([data-part])::backdrop,
     :where([data-part])::details-content {
-      @apply transition-none!;
+      /* Fades stay (WCAG 2.3.3 asks for no motion, not no change), shortened; what moves or resizes changes at once */
+      @apply transition-[opacity,color,background-color,border-color,outline-color,box-shadow]! duration-(--ui-duration-fast)!;
     }
   }
 }

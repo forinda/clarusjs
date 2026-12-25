@@ -344,7 +344,7 @@ test('#910: tabs: the indicator lies under the selected tab and slides to the ne
   await page.locator('.demo:not(.example) cl-island[data-cl-ready]').first().waitFor()
   const tab = (name: string) => page.getByRole('tab', { name, exact: true })
   const list = page.locator('.demo:not(.example) [role="tablist"]').first()
-  const bar = () => list.evaluate((el) => { const s = getComputedStyle(el, '::after'); return { x: new DOMMatrix(s.transform).m41, w: parseFloat(s.width), bg: s.backgroundColor } })
+  const bar = () => list.evaluate((el) => { const s = getComputedStyle(el, '::after'); const m = new DOMMatrix(s.transform); return { x: m.m41, w: parseFloat(s.width) * m.a, bg: s.backgroundColor, moves: s.transitionProperty } })
   const under = async (name: string) => {
     const [t, l] = [(await tab(name).boundingBox())!, (await list.boundingBox())!]
     return { x: t.x - l.x, w: t.width }
@@ -355,12 +355,37 @@ test('#910: tabs: the indicator lies under the selected tab and slides to the ne
   expect(first.x).toBeCloseTo((await under(selected!.trim())).x, 0)
   expect(first.w).toBeCloseTo((await under(selected!.trim())).w, 0)
   expect(first.bg).not.toBe('rgba(0, 0, 0, 0)')
+  expect(first.moves).toBe('transform') // #911: 1px scaled to the tab, so it slides and grows on the compositor
   // Clicked and sampled in one task (#1590 review): the transition has just started, however slow the runner is.
   const mid = await tab('yarn').evaluate((t) => { t.click(); return new DOMMatrix(getComputedStyle(t.closest('[role="tablist"]')!, '::after').transform).m41 })
   const target = await under('yarn')
   await expect.poll(async () => Math.round((await bar()).x)).toBe(Math.round(target.x))
   expect(Math.round(mid)).not.toBe(Math.round(target.x)) // under way, not there in one frame
   expect(await tab('yarn').evaluate((el) => getComputedStyle(el).borderBottomColor)).toBe('rgba(0, 0, 0, 0)') // the list's bar draws it
+})
+
+// #911·6: the switch thumb travels by translate (compositor only), and ends where it did: its inset from the track's
+// end edge, both ways round.
+test('#911: the switch thumb slides by translate to the track\'s end, right to left too', async ({ page }) => {
+  await page.goto('/components/switch')
+  const input = page.locator('.demo:not(.example) [data-part="switch"] input').first()
+  const thumb = () => input.evaluate((el) => {
+    const s = getComputedStyle(el, '::after')
+    const x = s.translate === 'none' ? 0 : parseFloat(s.translate)
+    const start = parseFloat(s.insetInlineStart)
+    return { moves: s.transitionProperty, start: start + x, end: el.getBoundingClientRect().width - (start + x + parseFloat(s.width)), x }
+  })
+  expect((await thumb()).moves).toBe('translate')
+  // Positions without waiting for the slide; the checked state set directly, as only the CSS is under test
+  await page.addStyleTag({ content: '[data-part="switch"] input::after { transition: none !important }' })
+  await input.evaluate((el) => { (el as HTMLInputElement).checked = false })
+  const off = await thumb()
+  await input.evaluate((el) => { (el as HTMLInputElement).checked = true })
+  const on = await thumb()
+  expect(on.x).toBeGreaterThan(0)
+  expect(Math.round(on.end)).toBe(Math.round(off.start)) // the same inset at the other end
+  await input.evaluate((el) => el.closest('[data-part="switch"]')!.setAttribute('dir', 'rtl'))
+  expect((await thumb()).x).toBeLessThan(0) // right to left it travels the other way
 })
 
 // #910 item 8: one reduced-motion rule for both spinners: visible but still (docs/ui-principles.md), so neither

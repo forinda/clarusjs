@@ -44,7 +44,7 @@
     @apply relative;
   }
   :where([data-part='tabs']) > :where([data-part='list'][data-indicator])::after {
-    @apply content-[''] absolute bottom-[calc(var(--ui-space)_*_-0.25)] left-0 w-(--ui-tab-w,0) h-[2px] bg-(color:--ui-accent) [transform:translateX(var(--ui-tab-x,0))] [transition:transform_var(--ui-duration-normal)_var(--ui-ease-standard),width_var(--ui-duration-normal)_var(--ui-ease-standard)];
+    @apply content-[''] absolute bottom-[calc(var(--ui-space)_*_-0.25)] left-0 w-px h-[2px] bg-(color:--ui-accent) [transform:translateX(var(--ui-tab-x,0))_scaleX(var(--ui-tab-scale,0))] origin-top-left [transition:transform_var(--ui-duration-normal)_var(--ui-ease-standard)];
   }
   :where([data-part='list'][data-indicator]) > :where([data-part='tab'][aria-selected='true']) {
     @apply border-b-transparent;
@@ -64,7 +64,8 @@
     :where([data-part]) *,
     :where([data-part])::backdrop,
     :where([data-part])::details-content {
-      @apply transition-none!;
+      /* Fades stay (WCAG 2.3.3 asks for no motion, not no change), shortened; what moves or resizes changes at once */
+      @apply transition-[opacity,color,background-color,border-color,outline-color,box-shadow]! duration-(--ui-duration-fast)!;
     }
   }
 }

@@ -41,9 +41,12 @@ for (const [name, find, open, close] of overlays) {
     expect(closing.running).toEqual(expect.arrayContaining(['opacity', 'display']))
     await expect(el).toBeHidden()
 
+    // #911·6: under reduced motion it still fades (no motion), but doesn't scale, and closes at once
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const reduced = await frameAfter(el, open)
-    expect([reduced.opacity, reduced.running]).toEqual([1, []])
+    expect(reduced.running).not.toContain('scale')
+    expect(reduced.running.every((p) => ['opacity', 'color', 'background-color', 'border-color', 'outline-color', 'box-shadow'].includes(p)), reduced.running.join()).toBe(true)
+    await expect(el).toHaveCSS('opacity', '1')
     expect((await frameAfter(el, close)).display).toBe('none')
   })
 }
