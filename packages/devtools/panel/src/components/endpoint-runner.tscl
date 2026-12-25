@@ -11,12 +11,15 @@
 <script lang="ts">
   import { browser, effect } from 'clarusjs/runtime'
   import { bridge } from '#devtools/bridge.ts'
-  import { asCurl, asFetch, fillPath, issuesOf, mergeHeaders, readStore, writeStore, sampleOf, statusTone, timingsOf, toQuery, withBase, type EndpointEntry } from '#devtools/runner.ts'
+  import { asCurl, asFetch, fillPath, formFields, issuesOf, mergeHeaders, readStore, writeStore, sampleOf, statusTone, timingsOf, toQuery, withBase, withoutContentType, type EndpointEntry, type FormField } from '#devtools/runner.ts'
 
   const props = defProps<{ /** The endpoint's route pattern. */ pattern: string; /** Its method (#1726: a row per method); without one, a Method field picks it. */ method?: string }>()
 
   type Method = EndpointEntry['methods'][number]
-  type Saved = { params: Record<string, string>; query: string; headers: string; body: string }
+  type Mode = 'json' | 'form'
+  // A form body's field; `fixed` ones come from the handler (its files, its body schema), the others were added here
+  type Field = FormField & { id: number; fixed: boolean }
+  type Saved = { params: Record<string, string>; query: string; headers: string; body: string; mode?: Mode; fields?: Omit<Field, 'filenames'>[] }
   type Answer = { status: number; tone: string; ms: string; by: string; steps: { step: string; ms: number; file: string }[]; headers: { name: string; value: string }[]; body: string; issues: { path: string; message: string }[] }
 
   let methods = state<{ value: string; label: string }[]>([])
@@ -29,6 +32,11 @@
   let shared = state('{}') // read in load(): an island starts from the server's state
   let body = state('')
   let hasBody = state(false)
+  let mode = state<Mode>('json')
+  let fields = state<Field[]>([])
+  // The files picked per field (not state: a File isn't data to compare); their names are in fields, for the code
+  const picked = new Map<number, File[]>()
+  let nextId = 0
   let notes = state<string[]>([])
   let sending = state(false)
   let problem = state('')
@@ -61,6 +69,12 @@
     headers = saved?.headers ?? '{}'
     hasBody = m !== 'GET' && m !== 'HEAD'
     body = saved?.body ?? (hasBody ? json(sampleOf(info?.schemas.body)) : '')
+    // A handler with files takes a form; any other may be sent one. Files are picked again: they can't be kept.
+    picked.clear()
+    const own = info ? formFields(info) : []
+    const kept = saved?.fields?.filter((f) => !f.fixed) ?? []
+    fields = [...own.map((f) => ({ ...f, value: saved?.fields?.find((x) => x.fixed && x.name === f.name)?.value ?? f.value, id: nextId++, fixed: true })), ...kept.map((f) => ({ ...f, id: nextId++ }))]
+    mode = saved?.mode ?? (info?.files?.length ? 'form' : 'json')
     notes = info?.notes ?? []
     answer = null
   }
@@ -70,18 +84,46 @@
     writeStore(localStorage, SHARED, value)
   }
 
+  function setField(id: number, change: Partial<Field>) {
+    fields = fields.map((f) => (f.id === id ? { ...f, ...change } : f))
+  }
+
+  function pick(id: number, e: Event) {
+    const files = [...((e.target as HTMLInputElement).files ?? [])]
+    picked.set(id, files)
+    setField(id, { filenames: files.map((f) => f.name) })
+  }
+
+  function addField(kind: 'text' | 'file') {
+    fields = [...fields, { id: nextId++, name: '', kind, value: '', fixed: false }]
+  }
+
+  function removeField(id: number) {
+    picked.delete(id)
+    fields = fields.filter((f) => f.id !== id)
+  }
+
   function setParam(name: string, e: Event) {
     params = params.map((p) => (p.name === name ? { name, value: (e.target as HTMLInputElement).value } : p))
   }
 
   // The request the form describes, or why it can't be sent.
-  function request(): { url: string; init: { method: string; headers: Record<string, string>; body?: string } } | string {
+  function request(): { url: string; init: { method: string; headers: Record<string, string>; body?: string | FormData }; form?: FormField[] } | string {
     let q: unknown, h: Record<string, string>
     try { q = JSON.parse(query || '{}') } catch { return 'Query is not JSON.' }
     try { h = JSON.parse(headers || '{}') } catch { return 'Headers are not JSON.' }
     try { h = mergeHeaders(JSON.parse(shared || '{}'), h) } catch { return 'Shared headers are not JSON.' }
     const url = withBase(bridge()?.base, fillPath(props.pattern, Object.fromEntries(params.map((p) => [p.name, p.value]))) + toQuery(q))
     if (!hasBody) return { url, init: { method, headers: h } }
+    if (mode === 'form') {
+      const data = new FormData()
+      for (const f of fields) {
+        if (!f.name) continue
+        if (f.kind === 'text') data.append(f.name, f.value)
+        else for (const file of picked.get(f.id) ?? []) data.append(f.name, file)
+      }
+      return { url, init: { method, headers: withoutContentType(h), body: data }, form: fields.filter((f) => f.name) }
+    }
     if (!Object.keys(h).some((k) => k.toLowerCase() === 'content-type')) h = { 'content-type': 'application/json', ...h }
     return { url, init: { method, headers: h, body } }
   }
@@ -94,7 +136,7 @@
     sending = true
     // The form as sent, and whose it is: another row may be picked before the answer comes (#1726 review)
     const pattern = props.pattern, sent = method, key = KEY(method)
-    const saved: Saved = { params: Object.fromEntries(params.map((p) => [p.name, p.value])), query, headers, body }
+    const saved: Saved = { params: Object.fromEntries(params.map((p) => [p.name, p.value])), query, headers, body, mode, fields: fields.map(({ filenames: _, ...f }) => f) }
     try {
       const t = performance.now()
       const res = await fetch(r.url, r.init)
@@ -125,7 +167,7 @@
   function code(kind: 'fetch' | 'curl'): string {
     const r = request()
     if (typeof r === 'string') return r
-    const parts = { method: r.init.method, url: r.url, headers: r.init.headers, body: r.init.body }
+    const parts = { method: r.init.method, url: r.url, headers: r.init.headers, ...(r.form ? { form: r.form } : { body: r.init.body as string | undefined }) }
     return kind === 'fetch' ? asFetch(parts) : asCurl({ ...parts, url: browser ? new URL(r.url, location.origin).href : r.url })
   }
 
@@ -184,10 +226,43 @@
       </label>
     </details>
     @if (hasBody) {
-      <label class="dt-field">
-        <span class="dt-label">Body (JSON)</span>
-        <textarea class="dt-input dt-json" rows="5" spellcheck="false" [value]="body" (input)="body = $event.target.value"></textarea>
-      </label>
+      <fieldset class="dt-kinds dt-body-mode">
+        <legend class="dt-visually-hidden">Body</legend>
+        <span class="dt-label" aria-hidden="true">Body</span>
+        <label class="dt-kind"><input type="radio" name="body-mode" value="json" [checked]="mode === 'json'" (change)="mode = 'json'" />JSON</label>
+        <label class="dt-kind"><input type="radio" name="body-mode" value="form" [checked]="mode === 'form'" (change)="mode = 'form'" />Form</label>
+      </fieldset>
+      @if (mode === 'json') {
+        <label class="dt-field">
+          <span class="dt-label">Body (JSON)</span>
+          <textarea class="dt-input dt-json" rows="5" spellcheck="false" [value]="body" (input)="body = $event.target.value"></textarea>
+        </label>
+      } @else {
+        <div class="dt-form-fields" role="group" aria-label="Form fields">
+          @for (f of fields; track f.id) {
+            <div class="dt-form-field">
+              @if (f.fixed) {
+                <span class="dt-mono dt-form-name">{{ f.name }}</span>
+              } @else {
+                <input class="dt-input dt-mono dt-form-name" aria-label="Field name" placeholder="name" [value]="f.name" (input)="setField(f.id, { name: $event.target.value })" spellcheck="false" autocomplete="off" />
+              }
+              @if (f.kind === 'file') {
+                <input type="file" multiple class="dt-file-input" [aria-label]="f.name || 'File'" (change)="pick(f.id, $event)" />
+              } @else {
+                <input class="dt-input" [aria-label]="f.name || 'Value'" [value]="f.value" (input)="setField(f.id, { value: $event.target.value })" spellcheck="false" autocomplete="off" />
+              }
+              @if (!f.fixed) {
+                <button type="button" class="dt-btn dt-form-remove" [aria-label]="'Remove ' + (f.name || 'field')" (click)="removeField(f.id)">×</button>
+              }
+            </div>
+          }
+          <div class="dt-bar">
+            <button type="button" class="dt-link" (click)="addField('text')">Add a text field</button>
+            <button type="button" class="dt-link" (click)="addField('file')">Add a file field</button>
+          </div>
+          <p class="dt-hint">Sent as multipart/form-data; the browser sets its content-type. Files are picked again after a reload.</p>
+        </div>
+      }
     }
     @for (note of notes; track note) {
       <p class="dt-hint">{{ note }}</p>

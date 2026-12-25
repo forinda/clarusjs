@@ -4,7 +4,7 @@
 type Schema = { type?: string | string[]; format?: string; pattern?: string; properties?: Record<string, Schema>; items?: Schema; enum?: unknown[]; const?: unknown; default?: unknown; examples?: unknown[]; minimum?: number; anyOf?: Schema[]; oneOf?: Schema[] } | null | undefined
 
 /** An endpoint as api.endpoints() gives it (clarusjs/src/vite/endpoint-manifest.ts, EndpointEntry). */
-export type EndpointEntry = { route: string; file: string; methods: { method: string; params: string[]; schemas: Partial<Record<'params' | 'query' | 'body' | 'response', Schema>>; bodyOptional?: true; notes?: string[] }[] }
+export type EndpointEntry = { route: string; file: string; methods: { method: string; params: string[]; schemas: Partial<Record<'params' | 'query' | 'body' | 'response', Schema>>; bodyOptional?: true; files?: string[]; notes?: string[] }[] }
 
 // A string of a format: one that passes it (a date and a bigint come as these strings: the manifest maps them).
 const FORMATS: Record<string, (now: Date) => string> = {
@@ -61,24 +61,53 @@ const isJson = (s: string) => {
   return /^\s*[[{]/.test(s) && (s.match(/-?\d+(\.\d+)?([eE][+-]?\d+)?/g) ?? []).every((n) => String(Number(n)) === n)
 }
 
-/** The request as a fetch() call to paste. */
-export function asFetch({ method, url, headers, body }: { method: string; url: string; headers: Record<string, string>; body?: string }): string {
+/** A form body's field: text, or files (from an <input type="file">; only their names reach the code). */
+export type FormField = { name: string; kind: 'text' | 'file'; value: string; filenames?: string[] }
+
+/** A form's fields for a method: its file fields (defineHandler's files), then its body schema's other fields as text. */
+export function formFields(info: { files?: string[]; schemas: { body?: Schema } }, now = new Date()): FormField[] {
+  const files = info.files ?? []
+  const text = Object.entries(info.schemas.body?.properties ?? {}).filter(([name]) => !files.includes(name)).map(([name, schema]) => {
+    const v = sampleOf(schema, now)
+    return { name, kind: 'text' as const, value: v !== null && typeof v === 'object' ? JSON.stringify(v) : String(v ?? '') }
+  })
+  return [...files.map((name) => ({ name, kind: 'file' as const, value: '' })), ...text]
+}
+
+/** A form body's headers: the browser writes multipart's content-type, with its boundary, so a typed one goes. */
+export const withoutContentType = (headers: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(headers).filter(([k]) => k.toLowerCase() !== 'content-type'))
+
+type Parts = { method: string; url: string; headers: Record<string, string>; body?: string; form?: FormField[] }
+
+/** The request as a fetch() call to paste; a form body as the FormData it builds. */
+export function asFetch({ method, url, headers, body, form }: Parts): string {
   const lines: string[] = []
+  const before = form ? ['const form = new FormData()', ...form.map((f) => f.kind === 'text'
+    ? `form.append(${JSON.stringify(f.name)}, ${JSON.stringify(f.value)})`
+    : `form.append(${JSON.stringify(f.name)}, file) // ${f.filenames?.length ? `${f.filenames.join(', ')}: ` : ''}a File, from an <input type="file">`)] : []
   if (method !== 'GET') lines.push(`  method: ${JSON.stringify(method)},`)
   if (Object.keys(headers).length) lines.push(`  headers: ${JSON.stringify(headers)},`)
   // The body as typed, as Run sends it: parsing and re-printing would round big numbers. JSON goes as the object it
   // is, in JSON.stringify(), to read and edit (#1723); anything else as a string.
-  if (body !== undefined) lines.push(`  body: ${isJson(body) ? `JSON.stringify(${body.trim().replace(/\n/g, '\n  ')})` : JSON.stringify(body)},`)
-  return lines.length ? `await fetch(${JSON.stringify(url)}, {\n${lines.join('\n')}\n})` : `await fetch(${JSON.stringify(url)})`
+  if (form) lines.push('  body: form,')
+  else if (body !== undefined) lines.push(`  body: ${isJson(body) ? `JSON.stringify(${body.trim().replace(/\n/g, '\n  ')})` : JSON.stringify(body)},`)
+  const call = lines.length ? `await fetch(${JSON.stringify(url)}, {\n${lines.join('\n')}\n})` : `await fetch(${JSON.stringify(url)})`
+  return [...before, call].join('\n')
 }
 
 /** The request as a curl command (the URL absolute), each part single-quoted for a POSIX shell. The body goes as typed,
  *  with --data-raw (--data would read a body starting with @ from a file); HEAD is --head, which doesn't wait for a body. */
-export function asCurl({ method, url, headers, body }: { method: string; url: string; headers: Record<string, string>; body?: string }): string {
+export function asCurl({ method, url, headers, body, form }: Parts): string {
   const q = (s: string) => `'${s.replace(/'/g, "'\\''")}'`
   const verb = method === 'GET' ? '' : method === 'HEAD' ? '--head ' : `-X ${method} `
   const parts = [`curl ${verb}${q(url)}`, ...Object.entries(headers).map(([k, v]) => `-H ${q(`${k}: ${v}`)}`)]
-  if (body !== undefined) parts.push(`--data-raw ${q(body)}`)
+  // A form: text with --form-string (-F would read a value starting with @ or < from a file), each file by its name
+  if (form) for (const f of form) {
+    if (f.kind === 'text') parts.push(`--form-string ${q(`${f.name}=${f.value}`)}`)
+    else for (const name of f.filenames?.length ? f.filenames : ['file']) parts.push(`-F ${q(`${f.name}=@${name}`)}`)
+  }
+  else if (body !== undefined) parts.push(`--data-raw ${q(body)}`)
   return parts.join(' \\\n  ')
 }
 

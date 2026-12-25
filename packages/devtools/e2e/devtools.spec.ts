@@ -188,7 +188,7 @@ test('#1653: the Components and Routes lists can be searched', async ({ page }) 
 
   await panel.getByRole('tab', { name: 'Routes' }).click()
   const routes = panel.getByRole('list', { name: 'Routes' })
-  await expect(routes.getByRole('button')).toHaveCount(6) // /, /admin, /items/[id], /api/items GET and POST (#1726), /api/ping
+  await expect(routes.getByRole('button')).toHaveCount(7) // /, /admin, /items/[id], /api/items GET and POST (#1726), /api/ping, /api/upload
   await panel.getByRole('searchbox', { name: 'Search routes' }).fill('ping')
   await expect(routes.getByRole('button')).toHaveText([/^\/api\/ping/])
 })
@@ -263,6 +263,35 @@ test('#1656: the Requests tab lists the last requests and who answered each: a g
 test('#1659 review: the bridge carries the app base, so the panel can put it before its base-free paths', async ({ page }) => {
   await page.goto('/')
   await expect.poll(() => page.evaluate(() => (window as unknown as { __clarusjsDevtools?: { base: string } }).__clarusjsDevtools?.base)).toBe('/')
+})
+
+test('the runner sends a form body to a handler with files: a file picker per field, the code as FormData, a file over the limit is 413', async ({ page }) => {
+  const run = await runner(page, /^\/api\/upload endpoint · POST/)
+  await expect(run.getByRole('radio', { name: 'Form' })).toBeChecked() // the handler takes files
+  await run.getByRole('textbox', { name: 'title' }).fill('Notes')
+  await run.getByLabel('doc').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello world') })
+  await expect(run.getByTestId('code-fetch')).toContainText('const form = new FormData()')
+  await expect(run.getByTestId('code-fetch')).toContainText('form.append("doc", file) // notes.txt')
+  await run.getByRole('tab', { name: 'curl' }).click()
+  await expect(run.getByTestId('code-curl')).toContainText("-F 'doc=@notes.txt'")
+  await run.getByRole('button', { name: 'Run' }).click()
+  const answer = run.getByRole('region', { name: 'Response' })
+  await expect(answer.getByTestId('status')).toHaveText('200')
+  await expect(answer.getByTestId('body')).toContainText('"filename": "notes.txt"')
+  await expect(answer.getByTestId('body')).toContainText('"size": 11')
+  await run.getByLabel('doc').setInputFiles({ name: 'big.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(8192) })
+  await run.getByRole('button', { name: 'Run' }).click()
+  await expect(answer.getByTestId('status')).toHaveText('413')
+})
+
+test('the runner sends any endpoint a form body on request, and can add a field', async ({ page }) => {
+  const run = await runner(page, /^\/api\/items endpoint · POST/)
+  await expect(run.getByRole('radio', { name: 'JSON' })).toBeChecked()
+  await run.getByRole('radio', { name: 'Form' }).check()
+  await expect(run.getByRole('textbox', { name: 'name' })).toBeVisible() // the body schema's fields, as text
+  await run.getByRole('button', { name: 'Add a text field' }).click()
+  await run.getByRole('textbox', { name: 'Field name' }).last().fill('note')
+  await expect(run.getByTestId('code-fetch')).toContainText('form.append("note", "")')
 })
 
 test('the runner\'s shared headers go with every endpoint\'s request (its own headers win), are named under the copy, and are kept', async ({ page }) => {

@@ -252,3 +252,12 @@ body:has(#devtools-tab-plugins[aria-selected='true']) .dt-title > [data-tab='plu
 .dt-plugin-name { margin: 0 0 var(--ui-space-2); font-size: 0.875rem; }
 .dt-plugin .dt-table + .dt-table { margin-top: var(--ui-space-3); }
 .dt-plugin-frame { display: block; width: 100%; height: 28rem; margin-top: var(--ui-space-2); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); background: var(--ui-bg, #fff); }
+
+/* The runner's body: JSON or a form, a field per row (#1656) */
+.dt-body-mode { align-items: center; gap: 2px; margin-bottom: var(--ui-space-2); }
+.dt-body-mode > .dt-label { padding: 0 var(--ui-space-2) 0 6px; }
+.dt-form-fields { display: grid; gap: var(--ui-space-2); margin-bottom: var(--ui-space-2); }
+.dt-form-field { display: grid; grid-template-columns: minmax(6rem, 10rem) 1fr auto; align-items: center; gap: var(--ui-space-2); }
+.dt-form-name { overflow: hidden; text-overflow: ellipsis; font-size: 0.8125rem; }
+.dt-file-input { font: inherit; font-size: 0.8125rem; color: var(--ui-fg); min-width: 0; }
+.dt-form-remove { padding: 0 8px; }

@@ -1,6 +1,6 @@
 // #1656: the endpoint runner's pieces: a request prefilled from an endpoint's JSON Schemas, sent, and its answer read.
 import { expect, test } from 'vitest'
-import { asCurl, asFetch, fillPath, mergeHeaders, readStore, writeStore, issuesOf, sampleOf, statusTone, timingsOf, toQuery, withBase } from '../src/runner.ts'
+import { asCurl, asFetch, fillPath, mergeHeaders, readStore, writeStore, issuesOf, sampleOf, statusTone, timingsOf, toQuery, withBase, formFields, withoutContentType } from '../src/runner.ts'
 
 test('sampleOf: a value of the schema\'s shape, taking its default, example, const or first choice', () => {
   expect(sampleOf({ type: 'object', properties: { name: { type: 'string' }, age: { type: 'integer', minimum: 18 }, admin: { type: 'boolean' }, tags: { type: 'array', items: { type: 'string' } }, kind: { enum: ['a', 'b'] }, size: { type: 'number', default: 3 }, mail: { type: 'string', examples: ['a@b.c'] }, v: { const: 2 } } }))
@@ -105,4 +105,42 @@ test('review: blocked browser storage reads as the fallback and a failed write i
 test('#1723: a JSON body with a __proto__ key is copied as a string', () => {
   for (const body of ['{"__proto__": {"enabled": true}}', '{"a": {"__proto__": 1, "__proto__": 2}}'])
     expect(asFetch({ method: 'POST', url: '/x', headers: {}, body })).toBe(`await fetch("/x", {\n  method: "POST",\n  body: ${JSON.stringify(body)},\n})`)
+})
+
+test('formFields: a handler\'s file fields, then its body schema\'s other fields as text, prefilled', () => {
+  const fields = formFields({ files: ['video'], schemas: { body: { type: 'object', properties: { title: { type: 'string', default: 'Talk' }, slots: { type: 'integer' }, video: { type: 'object' } } } } })
+  expect(fields).toEqual([
+    { name: 'video', kind: 'file', value: '' },
+    { name: 'title', kind: 'text', value: 'Talk' },
+    { name: 'slots', kind: 'text', value: '0' },
+  ])
+  expect(formFields({ schemas: {} })).toEqual([])
+})
+
+test('a form body as code: FormData for fetch (no content-type: the browser sets the boundary), -F for curl', () => {
+  const form = [{ name: 'title', kind: 'text' as const, value: "Ada's @talk" }, { name: 'video', kind: 'file' as const, value: '', filenames: ['clip.mp4'] }, { name: 'slides', kind: 'file' as const, value: '', filenames: ['a.pdf', 'b.pdf'] }, { name: 'cover', kind: 'file' as const, value: '', filenames: [] }]
+  expect(asFetch({ method: 'POST', url: '/api/talks', headers: {}, form })).toBe([
+    'const form = new FormData()',
+    'form.append("title", "Ada\'s @talk")',
+    'form.append("video", file) // clip.mp4: a File, from an <input type="file">',
+    'form.append("slides", file) // a.pdf, b.pdf: a File, from an <input type="file">',
+    'form.append("cover", file) // a File, from an <input type="file">',
+    'await fetch("/api/talks", {',
+    '  method: "POST",',
+    '  body: form,',
+    '})',
+  ].join('\n'))
+  // text through --form-string: -F would read a value starting with @ or < from a file
+  expect(asCurl({ method: 'POST', url: 'https://x.test/api/talks', headers: {}, form })).toBe([
+    "curl -X POST 'https://x.test/api/talks'",
+    `  --form-string 'title=Ada'\\''s @talk'`,
+    "  -F 'video=@clip.mp4'",
+    "  -F 'slides=@a.pdf'",
+    "  -F 'slides=@b.pdf'",
+    "  -F 'cover=@file'",
+  ].join(' \\\n'))
+})
+
+test('withoutContentType: a form body drops a typed content-type, whatever its case', () => {
+  expect(withoutContentType({ 'Content-Type': 'application/json', authorization: 'Bearer x' })).toEqual({ authorization: 'Bearer x' })
 })
