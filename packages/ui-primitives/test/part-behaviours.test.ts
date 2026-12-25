@@ -1198,3 +1198,17 @@ test('#1829 combobox: the highlighted option is scrolled into view as the keys m
   expect(seen.at(-1)).toBe('l-A')
 })
 
+// #1830: with a name, the pick (or each pick) goes with a form, as chip-input's do; without one, nothing is added
+test('#1830 combobox: [name] sends the pick with a form, one value per pick with multiple', async () => {
+  const options = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]
+  await mounted('combobox', { id: 'one', label: 'One', options, name: 'letter', value: 'b' })
+  const hidden = () => [...document.querySelectorAll<HTMLInputElement>('input[type="hidden"]')].map((i) => `${i.name}=${i.value}`)
+  expect(hidden()).toEqual(['letter=b'])
+  document.getElementById('one-a')!.click()
+  await new Promise((r) => setTimeout(r, 5))
+  expect(hidden()).toEqual(['letter=a'])
+  await mounted('combobox', { id: 'many', label: 'Many', options, multiple: true, name: 'tag', values: ['a', 'b'] })
+  expect(hidden()).toEqual(['tag=a', 'tag=b'])
+  await mounted('combobox', { id: 'none', label: 'None', options, value: 'a' })
+  expect(hidden()).toEqual([])
+})

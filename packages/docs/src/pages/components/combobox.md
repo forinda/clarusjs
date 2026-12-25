@@ -20,6 +20,8 @@ description: "An input that filters a list as you type: one pick or several, opt
 ```
 
 - **`multiple`** with `[(values)]`; **`src`** for options from the server. Sends **`(change)`**, which a parent can cancel. See [Forms](/guide/forms#a-combobox).
+- **`name`** sends the pick with a form, as a hidden input (one per pick with `multiple`). Picking needs JavaScript: a form that must work without it keeps a `<select>` with the same options until the combobox's `<cl-island>` has `data-cl-ready`, then hides it.
+- The list scrolls to keep the highlighted option in sight as the keys move it.
 - **Styling:** parts `combobox`, `label`, `control`, `chip`, `input`, `listbox`, `option` (`data-highlighted` on the active one), `status`.
 
 From [`@clarusjs/ui-primitives`](/guide/ui-primitives#parts), styled by `@clarusjs/ui`: `@import '@clarusjs/ui/ui.css'` once, and change the look with its `--ui-` tokens (`--ui-accent`, `--ui-radius`, `--ui-font`…). Without it, the part is unstyled and works the same.
