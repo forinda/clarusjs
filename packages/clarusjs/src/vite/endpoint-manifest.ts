@@ -11,7 +11,7 @@ import { routeFromFile } from '../server/handler.ts'
 import { PAGES, type Folder } from '../server/folders.ts'
 import type { StandardSchemaV1 } from '../server/endpoint.ts'
 
-const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
+const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'fallback']
 type JsonSchema = Record<string, unknown>
 type Part = 'params' | 'query' | 'body' | 'response'
 /** One endpoint: its route and file, and per method its params and schemas (null: a schema with no JSON Schema). */
@@ -229,6 +229,11 @@ export function toOpenApi(entries: EndpointEntry[], info: { title: string; versi
     if (sources[path]) item['x-clarusjs-note'] = [`${sources[path]} and ${route} (${file}) map to this path`]
     sources[path] = sources[path] ? `${sources[path]}, ${route} (${file})` : `${route} (${file})`
     for (const { method, params, schemas: own, bodyOptional, files, notes } of methods) {
+      // fallback (#896) answers any other method: OpenAPI has no operation for that, so a note on the path says so
+      if (method === 'fallback') {
+        ;((item['x-clarusjs-note'] ??= []) as string[]).push('fallback answers the methods not listed here')
+        continue
+      }
       const taken = item[method.toLowerCase()] as { 'x-clarusjs-note'?: string[] } | undefined
       if (taken) { (taken['x-clarusjs-note'] ??= []).push(`${method} ${route} (${file}) maps to this path too, and is left out`); continue }
       const schemas = Object.fromEntries(Object.entries(own).map(([part, s]) => [part, hoist(s, components)])) as typeof own

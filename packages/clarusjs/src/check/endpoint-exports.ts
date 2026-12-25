@@ -3,7 +3,8 @@
 
 import { TS } from '../compiler/strip-types.ts'
 
-const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
+// fallback (#896): the handler for every method the module doesn't export
+const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'fallback']
 type Pattern = { type: string; name?: string; properties?: { type: string; value?: Pattern; argument?: Pattern }[]; elements?: (Pattern | null)[]; argument?: Pattern; left?: Pattern }
 type Export = { type: string; exportKind?: string; declaration?: { id?: { name: string }; declarations?: { id: Pattern }[] } | null; specifiers?: { exportKind?: string; exported: { name?: string; value?: string } }[] }
 

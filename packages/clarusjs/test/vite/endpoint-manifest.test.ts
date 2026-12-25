@@ -276,3 +276,9 @@ test('review (#1824): a composed body schema with files describes the files only
   expect(op.requestBody.content['multipart/form-data'].schema).toEqual({ type: 'object', properties: { video: { type: 'string', format: 'binary' } } })
   expect(op['x-clarusjs-note'].join('\n')).toMatch(/file fields only/)
 })
+
+test('#896: toOpenApi leaves fallback out of the operations (OpenAPI has no "any other method") and notes it on the path', () => {
+  const doc = toOpenApi([{ route: '/api/proxy', file: 'src/pages/api/proxy.ts', methods: [{ method: 'GET', params: [], schemas: {} }, { method: 'fallback', params: [], schemas: {} }] }] as EndpointEntry[], { title: 't', version: '1' }) as { paths: Record<string, Record<string, unknown>> }
+  expect(Object.keys(doc.paths['/api/proxy']!)).toEqual(['get', 'x-clarusjs-note'])
+  expect(doc.paths['/api/proxy']!['x-clarusjs-note']).toEqual(['fallback answers the methods not listed here'])
+})

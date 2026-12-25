@@ -1,6 +1,7 @@
 // #95: src/pages/**/*.ts endpoints (GET, POST, …) served by the same handler, with cross-site writes refused.
 import { expect, test } from 'vitest'
 import { createHandler } from '../../src/server/handler.ts'
+import { defineHandler } from '../../src/server/endpoint.ts'
 
 const h = createHandler(
   { '/src/pages/index.tscl': async () => ({ render: () => '<h1>home</h1>' }) },
@@ -108,4 +109,45 @@ test('#896·10: a trusted origin that is not an origin (a path, not a URL) is an
     expect(() => createHandler({}, { csrf: { trustedOrigins: [bad] } }), bad).toThrow(/csrf\.trustedOrigins/)
   }
   expect(() => createHandler({}, { csrf: { trustedOrigins: ['https://app.example.com', 'http://localhost:5173/'] } })).not.toThrow()
+})
+
+// #896·12: `fallback` answers the methods an endpoint doesn't export (a proxy, an MCP endpoint, a method-agnostic
+// webhook), instead of 405. HEAD still goes to GET first; a write through it is still checked for another site.
+const fb = createHandler(
+  { '/src/pages/index.tscl': async () => ({ render: () => '<h1>home</h1>' }) },
+  {
+    endpoints: {
+      '/src/pages/api/any.ts': async () => ({ fallback: ({ request }: any) => new Response(request.method) }),
+      '/src/pages/api/mixed.ts': async () => ({ GET: () => new Response('get'), fallback: ({ request }: any) => new Response(`fallback ${request.method}`) }),
+    },
+  },
+)
+const fbCall = (path: string, init: RequestInit = {}) => fb.fetch(new Request(`https://x.test${path}`, init))
+
+test('#896: fallback answers every method an endpoint doesn\'t export; HEAD goes to GET first', async () => {
+  expect(await (await fbCall('/api/any')).text()).toBe('GET')
+  expect(await (await fbCall('/api/any', { method: 'PUT', headers: { origin: 'https://x.test' } })).text()).toBe('PUT')
+  expect(await (await fbCall('/api/any', { method: 'OPTIONS' })).text()).toBe('OPTIONS')
+  expect((await fbCall('/api/any', { method: 'HEAD' })).status).toBe(200)
+  expect(await (await fbCall('/api/mixed')).text()).toBe('get')
+  expect(await (await fbCall('/api/mixed', { method: 'DELETE', headers: { origin: 'https://x.test' } })).text()).toBe('fallback DELETE')
+  const head = await fbCall('/api/mixed', { method: 'HEAD' })
+  expect([head.status, await head.text()]).toEqual([200, '']) // GET's, with no body
+})
+
+test('#896: a write through fallback from another site is refused, as any write is', async () => {
+  const r = await fbCall('/api/any', { method: 'POST', headers: { origin: 'https://evil.test' } })
+  expect(r.status).toBe(403)
+})
+
+test('#896 review: a write through fallback is checked whatever the method (one the server has no name for too)', async () => {
+  for (const method of ['PROPFIND', 'MKCOL', 'PURGE']) {
+    expect((await fbCall('/api/any', { method, headers: { origin: 'https://evil.test' } })).status).toBe(403)
+    expect(await (await fbCall('/api/any', { method, headers: { origin: 'https://x.test' } })).text()).toBe(method)
+  }
+})
+
+test('#896 review: fallback\'s own body limit is the one the host is told', async () => {
+  const h = createHandler({}, { endpoints: { '/src/pages/api/up.ts': async () => ({ fallback: defineHandler({ bodyLimit: 10 }, () => null) }) } })
+  expect(await h.routeBodyLimit('https://x.test/api/up', 'PUT')).toBe(10)
 })

@@ -414,6 +414,8 @@ export type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response 
 
 /** An endpoint module: one handler per HTTP method it answers. @internal */
 export type EndpointModule = Partial<Record<'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS', RequestHandler>> & {
+  /** Answers every method the module doesn't export, instead of 405 (HEAD goes to GET first). */
+  fallback?: RequestHandler
   /** false: this endpoint takes writes from other sites (a webhook); the cross-site check is skipped (#896). */
   csrf?: false
 }
@@ -839,7 +841,7 @@ export function createHandler(
       if (!found) return undefined
       let mod: EndpointModule & { config?: { bodyLimit?: unknown } }
       try { mod = await found.route.load() } catch { return undefined } // fetch() reports the failure
-      return limitOf(endpointSchemas(mod[method as keyof EndpointModule])?.bodyLimit) ?? fileLimit(mod) ?? folderLimit(found.route.file)
+      return limitOf(endpointSchemas(handlerFor(mod, method))?.bodyLimit) ?? fileLimit(mod) ?? folderLimit(found.route.file)
     },
     /** Routes rendered per request ('server' mode), as their files name them. */
     serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...routes.filter(guardedData).map((r) => `${r.path.replace(/\/$/, '')}/${DATA}`), ...endpointRoutes.filter((r) => !options.helpers?.includes(`/${r.file}`)).map((r) => r.path)].sort(),
@@ -1555,23 +1557,31 @@ const limitOf = (value: unknown): number | undefined => (typeof value === 'numbe
 const fileLimit = (mod: object): number | undefined => limitOf((mod as { config?: { bodyLimit?: unknown } }).config?.bodyLimit)
 
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const
-const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+// Every method but these is a write, checked for another site: with fallback (#896) any method reaches a handler.
+const SAFE = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+/** The handler that answers `method`: its own, GET's for HEAD, then fallback. */
+const handlerFor = (mod: EndpointModule, method: string): RequestHandler | undefined => {
+  const m = method.toUpperCase()
+  const own = (METHODS as readonly string[]).includes(m) ? mod[m as (typeof METHODS)[number]] : undefined
+  return own ?? (m === 'HEAD' ? mod.GET : undefined) ?? (typeof mod.fallback === 'function' ? mod.fallback : undefined)
+}
 
 /**
- * An endpoint's answer: the method's handler (HEAD falls back to GET), 405 with Allow for others, 403 for a write from
+ * An endpoint's answer: the method's handler (HEAD falls back to GET), then `fallback`, 405 with Allow for others, 403 for a write from
  * another site. Undefined when the module exports no handler at all (a helper file, not an endpoint).
  */
 async function callEndpoint(file: string, mod: EndpointModule, context: GuardContext, options: { site?: SiteOptions; csrf?: { trustedOrigins?: string[] }; dev?: boolean; report(error: unknown, request: Request, locals: Locals): Promise<void> }): Promise<Response | undefined> {
   const exported = METHODS.filter((m) => typeof mod[m] === 'function')
-  if (!exported.length) return undefined
+  if (!exported.length && typeof mod.fallback !== 'function') return undefined
   const { request } = context
   const method = request.method.toUpperCase()
-  const fn = mod[method as (typeof METHODS)[number]] ?? (method === 'HEAD' ? mod.GET : undefined)
+  const fn = handlerFor(mod, method)
   if (!fn) {
     const allow = [...new Set(exported.flatMap((m) => (m === 'GET' ? ['GET', 'HEAD'] : [m])))].sort()
     return new Response('Method Not Allowed', { status: 405, headers: { allow: allow.join(', '), 'content-type': 'text/plain; charset=utf-8' } })
   }
-  if (WRITES.has(method) && mod.csrf !== false && !sameOrigin(request, options.site?.url, options.csrf?.trustedOrigins)) {
+  if (!SAFE.has(method) && mod.csrf !== false && !sameOrigin(request, options.site?.url, options.csrf?.trustedOrigins)) {
     return new Response('Forbidden: cross-site request', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8' } })
   }
   let response: unknown
