@@ -1,8 +1,8 @@
 // What cpanelStorage() provides (#1799): app.files, the uploads folder as storage. Made on first read: the folder and
 // its .htaccess are created then, so a site that never reads app.files never touches the disk.
-// TODO(#1799 D3): confirm on a real cPanel account that Apache serves ~/public_html/uploads itself (the deploy guide's
-// app.files.respond() route covers it until then). Planned: a Docker stand-in (Apache + Passenger, cPanel's layout) in
-// the Docker smoke; a 15-day cPanel trial on a VPS with a public IP is the real check (cPanel can't run in Docker).
+// Apache serving ~/public_html/uploads itself is checked in a stand-in (scripts/cpanel-smoke.sh: Apache and Passenger,
+// cPanel's layout). TODO(#1799 D3): confirm it on a real account too (a cPanel trial on a VPS with a public IP; cPanel
+// can't run in Docker) and under LiteSpeed; until then the deploy guide's app.files.respond() route covers it.
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { resolve } from 'node:path'

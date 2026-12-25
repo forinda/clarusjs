@@ -2,7 +2,7 @@
 // 2.4 and LiteSpeed. Scripts are denied by name, an extension anywhere in it (Apache's AddHandler runs shell.php.jpg as
 // PHP), which works whatever runs PHP (mod_php, PHP-FPM, LSAPI), and inherited handlers are removed too; HTML, SVG and
 // XML are sent as downloads, and every response is sandboxed, so an uploaded page can't act as the site.
-// TODO(#1799 D3): only unit-tested as text so far; run it under a real Apache (the planned Docker stand-in) and LiteSpeed.
+// Run under Apache 2.4 in scripts/cpanel-smoke.sh. TODO(#1799 D3): LiteSpeed, and a real cPanel account's Apache.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
