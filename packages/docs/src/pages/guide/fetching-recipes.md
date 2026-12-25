@@ -77,6 +77,16 @@ const clock = resource(({ signal }) => json('/api/clock', { signal }), { refetch
 
 <recipe-poll />
 
+## Back online {since=0.40.0}
+
+`refetch.online` asks again when the connection comes back, so a resource that failed offline recovers by itself, even in a background tab:
+
+```ts
+const clock = resource(({ signal }) => json('/api/clock', { signal }), { refetch: { online: true } })
+```
+
+<recipe-reconnect />
+
 ## Optimistic update, with rollback
 
 Show the change at once, send it, and put it back if the server says no. An action's `optimistic` {since=0.38.0} changes the cached entry at its `key` as the call starts, through `update(current, input)`; the resources showing that key show it.

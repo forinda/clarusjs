@@ -3707,6 +3707,20 @@ test('#454 recipes: polling asks again every 2 seconds', async ({ page }) => {
   await expect.poll(async () => Number(await asked.textContent()), { timeout: 6000 }).toBeGreaterThan(first)
 })
 
+test('#923 recipes: a resource that failed offline recovers when the connection comes back, nothing else asking', async ({ page, context }) => {
+  // the first request fails as it would offline; this resource has no interval and no focus refetch
+  await page.route('**/api/demo-clock', (route) => route.abort('internetdisconnected'))
+  await page.goto('/guide/fetching-recipes#back-online')
+  const box = await recipe(page, 'recipe-reconnect')
+  await expect(box.getByRole('status')).toHaveText(/Couldn't reach the server/)
+  await page.unroute('**/api/demo-clock')
+  await page.waitForTimeout(1000)
+  await expect(box.getByRole('status')).toHaveText(/Couldn't reach the server/) // still: nothing else refetches it
+  await context.setOffline(true)
+  await context.setOffline(false) // the browser's online event
+  await expect(box.getByRole('status')).toHaveText(/Server time \d\d:\d\d:\d\d\./)
+})
+
 test('#454 recipes: an optimistic like shows at once, and rolls back when the server fails', async ({ page }) => {
   await page.goto('/guide/fetching-recipes#optimistic-update-with-rollback')
   const box = await recipe(page, 'recipe-optimistic')
