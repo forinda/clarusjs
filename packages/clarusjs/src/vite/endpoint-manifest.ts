@@ -102,10 +102,21 @@ const SCALAR = new Set(['string', 'number', 'integer', 'boolean'])
 const formable = (schema: JsonSchema) => schema.type === 'object' && typeof schema.properties === 'object' && schema.properties !== null
   && Object.values(schema.properties as Record<string, JsonSchema>).every((p) => [p.type].flat().every((t) => SCALAR.has(t as string) || t === 'null'))
 const bodyContent = (schema: JsonSchema) => Object.fromEntries(['application/json', ...(formable(schema) ? ['application/x-www-form-urlencoded', 'multipart/form-data'] : [])].map((type) => [type, { schema }]))
-// A handler with files takes only multipart/form-data: its file fields are binary strings beside the body's text fields
-const multipartContent = (schema: JsonSchema, files: string[]) => {
-  const properties = { ...((schema as { properties?: Record<string, unknown> }).properties ?? {}), ...Object.fromEntries(files.map((f) => [f, { type: 'string', format: 'binary' }])) }
-  return { 'multipart/form-data': { schema: { ...schema, type: 'object', properties } } }
+// A handler with files takes only multipart/form-data. On the wire a file field is a part named as the field
+// (media.video, dotted), its value whatever the field's handler returns: so each file field replaces the body schema's
+// property it fills (the top one, for a dotted name; an array of files where the property is an array), and that
+// property's requirement goes. A composed schema (allOf, anyOf, $ref) isn't rewritten: only the files are described.
+const multipartContent = (schema: JsonSchema, files: string[]): { content: Record<string, unknown>; note?: string } => {
+  const s = schema as { properties?: Record<string, { type?: unknown }>; required?: string[]; allOf?: unknown; anyOf?: unknown; oneOf?: unknown; $ref?: unknown }
+  const binary = (name: string) => (s.properties?.[name]?.type === 'array' && !name.includes('.') ? { type: 'array', items: { type: 'string', format: 'binary' } } : { type: 'string', format: 'binary' })
+  const filed = Object.fromEntries(files.map((f) => [f, binary(f)]))
+  if (s.allOf || s.anyOf || s.oneOf || s.$ref) {
+    return { content: { 'multipart/form-data': { schema: { type: 'object', properties: filed } } }, note: "body: multipart lists the file fields only; the body schema's other fields aren't described there (a composed schema)" }
+  }
+  const taken = new Set(files.map((f) => f.split('.')[0]!))
+  const rest = Object.fromEntries(Object.entries(s.properties ?? {}).filter(([name]) => !taken.has(name)))
+  const required = (s.required ?? []).filter((name) => !taken.has(name))
+  return { content: { 'multipart/form-data': { schema: { ...schema, type: 'object', properties: { ...rest, ...filed }, ...(required.length ? { required } : { required: undefined }) } } } }
 }
 const paramsOf = (route: string) => [...route.matchAll(/\[(?:\[?\.\.\.)?([^\]]+)\]/g)].map((m) => m[1]!)
 
@@ -231,17 +242,20 @@ export function toOpenApi(entries: EndpointEntry[], info: { title: string; versi
         ...Object.entries(props(schemas.query)).map(([name, schema]) => ({ name, in: 'query', required: required(schemas.query).includes(name), schema })),
       ]
       const checked = 'params' in schemas || 'query' in schemas || 'body' in schemas
+      const multipart = files?.length && 'body' in schemas ? multipartContent(schemas.body ?? {}, files) : undefined
+      const allNotes = [...(notes ?? []), ...(multipart?.note ? [multipart.note] : [])]
       item[method.toLowerCase()] = {
         operationId,
         tags: [tag],
         ...(parameters.length ? { parameters } : {}),
-        ...('body' in schemas || files?.length ? { requestBody: { required: !bodyOptional, content: files?.length ? multipartContent(schemas.body ?? {}, files) : bodyContent(schemas.body ?? {}) } } : {}),
+        // files without a body schema: defineHandler() leaves the body to the handler, so none is described
+        ...('body' in schemas ? { requestBody: { required: !bodyOptional, content: multipart ? multipart.content : bodyContent(schemas.body ?? {}) } } : {}),
         responses: {
           '200': 'response' in schemas ? { description: 'OK', content: { 'application/json': { schema: schemas.response ?? {} } } } : { description: 'OK' },
           ...(checked ? { '400': PROBLEM } : {}),
           ...('body' in schemas ? { '413': PROBLEM } : {}),
         },
-        ...(notes?.length ? { 'x-clarusjs-note': notes } : {}),
+        ...(allNotes.length ? { 'x-clarusjs-note': allNotes } : {}),
       }
     }
   }
