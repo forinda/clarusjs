@@ -1,5 +1,22 @@
 # @clarusjs/devtools
 
+## 0.7.0
+
+### Minor Changes
+
+- [#1824](https://github.com/forinda/clarusjs/pull/1824) [`a17bea8`](https://github.com/forinda/clarusjs/commit/a17bea8cec8a9626d8d783e5fadc25e9161b5d73) Thanks [@forinda](https://github.com/forinda)! - The Routes tab filters to pages or endpoints, each with its count, next to the search, which then looks only within them: a large app's list gets short.
+
+- [#1824](https://github.com/forinda/clarusjs/pull/1824) [`ae7b063`](https://github.com/forinda/clarusjs/commit/ae7b063255589a8b6a44b4aa35422fd2ec7d2f0a) Thanks [@forinda](https://github.com/forinda)! - The endpoint runner sends form bodies: a handler with `files` opens on a form with a file picker per field and its body schema's other fields as text, and any endpoint can be switched from JSON to a form, with fields added or removed. The copied request builds the `FormData` (fetch) or uses `-F` and `--form-string` (curl).
+
+- [#1824](https://github.com/forinda/clarusjs/pull/1824) [`7d700fc`](https://github.com/forinda/clarusjs/commit/7d700fc2dbdcfbe051afb4c4f9a1f901115e4956) Thanks [@forinda](https://github.com/forinda)! - The endpoint runner lays out the request and its answer stacked or side by side, a choice kept for every endpoint. Side by side applies once the panel is wide enough for both, and says so when it isn't.
+
+- [#1824](https://github.com/forinda/clarusjs/pull/1824) [`7d700fc`](https://github.com/forinda/clarusjs/commit/7d700fc2dbdcfbe051afb4c4f9a1f901115e4956) Thanks [@forinda](https://github.com/forinda)! - The endpoint runner previews an answer by its content type: JSON as a tree to fold, HTML rendered in a sandboxed frame with its scripts off, images, audio and video played, and a PDF or other bytes as their type and size with Open and Download. Raw shows the text. The body is read as bytes, so binary answers are no longer garbled.
+
+### Patch Changes
+
+- Updated dependencies [[`a22d436`](https://github.com/forinda/clarusjs/commit/a22d436fe3abc034cc0c30800039b7887598ddf1), [`75befd0`](https://github.com/forinda/clarusjs/commit/75befd011e725a1561eddf394ded0fd9c1d06d43), [`56e0263`](https://github.com/forinda/clarusjs/commit/56e02638114f5d1932f568e4c6ba230964c5282d), [`940b418`](https://github.com/forinda/clarusjs/commit/940b418e44e2da7ce9a6e986d23601da0a92a707), [`5b47fc9`](https://github.com/forinda/clarusjs/commit/5b47fc91e3db99d324d929bcd58d5bf4ee263eda), [`8747351`](https://github.com/forinda/clarusjs/commit/8747351bf3abe595a13f0d5a57303ba16d1e652d), [`737ac5e`](https://github.com/forinda/clarusjs/commit/737ac5eb4977d4110e90874bb32111e3db202cc4), [`03f4545`](https://github.com/forinda/clarusjs/commit/03f4545a558107c147daf7f7ba825b33995679e7), [`7409d7d`](https://github.com/forinda/clarusjs/commit/7409d7d2d8962fa646496253c66ce3dfabee912a)]:
+  - clarusjs@0.40.0
+
 ## 0.6.3
 
 ### Patch Changes

@@ -41,7 +41,7 @@
     "commander": "^15.1.0"
   },
   "peerDependencies": {
-    "clarusjs": ">=0.39.1"
+    "clarusjs": ">=0.40.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
