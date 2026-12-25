@@ -45,13 +45,13 @@ The URL check stops `javascript:` and other schemes; it doesn't look at the host
   ```ts
   // src/pages/sign-in.load.ts: after a successful sign-in
   const back = (next: string | null, url: URL) => {
-    const to = new URL(next ?? '/', url)
-    return to.origin === url.origin ? to.pathname + to.search + to.hash : '/'
+    const to = URL.parse(next ?? '/', url) // null for a value that isn't a URL at all
+    return to?.origin === url.origin ? to.href : '/'
   }
   return redirect(back(url.searchParams.get('next'), url), 303)
   ```
 
-  Resolving catches the forms a prefix check misses: `//other.site`, `/\other.site` and `https://other.site` all resolve to another origin and fall back to `/`.
+  Resolving catches the forms a prefix check misses: `//other.site`, `/\other.site` and `https://other.site` all resolve to another origin and fall back to `/`. Redirect to the whole checked URL, not its path: `/.//other.site` resolves on your origin to the path `//other.site`, which a browser reads as another host.
 - **Links in what visitors write** (a profile's website, a comment). Mark them `rel="ugc nofollow"` so search engines don't count them as your site's endorsement, and show the host where it matters, so a reader sees where the link goes before they follow it. `target="_blank"` already implies `noopener` in current browsers: the opened page can't reach yours through `window.opener`.
 
 ## Showing rich text
