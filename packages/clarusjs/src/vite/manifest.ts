@@ -115,6 +115,37 @@ export function describeRoute(route: string, html: string, opts: { base: string;
   return { mode: opts.client ? 'client' : 'static', html: routeToFile(route), loader: opts.loaded ? 'build' : null, islands, js: { files: all, gzip: sum(all), initialGzip: sum(initial) }, css }
 }
 
+/**
+ * #906: each prerendered fragment lists what its islands' chunks import, and theirs, as `<link rel="modulepreload">`
+ * after its build id: the navigator imports them with the islands (navigate.ts preload()), so the whole graph is
+ * fetched at once rather than one level per round trip. Its own page needs none: the browser reads its imports as it
+ * parses. ponytail: prerendered fragments only; a server route's is rendered per request, without the chunk graph.
+ */
+function preloadFragments(client: string, routes: string[], base: string, chunks: ChunkGraph): void {
+  const byFile = new Map(Object.values(chunks).map((c) => [c.file, c]))
+  for (const route of routes) {
+    if (!route.endsWith('/index.frag.html')) continue
+    const file = resolve(client, route.slice(1))
+    const html = readFileSync(file, 'utf8')
+    if (html.includes('<link rel="modulepreload"')) continue // the manifest is written again after a second prerender
+    const local = (url: string) => (url.startsWith(base) ? url.slice(base.length) : url.replace(/^\//, ''))
+    // islands that attach at once, as preload() imports them: a lazy one (a="…") loads its graph when it attaches
+    const srcs = [...html.matchAll(/<cl-island\b([^>]*)>/g)].filter((m) => !/\sa="/.test(m[1]!)).map((m) => local(/\ssrc="([^"]+)"/.exec(m[1]!)?.[1] ?? '')).filter(Boolean)
+    const deps: string[] = []
+    const walk = (f: string) => {
+      for (const key of byFile.get(f)?.imports ?? []) {
+        const d = chunks[key]?.file
+        if (d && !deps.includes(d) && !srcs.includes(d)) deps.push(d), walk(d)
+      }
+    }
+    srcs.forEach(walk)
+    if (!deps.length) continue
+    const links = deps.map((d) => `<link rel="modulepreload" href="${(base + d).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">`).join('')
+    const at = /^(?:<title>[^<]*<\/title>)?(?:<meta name="cl-build" content="[^"]*">)?/.exec(html)![0].length
+    writeFileSync(file, html.slice(0, at) + links + html.slice(at))
+  }
+}
+
 /** Describe every prerendered route and write `<distDir>/clarusjs-manifest.json`. */
 /** @internal A client route's shell: the page has its route table, the router's <script id="cl-routes">. */
 export const isClientShell = (html: string) => /<script\b[^>]*\sid="cl-routes"/.test(html)
@@ -127,6 +158,7 @@ export function writeManifest(distDir: string, routes: string[], base: string, l
     if (!sizes.has(file)) sizes.set(file, gzipSync(readFileSync(resolve(client, file)), { level: 9 }).length)
     return sizes.get(file)!
   }
+  preloadFragments(client, routes, base, chunks)
   const manifest: Manifest = { version: 1, routes: {} }
   const dataFile = (route: string) => (route === '/' ? '/__data.json' : `${route}/__data.json`)
   for (const route of routes) {

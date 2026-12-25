@@ -66,8 +66,9 @@ export let swapped = () => {}
  * still load when they attach. Add `new URL(import.meta.url).origin` (~19 B) when the budget has room.
  */
 export function preload(doc: ParentNode, url: URL): void {
-  for (const el of doc.querySelectorAll('cl-island:not([a])')) {
-    const { href } = new URL(el.getAttribute('src')!, url)
+  // and what a fragment lists they import (#906: the build's modulepreload links), so no level waits for the one above
+  for (const el of doc.querySelectorAll('cl-island:not([a]),link[rel=modulepreload]')) {
+    const { href } = new URL(el.getAttribute('src') ?? el.getAttribute('href')!, url)
     if (href.startsWith(url.origin + '/')) import(/* @vite-ignore */ href).catch(() => {})
   }
 }
