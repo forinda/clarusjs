@@ -44,14 +44,16 @@ export function offline({ scope = '' }: { scope?: string } = {}) {
             for (const [, url] of html.matchAll(/(?:src|href)="([^"?#]+\.(?:js|css|woff2))"/g)) if (url.startsWith(build.base)) assets.add(url)
           }
           const precache = [...pages, ...fragments, ...assets]
-          // Named by where it is (two sites on one origin keep their own) and what it holds (a new build, a new copy)
-          const name = `offline:${at}:${hash.digest('hex').slice(0, 12)}`
-          build.writeFile(`${scope}sw.js`, worker(name, precache, at, `${build.base}assets/`))
+          build.writeFile(`${scope}sw.js`, worker(cacheName(at, hash.digest('hex').slice(0, 12)), precache, at, `${build.base}assets/`))
         })
       },
     },
   })
 }
+
+// Named by where it is (two sites on one origin keep their own) and what it holds (a new build, a new copy). The folder
+// is encoded, so no ':' in it can make one worker's name the start of another's.
+export const cacheName = (folder: string, build: string) => `offline:${encodeURIComponent(folder)}:${build}`
 
 // Pages and fragments under the scope come from the network when it answers, else from the cache; requests for other
 // pages pass by. Hashed assets never change: cache first. Kept only: a 200 that isn't an event stream, marked neither

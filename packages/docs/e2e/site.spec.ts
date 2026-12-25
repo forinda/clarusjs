@@ -5532,6 +5532,16 @@ test('#921 offline: arrived by a link from the guide (a swapped-in page), the de
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Offline demo')
 })
 
+test('#921 offline: arrived by a link from the guide a second time in the same tab, the demo is controlled again', async ({ page }) => {
+  for (let visit = 1; visit <= 2; visit++) {
+    await page.goto('/guide/offline') // a new document each time, outside the worker's folder
+    await page.getByRole('link', { name: 'offline demo' }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Offline demo')
+    await expect(page.getByRole('status'), `visit ${visit}`).toHaveText('Saved: these pages now open offline.')
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { message: `visit ${visit}` }).toBe(true)
+  }
+})
+
 test('#1620 route folders: a page from src/more-pages, with an island, at /demos/folder, an endpoint from src/endpoints at /api', async ({ page, request }) => {
   await page.goto('/demos/folder')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('A page from another folder')

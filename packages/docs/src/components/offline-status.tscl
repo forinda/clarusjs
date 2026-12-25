@@ -28,7 +28,11 @@
           if (!navigator.serviceWorker.controller && !sessionStorage.getItem('offline-demo-reloaded')) {
             sessionStorage.setItem('offline-demo-reloaded', '1')
             location.reload()
-          } else status = navigator.serviceWorker.controller ? 'Saved: these pages now open offline.' : failed
+          } else {
+            // controlled (or past the one reload): the next entry by a link may need its own reload
+            sessionStorage.removeItem('offline-demo-reloaded')
+            status = navigator.serviceWorker.controller ? 'Saved: these pages now open offline.' : failed
+          }
         })
         .catch(() => (status = failed))
   }
