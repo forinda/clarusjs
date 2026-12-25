@@ -1176,3 +1176,25 @@ test('#1257 createToaster(name): its own queue, shown only by <toast-region toas
   expect(texts(side!)).toEqual(['In the panel'])
   expect(createToaster('panel').toasts().map((t) => t.message)).toEqual(['In the panel']) // the same queue by name
 })
+
+// #1829: the keys move the highlight, and the list scrolls to keep it in sight (listbox does the same)
+test('#1829 combobox: the highlighted option is scrolled into view as the keys move it, and when the list opens on a pick', async () => {
+  const options = [...'ABCDEFGHIJ'].map((l) => ({ value: l, label: `Letter ${l}` }))
+  const seen: string[] = []
+  const was = HTMLElement.prototype.scrollIntoView
+  HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) { seen.push(this.id) }
+  onTestFinished(() => { HTMLElement.prototype.scrollIntoView = was })
+  await mounted('combobox', { id: 'l', label: 'Letter', options, value: 'H' })
+  const input = document.querySelector('input')!
+  const press = async (k: string) => { input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); await new Promise((r) => setTimeout(r, 5)) }
+  input.click() // opens on the pick, H
+  await new Promise((r) => setTimeout(r, 5))
+  expect(seen.at(-1)).toBe('l-H')
+  await press('ArrowDown')
+  expect(seen.at(-1)).toBe('l-I')
+  await press('End')
+  expect(seen.at(-1)).toBe('l-J')
+  await press('Home')
+  expect(seen.at(-1)).toBe('l-A')
+})
+

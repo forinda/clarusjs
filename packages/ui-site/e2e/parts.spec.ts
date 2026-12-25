@@ -176,6 +176,25 @@ test('combobox: filters as you type, and Enter picks', async ({ page }) => {
   await expect(out).toHaveText('Basket: Banana')
 })
 
+test('#1829 combobox: the list scrolls to keep the highlighted option in sight as the keys move it', async ({ page }) => {
+  await page.goto('/components/combobox')
+  const input = page.locator('#search-language-input')
+  await page.locator('cl-island[data-cl-ready]:has(#search-language-input)').last().waitFor() // the combobox's own, inside the demo's
+  await input.click()
+  await expect(page.locator('#search-language-list').getByRole('option')).toHaveCount(20)
+  for (let i = 0; i < 18; i++) await input.press('ArrowDown')
+  const inSight = () => page.evaluate(() => {
+    const list = document.getElementById('search-language-list')!.getBoundingClientRect()
+    const on = document.querySelector('#search-language-list [data-highlighted]')!.getBoundingClientRect()
+    return on.top >= list.top - 1 && on.bottom <= list.bottom + 1
+  })
+  await expect(page.locator('#search-language-list [data-highlighted]')).toHaveText('TypeScript')
+  await expect.poll(inSight).toBe(true)
+  await input.press('Home')
+  await expect.poll(inSight).toBe(true)
+  expect(await page.locator('#search-language-list').evaluate((el) => el.scrollTop)).toBe(0)
+})
+
 test('sheet: slides in from its side; Escape closes it and focus returns', async ({ page }) => {
   await page.goto('/components/sheet')
   const trigger = page.locator('.demo:not(.example) [data-part="trigger"]').first()
