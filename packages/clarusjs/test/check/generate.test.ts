@@ -490,6 +490,22 @@ test('a component whose root is a <fragment> takes no attributes or DOM events: 
   ])
 })
 
+test('#825 P1: class and style forms on a component tag are checked as on an element', () => {
+  const card = '<section class="card"><slot /></section>\n'
+  const page = `@import card from '../components/card.tscl'
+@input on: boolean = false
+@input tone: string = 'a'
+<div>
+  <card class="a {{ tone }}" [class.on]="on" [class]="{ b: on }" [style.color]="tone" [style.--w]="on ? '1px' : null">x</card>
+  <card [class.on]="missing">y</card>
+  <card [style]="{ color: tone }">z</card>
+</div>
+`
+  expect(check({ 'src/components/card.tscl': card, 'src/pages/index.tscl': page })).toEqual([
+    expect.stringMatching(/^src\/pages\/index\.tscl:6:\d+ Cannot find name 'missing'/),
+  ])
+})
+
 test('@extends button: the tag takes every button attribute, typed; others are reported', () => {
   const btn = '@extends button\n@input value: number = 0\n<button type="button">{{ value }}</button>\n'
   const page = `@import btn from '../components/btn.tscl'

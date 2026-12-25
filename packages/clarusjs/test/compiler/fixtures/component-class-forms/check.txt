@@ -1,0 +1,1 @@
+1:1 TS2307 Cannot find module './nice-card.tscl.ts' or its corresponding type declarations. (in generated code)

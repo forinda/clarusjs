@@ -17,7 +17,7 @@ export type IRNode =
   // region: inside an island, a component whose props read state or that wraps content gets markers so the browser
   // can re-render it (-1 otherwise).
   // models: [(name)]="path" bindings: each write from the child runs `set` (a statement using __cl_v).
-  | { kind: 'component'; name: string; props: { name: string; expr: string }[]; models?: { name: string; set: string }[]; listens?: { name: string; handler: string }[]; children: IRNode[]; fills: { name: string; params?: string; nodes: IRNode[] }[]; region: number; attach?: string; paths?: { name: string; expr: string }[]; class?: string; /** A root component (#826): it takes this one's __cl_class too. */ passClass?: true; marks?: { name: string; expr: string }[]; given?: string }
+  | { kind: 'component'; name: string; props: { name: string; expr: string }[]; models?: { name: string; set: string }[]; listens?: { name: string; handler: string }[]; children: IRNode[]; fills: { name: string; params?: string; nodes: IRNode[] }[]; region: number; attach?: string; paths?: { name: string; expr: string }[]; class?: string; /** a bound class (#825 P1): every class form folded into one expression */ classExpr?: string; /** A root component (#826): it takes this one's __cl_class too. */ passClass?: true; marks?: { name: string; expr: string }[]; given?: string }
   // Where a stateless component renders content it is given ('default' or a name); fallback shows when none is given.
   // props: what the slot passes to the content filling it (#455): <slot name="row" [item]="r" />.
   | { kind: 'slot'; name: string; props: { name: string; expr: string }[]; fallback: IRNode[] }
@@ -668,13 +668,13 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const models: { name: string; set: string }[] = []
       let attach: string | undefined
       let cls: string | undefined
+      let classExpr: string | undefined
       let passClass = false
       let given: string | undefined
       const marks: { name: string; expr: string }[] = [] // TAG_MARKS written on the tag, for the child's root
       const paths: { name: string; expr: string }[] = []
       const listens: { name: string; handler: string }[] = []
       for (const a of node.attrs) {
-        if (/^(class|style)\./.test(a.name)) fail(`a component takes a static class="…" only: [${a.name}] is for elements`, a.start)
         if (a.kind === 'prop' && a.name === 'use') fail('[use] is for elements: put it on an element inside the component', a.start)
         // [...]="props" (#406): every key a prop, first, so props written on the tag win.
         if (a.kind === 'prop' && a.name === '...') {
@@ -699,8 +699,10 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         }
         if (a.name === 'class') {
           // Passed through to the component's top-level elements (see markRoots in index.ts).
-          if (a.kind !== 'static' || typeof a.value !== 'string') fail('a component takes a static class="…" only ([class] and {{ }} in it aren\'t supported on a component yet)', a.start)
-          else cls = a.value
+          // A bound one (#825 P1) is every class form folded into one (foldComponent in class-style.ts).
+          if (a.kind === 'prop') { readExpr(a.expr, a.start); classExpr = a.expr }
+          else if (a.kind === 'static' && typeof a.value === 'string') cls = a.value
+          else fail('class on a component is a value: class="…", or a bound [class]', a.start)
           continue
         }
         if (a.name === '__cl_passclass') { passClass = true; continue } // a root component takes this one's __cl_class (#826)
@@ -742,7 +744,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       }
       // Content is rendered here, in this component's scope, and handed to the child for its slots.
       const hasContent = node.children.some((c) => c.type !== 'text' || c.value.trim())
-      const readsState = [...props, ...marks].some((p) => referencesNames(p.expr, scriptScope) || referencesNames(p.expr, loopNames))
+      const readsState = [...props, ...marks, ...(classExpr ? [{ expr: classExpr }] : [])].some((p) => referencesNames(p.expr, scriptScope) || referencesNames(p.expr, loopNames))
       // An island that provides (#465): any child may read the context, so each re-renders when what it reads changes.
       const region = stateful && (hasContent || readsState || models.length > 0 || listens.length > 0 || provides) ? regionCount++ : -1
       const parentScope = scopeKey
@@ -789,7 +791,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       if (children.length && fills.some((f) => f.name === 'default')) fail('the default slot is filled twice: by @slot(\'default\') and by content outside any @slot', node.start)
       scopeKey = parentScope
       if (stateful && rendersNow && parsed.imports.some((x) => x.lazy && x.name === node.tag)) fail(`${node.tag} is imported with ?lazy, which in an island goes in an @if branch or outside blocks: an @${rendersNow === 'for' ? 'for row' : 'await branch'} renders at once. Import it without ?lazy`, node.start)
-      out.push({ kind: 'component', name: node.tag, props, ...(models.length ? { models } : {}), ...(listens.length ? { listens } : {}), children, fills, region, ...(attach ? { attach } : {}), ...(paths.length ? { paths } : {}), ...(cls ? { class: cls } : {}), ...(passClass ? { passClass } : {}), ...(marks.length ? { marks } : {}), ...(given ? { given } : {}) })
+      out.push({ kind: 'component', name: node.tag, props, ...(models.length ? { models } : {}), ...(listens.length ? { listens } : {}), children, fills, region, ...(attach ? { attach } : {}), ...(paths.length ? { paths } : {}), ...(cls ? { class: cls } : {}), ...(classExpr ? { classExpr } : {}), ...(passClass ? { passClass } : {}), ...(marks.length ? { marks } : {}), ...(given ? { given } : {}) })
       return
     }
     if (node.tag === 'slot') {

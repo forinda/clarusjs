@@ -33,11 +33,3 @@ test('an island carries the class to the browser, which keeps it when it re-rend
   expect(root.querySelector('i')!.className).toBe('cl-c-x-1 wide')
 })
 
-test('only a static class: one with {{ }} or a [class] binding on a component tag is a located error', () => {
-  for (const tag of ['<card class="a {{ x }}" />', '<card [class]="x" />']) {
-    let err: unknown
-    try { compile(`@import card from './card.tscl'\n@input x: string\n${tag}\n`, { file: 'p.tscl', target: 'server' }) } catch (e) { err = e }
-    expect(err, tag).toBeInstanceOf(ClarusError)
-    expect((err as ClarusError).message, tag).toMatch(/^p\.tscl:3:7 a component takes a static class="…" only/)
-  }
-})

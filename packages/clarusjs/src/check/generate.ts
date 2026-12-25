@@ -759,7 +759,14 @@ export function generateTs(source: string, file: string, options: { loader?: str
             copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('), ')
           }
+          // #825 P1: the class and style forms fold into one class and one style: one key each, the toggles, [style.x]
+          // and any further source checked as expressions after the object.
+          const seen = new Set<string>()
+          const folded: Extract<typeof node.attrs[number], { kind: 'prop' }>[] = []
           for (const a of node.attrs) {
+            const styling = /^(class|style)(\.|$)/.exec(a.name)
+            if (a.kind === 'prop' && styling && (styling[2] || seen.has(styling[1]!))) { folded.push(a); continue }
+            if (styling && a.kind !== 'event') seen.add(styling[1]!)
             // Static attributes (#463) are props too, for the child's root: id="x", data-test, aria-…
             // class (written or with {{ }}) lands on the root too: only its presence is checked.
             if (a.name === 'class' && (a.kind === 'static' || a.kind === 'interp')) {
@@ -786,6 +793,11 @@ export function generateTs(source: string, file: string, options: { loader?: str
             emit('), ')
           }
           emit('}; __cl_use(__cl_p) }\n')
+          for (const a of folded) {
+            emit('  ;(')
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
+            emit(');\n')
+          }
           for (const a of node.attrs) {
             if (a.kind !== 'model') continue
             // [(x)] needs @model x in the child.

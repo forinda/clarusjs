@@ -1,0 +1,12 @@
+<script lang="ts">
+  import ToneCard from './tone-card.tscl'
+  let featured = state(false)
+</script>
+<div class="class-forms-demo">
+  <tone-card class="note" [class.featured]="featured" [style.--edge]="featured ? '6px' : null">A card, {{ featured ? 'featured' : 'plain' }}</tone-card>
+  <button type="button" [aria-pressed]="featured" (click)="featured = !featured">Feature it</button>
+</div>
+
+<style scoped>
+  .featured { background: rgb(255, 248, 220); }
+</style>

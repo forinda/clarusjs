@@ -1,0 +1,5 @@
+<p class="tone-card"><slot /></p>
+
+<style scoped>
+  :scope { padding: 0.5rem 0.75rem; border: 1px solid var(--td-border, #ccc); border-left-width: var(--edge, 1px); border-radius: 6px; }
+</style>

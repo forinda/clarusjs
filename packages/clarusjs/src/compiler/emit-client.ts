@@ -63,10 +63,10 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
     rendersHtml && hasBlocks && 'blockHtml as __cl_blockHtml',
     rendersHtml && hasFors && 'forHtml as __cl_forHtml',
     hasRegions && 'regionHtml as __cl_regionHtml',
-    all.some((n) => n.kind === 'attr' && JSON.stringify(n.value).includes('__cl_classValue(')) && 'classValue as __cl_classValue',
+    all.some((n) => (n.kind === 'attr' && JSON.stringify(n.value).includes('__cl_classValue(')) || (n.kind === 'component' && !!n.classExpr)) && 'classValue as __cl_classValue',
     all.some((n) => n.kind === 'attr' && n.name !== '...' && !!n.base) && 'baseUrl as __cl_baseUrl',
     all.some((n) => n.kind === 'attr' && n.name === '...' && !!n.base) && 'baseAttrs as __cl_baseAttrs',
-    all.some((n) => n.kind === 'attr' && (rendersHtml || !n.own) && JSON.stringify(n.value).includes('__cl_styleValue(')) && 'styleValue as __cl_styleValue',
+    all.some((n) => (n.kind === 'attr' && (rendersHtml || !n.own) && JSON.stringify(n.value).includes('__cl_styleValue(')) || (rendersHtml && n.kind === 'component' && JSON.stringify(n.props).includes('__cl_styleValue('))) && 'styleValue as __cl_styleValue',
   ].filter((name) => name && !own.has(name)) // a name the script imports itself (#1129): its import binds it
 
   let out = used.length ? `import { ${used.join(', ')} } from 'clarusjs/runtime'\n` : ''

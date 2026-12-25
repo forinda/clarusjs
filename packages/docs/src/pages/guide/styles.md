@@ -59,7 +59,13 @@ Pass a class to a component with `class="…"` on its tag: it lands on the compo
 </style>
 ```
 
-Only a static `class` passes through; `[class]` and `{{ }}` in it aren't supported on a component yet.
+Every class and style form an element takes works on a component tag too {since=0.41.0}: `class="a {{ tone }}"`, a bound `[class]` (a string, an object or an array), `[class.name]` toggles, `[style]` and `[style.prop]`. They merge into the one class and style the component's top-level element gets, and in an island they follow its state.
+
+```tscl
+<tone-card class="note" [class.featured]="featured" [style.--edge]="featured ? '6px' : null">…</tone-card>
+```
+
+<div class="demo" id="class-forms-demo"><class-forms-demo /></div>
 
 <scope-demo />
 
