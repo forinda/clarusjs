@@ -342,8 +342,12 @@ function renderer(options: MarkdownOptions): Md {
       if (!m || first?.type !== 'text' || !first.content.startsWith(m[0])) continue
       first.content = first.content.slice(m[0].length - 1) // keeps the space after the box
       const box = new state.Token('html_inline', '', 0)
-      box.content = `<input type="checkbox" class="task-list-item-checkbox" disabled${m[1] === ' ' ? '' : ' checked'} />`
+      // Labelled by the item's own text (its first paragraph), so a screen reader names the box; a nested list stays out
+      box.content = `<label><input type="checkbox" class="task-list-item-checkbox" disabled${m[1] === ' ' ? '' : ' checked'} />`
+      const close = new state.Token('html_inline', '', 0)
+      close.content = '</label>'
       inline.children!.unshift(box)
+      inline.children!.push(close)
       t[i - 2]!.attrJoin('class', 'task-list-item')
       for (let j = i - 3, depth = 0; j >= 0; j--) {
         const type = t[j]!.type

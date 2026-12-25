@@ -50,7 +50,7 @@ next: false
 
 Besides GitHub's tables, alerts and autolinks:
 
-- **Task lists** {since=0.17.0}. `- [ ]` and `- [x]` at the start of a list item become a checkbox, ticked or not, that readers can't change:
+- **Task lists** {since=0.17.0}. `- [ ]` and `- [x]` at the start of a list item become a checkbox, ticked or not, that readers can't change, labelled by the item's text for screen readers:
 
   - [x] Write the page
   - [ ] Ask for a review
