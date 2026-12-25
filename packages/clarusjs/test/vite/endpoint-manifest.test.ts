@@ -229,3 +229,50 @@ test('review: a bigint or Date default inside an object or array default is kept
   expect(body.range.default).toEqual({ from: '1970-01-01T00:00:00.000Z', max: '9' })
   expect(() => JSON.stringify(info)).not.toThrow()
 })
+
+test('a handler that takes files lists their fields, for the devtools runner to send a form', async () => {
+  const root = project({ 'src/pages/api/talks.ts': "import { defineHandler } from 'clarusjs/server'\nexport const POST = 1\n" })
+  const entries = await endpointEntries(root, fromModules(async () => ({
+    POST: defineHandler({ body: z.object({ title: z.string() }), files: { video() {}, poster() {} } }, () => null),
+  })))
+  expect(entries[0]!.methods[0]).toMatchObject({ method: 'POST', files: ['video', 'poster'] })
+  // OpenAPI: only multipart, the files as binary fields beside the body's
+  const doc = toOpenApi(entries, { title: 'A', version: '1' }) as any
+  const content = doc.paths['/api/talks'].post.requestBody.content
+  expect(Object.keys(content)).toEqual(['multipart/form-data'])
+  expect(content['multipart/form-data'].schema.properties).toMatchObject({ title: { type: 'string' }, video: { type: 'string', format: 'binary' }, poster: { type: 'string', format: 'binary' } })
+})
+
+test('review (#1824): the multipart body is the wire: files replace the property they fill, arrays and dotted names included', async () => {
+  const root = project({ 'src/pages/api/talks.ts': "import { defineHandler } from 'clarusjs/server'\nexport const POST = 1\nexport const PUT = 1\n" })
+  const stored = z.object({ key: z.string() })
+  const entries = await endpointEntries(root, fromModules(async () => ({
+    POST: defineHandler({
+      body: z.object({ title: z.string(), clips: z.array(stored).min(2), media: z.object({ video: stored }), cover: stored.optional() }),
+      files: { clips() {}, 'media.video'() {}, cover() {} },
+    }, () => null),
+    PUT: defineHandler({ files: { raw() {} } }, () => null),
+  })))
+  const doc = toOpenApi(entries, { title: 'A', version: '1' }) as any
+  const schema = doc.paths['/api/talks'].post.requestBody.content['multipart/form-data'].schema
+  expect(schema.properties).toEqual({
+    title: { type: 'string' },
+    clips: { type: 'array', items: { type: 'string', format: 'binary' } },
+    'media.video': { type: 'string', format: 'binary' },
+    cover: { type: 'string', format: 'binary' },
+  })
+  // the stored values' requirements go: the server fills them from the parts
+  expect(schema.required).toEqual(['title'])
+  // files without a body schema: the handler reads the request itself, so no body is described
+  expect(doc.paths['/api/talks'].put.requestBody).toBeUndefined()
+})
+
+test('review (#1824): a composed body schema with files describes the files only, and says so', async () => {
+  const root = project({ 'src/pages/api/talks.ts': "import { defineHandler } from 'clarusjs/server'\nexport const POST = 1\n" })
+  const entries = await endpointEntries(root, fromModules(async () => ({
+    POST: defineHandler({ body: z.object({ title: z.string(), video: z.object({ key: z.string() }) }).or(z.object({ draft: z.literal(true) })), files: { video() {} } }, () => null),
+  })))
+  const op = (toOpenApi(entries, { title: 'A', version: '1' }) as any).paths['/api/talks'].post
+  expect(op.requestBody.content['multipart/form-data'].schema).toEqual({ type: 'object', properties: { video: { type: 'string', format: 'binary' } } })
+  expect(op['x-clarusjs-note'].join('\n')).toMatch(/file fields only/)
+})

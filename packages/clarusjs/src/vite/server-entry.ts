@@ -139,9 +139,11 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
   const graph = pageGraph(root, files, aliases)
   // Each page's component loaders (#97): those of the components it uses, by Vite path.
   const componentLoaders: Record<string, string[]> = {}
+  // By real paths, as the compiled component names its loader: a root reached through a symlink or a Windows short name
+  const realRoot = real(root)
   for (const [route, { components }] of graph) {
-    const loaders = components.map((c) => componentLoaderOf(root, c, files.folders)).filter((f): f is string => !!f && !relative(root, f).startsWith('..'))
-    if (loaders.length) componentLoaders[route] = loaders.map((f) => `/${relative(root, f).split(sep).join('/')}`).sort()
+    const loaders = components.map((c) => componentLoaderOf(root, c, files.folders)).filter((f): f is string => !!f && !relative(realRoot, real(f)).startsWith('..'))
+    if (loaders.length) componentLoaders[route] = loaders.map((f) => `/${relative(realRoot, real(f)).split(sep).join('/')}`).sort()
   }
   // Dev (#728): each component the page uses that has a <style>, as its own stylesheet, in the order the build's one
   // stylesheet has them (so rules of equal specificity come out the same), after the page's imported sheets.

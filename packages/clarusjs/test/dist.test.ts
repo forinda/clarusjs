@@ -3,6 +3,7 @@ import { execSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { beforeAll, expect, test } from 'vitest'
+import { servedSuite } from './installed/served.ts'
 
 const pkgDir = resolve(import.meta.dirname, '..')
 const dist = resolve(pkgDir, 'dist')
@@ -342,3 +343,5 @@ test('#1801: `clarusjs serve` starts without vite: the CLI loads build-time comm
   expect(seen.size).toBeGreaterThan(0) // the entry was built
   expect(banned).toEqual([])
 })
+
+servedSuite()

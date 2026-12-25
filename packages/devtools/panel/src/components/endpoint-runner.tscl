@@ -9,15 +9,19 @@
 @import uiTab from '@clarusjs/ui-primitives/tab.tscl'
 @import uiTabPanel from '@clarusjs/ui-primitives/tab-panel.tscl'
 <script lang="ts">
-  import { browser, effect } from 'clarusjs/runtime'
+  import { browser, effect, onDispose } from 'clarusjs/runtime'
   import { bridge } from '#devtools/bridge.ts'
-  import { asCurl, asFetch, fillPath, issuesOf, mergeHeaders, readStore, writeStore, sampleOf, statusTone, timingsOf, toQuery, withBase, type EndpointEntry } from '#devtools/runner.ts'
+  import { asCurl, asFetch, bytes, fillPath, formFields, issuesOf, jsonRows, previewKind, mergeHeaders, readStore, writeStore, sampleOf, statusTone, timingsOf, toQuery, withBase, withoutContentType, type EndpointEntry, type FormField, type PreviewKind } from '#devtools/runner.ts'
 
   const props = defProps<{ /** The endpoint's route pattern. */ pattern: string; /** Its method (#1726: a row per method); without one, a Method field picks it. */ method?: string }>()
 
   type Method = EndpointEntry['methods'][number]
-  type Saved = { params: Record<string, string>; query: string; headers: string; body: string }
-  type Answer = { status: number; tone: string; ms: string; by: string; steps: { step: string; ms: number; file: string }[]; headers: { name: string; value: string }[]; body: string; issues: { path: string; message: string }[] }
+  type Mode = 'json' | 'form'
+  // A form body's field; `fixed` ones come from the handler (its files, its body schema), the others were added here
+  type Field = FormField & { id: number; fixed: boolean }
+  type Saved = { params: Record<string, string>; query: string; headers: string; body: string; mode?: Mode; fields?: Omit<Field, 'filenames'>[] }
+  // The body as text (JSON, HTML, text), or a file kept as an object URL (an image, media, a PDF, other bytes)
+  type Answer = { status: number; tone: string; ms: string; by: string; steps: { step: string; ms: number; file: string }[]; headers: { name: string; value: string }[]; body: string; issues: { path: string; message: string }[]; kind: PreviewKind; type: string; size: number; url: string; filename: string; json: unknown }
 
   let methods = state<{ value: string; label: string }[]>([])
   let method = state('')
@@ -29,20 +33,39 @@
   let shared = state('{}') // read in load(): an island starts from the server's state
   let body = state('')
   let hasBody = state(false)
+  let mode = state<Mode>('json')
+  let fields = state<Field[]>([])
+  // The files picked per field (not state: a File isn't data to compare); their names are in fields, for the code
+  const picked = new Map<number, File[]>()
+  let nextId = 0
   let notes = state<string[]>([])
   let sending = state(false)
   let problem = state('')
   let copied = state('')
   let answer = state<Answer | null>(null)
+  // The request and its answer stacked, or side by side (on a wide panel; panel.css), kept for every endpoint
+  const LAYOUT = 'clarusjs-devtools:run-layout'
+  let layout = state<'stack' | 'side'>('stack')
+  // Raw text or the preview (a JSON tree, the page, the image…); folded JSON paths
+  let view = state<'raw' | 'preview'>('raw')
+  let folded = state<string[]>([])
+  const rows = derived(() => (answer?.kind === 'json' ? jsonRows(answer.json, new Set(folded)) : []))
+  let objectUrl = ''
+  const forget = () => { if (objectUrl) URL.revokeObjectURL(objectUrl); objectUrl = '' }
+  // Gone (another route picked, or a page): its answer's bytes go, and a request still on its way makes no new URL
+  let gone = false
+  onDispose(() => { gone = true; forget() })
   const all = { entry: undefined as EndpointEntry | undefined }
   const KEY = (m: string) => `clarusjs-devtools:run:${props.pattern}:${m}`
   const json = (value: unknown) => JSON.stringify(value, null, 2)
 
   async function load(pattern: string, fixed = '') {
+    forget()
     answer = null
     problem = ''
     method = '' // Run is off (its !method) until this method's form is ready: never the last row's request (#1726 review)
     shared = readStore(localStorage, SHARED, '{}')
+    layout = readStore(localStorage, LAYOUT, 'stack') === 'side' ? 'side' : 'stack'
     const entries = await bridge()?.call<EndpointEntry[]>('endpoints').catch(() => [] as EndpointEntry[]) ?? []
     if (pattern !== props.pattern || fixed !== (props.method ?? '')) return
     all.entry = entries.find((e) => e.route === pattern)
@@ -61,8 +84,22 @@
     headers = saved?.headers ?? '{}'
     hasBody = m !== 'GET' && m !== 'HEAD'
     body = saved?.body ?? (hasBody ? json(sampleOf(info?.schemas.body)) : '')
+    // A handler with files takes a form; any other may be sent one. Files are picked again: they can't be kept.
+    picked.clear()
+    const own = info ? formFields(info) : []
+    const kept = saved?.fields?.filter((f) => !f.fixed) ?? []
+    fields = [...own.map((f) => {
+      const was = saved?.fields?.find((x) => x.fixed && x.name === f.name)
+      return { ...f, value: was?.value ?? f.value, ...(was?.off ? { off: true } : {}), id: nextId++, fixed: true }
+    }), ...kept.map((f) => ({ ...f, id: nextId++ }))]
+    mode = saved?.mode ?? (info?.files?.length ? 'form' : 'json')
     notes = info?.notes ?? []
     answer = null
+  }
+
+  function setLayout(value: 'stack' | 'side') {
+    layout = value
+    writeStore(localStorage, LAYOUT, value)
   }
 
   function setShared(value: string) {
@@ -70,18 +107,55 @@
     writeStore(localStorage, SHARED, value)
   }
 
+  function setField(id: number, change: Partial<Field>) {
+    fields = fields.map((f) => (f.id === id ? { ...f, ...change } : f))
+  }
+
+  function pick(id: number, e: Event) {
+    const files = [...((e.target as HTMLInputElement).files ?? [])]
+    picked.set(id, files)
+    setField(id, { filenames: files.map((f) => f.name) })
+  }
+
+  // JSON or Form. Leaving the form removes its file inputs, so what they held goes too: Run sends only what is shown.
+  function setMode(next: 'json' | 'form') {
+    if (next === 'json') {
+      picked.clear()
+      fields = fields.map(({ filenames: _, ...f }) => f)
+    }
+    mode = next
+  }
+
+  function addField(kind: 'text' | 'file') {
+    fields = [...fields, { id: nextId++, name: '', kind, value: '', fixed: false }]
+  }
+
+  function removeField(id: number) {
+    picked.delete(id)
+    fields = fields.filter((f) => f.id !== id)
+  }
+
   function setParam(name: string, e: Event) {
     params = params.map((p) => (p.name === name ? { name, value: (e.target as HTMLInputElement).value } : p))
   }
 
   // The request the form describes, or why it can't be sent.
-  function request(): { url: string; init: { method: string; headers: Record<string, string>; body?: string } } | string {
+  function request(): { url: string; init: { method: string; headers: Record<string, string>; body?: string | FormData }; form?: FormField[] } | string {
     let q: unknown, h: Record<string, string>
     try { q = JSON.parse(query || '{}') } catch { return 'Query is not JSON.' }
     try { h = JSON.parse(headers || '{}') } catch { return 'Headers are not JSON.' }
     try { h = mergeHeaders(JSON.parse(shared || '{}'), h) } catch { return 'Shared headers are not JSON.' }
     const url = withBase(bridge()?.base, fillPath(props.pattern, Object.fromEntries(params.map((p) => [p.name, p.value]))) + toQuery(q))
     if (!hasBody) return { url, init: { method, headers: h } }
+    if (mode === 'form') {
+      const data = new FormData()
+      for (const f of fields) {
+        if (!f.name || f.off) continue
+        if (f.kind === 'text') data.append(f.name, f.value)
+        else for (const file of picked.get(f.id) ?? []) data.append(f.name, file)
+      }
+      return { url, init: { method, headers: withoutContentType(h), body: data }, form: fields.filter((f) => f.name && !f.off) }
+    }
     if (!Object.keys(h).some((k) => k.toLowerCase() === 'content-type')) h = { 'content-type': 'application/json', ...h }
     return { url, init: { method, headers: h, body } }
   }
@@ -94,25 +168,37 @@
     sending = true
     // The form as sent, and whose it is: another row may be picked before the answer comes (#1726 review)
     const pattern = props.pattern, sent = method, key = KEY(method)
-    const saved: Saved = { params: Object.fromEntries(params.map((p) => [p.name, p.value])), query, headers, body }
+    const saved: Saved = { params: Object.fromEntries(params.map((p) => [p.name, p.value])), query, headers, body, mode, fields: fields.map(({ filenames: _, ...f }) => f) }
     try {
       const t = performance.now()
       const res = await fetch(r.url, r.init)
-      const text = await res.text()
+      // Read as bytes: an image or a file read as text would be garbled
+      const blob = await res.blob()
       const ms = Math.round(performance.now() - t)
-      let shown = text, parsed: unknown
-      if (/json/.test(res.headers.get('content-type') ?? '')) {
+      const type = res.headers.get('content-type') ?? ''
+      const kind = previewKind(type)
+      const textual = kind === 'json' || kind === 'html' || kind === 'text'
+      const text = textual ? await blob.text() : ''
+      let shown = textual ? text : `${type || 'no content-type'}, ${bytes(blob.size)}`, parsed: unknown
+      if (kind === 'json') {
         try { parsed = JSON.parse(text); shown = json(parsed) } catch {}
       }
       writeStore(localStorage, key, JSON.stringify(saved))
-      if (pattern !== props.pattern || sent !== method) return
+      if (gone || pattern !== props.pattern || sent !== method) return
+      forget() // the last answer's bytes, whatever this one is
       answer = {
         status: res.status, tone: statusTone(res.status), ms: `${ms} ms`,
         by: res.headers.get('x-clarusjs-answered-by') ?? '',
         steps: timingsOf(res.headers.get('server-timing')),
         headers: [...res.headers].filter(([n]) => n !== 'server-timing' && n !== 'x-clarusjs-answered-by').map(([name, value]) => ({ name, value })),
         body: shown, issues: issuesOf(parsed),
+        kind: kind === 'json' && parsed === undefined ? 'text' : kind, type, size: blob.size, json: parsed,
+        url: textual ? '' : (objectUrl = URL.createObjectURL(blob)),
+        filename: /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'response',
       }
+      // JSON and text read best as text; a page, an image, media or a file as themselves
+      view = kind === 'json' || kind === 'text' ? 'raw' : 'preview'
+      folded = []
     } catch (err) {
       if (pattern === props.pattern && sent === method) problem = `The request failed: ${(err as Error).message}`
     } finally {
@@ -125,7 +211,7 @@
   function code(kind: 'fetch' | 'curl'): string {
     const r = request()
     if (typeof r === 'string') return r
-    const parts = { method: r.init.method, url: r.url, headers: r.init.headers, body: r.init.body }
+    const parts = { method: r.init.method, url: r.url, headers: r.init.headers, ...(r.form ? { form: r.form } : { body: r.init.body as string | undefined }) }
     return kind === 'fetch' ? asFetch(parts) : asCurl({ ...parts, url: browser ? new URL(r.url, location.origin).href : r.url })
   }
 
@@ -147,6 +233,25 @@
     prepare(method)
   }
 
+  function fold(path: string) {
+    folded = folded.includes(path) ? folded.filter((p) => p !== path) : [...folded, path]
+  }
+
+  // The HTML answer goes in by script: srcdoc is static-only in templates (it loads a page); sandbox="" keeps its scripts off
+  const page = (el: HTMLIFrameElement) => effect(() => { el.srcdoc = answer?.kind === 'html' ? answer.body : '' })
+
+  function download() {
+    if (!answer?.url) return
+    const a = document.createElement('a')
+    a.href = answer.url
+    a.download = answer.filename
+    a.click()
+  }
+
+  function openFile() {
+    if (answer?.url) window.open(answer.url, '_blank', 'noopener')
+  }
+
   function open(file: string) {
     bridge()?.openInEditor(file)
   }
@@ -155,7 +260,16 @@
   if (browser) effect(() => { const p = props.pattern, m = props.method ?? ''; queueMicrotask(() => void load(p, m)) })
 </script>
 
-<section class="dt-run" aria-label="Run a request">
+<section class="dt-run" aria-label="Run a request" [data-layout]="layout">
+  <div class="dt-run-layout">
+    <fieldset class="dt-kinds">
+      <legend class="dt-visually-hidden">Layout</legend>
+      <label class="dt-kind"><input type="radio" name="run-layout" value="stack" [checked]="layout === 'stack'" (change)="setLayout('stack')" />Stacked</label>
+      <label class="dt-kind"><input type="radio" name="run-layout" value="side" [checked]="layout === 'side'" (change)="setLayout('side')" />Side by side</label>
+    </fieldset>
+    <span class="dt-hint dt-run-narrow">Side by side when the panel is wider</span>
+  </div>
+  <div class="dt-run-panes">
   <form class="dt-card-body dt-run-form" (submit)="send($event)">
     <div class="dt-run-row">
       @if (methods.length && !props.method) {
@@ -184,10 +298,46 @@
       </label>
     </details>
     @if (hasBody) {
-      <label class="dt-field">
-        <span class="dt-label">Body (JSON)</span>
-        <textarea class="dt-input dt-json" rows="5" spellcheck="false" [value]="body" (input)="body = $event.target.value"></textarea>
-      </label>
+      <fieldset class="dt-kinds dt-body-mode">
+        <legend class="dt-visually-hidden">Body</legend>
+        <span class="dt-label" aria-hidden="true">Body</span>
+        <label class="dt-kind"><input type="radio" name="body-mode" value="json" [checked]="mode === 'json'" (change)="setMode('json')" />JSON</label>
+        <label class="dt-kind"><input type="radio" name="body-mode" value="form" [checked]="mode === 'form'" (change)="setMode('form')" />Form</label>
+      </fieldset>
+      @if (mode === 'json') {
+        <label class="dt-field">
+          <span class="dt-label">Body (JSON)</span>
+          <textarea class="dt-input dt-json" rows="5" spellcheck="false" [value]="body" (input)="body = $event.target.value"></textarea>
+        </label>
+      } @else {
+        <div class="dt-form-fields" role="group" aria-label="Form fields">
+          @for (f of fields; track f.id) {
+            <div class="dt-form-field">
+              @if (f.fixed && f.kind === 'text') {
+                <!-- a schema field may be left out (an optional one): off, it isn't sent at all, not even empty -->
+                <label class="dt-form-name dt-form-send"><input type="checkbox" [aria-label]="'Send ' + f.name" [checked]="!f.off" (change)="setField(f.id, { off: !$event.target.checked })" /><span class="dt-mono">{{ f.name }}</span></label>
+              } @else if (f.fixed) {
+                <span class="dt-mono dt-form-name">{{ f.name }}</span>
+              } @else {
+                <input class="dt-input dt-mono dt-form-name" aria-label="Field name" placeholder="name" [value]="f.name" (input)="setField(f.id, { name: $event.target.value })" spellcheck="false" autocomplete="off" />
+              }
+              @if (f.kind === 'file') {
+                <input type="file" multiple class="dt-file-input" [aria-label]="f.name || 'File'" (change)="pick(f.id, $event)" />
+              } @else {
+                <input class="dt-input" [aria-label]="f.name || 'Value'" [value]="f.value" [disabled]="!!f.off" (input)="setField(f.id, { value: $event.target.value })" spellcheck="false" autocomplete="off" />
+              }
+              @if (!f.fixed) {
+                <button type="button" class="dt-btn dt-form-remove" [aria-label]="'Remove ' + (f.name || 'field')" (click)="removeField(f.id)">×</button>
+              }
+            </div>
+          }
+          <div class="dt-bar">
+            <button type="button" class="dt-link" (click)="addField('text')">Add a text field</button>
+            <button type="button" class="dt-link" (click)="addField('file')">Add a file field</button>
+          </div>
+          <p class="dt-hint">Sent as multipart/form-data; the browser sets its content-type. A field ticked off isn't sent. Files are picked again after a reload.</p>
+        </div>
+      }
     }
     @for (note of notes; track note) {
       <p class="dt-hint">{{ note }}</p>
@@ -248,8 +398,49 @@
         </ul>
       }
       <div class="dt-field">
-        <span class="dt-label">Body</span>
-        <pre class="dt-code" data-testid="body">{{ answer.body }}</pre>
+        <div class="dt-body-head">
+          <span class="dt-label">Body</span>
+          @if (answer.kind !== 'text') {
+            <fieldset class="dt-kinds">
+              <legend class="dt-visually-hidden">Show the body</legend>
+              <label class="dt-kind"><input type="radio" name="body-view" value="raw" [checked]="view === 'raw'" (change)="view = 'raw'" />Raw</label>
+              <label class="dt-kind"><input type="radio" name="body-view" value="preview" [checked]="view === 'preview'" (change)="view = 'preview'" />Preview</label>
+            </fieldset>
+          }
+        </div>
+        @if (view === 'raw' || answer.kind === 'text') {
+          <pre class="dt-code" data-testid="body">{{ answer.body }}</pre>
+        } @else if (answer.kind === 'json') {
+          <ul class="dt-code dt-json-rows" aria-label="JSON">
+            @for (row of rows; track row.path) {
+              <li [style.padding-left]="row.depth * 14 + 'px'">
+                @if (row.fold) {
+                  <button type="button" class="dt-fold" [aria-expanded]="row.open ? 'true' : 'false'" [aria-label]="(row.open ? 'Fold ' : 'Unfold ') + (row.key || 'all')" (click)="fold(row.path)">{{ row.open ? '▾' : '▸' }}</button>
+                }
+                @if (row.key) {
+                  <span class="dt-json-key">{{ row.key }}:</span>
+                }
+                <span [class.dt-json-size]="row.fold">{{ row.text }}</span>
+              </li>
+            }
+          </ul>
+        } @else if (answer.kind === 'html') {
+          <iframe class="dt-preview-frame" title="HTML preview" sandbox="" [use]="page"></iframe>
+        } @else if (answer.kind === 'image') {
+          <img class="dt-preview-media" [src]="answer.url" [alt]="'The answer, an image (' + answer.type + ', ' + bytes(answer.size) + ')'" />
+        } @else if (answer.kind === 'audio') {
+          <audio class="dt-preview-media" controls [src]="answer.url"></audio>
+        } @else if (answer.kind === 'video') {
+          <video class="dt-preview-media" controls [src]="answer.url"></video>
+        } @else {
+          <div class="dt-preview-file">
+            <span class="dt-mono">{{ answer.type || 'no content-type' }}, {{ bytes(answer.size) }}</span>
+            @if (answer.kind === 'pdf') {
+              <button type="button" class="dt-btn" (click)="openFile()">Open</button>
+            }
+            <button type="button" class="dt-btn" (click)="download()">Download</button>
+          </div>
+        }
       </div>
       <details class="dt-headers">
         <summary class="dt-label">Headers ({{ answer.headers.length }})</summary>
@@ -262,5 +453,8 @@
         <p class="dt-hint">The browser hides Set-Cookie from fetch(): see the Network panel for cookies.</p>
       </details>
     </section>
+  } @else {
+    <p class="dt-empty dt-answer-empty">Run the request: its answer shows here.</p>
   }
+  </div>
 </section>

@@ -42,14 +42,18 @@ export function configurePreview(server: PreviewServer): () => void {
       try {
         const entry = resolve(server.config.root, SERVER_OUT, 'index.mjs')
         if (!existsSync(entry)) return next()
-        const app = (await import(pathToFileURL(entry).href)) as { default: { fetch(r: Request, platform: object): Promise<Response>; isServerPath(p: string): boolean; bodyLimit?: number; routeBodyLimit?(p: string, m: string): Promise<number | undefined> } }
-        if (!app.default.isServerPath((req.url ?? '/').split('?')[0]!)) return next()
+        const app = (await import(pathToFileURL(entry).href)) as { default: { fetch(r: Request, platform: object): Promise<Response>; isServerPath(p: string): boolean; serverRoutes?: string[]; bodyLimit?: number; routeBodyLimit?(p: string, m: string): Promise<number | undefined> } }
+        // a 404 page rendered per request has no 404.html: what no file answered is the handler's, which renders it (#1821)
+        const notFound = !!app.default.serverRoutes?.includes('/404') && !existsSync(resolve(outDir, '404.html'))
+        const owned = app.default.isServerPath((req.url ?? '/').split('?')[0]!)
+        if (!owned && !notFound) return next()
         // The build's limit (api.bodyLimit, BODY_LIMIT winning) (#1619)
         const most = (await app.default.routeBodyLimit?.(requestUrl(req), req.method ?? 'GET')) ?? bodyLimit(undefined, app.default.bodyLimit)
         const no = refused(req, most)
         if (no) return sendRefusal(res, no)
         // A server route's 404 is its answer (an endpoint's JSON, #872), as in production
-        const response = await app.default.fetch(toRequest(req, { limit: most, res }), { req, res })
+        // not a route's path: the 404 page itself, without matching a route (a static one's entries() mustn't run)
+        const response = await app.default.fetch(toRequest(req, { limit: most, res }), owned ? { req, res } : { req, res, [Symbol.for('clarusjs.not-found')]: true })
         await sendResponse(res, response)
       } catch (err) {
         next(err)

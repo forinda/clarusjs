@@ -16,9 +16,12 @@ const safeJson = (json: string) => json.replace(/</g, '\\u003c')
 
 type PageModule = { render(props?: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> } }): string | Promise<string> }
 
-/** Each render's component loader data (#97), read by loaded() (runtime/server.ts) across awaits (#430). */
-const loadedStore = new AsyncLocalStorage<Map<string, object>>()
-;(globalThis as { __clLoadedStore?: AsyncLocalStorage<Map<string, object>> }).__clLoadedStore = loadedStore
+/**
+ * Each render's component loader data (#97), read by loaded() (runtime/server.ts) across awaits (#430). One per process,
+ * as the stores below: a built server bundles this module, and an app's own import of clarusjs/server loads a second
+ * copy from node_modules, which must not take loaded()'s store away from the renders (#1816).
+ */
+const loadedStore = ((globalThis as { __clLoadedStore?: AsyncLocalStorage<Map<string, object>> }).__clLoadedStore ??= new AsyncLocalStorage())
 /** Each request's site base, for h() (server/views.ts): per handler, across awaits. */
 const viewBase = ((globalThis as { __clViewBase?: AsyncLocalStorage<string> }).__clViewBase ??= new AsyncLocalStorage<string>())
 /**
@@ -497,6 +500,12 @@ export function redirect(to: string, status: 301 | 302 | 303 | 307 | 308 = 302):
 
 /** Marks error()'s Responses, across copies of this module (a registered symbol). */
 const ERROR = Symbol.for('clarusjs.error')
+/**
+ * On a request's platform (@internal): answer with the site's 404 page, matching no route or endpoint. For a host's
+ * fallback when nothing else answered and the 404 page is rendered per request (clarusjs serve, vite preview): a path
+ * under a static route's pattern must not run that route's entries() or load() at request time (#1821 review).
+ */
+const NOT_FOUND = Symbol.for('clarusjs.not-found')
 const REASONS: Record<number, string> = { 400: 'Bad Request', 401: 'Unauthorized', 402: 'Payment Required', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 409: 'Conflict', 410: 'Gone', 422: 'Unprocessable Content', 429: 'Too Many Requests', 451: 'Unavailable For Legal Reasons', 500: 'Internal Server Error', 502: 'Bad Gateway', 503: 'Service Unavailable' }
 /** The status error() gave a Response, if it did. */
 const errorStatus = (r: Response): number | undefined => (r as { [ERROR]?: number })[ERROR]
@@ -976,8 +985,9 @@ export function createHandler(
    * only when it has a load() of its own, which may count on them (#1297); whatever answers, it is returned as is.
    */
   async function answer(request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }, statusPage = false): Promise<Response> {
+    const onlyNotFound = !statusPage && !!(platforms.get(request) as Record<symbol, unknown> | undefined)?.[NOT_FOUND]
     // An endpoint answers where no page does (pages win a shared path).
-    if (endpointRoutes.length) {
+    if (endpointRoutes.length && !onlyNotFound) {
       const path = new URL(request.url).pathname
       const trimmed = path.length > 1 ? path.replace(/\/+$/, '') : path
       const found = !match(trimmed) && matchEndpoint(trimmed)
@@ -1023,9 +1033,9 @@ export function createHandler(
       const trim = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path)
       // <client route>/__data.json is that page's props, for the router. Only for a client route: anywhere else the
       // path is an ordinary page path (a server route may well have an [id] of "__data.json").
-      let found = match(trim(pathname))
+      let found = onlyNotFound ? null : match(trim(pathname))
       let wantsData = false
-      if (pathname.endsWith(`/${DATA}`)) {
+      if (!onlyNotFound && pathname.endsWith(`/${DATA}`)) {
         const owner = match(trim(pathname.slice(0, -DATA.length - 1) || '/'))
         if (owner && modeFor(owner.route.path, modes) === 'client') {
           found = owner
@@ -1034,7 +1044,7 @@ export function createHandler(
       }
       // <static or server route>/index.frag.html: that page's fragment, for fragment navigation.
       let wantsFrag = false
-      if (options.fragments && !wantsData && pathname.endsWith(`/${FRAG}`)) {
+      if (!onlyNotFound && options.fragments && !wantsData && pathname.endsWith(`/${FRAG}`)) {
         const owner = match(trim(pathname.slice(0, -FRAG.length - 1) || '/'))
         if (owner && modeFor(owner.route.path, modes) !== 'client') {
           found = owner
