@@ -67,6 +67,15 @@ test('the browser runtime ships without comments too, but for /* @vite-ignore */
   expect(marked).toBeGreaterThanOrEqual(3) // loader, router, navigate
 })
 
+// #919·7: tsc's helper for import() under rewriteRelativeImportExtensions (about 400 B gzip) rewrote only a relative
+// ./x.ts, and the runtime's dynamic imports are all absolute URLs: in the browser runtime it is the identity.
+test('the browser runtime ships no copy of tsc\'s import-rewrite helper', () => {
+  for (const file of files(`${dist}/runtime`, '.js')) {
+    const code = readFileSync(`${dist}/runtime/${file}`, 'utf8')
+    expect(code, file).not.toContain('preserveJsx')
+  }
+})
+
 test('Vite serves the built runtime without "dynamic import cannot be analyzed" warnings', async () => {
   const { createServer } = await import('vite')
   const warnings: string[] = []
