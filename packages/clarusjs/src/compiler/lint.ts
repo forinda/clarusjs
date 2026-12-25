@@ -17,7 +17,7 @@ import { isIsland } from './ir.ts'
  * @stability stable
  * @see https://clarusjs.com/guide/lint#rules
  */
-export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import' | 'state-snapshot' | 'spread-shadowed' | 'foreign-store'
+export type LintRule = 'unused-input' | 'variant-selector' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import' | 'state-snapshot' | 'spread-shadowed' | 'foreign-store'
 /**
  * Each rule's level, built-in or a project's, keyed by rule name.
  * @stability stable
@@ -572,6 +572,39 @@ export const lintRules: LintRuleDef[] = [
           for (const e of expressions(parsed.nodes, true, name)) if ((how = storeRead(e, name, signals))) break
           if (!how) continue
           report(script.start + spec.local.start, `${name} is read in the template with ${how}: another library's store renders once and never updates here. Make it a signal: shared(from(${name}, { get: () => … })) with from() from clarusjs/interop (/guide/external-stores)`)
+        }
+      }
+    },
+  },
+  {
+    // #825 P7: a root binding [data-x] to a prop typed as a union of strings, styled by [data-x='v'] rules in the
+    // component's scoped CSS: a rule's value that isn't in the union (a typo styles nothing), and a member with no rule
+    // (its default aside: that look is the base one).
+    name: 'variant-selector',
+    check({ parsed, report }) {
+      const scoped = parsed.styles.filter((st) => st.mode === 'scoped')
+      if (!scoped.length) return
+      const union = (type: string): string[] | null => {
+        const parts = type.split('|').map((t) => t.trim()).filter((t) => t !== 'undefined' && t !== 'null')
+        return parts.length && parts.every((t) => /^(['"]).*\1$/.test(t)) ? parts.map((t) => t.slice(1, -1)) : null
+      }
+      for (const root of rootNodes(parsed.nodes)) {
+        if (root.type !== 'element') continue
+        for (const a of root.attrs) {
+          if (a.kind !== 'prop' || !/^data-[\w-]+$/.test(a.name)) continue
+          const m = /^\s*(?:([A-Za-z_$][\w$]*)\s*\.\s*)?([A-Za-z_$][\w$]*)\s*$/.exec(a.expr)
+          if (!m || (m[1] && m[1] !== parsed.props?.name)) continue
+          const input = parsed.inputs.find((i) => i.name === m[2])
+          const values = input && union(input.type)
+          if (!values) continue
+          const rules: { value: string; at: number }[] = []
+          const selector = new RegExp(`\\[\\s*${a.name}\\s*=\\s*(['"]?)([^\\]'"\\s]*)\\1\\s*\\]`, 'g')
+          for (const st of scoped) for (const r of st.css.matchAll(selector)) rules.push({ value: r[2]!, at: st.start + r.index! + r[0].indexOf(r[2]!, a.name.length + 1) })
+          if (!rules.length) continue
+          const list = values.map((v) => `'${v}'`).join(' | ')
+          for (const r of rules) if (!values.includes(r.value)) report(r.at, `[${a.name}='${r.value}'] matches no value of ${input.name} (${list})`)
+          const fallback = input.default?.trim().replace(/^(['"])(.*)\1$/, '$2')
+          for (const v of values) if (v !== fallback && !rules.some((r) => r.value === v)) report(a.start, `${input.name} '${v}' has no [${a.name}='${v}'] rule in this component's <style scoped>`)
         }
       }
     },
