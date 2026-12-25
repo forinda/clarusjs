@@ -20,7 +20,7 @@ description: "An input that filters a list as you type: one pick or several, opt
 ```
 
 - **`multiple`** with `[(values)]`; **`src`** for options from the server. Sends **`(change)`**, which a parent can cancel. See [Forms](/guide/forms#a-combobox).
-- **`name`** sends the pick with a form, as a hidden input (one per pick with `multiple`). Picking needs JavaScript: a form that must work without it keeps a `<select>` with the same options until the combobox's `<cl-island>` has `data-cl-ready`, then hides it.
+- **`name`** sends the pick with a form, as a hidden input (one per pick with `multiple`). Picking needs JavaScript, so those inputs stay disabled until the combobox attaches. A form that must work without it keeps a `<select>` with the same name and options, and once the combobox's `<cl-island>` has `data-cl-ready`, hides **and disables** it: a hidden control is still sent, a disabled one isn't, so the form posts one or the other.
 - The list scrolls to keep the highlighted option in sight as the keys move it.
 - **Styling:** parts `combobox`, `label`, `control`, `chip`, `input`, `listbox`, `option` (`data-highlighted` on the active one), `status`.
 

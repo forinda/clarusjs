@@ -326,7 +326,8 @@ test('toast templates: one root element, which becomes the toast; a template wit
 })
 
 /** A part as the page has it: its server HTML (inside its <cl-island>), attached by its client module. */
-async function mounted(name: string, props: Record<string, unknown>, slots?: Record<string, string>, into: Element = document.body) {
+/** A part's server HTML for props, as the server sends it (before attach). */
+async function rendered(name: string, props: Record<string, unknown>, slots?: Record<string, string>): Promise<string> {
   const source = readFileSync(resolve(import.meta.dirname, '../src', `${name}.tscl`), 'utf8')
   const server = compile(source, { file: `${name}.tscl`, target: 'server', clientUrl: `/${name}.js` }).code
     .replaceAll("'clarusjs/runtime/server'", `'${clarus('runtime/server.ts')}'`).replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`).replaceAll("'clarusjs/fetch'", `'${clarus('fetch/index.ts')}'`)
@@ -335,7 +336,11 @@ async function mounted(name: string, props: Record<string, unknown>, slots?: Rec
   const dir = mkdtempSync(resolve(import.meta.dirname, `.tmp/${name}-server-`))
   writeFileSync(resolve(dir, 'server.mjs'), server)
   const { render } = (await import(href(resolve(dir, 'server.mjs')))) as { render(p: object, s?: object): Promise<string> }
-  into.innerHTML = await render(props, slots)
+  return render(props, slots)
+}
+
+async function mounted(name: string, props: Record<string, unknown>, slots?: Record<string, string>, into: Element = document.body) {
+  into.innerHTML = await rendered(name, props, slots)
   const { attach } = await client(name)
   const update = attach(into.querySelector('cl-island')!, props) as unknown as (p: object) => void
   return { update }
@@ -1211,4 +1216,7 @@ test('#1830 combobox: [name] sends the pick with a form, one value per pick with
   expect(hidden()).toEqual(['tag=a', 'tag=b'])
   await mounted('combobox', { id: 'none', label: 'None', options, value: 'a' })
   expect(hidden()).toEqual([])
+  // Off until it attaches (review; the server's HTML: combobox-server.test.ts): on once it has
+  await mounted('combobox', { id: 'one', label: 'One', options, name: 'letter', value: 'b' })
+  expect(document.querySelector<HTMLInputElement>('input[type="hidden"]')!.disabled).toBe(false)
 })

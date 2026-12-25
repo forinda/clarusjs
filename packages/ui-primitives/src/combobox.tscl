@@ -2,7 +2,8 @@
   Combobox (#466): pick one option, or several with [multiple]="true", from a list you can search by typing.
   @import combobox from '@clarusjs/ui-primitives/combobox.tscl', or copy this file into your project. Bind the pick
   with [(value)] (a string), or the picks with [(values)] (a list). With [name], a hidden input per pick sends it with a
-  form; it needs JavaScript to pick, so a form that must work without it keeps a <select> until the island is ready.
+  form, once it has attached (disabled before). A form that must work without JavaScript keeps a <select> of the same
+  name, hidden and disabled once the island is ready.
 
   Headless: data-part names each element (combobox, label, control, chip, input, listbox, option, status), and the
   option the keys are on has data-highlighted. Only what it needs to work is styled (the list below the input).
@@ -255,8 +256,9 @@
     <span data-part="combobox-chevron" aria-hidden="true" (click)="open ? (open = false) : show()"><slot name="chevron" /></span>
   </div>
   @if (props.name) {
+    {{-- off until it attaches: without JavaScript a <select> fallback posts, not both (disabled inputs aren't sent) --}}
     @for (v of chosen; track v) {
-      <input type="hidden" [name]="props.name" [value]="v" />
+      <input type="hidden" [name]="props.name" [value]="v" [disabled]="!browser" />
     }
   }
   <ul
