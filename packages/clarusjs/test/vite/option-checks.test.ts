@@ -92,4 +92,13 @@ test('#1820: a page folder without a root +layout.tscl, beside one with it, is a
   expect(folderLayoutWarnings(bare, folders, [])).toEqual([])
   const empty = project({ 'src/pages/+layout.tscl': '<slot />', 'src/pages/index.tscl': '<h1>Home</h1>' }) // src/more has no pages
   expect(folderLayoutWarnings(empty, folders, [])).toEqual([])
+  // #1836 review: coverage is per page, by the layouts option's own matching. Layouts covering src/more's one page, or
+  // excluding only the API, wrap every page that would lose its layout.
+  expect(folderLayoutWarnings(app, folders, [{ layout: '/src/layouts/site.tscl', include: ['/extra', '/blog/*'] }])).toEqual([])
+  expect(folderLayoutWarnings(app, folders, [{ layout: '/src/layouts/site.tscl', exclude: ['/api/*'] }])).toEqual([])
+  expect(folderLayoutWarnings(app, folders, [{ layout: '/src/layouts/site.tscl', exclude: ['/extra'] }])).toHaveLength(1)
+  // A page is what the registered extensions make one: README.md isn't without a Markdown source, extra.txt is with a .txt one
+  const notes = project({ 'src/pages/+layout.tscl': '<slot />', 'src/pages/index.tscl': '<h1>Home</h1>', 'src/more/README.md': '# notes', 'src/more/extra.txt': 'hi' })
+  expect(folderLayoutWarnings(notes, folders, [])).toEqual([])
+  expect(folderLayoutWarnings(notes, folders, [], ['.tscl', '.txt'])).toHaveLength(1)
 })

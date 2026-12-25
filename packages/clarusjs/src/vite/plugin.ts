@@ -525,7 +525,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const noEffect = [
         ...optionWarnings({ file: configFile, routes: options.routes, headers: options.headers, routeList: appRoutes(files.pages(root).map((f) => relative(root, f).split(sep).join('/')), routeEndpointFiles(root, files.folders), files.folders), publicFiles: config.publicDir ? publicPaths(config.publicDir) : [], assetsDir: config.build?.assetsDir }),
         ...exportProblems(root, files.folders),
-        ...folderLayoutWarnings(root, files.folders, options.layouts ?? []),
+        ...folderLayoutWarnings(root, files.folders, options.layouts ?? [], extensions),
       ]
       const errors = noEffect.filter((p) => p.severity === 'error').map((p) => `clarusjs: ${p.file}: ${p.message}`)
       if (errors.length && command === 'build' && !preview) throw new Error(errors.join('\n'))

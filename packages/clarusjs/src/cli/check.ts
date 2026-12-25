@@ -254,7 +254,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   const noEffect = [
     ...(options.noEffect ? optionWarnings({ file: options.noEffect.configFile, routes: options.routes, headers: options.noEffect.headers, routeList: appRoutes(pageFiles.filter((f) => inPages(f) && isPageFile(posix(f))).map((f) => posix(relative(root, f))), routeEndpointFiles(root, folders), folders), publicFiles: options.noEffect.publicDir ? publicPaths(options.noEffect.publicDir) : [], assetsDir: options.noEffect.assetsDir }) : []),
     ...exportProblems(root, folders),
-    ...folderLayoutWarnings(root, folders, options.layouts ?? []),
+    ...folderLayoutWarnings(root, folders, options.layouts ?? [], exts),
   ]
   for (const p of noEffect) diagnostics.push({ file: p.file, line: 1, column: 1, severity: p.severity, code: 'no-effect', message: p.message })
   // #1724: a page or endpoint name mixing a [param] with other text is one literal segment

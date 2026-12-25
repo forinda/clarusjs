@@ -85,15 +85,18 @@ export function exportProblems(root: string, folders: Folder[]): OptionProblem[]
 /**
  * #1820: layouts go by folder, guards by URL. A page folder with pages but no root +layout.tscl, beside one that has
  * it, loses that layout (a site split into folders drops its header): a warning on the folder, unless a config layout
- * wraps every page.
+ * wraps each of its pages (matched as the layouts option matches them). A page is a file of the registered extensions.
  */
-export function folderLayoutWarnings(root: string, folders: Folder[], layouts: { layout: string; include?: string[]; exclude?: string[] }[]): OptionProblem[] {
-  if (layouts.some((l) => (l.include ?? ['/*']).includes('/*') && !l.exclude?.length)) return []
+export function folderLayoutWarnings(root: string, folders: Folder[], layouts: { layout: string; include?: string[]; exclude?: string[] }[], extensions: string[] = ['.tscl']): OptionProblem[] {
   const pages = folders.filter((f) => !f.api)
   const hasLayout = (f: Folder) => existsSync(resolve(root, f.dir, '+layout.tscl'))
   const withLayout = pages.find(hasLayout)
   if (!withLayout) return []
+  const wrapped = (route: string) => layouts.some((l) => (l.include ?? ['/*']).some((p) => routeMatches(route, p)) && !(l.exclude ?? []).some((p) => routeMatches(route, p)))
+  const bare = (f: Folder) => walk(resolve(root, f.dir))
+    .map((p) => `/${posix(root, p)}`)
+    .some((file) => isPageFile(file) && extensions.some((e) => file.endsWith(e)) && !wrapped(routeFromFile(file, folders)))
   return pages
-    .filter((f) => !hasLayout(f) && walk(resolve(root, f.dir)).some((p) => isPageFile(`/${posix(root, p)}`) && /\.(tscl|md)$/.test(p)))
+    .filter((f) => !hasLayout(f) && bare(f))
     .map((f) => ({ file: f.dir, severity: 'warning' as const, message: `${f.dir} has no +layout.tscl, unlike ${withLayout.dir}: its pages aren't wrapped by ${withLayout.dir}/+layout.tscl (layouts go by folder, guards by URL). Add ${f.dir}/+layout.tscl, or wrap every page with the layouts option: layouts: [{ layout: '/src/layouts/site.tscl' }]` }))
 }
