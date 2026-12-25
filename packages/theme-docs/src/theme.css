@@ -706,9 +706,6 @@
   .footnotes {
     font-size: 0.9em;
   }
-  .footnote-backref {
-    text-decoration: none;
-  }
   mark {
     background: var(--td-accent);
     @supports (color: color-mix(in lab, red, red)) {
