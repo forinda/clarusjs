@@ -77,6 +77,18 @@ export const servedSuite = () => describe('#1821: the built site, served by clar
       '  files: { async doc({ filename, stream }) { let size = 0; for await (const chunk of stream) size += chunk.length; return { filename, size } } },',
       '}, ({ body }) => ({ got: body.doc }))',
     ].join('\n') + '\n')
+    // #1818: a page taking a file in its own POST, with a limit above the site's
+    w('src/pages/attach.load.ts', [
+      "import { defineHandler, redirect } from 'clarusjs/server'",
+      "const body = { '~standard': { version: 1 as const, vendor: 'test', validate: (value: unknown) => ({ value: value as { doc?: { size: number } } }), types: undefined as unknown as { input: unknown; output: { doc?: { size: number } } } } }",
+      'export const POST = defineHandler({',
+      '  body,',
+      '  bodyLimit: 3 * 1024 * 1024,',
+      '  files: { async doc({ stream }) { let size = 0; for await (const chunk of stream) size += chunk.length; return { size } } },',
+      "}, ({ body }) => redirect(`/attach?size=${body.doc?.size ?? 0}`, 303))",
+      'export const load = () => ({})',
+    ].join('\n') + '\n')
+    w('src/pages/attach.tscl', '<h1>Attach</h1>\n')
     w('src/pages/api/small.ts', "import { defineHandler } from 'clarusjs/server'\nexport const POST = defineHandler(async ({ request }) => ({ bytes: (await request.arrayBuffer()).byteLength }))\n")
     // error pages, and pages from a second folder, under /more
     w('src/pages/404.tscl', '<h1>Not here</h1>\n')
@@ -141,6 +153,10 @@ export const servedSuite = () => describe('#1821: the built site, served by clar
     expect(res.status, errors).toBe(200)
     expect(await res.json()).toEqual({ got: { filename: 'big.bin', size: big.length } })
     expect((await get('/api/small', { method: 'POST', headers: { origin }, body: big })).status).toBe(413)
+    // #1818: a page's own POST gets its handler's bodyLimit too, not the site's 1 MB
+    const page = await get('/attach', { method: 'POST', headers: { origin }, body: form, redirect: 'manual' })
+    expect(page.status, errors).toBe(303)
+    expect(page.headers.get('location')).toBe(`/attach?size=${big.length}`)
   })
 
   test('error pages: an unknown path gets the 404 page, a failing loader the 500 page', async () => {

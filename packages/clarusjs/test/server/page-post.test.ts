@@ -80,3 +80,20 @@ test('fail() is a problem JSON answer too, for a fetch() from an island', async 
   expect(res.status).toBe(422)
   expect(await res.json()).toMatchObject({ status: 422, errors: { email: 'Taken' } })
 })
+
+// #1818: a page's own POST has a body limit, as an endpoint's does: the host asks routeBodyLimit() before it reads the
+// body, so a form posting a file to its page isn't refused at the site's 1 MB
+test('#1818: routeBodyLimit() is the page POST\'s defineHandler({ bodyLimit }) (else the module\'s config), and nothing for GET', async () => {
+  const own = app(defineHandler({ body: schema, bodyLimit: 5_000_000 }, () => redirect('/', 303)))
+  expect(await own.routeBodyLimit('http://x/signup', 'POST')).toBe(5_000_000)
+  expect(await own.routeBodyLimit('http://x/signup', 'GET')).toBeUndefined()
+  const plain = app(() => redirect('/', 303))
+  expect(await plain.routeBodyLimit('http://x/signup', 'POST')).toBeUndefined()
+  // built once: it takes no POST, so no limit of its own
+  expect(await app(defineHandler({ body: schema, bodyLimit: 5_000_000 }, () => redirect('/', 303)), 'static').routeBodyLimit('http://x/signup', 'POST')).toBeUndefined()
+  const configured = createHandler(
+    { '/src/pages/signup.tscl': async () => ({ render: () => doc('x') }) },
+    { modes: { '/*': 'server' }, data: { '/src/pages/signup.load.ts': async () => ({ POST: () => redirect('/', 303), config: { bodyLimit: 3_000_000 } }) } },
+  )
+  expect(await configured.routeBodyLimit('http://x/signup', 'POST')).toBe(3_000_000)
+})
