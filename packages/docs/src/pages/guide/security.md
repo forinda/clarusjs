@@ -36,6 +36,24 @@ These take HTML or run code as you give them. Feed them only content you or your
 - **`[use]` behaviours.** The function gets the element itself and runs in the browser. Whatever it does is plain DOM code: `el.innerHTML = value` puts `value` in as HTML, unchecked.
 - **Static attributes and inline scripts you write** in a template are yours, and stay as written.
 
+## Links and redirects to other sites
+
+The URL check stops `javascript:` and other schemes; it doesn't look at the host. `[href]="profile.website"` with `https://anything.example` is a working link to that site, as it should be for a link, and `redirect(to)` sends the visitor wherever `to` says, unchecked. What's left to you:
+
+- **A redirect target from the request.** A sign-in page that sends the visitor back to `?next=` must check that `next` is on your own site, or anyone can make a link to your sign-in that ends on theirs (an open redirect, a phishing aid). Resolve it against the request and keep it only when the origin is yours:
+
+  ```ts
+  // src/pages/sign-in.load.ts: after a successful sign-in
+  const back = (next: string | null, url: URL) => {
+    const to = new URL(next ?? '/', url)
+    return to.origin === url.origin ? to.pathname + to.search + to.hash : '/'
+  }
+  return redirect(back(url.searchParams.get('next'), url), 303)
+  ```
+
+  Resolving catches the forms a prefix check misses: `//other.site`, `/\other.site` and `https://other.site` all resolve to another origin and fall back to `/`.
+- **Links in what visitors write** (a profile's website, a comment). Mark them `rel="ugc nofollow"` so search engines don't count them as your site's endorsement, and show the host where it matters, so a reader sees where the link goes before they follow it. `target="_blank"` already implies `noopener` in current browsers: the opened page can't reach yours through `window.opener`.
+
 ## Showing rich text
 
 Text a visitor formats (a comment, a message, a profile) is HTML or a document you have to clean before it's shown. Two ways:
