@@ -713,6 +713,30 @@ test('a two-way binding may write inside a model (value.street, and value[$index
   }).join('\n')).toMatch(/read-only|readonly/)
 })
 
+test('#1826: a model\'s field bound two ways on a component\'s tag may be written, as on an input; an input\'s still may not', () => {
+  const nameField = `<script lang="ts">
+  let value = defModel<string>(() => '')
+</script>
+<input aria-label="Name" [(value)]="value" />`
+  expect(check({
+    'src/name-field.tscl': nameField,
+    'src/address-fields.tscl': `<script lang="ts">
+  import NameField from './name-field.tscl'
+  let value = defModel<{ street: string; city: string; tags: { text: string }[] }>()
+</script>
+<div><input aria-label="Street" [(value)]="value.street" /><NameField [(value)]="value.city" />
+@for (tag of value.tags; track $index) {<p>{{ tag.text }}</p><NameField [(value)]="value.tags[$index].text" />}</div>`,
+  })).toEqual([])
+  expect(check({
+    'src/name-field.tscl': nameField,
+    'src/address-fields.tscl': `<script lang="ts">
+  import NameField from './name-field.tscl'
+  const { label } = defProps<{ label: { text: string } }>()
+</script>
+<NameField [(value)]="label.text" />`,
+  }).join('\n')).toMatch(/read-only|readonly/)
+})
+
 test('#831: ARIA values are typed (bound and written), role tokens too; a wide string or number is accepted', () => {
   const errors = check({
     'src/a.tscl': `<script>
