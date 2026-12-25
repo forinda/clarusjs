@@ -63,6 +63,8 @@ export type CompileOptions = {
     target: 'server' | 'client';
     clientUrl?: string;
     classMerge?: boolean;
+    fillUrl?: (index: number) => string | undefined;
+    fill?: number;
     renderImports?: boolean;
     scope?: string;
     collapseWhitespace?: boolean;

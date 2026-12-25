@@ -89,6 +89,8 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
     else out += `import { render as ${renderName(imp.name)} } from '${imp.from}?render'\n`
   }
   for (const d of ir.dataImports) { const clause = valueClause(d.clause); if (clause) out += `import ${clause} from '${d.from}'\n` }
+  // #1263: row templates: the fills load with the island (the loader waits for ready()), rows render through them
+  if (ir.rowSlots) out += `import { loadFills as __cl_loadFills, rowSlot as __cl_rowSlot } from 'clarusjs/runtime'\nexport const ready = __cl_loadFills\n`
   if (all.some((n) => n.kind === 'connect')) {
     out += `import { connect as __cl_connect } from 'clarusjs/forms'\n`
     // The steps code with the island, when its template has steps; steps from elsewhere, the engine loads (forms/steps.ts).

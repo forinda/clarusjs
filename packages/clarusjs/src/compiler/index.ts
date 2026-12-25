@@ -2,6 +2,8 @@
 import { emitClient } from './emit-client.ts'
 import { ClarusError } from './errors.ts'
 import { emitServer } from './emit-server.ts'
+import { emitFill } from './emit-fill.ts'
+import { walk } from './html-expr.ts'
 import { isIsland, lower, SPREAD_REFUSED, type ComponentIR } from './ir.ts'
 import { autoImport, type ComponentNames } from './components.ts'
 import { ELEMENT_ATTRS, knownElement } from './element-attrs.ts'
@@ -73,6 +75,16 @@ export type CompileOptions = {
    * `setClassMerge()` from `clarusjs/runtime/server`), with the class a parent passed. Server target only.
    */
   classMerge?: boolean
+  /**
+   * #1263, server target: the URL of a numbered fill's browser module (a fill that takes data, numbered in template
+   * order), so an island's row template renders the rows it adds with it. Undefined: none.
+   */
+  fillUrl?: (index: number) => string | undefined
+  /**
+   * #1263: compile the file's numbered fill on its own, as a browser module: `render(data)`, the fill's HTML for what
+   * its slot passes. With `target: 'server'` and `renderImports`.
+   */
+  fill?: number
   renderImports?: boolean
   scope?: string
   collapseWhitespace?: boolean
@@ -113,12 +125,12 @@ export type CompileResult = { code: string; stateful: boolean; css: string; warn
  */
 export function compile(source: string, options: CompileOptions): CompileResult {
   const front = frontOf(source, options)
-  if (!front.wrapper) return emitLowered(front.page, options)
+  if (!front.wrapper || options.fill !== undefined) return emitLowered(front.page, options)
   if (options.renderImports) throw new ClarusError('this page is an island (it has a <script> or a @model input), and its layouts are rendered in the browser here (a client route): make the route static or server, move the script into a component the page uses, or add @layout none', options.file, source, 0)
   // An island page with layouts: one module, the page's render under another name and the wrapper's as the module's.
   const page = emitLowered(front.page, options)
   if (options.target === 'client') return page
-  const wrapper = emitLowered(front.wrapper, { ...options, loader: undefined })
+  const wrapper = emitLowered(front.wrapper, { ...options, loader: undefined, fillUrl: undefined }) // its fills are numbered apart
   const inner = page.code.replace(/^export (async )?function render\(/m, '$1function __cl_page_render(')
   const [innerHead, ...innerRest] = inner.split('\n')
   const [outerHead, ...outerRest] = wrapper.code.split('\n')
@@ -128,6 +140,18 @@ export function compile(source: string, options: CompileOptions): CompileResult 
   const self = /render as (\w+)/.exec(outerRest[selfImport]!)![1]
   outerRest.splice(selfImport, 1, `const ${self} = __cl_page_render`)
   return { code: [runtime, ...innerRest, ...outerRest].join('\n'), stateful: page.stateful, css: page.css, warnings: [...page.warnings, ...wrapper.warnings] }
+}
+
+/**
+ * #1263: a file's row templates (its <slot>s in an island's @for, by name) and its numbered fills (those that take
+ * data: their number, slot name and the import of the component they fill), for the build's fill modules.
+ * @internal
+ */
+export function rowTemplates(source: string, options: CompileOptions): { rowSlots: string[]; fills: { index: number; name: string; from: string }[] } {
+  const { ir } = frontOf(source, options).page
+  const from = new Map(ir.imports.map((i) => [i.name, i.from]))
+  const fills = walk(ir.nodes).flatMap((n) => (n.kind === 'component' ? n.fills.flatMap((f) => (f.index !== undefined && from.has(n.name) ? [{ index: f.index, name: f.name, from: from.get(n.name)! }] : [])) : []))
+  return { rowSlots: ir.rowSlots ?? [], fills }
 }
 
 /** A file lowered, before a target's emit: the IR, its stylesheet and warnings. */
@@ -140,7 +164,7 @@ type Front = { page: Lowered; wrapper?: Lowered }
 // function per call) by what it answered: asked again, it must answer the same.
 // ponytail: one entry per file (its latest source and options), for the life of the process.
 // The automatic names by what they hold (a record that may change between calls), serialized with the rest.
-const EMIT_ONLY = new Set(['target', 'clientUrl', 'hot', 'loader', 'icon', 'renderImports', 'classMerge'])
+const EMIT_ONLY = new Set(['target', 'clientUrl', 'hot', 'loader', 'icon', 'renderImports', 'classMerge', 'fill', 'fillUrl'])
 const fronts = new Map<string, { source: string; key: string; icons: Map<string, string>; front: Front }>()
 
 function frontOf(source: string, options: CompileOptions): Front {
@@ -160,11 +184,13 @@ function frontOf(source: string, options: CompileOptions): Front {
 
 /** A target's module from the lowered file. */
 function emitLowered({ ir, css, warnings, source, serverScript }: Lowered, options: CompileOptions): CompileResult {
+  // #1263: one of its fills, as a browser module
+  if (options.fill !== undefined) return { code: emitFill(ir, options.fill, source), stateful: false, css: '', warnings: [] }
   // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
   if (options.renderImports && serverScript !== undefined) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, serverScript)
   if (options.target === 'client') return { code: emitClient(ir, options.hot), stateful: ir.stateful, css, warnings: [...warnings] }
   if (ir.stateful && !options.clientUrl) throw new Error(`[clarusjs] ${options.file}: clientUrl is required to compile a stateful component for the server`)
-  return { code: emitServer(ir, options.clientUrl ?? '', options.renderImports, options.loader, options.classMerge), stateful: ir.stateful, css, warnings: [...warnings] }
+  return { code: emitServer(ir, options.clientUrl ?? '', options.renderImports, options.loader, options.classMerge, options.fillUrl), stateful: ir.stateful, css, warnings: [...warnings] }
 }
 
 function lowerFront(source: string, options: CompileOptions): Front {

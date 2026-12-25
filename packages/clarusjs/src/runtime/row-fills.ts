@@ -1,0 +1,27 @@
+// #1263: an island's row templates. The fills of its <slot>s in a @for are modules of their author (named in the
+// island's `f` attribute), loaded with the island, before attach; the rows the browser adds render through them.
+// Only islands with a row template import this.
+import { parse } from './serialize.ts'
+
+type Fill = (data: object) => string
+const loaded = new WeakMap<Element, Record<string, Fill>>()
+
+/** Load the island's fills: the loader waits for it before attach. @internal */
+export async function loadFills(el: Element, load: (src: string) => Promise<unknown> = (src) => import(/* @vite-ignore */ new URL(src, location.href).href)): Promise<void> {
+  const f = el.getAttribute('f')
+  if (!f) return
+  // As the loader's island modules: from this page's origin or the loader's own, never another site's or a data: URL
+  const origin = (url: string) => new URL(url, location.href).origin
+  const entries = await Promise.all(Object.entries(parse(f) as Record<string, string>).map(async ([name, src]) => {
+    const o = origin(src)
+    if (o == 'null' || (o != location.origin && o != origin(import.meta.url))) throw src
+    return [name, ((await load(src)) as { render: Fill }).render] as const
+  }))
+  loaded.set(el, Object.fromEntries(entries))
+}
+
+/** A row's slot range: the fill's HTML for the row's data, else the slot's fallback. @internal */
+export function rowSlot(root: Element, name: string, data: object, fallback: () => string): string {
+  const fill = loaded.get(root)?.[name]
+  return `<!--[s-->${fill ? fill(data) : fallback()}<!--]s-->`
+}

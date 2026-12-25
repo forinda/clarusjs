@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A `<slot>` with data directly in an island's `@for` row is no longer an error: it's a row template, and its fill is type-checked against what the slot passes (#1263).
 - A new `variant-selector` rule: a `:scope[data-variant='x']` rule whose value isn't in the union of the prop the root binds `[data-variant]` to, and a member with no rule (#825).
 - `defAttrs<'input'>()` in a component's script: hover, and the parent's attributes typed by the tag (#825).
 - `[class]`, `class="a {{ x }}"`, `[class.x]`, `[style]` and `[style.x]` on a component tag are no longer errors: the bundled compiler folds them into the component's class and style, and they're type-checked as on an element (#825).

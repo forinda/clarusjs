@@ -17,10 +17,10 @@ export type IRNode =
   // region: inside an island, a component whose props read state or that wraps content gets markers so the browser
   // can re-render it (-1 otherwise).
   // models: [(name)]="path" bindings: each write from the child runs `set` (a statement using __cl_v).
-  | { kind: 'component'; name: string; props: { name: string; expr: string }[]; models?: { name: string; set: string }[]; listens?: { name: string; handler: string }[]; children: IRNode[]; fills: { name: string; params?: string; nodes: IRNode[] }[]; region: number; attach?: string; paths?: { name: string; expr: string }[]; class?: string; /** a bound class (#825 P1): every class form folded into one expression */ classExpr?: string; /** A root component (#826): it takes this one's __cl_class too. */ passClass?: true; marks?: { name: string; expr: string }[]; given?: string }
+  | { kind: 'component'; name: string; props: { name: string; expr: string }[]; models?: { name: string; set: string }[]; listens?: { name: string; handler: string }[]; children: IRNode[]; fills: { name: string; params?: string; index?: number; nodes: IRNode[] }[]; region: number; attach?: string; paths?: { name: string; expr: string }[]; class?: string; /** a bound class (#825 P1): every class form folded into one expression */ classExpr?: string; /** A root component (#826): it takes this one's __cl_class too. */ passClass?: true; marks?: { name: string; expr: string }[]; given?: string }
   // Where a stateless component renders content it is given ('default' or a name); fallback shows when none is given.
   // props: what the slot passes to the content filling it (#455): <slot name="row" [item]="r" />.
-  | { kind: 'slot'; name: string; props: { name: string; expr: string }[]; fallback: IRNode[] }
+  | { kind: 'slot'; name: string; props: { name: string; expr: string }[]; fallback: IRNode[]; /** #1263: in an island's @for row */ row?: true }
   // A dynamic attribute: [name]="expr" (value) or name="a {{ b }}" (parts, joined into a string).
   // name '...': a spread (#405); skip: the names written on the element (lowercase), where: its place, for warnings.
   // content: a textarea's value, written as its text in HTML (a value attribute means nothing there); the browser
@@ -54,6 +54,8 @@ export type ComponentIR = {
   inputs: InputDecl[]
   /** defProps<T>() in the script: the object it's read through (props.name) and its keys. */
   props?: { name: string; keys: string[] }
+  /** #1263: the island's row templates (<slot>s in a @for row), by name: its `f` attribute names their fills. */
+  rowSlots?: string[]
   /** `@extends tag`: the attribute names passed through to the root besides the usual ones. */
   extends?: string[]
   /** `const attrs = defAttrs()` (#825 P5): the variable the passed attributes are. */
@@ -454,6 +456,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   const slotsMagic = !scriptScope.has('$slots')
   let fixedCount = 0
   let realScope: string | undefined
+  let fillCount = 0
+  const rowSlots = new Set<string>() // #1263: the island's row templates, by slot name
   let readsSlots = false
 
   const emitStatic = (html: string) => {
@@ -766,7 +770,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         inSvg = outerSvg
         return nodes_
       }
-      const fills: { name: string; params?: string; nodes: IRNode[] }[] = []
+      const fills: { name: string; params?: string; index?: number; nodes: IRNode[] }[] = []
       for (const child of node.children) {
         if (child.type !== 'fill') continue
         if (fills.some((f) => f.name === child.name)) fail(`slot "${child.name}" is filled twice`, child.start)
@@ -785,7 +789,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
             stateful = true
           } else nodes = lowerList(child.children)
         } else nodes = lowerList(child.children)
-        fills.push({ name: child.name, ...(child.params !== undefined ? { params: child.params } : {}), nodes })
+        // #1263: a fill that takes data is numbered, in template order: the browser's module of it (compile option `fill`)
+        fills.push({ name: child.name, ...(child.params !== undefined ? { params: child.params, index: fillCount++ } : {}), nodes })
       }
       const rest = node.children.filter((c) => c.type !== 'fill')
       // Whitespace around @slot blocks is not content for the default slot.
@@ -798,7 +803,10 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     }
     if (node.tag === 'slot') {
       // In an island (#465) the content is server HTML the browser never re-renders: so not where the browser re-renders.
-      if (stateful && (scopeKey?.startsWith('s') ? realScope : scopeKey) !== undefined) fail('in an island, <slot /> goes outside @if, @for and @await blocks and component content: the browser re-renders those, and slot content only exists on the server', node.start)
+      // #1263: directly in a @for row, a row template: its fill renders each row, in the browser through the fill's module
+      const where = scopeKey?.startsWith('s') ? realScope : scopeKey
+      const row = stateful && !!where && /^f\d+$/.test(where)
+      if (stateful && where !== undefined && !row) fail('in an island, <slot /> goes outside @if, @for and @await blocks and component content: the browser re-renders those, and slot content only exists on the server', node.start)
       let name = 'default'
       const props: { name: string; expr: string }[] = []
       for (const a of node.attrs) {
@@ -821,9 +829,11 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       node.children.forEach((child) => visit(child, rawText))
       out = parent
       // ponytail: island slots are plain holes for server HTML. Data, and fallbacks that change, would need the slot in the browser.
-      if (stateful && props.length) fail('in an island, a slot passes no data: render the component outside the island to use [name]="…" on <slot>', node.start)
+      if (stateful && !row && props.length) fail('in an island, a slot outside a @for passes no data: render the component outside the island to use [name]="…" on <slot>, or place the slot in the @for, as a row template', node.start)
+      if (row && !props.length) fail(`a slot in an island's @for is a row template: pass it the row, <slot name="${name}" [item]="…">`, node.start)
+      if (row) rowSlots.add(name)
       if (stateful && wired() !== before) fail('in an island, a slot\'s fallback content is rendered once, on the server: it can\'t read state or inputs, or bind events. Keep it to plain content, or show changing content with @if (!$slots.name) { … } beside the slot', node.start)
-      out.push({ kind: 'slot', name, props, fallback })
+      out.push({ kind: 'slot', name, props, fallback, ...(row ? { row } : {}) })
       return
     }
     // Tag names are case-insensitive in HTML: <SCRIPT> is a <script>, so the rules below (checked by lowercase name)
@@ -1150,6 +1160,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     name: file.split('/').pop()!.replace(/\.tscl$/, ''),
     inputs: parsed.inputs,
     ...(parsed.props ? { props: parsed.props } : {}),
+    ...(rowSlots.size ? { rowSlots: [...rowSlots] } : {}),
     ...(parsed.extends ? { extends: Object.keys(extendedAttrs(parsed.extends.tag)) } : parsed.attrs?.tag ? { extends: Object.keys(extendedAttrs(parsed.attrs.tag)) } : {}),
     ...(parsed.attrs ? { attrs: parsed.attrs.name } : {}),
     ...(options.passedBound ? { passedBound: options.passedBound } : {}),
