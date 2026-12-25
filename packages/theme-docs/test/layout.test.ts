@@ -81,7 +81,11 @@ test('#852·3: a page or lesson is an article to social cards (og:type), as its 
     const built = readFileSync(resolve(root, `dist/client/${page}/index.html`), 'utf8')
     expect(built.match(/<meta property="og:type" content="[^"]*">/g), page).toEqual(['<meta property="og:type" content="article">'])
   }
-  expect(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')).not.toContain('content="article"')
+  // #1844 review: the home page and an app page say website themselves, so a client swap from an article puts it back
+  for (const page of ['index.html', 'guide/tool/index.html']) {
+    const built = readFileSync(resolve(root, `dist/client/${page}`), 'utf8')
+    expect(built.match(/<meta property="og:type" content="[^"]*">/g), page).toEqual(['<meta property="og:type" content="website">'])
+  }
 })
 
 test('header: brand, section links with the current one marked, social icon links, ⋯ menu, ☰ for the drawer', () => {

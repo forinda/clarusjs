@@ -54,3 +54,9 @@ test('#914 review: at the root, a reset removes the key, as before', async () =>
   reset(storage)
   expect(storage.data.has('clarusjs-learn')).toBe(false)
 })
+
+test('#1844 review: the home page is / or the base, as the browser router passes it under a base', async () => {
+  vi.stubEnv('BASE_URL', '/docs/')
+  const { isHome } = await import('../src/keys.ts')
+  expect([isHome('/'), isHome('/docs/'), isHome('/docs'), isHome('/docs/guide')]).toEqual([true, true, true, false])
+})

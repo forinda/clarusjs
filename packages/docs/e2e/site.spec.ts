@@ -1963,6 +1963,8 @@ test('JSON-LD: the site WebSite entry and a TechArticle per page, as valid JSON'
   await expect(page.locator('meta[property="og:type"]')).toHaveAttribute('content', 'article')
   await page.goto('/')
   await expect(page.locator('meta[property="og:type"]')).toHaveAttribute('content', 'website')
+  await page.goto('/repl') // a tool page (#1844 review)
+  await expect(page.locator('meta[property="og:type"]')).toHaveAttribute('content', 'website')
 })
 
 test('canonical URL and social cards from site.url; the card image exists', async ({ page, request }) => {
