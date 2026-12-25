@@ -5,14 +5,32 @@
   import { browser } from 'clarusjs/runtime'
   import { withBase } from 'clarusjs/navigation'
   let status = state('Saving these pages for offline…')
+  const failed = 'Not saved: these pages need the network.'
+  // Resolves once the registration's worker is active, rejects if its install fails (a page it couldn't save).
+  const active = (reg) =>
+    new Promise((done, fail) => {
+      const worker = reg.installing ?? reg.waiting ?? reg.active
+      if (!worker || worker.state === 'activated') return done(undefined)
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'activated') done(undefined)
+        if (worker.state === 'redundant') fail(new Error('install failed'))
+      })
+    })
   if (browser) {
     if (!('serviceWorker' in navigator)) status = 'This browser has no service workers: these pages need the network.'
     else
       navigator.serviceWorker
         .register(withBase('/demos/offline/sw.js'), { scope: withBase('/demos/offline/') })
-        .then(() => navigator.serviceWorker.ready)
-        .then(() => (status = 'Saved: these pages now open offline.'))
-        .catch(() => (status = 'Not saved: these pages need the network.'))
+        .then(active)
+        .then(() => {
+          // Arrived by a link from another page of the site, this document began outside the worker's folder (the
+          // page was swapped in), so the worker can't take it over: load it again, once, inside.
+          if (!navigator.serviceWorker.controller && !sessionStorage.getItem('offline-demo-reloaded')) {
+            sessionStorage.setItem('offline-demo-reloaded', '1')
+            location.reload()
+          } else status = navigator.serviceWorker.controller ? 'Saved: these pages now open offline.' : failed
+        })
+        .catch(() => (status = failed))
   }
 </script>
 

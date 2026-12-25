@@ -44,47 +44,75 @@ export function offline({ scope = '' }: { scope?: string } = {}) {
             for (const [, url] of html.matchAll(/(?:src|href)="([^"?#]+\.(?:js|css|woff2))"/g)) if (url.startsWith(build.base)) assets.add(url)
           }
           const precache = [...pages, ...fragments, ...assets]
-          build.writeFile(`${scope}sw.js`, worker(`offline-${hash.digest('hex').slice(0, 12)}`, precache, `${build.base}assets/`))
+          // Named by where it is (two sites on one origin keep their own) and what it holds (a new build, a new copy)
+          const name = `offline:${at}:${hash.digest('hex').slice(0, 12)}`
+          build.writeFile(`${scope}sw.js`, worker(name, precache, at, `${build.base}assets/`))
         })
       },
     },
   })
 }
 
-// Pages and fragments come from the network when it answers, else from the cache. Hashed assets never change: cache
-// first. Nothing marked private or no-store is kept (a signed-in page would outlive a sign-out). A new worker waits
-// for the open tabs to close; a fragment from another build is refused by the navigator, which then loads the page.
-const worker = (cache: string, precache: string[], assets: string) => `const CACHE = ${JSON.stringify(cache)}
+// Pages and fragments under the scope come from the network when it answers, else from the cache; requests for other
+// pages pass by. Hashed assets never change: cache first. Kept only: a 200 that isn't an event stream, marked neither
+// private nor no-store (a signed-in page would outlive a sign-out); a write that fails never fails the answer. A new
+// worker waits for the open tabs to close; a fragment from another build is refused by the navigator, which then loads
+// the page.
+const worker = (cache: string, precache: string[], scope: string, assets: string) => `const CACHE = ${JSON.stringify(cache)}
 const PRECACHE = ${JSON.stringify(precache)}
-self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE))))
+const SCOPE = ${JSON.stringify(scope)}
+const ASSETS = ${JSON.stringify(assets)}
+self.addEventListener('install', (e) => e.waitUntil(Promise.all(PRECACHE.map(async (path) => {
+  const response = await fetch(path)
+  if (!response.ok) throw new Error(path + ': ' + response.status)
+  await keep(path, response)
+}))))
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
-  for (const key of await caches.keys()) if (key.startsWith('offline-') && key !== CACHE) await caches.delete(key)
+  const mine = CACHE.slice(0, CACHE.lastIndexOf(':') + 1)
+  for (const key of await caches.keys()) if (key.startsWith(mine) && key !== CACHE) await caches.delete(key)
   await self.clients.claim()
 })()))
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)
   if (e.request.method !== 'GET' || url.origin !== location.origin) return
-  e.respondWith(url.pathname.startsWith(${JSON.stringify(assets)}) ? fromCache(e.request) : fromNetwork(e.request, url))
+  if (url.pathname.startsWith(ASSETS)) e.respondWith(fromCache(e))
+  else if (url.pathname.startsWith(SCOPE)) e.respondWith(fromNetwork(e, url))
 })
 // ignoreVary: a host's Vary: Origin would miss a module script (sent with Origin) saved by install (sent without)
 const saved = (request) => caches.match(request, { ignoreVary: true })
-async function fromCache(request) {
-  return (await saved(request)) ?? keep(request, await fetch(request))
+// The answer goes to the page at once; its copy is written meanwhile (waitUntil keeps the worker alive for it)
+async function fromCache(e) {
+  const hit = await saved(e.request)
+  if (hit) return hit
+  const response = await fetch(e.request)
+  e.waitUntil(keep(e.request, response.clone()))
+  return response
 }
-async function fromNetwork(request, url) {
+async function fromNetwork(e, url) {
+  const request = e.request
+  let response
   try {
-    return await keep(request, await fetch(request))
+    response = await fetch(request)
   } catch (err) {
     // offline: the cached copy, by the page's URL with or without its trailing slash
     const hit = (await saved(request)) ?? (await saved(url.pathname.replace(/\\/$/, '')))
     if (hit) return hit
     throw err
   }
-}
-async function keep(request, response) {
-  const personal = /private|no-store/.test(response.headers.get('cache-control') ?? '')
-  if (response.ok && !personal) await (await caches.open(CACHE)).put(request, response.clone())
+  e.waitUntil(keep(request, response.clone()))
   return response
+}
+// Cache-Control directive names, compared without case (RFC 9111)
+const directives = (response) => (response.headers.get('cache-control') ?? '').toLowerCase().split(',').map((d) => d.split('=')[0].trim())
+async function keep(request, response) {
+  const personal = directives(response).some((d) => d === 'private' || d === 'no-store')
+  const stream = (response.headers.get('content-type') ?? '').startsWith('text/event-stream')
+  if (response.status !== 200 || personal || stream) return
+  try {
+    await (await caches.open(CACHE)).put(request, response)
+  } catch {
+    // full storage or a response the cache refuses: answered all the same, only not kept
+  }
 }
 `
 ```
@@ -102,13 +130,13 @@ It writes `sw.js` in that folder with:
 
 - **Every page and its fragment** (`/pricing` and `/pricing/index.frag.html`), so a link followed offline swaps in the saved page, as it does online.
 - **The scripts, styles and islands those pages name.** Anything else (a font a stylesheet loads, a chunk an island imports later) is kept the first time it loads.
-- **A cache name from the pages' content**, so a new build installs a new copy and drops the old one.
+- **A cache name from its folder and the pages' content**, so a new build installs a new copy and drops its own old one, never another site's on the same origin.
 
 Pages come from the network while it answers and from the saved copy when it doesn't; hashed assets never change, so they come from the copy first.
 
 ## Registering it
 
-The worker controls the pages under the folder it's served from. Register it from an island, once the page is in a browser:
+The worker controls the pages under the folder it's served from, loaded there. A page swapped in by a link from elsewhere on the site began outside it, so the worker takes it over from its next load (the demo reloads once). Register it from an island, once the page is in a browser:
 
 ```tscl
 <script>
@@ -123,6 +151,8 @@ Put it in your layout to cover the whole site. `withBase()` keeps it right [unde
 ## What it never keeps
 
 - **Server routes' pages.** clarusjs sends them with `Cache-Control: private, no-store` ([Rendering modes](/guide/rendering-modes)), and the worker keeps nothing marked `private` or `no-store`: a signed-in page never outlives a sign-out, and offline the visitor sees that the page needs the network.
+- **Pages outside its folder.** A link from a saved page to one elsewhere on the site goes to the network as usual.
+- **Event streams, and answers other than `200`.** An [event stream](/guide/streaming#server-sent-events) arrives as it's sent; a write the browser's storage refuses (full, for one) never fails the answer.
 - **Requests to other sites, and anything but `GET`.** A form post offline fails as it would without a worker.
 
 ## Updates

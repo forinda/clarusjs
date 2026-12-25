@@ -5554,7 +5554,7 @@ test('#1616 storage: the endpoint signs, the browser PUTs straight to the (simul
 test('#921 offline: the demo service worker saves its pages; offline, a link swaps in the next one, its island works, a reload opens it', async ({ page, context }) => {
   await page.goto('/demos/offline/one')
   await expect(page.getByRole('status')).toHaveText('Saved: these pages now open offline.')
-  expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
   await context.setOffline(true)
   await page.getByRole('link', { name: /^Next page/ }).click()
   await expect(page).toHaveURL(/\/demos\/offline\/two$/)
@@ -5568,6 +5568,17 @@ test('#921 offline: the demo service worker saves its pages; offline, a link swa
   await context.setOffline(false)
   await page.goto('/guide/offline')
   expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull()
+})
+
+test('#921 offline: arrived by a link from the guide (a swapped-in page), the demo still ends up saved and controlled', async ({ page, context }) => {
+  await page.goto('/guide/offline')
+  await page.getByRole('link', { name: 'offline demo' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Offline demo')
+  await expect(page.getByRole('status')).toHaveText('Saved: these pages now open offline.')
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Offline demo')
 })
 
 test('#1620 route folders: a page from src/more-pages, with an island, at /demos/folder, an endpoint from src/endpoints at /api', async ({ page, request }) => {
