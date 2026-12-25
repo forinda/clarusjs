@@ -155,7 +155,7 @@ Put it in your layout to cover the whole site. `withBase()` keeps it right [unde
 - **Server routes' pages.** clarusjs sends them with `Cache-Control: private, no-store` ([Rendering modes](/guide/rendering-modes)), and the worker keeps nothing marked `private` or `no-store`: a signed-in page never outlives a sign-out, and offline the visitor sees that the page needs the network.
 - **Pages outside its folder.** A link from a saved page to one elsewhere on the site goes to the network as usual.
 - **Event streams, and answers other than `200`.** An [event stream](/guide/streaming#server-sent-events) arrives as it's sent; a write the browser's storage refuses (full, for one) never fails the answer.
-- **Requests to other sites, and anything but `GET`.** A form post offline fails as it would without a worker.
+- **Requests to other sites, and anything but `GET`.** A form post offline fails as it would without a worker ([Form posts offline](#form-posts-offline) keeps them with Workbox).
 
 ## Updates
 
@@ -177,7 +177,16 @@ clarusjs({ head: { tags: [['link', { rel: 'manifest', href: '/manifest.webmanife
 
 ## With vite-plugin-pwa or Workbox
 
-They work too, with three changes from their quick starts. Their worker is written when Vite's client build ends, before clarusjs prerenders, so by default it saves no pages: generate it from a `pages` hook as above (Workbox's `generateSW` from `workbox-build`, with `globDirectory: build.client`), and include `**/index.frag.html` in its patterns. Workbox's `pageCache` recipe answers only full page loads (`mode: 'navigate'`): fragments need a route of their own, or a link followed offline fails.
+They work too, with three changes from their quick starts. Their worker is written when Vite's client build ends, before clarusjs prerenders, so by default it saves no pages: generate it from a `pages` hook as above (Workbox's `generateSW` from `workbox-build`, with `globDirectory: build.client`), and include `**/index.frag.html` in its patterns. Workbox's `pageCache` recipe answers only full page loads (`mode: 'navigate'`). With fragments on, a link followed on the site is a `fetch()` of the next page's `index.frag.html`, and a client route fetches its `__data.json`, so the pages a visitor read are never kept, and offline even a page read a minute ago shows the offline page. Give them a route of their own, beside the recipe:
+
+```js
+import { registerRoute } from 'workbox-routing'
+import { NetworkFirst } from 'workbox-strategies'
+
+// fragments and client routes' data, kept as the pages are (notPersonal: below)
+registerRoute(({ url }) => /\/(index\.frag\.html|__data\.json)$/.test(url.pathname),
+  new NetworkFirst({ cacheName: 'pages', networkTimeoutSeconds: 3, plugins: [notPersonal] }))
+```
 
 The third: Workbox ignores `Cache-Control`, so a runtime route that caches page loads (`NetworkFirst`, the `pageCache` recipe) keeps server routes' signed-in pages too, and offline shows one to whoever opens the device after a sign-out. Give each route that caches pages, the page route and the fragment route alike, a plugin that keeps only plain `200` answers. With a `cacheWillUpdate` of its own, Workbox's check for `200` no longer runs, so this one checks the status too:
 
@@ -190,3 +199,30 @@ const notPersonal = {
 ```
 
 A worker that has already kept a personal page keeps it until its cache is cleared. At sign-out, delete the caches that route keeps (by its `cacheName`) before the full load (the [Auth guide](/guide/auth) signs out with one). A `Clear-Site-Data: "cache"` header isn't enough: it clears the browser's HTTP cache, and the specification doesn't say it clears a worker's caches.
+
+### Form posts offline
+
+Without a worker, a form post offline fails: a `fetch()` rejects, and a form posted without JavaScript loses what was typed. Workbox's Background Sync keeps the post and sends it again when the browser is back online. But the page still sees a failure, so it says the post failed and invites a second one, and the server then gets both. Answer the page instead, from the same route:
+
+```js
+import { registerRoute } from 'workbox-routing'
+import { NetworkOnly } from 'workbox-strategies'
+import { BackgroundSyncPlugin } from 'workbox-background-sync'
+
+// When the network fails: the post is kept, and the page hears that it was
+const queued = {
+  handlerDidError: async ({ request }) => request.mode === 'navigate'
+    ? new Response('<!doctype html><title>Saved</title><p>Saved. It will be sent when you are back online.', { status: 202, headers: { 'content-type': 'text/html' } })
+    : Response.json({ queued: true }, { status: 202 }),
+}
+registerRoute(({ url }) => url.pathname.startsWith('/api/'),
+  new NetworkOnly({ plugins: [new BackgroundSyncPlugin('posts', { maxRetentionTime: 24 * 60 }), queued] }), 'POST')
+```
+
+The route needs its `'POST'`: Workbox's routes match `GET` requests by default.
+
+- **A `fetch()` post** resolves with the `202`. With [`request()`](/reference/fetch#request) from `clarusjs/fetch` it resolves to `{ queued: true }`, so a form's `submit` can say the post is saved, not failed: `const res = await request('/api/order', { method: 'POST', body: values }); if (res?.queued) …`.
+- **A form posted without JavaScript** shows the page the worker answers with. The fragment navigator never takes a post, so the browser sends it and the worker sees it.
+- **Each post is sent once more, later.** A visitor who posts again while offline queues a second copy, so give each submission a key the server can recognise. One way: a hidden field filled with `crypto.randomUUID()`, which the endpoint ignores when it has seen it already.
+- **Answers to the replay reach no page.** Workbox sends the queued posts from the worker when the browser is back online: what the server answers, a validation error included, is not shown to the visitor. Keep this route to posts that can't fail once they arrive, or record the outcome where the visitor will see it next.
+- Browsers without Background Sync (outside Chromium) send the queue again when the worker next starts, with a page of the site open.
