@@ -34,13 +34,13 @@ pnpm add @clarusjs/editor
 @import editorSuggestions from '@clarusjs/editor/components/suggestions.tscl'
 @import editorSend from '@clarusjs/editor/components/send.tscl'
 
-<editorField attach="interaction" [id]="'msg'" [label]="'Reply'" [maxLength]="2000" [(value)]="draft"
+<editor-field attach="interaction" [id]="'msg'" [label]="'Reply'" [maxLength]="2000" [(value)]="draft"
   (send)="post($event.value)" (files)="upload($event.files)" />
-<editorToolbar [field]="'msg'">
-  <editorTool command="bold" label="Bold">B</editorTool>
-</editorToolbar>
-<editorSuggestions [field]="'msg'" char="@" (search)="$event.respond(people($event.query, $event.signal))" />
-<editorSend [field]="'msg'" />
+<editor-toolbar [field]="'msg'">
+  <editor-tool command="bold" label="Bold">B</editor-tool>
+</editor-toolbar>
+<editor-suggestions [field]="'msg'" char="@" (search)="$event.respond(people($event.query, $event.signal))" />
+<editor-send [field]="'msg'" />
 ```
 
 The field is the editor. Every other part names it with `field="its id"`, the way `<label for>` names an input.
@@ -84,7 +84,7 @@ JavaScript). Leave out `(send)` there, so a message isn't sent twice.
 
 ```tscl
 <form method="post" action="/messages">
-  <editorField [id]="'msg'" [label]="'Reply'" [name]="'message'" [maxLength]="2000" />
+  <editor-field [id]="'msg'" [label]="'Reply'" [name]="'message'" [maxLength]="2000" />
   <button>Send</button>
 </form>
 ```
