@@ -709,7 +709,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           // Dev: an island's module swaps itself in place when its file changes (#53).
           const hot = command === 'serve' && target === 'client' ? '/cl-hot.js' : undefined
           // Lowered with the options the graph's client compile uses (#1745), the file named as they name it (#1742): one lowering.
-          const out = compile(code, { file, ...files.compileOptions(file, root), target, clientUrl, renderImports, loader, hot, icon: iconsFor(file) })
+          // #825 P6: the app's class merger, in what the server renders (a ?render module runs in the browser)
+          const classMerge = !!options.classMerge && consumer === 'server' && !renderQuery
+          const out = compile(code, { file, ...files.compileOptions(file, root), target, clientUrl, renderImports, loader, hot, icon: iconsFor(file), ...(classMerge ? { classMerge } : {}) })
           // Every component compiles for the server once: warnings from there, so each is said once.
           if (consumer === 'server' && !renderQuery) for (const w of out.warnings) this.warn(w.message)
           // Vite draws its own line on a terminal while it transforms: ours only in CI logs, and the phase's summary.

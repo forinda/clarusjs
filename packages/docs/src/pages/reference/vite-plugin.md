@@ -211,6 +211,24 @@ With `site` set, `vite build` writes `robots.txt`: every crawler may index every
 
 At `vite build`, each run of whitespace in template text becomes one character: a newline if the run had one, otherwise a space. Browsers show a run of whitespace as one space, so pages look the same, and a formatted template's indentation stays out of the HTML. Text in `<pre>`, `<textarea>`, `<script>` and `<style>`, `verbatim` contents and `{{ }}` values are left as written, and so is a non-breaking space. Whitespace between tags is collapsed, never removed. Development renders text as written. Set `collapseWhitespace: false` if your CSS gives other elements `white-space: pre` (or `pre-wrap`, `break-spaces`), where every space shows.
 
+## classMerge {since=0.41.0}
+
+**Type:** `string` (a module path from the project root) · **Default:** none
+
+A module whose default export merges the class a parent passes to a component with the class of its top-level elements, `(own, passed) => string`. With utility classes, a merger such as tailwind-merge's makes a passed `px-4` win over the component's `px-2`:
+
+```ts
+// src/class-merge.ts
+import { twMerge } from 'tailwind-merge'
+export default (own: string, passed: string) => twMerge(own, passed)
+```
+
+```ts
+clarusjs({ classMerge: 'src/class-merge.ts' })
+```
+
+It runs when the server renders a page (and at prerender), so the merger never reaches the browser. A block an island renders again in the browser joins the classes as written. See [Merging utility classes](/guide/styles#merging-utility-classes).
+
 ## compress
 
 **Type:** `boolean` · **Default:** `false`

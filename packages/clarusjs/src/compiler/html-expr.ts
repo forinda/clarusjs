@@ -19,14 +19,14 @@ export const asWritten: Rewriter = { expr: (e) => e, without: () => asWritten }
  * when an awaiting component is in it); inside an island, a component call is checked not to be a promise.
  */
 /** `browser`: a render module that runs in the browser (renderImports), or names that would shadow them: no located @for helpers (#842 P7 review). */
-export type ServerCtx = { island: string | null; top?: boolean; browser?: boolean }
+export type ServerCtx = { island: string | null; top?: boolean; browser?: boolean; /** #825 P6: root classes through the app's classMerge */ merge?: boolean }
 
 /** Could this HTML be a promise: does it call a component or place a slot (whose content may await)? */
 const mayWait = (nodes: IRNode[]) => walk(nodes).some((n) => n.kind === 'component' || n.kind === 'slot' || (n.kind === 'await' && n.block < 0))
 
 export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: ServerCtx): string {
   // An island's own level (top) joins its parts when it places a slot: the content may await (#430, #465).
-  const ctx = top?.top ? { island: top.island, browser: top.browser } : top
+  const ctx = top?.top ? { island: top.island, browser: top.browser, merge: top.merge } : top
   const parts = nodes.map((n) => {
     // A root attribute a parent may pass (#830 P3): on the server, left out when one is passed (passedHtml renders it).
     if (n.kind === 'static') return n.unless && ctx ? `(${JSON.stringify(n.unless)} in __cl_attrs ? "" : ${JSON.stringify(n.html)})` : JSON.stringify(n.html)
@@ -50,6 +50,8 @@ export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: Server
     if (n.kind === 'attr' && n.prop?.only) return '""'
     // A custom element's object or function is a property the browser sets (#831): no attribute for it.
     if (n.kind === 'attr' && n.prop?.custom) return `__cl_attrHtml(${JSON.stringify(n.name)}, ((__cl_v) => (typeof __cl_v === 'object' || typeof __cl_v === 'function' ? null : __cl_v))(${attrValue(n, rw.expr)})${tagArg(n)})`
+    // #825 P6: a top-level element's class (it ends with the passed one, markRoots) through the app's classMerge
+    if (n.kind === 'attr' && ctx?.merge && n.name === 'class' && 'parts' in n.value && (n.value.parts.at(-1) as { expr?: string })?.expr === '__cl_class') return `__cl_attrHtml("class", __cl_mergeClass(${attrValue(n, rw.expr)}, __cl_opts?.class))`
     if (n.kind === 'attr') return `__cl_attrHtml(${JSON.stringify(n.name)}, ${attrValue(n, rw.expr)}${tagArg(n)})`
     if (n.kind === 'if') {
       if (n.block === -1) {

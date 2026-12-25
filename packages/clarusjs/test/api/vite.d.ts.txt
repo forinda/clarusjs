@@ -59,6 +59,7 @@ export type ClarusOptions = {
     };
     robots?: boolean;
     collapseWhitespace?: boolean;
+    classMerge?: string;
     compress?: boolean;
     api?: ApiOptions;
 };

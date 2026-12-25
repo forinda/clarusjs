@@ -241,3 +241,24 @@ export function snapshot<T>(v: T, seen = new Map<object, unknown>()): T {
   for (const k of Object.keys(v)) Object.defineProperty(out, k, { value: snapshot((v as Record<string, unknown>)[k], seen), enumerable: true, writable: true, configurable: true })
   return out as T
 }
+
+let merger: ((own: string, passed: string) => string) | undefined
+
+/**
+ * #825 P6: the app's class merger (`classMerge` in the Vite plugin's options), for the class a parent passes to a
+ * component's top-level elements: `(own, passed) => string`, such as tailwind-merge's. The server entry registers it.
+ * @internal
+ */
+export function setClassMerge(fn: ((own: string, passed: string) => string) | undefined): void {
+  merger = fn
+}
+
+/**
+ * A top-level element's class, `full` its own then the passed one: through the merger when there is one and a class
+ * was passed, else as written.
+ * @internal
+ */
+export function mergeClass(full: string, passed: string | undefined): string {
+  if (!merger || !passed || !full.endsWith(` ${passed}`)) return full
+  return merger(full.slice(0, -passed.length - 1), passed)
+}

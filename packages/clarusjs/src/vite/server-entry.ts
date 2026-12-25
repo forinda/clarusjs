@@ -22,7 +22,7 @@ export type EntryContext = {
   aliases: Alias[]
   modes: ModeTable
   extensions: string[]
-  options: Pick<ClarusOptions, 'fragments' | 'site' | 'head' | 'api' | 'csrf'>
+  options: Pick<ClarusOptions, 'fragments' | 'site' | 'head' | 'api' | 'csrf' | 'classMerge'>
   base: string
   command: 'build' | 'serve'
   urls: Map<string, string> | undefined
@@ -195,6 +195,8 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
   return provides.map((p, i) => `import __cl_provide${i} from ${JSON.stringify(p.module.replace(/\\/g, '/'))}\n`).join('') +
     envs.map((e, i) => `import * as __cl_env${i} from ${JSON.stringify(e.module.replace(/\\/g, '/'))}\n`).join('') +
     `import { createHandler } from ${JSON.stringify(here('../server/handler'))}\n` +
+    // #825 P6: the app's class merger, registered where the compiled components import their server runtime
+    (options.classMerge ? `import __cl_classMerge from ${JSON.stringify(normalizePath(resolve(root, options.classMerge)))}\nimport { setClassMerge as __cl_setClassMerge } from 'clarusjs/runtime/server'\n__cl_setClassMerge(__cl_classMerge)\n` : '') +
     (trace && `import { tracer as __cl_tracer } from ${JSON.stringify(here('../server/trace'))}\n`) +
     `import { registerViews, render } from ${JSON.stringify(here('../server/views'))}\n` +
     // Every view under src/, for render(name, props) in server code. Also exported for apps that import the build.

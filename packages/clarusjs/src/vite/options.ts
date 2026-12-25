@@ -171,6 +171,14 @@ export type ClarusOptions = {
   robots?: boolean
   /** Collapse whitespace in template text at build. Default: `true`. */
   collapseWhitespace?: boolean
+  /**
+   * A module (a path from the project root) whose default export merges the class a parent passes to a component with
+   * the class of its top-level elements, `(own, passed) => string`: tailwind-merge's `twMerge`, so a passed `px-4` wins
+   * over the component's `px-2`. Applied when the server renders; a block an island re-renders in the browser joins them
+   * as written. The merger is the app's dependency, and never reaches the browser.
+   * @see https://clarusjs.com/guide/styles#merging-utility-classes
+   */
+  classMerge?: string
   /** At build, write .br and .gz next to dist/client's text files, for servers that serve them as is. Default false. */
   compress?: boolean
   /**

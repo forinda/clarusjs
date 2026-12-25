@@ -68,6 +68,11 @@ export type CompileOptions = {
   file: string
   target: 'server' | 'client'
   clientUrl?: string
+  /**
+   * #825 P6: the server render passes each top-level element's class through the app's `classMerge` (registered with
+   * `setClassMerge()` from `clarusjs/runtime/server`), with the class a parent passed. Server target only.
+   */
+  classMerge?: boolean
   renderImports?: boolean
   scope?: string
   collapseWhitespace?: boolean
@@ -135,7 +140,7 @@ type Front = { page: Lowered; wrapper?: Lowered }
 // function per call) by what it answered: asked again, it must answer the same.
 // ponytail: one entry per file (its latest source and options), for the life of the process.
 // The automatic names by what they hold (a record that may change between calls), serialized with the rest.
-const EMIT_ONLY = new Set(['target', 'clientUrl', 'hot', 'loader', 'icon', 'renderImports'])
+const EMIT_ONLY = new Set(['target', 'clientUrl', 'hot', 'loader', 'icon', 'renderImports', 'classMerge'])
 const fronts = new Map<string, { source: string; key: string; icons: Map<string, string>; front: Front }>()
 
 function frontOf(source: string, options: CompileOptions): Front {
@@ -159,7 +164,7 @@ function emitLowered({ ir, css, warnings, source, serverScript }: Lowered, optio
   if (options.renderImports && serverScript !== undefined) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, serverScript)
   if (options.target === 'client') return { code: emitClient(ir, options.hot), stateful: ir.stateful, css, warnings: [...warnings] }
   if (ir.stateful && !options.clientUrl) throw new Error(`[clarusjs] ${options.file}: clientUrl is required to compile a stateful component for the server`)
-  return { code: emitServer(ir, options.clientUrl ?? '', options.renderImports, options.loader), stateful: ir.stateful, css, warnings: [...warnings] }
+  return { code: emitServer(ir, options.clientUrl ?? '', options.renderImports, options.loader, options.classMerge), stateful: ir.stateful, css, warnings: [...warnings] }
 }
 
 function lowerFront(source: string, options: CompileOptions): Front {

@@ -1,0 +1,6 @@
+<span class="tone-chip tone-plain"><slot /></span>
+
+<style scoped>
+  :scope { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px solid currentColor; }
+  .tone-plain { color: var(--td-muted, #555); }
+</style>

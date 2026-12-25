@@ -43,6 +43,8 @@ export default defineConfig({
       routes: { '/server-demo': 'server', '/tour/*': 'client', '/demos/files/*': 'client', '/members/*': 'server', '/demos/client-members': 'client', '/demos/slow-report': 'server', '/demos/sign-in-elsewhere': 'server', '/demos/signup': 'server' },
       // Pages from a second folder, and a folder of endpoints only (see Other page folders in the Routing guide).
       pages: [{ dir: 'src/pages' }, { dir: 'src/more-pages', prefix: '/demos/folder' }],
+      // A passed tone-* class replaces a component's own (see Merging utility classes in the Styles guide).
+      classMerge: 'src/class-merge.ts',
       api: { dirs: [{ dir: 'src/endpoints', prefix: '/api' }] },
       // The playground's # holds code (share links, Open in playground), not an id: the page is checked, the # isn't.
       links: { clientHash: ['/repl'] },
