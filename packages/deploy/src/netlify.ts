@@ -35,8 +35,10 @@ export default function netlify(options: NetlifyOptions = {}): ClarusPlugin {
           package: (build) => {
             const prefix = build.base.replace(/\/$/, '')
             if (options.forceRedirects) forceRedirects(build.client, prefix)
+            // The site's own rules, read before the base rewrite joins them: a catch-all function would shadow them
+            const rules = siteRedirects(build.client)
             if (prefix) writeBaseRewrite(build.client, prefix)
-            writeNetlifyFunction(build.root, build.server.entry, build.serverRoutes, build.fragments, build.headersCode(), prefix)
+            writeNetlifyFunction(build.root, build.server.entry, build.serverRoutes, build.fragments, build.headersCode(), prefix, rules)
             if (prefix) writeBaseFreeHeaders(build.client, prefix)
           },
         })
@@ -139,7 +141,13 @@ export function netlifyPaths(route: AdapterRoute, fragments = false): string[] {
  * Write (or, without server routes, remove) the function in `<root>/.netlify/v1/functions`. `headers`: the code applying
  * the site's _headers (Netlify applies them to static files only).
  */
-function writeNetlifyFunction(root: string, serverEntry: string, serverRoutes: AdapterRoute[], fragments: boolean, headers: string, prefix = ''): void {
+/** The paths _redirects' rules answer (their first field), as Netlify paths. */
+function siteRedirects(client: string): string[] {
+  const file = resolve(client, '_redirects')
+  return existsSync(file) ? readFileSync(file, 'utf8').split('\n').map((l) => l.trim().split(/\s+/)[0]!).filter((from) => from?.startsWith('/')) : []
+}
+
+function writeNetlifyFunction(root: string, serverEntry: string, serverRoutes: AdapterRoute[], fragments: boolean, headers: string, prefix = '', redirects: string[] = []): void {
   const file = resolve(root, FUNCTION)
   if (!serverRoutes.length) {
     rmSync(file, { force: true })
@@ -158,10 +166,43 @@ function writeNetlifyFunction(root: string, serverEntry: string, serverRoutes: A
     '  const url = new URL(request.url)',
     '  const path = url.pathname',
     "  if (base && path.startsWith(base)) url.pathname = path.slice(base.length) || '/'",
-    '  return withHeaders(await handler.fetch(base ? new Request(url, request) : request), path)',
+    "  // Not a server route's path (the 404 catch-all): the 404 page itself, so a static route's entries() never run",
+    "  const owned = handler.isServerPath(url.pathname)",
+    "  return withHeaders(await handler.fetch(base ? new Request(url, request) : request, owned ? undefined : { [Symbol.for('clarusjs.not-found')]: true }), path)",
     '}',
     '',
-    `export const config = ${JSON.stringify({ path: serverRoutes.flatMap((r) => netlifyPaths(r, fragments).flatMap((p) => prefix && p === '/' ? [literal(prefix), `${literal(prefix)}/`] : literal(prefix) + p)), preferStatic: true })}`,
+    `export const config = ${JSON.stringify(netlifyConfig(serverRoutes, fragments, prefix, redirects))}`,
     '',
   ].join('\n'))
+}
+
+/**
+ * The function's paths: its server routes, and with a server-rendered 404 page every path (#1821), for what no file
+ * answers (preferStatic: a file at the path wins). Functions run before _redirects, so the site's rules are excluded.
+ * ponytail: under a base, the rewrite mapping it onto the files is a _redirects rule a catch-all would shadow, so no
+ * catch-all there: unknown paths under a base still get Netlify's 404. Upgrade: map the base in the function.
+ */
+/**
+ * Whether a _redirects path (`/old`, `/blog/:id`, `/docs/*`: a pattern) can match a path the route serves: compared
+ * segment by segment, a placeholder or a route's param matches any one segment, a splat or a catch-all any rest. A
+ * fragment's index.frag.html is a segment past the page's.
+ */
+function overlaps(from: string, route: AdapterRoute): boolean {
+  const r = from.split('/').filter(Boolean)
+  const s = route.segments.filter((seg) => seg.text !== '')
+  const match = (i: number, j: number): boolean => {
+    if (r[i] === '*' || (j < s.length && s[j]!.param?.rest)) return true
+    if (i === r.length || j === s.length) return i === r.length ? j === s.length : j === s.length && i === r.length - 1 && r[i] === 'index.frag.html'
+    return (r[i]!.startsWith(':') || !!s[j]!.param || r[i] === s[j]!.text) && match(i + 1, j + 1)
+  }
+  return match(0, 0)
+}
+
+function netlifyConfig(serverRoutes: AdapterRoute[], fragments: boolean, prefix: string, redirects: string[]): { path: string[]; excludedPath?: string[]; preferStatic: true } {
+  const path = serverRoutes.flatMap((r) => netlifyPaths(r, fragments).flatMap((p) => prefix && p === '/' ? [literal(prefix), `${literal(prefix)}/`] : literal(prefix) + p))
+  if (prefix || !serverRoutes.some((r) => r.path === '/404')) return { path, preferStatic: true }
+  // A redirect's path is left out of the function, so its _redirects rule answers, unless a server route serves it:
+  // the function always ran first there, and a conditional rule (Country=us) only covers some of its requests.
+  const excluded = redirects.filter((from) => !serverRoutes.some((r) => overlaps(from, r)))
+  return { path: [...path, '/*'], ...(excluded.length ? { excludedPath: excluded } : {}), preferStatic: true }
 }

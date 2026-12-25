@@ -66,6 +66,8 @@ function writeVercelOutput({ root, client, server: { dir: server }, serverRoutes
     { src: '^/(.+)/$', dest: '/$1', continue: true },
     { handle: 'filesystem' },
     ...serverRoutes.map((route) => ({ src: vercelSource(route, prefix, fragments), dest: `/${FUNCTION}` })),
+    // A server-rendered 404 page: what no file or server route answers goes to the function, which renders it.
+    ...(serverRoutes.some((r) => r.path === '/404') ? [{ src: `^${escape(prefix)}(/.*)?$`, dest: `/${FUNCTION}` }] : []),
     ...(existsSync(resolve(client, '404.html')) ? [{ handle: 'error' }, { src: '.*', status: 404, dest: `${prefix}/404.html` }] : []),
   ]
   writeFileSync(resolve(output, 'config.json'), JSON.stringify({ version: 3, routes, overrides }, null, 2))
@@ -80,7 +82,9 @@ function writeVercelOutput({ root, client, server: { dir: server }, serverRoutes
     '  fetch(request) {',
     '    const url = new URL(request.url)',
     "    if (base && url.pathname.startsWith(base)) url.pathname = url.pathname.slice(base.length) || '/'",
-    '    return handler.fetch(base ? new Request(url, request) : request)',
+    "    // Not a server route's path (the 404 catch-all): the 404 page itself, so a static route's entries() never run",
+    "    const owned = handler.isServerPath(url.pathname)",
+    "    return handler.fetch(base ? new Request(url, request) : request, owned ? undefined : { [Symbol.for('clarusjs.not-found')]: true })",
     '  },',
     '}',
     '',

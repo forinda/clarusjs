@@ -44,8 +44,9 @@ export type ResourceOptions<T> = {
   retry?: number | { count: number; delay?(attempt: number): number; when?(error: unknown, attempt: number): boolean }
   /**
    * When to run again: every `interval` ms while the page is visible; on `focus` (the page shown again); on `online`
-   * (the connection back, so a resource that failed offline recovers). `onStart` (default true): run on attach. With
-   * `onStart: false` the resource doesn't follow its signals until a first run.
+   * (the connection back, so a resource that failed offline recovers; default true, false with `onStart: false`).
+   * `onStart` (default true): run on attach. With `onStart: false` the resource doesn't follow its signals until a
+   * first run.
    */
   refetch?: { interval?: number; focus?: boolean; online?: boolean; onStart?: boolean }
   /** Cache answers by this key (`['items', { page }]`), page-wide: seen keys need no request until invalidated. */
@@ -271,8 +272,9 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
   const again = (e?: Event) => { if (!busy && (e?.type == 'online' || document.visibilityState !== 'hidden')) void refetch(2) }
   if (browser) {
     onDispose(dispose)
-    if (options.refetch?.onStart !== false) stop = effect(run)
-    const { interval, focus, online } = options.refetch ?? {}
+    // online: on by default (#923·7), but a resource that waits for a first run (onStart: false) isn't started by it
+    const { interval, focus, onStart = true, online = onStart } = options.refetch ?? {}
+    if (onStart) stop = effect(run)
     if (interval) { const t = setInterval(again, interval); timers.push(() => clearInterval(t)) }
     if (focus) { document.addEventListener('visibilitychange', again); timers.push(() => document.removeEventListener('visibilitychange', again)) }
     if (online) { addEventListener('online', again); timers.push(() => removeEventListener('online', again)) }

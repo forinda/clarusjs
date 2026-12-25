@@ -131,7 +131,7 @@ test('tsc 7.1 with the mapper reports template type errors at their .tscl place,
   // A stand-in for the installed package, running the mapper from source.
   mkdirSync(resolve(dir, 'node_modules/clarusjs'), { recursive: true })
   writeFileSync(resolve(dir, 'node_modules/clarusjs/package.json'), JSON.stringify({ name: 'clarusjs', typescript: { contentMapper: { exec: [process.execPath, '--experimental-strip-types', cli, 'mapper'] } } }))
-  const tsc = () => spawnSync(process.execPath, [resolve(pkg, 'node_modules/typescript-beta/bin/tsc'), '-p', '.', '--runExternalCode', '--pretty', 'false'], { cwd: dir, encoding: 'utf8' })
+  const tsc = () => spawnSync(process.execPath, [resolve(pkg, 'node_modules/typescript/bin/tsc'), '-p', '.', '--runExternalCode', '--pretty', 'false'], { cwd: dir, encoding: 'utf8' })
     .stdout.trim().split('\n').map((l) => l.replace(/: error (\w+):.*/, ' $1'))
   expect(tsc()).toEqual([
     'src/card.tscl(3,14) TS2339', // {{ title.nope }}
@@ -140,7 +140,7 @@ test('tsc 7.1 with the mapper reports template type errors at their .tscl place,
     'src/page.tscl(2,8) TS2322', // <card [title]="1" />: a number for a string input
   ])
   // The missing prop is underlined on the whole tag name.
-  const pretty = spawnSync(process.execPath, [resolve(pkg, 'node_modules/typescript-beta/bin/tsc'), '-p', '.', '--runExternalCode', '--pretty', 'true'], { cwd: dir, encoding: 'utf8' }).stdout.replace(/\x1b\[[0-9;]*m/g, '')
+  const pretty = spawnSync(process.execPath, [resolve(pkg, 'node_modules/typescript/bin/tsc'), '-p', '.', '--runExternalCode', '--pretty', 'true'], { cwd: dir, encoding: 'utf8' }).stdout.replace(/\x1b\[[0-9;]*m/g, '')
   const lines = pretty.split('\n')
   const at = lines.findIndex((l) => l.includes('missing.tscl:2:1'))
   expect(lines.slice(at).find((l) => l.includes('~'))?.trim()).toBe('~~~~~')
@@ -237,7 +237,7 @@ test('#847 tsc 7.1 with the mapper: a page\'s fill for its folder layout\'s slot
   writeFileSync(resolve(dir, 'src/pages/docs/+layout.tscl'), '<div>\n  <slot />\n  <slot name="aside" />\n</div>\n')
   writeFileSync(resolve(dir, 'src/pages/docs/good.tscl'), "<p>hi</p>\n@slot('aside') {\n  <p>more</p>\n}\n")
   writeFileSync(resolve(dir, 'src/pages/docs/bad.tscl'), "<p>hi</p>\n@slot('nope') {\n  <p>more</p>\n}\n")
-  const out = spawnSync(process.execPath, [resolve(pkg, 'node_modules/typescript-beta/bin/tsc'), '-p', '.', '--runExternalCode', '--pretty', 'false'], { cwd: dir, encoding: 'utf8' }).stdout.trim()
+  const out = spawnSync(process.execPath, [resolve(pkg, 'node_modules/typescript/bin/tsc'), '-p', '.', '--runExternalCode', '--pretty', 'false'], { cwd: dir, encoding: 'utf8' }).stdout.trim()
   expect(out.split('\n').map((l) => l.replace(/: error (\w+):.*/, ' $1'))).toEqual([expect.stringMatching(/^src\/pages\/docs\/bad\.tscl\(2,7\) TS\d+$/)])
 }, 30_000)
 

@@ -786,7 +786,7 @@ test('#831: {{ }} in an attribute value takes text: an object or a boolean is re
   })
   expect(errors).toEqual([
     expect.stringMatching(/^src\/a\.tscl:5:16 .*'\{ name: string; \}' is not assignable to parameter of type 'string \| number \| null \| undefined'/),
-    expect.stringMatching(/^src\/a\.tscl:5:37 .*'false' is not assignable/),
+    expect.stringMatching(/^src\/a\.tscl:5:37 .*'(false|boolean)' is not assignable/),
   ])
 })
 

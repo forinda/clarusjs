@@ -30,7 +30,7 @@ Runs `fetcher` and gives its answer as `value`, `loading` and `error`. It runs a
   - **`refetch`**:
     - **`interval`** (ms): run again on this interval while the page is visible;
     - **`focus`**: run again when the page is shown again;
-    - **`online`** {since=0.40.0}: run again when the connection comes back (the `online` event), hidden pages too, so a resource that failed offline recovers;
+    - **`online`** {since=0.40.0}: run again when the connection comes back (the `online` event), hidden pages too, so a resource that failed offline recovers. On by default since 0.41.0, except with `onStart: false` (a resource waiting for its first run isn't started by it); `false` turns it off;
     - **`onStart`** (default `true`): run when the island attaches.
   - **`key`**: a function returning the cache key, an array such as `['items', { page }]`. Answers are cached by it and shared by every resource on the page; a key seen before is served without a request until it's invalidated. A falsy key means "not ready". See [Caching](#caching).
   - **`stale`** (ms, with `key`): a cached answer older than this is fetched again when used. Unset: fresh until invalidated. `0`: always fetched.

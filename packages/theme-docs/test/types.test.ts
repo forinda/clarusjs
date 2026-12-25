@@ -16,7 +16,7 @@ test('every template is clean under strict TypeScript with the content mapper', 
   const config = resolve(pkg, 'node_modules/.types-check/tsconfig.json')
   mkdirSync(resolve(config, '..'), { recursive: true })
   writeFileSync(config, JSON.stringify({ extends: '../../tsconfig.json', contentMappers: [{ package: 'clarusjs-mapper-src', extensions: ['.tscl'] }], include: ['../../src'] }))
-  const run = spawnSync(process.execPath, [resolve(clarusjs, 'node_modules/typescript-beta/bin/tsc'), '-p', config, '--runExternalCode', '--pretty', 'false'], { cwd: pkg, encoding: 'utf8' })
+  const run = spawnSync(process.execPath, [resolve(clarusjs, 'node_modules/typescript/bin/tsc'), '-p', config, '--runExternalCode', '--pretty', 'false'], { cwd: pkg, encoding: 'utf8' })
   expect(run.error).toBeUndefined()
   expect(run.status, run.stderr).toBe(0) // tsc ran and passed (an empty stdout alone could be a crash)
   expect(run.stdout.trim()).toBe('')

@@ -2,9 +2,7 @@
 
 <script>
   import { json, resource } from 'clarusjs/fetch'
-  const clock = resource(({ signal }) => json('/api/demo-clock', { signal }), {
-    refetch: { online: true },
-  })
+  const clock = resource(({ signal }) => json('/api/demo-clock', { signal })) // refetch.online: on by default
 </script>
 
 <div id="recipe-reconnect">

@@ -934,7 +934,7 @@ test('TypeScript 7.1 with contentMappers in the tsconfig: check runs without the
     'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true }, contentMappers: [{ package: 'clarusjs', extensions: ['.tscl'] }] }),
     'src/pages/index.tscl': `@input n: number\n${template}\n`,
   })
-  const beta = resolve(import.meta.dirname, '../../node_modules/typescript-beta')
+  const beta = resolve(import.meta.dirname, '../../node_modules/typescript')
   expect(check({ root: files('<p>{{ n }}</p>'), typescript: beta })).toMatchObject({ diagnostics: [], exitCode: 0 })
   expect(check({ root: files('<p>{{ n.nope }}</p>'), typescript: beta }).diagnostics.map((d) => `${d.line}:${d.column} ${d.code}`)).toEqual(['2:9 TS2339'])
 })
@@ -1391,4 +1391,15 @@ test('#1819: an option or export with no effect where it\'s written is reported 
     "warning vite.config.ts: routes",
   ])
   expect(result.exitCode).toBe(1)
+})
+
+test('#1820: check warns about a page folder that misses the root layout another folder has', () => {
+  const root = project({
+    'src/pages/+layout.tscl': '<div><header>HEADER</header><slot /></div>\n',
+    'src/pages/index.tscl': '<h1>Home</h1>\n',
+    'src/more/extra.tscl': '<h1>Extra</h1>\n',
+  })
+  const result = check({ root, typescript, folders: [{ dir: 'src/pages', prefix: '' }, { dir: 'src/more', prefix: '' }] })
+  expect(result.diagnostics.filter((d) => d.code === 'no-effect')).toEqual([expect.objectContaining({ file: 'src/more', severity: 'warning', message: expect.stringContaining('src/more has no +layout.tscl') })])
+  expect(result.exitCode).toBe(0)
 })

@@ -59,7 +59,7 @@ import { isIsland } from '../compiler/ir.ts'
 import { componentCss, STYLE_SUFFIX, styleGroups, writeStyles } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
 import { routeEndpointFiles, segmentWarnings, serverEntry } from './server-entry.ts'
-import { appRoutes, exportProblems, optionWarnings, publicPaths } from './option-checks.ts'
+import { appRoutes, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths } from './option-checks.ts'
 import { hotUpdate, styleEdits } from './hmr.ts'
 import { buildApp } from './build-app.ts'
 import { legacyAdapter, setupPlugins, type PluginState } from '../plugin.ts'
@@ -525,6 +525,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const noEffect = [
         ...optionWarnings({ file: configFile, routes: options.routes, headers: options.headers, routeList: appRoutes(files.pages(root).map((f) => relative(root, f).split(sep).join('/')), routeEndpointFiles(root, files.folders), files.folders), publicFiles: config.publicDir ? publicPaths(config.publicDir) : [], assetsDir: config.build?.assetsDir }),
         ...exportProblems(root, files.folders),
+        ...folderLayoutWarnings(root, files.folders, options.layouts ?? [], extensions),
       ]
       const errors = noEffect.filter((p) => p.severity === 'error').map((p) => `clarusjs: ${p.file}: ${p.message}`)
       if (errors.length && command === 'build' && !preview) throw new Error(errors.join('\n'))

@@ -148,6 +148,7 @@ In a monorepo, set the site's package directory, in Netlify's settings, to the f
 Netlify sends `/404.html`, with status 404, for any address with no file and no function route. No `_redirects` rule is needed. If you see Netlify's own "Page not found" page, the site has no `src/pages/404.tscl` (see [Error pages](/guide/routing#error-pages)).
 
 - **A server route or endpoint** that answers 404 (an unknown `[id]`, a catch-all with `status(404)`) renders `404.tscl` from the function itself, in the visitor's request.
+- **A server-rendered 404 page** (`'/404': 'server'` in `routes`, or every route `'server'`): there is no `404.html`, so the function takes every path no file answers and renders `404.tscl` there, with status 404. Your `_redirects` rules still answer first (the function excludes their paths), except on a server route's own path, where the function always answered first. Under a [base](/guide/deploy-under-a-path) unknown paths still get Netlify's own page.
 - **A section's own not-found page** (`src/pages/dashboard/[...rest].tscl`) must be a server route: a static site can only send the one `404.html`. See [A section's own not-found page](/guide/routing#a-sections-own-not-found-page).
 - **Don't add `/* /index.html 200`**, the single-page-app fallback. It answers every unknown address with the home page and status 200, which search engines index as a duplicate of it (a soft 404).
 
@@ -160,6 +161,8 @@ import vercel from '@clarusjs/deploy/vercel'
 
 plugins: [clarusjs({ routes: { '/account/*': 'server' } }), vercel()]
 ```
+
+With a server-rendered 404 page (`'/404': 'server'`), what no file or server route answers goes to the function, which renders `404.tscl` with status 404.
 
 Vercel aborts `request.signal` when the visitor goes away only for functions opted in with `supportsCancellation`, a setting Vercel documents for `vercel.json`, not for the build output clarusjs writes. Until that's supported, a page on Vercel runs to the end even after its visitor has left.
 
@@ -190,6 +193,8 @@ plugins: [clarusjs({ routes: { '/account/*': 'server' } }), cloudflare()]
   "assets": { "directory": "dist/client", "binding": "ASSETS", "run_worker_first": ["/account/*"] }
 }
 ```
+
+With a server-rendered 404 page (`'/404': 'server'`), `_routes.json` sends every path to the worker on Pages (all but `/assets/*`, unless a server route is under `/assets`), which serves the static files itself and renders `404.tscl` for the rest. Page views then count as worker requests. A Worker with static assets already sends what no file answers to the worker.
 
 A site with no server routes (and no base) gets no worker: deploy the folder as static assets alone. `not_found_handling` sends `404.html` for unknown paths; without it they get an empty 404. (With a worker, an unknown path goes to the worker, which answers with the 404 page itself.)
 

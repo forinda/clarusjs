@@ -79,10 +79,10 @@ const clock = resource(({ signal }) => json('/api/clock', { signal }), { refetch
 
 ## Back online {since=0.40.0}
 
-`refetch.online` asks again when the connection comes back, so a resource that failed offline recovers by itself, even in a background tab:
+A resource asks again when the connection comes back, so one that failed offline recovers by itself, even in a background tab. It's on by default (`refetch: { online: false }` turns it off):
 
 ```ts
-const clock = resource(({ signal }) => json('/api/clock', { signal }), { refetch: { online: true } })
+const clock = resource(({ signal }) => json('/api/clock', { signal }))
 ```
 
 <recipe-reconnect />
