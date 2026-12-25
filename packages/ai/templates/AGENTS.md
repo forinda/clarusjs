@@ -250,7 +250,8 @@ never take an HTML element's place. Files in `src/components/` named in kebab ca
 
 Tests sit next to what they test, in `src/**/*.test.ts`, run by Vitest with its settings (`test: { include }`) in
 `vite.config.ts`. In Vitest's default `node` environment, `import { render } from './x.tscl'` gives the HTML the
-component renders: `await render(props, slots)`, then check the string. Test pages and endpoints by building once
+component renders: `await render(props, slots)`, then check the string. An island's clicks and typing are tested in
+Vitest too, in a DOM environment (happy-dom), with the guide's small `mount` helper. Test pages and endpoints by building once
 (`createBuilder().buildApp()` from `vite`) and calling `fetch(new Request(url))` on `dist/server/index.mjs`'s default
 export. Test the built site in Playwright (`vite build && vite preview`, not the dev server), and wait for an island's
 `<cl-island>` to have `data-cl-ready` before clicking in it. Guide: https://clarusjs.com/guide/testing
