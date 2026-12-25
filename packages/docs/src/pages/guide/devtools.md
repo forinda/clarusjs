@@ -74,7 +74,7 @@ To open a route, pick a path in **Path** and press **Go**. A route with params l
 
 Select an endpoint to send it a request from the panel. Choose the method, then fill in the params, query, headers and a body. They start out filled from the endpoint's `defineHandler()` schemas ([API routes](/guide/api-routes)).
 
-The body is **JSON** or a **Form**. An endpoint whose handler takes [files](/reference/server#files) opens on the form, with a file picker for each file field and its schema's other fields as text. Any endpoint can be sent a form, and you can add or remove fields. It goes as `multipart/form-data`: the browser writes the content type. Text fields are kept with the request; files are picked again after a reload.
+The body is **JSON** or a **Form**. An endpoint whose handler takes [files](/reference/server#files) opens on the form, with a file picker for each file field and its schema's other fields as text. An optional field starts unticked and isn't sent until you tick it; an object's fields are dotted names (`account.email`), as the server nests them. Any endpoint can be sent a form, and you can add or remove fields. It goes as `multipart/form-data`: the browser writes the content type. Text fields are kept with the request; files are picked again after a reload.
 
 **Stacked** puts the answer under the request, and **Side by side** next to it once the panel is wide enough for both.
 
