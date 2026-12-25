@@ -268,3 +268,11 @@ test('#1684: markdown({ slugify }) makes the heading ids; {#id} still wins, and 
   // The default is unchanged
   expect(page('## HTTPS and HTTP/2\n')).toContain('<h2 id="https-and-http2" ')
 })
+
+test('#914·9: GFM task lists: - [ ] and - [x] become disabled checkboxes, GitHub\'s classes on the list and items', () => {
+  const out = page('- [ ] Write it\n- [x] Test it\n- Not a task\n\n1. [X] Ordered\n\n- [ ]no space, not a task\n')
+  expect(out).toContain('<ul class="contains-task-list">\n<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled /> Write it</li>\n<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled checked /> Test it</li>\n<li>Not a task</li>')
+  expect(out).toContain('<ol class="contains-task-list">\n<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled checked /> Ordered</li>')
+  expect(out).toContain('<li>[ ]no space, not a task</li>')
+  expect(() => compile(out, { file: 'pages/x.tscl', target: 'server' })).not.toThrow()
+})

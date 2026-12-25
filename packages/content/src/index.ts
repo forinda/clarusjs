@@ -316,6 +316,33 @@ function renderer(options: MarkdownOptions): Md {
     }
   })
 
+  // GFM task lists (#914): a list item starting "[ ] " or "[x] " gets a disabled checkbox, with GitHub's classes on the
+  // item and its list. Last, once inline content is parsed and cl_quiz has turned a quiz's list into its options.
+  md.core.ruler.push('cl_tasks', (state) => {
+    const t = state.tokens
+    for (let i = 2; i < t.length; i++) {
+      const inline = t[i]!
+      if (inline.type !== 'inline' || t[i - 1]!.type !== 'paragraph_open' || t[i - 2]!.type !== 'list_item_open') continue
+      const m = /^\[([ xX])\] /.exec(inline.content)
+      const first = inline.children?.[0]
+      if (!m || first?.type !== 'text' || !first.content.startsWith(m[0])) continue
+      first.content = first.content.slice(m[0].length - 1) // keeps the space after the box
+      const box = new state.Token('html_inline', '', 0)
+      box.content = `<input type="checkbox" class="task-list-item-checkbox" disabled${m[1] === ' ' ? '' : ' checked'} />`
+      inline.children!.unshift(box)
+      t[i - 2]!.attrJoin('class', 'task-list-item')
+      for (let j = i - 3, depth = 0; j >= 0; j--) {
+        const type = t[j]!.type
+        if (type === 'bullet_list_close' || type === 'ordered_list_close') depth++
+        else if (type === 'bullet_list_open' || type === 'ordered_list_open') {
+          if (depth-- > 0) continue
+          if (!String(t[j]!.attrGet('class') ?? '').split(' ').includes('contains-task-list')) t[j]!.attrJoin('class', 'contains-task-list')
+          break
+        }
+      }
+    }
+  })
+
   // env carries the page's placeholder list (see protectTags).
   md.renderer.rules.cl_container_open = (tokens, i, _o, env) => {
     const tags = (env as { tags: string[] }).tags

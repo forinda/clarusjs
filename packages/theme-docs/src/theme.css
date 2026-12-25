@@ -678,6 +678,17 @@
   li {
     margin-bottom: 6px;
   }
+  .contains-task-list {
+    padding-left: 0;
+  }
+  .contains-task-list > .task-list-item {
+    list-style: none;
+  }
+  .task-list-item-checkbox {
+    margin: 0 0.4em 0 0;
+    vertical-align: -0.1em;
+    accent-color: var(--td-accent);
+  }
   code {
     font: var(--text-md) var(--mono);
     background: var(--td-code-bg);
