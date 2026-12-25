@@ -677,7 +677,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           const renderImports = renderQuery && this.environment.config.consumer !== 'server'
           // moduleType: a source extension may have its own built-in type in Rolldown (.txt is text); the output is JS.
           // A component with a loader (#97) reads what it loaded, by its path from the root.
-          const loader = componentLoaderOf(root, file, folders) ? relative(root, file).split(sep).join('/') : undefined
+          // Both real paths: a root reached through a symlink (or a Windows short name) would make it ../../… otherwise
+          const loader = componentLoaderOf(root, file, folders) ? relative(real(root), real(file)).split(sep).join('/') : undefined
           // Dev: an island's module swaps itself in place when its file changes (#53).
           const hot = command === 'serve' && target === 'client' ? '/cl-hot.js' : undefined
           // Lowered with the options the graph's client compile uses (#1745), the file named as they name it (#1742): one lowering.
