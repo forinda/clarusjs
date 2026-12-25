@@ -1,7 +1,7 @@
 ---
 title: "Scheduled work"
 group: "Server & APIs"
-order: 7
+order: 8
 description: "Work that runs by itself: an endpoint a scheduler calls with a key, past the guard, each job run once, and a health check for when cron stops."
 ---
 

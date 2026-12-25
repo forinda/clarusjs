@@ -13,7 +13,8 @@
     "./netlify": "./src/netlify.ts",
     "./vercel": "./src/vercel.ts",
     "./cloudflare": "./src/cloudflare.ts",
-    "./cpanel": "./src/cpanel.ts"
+    "./cpanel": "./src/cpanel.ts",
+    "./storage": "./src/storage.ts"
   },
   "publishConfig": {
     "access": "public",
@@ -33,6 +34,10 @@
       "./cpanel": {
         "types": "./dist/cpanel.d.ts",
         "default": "./dist/cpanel.js"
+      },
+      "./storage": {
+        "types": "./dist/storage.d.ts",
+        "default": "./dist/storage.js"
       }
     }
   },

@@ -1,7 +1,7 @@
 ---
 title: "Streaming"
 group: "Server & APIs"
-order: 6
+order: 7
 description: "Sending an answer as it's made: server-sent events with eventStream(), NDJSON, streamed downloads, and each host's limits."
 ---
 

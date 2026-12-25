@@ -1,7 +1,7 @@
 ---
 title: "Cloudinary"
 group: "Server & APIs"
-order: 5
+order: 6
 description: "Images and video in Cloudinary: the endpoint signs an upload, the browser sends the file straight to Cloudinary, and pages ask for resized copies by URL."
 ---
 
