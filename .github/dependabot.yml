@@ -22,3 +22,16 @@ updates:
       # TypeScript is pinned to a 7.1 prerelease for content mappers (#342), and Dependabot offers nightlies past it
       # (7.1.0-dev.*), which change the compiler's flags and checks under us. It moves by hand, to a beta or a release.
       - dependency-name: "typescript"
+  # Actions are pinned to commit SHAs (#897·6, scripts/workflows.test.mjs); Dependabot moves the SHA and its version
+  # comment together.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "ci(deps)"
+    groups:
+      actions:
+        patterns: ["*"]
+    labels: ["dependencies"]

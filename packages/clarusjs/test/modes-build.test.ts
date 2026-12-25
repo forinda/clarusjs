@@ -1,7 +1,7 @@
 // #29: a build with server routes: static routes are files, server routes render per request from dist/server.
 import { existsSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { request } from 'node:http'
-import { resolve } from 'node:path'
+import { posix, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createBuilder, preview } from 'vite'
 import { acceptsEncoding } from '../src/vite/node.ts'
@@ -205,6 +205,26 @@ test('#36: with fragments on, static pages load the navigation script, which sta
   const nav = /<script type="module" src="(\/assets\/cl-nav-[^"]+)"><\/script>/.exec(html)?.[1]
   expect(nav).toBeDefined()
   expect(gzipSync(readFileSync(resolve(root, 'dist/client', nav!.slice(1))), { level: 9 }).length).toBeLessThanOrEqual(1952) // 1,952 (was 1,920), batch 60 review: a swap turns off the component stylesheet (cl-styles-*) of the page it leaves (#824), approved by the maintainer, 2026-12-24; measures 1,948 B. 1,920 (was 1,856), batch 60: #849 P8 a swap puts the new page's description, canonical and og:* tags in the head, approved by the maintainer, 2026-12-24; measures 1,915 B. 1,856 (was 1,848), batch 46: #868·5 a superseded swap removes its stylesheets, approved by the maintainer, 2026-12-22; measures 1,852 B. 1,848 was 1,824: #1711 review, second round (approved by the maintainer, 2026-12-19), refused props kept for the retry, the scripts.ts fixes: 1,831 B. Was 1,784: #1711 review (approved by the maintainer, 2026-12-19), kept islands pair by component, the file-link check is the navigator's (a client route's dotted param isn't a file): 1,810 B. Was 1,688: batch 41 (approved by the maintainer, 2026-12-19), the link opt-out (#904·5) and kept islands' props (#903·2): 1,756 B. Was 1,656: batch 40, #904·8 hardening (no <noscript> scripts; on a nonced page, only scripts with its nonce), approved by the maintainer, 2026-12-19; measures 1,679 B. Was 1,608: batch 40, #904·8 (a swap runs the region's inline scripts), approved, 2026-12-19; measured 1,646 B. Was 1,584 before #904, 1,568 before #1544; 1,528: batch 22 (stability), approved by the maintainer, 2026-12-15; lowered from 1,592 to the measured 1,563 B
+})
+
+// #906 proposal 1: a fragment lists what its islands import, so the navigator fetches the whole graph at once instead of
+// one level per round trip (its preload() imports each island's chunk; a chunk's imports are only found once it loads).
+test('#906: a fragment with islands lists their chunks\' imports as modulepreload links, after its build id', () => {
+  const frag = readFileSync(resolve(root, 'dist/client/tally/index.frag.html'), 'utf8')
+  const src = /<cl-island [^>]*src="\/([^"]+)"/.exec(frag)![1]!
+  const links = [...frag.matchAll(/<link rel="modulepreload" href="\/([^"]+)">/g)].map((m) => m[1]!)
+  // every chunk the island's chunk imports, and theirs (the route's JavaScript in the manifest), once each, not itself
+  const imports = (f: string) => [...readFileSync(resolve(root, 'dist/client', f), 'utf8').matchAll(/(?:^|[;\n])\s*import\s*(?:[^'"]*?from\s*)?["']([^"']+)["']/g)].map((m) => posix.join(posix.dirname(f), m[1]!))
+  for (const d of imports(src)) expect(links).toContain(d)
+  for (const l of links) for (const d of imports(l)) expect(links).toContain(d)
+  expect(links.length).toBeGreaterThan(0)
+  expect(new Set(links).size).toBe(links.length)
+  expect(links).not.toContain(src)
+  const files = (JSON.parse(readFileSync(resolve(root, 'dist/clarusjs-manifest.json'), 'utf8')) as { routes: Record<string, { js: { files: string[] } }> }).routes['/tally']!.js.files
+  for (const l of links) expect(files).toContain(l)
+  expect(frag.indexOf('rel="modulepreload"')).toBeGreaterThan(frag.indexOf('name="cl-build"'))
+  // the page itself loads them as it always has; only fragments carry the list
+  expect(readFileSync(resolve(root, 'dist/client/tally/index.html'), 'utf8')).not.toContain('modulepreload')
 })
 
 test('#307: collapseWhitespace: false keeps template text as written at build', () => {
