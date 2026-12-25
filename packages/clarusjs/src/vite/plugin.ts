@@ -59,6 +59,7 @@ import { isIsland } from '../compiler/ir.ts'
 import { componentCss, STYLE_SUFFIX, styleGroups, writeStyles } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
 import { routeEndpointFiles, segmentWarnings, serverEntry } from './server-entry.ts'
+import { appRoutes, exportProblems, optionWarnings, publicPaths } from './option-checks.ts'
 import { hotUpdate, styleEdits } from './hmr.ts'
 import { buildApp } from './build-app.ts'
 import { legacyAdapter, setupPlugins, type PluginState } from '../plugin.ts'
@@ -517,6 +518,22 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       for (const w of [...segmentWarnings([...pageList, ...routeEndpointFiles(root, files.folders)], files.folders)]) {
         const text = `clarusjs: ${w.file}: ${w.message}`
         if (!said.has(text)) { said.add(text); config.logger.warn(text) }
+      }
+      // #1819: an option or export that has no effect where it's written. An export nothing reads fails the build (every
+      // request under a guard without guard answers 500); in dev it's said, once, and the page shows the failure.
+      const configFile = config.configFile ? relative(root, config.configFile).split(sep).join('/') : 'vite.config.ts'
+      const noEffect = [
+        ...optionWarnings({ file: configFile, routes: options.routes, headers: options.headers, routeList: appRoutes(files.pages(root).map((f) => relative(root, f).split(sep).join('/')), routeEndpointFiles(root, files.folders), files.folders), publicFiles: config.publicDir ? publicPaths(config.publicDir) : [], assetsDir: config.build?.assetsDir }),
+        ...exportProblems(root, files.folders),
+      ]
+      const errors = noEffect.filter((p) => p.severity === 'error').map((p) => `clarusjs: ${p.file}: ${p.message}`)
+      if (errors.length && command === 'build' && !preview) throw new Error(errors.join('\n'))
+      for (const p of noEffect) {
+        const w = `clarusjs: ${p.file}: ${p.message}`
+        if (said.has(w)) continue
+        said.add(w)
+        if (p.severity === 'error') config.logger.error(w)
+        else config.logger.warn(w)
       }
       // #1642: an island page that renders the document (<html>) never attaches; said once per page.
       const names = files.names(root)

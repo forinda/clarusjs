@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:e2e": "playwright test",
-    "typecheck": "tsc --noEmit -p tsconfig.e2e.json",
+    "typecheck": "tsc --noEmit -p tsconfig.e2e.json && tsc --noEmit -p test/storage/tsconfig.json",
     "check": "node --experimental-strip-types ../clarusjs/src/cli/index.ts check --strict",
     "explain": "node --experimental-strip-types --no-warnings ../clarusjs/src/cli/index.ts explain",
     "test": "vitest run",
@@ -25,6 +25,8 @@
     "clarusjs": "workspace:*"
   },
   "devDependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/s3-request-presigner": "^3.1197.0",
     "@axe-core/playwright": "^4.14.1",
     "@clarusjs/ai": "workspace:*",
     "@clarusjs/content": "workspace:*",

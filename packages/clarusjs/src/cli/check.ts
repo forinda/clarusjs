@@ -22,6 +22,7 @@ import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf, PAGES, type Folder } from '../server/folders.ts'
 import { routeEndpointFiles, routeProblems, segmentWarnings } from '../vite/server-entry.ts'
+import { appRoutes, exportProblems, optionWarnings, publicPaths } from '../vite/option-checks.ts'
 import { modeFor, type ModeTable } from '../server/modes.ts'
 
 /** A type error, a template error, or a lint finding (#304: `code` is the rule, usually a warning). */
@@ -159,7 +160,7 @@ export function check(options: Parameters<typeof checkLocked>[0]): CheckResult {
   try { return checkLocked(options, held.touch) } finally { held.release() }
 }
 
-function checkLocked(options: { root: string; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable; /** The route folders (#1620), resolved from the plugin's `pages` and `api.dirs`; default src/pages. */ folders?: Folder[]; /** The plugin's `layouts` option: config layouts wrap the pages they match, as folder layouts do (#847). */ layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; /** What a build would fail on in the plugins (clashes), each on the Vite config. */ problems?: { file: string; message: string }[]; /** @internal tests: how long tsc may run */ tscTimeout?: number; /** @internal tests: how often the lock is refreshed */ touchEvery?: number }, touch: () => void = () => {}): CheckResult {
+function checkLocked(options: { root: string; noEffect?: { configFile: string; headers?: Record<string, unknown> | false; publicDir?: string; assetsDir?: string }; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable; /** The route folders (#1620), resolved from the plugin's `pages` and `api.dirs`; default src/pages. */ folders?: Folder[]; /** The plugin's `layouts` option: config layouts wrap the pages they match, as folder layouts do (#847). */ layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; /** What a build would fail on in the plugins (clashes), each on the Vite config. */ problems?: { file: string; message: string }[]; /** @internal tests: how long tsc may run */ tscTimeout?: number; /** @internal tests: how often the lock is refreshed */ touchEvery?: number }, touch: () => void = () => {}): CheckResult {
   const root = resolve(options.root)
   // Automatic component imports (#458), named as the plugin names them.
   const names = componentNames(root, options.components)
@@ -249,6 +250,12 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   for (const p of routeProblems(pageFiles.filter((f) => inPages(f) && isPageFile(posix(f))).map((f) => posix(relative(root, f))), folders)) {
     diagnostics.push({ file: p.file, line: 1, column: 1, severity: 'error', code: 'clarus', message: p.message })
   }
+  // #1819: an option or export that has no effect where it's written, on the file it's written in
+  const noEffect = [
+    ...(options.noEffect ? optionWarnings({ file: options.noEffect.configFile, routes: options.routes, headers: options.noEffect.headers, routeList: appRoutes(pageFiles.filter((f) => inPages(f) && isPageFile(posix(f))).map((f) => posix(relative(root, f))), routeEndpointFiles(root, folders), folders), publicFiles: options.noEffect.publicDir ? publicPaths(options.noEffect.publicDir) : [], assetsDir: options.noEffect.assetsDir }) : []),
+    ...exportProblems(root, folders),
+  ]
+  for (const p of noEffect) diagnostics.push({ file: p.file, line: 1, column: 1, severity: p.severity, code: 'no-effect', message: p.message })
   // #1724: a page or endpoint name mixing a [param] with other text is one literal segment
   for (const w of segmentWarnings([...pageFiles.filter((f) => inPages(f) && isPageFile(posix(f))).map((f) => posix(relative(root, f))), ...routeEndpointFiles(root, folders)], folders)) {
     diagnostics.push({ file: w.file, line: 1, column: 1, severity: 'warning', code: 'route-segment', message: w.message })

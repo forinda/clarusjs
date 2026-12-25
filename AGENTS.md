@@ -87,6 +87,7 @@ Releases are automated from `main` (see RELEASE.md): never run `npm publish` or 
 - **Read [docs/decisions.md](docs/decisions.md) first** before changing size budgets, bundling, module resolution,
   formatting or the docs playground: it lists approaches already measured and rejected, and why. Add to it when you
   measure and reject one.
+- **No silent options.** An option or export that has no effect where it's written is reported (`src/vite/option-checks.ts`: `clarusjs check` and `vite build`). A new option comes with a test for a place where it doesn't apply.
 - **Keep it small.** No new runtime dependencies beyond `acorn` and `@sveltejs/acorn-typescript` (compiler) and `commander` (CLI); none may reach a browser bundle. Deliberate shortcuts get a `ponytail:` comment naming the limit and the upgrade path.
 
 ## The docs site is the proving ground

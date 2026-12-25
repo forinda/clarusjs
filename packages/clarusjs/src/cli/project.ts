@@ -23,7 +23,7 @@ async function flatten(plugins: unknown): Promise<Plugin[]> {
   return value && typeof value === 'object' ? [value as Plugin] : []
 }
 
-type Project = { sources: CheckSource[]; viteAliases: unknown; lint: LintConfig | undefined; lintRules: LintRuleDef[]; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; env?: EnvOption; envPrefix?: string | string[]; routes?: ModeTable; folders?: Folder[]; layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; provides?: { module: string }[]; setupError?: string; problems?: { file: string; message: string }[] }
+type Project = { /** #1819: what the no-effect checks read: the config file, its headers, public/ and the assets folder. */ noEffect?: { configFile: string; headers?: Record<string, unknown> | false; publicDir?: string; assetsDir?: string }; sources: CheckSource[]; viteAliases: unknown; lint: LintConfig | undefined; lintRules: LintRuleDef[]; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; env?: EnvOption; envPrefix?: string | string[]; routes?: ModeTable; folders?: Folder[]; layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; provides?: { module: string }[]; setupError?: string; problems?: { file: string; message: string }[] }
 const none: Project = { sources: [], viteAliases: undefined, lint: undefined, lintRules: [] }
 
 // The config file from the root; its bare name when relative() can't say (Windows' short and long paths of one folder).
@@ -91,5 +91,5 @@ export async function loadProject(root: string, { clashes: find = false } = {}):
   }
   if (find && plugin) found.push(...await clashes(state, resolve(root, loaded.config.root ?? '.'), api?.envModule))
   const problems = find && plugin ? found.map((message) => ({ file: configName(root, loaded.path), message })) : undefined
-  return { ...(problems ? { problems } : {}), sources: own.sources ?? [], viteAliases: loaded.config.resolve?.alias, lint: api?.lint, lintRules: own.lintRules ?? [], components: own.components, env: own.env as Project['env'], envPrefix: loaded.config.envPrefix, routes: own.routes, folders: api?.folders, layouts: own.layouts as Project['layouts'], provides: state.provides, setupError }
+  return { ...(problems ? { problems } : {}), sources: own.sources ?? [], viteAliases: loaded.config.resolve?.alias, lint: api?.lint, lintRules: own.lintRules ?? [], components: own.components, env: own.env as Project['env'], envPrefix: loaded.config.envPrefix, routes: own.routes, folders: api?.folders, layouts: own.layouts as Project['layouts'], provides: state.provides, setupError, ...(plugin ? { noEffect: { configFile: configName(root, loaded.path), headers: (own as { headers?: Record<string, unknown> | false }).headers, publicDir: loaded.config.publicDir === false ? undefined : resolve(root, loaded.config.root ?? '.', loaded.config.publicDir ?? 'public'), assetsDir: loaded.config.build?.assetsDir } } : {}) }
 }

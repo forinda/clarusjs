@@ -20,4 +20,7 @@ export default defineConfig({ plugins: [clarusjs({ routes: { '/account/*': 'serv
 - `cloudflare()`: a worker in `dist/client/_worker.js/` and `_routes.json`, for Pages or a Worker with static assets.
 - `cpanel()`: shared hosting run by cPanel, on Apache or LiteSpeed: `dist/client/.htaccess` (headers, redirects, pretty URLs, the 404 page), and, with server routes, `dist/app.cjs`, the startup file of cPanel's Node.js app.
 
+
+`@clarusjs/deploy/storage` holds types only: `Files` (what `app.files` is) and its `FileInfo`, `ListPage`, `Body` and `ByteRange`, for a store of your own, such as the [bucket recipe](https://clarusjs.com/guide/bucket-files).
+
 The adapters run only during `vite build`: nothing from this package reaches the browser. They are written on clarusjs's plugin API, which is experimental. See the [deploy guide](https://clarusjs.com/guide/deploy) and the [plugin reference](https://clarusjs.com/reference/plugins).

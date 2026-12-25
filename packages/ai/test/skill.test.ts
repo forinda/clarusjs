@@ -47,7 +47,7 @@ test('#873: the guidance teaches the script form: every tscl example compiles an
     expect(() => compile(source, { file, target: 'client' }), source).not.toThrow()
     expect(lint(source, file), source).toEqual([])
   }
-  for (const wanted of ['defProps<', 'defModel<', 'defEvents<', '+layout.tscl', '+guard.ts', 'RequestHandler', "from 'clarusjs/forms'", '@await (', '<style scoped>']) {
+  for (const wanted of ['defProps<', 'defModel<', 'defEvents<', '+layout.tscl', '+guard.ts', 'defineHandler(', "from 'clarusjs/fetch'", "from 'clarusjs/forms'", '@await (', '<style scoped>']) {
     expect(text, wanted).toContain(wanted)
   }
   // A script that only declares (props, imports, types) ships nothing: a script alone doesn't make an island.

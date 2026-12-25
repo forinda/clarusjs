@@ -36,6 +36,7 @@ If your project has a `tsconfig.json` (or, in JavaScript, a `jsconfig.json`), it
 - **Rendering by name.** `render('components/pill', { text })` from `clarusjs/views` is checked against the view's inputs, through the generated `.clarusjs/views.d.ts`.
 - **Scripts and data.** A `<script lang="ts">` is TypeScript, checked as any `.ts` file ([TypeScript in scripts](#typescript-in-scripts)); a `<script>` without `lang` is JavaScript, checked with the types it gets from your inputs, JSDoc, its imports and inference ([below](#scripts-without-lang-are-javascript)). Data brought in with `@import` is typed like any module.
 - **Markdown pages.** Pages from the plugin's `sources` (Markdown from `@clarusjs/content`) are checked as the build sees them: a component used in a `.md` page is checked like in a `.tscl` page, with errors at `page.md:line:col`. `clarusjs check` reads the sources, and `resolve.alias`, from your `vite.config`.
+- **Options and exports with no effect** (`no-effect`). A `+guard.ts` that exports no `guard` (every request under it would answer 500), or a `.load.ts` that exports `loader` (or another `load…` name) but no `load`, is an error on that file. A `routes` pattern that matches no page or endpoint, or a `headers` pattern that matches no route, `public/` file or built asset, is a warning on the config file. `vite build` reports the same: the errors fail the build. {since=0.41.0}
 
 ```tscl
 {{-- src/pages/index.tscl --}}

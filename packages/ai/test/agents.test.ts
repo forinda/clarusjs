@@ -50,3 +50,31 @@ test('#894: the guidance says where tests go and how to write them (render() in 
   expect(text).toContain('### Tests')
   for (const t of ['src/**/*.test.ts', "import { render } from './x.tscl'", 'dist/server/index.mjs', 'data-cl-ready', 'https://clarusjs.com/guide/testing']) expect(text).toContain(t)
 })
+
+// #1823: the guide fell behind the API once (endpoints without defineHandler, forms with a hand-written fetch). Every
+// public entry point of clarusjs is named in it, or left out here on purpose, with the reason.
+test('#1823: every public clarusjs entry point is named in the guidance, or on the list of ones left out', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../../clarusjs/package.json', import.meta.url), 'utf8')) as { publishConfig: { exports: Record<string, unknown> } }
+  const left: Record<string, string> = {
+    './compiler': 'tooling, not app code',
+    './runtime': 'used by compiled output, not written by hand',
+    './runtime/server': 'used by compiled output, not written by hand',
+    './vite': 'the plugin, already set up in vite.config.ts',
+    './plugin': 'for plugin authors',
+    './plugin/testing': 'for plugin authors',
+    './forms/testing': 'tests of forms, in their own guide',
+    './manifest': 'build output, for hosts',
+    './node': 'for apps with their own server',
+    './icons': 'small, found from the docs',
+    './seo': 'small, found from the docs',
+    './motion': 'small, found from the docs',
+    './interop': 'for mounting other frameworks, rare',
+  }
+  const text = guidance()
+  const missing = Object.keys(pkg.publishConfig.exports).filter((key) => !(key in left) && !text.includes(`clarusjs/${key.slice(2)}`))
+  expect(missing, 'name these in templates/AGENTS.md, or add them to the list above with the reason').toEqual([])
+  // A key left out that no longer exists is dropped from the list
+  expect(Object.keys(left).filter((key) => !(key in pkg.publishConfig.exports))).toEqual([])
+  for (const wanted of ['defineHandler(', 'files:', 'bodyLimit', 'fail(', 'api(', 'action(', 'upload(', "clarusjs/env", '@clarusjs/ui-primitives']) expect(text, wanted).toContain(wanted)
+  expect(text).not.toMatch(/: RequestHandler = /)
+})

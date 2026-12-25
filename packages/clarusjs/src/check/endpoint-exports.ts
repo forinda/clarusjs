@@ -18,6 +18,11 @@ export function importsFrom(source: string, from: string): boolean {
 
 /** The HTTP methods a module exports a handler for, in source order; null when it doesn't parse or has export *. */
 export function exportedMethods(source: string): string[] | null {
+  return exportedNames(source)?.filter((x) => METHODS.includes(x)) ?? null
+}
+
+/** The value names a module exports, in source order; null when it doesn't parse or has export * (#1819). */
+export function exportedNames(source: string): string[] | null {
   let body: Export[]
   try { body = (TS.parse(source, { ecmaVersion: 'latest', sourceType: 'module' } as never) as unknown as { body: Export[] }).body } catch { return null }
   // export * may bring methods this file doesn't name: unknown, as for a file that doesn't parse.
@@ -25,5 +30,5 @@ export function exportedMethods(source: string): string[] | null {
   return body.flatMap((n) => (n.type !== 'ExportNamedDeclaration' || n.exportKind === 'type' ? []
     : n.declaration ? (n.declaration.declarations?.flatMap((d) => bound(d.id)) ?? [n.declaration.id?.name])
     : (n.specifiers ?? []).filter((x) => x.exportKind !== 'type').map((x) => x.exported.name ?? x.exported.value)))
-    .filter((x): x is string => METHODS.includes(x!))
+    .filter((x): x is string => typeof x === 'string')
 }

@@ -61,6 +61,7 @@ export const POST = defineHandler({ body }, async ({ body }) => { // body: the f
 ```
 
 - **The vendor's SDK stays in your code,** not in clarusjs: when it changes, this file changes, nothing else. Another store is another function with the same three methods.
+- **Three methods only.** For `get`, `stat`, `list`, `respond` and private files, use [Files in a bucket](/guide/bucket-files): every method of `app.files`, so the rest of the app works on either store.
 - **Through your server, the file counts against the host's body limit** (4.5 MB on Vercel, about 6 MB on Netlify). Larger files go [straight to the bucket](#presigned-uploads).
 
 ## On a disk: Docker and a VPS
@@ -201,7 +202,7 @@ This counts against your host's body limit (4.5 MB on Vercel, about 6 MB on Netl
 
 ## Downloads
 
-Serve files from the bucket's own origin (or a CDN in front of it), not through your site: an HTML or SVG file on your site's origin would run as your page. For private files, have an endpoint check the visitor and redirect to a signed `GET` URL (`GetObjectCommand` with `getSignedUrl`, or `aws4fetch`) that expires in a minute.
+Serve files from the bucket's own origin (or a CDN in front of it), not through your site: an HTML or SVG file on your site's origin would run as your page. For private files, have an endpoint check the visitor and redirect to a signed `GET` URL ([Private files](/guide/bucket-files#private-files) does it with `respond()`) (`GetObjectCommand` with `getSignedUrl`, or `aws4fetch`) that expires in a minute.
 
 ## Other S3-compatible stores
 

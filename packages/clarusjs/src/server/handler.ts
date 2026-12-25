@@ -796,7 +796,7 @@ export function createHandler(
     /** The most a request body may hold: BODY_LIMIT, else api.bodyLimit, else 1 MB (#1619). */
     bodyLimit: siteLimit,
     /**
-     * An endpoint's own body limit (#1609), which may be above the site's: defineHandler({ bodyLimit }), else the
+     * An endpoint's or a server page's POST's own body limit (#1609, #1818), which may be above the site's: defineHandler({ bodyLimit }), else the
      * module's exported `config.bodyLimit`; undefined when it has none (the server then uses the site's). Its module is
      * loaded for it, as answering the request loads it anyway. `url` is the one fetch() gets, its path read exactly as
      * fetch() reads it (still %-escaped), so the route found here is the one that reads the body.
@@ -804,7 +804,16 @@ export function createHandler(
     async routeBodyLimit(url, method) {
       const pathname = new URL(url).pathname
       const trimmed = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
-      const found = !match(trimmed) && matchEndpoint(trimmed)
+      const page = match(trimmed)
+      // A server page's own POST (#1818), from its .load.ts as fetch() calls it: the same limits as an endpoint's
+      if (page) {
+        const dataFile = `/${page.route.file.replace(/\.[^./]+$/, '.load.ts')}`
+        if (method !== 'POST' || modeFor(page.route.path, modes) !== 'server' || !data[dataFile]) return undefined
+        let mod: DataModule
+        try { mod = await data[dataFile]!() } catch { return undefined } // fetch() reports the failure
+        return typeof mod?.POST === 'function' ? limitOf(endpointSchemas(mod.POST)?.bodyLimit) ?? fileLimit(mod) ?? folderLimit(page.route.file) : undefined
+      }
+      const found = matchEndpoint(trimmed)
       if (!found) return undefined
       let mod: EndpointModule & { config?: { bodyLimit?: unknown } }
       try { mod = await found.route.load() } catch { return undefined } // fetch() reports the failure
