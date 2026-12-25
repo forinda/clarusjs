@@ -28,7 +28,7 @@ test('#32: a function that serves the server routes with the same handler', asyn
   // Static routes stay files: Netlify serves them first, and only the server routes reach the function.
   // Endpoints (#95) are server routes too. (Their index.frag.html path is a 404: only pages have fragments.)
   // A guarded client route's data (#1545) is a server route, as a file name.
-  expect(fn.config).toEqual({ path: ['/account/:id', '/account/:id/', '/account/:id/index.frag.html', '/api/hello', '/api/hello/', '/api/hello/index.frag.html', '/app/vault/__data.json'], preferStatic: true })
+  expect(fn.config).toEqual({ path: ['/account/:id', '/account/:id/', '/account/:id/index.frag.html', '/account/tally', '/account/tally/', '/account/tally/index.frag.html', '/api/hello', '/api/hello/', '/api/hello/index.frag.html', '/app/vault/__data.json'], preferStatic: true })
   const res = await fn.default(new Request('https://site.example/account/3', { headers: { 'user-agent': 'netlify/1' } }))
   expect(res.status).toBe(200)
   expect(unscoped(await res.text())).toContain('<p>netlify/1</p>')
@@ -76,7 +76,7 @@ test('#1734: under a base, the function answers at the base and the static files
   ] })).buildApp()
   const out = resolve(docs, 'dist/client')
   const fn = await import(`${pathToFileURL(resolve(docs, '.netlify/v1/functions/clarusjs-server.mjs')).href}?t=${Date.now()}`)
-  expect(fn.config.path).toEqual(['/docs/account/:id', '/docs/account/:id/', '/docs/api/hello', '/docs/api/hello/', '/docs/app/vault/__data.json'])
+  expect(fn.config.path).toEqual(['/docs/account/:id', '/docs/account/:id/', '/docs/account/tally', '/docs/account/tally/', '/docs/api/hello', '/docs/api/hello/', '/docs/app/vault/__data.json'])
   const pattern = (p: string) => new RegExp(`^${p.replace(/:\w+\+/g, '.+').replace(/:\w+\*/g, '.*').replace(/:\w+/g, '[^/]+')}$`)
   const file = (path: string) => [path, `${path}.html`, `${path.replace(/\/$/, '')}/index.html`].map((f) => resolve(out, `.${f}`)).find((f) => existsSync(f) && statSync(f).isFile())
   const rules = readFileSync(resolve(out, '_redirects'), 'utf8').split('\n').filter((l) => l.startsWith('/')).map((l) => l.split(/\s+/))
@@ -132,7 +132,7 @@ test('#1734: a base with pattern characters is escaped in the function paths, th
   const fn = await import(`${pathToFileURL(resolve(dir, '.netlify/v1/functions/clarusjs-server.mjs')).href}?t=${Date.now()}`)
   const paths = fn.config.path as string[]
   // The paths themselves, on every Node; URLPattern (Node 23.8+, not Node 22) then checks what they match.
-  expect(paths).toEqual(['/v\\(2\\)', '/v\\(2\\)/', '/v\\(2\\)/account/:id', '/v\\(2\\)/account/:id/', '/v\\(2\\)/api/hello', '/v\\(2\\)/api/hello/', '/v\\(2\\)/app/vault/__data.json'])
+  expect(paths).toEqual(['/v\\(2\\)', '/v\\(2\\)/', '/v\\(2\\)/account/:id', '/v\\(2\\)/account/:id/', '/v\\(2\\)/account/tally', '/v\\(2\\)/account/tally/', '/v\\(2\\)/api/hello', '/v\\(2\\)/api/hello/', '/v\\(2\\)/app/vault/__data.json'])
   if (!('URLPattern' in globalThis)) return
   const matches = (path: string) => paths.some((p) => new URLPattern({ pathname: p }).test({ pathname: path }))
   for (const path of ['/v(2)/account/3', '/v(2)/account/3/', '/v(2)', '/v(2)/']) expect(matches(path), path).toBe(true)
