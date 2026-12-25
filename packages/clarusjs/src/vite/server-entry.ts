@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
-import { exportedMethods } from '../check/endpoint-exports.ts'
+import { exportedMethods, prerenderedEndpoint } from '../check/endpoint-exports.ts'
 import { isEndpointFile } from '../check/route-types.ts'
 import { normalizePath } from 'vite'
 import { routeError, routeFromFile, segmentParam } from '../server/handler.ts'
@@ -121,6 +121,11 @@ function helperModules(root: string, folders: Folder[]): string[] {
   return endpointFiles(root, folders).filter((f) => exportedMethods(readFileSync(resolve(root, f), 'utf8'))?.length === 0).map((f) => `/${f}`).sort()
 }
 
+/** The endpoint files that `export const prerender = true` (#872), as /src/… ids: written by the build, not server routes. */
+function prerenderedEndpoints(root: string, folders: Folder[]): string[] {
+  return endpointFiles(root, folders).filter((f) => prerenderedEndpoint(readFileSync(resolve(root, f), 'utf8'))).map((f) => `/${f}`).sort()
+}
+
 /** The server entry's code. */
 export function serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls, provides: all = [], envs = [] }: EntryContext): string {
   const provides = all.filter((p) => p.point !== 'browser')
@@ -224,6 +229,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     `  endpoints: __cl_endpoints,\n` +
     // Helper modules (#1595): .ts files there that export no method, read from their source; not server routes.
     `  helpers: ${JSON.stringify(helperModules(root, folders))},\n` +
+    `  prerendered: ${JSON.stringify(prerenderedEndpoints(root, folders))},\n` +
     `  modes: ${JSON.stringify(modes)},\n` +
     `  routerUrl: ${JSON.stringify(routerUrl)},\n` +
     `  client: ${JSON.stringify(client)},\n` +

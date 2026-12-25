@@ -288,7 +288,7 @@ To have the params, query and body checked and typed by a schema first, wrap the
 
 ### Caveats
 
-- **Endpoints are server routes:** they need a server deploy (an adapter, or `dist/server/index.mjs` in your own server). They are never prerendered.
+- **Endpoints are server routes:** they need a server deploy (an adapter, or `dist/server/index.mjs` in your own server), unless they are [prerendered](#prerender).
 - **Writes from other sites are refused:** a request with any method but `GET`, `HEAD` and `OPTIONS` (`POST`, `PUT`, `PATCH`, `DELETE`, and any other a `fallback` takes) whose `Origin` is neither the request's own nor your `site.url` gets a 403, as does one the browser marks cross-site (`Sec-Fetch-Site`). This blocks cross-site request forgery. Without an `Origin`, the `Referer`'s origin is checked instead. A request with neither, from a server or a script, is allowed when it carries no `Cookie`: then it isn't a browser acting for a visitor. With a `Cookie` and neither header, it's refused. Behind a proxy that ends HTTPS, set the [site's address](/guide/deploy#node), or the request's own origin is `http://…` and every browser's write is refused. In tests, send `Origin` with a request that carries a `Cookie`, as a browser does (see [Testing](/guide/testing#test-pages-and-endpoints)). Other origins of yours that write here (an app on another subdomain) go in the plugin's [`csrf.trustedOrigins`](/reference/vite-plugin#csrf). An endpoint that takes writes from anywhere, such as a webhook (which checks its own signature), exports `csrf = false`:
 
 ```ts
@@ -297,6 +297,20 @@ export const csrf = false
 export const POST: RequestHandler = async ({ request }) => { /* verify the signature first */ }
 ```
 - **Methods:** `HEAD` uses `GET`'s handler without the body. Any other method a file doesn't export gets 405, with an `Allow` header listing those it does, unless it exports `fallback` (below).
+
+### prerender {since=0.41.0}
+
+```ts
+// src/pages/llms.txt.ts
+export const prerender = true
+export const GET = () => new Response(`# My site\n\n- [Guide](/guide): how it works\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } })
+```
+
+With `export const prerender = true`, `vite build` calls the endpoint's `GET` once and writes its body into `dist/client` at the route's own path: `src/pages/llms.txt.ts` becomes `llms.txt`, and `src/pages/api/registry.json.ts` becomes `api/registry.json`. A static host serves that file, so the endpoint is no longer a server route. Use it for text made from the site's content: `llms.txt`, a feed, registry JSON.
+
+- **Name the file with its extension** (`feed.xml.ts`): a static host picks the content type by the file's name, not by the `Content-Type` the endpoint set.
+- **Only routes without params**, and only `GET`: a prerendered endpoint with a `[param]` or without a `GET` fails the build, naming its file. So does one under a `+guard.ts`, since its file is public and the guard would never run. It answers `200`, or the build fails, as for a page.
+- **In `vite dev`** it runs per request, as any endpoint does.
 
 ### fallback {since=0.41.0}
 

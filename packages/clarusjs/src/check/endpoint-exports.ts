@@ -22,6 +22,14 @@ export function exportedMethods(source: string): string[] | null {
   return exportedNames(source)?.filter((x) => METHODS.includes(x)) ?? null
 }
 
+/** Whether an endpoint module says `export const prerender = true` (#872): its GET is written into the build. */
+export function prerenderedEndpoint(source: string): boolean {
+  let body: Export[]
+  try { body = (TS.parse(source, { ecmaVersion: 'latest', sourceType: 'module' } as never) as unknown as { body: Export[] }).body } catch { return false }
+  return body.some((n) => n.type === 'ExportNamedDeclaration' && (n.declaration?.declarations as { id: Pattern; init?: { type: string; value?: unknown } | null }[] | undefined)
+    ?.some((d) => d.id.type === 'Identifier' && d.id.name === 'prerender' && d.init?.type === 'Literal' && d.init.value === true))
+}
+
 /** The value names a module exports, in source order; null when it doesn't parse or has export * (#1819). */
 export function exportedNames(source: string): string[] | null {
   let body: Export[]

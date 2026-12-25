@@ -103,7 +103,9 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
           : 'status ' + status))
         process.exit(1)
       }
-      const file = resolve(outDir, routeToFile(route))
+      // A prerendered endpoint (#872) is written at its own path, as it is: /llms.txt is llms.txt.
+      const raw = (handler.prerendered ?? []).includes(route)
+      const file = resolve(outDir, raw ? decodeURIComponent(route.slice(1)) : routeToFile(route))
       // Whatever a route decodes to, its page must land inside the output folder.
       if (!file.startsWith(resolve(outDir) + sep)) {
         process.stderr.write('prerender ' + route + ': outside the output folder')
@@ -118,7 +120,8 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
     }
     const server = []
     for (const route of handler.serverRoutes ?? []) server.push({ route, loader: await handler.hasLoader(route), cookies: await handler.readsCookies?.(route) ?? false })
-    writeSync(3, JSON.stringify({ routes, readers, loaded, server }) + '\\n')
+    // Pages only: a prerendered endpoint's file is no page for the manifest, the link check or the sitemap.
+    writeSync(3, JSON.stringify({ routes: routes.filter((r) => !(handler.prerendered ?? []).includes(r)), readers, loaded, server }) + '\\n')
   `
   const args = ['--input-type=module', '-e', script, serverEntry, outDir, ...(only ? [JSON.stringify(only)] : [])]
   const env = { ...process.env, CLARUS_MANIFEST: manifestFile }

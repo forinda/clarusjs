@@ -623,6 +623,8 @@ export function createHandler(
     endpoints?: Record<string, () => Promise<EndpointModule>>
     /** Endpoint files the build found to export no method (helper modules): not server routes (#1595). @internal */
     helpers?: string[]
+    /** Endpoint files that `export const prerender = true` (#872): the build writes their GET; not server routes. @internal */
+    prerendered?: string[]
     /** The route folders (#1620): each file's route (a folder's prefix), its guards, and its folder's options. */
     folders?: Folder[]
     /** Each folder's +config.ts module (#1621), loaded: options for the endpoints below it. */
@@ -634,7 +636,7 @@ export function createHandler(
     /** Env contract modules (owner, module, its exports): checked now, the parsed values to the makers. @internal */
     env?: [owner: string, module: string, exports: { default?: unknown; env?: unknown }][]
   } = {},
-): { fetch(request: Request, platform?: Platform): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; routeBodyLimit(url: string, method: string): Promise<number | undefined>; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
+): { fetch(request: Request, platform?: Platform): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; routeBodyLimit(url: string, method: string): Promise<number | undefined>; paths(): Promise<string[]>; prerendered: string[]; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
   // Each trusted origin is an exact origin: a host alone, a path or a wildcard would never match, silently (#896).
   for (const t of options.csrf?.trustedOrigins ?? []) {
     let origin: string | undefined
@@ -686,6 +688,7 @@ export function createHandler(
     if (/%(?:2f|5c|00)/i.test(raw)) throw new URIError(raw)
     return decodeURIComponent(raw)
   }
+  const built = (r: { file: string }) => options.prerendered?.includes(`/${r.file}`) ?? false
   const matchEndpoint = (pathname: string) => {
     for (const route of endpointRoutes) {
       const m = route.regex.exec(pathname)
@@ -844,7 +847,9 @@ export function createHandler(
       return limitOf(endpointSchemas(handlerFor(mod, method))?.bodyLimit) ?? fileLimit(mod) ?? folderLimit(found.route.file)
     },
     /** Routes rendered per request ('server' mode), as their files name them. */
-    serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...routes.filter(guardedData).map((r) => `${r.path.replace(/\/$/, '')}/${DATA}`), ...endpointRoutes.filter((r) => !options.helpers?.includes(`/${r.file}`)).map((r) => r.path)].sort(),
+    serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...routes.filter(guardedData).map((r) => `${r.path.replace(/\/$/, '')}/${DATA}`), ...endpointRoutes.filter((r) => !options.helpers?.includes(`/${r.file}`) && !built(r)).map((r) => r.path)].sort(),
+    /** The routes of prerendered endpoints (#872): the build writes each one's body at its path, as it is. */
+    prerendered: endpointRoutes.filter(built).map((r) => r.path),
     /** Whether a URL path belongs to a server route (what a host must send to this handler instead of a file). */
     isServerPath(pathname) {
       const trim = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path)
@@ -853,7 +858,8 @@ export function createHandler(
       const found = owner ?? match(trim(pathname))
       const data = pathname.endsWith(`/${DATA}`) ? match(trim(pathname.slice(0, -DATA.length - 1) || '/')) : null
       if (data && guardedData(data.route)) return true
-      return Boolean(found ? modeFor(found.route.path, modes) === 'server' : matchEndpoint(trim(pathname)))
+      const endpoint = found ? undefined : matchEndpoint(trim(pathname))
+      return Boolean(found ? modeFor(found.route.path, modes) === 'server' : endpoint && !built(endpoint.route))
     },
     /** Whether a route (as its file names it) has a load(). */
     /** Whether a route's load() mentions cookies (its source text): for clarusjs explain. */
@@ -903,6 +909,14 @@ export function createHandler(
             return parts.map(encodeURIComponent).join('/')
           }).filter((seg) => seg !== null).join('/') || '/')
         }
+      }
+      for (const route of endpointRoutes.filter(built)) {
+        if (route.keys.length) throw new Error(`${route.file}: a prerendered endpoint can't have params (it is written once, at its path)`)
+        if (typeof (await route.load()).GET !== 'function') throw new Error(`${route.file}: prerender needs a GET, which the build calls once`)
+        // Its file is public: a guard above it would never run (#872 review).
+        const guard = guardFiles(route.file, folders).flat().map((name) => `/${name}`).find((name) => guards[name])
+        if (guard) throw new Error(`${guard.slice(1)}: a guard runs per request, and ${route.path} is prerendered (a public file): drop its prerender, or move it out of the guarded folder`)
+        out.push(route.path)
       }
       return out.sort()
     },
@@ -1027,7 +1041,8 @@ export function createHandler(
       if (found) {
         // Its folders' guards first (#457), per request like the endpoint.
         try {
-          const stop = await guarded(found.route.file, false, { request, params: found.params, cookies, locals, url: new URL(request.url), platform: platforms.get(request) })
+          // A prerendered one (#872) is built once, a public file: under a guard it fails, in dev too, as a static page does.
+          const stop = await guarded(found.route.file, built(found.route), { request, params: found.params, cookies, locals, url: new URL(request.url), platform: platforms.get(request) })
           if (stop) {
             visitor.only = true
             // As callEndpoint() answers HEAD: the guard's answer without its body.
