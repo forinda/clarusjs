@@ -83,6 +83,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -90,6 +92,18 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: sh scripts/docker-smoke.sh
+      # #1799: cpanelStorage() uploads served by Apache in a cPanel-like account. On main always; on a PR only when it
+      # changes what that serves (the adapters, clarusjs), the stand-in, or this workflow.
+      - name: Does the cPanel stand-in need to run?
+        id: cpanel
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -z "$BASE" ] || git diff --name-only "$BASE"...HEAD | grep -qE '^(packages/(deploy|clarusjs)/|scripts/cpanel|\.github/workflows/ci\.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.cpanel.outputs.run == 'true'
+        run: sh scripts/cpanel-smoke.sh
 
   hosts:
     # #1627: the built site under Bun and Deno (examples/hosts' recipes; the Node hosts run in the check job's pnpm test).
