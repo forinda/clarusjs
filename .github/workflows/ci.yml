@@ -35,6 +35,8 @@ jobs:
       # The published packages and the examples (#891 P9): the two sites build in their own jobs, and nothing here reads
       # their output.
       - run: pnpm -r --filter '!@clarusjs/docs' --filter '!@clarusjs/ui-site' build
+      # What each published package ships, now that dist/ is built (#897·5; pnpm test ran it before the build)
+      - run: node --test scripts/tarballs.test.mjs
       # The VS Code extension packages (its grammar and snippet tests ran with pnpm test).
       - run: pnpm --filter clarusjs-vscode package
 
