@@ -57,3 +57,9 @@ Besides GitHub's tables, alerts and autolinks:
 
   The list gets the class `contains-task-list` and each item `task-list-item`, as on GitHub. A [quiz](./quizzes.md) keeps its own reading of the same list.
 - **Highlights** {since=0.17.0}. `==text==` marks ==a passage== with `<mark>`.
+- **Definition lists** {since=0.17.0}. A term on its own line, then each definition on a line starting with `: `:
+
+  ```md
+  Island
+  : A component that runs in the browser.
+  ```

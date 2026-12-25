@@ -281,3 +281,8 @@ test('#914·9: ==text== is highlighted, as <mark>; not in code', () => {
   const out = page('Keep ==this part== in mind, not `==code==`.\n')
   expect(out).toContain('<p>Keep <mark>this part</mark> in mind, not <code>==code==</code>.</p>')
 })
+
+test('#914·9: definition lists, a term then lines starting ": "', () => {
+  const out = page('Island\n: A component that runs in the browser.\n\nPage\n: A route.\n: Or a Markdown file.\n')
+  expect(out).toContain('<dl>\n<dt>Island</dt>\n<dd>A component that runs in the browser.</dd>\n<dt>Page</dt>\n<dd>A route.</dd>\n<dd>Or a Markdown file.</dd>\n</dl>')
+})

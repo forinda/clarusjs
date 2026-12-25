@@ -226,6 +226,10 @@ li { margin-bottom: 6px; }
 .contains-task-list { padding-left: 0; }
 .contains-task-list > .task-list-item { list-style: none; }
 .task-list-item-checkbox { margin: 0 0.4em 0 0; vertical-align: -0.1em; accent-color: var(--td-accent); }
+/* Definition lists (#914): the term bold, its definitions indented under it */
+dl { margin: 0 0 16px; }
+dt { font-weight: var(--ui-weight-semibold, 600); }
+dd { margin: 2px 0 10px 1.5em; }
 /* ==text== (#914): a tint of the accent, readable in both themes, rather than the browser's yellow */
 mark { background: color-mix(in srgb, var(--td-accent) 22%, transparent); color: inherit; padding: 0 0.15em; border-radius: var(--ui-radius-sm, 4px); }
 

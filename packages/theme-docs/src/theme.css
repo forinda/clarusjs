@@ -689,6 +689,15 @@
     vertical-align: -0.1em;
     accent-color: var(--td-accent);
   }
+  dl {
+    margin: 0 0 16px;
+  }
+  dt {
+    font-weight: var(--ui-weight-semibold, 600);
+  }
+  dd {
+    margin: 2px 0 10px 1.5em;
+  }
   mark {
     background: var(--td-accent);
     @supports (color: color-mix(in lab, red, red)) {

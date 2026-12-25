@@ -5,6 +5,7 @@ import { dirname, relative, resolve, sep } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 import MarkdownIt from 'markdown-it'
 import mark from 'markdown-it-mark'
+import deflist from 'markdown-it-deflist'
 import { parse as parseYaml } from 'yaml'
 import type { LanguageRegistration } from 'shiki/core'
 import type { Source } from 'clarusjs/vite'
@@ -216,7 +217,7 @@ const HEADING_WRAP = '<div class="heading-wrap">'
 
 function renderer(options: MarkdownOptions): Md {
   const md = new MarkdownIt({ html: true, linkify: true })
-  md.use(mark) // ==text== (#914)
+  md.use(mark).use(deflist) // ==text==, definition lists (#914)
   const titles = { ...TITLES, ...options.titles }
 
   // ::: type [title] … ::: (a longer fence, such as ::::, nests around a shorter one).
