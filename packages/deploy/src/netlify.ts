@@ -185,5 +185,9 @@ function writeNetlifyFunction(root: string, serverEntry: string, serverRoutes: A
 function netlifyConfig(serverRoutes: AdapterRoute[], fragments: boolean, prefix: string, redirects: string[]): { path: string[]; excludedPath?: string[]; preferStatic: true } {
   const path = serverRoutes.flatMap((r) => netlifyPaths(r, fragments).flatMap((p) => prefix && p === '/' ? [literal(prefix), `${literal(prefix)}/`] : literal(prefix) + p))
   if (prefix || !serverRoutes.some((r) => r.path === '/404')) return { path, preferStatic: true }
-  return { path: [...path, '/*'], ...(redirects.length ? { excludedPath: redirects } : {}), preferStatic: true }
+  // A redirect's path is left out of the function, so its _redirects rule answers, unless a server route serves it:
+  // the function always ran first there, and a conditional rule (Country=us) only covers some of its requests.
+  const served = path.map((p) => new URLPattern({ pathname: p }))
+  const excluded = redirects.filter((from) => !served.some((p) => p.test({ pathname: from })))
+  return { path: [...path, '/*'], ...(excluded.length ? { excludedPath: excluded } : {}), preferStatic: true }
 }

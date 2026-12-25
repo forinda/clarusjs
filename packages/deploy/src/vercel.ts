@@ -67,7 +67,7 @@ function writeVercelOutput({ root, client, server: { dir: server }, serverRoutes
     { handle: 'filesystem' },
     ...serverRoutes.map((route) => ({ src: vercelSource(route, prefix, fragments), dest: `/${FUNCTION}` })),
     // A server-rendered 404 page: what no file or server route answers goes to the function, which renders it.
-    ...(serverRoutes.some((r) => r.path === '/404') ? [{ src: `^${escape(prefix)}/.*$`, dest: `/${FUNCTION}` }] : []),
+    ...(serverRoutes.some((r) => r.path === '/404') ? [{ src: `^${escape(prefix)}(/.*)?$`, dest: `/${FUNCTION}` }] : []),
     ...(existsSync(resolve(client, '404.html')) ? [{ handle: 'error' }, { src: '.*', status: 404, dest: `${prefix}/404.html` }] : []),
   ]
   writeFileSync(resolve(output, 'config.json'), JSON.stringify({ version: 3, routes, overrides }, null, 2))

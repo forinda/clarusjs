@@ -234,3 +234,16 @@ test('a server-rendered 404 page answers unknown paths: every path reaches the w
     await lost.dispose()
   }
 }, 120_000)
+
+// #1836 review: Pages gives exclude priority over include, so /assets/* isn't excluded when a server route lives there.
+test('a server-rendered 404 page: a server route under /assets keeps /assets reaching the worker', async () => {
+  const app = site({
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'src/pages/404.tscl': '<h1>Lost</h1>',
+    'src/pages/assets/private.tscl': '<h1>Private {{ "server" }}</h1>',
+    'src/components/clicker.tscl': '<script>let n = state(0)</script><button type="button" (click)="n++">{{ n }}</button>',
+  })
+  await (await createBuilder({ root: app, configFile: false, customLogger: quiet, plugins: [cloudflare(), clarusjs({ routes: { '/*': 'static', '/404': 'server', '/assets/private': 'server' } })] })).buildApp()
+  const out = resolve(app, 'dist/client')
+  expect(JSON.parse(readFileSync(resolve(out, '_routes.json'), 'utf8'))).toEqual({ version: 1, include: ['/*'], exclude: [] })
+}, 120_000)

@@ -188,3 +188,20 @@ test('a server-rendered 404 page answers unknown paths: the function at /*, stat
   expect((globalThis as { __clEntriesRan?: number }).__clEntriesRan, 'a static route\'s entries() ran at request time').toBeUndefined()
   expect(await draft.text()).not.toContain('Post draft')
 }, 120_000)
+
+// #1836 review: a conditional _redirects rule (Country=us) only applies to some requests, so a server route's path
+// isn't excluded from the function for it; a path no server route serves still is, so its rule answers.
+test('a server-rendered 404 page: _redirects rules on a server route\'s path never exclude the function', async () => {
+  const app = site({
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'src/pages/404.tscl': '<h1>Lost</h1>',
+    'src/pages/hello.tscl': '<h1>Hello {{ "server" }}</h1>',
+    'public/_redirects': '/hello /us 302 Country=us\n/gone /  301\n',
+  }, 'clarus-netlify-404-cond-')
+  await (await createBuilder({ root: app, configFile: false, customLogger: quiet, plugins: [
+    clarusjs({ routes: { '/*': 'static', '/404': 'server', '/hello': 'server' } }),
+    netlify(),
+  ] })).buildApp()
+  const fn = await import(`${pathToFileURL(resolve(app, '.netlify/v1/functions/clarusjs-server.mjs')).href}?t=${Date.now()}`)
+  expect(fn.config.excludedPath).toEqual(['/gone'])
+}, 120_000)

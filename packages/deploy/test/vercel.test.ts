@@ -184,3 +184,21 @@ test('a server-rendered 404 page answers unknown paths: the function, after the 
   expect((globalThis as { __clEntriesRan?: number }).__clEntriesRan, 'a static route\'s entries() ran at request time').toBeUndefined()
   expect(draft.body).not.toContain('Post draft')
 }, 120_000)
+
+// #1836 review: under a base, the base itself (/docs, and /docs/ once its slash is rewritten) gets the 404 page too.
+test('a server-rendered 404 page under a base answers the bare base', async () => {
+  const root = site({
+    'src/pages/about.tscl': '<h1>About</h1>',
+    'src/pages/404.tscl': '<h1>Lost: {{ "server" }}</h1>',
+  })
+  await (await createBuilder({ root, base: '/docs/', configFile: false, customLogger: quiet, plugins: [vercel(), clarusjs({ routes: { '/*': 'static', '/404': 'server' } })] })).buildApp()
+  const out = resolve(root, '.vercel/output')
+  const alone = mkdtempSync(resolve(tmpdir(), 'clarus-vercel-fn-'))
+  cpSync(resolve(out, 'functions/clarusjs-server.func'), alone, { recursive: true })
+  const f: Fn = await import(pathToFileURL(resolve(alone, 'index.mjs')).href)
+  for (const url of ['https://site.example/docs', 'https://site.example/docs/', 'https://site.example/docs/nope']) {
+    const res = await emulate(out, f, url)
+    expect(res.status, url).toBe(404)
+    expect(unscoped(res.body), url).toContain('<h1>Lost: server</h1>')
+  }
+}, 120_000)

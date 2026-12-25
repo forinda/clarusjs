@@ -141,7 +141,8 @@ export function writeCloudflareWorker(client: string, server: string, serverRout
   const wanted = prefix ? [prefix, `${prefix}/*`] : notFound ? ['/*'] : listed
   // Checked on the final list: a long base makes a long rule too.
   const include = wanted.length > 100 || wanted.some((r) => r.length > 100) ? ['/*'] : wanted
-  const exclude = notFound && !prefix && existsSync(resolve(client, 'assets')) ? ['/assets/*'] : []
+  // Pages puts exclude before include: a server route under /assets keeps /assets reaching the worker (#1836 review)
+  const exclude = notFound && !prefix && existsSync(resolve(client, 'assets')) && !serverRoutes.some((r) => /^\/assets(\/|$)/.test(r.path)) ? ['/assets/*'] : []
   writeFileSync(routesFile, JSON.stringify({ version: 1, include, exclude }))
   writeFileSync(resolve(client, '.assetsignore'), `${WORKER}\n_routes.json\n`)
 }
