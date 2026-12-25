@@ -414,3 +414,14 @@ test('field (#1760): a required field marks its label in the danger colour; the 
   const plain = await page.locator('.demo:not(.example) label[for="demo-email"]').evaluate((el) => getComputedStyle(el, '::after').content)
   expect(plain).toBe('none')
 })
+
+// Vite 8's CSS minifier writes :dir(rtl) as a :lang() list, which a dir="rtl" attribute never matches: right to left
+// rules go by the attribute, so they hold in a built site.
+test('right to left in a built site: a submenu arrow mirrors under dir="rtl"', async ({ page }) => {
+  await page.goto('/components/menu')
+  const icon = page.locator('[data-part="menu-sub-icon"]').first()
+  await icon.waitFor({ state: 'attached' })
+  expect(await icon.evaluate((el) => getComputedStyle(el).scale)).toBe('none')
+  await icon.evaluate((el) => document.documentElement.setAttribute('dir', 'rtl'))
+  expect(await icon.evaluate((el) => getComputedStyle(el).scale)).toBe('-1 1')
+})

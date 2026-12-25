@@ -76,7 +76,7 @@
       transition: none;
     }
   }
-  :where([data-part='tree']:dir(rtl)) :where([role='treeitem'][aria-expanded]) > :where([data-part='tree-label'])::before {
+  :where([data-part='tree']:where([dir='rtl'] *, [dir='rtl'])) :where([role='treeitem'][aria-expanded]) > :where([data-part='tree-label'])::before {
     rotate: 135deg;
   }
   :where([data-part='tree']) :where([role='treeitem'][aria-expanded='true']) > :where([data-part='tree-label'])::before {

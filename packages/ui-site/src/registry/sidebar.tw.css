@@ -38,7 +38,7 @@
   :where([data-part='sidebar'] a[aria-current='page']) {
     @apply bg-(color:--ui-sidebar-accent) text-(color:--ui-sidebar-accent-fg) [box-shadow:inset_3px_0_0_var(--ui-accent)] forced-colors:underline;
   }
-  :where([data-part='sidebar'] a[aria-current='page']):dir(rtl) {
+  :where([data-part='sidebar'] a[aria-current='page']):where([dir='rtl'] *, [dir='rtl']) {
     @apply [box-shadow:inset_-3px_0_0_var(--ui-accent)];
   }
   :where([data-part='sidebar-trigger']) {

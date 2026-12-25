@@ -56,7 +56,7 @@
     color: var(--ui-sidebar-accent-fg);
     box-shadow: inset 3px 0 0 var(--ui-accent);
   }
-  :where([data-part='sidebar'] a[aria-current='page']):dir(rtl) {
+  :where([data-part='sidebar'] a[aria-current='page']):where([dir='rtl'] *, [dir='rtl']) {
     box-shadow: inset -3px 0 0 var(--ui-accent);
   }
   :where([data-part='sidebar-trigger']) {

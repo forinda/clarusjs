@@ -156,3 +156,11 @@ original. Rejected:
   would read it: a page, its fragments and its scripts come from one build, and a fragment from another deploy is
   already refused by its `cl-build` id. It would cost bytes on every page to guard a mix that can't happen. Instead,
   the contract (architecture.md §5) is frozen for each major version: minors only add parts an older runtime ignores.
+
+## CSS
+
+- **`:dir(rtl)` in shipped CSS** (batch 69). Vite 8 minifies CSS with Lightning CSS, which writes `:dir(rtl)` as
+  `:is(:lang(ar), :lang(he), …)` for its default browser targets. A `dir="rtl"` attribute never matches that, so a
+  built site silently lost every right-to-left rule (measured on ui.clarusjs.com: the submenu arrow, the switch thumb).
+  Right-to-left rules go by the attribute instead, `:where([dir='rtl'] *, [dir='rtl'])`, which keeps `ui.css`'s
+  zero-weight selectors. The limit: a `dir="ltr"` island inside a right-to-left page still matches, as `:dir()` wouldn't.

@@ -602,7 +602,7 @@
   :where([data-part='menu-sub-icon']:not(:has(*)))::before {
     content: '›';
   }
-  :where([data-part='menu-sub-icon']):dir(rtl) {
+  :where([data-part='menu-sub-icon']):where([dir='rtl'] *, [dir='rtl']) {
     scale: -1 1;
   }
   :where([data-part='menu-group'], [data-part='menu-radio-group'], [data-part='menu-sub']) {
@@ -2191,7 +2191,7 @@
       transition: none;
     }
   }
-  :where([data-part='tree']:dir(rtl)) :where([role='treeitem'][aria-expanded]) > :where([data-part='tree-label'])::before {
+  :where([data-part='tree']:where([dir='rtl'] *, [dir='rtl'])) :where([role='treeitem'][aria-expanded]) > :where([data-part='tree-label'])::before {
     rotate: 135deg;
   }
   :where([data-part='tree']) :where([role='treeitem'][aria-expanded='true']) > :where([data-part='tree-label'])::before {
@@ -2280,7 +2280,7 @@
     color: var(--ui-sidebar-accent-fg);
     box-shadow: inset 3px 0 0 var(--ui-accent);
   }
-  :where([data-part='sidebar'] a[aria-current='page']):dir(rtl) {
+  :where([data-part='sidebar'] a[aria-current='page']):where([dir='rtl'] *, [dir='rtl']) {
     box-shadow: inset -3px 0 0 var(--ui-accent);
   }
   :where([data-part='sidebar-trigger']) {
