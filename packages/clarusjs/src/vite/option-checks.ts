@@ -1,0 +1,83 @@
+// #1819: an option that has no effect where it's written is reported, from vite build (and dev) and clarusjs check, on
+// the file it's written in: an error when it can only be a mistake, a warning otherwise.
+//   - routes: a pattern no page or endpoint matches (warning)
+//   - headers: a pattern no route, public/ file or built asset matches (warning: it may be meant for a file to come)
+//   - a +guard.ts that exports no `guard` (error: every request under it answers 500)
+//   - a .load.ts that exports `loader` (or another load… name) and no `load` (error: the page gets no data)
+// A new option comes with a test for the place where it doesn't apply (AGENTS.md).
+
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { relative, resolve, sep } from 'node:path'
+import { exportedNames } from '../check/endpoint-exports.ts'
+import { isPageFile, routeFromFile } from '../server/handler.ts'
+import { routeMatches, type ModeTable } from '../server/modes.ts'
+import type { Folder } from '../server/folders.ts'
+
+export type OptionProblem = { file: string; severity: 'error' | 'warning'; message: string }
+
+const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === 'node_modules' || e.name.startsWith('.') ? [] : walk(resolve(dir, e.name))) : [resolve(dir, e.name)])) : [])
+const posix = (root: string, file: string) => relative(root, file).split(sep).join('/')
+
+/**
+ * Every route of the app, as their files name them ('/blog/[slug]'): its pages (any source's, Markdown too) and its
+ * endpoints, both as paths from the root ('src/pages/blog/[slug].md').
+ */
+export const appRoutes = (pages: string[], endpoints: string[], folders: Folder[]): string[] =>
+  [...new Set([...pages, ...endpoints].filter((f) => isPageFile(`/${f}`)).map((f) => routeFromFile(`/${f}`, folders)))]
+
+/** A URL pattern ('/blog/hello', '/blog/*') against a route ('/blog/[slug]'): whether some URL of the route matches it. */
+function urlMeets(pattern: string, route: string): boolean {
+  const folder = pattern.endsWith('/*')
+  const want = (folder ? pattern.slice(0, -2) : pattern).split('/').filter(Boolean)
+  const have = route.split('/').filter(Boolean)
+  for (let i = 0; i < want.length; i++) {
+    const seg = have[i]
+    if (seg === undefined) return false
+    if (/^\[\[?\.\.\./.test(seg)) return true // a catch-all takes the rest
+    if (!/^\[.+\]$/.test(seg) && seg !== want[i]) return false
+  }
+  return folder || have.length === want.length || (have.length === want.length + 1 && /^\[\[/.test(have[want.length]!))
+}
+
+/** `routes` and `headers` patterns that nothing matches: warnings on the config file. */
+export function optionWarnings(o: { file: string; routes?: ModeTable; headers?: Record<string, unknown> | false; routeList: string[]; publicFiles?: string[]; assetsDir?: string }): OptionProblem[] {
+  const out: OptionProblem[] = []
+  if (!o.routeList.length) return out
+  for (const pattern of Object.keys(o.routes ?? {})) {
+    if (!o.routeList.some((r) => routeMatches(r, pattern))) out.push({ file: o.file, severity: 'warning', message: `routes: '${pattern}' matches no page or endpoint (patterns are routes as their files name them: '/blog/*', '/account/[id]')` })
+  }
+  const assets = `/${(o.assetsDir ?? 'assets').replace(/^\/|\/$/g, '')}/`
+  for (const pattern of Object.keys(o.headers || {})) {
+    const folder = pattern.endsWith('/*') ? pattern.slice(0, -1) : undefined
+    const met = pattern === '/*' || o.routeList.some((r) => urlMeets(pattern, r))
+      || (o.publicFiles ?? []).some((f) => (folder ? f.startsWith(folder) : f === pattern))
+      || (folder ? folder.startsWith(assets) || assets.startsWith(folder) : pattern.startsWith(assets))
+    if (!met) out.push({ file: o.file, severity: 'warning', message: `headers: '${pattern}' matches no page, endpoint or public/ file` })
+  }
+  return out
+}
+
+/** The public/ folder's files, as the URL paths they're served at ('/robots.txt'). */
+export const publicPaths = (dir: string): string[] => walk(dir).map((f) => `/${posix(dir, f)}`)
+
+/** +guard.ts and .load.ts files whose exports nothing reads: errors on each file. */
+export function exportProblems(root: string, folders: Folder[]): OptionProblem[] {
+  const out: OptionProblem[] = []
+  const files = [...new Set([...walk(resolve(root, 'src')), ...folders.flatMap((f) => walk(resolve(root, f.dir)))])]
+  for (const path of files) {
+    const file = posix(root, path)
+    const guard = /(^|\/)\+guard\.(ts|js|mts|mjs)$/.test(file)
+    if (!guard && !file.endsWith('.load.ts')) continue
+    const names = exportedNames(readFileSync(path, 'utf8'))
+    if (!names) continue // doesn't parse, or export *: what it exports is unknown here
+    if (guard && !names.includes('guard')) {
+      const near = names.find((n) => n.toLowerCase() === 'guard' || n.toLowerCase().startsWith('guard'))
+      out.push({ file, severity: 'error', message: `${near ? `exports ${near}, not guard` : 'exports no guard'}: every request under it would answer 500 (export const guard = (context) => …)` })
+    }
+    if (!guard && !names.includes('load')) {
+      const near = names.find((n) => /^load/i.test(n))
+      if (near) out.push({ file, severity: 'error', message: `exports ${near}, which nothing reads: the page's data comes from load (export const load = (context) => …)` })
+    }
+  }
+  return out
+}
