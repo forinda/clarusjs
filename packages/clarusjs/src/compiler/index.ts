@@ -362,12 +362,13 @@ function fallThrough(parsed: ReturnType<typeof parse>, island: boolean): void {
   const meaningful = meaningfulOf(parsed.nodes)
   if (meaningful.length !== 1) return
   const top = meaningful[0]!
-  // An @if chain, one element per branch: each is the root (not in an island: its browser render lacks them).
+  // An @if chain, one element per branch: each is the root. An island (#825) ships the passed attributes for the
+  // branches its browser renders (an island, not any script: one that only declares ships nothing, #720).
   if (top.type === 'if') {
     const branches = top.branches.map((b) => meaningfulOf(b.children))
-    // An island, not any script: a script that only declares (defProps(), imports, types) ships nothing (#720).
-    if (island || branches.some((r) => r.length !== 1 || r[0]!.type !== 'element')) return
+    if (branches.some((r) => r.length !== 1 || r[0]!.type !== 'element')) return
     for (const [r] of branches) fallOnto(parsed, r as El, island)
+    if (island) shipping.set(parsed, '*')
     return
   }
   if (top.type === 'element') fallOnto(parsed, top, island)
@@ -384,8 +385,8 @@ const passable = new WeakSet<object>()
 function fallOnto(parsed: ReturnType<typeof parse>, root: El, island: boolean): void {
   // Not onto elements that load something (iframe, embed…): a spread could set what they load.
   if (SPREAD_REFUSED.has(root.tag.toLowerCase())) return
-  // ponytail: an island whose root is a component re-renders it in the browser, which doesn't have the passed attributes.
-  if (island && parsed.imports.some((i) => i.name === root.tag)) return
+  // An island whose root is a component re-renders it in the browser: it ships the passed attributes for that (#825).
+  if (island && parsed.imports.some((i) => i.name === root.tag)) shipping.set(parsed, '*')
   // The root's own [...] takes the passed attributes after its own keys (style aside: the fold below has it), so they
   // win; an island ships them all for it, since its spread is wired in the browser.
   const own = root.attrs.findIndex((a) => a.kind === 'prop' && a.name === '...')

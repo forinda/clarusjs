@@ -63,9 +63,9 @@ test('#720: the same @if / @else root with its inputs in the script form (props(
     const button = await render(child, "@import child from './child.tscl'\n<child aria-pressed=\"true\">x</child>\n")
     expect(tag(button, 'button'), ref).toBe('<button type="button" data-part="b" aria-pressed="true">')
   }
-  // An island's branches still get none: its browser render doesn't have the passed attributes.
+  // An island's branches get them too (#825): it ships them for the branches its browser renders.
   const island = await render("<script lang=\"ts\">\n  let open = state(false)\n</script>\n@if (open) {\n  <a href=\"/x\">open</a>\n} @else {\n  <button type=\"button\" (click)=\"open = true\">closed</button>\n}\n", "@import child from './child.tscl'\n<child data-x=\"1\" />\n")
-  expect(island).not.toContain('data-x')
+  expect(tag(island, 'button')).toContain('data-x="1"')
 })
 
 test('a top-level @if / @else with one element in each branch: the passed attributes land on the branch shown', async () => {

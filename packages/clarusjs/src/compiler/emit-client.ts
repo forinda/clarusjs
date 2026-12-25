@@ -60,6 +60,8 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
     rendersHtml && all.some((n) => n.kind === 'attr' && n.name !== '...' && !n.prop?.only) && 'attrHtml as __cl_attrHtml',
     // The root's spread of passed attributes (#463) is rendered by the server only: no spreadHtml for it here.
     rendersHtml && all.some((n) => n.kind === 'attr' && n.name === '...' && !('expr' in n.value && n.value.expr === '__cl_attrs')) && 'spreadHtml as __cl_spreadHtml',
+    // #825: an island's @if or component root takes the passed attributes in the branches the browser renders
+    rendersHtml && !!ir.passedBound && all.some((n) => n.kind === 'attr' && n.name === '...' && 'expr' in n.value && n.value.expr === '__cl_attrs') && 'passedHtml as __cl_passedHtml',
     rendersHtml && hasBlocks && 'blockHtml as __cl_blockHtml',
     rendersHtml && hasFors && 'forHtml as __cl_forHtml',
     hasRegions && 'regionHtml as __cl_regionHtml',
@@ -93,6 +95,9 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   out += `  const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";\n`
   // The passed attributes its root's own bindings would overwrite (#830 P3): the server ships them for this.
   if (ir.passedBound) out += `  let __cl_attrs = __cl_props.__cl_attrs ?? {};\n`
+  // ponytail: the data-cl- marks written on this island's tag reach a component root on the server only (the browser
+  // doesn't have them when it re-renders it); upgrade path: ship them with __cl_attrs.
+  if (all.some((n) => n.kind === 'component' && n.marks?.some((m) => m.expr.includes('__cl_opts')))) out += `  const __cl_opts = undefined;\n`
   if (ir.sends) out += `  __cl_declare(__cl_root, ${JSON.stringify(ir.sendNames)});\n`
   // emit('name', value, { reason, event }) (#442): false when the parent cancelled it.
   if (ir.sends) out += `  const emit = (name, value, info) => __cl_emit(__cl_root, name, value, info);\n`
