@@ -78,6 +78,9 @@ export function formFields(info: { files?: string[]; schemas: { body?: Schema } 
 export const withoutContentType = (headers: Record<string, string>): Record<string, string> =>
   Object.fromEntries(Object.entries(headers).filter(([k]) => k.toLowerCase() !== 'content-type'))
 
+// A picked file's name in a comment: as a JSON string, line separators escaped too, so no character of it ends the line
+const quoted = (name: string) => JSON.stringify(name).replace(/[\u2028\u2029]/g, (c) => (c === '\u2028' ? '\\u2028' : '\\u2029'))
+
 type Parts = { method: string; url: string; headers: Record<string, string>; body?: string; form?: FormField[] }
 
 /** The request as a fetch() call to paste; a form body as the FormData it builds. */
@@ -85,7 +88,7 @@ export function asFetch({ method, url, headers, body, form }: Parts): string {
   const lines: string[] = []
   const before = form ? ['const form = new FormData()', ...form.map((f) => f.kind === 'text'
     ? `form.append(${JSON.stringify(f.name)}, ${JSON.stringify(f.value)})`
-    : `form.append(${JSON.stringify(f.name)}, file) // ${f.filenames?.length ? `${f.filenames.join(', ')}: ` : ''}a File, from an <input type="file">`)] : []
+    : `form.append(${JSON.stringify(f.name)}, file) // ${f.filenames?.length ? `${f.filenames.map(quoted).join(', ')}: ` : ''}a File, from an <input type="file">`)] : []
   if (method !== 'GET') lines.push(`  method: ${JSON.stringify(method)},`)
   if (Object.keys(headers).length) lines.push(`  headers: ${JSON.stringify(headers)},`)
   // The body as typed, as Run sends it: parsing and re-printing would round big numbers. JSON goes as the object it
@@ -105,7 +108,8 @@ export function asCurl({ method, url, headers, body, form }: Parts): string {
   // A form: text with --form-string (-F would read a value starting with @ or < from a file), each file by its name
   if (form) for (const f of form) {
     if (f.kind === 'text') parts.push(`--form-string ${q(`${f.name}=${f.value}`)}`)
-    else for (const name of f.filenames?.length ? f.filenames : ['file']) parts.push(`-F ${q(`${f.name}=@${name}`)}`)
+    // the name in double quotes, \ and " escaped: curl reads ; , and " in a -F value as its own syntax (type=, a list)
+    else for (const name of f.filenames?.length ? f.filenames : ['file']) parts.push(`-F ${q(`${f.name}=@"${name.replace(/[\\"]/g, '\\$&')}"`)}`)
   }
   else if (body !== undefined) parts.push(`--data-raw ${q(body)}`)
   return parts.join(' \\\n  ')

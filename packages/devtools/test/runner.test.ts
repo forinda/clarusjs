@@ -122,8 +122,8 @@ test('a form body as code: FormData for fetch (no content-type: the browser sets
   expect(asFetch({ method: 'POST', url: '/api/talks', headers: {}, form })).toBe([
     'const form = new FormData()',
     'form.append("title", "Ada\'s @talk")',
-    'form.append("video", file) // clip.mp4: a File, from an <input type="file">',
-    'form.append("slides", file) // a.pdf, b.pdf: a File, from an <input type="file">',
+    'form.append("video", file) // "clip.mp4": a File, from an <input type="file">',
+    'form.append("slides", file) // "a.pdf", "b.pdf": a File, from an <input type="file">',
     'form.append("cover", file) // a File, from an <input type="file">',
     'await fetch("/api/talks", {',
     '  method: "POST",',
@@ -143,4 +143,15 @@ test('a form body as code: FormData for fetch (no content-type: the browser sets
 
 test('withoutContentType: a form body drops a typed content-type, whatever its case', () => {
   expect(withoutContentType({ 'Content-Type': 'application/json', authorization: 'Bearer x' })).toEqual({ authorization: 'Bearer x' })
+})
+
+test('review: a picked file\'s name can\'t leave the comment it\'s in (fetch) or add options to -F (curl)', () => {
+  const form = [{ name: 'doc', kind: 'file' as const, value: '', filenames: ['a\nalert(1)//\u2028b.txt', 'x;type=text/html,"q\\.txt'] }]
+  const fetchCode = asFetch({ method: 'POST', url: '/u', headers: {}, form })
+  expect(fetchCode.split('\n').filter((l) => l.startsWith('form.append'))).toHaveLength(1)
+  expect(fetchCode).not.toMatch(/[\u2028\u2029]/)
+  expect(fetchCode).toContain('// "a\\nalert(1)//\\u2028b.txt", "x;type=text/html,\\"q\\\\.txt": a File')
+  const curl = asCurl({ method: 'POST', url: 'https://x.test/u', headers: {}, form })
+  expect(curl).toContain(`-F 'doc=@"a`)
+  expect(curl).toContain(`-F 'doc=@"x;type=text/html,\\"q\\\\.txt"'`)
 })
