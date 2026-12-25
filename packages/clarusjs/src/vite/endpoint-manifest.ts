@@ -15,10 +15,13 @@ const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
 type JsonSchema = Record<string, unknown>
 type Part = 'params' | 'query' | 'body' | 'response'
 /** One endpoint: its route and file, and per method its params and schemas (null: a schema with no JSON Schema). */
-export type EndpointEntry = { route: string; file: string; methods: { method: string; params: string[]; schemas: Partial<Record<Part, JsonSchema | null>>; bodyOptional?: true; notes?: string[] }[] }
+export type EndpointEntry = { route: string; file: string; methods: { method: string; params: string[]; schemas: Partial<Record<Part, JsonSchema | null>>; bodyOptional?: true; files?: string[]; notes?: string[] }[] }
 
-/** What one method's handler says of itself: its defineHandler() schemas as JSON Schema (null: none), and why one is missing. */
-export type MethodInfo = { schemas: Partial<Record<Part, JsonSchema | null>>; bodyOptional?: true; notes: string[] }
+/**
+ * What one method's handler says of itself: its defineHandler() schemas as JSON Schema (null: none), the fields its
+ * `files` handlers take (a multipart body), and why a schema is missing.
+ */
+export type MethodInfo = { schemas: Partial<Record<Part, JsonSchema | null>>; bodyOptional?: true; files?: string[]; notes: string[] }
 
 /**
  * A defineHandler() handler's schemas as JSON Schema, through Standard JSON Schema (null, with a note, for one without it or
@@ -71,7 +74,8 @@ export function methodSchemas(handler: unknown): MethodInfo {
       notes.push(`${part}: its JSON Schema failed: ${why}`)
     }
   }
-  return { schemas, ...(bodyOptional ? { bodyOptional } : {}), notes }
+  const files = own?.files && typeof own.files === 'object' ? Object.keys(own.files) : []
+  return { schemas, ...(bodyOptional ? { bodyOptional } : {}), ...(files.length ? { files } : {}), notes }
 }
 
 /** How endpointEntries() learns a defineHandler() module's schemas: by its /src/… id and the methods it exports. */
@@ -98,6 +102,11 @@ const SCALAR = new Set(['string', 'number', 'integer', 'boolean'])
 const formable = (schema: JsonSchema) => schema.type === 'object' && typeof schema.properties === 'object' && schema.properties !== null
   && Object.values(schema.properties as Record<string, JsonSchema>).every((p) => [p.type].flat().every((t) => SCALAR.has(t as string) || t === 'null'))
 const bodyContent = (schema: JsonSchema) => Object.fromEntries(['application/json', ...(formable(schema) ? ['application/x-www-form-urlencoded', 'multipart/form-data'] : [])].map((type) => [type, { schema }]))
+// A handler with files takes only multipart/form-data: its file fields are binary strings beside the body's text fields
+const multipartContent = (schema: JsonSchema, files: string[]) => {
+  const properties = { ...((schema as { properties?: Record<string, unknown> }).properties ?? {}), ...Object.fromEntries(files.map((f) => [f, { type: 'string', format: 'binary' }])) }
+  return { 'multipart/form-data': { schema: { ...schema, type: 'object', properties } } }
+}
 const paramsOf = (route: string) => [...route.matchAll(/\[(?:\[?\.\.\.)?([^\]]+)\]/g)].map((m) => m[1]!)
 
 /**
@@ -154,8 +163,8 @@ export async function endpointEntries(root: string, describe: Describe, folders:
     // An export * module's methods are known only by loading it (as the server does).
     const info = !methods || usesEndpoint(readFileSync(resolve(root, file), 'utf8')) ? await describe(`/${file}`, methods) : {}
     entries.push({ route, file, methods: (methods ?? Object.keys(info)).map((method) => {
-      const { schemas = {}, bodyOptional, notes = [] } = info[method] ?? {}
-      return { method, params: paramsOf(route), schemas, ...(bodyOptional ? { bodyOptional } : {}), ...(notes.length ? { notes } : {}) }
+      const { schemas = {}, bodyOptional, files = [], notes = [] } = info[method] ?? {}
+      return { method, params: paramsOf(route), schemas, ...(bodyOptional ? { bodyOptional } : {}), ...(files.length ? { files } : {}), ...(notes.length ? { notes } : {}) }
     }) })
   }
   return entries.sort((a, b) => (a.route < b.route ? -1 : 1))
@@ -208,7 +217,7 @@ export function toOpenApi(entries: EndpointEntry[], info: { title: string; versi
     const item: Record<string, unknown> = (paths[path] ??= {}) // [id] and [...id] are both /{id}
     if (sources[path]) item['x-clarusjs-note'] = [`${sources[path]} and ${route} (${file}) map to this path`]
     sources[path] = sources[path] ? `${sources[path]}, ${route} (${file})` : `${route} (${file})`
-    for (const { method, params, schemas: own, bodyOptional, notes } of methods) {
+    for (const { method, params, schemas: own, bodyOptional, files, notes } of methods) {
       const taken = item[method.toLowerCase()] as { 'x-clarusjs-note'?: string[] } | undefined
       if (taken) { (taken['x-clarusjs-note'] ??= []).push(`${method} ${route} (${file}) maps to this path too, and is left out`); continue }
       const schemas = Object.fromEntries(Object.entries(own).map(([part, s]) => [part, hoist(s, components)])) as typeof own
@@ -226,7 +235,7 @@ export function toOpenApi(entries: EndpointEntry[], info: { title: string; versi
         operationId,
         tags: [tag],
         ...(parameters.length ? { parameters } : {}),
-        ...('body' in schemas ? { requestBody: { required: !bodyOptional, content: bodyContent(schemas.body ?? {}) } } : {}),
+        ...('body' in schemas || files?.length ? { requestBody: { required: !bodyOptional, content: files?.length ? multipartContent(schemas.body ?? {}, files) : bodyContent(schemas.body ?? {}) } } : {}),
         responses: {
           '200': 'response' in schemas ? { description: 'OK', content: { 'application/json': { schema: schemas.response ?? {} } } } : { description: 'OK' },
           ...(checked ? { '400': PROBLEM } : {}),

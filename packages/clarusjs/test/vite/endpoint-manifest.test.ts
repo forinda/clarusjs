@@ -229,3 +229,16 @@ test('review: a bigint or Date default inside an object or array default is kept
   expect(body.range.default).toEqual({ from: '1970-01-01T00:00:00.000Z', max: '9' })
   expect(() => JSON.stringify(info)).not.toThrow()
 })
+
+test('a handler that takes files lists their fields, for the devtools runner to send a form', async () => {
+  const root = project({ 'src/pages/api/talks.ts': "import { defineHandler } from 'clarusjs/server'\nexport const POST = 1\n" })
+  const entries = await endpointEntries(root, fromModules(async () => ({
+    POST: defineHandler({ body: z.object({ title: z.string() }), files: { video() {}, poster() {} } }, () => null),
+  })))
+  expect(entries[0]!.methods[0]).toMatchObject({ method: 'POST', files: ['video', 'poster'] })
+  // OpenAPI: only multipart, the files as binary fields beside the body's
+  const doc = toOpenApi(entries, { title: 'A', version: '1' }) as any
+  const content = doc.paths['/api/talks'].post.requestBody.content
+  expect(Object.keys(content)).toEqual(['multipart/form-data'])
+  expect(content['multipart/form-data'].schema.properties).toMatchObject({ title: { type: 'string' }, video: { type: 'string', format: 'binary' }, poster: { type: 'string', format: 'binary' } })
+})
