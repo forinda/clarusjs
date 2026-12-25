@@ -11,7 +11,9 @@
   import { withBase } from '#devtools/runner.ts'
 
   // One row per page, and per method of an endpoint (#1726): a file's GET and POST are two endpoints, run on their own
-  type Row = { key: number; route: number; method: string; pattern: string; badge: string; tone: Tone; file: string }
+  type Row = { key: number; route: number; method: string; pattern: string; badge: string; tone: Tone; file: string; page: boolean }
+  // Which rows show: a large app has hundreds; pages or endpoints alone, the search applying within
+  type Kind = 'all' | 'page' | 'endpoint'
   type Detail = { shown: boolean; pattern: string; method: string; file: string; badge: string; tone: Tone; runs: string[]; parts: { label: string; files: string[] }[]; page: boolean }
   const NONE: Detail = { shown: false, pattern: '', method: '', file: '', badge: '', tone: 'neutral', runs: [], parts: [], page: false }
 
@@ -20,10 +22,19 @@
   let detail = state<Detail>(NONE)
   let alone = state(false)
   let query = state('')
+  let kind = state<Kind>('all')
+  const counts = derived(() => ({ all: rows.length, page: rows.filter((r) => r.page).length, endpoint: rows.filter((r) => !r.page).length }))
   const shownRows = derived(() => {
-    const keep = visible(rows.map((r) => ({ text: `${r.pattern} ${r.badge} ${r.file}`, depth: 0 })), query)
-    return rows.filter((_, i) => keep[i])
+    const ofKind = kind === 'all' ? rows : rows.filter((r) => r.page === (kind === 'page'))
+    const keep = visible(ofKind.map((r) => ({ text: `${r.pattern} ${r.badge} ${r.file}`, depth: 0 })), query)
+    return ofKind.filter((_, i) => keep[i])
   })
+  const KINDS: { value: Kind; label: string; none: string }[] = [
+    { value: 'all', label: 'All', none: 'route' },
+    { value: 'page', label: 'Pages', none: 'page' },
+    { value: 'endpoint', label: 'Endpoints', none: 'endpoint' },
+  ]
+  const noneOf = derived(() => KINDS.find((k) => k.value === kind)!.none)
   // Where Go goes: picked from the paths entries() gives (a searchable combobox), or typed when it gives none
   let paths = state<{ value: string; label: string }[]>([])
   let path = state('')
@@ -35,7 +46,7 @@
     all.routes = await dt.call<DevRoute[]>('routes')
     const order = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
     const sorted = (ms: string[]) => [...ms].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99))
-    rows = all.routes.flatMap((r, route) => (r.kind === 'endpoint' && r.methods?.length ? sorted(r.methods) : ['']).map((method) => ({ route, method, pattern: r.pattern, badge: routeBadge(method ? { ...r, methods: [method] } : r), tone: routeTone(r), file: r.file })))
+    rows = all.routes.flatMap((r, route) => (r.kind === 'endpoint' && r.methods?.length ? sorted(r.methods) : ['']).map((method) => ({ route, method, pattern: r.pattern, badge: routeBadge(method ? { ...r, methods: [method] } : r), tone: routeTone(r), file: r.file, page: r.kind === 'page' })))
       .map((r, key) => ({ ...r, key }))
     const was = detail.shown ? rows.findIndex((r) => r.pattern === detail.pattern && r.method === detail.method) : -1
     if (was >= 0) void select(was)
@@ -92,9 +103,17 @@
     <p class="dt-empty">Open this panel from the devtools button on a page of your app.</p>
   }
   @if (rows.length) {
-    <input type="search" class="dt-input dt-search" aria-label="Search routes" placeholder="Search routes, modes, methods or files…" [value]="query" (input)="query = $event.target.value" />
+    <div class="dt-filter-bar">
+      <fieldset class="dt-kinds">
+        <legend class="dt-visually-hidden">Show</legend>
+        @for (k of KINDS; track k.value) {
+          <label class="dt-kind"><input type="radio" name="route-kind" [value]="k.value" [checked]="kind === k.value" (change)="kind = k.value" />{{ k.label }} ({{ counts[k.value] }})</label>
+        }
+      </fieldset>
+      <input type="search" class="dt-input dt-search" aria-label="Search routes" placeholder="Search routes, modes, methods or files…" [value]="query" (input)="query = $event.target.value" />
+    </div>
     @if (!shownRows.length) {
-      <p class="dt-empty">No route matches "{{ query }}"</p>
+      <p class="dt-empty">No {{ noneOf }} matches "{{ query }}"</p>
     }
   }
   <ul class="dt-rows" aria-label="Routes" [hidden]="!shownRows.length">

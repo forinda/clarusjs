@@ -123,6 +123,28 @@ test('#1653: the Routes tab lists routes, shows where each part runs, and naviga
   await expect(page.getByRole('heading', { name: 'Item 2' })).toBeVisible()
 })
 
+test('the Routes tab filters to pages or endpoints, with a count each, and the search applies within the filter', async ({ page }) => {
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  const list = panel.getByRole('list', { name: 'Routes' })
+  const rows = list.getByRole('listitem')
+  const show = panel.getByRole('group', { name: 'Show' })
+  await expect(list.getByRole('button', { name: /^\/api\/ping/ })).toBeVisible()
+  const total = await rows.count()
+  await expect(show.getByRole('radio', { name: `All (${total})` })).toBeChecked()
+  await show.getByRole('radio', { name: /^Endpoints \(\d+\)$/ }).check()
+  await expect(rows).not.toHaveCount(0)
+  for (const text of await rows.allTextContents()) expect(text).toContain('endpoint')
+  await show.getByRole('radio', { name: /^Pages \(\d+\)$/ }).check()
+  for (const text of await rows.allTextContents()) expect(text).not.toContain('endpoint')
+  await expect(list.getByRole('button', { name: /^\/items\/\[id\]/ })).toBeVisible()
+  // the search narrows within the filter: an endpoint's name finds nothing among the pages
+  await panel.getByRole('searchbox', { name: 'Search routes' }).fill('ping')
+  await expect(panel.getByText('No page matches "ping"')).toBeVisible()
+  await show.getByRole('radio', { name: /^Endpoints/ }).check()
+  await expect(rows).toHaveCount(1)
+})
+
 test('#1653: the Diagnostics tab runs clarusjs check, and a finding opens its file at its line', async ({ page }) => {
   const asked: string[] = []
   await page.route('**/__open-in-editor?**', (route) => { asked.push(new URL(route.request().url()).searchParams.get('file')!); return route.fulfill({ status: 200 }) })
