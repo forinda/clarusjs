@@ -1,5 +1,17 @@
 # @clarusjs/ui-primitives
 
+## 0.10.0
+
+### Minor Changes
+
+- [#1831](https://github.com/forinda/clarusjs/pull/1831) [`336cb5c`](https://github.com/forinda/clarusjs/commit/336cb5c5b00d2d06e21bf15a0672e6ec2af482de) Thanks [@forinda](https://github.com/forinda)! - Combobox takes a `name`: the pick goes with a form as a hidden input, one per pick with `multiple`, as `chip-input`'s do. They're disabled until it attaches, so a form without JavaScript posts a `<select>` fallback alone ([#1830](https://github.com/forinda/clarusjs/issues/1830)).
+
+### Patch Changes
+
+- [#1831](https://github.com/forinda/clarusjs/pull/1831) [`40222f2`](https://github.com/forinda/clarusjs/commit/40222f2eb10125acf60a4a0e66680028fb56c30f) Thanks [@forinda](https://github.com/forinda)! - Combobox: the list scrolls to keep the highlighted option in sight as the arrow keys, Home and End move it, and when it opens on a pick further down, as listbox does ([#1829](https://github.com/forinda/clarusjs/issues/1829)).
+- Updated dependencies [[`a22d436`](https://github.com/forinda/clarusjs/commit/a22d436fe3abc034cc0c30800039b7887598ddf1), [`75befd0`](https://github.com/forinda/clarusjs/commit/75befd011e725a1561eddf394ded0fd9c1d06d43), [`56e0263`](https://github.com/forinda/clarusjs/commit/56e02638114f5d1932f568e4c6ba230964c5282d), [`940b418`](https://github.com/forinda/clarusjs/commit/940b418e44e2da7ce9a6e986d23601da0a92a707), [`5b47fc9`](https://github.com/forinda/clarusjs/commit/5b47fc91e3db99d324d929bcd58d5bf4ee263eda), [`8747351`](https://github.com/forinda/clarusjs/commit/8747351bf3abe595a13f0d5a57303ba16d1e652d), [`737ac5e`](https://github.com/forinda/clarusjs/commit/737ac5eb4977d4110e90874bb32111e3db202cc4), [`03f4545`](https://github.com/forinda/clarusjs/commit/03f4545a558107c147daf7f7ba825b33995679e7), [`7409d7d`](https://github.com/forinda/clarusjs/commit/7409d7d2d8962fa646496253c66ce3dfabee912a)]:
+  - clarusjs@0.40.0
+
 ## 0.9.1
 
 ### Patch Changes

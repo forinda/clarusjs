@@ -1,5 +1,29 @@
 # clarusjs
 
+## 0.40.0
+
+### Minor Changes
+
+- [#1817](https://github.com/forinda/clarusjs/pull/1817) [`737ac5e`](https://github.com/forinda/clarusjs/commit/737ac5eb4977d4110e90874bb32111e3db202cc4) Thanks [@forinda](https://github.com/forinda)! - `resource()` can refetch when the connection comes back: `refetch: { online: true }` runs it again on the `online` event, hidden pages too, so a resource that failed offline recovers by itself instead of waiting for focus, an interval or `refetch()` ([#923](https://github.com/forinda/clarusjs/issues/923)).
+
+### Patch Changes
+
+- [#1831](https://github.com/forinda/clarusjs/pull/1831) [`a22d436`](https://github.com/forinda/clarusjs/commit/a22d436fe3abc034cc0c30800039b7887598ddf1) Thanks [@forinda](https://github.com/forinda)! - `clarusjs check` accepts a model's field bound two ways on a component's tag (`<name-field [(value)]="value.city" />`), as it already did on an `<input>`: the write goes to the parent. A read-only input bound that way is still refused ([#1826](https://github.com/forinda/clarusjs/issues/1826)).
+
+- [#1831](https://github.com/forinda/clarusjs/pull/1831) [`75befd0`](https://github.com/forinda/clarusjs/commit/75befd011e725a1561eddf394ded0fd9c1d06d43) Thanks [@forinda](https://github.com/forinda)! - A submit error at a path no field has (`''`, or one no field is bound to) no longer blocks the form: a new submit drops it and calls `submit` again, since there's no field the visitor could change to clear it ([#1828](https://github.com/forinda/clarusjs/issues/1828)).
+
+- [#1831](https://github.com/forinda/clarusjs/pull/1831) [`56e0263`](https://github.com/forinda/clarusjs/commit/56e02638114f5d1932f568e4c6ba230964c5282d) Thanks [@forinda](https://github.com/forinda)! - A field component inside an `[engine]` form attaches when it comes after the form (`attach="interaction"`, or a slower script): writing a message no longer removes the markers of a `{{ }}` inside the message element, so the field's island finds its holes. The message goes between them ([#1827](https://github.com/forinda/clarusjs/issues/1827)).
+
+- [#1824](https://github.com/forinda/clarusjs/pull/1824) [`940b418`](https://github.com/forinda/clarusjs/commit/940b418e44e2da7ce9a6e986d23601da0a92a707) Thanks [@forinda](https://github.com/forinda)! - A component's loader runs when the project is reached through a symlink or, on Windows, a short path (`C:\Users\RUNNER~1`): the build named the loader by one path and the server looked it up by the other, so the component rendered without its data.
+
+- [#1824](https://github.com/forinda/clarusjs/pull/1824) [`5b47fc9`](https://github.com/forinda/clarusjs/commit/5b47fc91e3db99d324d929bcd58d5bf4ee263eda) Thanks [@forinda](https://github.com/forinda)! - A built server keeps layout and component loader data when a guard, loader or `src/server.ts` imports `clarusjs/server`: that import loaded a second copy of the handler, which replaced the store `loaded()` reads, so in production layouts and components rendered without their loaders' data ([#1816](https://github.com/forinda/clarusjs/issues/1816)).
+
+- [#1824](https://github.com/forinda/clarusjs/pull/1824) [`8747351`](https://github.com/forinda/clarusjs/commit/8747351bf3abe595a13f0d5a57303ba16d1e652d) Thanks [@forinda](https://github.com/forinda)! - The endpoint manifest lists a `defineHandler()`'s `files` fields, and the OpenAPI document describes such an endpoint's body as `multipart/form-data` only, with each file field as a binary string beside the body schema's fields (it offered JSON, which can't carry a file).
+
+- [#1817](https://github.com/forinda/clarusjs/pull/1817) [`03f4545`](https://github.com/forinda/clarusjs/commit/03f4545a558107c147daf7f7ba825b33995679e7) Thanks [@forinda](https://github.com/forinda)! - The published browser runtime no longer carries TypeScript's import-rewrite helper, which did nothing there (its dynamic imports are absolute URLs): about 230 B gzip less in the island loader and as much in the fragment navigator, on every site that installs clarusjs ([#919](https://github.com/forinda/clarusjs/issues/919)).
+
+- [#1824](https://github.com/forinda/clarusjs/pull/1824) [`7409d7d`](https://github.com/forinda/clarusjs/commit/7409d7d2d8962fa646496253c66ce3dfabee912a) Thanks [@forinda](https://github.com/forinda)! - `clarusjs serve` and `vite preview` answer unknown paths with the site's 404 page when that page is rendered per request (every route `'server'`, so there is no `404.html`), instead of a plain "Not Found" ([#1821](https://github.com/forinda/clarusjs/issues/1821)).
+
 ## 0.39.1
 
 ### Patch Changes
