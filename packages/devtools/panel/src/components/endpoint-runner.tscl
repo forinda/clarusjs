@@ -11,7 +11,7 @@
 <script lang="ts">
   import { browser, effect } from 'clarusjs/runtime'
   import { bridge } from '#devtools/bridge.ts'
-  import { asCurl, asFetch, fillPath, formFields, issuesOf, mergeHeaders, readStore, writeStore, sampleOf, statusTone, timingsOf, toQuery, withBase, withoutContentType, type EndpointEntry, type FormField } from '#devtools/runner.ts'
+  import { asCurl, asFetch, bytes, fillPath, formFields, issuesOf, jsonRows, previewKind, mergeHeaders, readStore, writeStore, sampleOf, statusTone, timingsOf, toQuery, withBase, withoutContentType, type EndpointEntry, type FormField, type PreviewKind } from '#devtools/runner.ts'
 
   const props = defProps<{ /** The endpoint's route pattern. */ pattern: string; /** Its method (#1726: a row per method); without one, a Method field picks it. */ method?: string }>()
 
@@ -20,7 +20,8 @@
   // A form body's field; `fixed` ones come from the handler (its files, its body schema), the others were added here
   type Field = FormField & { id: number; fixed: boolean }
   type Saved = { params: Record<string, string>; query: string; headers: string; body: string; mode?: Mode; fields?: Omit<Field, 'filenames'>[] }
-  type Answer = { status: number; tone: string; ms: string; by: string; steps: { step: string; ms: number; file: string }[]; headers: { name: string; value: string }[]; body: string; issues: { path: string; message: string }[] }
+  // The body as text (JSON, HTML, text), or a file kept as an object URL (an image, media, a PDF, other bytes)
+  type Answer = { status: number; tone: string; ms: string; by: string; steps: { step: string; ms: number; file: string }[]; headers: { name: string; value: string }[]; body: string; issues: { path: string; message: string }[]; kind: PreviewKind; type: string; size: number; url: string; filename: string; json: unknown }
 
   let methods = state<{ value: string; label: string }[]>([])
   let method = state('')
@@ -42,15 +43,26 @@
   let problem = state('')
   let copied = state('')
   let answer = state<Answer | null>(null)
+  // The request and its answer stacked, or side by side (on a wide panel; panel.css), kept for every endpoint
+  const LAYOUT = 'clarusjs-devtools:run-layout'
+  let layout = state<'stack' | 'side'>('stack')
+  // Raw text or the preview (a JSON tree, the page, the image…); folded JSON paths
+  let view = state<'raw' | 'preview'>('raw')
+  let folded = state<string[]>([])
+  const rows = derived(() => (answer?.kind === 'json' ? jsonRows(answer.json, new Set(folded)) : []))
+  let objectUrl = ''
+  const forget = () => { if (objectUrl) URL.revokeObjectURL(objectUrl); objectUrl = '' }
   const all = { entry: undefined as EndpointEntry | undefined }
   const KEY = (m: string) => `clarusjs-devtools:run:${props.pattern}:${m}`
   const json = (value: unknown) => JSON.stringify(value, null, 2)
 
   async function load(pattern: string, fixed = '') {
+    forget()
     answer = null
     problem = ''
     method = '' // Run is off (its !method) until this method's form is ready: never the last row's request (#1726 review)
     shared = readStore(localStorage, SHARED, '{}')
+    layout = readStore(localStorage, LAYOUT, 'stack') === 'side' ? 'side' : 'stack'
     const entries = await bridge()?.call<EndpointEntry[]>('endpoints').catch(() => [] as EndpointEntry[]) ?? []
     if (pattern !== props.pattern || fixed !== (props.method ?? '')) return
     all.entry = entries.find((e) => e.route === pattern)
@@ -77,6 +89,11 @@
     mode = saved?.mode ?? (info?.files?.length ? 'form' : 'json')
     notes = info?.notes ?? []
     answer = null
+  }
+
+  function setLayout(value: 'stack' | 'side') {
+    layout = value
+    writeStore(localStorage, LAYOUT, value)
   }
 
   function setShared(value: string) {
@@ -140,10 +157,15 @@
     try {
       const t = performance.now()
       const res = await fetch(r.url, r.init)
-      const text = await res.text()
+      // Read as bytes: an image or a file read as text would be garbled
+      const blob = await res.blob()
       const ms = Math.round(performance.now() - t)
-      let shown = text, parsed: unknown
-      if (/json/.test(res.headers.get('content-type') ?? '')) {
+      const type = res.headers.get('content-type') ?? ''
+      const kind = previewKind(type)
+      const textual = kind === 'json' || kind === 'html' || kind === 'text'
+      const text = textual ? await blob.text() : ''
+      let shown = textual ? text : `${type || 'no content-type'}, ${bytes(blob.size)}`, parsed: unknown
+      if (kind === 'json') {
         try { parsed = JSON.parse(text); shown = json(parsed) } catch {}
       }
       writeStore(localStorage, key, JSON.stringify(saved))
@@ -154,7 +176,13 @@
         steps: timingsOf(res.headers.get('server-timing')),
         headers: [...res.headers].filter(([n]) => n !== 'server-timing' && n !== 'x-clarusjs-answered-by').map(([name, value]) => ({ name, value })),
         body: shown, issues: issuesOf(parsed),
+        kind: kind === 'json' && parsed === undefined ? 'text' : kind, type, size: blob.size, json: parsed,
+        url: textual ? '' : (forget(), objectUrl = URL.createObjectURL(blob)),
+        filename: /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'response',
       }
+      // JSON and text read best as text; a page, an image, media or a file as themselves
+      view = kind === 'json' || kind === 'text' ? 'raw' : 'preview'
+      folded = []
     } catch (err) {
       if (pattern === props.pattern && sent === method) problem = `The request failed: ${(err as Error).message}`
     } finally {
@@ -189,6 +217,25 @@
     prepare(method)
   }
 
+  function fold(path: string) {
+    folded = folded.includes(path) ? folded.filter((p) => p !== path) : [...folded, path]
+  }
+
+  // The HTML answer goes in by script: srcdoc is static-only in templates (it loads a page); sandbox="" keeps its scripts off
+  const page = (el: HTMLIFrameElement) => effect(() => { el.srcdoc = answer?.kind === 'html' ? answer.body : '' })
+
+  function download() {
+    if (!answer?.url) return
+    const a = document.createElement('a')
+    a.href = answer.url
+    a.download = answer.filename
+    a.click()
+  }
+
+  function openFile() {
+    if (answer?.url) window.open(answer.url, '_blank', 'noopener')
+  }
+
   function open(file: string) {
     bridge()?.openInEditor(file)
   }
@@ -197,7 +244,16 @@
   if (browser) effect(() => { const p = props.pattern, m = props.method ?? ''; queueMicrotask(() => void load(p, m)) })
 </script>
 
-<section class="dt-run" aria-label="Run a request">
+<section class="dt-run" aria-label="Run a request" [data-layout]="layout">
+  <div class="dt-run-layout">
+    <fieldset class="dt-kinds">
+      <legend class="dt-visually-hidden">Layout</legend>
+      <label class="dt-kind"><input type="radio" name="run-layout" value="stack" [checked]="layout === 'stack'" (change)="setLayout('stack')" />Stacked</label>
+      <label class="dt-kind"><input type="radio" name="run-layout" value="side" [checked]="layout === 'side'" (change)="setLayout('side')" />Side by side</label>
+    </fieldset>
+    <span class="dt-hint dt-run-narrow">Side by side when the panel is wider</span>
+  </div>
+  <div class="dt-run-panes">
   <form class="dt-card-body dt-run-form" (submit)="send($event)">
     <div class="dt-run-row">
       @if (methods.length && !props.method) {
@@ -323,8 +379,49 @@
         </ul>
       }
       <div class="dt-field">
-        <span class="dt-label">Body</span>
-        <pre class="dt-code" data-testid="body">{{ answer.body }}</pre>
+        <div class="dt-body-head">
+          <span class="dt-label">Body</span>
+          @if (answer.kind !== 'text') {
+            <fieldset class="dt-kinds">
+              <legend class="dt-visually-hidden">Show the body</legend>
+              <label class="dt-kind"><input type="radio" name="body-view" value="raw" [checked]="view === 'raw'" (change)="view = 'raw'" />Raw</label>
+              <label class="dt-kind"><input type="radio" name="body-view" value="preview" [checked]="view === 'preview'" (change)="view = 'preview'" />Preview</label>
+            </fieldset>
+          }
+        </div>
+        @if (view === 'raw' || answer.kind === 'text') {
+          <pre class="dt-code" data-testid="body">{{ answer.body }}</pre>
+        } @else if (answer.kind === 'json') {
+          <ul class="dt-code dt-json-rows" aria-label="JSON">
+            @for (row of rows; track row.path) {
+              <li [style.padding-left]="row.depth * 14 + 'px'">
+                @if (row.fold) {
+                  <button type="button" class="dt-fold" [aria-expanded]="row.open ? 'true' : 'false'" [aria-label]="(row.open ? 'Fold ' : 'Unfold ') + (row.key || 'all')" (click)="fold(row.path)">{{ row.open ? '▾' : '▸' }}</button>
+                }
+                @if (row.key) {
+                  <span class="dt-json-key">{{ row.key }}:</span>
+                }
+                <span [class.dt-json-size]="row.fold">{{ row.text }}</span>
+              </li>
+            }
+          </ul>
+        } @else if (answer.kind === 'html') {
+          <iframe class="dt-preview-frame" title="HTML preview" sandbox="" [use]="page"></iframe>
+        } @else if (answer.kind === 'image') {
+          <img class="dt-preview-media" [src]="answer.url" [alt]="'The answer, an image (' + answer.type + ', ' + bytes(answer.size) + ')'" />
+        } @else if (answer.kind === 'audio') {
+          <audio class="dt-preview-media" controls [src]="answer.url"></audio>
+        } @else if (answer.kind === 'video') {
+          <video class="dt-preview-media" controls [src]="answer.url"></video>
+        } @else {
+          <div class="dt-preview-file">
+            <span class="dt-mono">{{ answer.type || 'no content-type' }}, {{ bytes(answer.size) }}</span>
+            @if (answer.kind === 'pdf') {
+              <button type="button" class="dt-btn" (click)="openFile()">Open</button>
+            }
+            <button type="button" class="dt-btn" (click)="download()">Download</button>
+          </div>
+        }
       </div>
       <details class="dt-headers">
         <summary class="dt-label">Headers ({{ answer.headers.length }})</summary>
@@ -337,5 +434,8 @@
         <p class="dt-hint">The browser hides Set-Cookie from fetch(): see the Network panel for cookies.</p>
       </details>
     </section>
+  } @else {
+    <p class="dt-empty dt-answer-empty">Run the request: its answer shows here.</p>
   }
+  </div>
 </section>

@@ -261,3 +261,29 @@ body:has(#devtools-tab-plugins[aria-selected='true']) .dt-title > [data-tab='plu
 .dt-form-name { overflow: hidden; text-overflow: ellipsis; font-size: 0.8125rem; }
 .dt-file-input { font: inherit; font-size: 0.8125rem; color: var(--ui-fg); min-width: 0; }
 .dt-form-remove { padding: 0 8px; }
+
+/* The runner's answer: raw text or a preview by its type */
+.dt-body-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-2); }
+.dt-json-rows { list-style: none; margin: 0; white-space: normal; }
+.dt-json-rows li { display: flex; align-items: baseline; gap: 4px; min-height: 1.4em; white-space: pre; }
+.dt-fold { width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius-sm); background: none; color: var(--ui-muted); font: inherit; cursor: pointer; }
+.dt-fold:hover { color: var(--ui-fg); }
+.dt-json-rows li:has(.dt-fold) { min-height: 24px; align-items: center; }
+.dt-fold:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 1px; }
+.dt-json-key { color: var(--ui-accent); }
+.dt-json-size { color: var(--ui-muted); }
+.dt-preview-frame { width: 100%; height: 16rem; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-sm); background: #fff; }
+.dt-preview-media { display: block; max-width: 100%; max-height: 20rem; border-radius: var(--ui-radius-sm); }
+.dt-preview-file { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-2); }
+
+/* The runner's layout: stacked, or the request and its answer side by side once the panel has room for both */
+.dt-run { container-type: inline-size; }
+.dt-run-layout { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-2); padding: var(--ui-space-2) var(--ui-space-3) 0; }
+.dt-run-narrow, .dt-answer-empty { display: none; }
+.dt-run[data-layout='side'] .dt-run-narrow { display: inline; }
+@container (min-width: 46rem) {
+  .dt-run[data-layout='side'] .dt-run-narrow { display: none; }
+  .dt-run[data-layout='side'] .dt-run-panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .dt-run[data-layout='side'] .dt-answer, .dt-run[data-layout='side'] .dt-answer-empty { border-left: 1px solid var(--ui-border); border-top: 0; position: sticky; top: 0; }
+  .dt-run[data-layout='side'] .dt-answer-empty { display: block; margin: 0; padding: var(--ui-space-3); }
+}

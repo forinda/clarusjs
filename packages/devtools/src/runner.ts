@@ -159,3 +159,32 @@ export const statusTone = (status: number): 'success' | 'info' | 'warning' | 'da
 
 /** A site path under the app's base (Vite's `base`, from the bridge): `/api/ping` is `/docs/api/ping` under `/docs/`. */
 export const withBase = (base: string | undefined, path: string): string => (base ?? '/').replace(/\/$/, '') + path
+
+/** How an answer's body is shown, by its content-type: as text (with a tree for JSON), rendered, played, or as a file. */
+export type PreviewKind = 'json' | 'html' | 'image' | 'audio' | 'video' | 'pdf' | 'text' | 'binary'
+export function previewKind(contentType: string): PreviewKind {
+  const type = contentType.split(';')[0]!.trim().toLowerCase()
+  if (!type) return 'text'
+  if (type === 'application/json' || type.endsWith('+json')) return 'json'
+  if (type === 'text/html') return 'html'
+  if (type.startsWith('image/')) return 'image'
+  if (type.startsWith('audio/')) return 'audio'
+  if (type.startsWith('video/')) return 'video'
+  if (type === 'application/pdf') return 'pdf'
+  if (type.startsWith('text/') || /^application\/(xml|javascript|x-www-form-urlencoded|x-ndjson)$/.test(type) || type.endsWith('+xml')) return 'text'
+  return 'binary'
+}
+
+/** A JSON value as rows (no recursion in a template): a row per value, a folded object or array without its children. */
+export type JsonRow = { path: string; depth: number; key: string; text: string; fold: boolean; open: boolean }
+export function jsonRows(value: unknown, folded: Set<string>, path = '', depth = 0, key = ''): JsonRow[] {
+  if (value === null || typeof value !== 'object') return [{ path, depth, key, text: JSON.stringify(value) ?? String(value), fold: false, open: false }]
+  const list = Array.isArray(value)
+  const entries: [string, unknown][] = list ? value.map((v, i) => [String(i), v]) : Object.entries(value)
+  const open = !folded.has(path)
+  const head: JsonRow = { path, depth, key, text: list ? `[${entries.length}]` : `{${entries.length}}`, fold: true, open }
+  return [head, ...(open ? entries.flatMap(([k, v]) => jsonRows(v, folded, list ? `${path}[${k}]` : `${path}.${k}`, depth + 1, k)) : [])]
+}
+
+/** A size to read: 512 B, 2.0 KB, 3.0 MB. */
+export const bytes = (n: number): string => (n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 ** 2).toFixed(1)} MB`)

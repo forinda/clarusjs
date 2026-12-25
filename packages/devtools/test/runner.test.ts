@@ -1,6 +1,6 @@
 // #1656: the endpoint runner's pieces: a request prefilled from an endpoint's JSON Schemas, sent, and its answer read.
 import { expect, test } from 'vitest'
-import { asCurl, asFetch, fillPath, mergeHeaders, readStore, writeStore, issuesOf, sampleOf, statusTone, timingsOf, toQuery, withBase, formFields, withoutContentType } from '../src/runner.ts'
+import { asCurl, asFetch, fillPath, mergeHeaders, readStore, writeStore, issuesOf, sampleOf, statusTone, timingsOf, toQuery, withBase, formFields, withoutContentType, previewKind, jsonRows, bytes } from '../src/runner.ts'
 
 test('sampleOf: a value of the schema\'s shape, taking its default, example, const or first choice', () => {
   expect(sampleOf({ type: 'object', properties: { name: { type: 'string' }, age: { type: 'integer', minimum: 18 }, admin: { type: 'boolean' }, tags: { type: 'array', items: { type: 'string' } }, kind: { enum: ['a', 'b'] }, size: { type: 'number', default: 3 }, mail: { type: 'string', examples: ['a@b.c'] }, v: { const: 2 } } }))
@@ -134,15 +134,51 @@ test('a form body as code: FormData for fetch (no content-type: the browser sets
   expect(asCurl({ method: 'POST', url: 'https://x.test/api/talks', headers: {}, form })).toBe([
     "curl -X POST 'https://x.test/api/talks'",
     `  --form-string 'title=Ada'\\''s @talk'`,
-    "  -F 'video=@clip.mp4'",
-    "  -F 'slides=@a.pdf'",
-    "  -F 'slides=@b.pdf'",
-    "  -F 'cover=@file'",
+    `  -F 'video=@"clip.mp4"'`,
+    `  -F 'slides=@"a.pdf"'`,
+    `  -F 'slides=@"b.pdf"'`,
+    `  -F 'cover=@"file"'`,
   ].join(' \\\n'))
 })
 
 test('withoutContentType: a form body drops a typed content-type, whatever its case', () => {
   expect(withoutContentType({ 'Content-Type': 'application/json', authorization: 'Bearer x' })).toEqual({ authorization: 'Bearer x' })
+})
+
+test('previewKind: how an answer is shown, by its content-type', () => {
+  expect(previewKind('application/json; charset=utf-8')).toBe('json')
+  expect(previewKind('application/problem+json')).toBe('json')
+  expect(previewKind('text/html; charset=utf-8')).toBe('html')
+  expect(previewKind('image/png')).toBe('image')
+  expect(previewKind('image/svg+xml')).toBe('image')
+  expect(previewKind('audio/mpeg')).toBe('audio')
+  expect(previewKind('video/mp4')).toBe('video')
+  expect(previewKind('application/pdf')).toBe('pdf')
+  expect(previewKind('text/plain')).toBe('text')
+  expect(previewKind('application/xml')).toBe('text')
+  expect(previewKind('text/event-stream')).toBe('text')
+  expect(previewKind('application/octet-stream')).toBe('binary')
+  expect(previewKind('')).toBe('text')
+})
+
+test('jsonRows: a JSON value as rows to fold, a folded object or array showing its size', () => {
+  const value = { user: { name: 'Ada', tags: ['a', 'b'] }, ok: true }
+  expect(jsonRows(value, new Set())).toEqual([
+    { path: '', depth: 0, key: '', text: '{2}', fold: true, open: true },
+    { path: '.user', depth: 1, key: 'user', text: '{2}', fold: true, open: true },
+    { path: '.user.name', depth: 2, key: 'name', text: '"Ada"', fold: false, open: false },
+    { path: '.user.tags', depth: 2, key: 'tags', text: '[2]', fold: true, open: true },
+    { path: '.user.tags[0]', depth: 3, key: '0', text: '"a"', fold: false, open: false },
+    { path: '.user.tags[1]', depth: 3, key: '1', text: '"b"', fold: false, open: false },
+    { path: '.ok', depth: 1, key: 'ok', text: 'true', fold: false, open: false },
+  ])
+  expect(jsonRows(value, new Set(['.user'])).map((r) => r.path)).toEqual(['', '.user', '.ok'])
+})
+
+test('bytes: a size to read', () => {
+  expect(bytes(512)).toBe('512 B')
+  expect(bytes(2048)).toBe('2.0 KB')
+  expect(bytes(3 * 1024 * 1024)).toBe('3.0 MB')
 })
 
 test('review: a picked file\'s name can\'t leave the comment it\'s in (fetch) or add options to -F (curl)', () => {

@@ -188,7 +188,7 @@ test('#1653: the Components and Routes lists can be searched', async ({ page }) 
 
   await panel.getByRole('tab', { name: 'Routes' }).click()
   const routes = panel.getByRole('list', { name: 'Routes' })
-  await expect(routes.getByRole('button')).toHaveCount(7) // /, /admin, /items/[id], /api/items GET and POST (#1726), /api/ping, /api/upload
+  await expect(routes.getByRole('button')).toHaveCount(8) // /, /admin, /items/[id], /api/items GET and POST (#1726), /api/ping, /api/sample, /api/upload
   await panel.getByRole('searchbox', { name: 'Search routes' }).fill('ping')
   await expect(routes.getByRole('button')).toHaveText([/^\/api\/ping/])
 })
@@ -292,6 +292,41 @@ test('the runner sends any endpoint a form body on request, and can add a field'
   await run.getByRole('button', { name: 'Add a text field' }).click()
   await run.getByRole('textbox', { name: 'Field name' }).last().fill('note')
   await expect(run.getByTestId('code-fetch')).toContainText('form.append("note", "")')
+})
+
+test('the runner previews an answer by its type: a JSON tree to fold, HTML with its scripts off, an image, a file to download', async ({ page }) => {
+  const run = await runner(page, /^\/api\/sample endpoint · GET/)
+  const answer = run.getByRole('region', { name: 'Response' })
+  const ask = async (as: string) => {
+    await run.getByRole('textbox', { name: 'Query (JSON)' }).fill(JSON.stringify(as ? { as } : {}))
+    await run.getByRole('button', { name: 'Run' }).click()
+    await expect(answer.getByTestId('status')).toHaveText('200')
+  }
+  await ask('')
+  await answer.getByRole('radio', { name: 'Preview' }).check()
+  const tree = answer.getByRole('list', { name: 'JSON' })
+  await expect(tree).toContainText('"Ada"')
+  await tree.getByRole('button', { name: 'Fold user' }).click()
+  await expect(tree).not.toContainText('"Ada"')
+  await expect(tree).toContainText('{2}')
+
+  await ask('html')
+  const frame = answer.locator('iframe[title="HTML preview"]')
+  await expect(frame).toHaveAttribute('sandbox', '')
+  await expect(answer.frameLocator('iframe[title="HTML preview"]').getByRole('heading', { name: 'Hi from HTML' })).toBeVisible()
+  expect(await page.title()).not.toBe('ran') // its script never ran
+  await answer.getByRole('radio', { name: 'Raw' }).check()
+  await expect(answer.getByTestId('body')).toContainText('<h1>Hi from HTML</h1>')
+
+  await ask('png')
+  await answer.getByRole('radio', { name: 'Preview' }).check()
+  await expect(answer.getByRole('img', { name: 'The answer, an image (image/png, 70 B)' })).toBeVisible()
+
+  await ask('bin')
+  await expect(answer).toContainText('application/octet-stream, 1.5 KB')
+  const download = page.waitForEvent('download')
+  await answer.getByRole('button', { name: 'Download' }).click()
+  expect((await download).suggestedFilename()).toBe('data.bin')
 })
 
 test('the runner\'s shared headers go with every endpoint\'s request (its own headers win), are named under the copy, and are kept', async ({ page }) => {
@@ -434,6 +469,29 @@ test('#1722: the panel floats: dragged by its title bar, kept where it was put, 
   expect(Math.abs(box.x - moved.x)).toBeLessThan(2)
   await win.getByRole('button', { name: 'Close the devtools' }).click()
   await expect(win).toBeHidden()
+})
+
+test('the runner lays out stacked or side by side, kept; side by side only when the panel is wide enough', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  let run = await runner(page, /^\/api\/ping endpoint · GET/)
+  await run.getByRole('button', { name: 'Run' }).click()
+  const win = page.getByRole('complementary', { name: 'clarusjs devtools' })
+  const form = () => run.locator('form').boundingBox()
+  const answer = () => run.getByRole('region', { name: 'Response' }).boundingBox()
+  await expect(run.getByRole('radio', { name: 'Stacked' })).toBeChecked()
+  expect((await answer())!.y).toBeGreaterThan((await form())!.y + (await form())!.height - 1) // below
+  await win.evaluate((el) => { el.style.width = '1200px' })
+  await run.getByRole('radio', { name: 'Side by side' }).check()
+  await expect.poll(async () => { const f = (await form())!; return (await answer())!.x >= f.x + f.width - 1 }).toBe(true) // beside
+  expect(Math.abs((await answer())!.y - (await form())!.y)).toBeLessThan(4) // at the same height
+  // narrow: stacked whatever the choice, and it says why
+  await win.evaluate((el) => { el.style.width = '480px' })
+  await expect.poll(async () => { const f = (await form())!; return (await answer())!.y >= f.y + f.height - 1 }).toBe(true)
+  await expect(run.getByText('Side by side when the panel is wider')).toBeVisible()
+  // kept
+  await page.reload()
+  run = await runner(page, /^\/api\/ping endpoint · GET/)
+  await expect(run.getByRole('radio', { name: 'Side by side' })).toBeChecked()
 })
 
 // #1722: the runner's fields sit apart at the panel's width, none over another
