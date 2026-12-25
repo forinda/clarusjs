@@ -103,6 +103,11 @@
         cursor: not-allowed;
         pointer-events: none;
       }
+      /* An item's panel is a flow-root: its content's margins stay inside it, so an exclusive group's swap ends without
+         a jump (#910). Only the accordion's: on a tab panel it would override [hidden]. */
+      :where([data-part='accordion-item']) > :where([data-part='panel']) {
+        display: flow-root;
+      }
       :where([data-part='panel']) {
         padding: 0 calc(var(--ui-space) * 0.5) var(--ui-space-3);
         color: var(--ui-muted);

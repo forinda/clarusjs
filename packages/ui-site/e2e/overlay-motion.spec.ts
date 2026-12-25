@@ -85,3 +85,27 @@ for (const name of ['accordion', 'collapsible']) test(`${name}: opens to its hei
   await page.emulateMedia({ reducedMotion: 'reduce' })
   expect((await frameAfter(item, 'open')).height).toBe(full)
 })
+
+// #910: in an exclusive group one item closes as another opens. With margins inside a panel (a paragraph's), the
+// heights tweened, then the group jumped by the margin in the last frame; the panel is a flow-root now, so they stay in it.
+test('accordion: an exclusive swap ends without a jump', async ({ page }) => {
+  await page.goto('/components/accordion')
+  const group = page.locator('.demo').filter({ has: page.locator('[data-part="accordion-item"][open]') }).first()
+  // The same content in both panels, with margins: the group's height should not move at all.
+  await group.evaluate((g) => {
+    for (const panel of g.querySelectorAll('[data-part="panel"]')) panel.innerHTML = '<p style="margin: 15px 0">One</p><p style="margin: 15px 0">Two</p>'
+  })
+  const steps = await group.evaluate((g) => new Promise<number[]>((done) => {
+    const closed = [...g.querySelectorAll('details')].find((d) => !d.open)!
+    const ys: number[] = []
+    closed.querySelector('summary')!.click()
+    const t0 = performance.now()
+    const tick = () => {
+      ys.push(g.getBoundingClientRect().height)
+      if (performance.now() - t0 < 500) requestAnimationFrame(tick)
+      else done(ys.slice(1).map((y, i) => Math.abs(y - ys[i]!)))
+    }
+    requestAnimationFrame(tick)
+  }))
+  expect(Math.max(...steps)).toBeLessThan(4)
+})
