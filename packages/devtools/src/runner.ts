@@ -1,7 +1,7 @@
 // The endpoint runner's pieces (#1656): a request prefilled from an endpoint's JSON Schemas (api.endpoints()), and its
 // answer read back. Plain functions; the panel's Routes tab uses them.
 
-type Schema = { type?: string | string[]; format?: string; pattern?: string; properties?: Record<string, Schema>; items?: Schema; enum?: unknown[]; const?: unknown; default?: unknown; examples?: unknown[]; minimum?: number; anyOf?: Schema[]; oneOf?: Schema[] } | null | undefined
+type Schema = { type?: string | string[]; format?: string; pattern?: string; properties?: Record<string, Schema>; items?: Schema; enum?: unknown[]; const?: unknown; default?: unknown; examples?: unknown[]; minimum?: number; required?: string[]; anyOf?: Schema[]; oneOf?: Schema[] } | null | undefined
 
 /** An endpoint as api.endpoints() gives it (clarusjs/src/vite/endpoint-manifest.ts, EndpointEntry). */
 export type EndpointEntry = { route: string; file: string; methods: { method: string; params: string[]; schemas: Partial<Record<'params' | 'query' | 'body' | 'response', Schema>>; bodyOptional?: true; files?: string[]; notes?: string[] }[] }
@@ -61,18 +61,31 @@ const isJson = (s: string) => {
   return /^\s*[[{]/.test(s) && (s.match(/-?\d+(\.\d+)?([eE][+-]?\d+)?/g) ?? []).every((n) => String(Number(n)) === n)
 }
 
-/** A form body's field: text, or files (from an <input type="file">; only their names reach the code). */
-export type FormField = { name: string; kind: 'text' | 'file'; value: string; filenames?: string[] }
+/** A form body's field: text, or files (from an <input type="file">; only their names reach the code). `off`: not sent. */
+export type FormField = { name: string; kind: 'text' | 'file'; value: string; filenames?: string[]; off?: boolean }
 
-/** A form's fields for a method: its file fields (defineHandler's files), then its body schema's other fields as text. */
+/**
+ * A form's fields for a method: its file fields (defineHandler's files), then its body schema's other fields as text.
+ * An object's fields are dotted names (account.email), as the server nests them: a text field holds text, never JSON
+ * for an object. A file field's own path, and what's under it, isn't a text field.
+ */
 export function formFields(info: { files?: string[]; schemas: { body?: Schema } }, now = new Date()): FormField[] {
   const files = info.files ?? []
-  const text = Object.entries(info.schemas.body?.properties ?? {}).filter(([name]) => !files.includes(name)).map(([name, schema]) => {
+  const filed = (name: string) => files.some((f) => f === name || f.startsWith(`${name}.`) || name.startsWith(`${f}.`))
+  // An optional field starts off: sent empty, a min(1) or a format would refuse it; left out, it passes
+  const text = (parent: Schema | undefined, at: string, optional: boolean): FormField[] => Object.entries((parent?.properties ?? {}) as Record<string, Schema>).flatMap(([key, schema]) => {
+    const name = at ? `${at}.${key}` : key
+    const off = optional || !(parent?.required ?? []).includes(key)
+    if (files.includes(name) || (filed(name) && !schema?.properties)) return []
+    if (schema?.properties && typeof schema.properties === 'object') return text(schema, name, off)
     const v = sampleOf(schema, now)
-    return { name, kind: 'text' as const, value: v !== null && typeof v === 'object' ? JSON.stringify(v) : String(v ?? '') }
+    return [{ name, kind: 'text' as const, value: v !== null && typeof v === 'object' ? JSON.stringify(v) : String(v ?? ''), ...(off ? { off } : {}) }]
   })
-  return [...files.map((name) => ({ name, kind: 'file' as const, value: '' })), ...text]
+  return [...files.map((name) => ({ name, kind: 'file' as const, value: '' })), ...text(info.schemas.body, '', false)]
 }
+
+// The fields a form sends: named, not turned off, and a file field only with files picked (Run sends no part for one)
+const sent = (form: FormField[]) => form.filter((f) => f.name && !f.off && (f.kind === 'text' || f.filenames?.length))
 
 /** A form body's headers: the browser writes multipart's content-type, with its boundary, so a typed one goes. */
 export const withoutContentType = (headers: Record<string, string>): Record<string, string> =>
@@ -86,9 +99,10 @@ type Parts = { method: string; url: string; headers: Record<string, string>; bod
 /** The request as a fetch() call to paste; a form body as the FormData it builds. */
 export function asFetch({ method, url, headers, body, form }: Parts): string {
   const lines: string[] = []
-  const before = form ? ['const form = new FormData()', ...form.map((f) => f.kind === 'text'
-    ? `form.append(${JSON.stringify(f.name)}, ${JSON.stringify(f.value)})`
-    : `form.append(${JSON.stringify(f.name)}, file) // ${f.filenames?.length ? `${f.filenames.map(quoted).join(', ')}: ` : ''}a File, from an <input type="file">`)] : []
+  // A file: one append per file picked, each a File from an <input type="file"> (one: file; more: file1, file2…)
+  const before = form ? ['const form = new FormData()', ...sent(form).flatMap((f) => f.kind === 'text'
+    ? [`form.append(${JSON.stringify(f.name)}, ${JSON.stringify(f.value)})`]
+    : f.filenames!.map((n, i, all) => `form.append(${JSON.stringify(f.name)}, file${all.length > 1 ? i + 1 : ''}) // ${quoted(n)}: a File, from an <input type="file">`))] : []
   if (method !== 'GET') lines.push(`  method: ${JSON.stringify(method)},`)
   if (Object.keys(headers).length) lines.push(`  headers: ${JSON.stringify(headers)},`)
   // The body as typed, as Run sends it: parsing and re-printing would round big numbers. JSON goes as the object it
@@ -106,10 +120,10 @@ export function asCurl({ method, url, headers, body, form }: Parts): string {
   const verb = method === 'GET' ? '' : method === 'HEAD' ? '--head ' : `-X ${method} `
   const parts = [`curl ${verb}${q(url)}`, ...Object.entries(headers).map(([k, v]) => `-H ${q(`${k}: ${v}`)}`)]
   // A form: text with --form-string (-F would read a value starting with @ or < from a file), each file by its name
-  if (form) for (const f of form) {
+  if (form) for (const f of sent(form)) {
     if (f.kind === 'text') parts.push(`--form-string ${q(`${f.name}=${f.value}`)}`)
     // the name in double quotes, \ and " escaped: curl reads ; , and " in a -F value as its own syntax (type=, a list)
-    else for (const name of f.filenames?.length ? f.filenames : ['file']) parts.push(`-F ${q(`${f.name}=@"${name.replace(/[\\"]/g, '\\$&')}"`)}`)
+    else for (const name of f.filenames!) parts.push(`-F ${q(`${f.name}=@"${name.replace(/[\\"]/g, '\\$&')}"`)}`)
   }
   else if (body !== undefined) parts.push(`--data-raw ${q(body)}`)
   return parts.join(' \\\n  ')
@@ -175,7 +189,10 @@ export function previewKind(contentType: string): PreviewKind {
   return 'binary'
 }
 
-/** A JSON value as rows (no recursion in a template): a row per value, a folded object or array without its children. */
+/**
+ * A JSON value as rows (no recursion in a template): a row per value, a folded object or array without its children.
+ * A row's path is a JSON Pointer (/a~1b/0): keys holding . or / can't make two values share one.
+ */
 export type JsonRow = { path: string; depth: number; key: string; text: string; fold: boolean; open: boolean }
 export function jsonRows(value: unknown, folded: Set<string>, path = '', depth = 0, key = ''): JsonRow[] {
   if (value === null || typeof value !== 'object') return [{ path, depth, key, text: JSON.stringify(value) ?? String(value), fold: false, open: false }]
@@ -183,7 +200,7 @@ export function jsonRows(value: unknown, folded: Set<string>, path = '', depth =
   const entries: [string, unknown][] = list ? value.map((v, i) => [String(i), v]) : Object.entries(value)
   const open = !folded.has(path)
   const head: JsonRow = { path, depth, key, text: list ? `[${entries.length}]` : `{${entries.length}}`, fold: true, open }
-  return [head, ...(open ? entries.flatMap(([k, v]) => jsonRows(v, folded, list ? `${path}[${k}]` : `${path}.${k}`, depth + 1, k)) : [])]
+  return [head, ...(open ? entries.flatMap(([k, v]) => jsonRows(v, folded, `${path}/${k.replace(/~/g, '~0').replace(/\//g, '~1')}`, depth + 1, k)) : [])]
 }
 
 /** A size to read: 512 B, 2.0 KB, 3.0 MB. */

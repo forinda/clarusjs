@@ -5,7 +5,7 @@ import { z } from 'zod'
 // and a small limit, so a larger file answers 413.
 export const POST = defineHandler(
   {
-    body: z.object({ title: z.string().min(1), doc: z.object({ filename: z.string(), size: z.number() }) }),
+    body: z.object({ title: z.string().min(1), note: z.string().min(1).optional(), doc: z.object({ filename: z.string(), size: z.number() }) }),
     bodyLimit: 4096,
     files: {
       async doc({ filename, stream }) {
@@ -15,5 +15,5 @@ export const POST = defineHandler(
       },
     },
   },
-  ({ body }) => ({ title: body.title, doc: body.doc }),
+  ({ body }) => ({ title: body.title, note: body.note ?? null, doc: body.doc }),
 )

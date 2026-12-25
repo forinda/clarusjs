@@ -9,7 +9,7 @@
 @import uiTab from '@clarusjs/ui-primitives/tab.tscl'
 @import uiTabPanel from '@clarusjs/ui-primitives/tab-panel.tscl'
 <script lang="ts">
-  import { browser, effect } from 'clarusjs/runtime'
+  import { browser, effect, onDispose } from 'clarusjs/runtime'
   import { bridge } from '#devtools/bridge.ts'
   import { asCurl, asFetch, bytes, fillPath, formFields, issuesOf, jsonRows, previewKind, mergeHeaders, readStore, writeStore, sampleOf, statusTone, timingsOf, toQuery, withBase, withoutContentType, type EndpointEntry, type FormField, type PreviewKind } from '#devtools/runner.ts'
 
@@ -52,6 +52,9 @@
   const rows = derived(() => (answer?.kind === 'json' ? jsonRows(answer.json, new Set(folded)) : []))
   let objectUrl = ''
   const forget = () => { if (objectUrl) URL.revokeObjectURL(objectUrl); objectUrl = '' }
+  // Gone (another route picked, or a page): its answer's bytes go, and a request still on its way makes no new URL
+  let gone = false
+  onDispose(() => { gone = true; forget() })
   const all = { entry: undefined as EndpointEntry | undefined }
   const KEY = (m: string) => `clarusjs-devtools:run:${props.pattern}:${m}`
   const json = (value: unknown) => JSON.stringify(value, null, 2)
@@ -85,7 +88,10 @@
     picked.clear()
     const own = info ? formFields(info) : []
     const kept = saved?.fields?.filter((f) => !f.fixed) ?? []
-    fields = [...own.map((f) => ({ ...f, value: saved?.fields?.find((x) => x.fixed && x.name === f.name)?.value ?? f.value, id: nextId++, fixed: true })), ...kept.map((f) => ({ ...f, id: nextId++ }))]
+    fields = [...own.map((f) => {
+      const was = saved?.fields?.find((x) => x.fixed && x.name === f.name)
+      return { ...f, value: was?.value ?? f.value, ...(was?.off ? { off: true } : {}), id: nextId++, fixed: true }
+    }), ...kept.map((f) => ({ ...f, id: nextId++ }))]
     mode = saved?.mode ?? (info?.files?.length ? 'form' : 'json')
     notes = info?.notes ?? []
     answer = null
@@ -109,6 +115,15 @@
     const files = [...((e.target as HTMLInputElement).files ?? [])]
     picked.set(id, files)
     setField(id, { filenames: files.map((f) => f.name) })
+  }
+
+  // JSON or Form. Leaving the form removes its file inputs, so what they held goes too: Run sends only what is shown.
+  function setMode(next: 'json' | 'form') {
+    if (next === 'json') {
+      picked.clear()
+      fields = fields.map(({ filenames: _, ...f }) => f)
+    }
+    mode = next
   }
 
   function addField(kind: 'text' | 'file') {
@@ -135,11 +150,11 @@
     if (mode === 'form') {
       const data = new FormData()
       for (const f of fields) {
-        if (!f.name) continue
+        if (!f.name || f.off) continue
         if (f.kind === 'text') data.append(f.name, f.value)
         else for (const file of picked.get(f.id) ?? []) data.append(f.name, file)
       }
-      return { url, init: { method, headers: withoutContentType(h), body: data }, form: fields.filter((f) => f.name) }
+      return { url, init: { method, headers: withoutContentType(h), body: data }, form: fields.filter((f) => f.name && !f.off) }
     }
     if (!Object.keys(h).some((k) => k.toLowerCase() === 'content-type')) h = { 'content-type': 'application/json', ...h }
     return { url, init: { method, headers: h, body } }
@@ -169,7 +184,8 @@
         try { parsed = JSON.parse(text); shown = json(parsed) } catch {}
       }
       writeStore(localStorage, key, JSON.stringify(saved))
-      if (pattern !== props.pattern || sent !== method) return
+      if (gone || pattern !== props.pattern || sent !== method) return
+      forget() // the last answer's bytes, whatever this one is
       answer = {
         status: res.status, tone: statusTone(res.status), ms: `${ms} ms`,
         by: res.headers.get('x-clarusjs-answered-by') ?? '',
@@ -177,7 +193,7 @@
         headers: [...res.headers].filter(([n]) => n !== 'server-timing' && n !== 'x-clarusjs-answered-by').map(([name, value]) => ({ name, value })),
         body: shown, issues: issuesOf(parsed),
         kind: kind === 'json' && parsed === undefined ? 'text' : kind, type, size: blob.size, json: parsed,
-        url: textual ? '' : (forget(), objectUrl = URL.createObjectURL(blob)),
+        url: textual ? '' : (objectUrl = URL.createObjectURL(blob)),
         filename: /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'response',
       }
       // JSON and text read best as text; a page, an image, media or a file as themselves
@@ -285,8 +301,8 @@
       <fieldset class="dt-kinds dt-body-mode">
         <legend class="dt-visually-hidden">Body</legend>
         <span class="dt-label" aria-hidden="true">Body</span>
-        <label class="dt-kind"><input type="radio" name="body-mode" value="json" [checked]="mode === 'json'" (change)="mode = 'json'" />JSON</label>
-        <label class="dt-kind"><input type="radio" name="body-mode" value="form" [checked]="mode === 'form'" (change)="mode = 'form'" />Form</label>
+        <label class="dt-kind"><input type="radio" name="body-mode" value="json" [checked]="mode === 'json'" (change)="setMode('json')" />JSON</label>
+        <label class="dt-kind"><input type="radio" name="body-mode" value="form" [checked]="mode === 'form'" (change)="setMode('form')" />Form</label>
       </fieldset>
       @if (mode === 'json') {
         <label class="dt-field">
@@ -297,7 +313,10 @@
         <div class="dt-form-fields" role="group" aria-label="Form fields">
           @for (f of fields; track f.id) {
             <div class="dt-form-field">
-              @if (f.fixed) {
+              @if (f.fixed && f.kind === 'text') {
+                <!-- a schema field may be left out (an optional one): off, it isn't sent at all, not even empty -->
+                <label class="dt-form-name dt-form-send"><input type="checkbox" [aria-label]="'Send ' + f.name" [checked]="!f.off" (change)="setField(f.id, { off: !$event.target.checked })" /><span class="dt-mono">{{ f.name }}</span></label>
+              } @else if (f.fixed) {
                 <span class="dt-mono dt-form-name">{{ f.name }}</span>
               } @else {
                 <input class="dt-input dt-mono dt-form-name" aria-label="Field name" placeholder="name" [value]="f.name" (input)="setField(f.id, { name: $event.target.value })" spellcheck="false" autocomplete="off" />
@@ -305,7 +324,7 @@
               @if (f.kind === 'file') {
                 <input type="file" multiple class="dt-file-input" [aria-label]="f.name || 'File'" (change)="pick(f.id, $event)" />
               } @else {
-                <input class="dt-input" [aria-label]="f.name || 'Value'" [value]="f.value" (input)="setField(f.id, { value: $event.target.value })" spellcheck="false" autocomplete="off" />
+                <input class="dt-input" [aria-label]="f.name || 'Value'" [value]="f.value" [disabled]="!!f.off" (input)="setField(f.id, { value: $event.target.value })" spellcheck="false" autocomplete="off" />
               }
               @if (!f.fixed) {
                 <button type="button" class="dt-btn dt-form-remove" [aria-label]="'Remove ' + (f.name || 'field')" (click)="removeField(f.id)">×</button>
@@ -316,7 +335,7 @@
             <button type="button" class="dt-link" (click)="addField('text')">Add a text field</button>
             <button type="button" class="dt-link" (click)="addField('file')">Add a file field</button>
           </div>
-          <p class="dt-hint">Sent as multipart/form-data; the browser sets its content-type. Files are picked again after a reload.</p>
+          <p class="dt-hint">Sent as multipart/form-data; the browser sets its content-type. A field ticked off isn't sent. Files are picked again after a reload.</p>
         </div>
       }
     }

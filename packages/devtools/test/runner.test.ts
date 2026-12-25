@@ -108,11 +108,11 @@ test('#1723: a JSON body with a __proto__ key is copied as a string', () => {
 })
 
 test('formFields: a handler\'s file fields, then its body schema\'s other fields as text, prefilled', () => {
-  const fields = formFields({ files: ['video'], schemas: { body: { type: 'object', properties: { title: { type: 'string', default: 'Talk' }, slots: { type: 'integer' }, video: { type: 'object' } } } } })
+  const fields = formFields({ files: ['video'], schemas: { body: { type: 'object', required: ['title', 'video'], properties: { title: { type: 'string', default: 'Talk' }, slots: { type: 'integer' }, video: { type: 'object' } } } } })
   expect(fields).toEqual([
     { name: 'video', kind: 'file', value: '' },
     { name: 'title', kind: 'text', value: 'Talk' },
-    { name: 'slots', kind: 'text', value: '0' },
+    { name: 'slots', kind: 'text', value: '0', off: true }, // optional: starts off, not sent until ticked
   ])
   expect(formFields({ schemas: {} })).toEqual([])
 })
@@ -123,8 +123,8 @@ test('a form body as code: FormData for fetch (no content-type: the browser sets
     'const form = new FormData()',
     'form.append("title", "Ada\'s @talk")',
     'form.append("video", file) // "clip.mp4": a File, from an <input type="file">',
-    'form.append("slides", file) // "a.pdf", "b.pdf": a File, from an <input type="file">',
-    'form.append("cover", file) // a File, from an <input type="file">',
+    'form.append("slides", file1) // "a.pdf": a File, from an <input type="file">',
+    'form.append("slides", file2) // "b.pdf": a File, from an <input type="file">',
     'await fetch("/api/talks", {',
     '  method: "POST",',
     '  body: form,',
@@ -137,8 +137,23 @@ test('a form body as code: FormData for fetch (no content-type: the browser sets
     `  -F 'video=@"clip.mp4"'`,
     `  -F 'slides=@"a.pdf"'`,
     `  -F 'slides=@"b.pdf"'`,
-    `  -F 'cover=@"file"'`,
   ].join(' \\\n'))
+})
+
+test('review (#1824): a field turned off, or a file field with nothing picked, isn\'t in the copied request (Run sends neither)', () => {
+  const form = [{ name: 'note', kind: 'text' as const, value: '', off: true }, { name: 'cover', kind: 'file' as const, value: '' }, { name: 'title', kind: 'text' as const, value: 'T' }]
+  expect(asFetch({ method: 'POST', url: '/u', headers: {}, form })).not.toMatch(/note|cover/)
+  expect(asCurl({ method: 'POST', url: 'https://x.test/u', headers: {}, form })).toBe("curl -X POST 'https://x.test/u' \\\n  --form-string 'title=T'")
+})
+
+test('review (#1824): an object in a form body is dotted fields, as the server nests them; a file\'s path isn\'t a text field', () => {
+  const body = { type: 'object', required: ['account', 'media'], properties: {
+    account: { type: 'object', required: ['email', 'age'], properties: { email: { type: 'string', default: 'a@x.test' }, age: { type: 'integer' } } },
+    media: { type: 'object', properties: { video: { type: 'object', properties: { key: { type: 'string' } } }, caption: { type: 'string' } } },
+  } }
+  expect(formFields({ files: ['media.video'], schemas: { body } }).map((f) => `${f.kind}:${f.name}=${f.value}${f.off ? ' (off)' : ''}`)).toEqual([
+    'file:media.video=', 'text:account.email=a@x.test', 'text:account.age=0', 'text:media.caption= (off)',
+  ])
 })
 
 test('withoutContentType: a form body drops a typed content-type, whatever its case', () => {
@@ -165,14 +180,19 @@ test('jsonRows: a JSON value as rows to fold, a folded object or array showing i
   const value = { user: { name: 'Ada', tags: ['a', 'b'] }, ok: true }
   expect(jsonRows(value, new Set())).toEqual([
     { path: '', depth: 0, key: '', text: '{2}', fold: true, open: true },
-    { path: '.user', depth: 1, key: 'user', text: '{2}', fold: true, open: true },
-    { path: '.user.name', depth: 2, key: 'name', text: '"Ada"', fold: false, open: false },
-    { path: '.user.tags', depth: 2, key: 'tags', text: '[2]', fold: true, open: true },
-    { path: '.user.tags[0]', depth: 3, key: '0', text: '"a"', fold: false, open: false },
-    { path: '.user.tags[1]', depth: 3, key: '1', text: '"b"', fold: false, open: false },
-    { path: '.ok', depth: 1, key: 'ok', text: 'true', fold: false, open: false },
+    { path: '/user', depth: 1, key: 'user', text: '{2}', fold: true, open: true },
+    { path: '/user/name', depth: 2, key: 'name', text: '"Ada"', fold: false, open: false },
+    { path: '/user/tags', depth: 2, key: 'tags', text: '[2]', fold: true, open: true },
+    { path: '/user/tags/0', depth: 3, key: '0', text: '"a"', fold: false, open: false },
+    { path: '/user/tags/1', depth: 3, key: '1', text: '"b"', fold: false, open: false },
+    { path: '/ok', depth: 1, key: 'ok', text: 'true', fold: false, open: false },
   ])
-  expect(jsonRows(value, new Set(['.user'])).map((r) => r.path)).toEqual(['', '.user', '.ok'])
+  expect(jsonRows(value, new Set(['/user'])).map((r) => r.path)).toEqual(['', '/user', '/ok'])
+})
+
+test('review (#1824): keys holding . or / never give two values one path, so folding one folds only it', () => {
+  const rows = jsonRows({ 'a.b': { x: 1 }, a: { b: { y: 2 } }, 'c/d': 1, 'e~': 2 }, new Set(['/a.b']))
+  expect(rows.map((r) => r.path)).toEqual(['', '/a.b', '/a', '/a/b', '/a/b/y', '/c~1d', '/e~0'])
 })
 
 test('bytes: a size to read', () => {
@@ -184,9 +204,10 @@ test('bytes: a size to read', () => {
 test('review: a picked file\'s name can\'t leave the comment it\'s in (fetch) or add options to -F (curl)', () => {
   const form = [{ name: 'doc', kind: 'file' as const, value: '', filenames: ['a\nalert(1)//\u2028b.txt', 'x;type=text/html,"q\\.txt'] }]
   const fetchCode = asFetch({ method: 'POST', url: '/u', headers: {}, form })
-  expect(fetchCode.split('\n').filter((l) => l.startsWith('form.append'))).toHaveLength(1)
+  expect(fetchCode.split('\n').filter((l) => l.startsWith('form.append'))).toHaveLength(2)
   expect(fetchCode).not.toMatch(/[\u2028\u2029]/)
-  expect(fetchCode).toContain('// "a\\nalert(1)//\\u2028b.txt", "x;type=text/html,\\"q\\\\.txt": a File')
+  expect(fetchCode).toContain('// "a\\nalert(1)//\\u2028b.txt": a File')
+  expect(fetchCode).toContain('// "x;type=text/html,\\"q\\\\.txt": a File')
   const curl = asCurl({ method: 'POST', url: 'https://x.test/u', headers: {}, form })
   expect(curl).toContain(`-F 'doc=@"a`)
   expect(curl).toContain(`-F 'doc=@"x;type=text/html,\\"q\\\\.txt"'`)

@@ -284,6 +284,33 @@ test('the runner sends a form body to a handler with files: a file picker per fi
   await expect(answer.getByTestId('status')).toHaveText('413')
 })
 
+test('review (#1824): an optional field can be left out, and files picked before switching to JSON aren\'t sent after', async ({ page }) => {
+  const run = await runner(page, /^\/api\/upload endpoint · POST/)
+  const answer = run.getByRole('region', { name: 'Response' })
+  await run.getByRole('textbox', { name: 'title' }).fill('Notes')
+  // note: optional, min(1): empty it fails, left out it passes, so it starts off; ticked and empty, it's refused
+  await expect(run.getByRole('checkbox', { name: 'Send note' })).not.toBeChecked()
+  await expect(run.getByRole('textbox', { name: 'note' })).toBeDisabled()
+  await run.getByRole('checkbox', { name: 'Send note' }).check()
+  await expect(run.getByTestId('code-fetch')).toContainText('form.append("note", "")')
+  await run.getByRole('checkbox', { name: 'Send note' }).uncheck()
+  await expect(run.getByTestId('code-fetch')).not.toContainText('"note"')
+  await run.getByLabel('doc').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') })
+  await run.getByRole('button', { name: 'Run' }).click()
+  await expect(answer.getByTestId('status')).toHaveText('200')
+  await expect(answer.getByTestId('body')).toContainText('"note": null')
+  // to JSON and back: the picker is empty again, and so is what Run sends
+  await run.getByRole('radio', { name: 'JSON' }).check()
+  await run.getByRole('radio', { name: 'Form' }).check()
+  await expect(run.getByTestId('code-fetch')).not.toContainText('notes.txt')
+  await run.getByRole('button', { name: 'Run' }).click()
+  await expect(answer.getByTestId('status')).toHaveText('400')
+  // kept with the request: still off after a reload
+  await page.reload()
+  const again = await runner(page, /^\/api\/upload endpoint · POST/)
+  await expect(again.getByRole('checkbox', { name: 'Send note' })).not.toBeChecked()
+})
+
 test('the runner sends any endpoint a form body on request, and can add a field', async ({ page }) => {
   const run = await runner(page, /^\/api\/items endpoint · POST/)
   await expect(run.getByRole('radio', { name: 'JSON' })).toBeChecked()
