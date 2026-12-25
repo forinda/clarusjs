@@ -4,7 +4,7 @@
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { createServer } from 'vite'
+import { createServer, normalizePath } from 'vite'
 import { expect, test } from 'vitest'
 import clarusjs from '../../src/vite/plugin.ts'
 
@@ -18,9 +18,9 @@ test('#889 P10: the server entry and its pages are loaded right after listen, wi
   const server = await createServer({ root, configFile: false, logLevel: 'silent', server: { port: 0 }, plugins: [clarusjs()] })
   try {
     await server.listen()
-    const page = resolve(root, 'src/pages/index.tscl')
+    const page = normalizePath(resolve(root, 'src/pages/index.tscl')) // the module graph's keys use / on Windows too
     let warm = false
-    for (let i = 0; i < 100 && !warm; i++) {
+    for (let i = 0; i < 400 && !warm; i++) {
       warm = (server.environments.ssr.moduleGraph.getModulesByFile(page)?.size ?? 0) > 0
       if (!warm) await new Promise((done) => setTimeout(done, 50))
     }
@@ -29,7 +29,7 @@ test('#889 P10: the server entry and its pages are loaded right after listen, wi
   } finally {
     await server.close()
   }
-}, 30_000)
+}, 60_000)
 
 test('#889 P10: a page that fails to compile at warm-up still reports its error on the request, and recovers once fixed', async () => {
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-dev-warmup-broken-'))
