@@ -19,24 +19,24 @@
 </script>
 
 <div class="settings">
-  <uiTabs id="account" label="Account settings" [(value)]="tab">
-    <uiTabList>
-      <uiTab value="profile">Profile{{ changed.profile ? ' •' : '' }}</uiTab>
-      <uiTab value="email">Email{{ changed.email ? ' •' : '' }}</uiTab>
-    </uiTabList>
-    <uiTabPanel value="profile">
+  <ui-tabs id="account" label="Account settings" [(value)]="tab">
+    <ui-tab-list>
+      <ui-tab value="profile">Profile{{ changed.profile ? ' •' : '' }}</ui-tab>
+      <ui-tab value="email">Email{{ changed.email ? ' •' : '' }}</ui-tab>
+    </ui-tab-list>
+    <ui-tab-panel value="profile">
       <form class="pane" (submit)="$event.preventDefault(); savedName = name; note = 'Profile saved.'">
-        <uiField id="acc-name" label="Display name" placeholder="Ada Lovelace" [(value)]="name" />
-        <uiButton type="submit" [disabled]="!changed.profile">Save profile</uiButton>
+        <ui-field id="acc-name" label="Display name" placeholder="Ada Lovelace" [(value)]="name" />
+        <ui-button type="submit" [disabled]="!changed.profile">Save profile</ui-button>
       </form>
-    </uiTabPanel>
-    <uiTabPanel value="email">
+    </ui-tab-panel>
+    <ui-tab-panel value="email">
       <form class="pane" (submit)="$event.preventDefault(); savedEmail = email; note = 'Email saved: we sent a link to confirm it.'">
-        <uiField id="acc-email" label="Email" type="email" placeholder="name@example.com" [(value)]="email" />
-        <uiButton type="submit" [disabled]="!changed.email">Save email</uiButton>
+        <ui-field id="acc-email" label="Email" type="email" placeholder="name@example.com" [(value)]="email" />
+        <ui-button type="submit" [disabled]="!changed.email">Save email</ui-button>
       </form>
-    </uiTabPanel>
-  </uiTabs>
+    </ui-tab-panel>
+  </ui-tabs>
   <p class="out" aria-live="polite">{{ note }}</p>
 </div>
 

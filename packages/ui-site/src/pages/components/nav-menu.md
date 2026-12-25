@@ -9,11 +9,11 @@ description: "Site navigation with dropdown panels: links stay links, panels ope
 
 <p class="td-lead">Site navigation with dropdown panels: links stay links, panels open on click or hover, an indicator follows the open one.</p>
 
-<div class="demo-frame"><navMenuDemo /></div>
+<div class="demo-frame"><nav-menu-demo /></div>
 
 ## When to use
 
-<whenToUse name="nav-menu" />
+<when-to-use name="nav-menu" />
 
 ## Usage
 
@@ -31,29 +31,29 @@ The parts come from `@clarusjs/ui-primitives`; the look is `nav-menu.css`, impor
 
 `openOn="click"` turns hover off: a panel opens only when its trigger is clicked (or pressed with Enter or Space), as in WAI-ARIA's disclosure navigation example, and stays open when the pointer leaves the bar. Escape, a click outside and opening another panel still close it.
 
-<div class="demo-frame"><navMenuClickDemo /></div>
+<div class="demo-frame"><nav-menu-click-demo /></div>
 
 <<< ../../registry/nav-menu-click-demo.tscl
 
 ## API
 
-<componentApi name="nav-menu" />
+<component-api name="nav-menu" />
 
 ## Keyboard
 
-<keyTable name="nav-menu" />
+<key-table name="nav-menu" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `nav-menu.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `nav-menu.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="nav-menu">
+<source-flavor name="nav-menu">
 
 <<< ../../registry/nav-menu.css
 
 <<< ../../registry/nav-menu.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

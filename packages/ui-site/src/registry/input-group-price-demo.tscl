@@ -4,15 +4,15 @@
 
 <div class="price">
   <label for="price-amount">Monthly rent</label>
-  <uiInputGroup>
+  <ui-input-group>
     @slot('start') {
       KES
     }
-    <uiInput id="price-amount" inputmode="numeric" placeholder="45,000" aria-describedby="price-hint" />
+    <ui-input id="price-amount" inputmode="numeric" placeholder="45,000" aria-describedby="price-hint" />
     @slot('end') {
       per month
     }
-  </uiInputGroup>
+  </ui-input-group>
   <p id="price-hint" class="hint">Before service charge.</p>
 </div>
 

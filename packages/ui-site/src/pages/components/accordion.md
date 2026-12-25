@@ -9,11 +9,11 @@ description: "Questions that open one at a time, on native details."
 
 <p class="td-lead">Questions that open one at a time, on native details.</p>
 
-<div class="demo-frame"><accordionDemo /></div>
+<div class="demo-frame"><accordion-demo /></div>
 
 ## When to use
 
-<whenToUse name="accordion" />
+<when-to-use name="accordion" />
 
 ## Usage
 
@@ -25,23 +25,23 @@ description: "Questions that open one at a time, on native details."
 
 Alone, the accordion ships no JavaScript: Tab moves between headers. Wrap the items in `accordion` from `@clarusjs/ui-primitives` (a small island you opt into) and ↑ ↓ move between them (wrapping; `[loop]="false"` stops at the ends), Home and End go to the first and last; `orientation="horizontal"` uses → ← instead. `disabled` keeps an item shut and out of the way. The `icon` slot takes the place of the browser's marker: put your chevron in it, and it turns when the item opens.
 
-<div class="demo-frame"><accordionKeysDemo /></div>
+<div class="demo-frame"><accordion-keys-demo /></div>
 
 <<< ../../registry/accordion-keys-demo.tscl
 
 ## API
 
-<componentApi name="accordion" />
+<component-api name="accordion" />
 
 ## Keyboard
 
-<keyTable name="accordion" />
+<key-table name="accordion" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `accordion.tscl`. Its `<style global>` is the same as `@clarusjs/ui`'s rules for this part, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `accordion.tw.tscl` copied as `accordion.tscl` with `accordion.tw.css` beside it.
 
-<sourceFlavor name="accordion">
+<source-flavor name="accordion">
 
 <<< ../../registry/accordion.tscl
 
@@ -49,7 +49,7 @@ Copy it into `src/components/ui/` as `accordion.tscl`. Its `<style global>` is t
 
 <<< ../../registry/accordion.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

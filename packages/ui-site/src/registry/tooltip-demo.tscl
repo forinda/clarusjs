@@ -3,8 +3,8 @@
 @import uiTooltipTrigger from '@clarusjs/ui-primitives/tooltip-trigger.tscl'
 
 <div class="demo">
-  <uiTooltipTrigger target="demo-tip">Copy link</uiTooltipTrigger>
-  <uiTooltip id="demo-tip" side="bottom">Copies the page's address</uiTooltip>
+  <ui-tooltip-trigger target="demo-tip">Copy link</ui-tooltip-trigger>
+  <ui-tooltip id="demo-tip" side="bottom">Copies the page's address</ui-tooltip>
 </div>
 
 <style scoped>

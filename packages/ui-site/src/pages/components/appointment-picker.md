@@ -9,11 +9,11 @@ description: "A date and a time in one popover, with shortcuts (Today, Tomorrow,
 
 <p class="td-lead">A date and a time in one popover, with shortcuts (Today, Tomorrow, Next week) and time slots.</p>
 
-<div class="demo-frame"><appointmentPickerDemo /></div>
+<div class="demo-frame"><appointment-picker-demo /></div>
 
 ## When to use
 
-<whenToUse name="appointment-picker" />
+<when-to-use name="appointment-picker" />
 
 ## Usage
 
@@ -27,29 +27,29 @@ The button opens three columns: **shortcuts** (Yesterday, Today, Tomorrow, Next 
 
 `min="today"` (the visitor's day, worked out in the browser) makes the days before it unavailable, Yesterday too; hourly slots with `[interval]="60"`.
 
-<div class="demo-frame"><appointmentPickerMinDemo /></div>
+<div class="demo-frame"><appointment-picker-min-demo /></div>
 
 <<< ../../registry/appointment-picker-min-demo.tscl
 
 ## API
 
-<componentApi name="appointment-picker" />
+<component-api name="appointment-picker" />
 
 ## Keyboard
 
-<keyTable name="appointment-picker" />
+<key-table name="appointment-picker" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `appointment-picker.tscl`, beside the calendar: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="appointment-picker">
+<source-flavor name="appointment-picker">
 
 <<< ../../registry/appointment-picker.tscl
 
 <<< ../../registry/appointment-picker.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

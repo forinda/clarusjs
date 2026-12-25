@@ -17,7 +17,7 @@
     @for (f of files; track f.id) {
       <li>
         <a [href]="'#' + f.id" [use]="(el) => tooltipTrigger(el, { target: 'tooltip-file-' + f.id })">{{ f.name }}</a>
-        <uiTooltip [id]="'tooltip-file-' + f.id" side="bottom">{{ f.name }}</uiTooltip>
+        <ui-tooltip [id]="'tooltip-file-' + f.id" side="bottom">{{ f.name }}</ui-tooltip>
         <span class="size">{{ f.size }}</span>
       </li>
     }

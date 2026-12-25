@@ -8,7 +8,7 @@ layout: "/src/layouts/wide.tscl"
 
 # Chat composer
 
-<blockView name="chat-composer">
+<block-view name="chat-composer">
 
 <iframe src="/view/chat-composer" title="Chat composer preview" loading="lazy" style="height: 560px"></iframe>
 
@@ -16,7 +16,7 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../registry/editor.css
 
-</blockView>
+</block-view>
 
 ## Use it
 

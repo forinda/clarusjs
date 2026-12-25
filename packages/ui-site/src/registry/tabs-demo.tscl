@@ -5,16 +5,16 @@
 @import uiTabPanel from '@clarusjs/ui-primitives/tab-panel.tscl'
 
 <div class="demo">
-  <uiTabs id="demo-install" label="Package manager" value="npm">
-    <uiTabList>
-      <uiTab value="npm">npm</uiTab>
-      <uiTab value="pnpm">pnpm</uiTab>
-      <uiTab value="yarn">yarn</uiTab>
-    </uiTabList>
-    <uiTabPanel value="npm">npm i clarusjs</uiTabPanel>
-    <uiTabPanel value="pnpm">pnpm add clarusjs</uiTabPanel>
-    <uiTabPanel value="yarn">yarn add clarusjs</uiTabPanel>
-  </uiTabs>
+  <ui-tabs id="demo-install" label="Package manager" value="npm">
+    <ui-tab-list>
+      <ui-tab value="npm">npm</ui-tab>
+      <ui-tab value="pnpm">pnpm</ui-tab>
+      <ui-tab value="yarn">yarn</ui-tab>
+    </ui-tab-list>
+    <ui-tab-panel value="npm">npm i clarusjs</ui-tab-panel>
+    <ui-tab-panel value="pnpm">pnpm add clarusjs</ui-tab-panel>
+    <ui-tab-panel value="yarn">yarn add clarusjs</ui-tab-panel>
+  </ui-tabs>
 </div>
 
 <style scoped>

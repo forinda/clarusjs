@@ -9,11 +9,11 @@ description: "A dialog against one side of the screen, for navigation, filters o
 
 <p class="td-lead">A dialog against one side of the screen, for navigation, filters or a form.</p>
 
-<div class="demo-frame"><sheetDemo /></div>
+<div class="demo-frame"><sheet-demo /></div>
 
 ## When to use
 
-<whenToUse name="sheet" />
+<when-to-use name="sheet" />
 
 ## Usage
 
@@ -27,7 +27,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `sheet.css`, imported
 
 The same `data-backdrop` as a dialog: here `blur`.
 
-<div class="demo-frame"><sheetBackdropDemo /></div>
+<div class="demo-frame"><sheet-backdrop-demo /></div>
 
 <<< ../../registry/sheet-backdrop-demo.tscl
 
@@ -35,29 +35,29 @@ The same `data-backdrop` as a dialog: here `blur`.
 
 `data-side="bottom"` with a handle on top: any element marked `data-part="sheet-handle"` (a bar here; put an icon in it if you like). `swipeToClose` closes it when dragged down.
 
-<div class="demo-frame"><sheetDrawerDemo /></div>
+<div class="demo-frame"><sheet-drawer-demo /></div>
 
 <<< ../../registry/sheet-drawer-demo.tscl
 
 ## API
 
-<componentApi name="sheet" />
+<component-api name="sheet" />
 
 ## Keyboard
 
-<keyTable name="sheet" />
+<key-table name="sheet" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `sheet.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `sheet.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="sheet">
+<source-flavor name="sheet">
 
 <<< ../../registry/sheet.css
 
 <<< ../../registry/sheet.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

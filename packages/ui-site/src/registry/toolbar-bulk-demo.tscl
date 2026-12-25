@@ -22,15 +22,15 @@
 </script>
 
 <div class="bulk">
-  <uiToolbar label="Selected messages">
+  <ui-toolbar label="Selected messages">
     <span class="count">{{ picked.length }} selected</span>
     <button type="button" [disabled]="!picked.length" (click)="markRead()">Mark read</button>
     <button type="button" [disabled]="!picked.length" (click)="archive()">Archive</button>
-  </uiToolbar>
+  </ui-toolbar>
   <ul aria-label="Inbox">
     @for (m of mail; track m.id) {
       <li [data-unread]="m.read ? false : ''">
-        <uiCheckbox [label]="m.from + ': ' + m.subject" [(checked)]="sel[m.id]" />
+        <ui-checkbox [label]="m.from + ': ' + m.subject" [(checked)]="sel[m.id]" />
       </li>
     } @empty {
       <li>Inbox zero.</li>

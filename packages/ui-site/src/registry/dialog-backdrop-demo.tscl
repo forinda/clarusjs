@@ -5,14 +5,14 @@
 
 <div class="demo example">
   @for (variant of ['light', 'dark', 'blur', 'none']; track variant) {
-    <uiDialogTrigger [target]="'dialog-backdrop-' + variant">{{ variant[0].toUpperCase() + variant.slice(1) }}</uiDialogTrigger>
-    <uiDialog [id]="'dialog-backdrop-' + variant" [data-backdrop]="variant">
+    <ui-dialog-trigger [target]="'dialog-backdrop-' + variant">{{ variant[0].toUpperCase() + variant.slice(1) }}</ui-dialog-trigger>
+    <ui-dialog [id]="'dialog-backdrop-' + variant" [data-backdrop]="variant">
       @slot('title') {
         A {{ variant }} backdrop
       }
       <p>data-backdrop="{{ variant }}" on the dialog.</p>
-      <uiDialogClose [target]="'dialog-backdrop-' + variant">Close</uiDialogClose>
-    </uiDialog>
+      <ui-dialog-close [target]="'dialog-backdrop-' + variant">Close</ui-dialog-close>
+    </ui-dialog>
   }
 </div>
 

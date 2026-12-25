@@ -9,11 +9,11 @@ description: "A short label, in four variants."
 
 <p class="td-lead">A short label, in four variants.</p>
 
-<div class="demo-frame"><badgeDemo /></div>
+<div class="demo-frame"><badge-demo /></div>
 
 ## When to use
 
-<whenToUse name="badge" />
+<when-to-use name="badge" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "A short label, in four variants."
 
 Six variants: a status in a word.
 
-<div class="demo-frame"><badgeVariantsDemo /></div>
+<div class="demo-frame"><badge-variants-demo /></div>
 
 <<< ../../registry/badge-variants-demo.tscl
 
@@ -33,7 +33,7 @@ Six variants: a status in a word.
 
 An icon before the word makes a status scan faster; the word still says it.
 
-<div class="demo-frame"><badgeIconsDemo /></div>
+<div class="demo-frame"><badge-icons-demo /></div>
 
 <<< ../../registry/badge-icons-demo.tscl
 
@@ -41,25 +41,25 @@ An icon before the word makes a status scan faster; the word still says it.
 
 A count in a button: its name says what's counted, for screen readers; past 99, 99+.
 
-<div class="demo-frame"><badgeCountsDemo /></div>
+<div class="demo-frame"><badge-counts-demo /></div>
 
 <<< ../../registry/badge-counts-demo.tscl
 
 ## API
 
-<componentApi name="badge" />
+<component-api name="badge" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `badge.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="badge">
+<source-flavor name="badge">
 
 <<< ../../registry/badge.tscl
 
 <<< ../../registry/badge.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

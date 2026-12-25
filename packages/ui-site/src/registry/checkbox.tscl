@@ -13,7 +13,7 @@
   let checked = defModel<boolean>(() => false)
 </script>
 
-<uiCheckbox [label]="props.label" [name]="props.name" [disabled]="props.disabled" [(checked)]="checked" />
+<ui-checkbox [label]="props.label" [name]="props.name" [disabled]="props.disabled" [(checked)]="checked" />
 
 <style global>
   /* The same rules as @clarusjs/ui's ui.css, for this part: change them here to change its look. */

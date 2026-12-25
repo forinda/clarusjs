@@ -7,7 +7,7 @@
 
 {{-- range: the first click is the start, the second the end (either order); a third starts again. --}}
 <div class="demo example">
-  <uiCalendar id="range-cal" label="Pick your dates" [range]="true" [(value)]="from" [(end)]="to" />
+  <ui-calendar id="range-cal" label="Pick your dates" [range]="true" [(value)]="from" [(end)]="to" />
   <output>{{ from }} → {{ to || '…' }}</output>
 </div>
 

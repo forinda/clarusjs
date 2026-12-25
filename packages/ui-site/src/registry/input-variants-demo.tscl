@@ -1,10 +1,10 @@
 @import uiInput from './input.tscl'
 
 <div class="demo example">
-  <uiInput aria-label="Outline" placeholder="Outline (the default)" />
-  <uiInput variant="filled" aria-label="Filled" placeholder="Filled" />
-  <uiInput variant="borderless" aria-label="Borderless" placeholder="Borderless" />
-  <uiInput variant="underlined" aria-label="Underlined" placeholder="Underlined" />
+  <ui-input aria-label="Outline" placeholder="Outline (the default)" />
+  <ui-input variant="filled" aria-label="Filled" placeholder="Filled" />
+  <ui-input variant="borderless" aria-label="Borderless" placeholder="Borderless" />
+  <ui-input variant="underlined" aria-label="Underlined" placeholder="Underlined" />
 </div>
 
 <style scoped>

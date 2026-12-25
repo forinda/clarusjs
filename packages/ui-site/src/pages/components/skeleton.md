@@ -9,11 +9,11 @@ description: "A pulsing placeholder while content loads."
 
 <p class="td-lead">A pulsing placeholder while content loads.</p>
 
-<div class="demo-frame"><skeletonDemo /></div>
+<div class="demo-frame"><skeleton-demo /></div>
 
 ## When to use
 
-<whenToUse name="skeleton" />
+<when-to-use name="skeleton" />
 
 ## Usage
 
@@ -21,19 +21,19 @@ description: "A pulsing placeholder while content loads."
 
 ## API
 
-<componentApi name="skeleton" />
+<component-api name="skeleton" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `skeleton.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="skeleton">
+<source-flavor name="skeleton">
 
 <<< ../../registry/skeleton.tscl
 
 <<< ../../registry/skeleton.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

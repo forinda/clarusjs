@@ -3,17 +3,17 @@
 {{-- Error is aria-invalid, its message linked with aria-describedby; a warning is status="warning". --}}
 
 <div class="demo example">
-  <uiInput aria-label="Enabled" placeholder="Enabled" />
-  <uiInput aria-label="Disabled" placeholder="Disabled" disabled />
-  <uiInput aria-label="Read-only" placeholder="Read-only" value="Read-only value" readonly />
+  <ui-input aria-label="Enabled" placeholder="Enabled" />
+  <ui-input aria-label="Disabled" placeholder="Disabled" disabled />
+  <ui-input aria-label="Read-only" placeholder="Read-only" value="Read-only value" readonly />
   <div class="field">
-    <uiLabel control="states-email">Email</uiLabel>
-    <uiInput id="states-email" type="email" placeholder="you@example.com" value="ada@" aria-invalid="true" aria-describedby="states-email-error" />
+    <ui-label control="states-email">Email</ui-label>
+    <ui-input id="states-email" type="email" placeholder="you@example.com" value="ada@" aria-invalid="true" aria-describedby="states-email-error" />
     <p id="states-email-error" class="message error">Enter a full email address.</p>
   </div>
   <div class="field">
-    <uiLabel control="states-name">Display name</uiLabel>
-    <uiInput id="states-name" placeholder="Your username" value="admin" status="warning" aria-describedby="states-name-warn" />
+    <ui-label control="states-name">Display name</ui-label>
+    <ui-input id="states-name" placeholder="Your username" value="admin" status="warning" aria-describedby="states-name-warn" />
     <p id="states-name-warn" class="message warn">Others can see this name.</p>
   </div>
 </div>

@@ -11,8 +11,8 @@
 
 <div class="hours">
   <div class="row">
-    <uiTimeField id="shop-opens" label="Opens" name="opens" locale="en-GB" [(value)]="opens" />
-    <uiTimeField id="shop-closes" label="Closes" name="closes" locale="en-GB" [(value)]="closes" />
+    <ui-time-field id="shop-opens" label="Opens" name="opens" locale="en-GB" [(value)]="opens" />
+    <ui-time-field id="shop-closes" label="Closes" name="closes" locale="en-GB" [(value)]="closes" />
   </div>
   <p class="out" aria-live="polite">
     {{ open === null ? 'Set both times.' : open > 0 ? 'Open ' + Math.floor(open / 60) + ' h' + (open % 60 ? ' ' + (open % 60) + ' min' : '') + ' a day' : 'It closes before it opens.' }}

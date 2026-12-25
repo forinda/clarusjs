@@ -9,11 +9,11 @@ description: "Slides side by side on CSS scroll-snap, with previous and next but
 
 <p class="td-lead">Slides side by side on CSS scroll-snap, with previous and next buttons and a dot per slide.</p>
 
-<div class="demo-frame"><carouselDemo /></div>
+<div class="demo-frame"><carousel-demo /></div>
 
 ## When to use
 
-<whenToUse name="carousel" />
+<when-to-use name="carousel" />
 
 ## Usage
 
@@ -32,7 +32,7 @@ Put the slides inside, one element each (a `<div>` or an `<article>`: each slide
 
 One photo at a time, each with a caption that says what it shows (and is its text alternative).
 
-<div class="demo-frame"><carouselGalleryDemo /></div>
+<div class="demo-frame"><carousel-gallery-demo /></div>
 
 <<< ../../registry/carousel-gallery-demo.tscl
 
@@ -40,29 +40,29 @@ One photo at a time, each with a caption that says what it shows (and is its tex
 
 First-run tips as cards: swipe or use the dots, one thing to do on each.
 
-<div class="demo-frame"><carouselOnboardingDemo /></div>
+<div class="demo-frame"><carousel-onboarding-demo /></div>
 
 <<< ../../registry/carousel-onboarding-demo.tscl
 
 ## API
 
-<componentApi name="carousel" />
+<component-api name="carousel" />
 
 ## Keyboard
 
-<keyTable name="carousel" />
+<key-table name="carousel" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `carousel.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="carousel">
+<source-flavor name="carousel">
 
 <<< ../../registry/carousel.tscl
 
 <<< ../../registry/carousel.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

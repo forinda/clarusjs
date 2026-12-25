@@ -4,18 +4,18 @@
 {{-- Text before and after, and a field joined to its button. --}}
 
 <div class="demo example">
-  <uiInputGroup>
+  <ui-input-group>
     @slot('start') {
       https://
     }
-    <uiInput aria-label="Website" placeholder="example" />
+    <ui-input aria-label="Website" placeholder="example" />
     @slot('end') {
       .com
     }
-  </uiInputGroup>
+  </ui-input-group>
   <div class="joined">
-    <uiInput type="email" aria-label="Email" placeholder="you@example.com" />
-    <uiButton>Subscribe</uiButton>
+    <ui-input type="email" aria-label="Email" placeholder="you@example.com" />
+    <ui-button>Subscribe</ui-button>
   </div>
 </div>
 

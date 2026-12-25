@@ -15,7 +15,7 @@
 </script>
 
 <div class="app">
-  <uiSidebar id="mail-nav" label="Mail folders">
+  <ui-sidebar id="mail-nav" label="Mail folders">
     @for (f of folders; track f.id) {
       <a [href]="'#mail-' + f.id" [aria-current]="f.id === open ? 'page' : false" (click)="$event.preventDefault(); open = f.id">
         {{ f.name }}
@@ -24,9 +24,9 @@
         }
       </a>
     }
-  </uiSidebar>
+  </ui-sidebar>
   <div class="main">
-    <uiSidebarTrigger target="mail-nav">Folders</uiSidebarTrigger>
+    <ui-sidebar-trigger target="mail-nav">Folders</ui-sidebar-trigger>
     <h4 [id]="'mail-' + open">{{ current.name }}</h4>
     <p class="out">{{ current.unread ? current.unread + ' unread' : 'Nothing unread' }}</p>
   </div>

@@ -10,9 +10,9 @@
 </script>
 
 <div class="demo example">
-  <uiButton loading>Loading</uiButton>
-  <uiButton variant="outline" loading>Saving draft</uiButton>
-  <uiButton [loading]="saving" (click)="save()">{{ saving ? 'Saving…' : 'Click to save' }}</uiButton>
+  <ui-button loading>Loading</ui-button>
+  <ui-button variant="outline" loading>Saving draft</ui-button>
+  <ui-button [loading]="saving" (click)="save()">{{ saving ? 'Saving…' : 'Click to save' }}</ui-button>
 </div>
 
 <style scoped>

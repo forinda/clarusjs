@@ -3,7 +3,7 @@
 
 <section class="tracking" aria-labelledby="tracking-title">
   <h3 id="tracking-title">Order 10482</h3>
-  <uiStepper label="Delivery" [steps]="['Ordered', 'Packed', 'Shipped', 'Delivered']" [current]="2" />
+  <ui-stepper label="Delivery" [steps]="['Ordered', 'Packed', 'Shipped', 'Delivered']" [current]="2" />
   <p>Shipped Monday from Mombasa. Arrives Thursday, 9:00 to 13:00.</p>
 </section>
 

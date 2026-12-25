@@ -8,16 +8,16 @@
   }>()
 </script>
 
-<uiCard>
+<ui-card>
   @slot('header') {
     <p class="dash-stat-label">{{ props.stat.label }}</p>
     <p class="dash-stat-value">{{ props.stat.value }}</p>
   }
-  <uiBadge variant="outline">
+  <ui-badge variant="outline">
     @if (props.stat.change >= 0) {<icon name="lucide:trending-up" />} @else {<icon name="lucide:trending-down" />}
     {{ (props.stat.change >= 0 ? '+' : '') + props.stat.change + '%' }}
-  </uiBadge>
+  </ui-badge>
   @slot('footer') {
     <p class="dash-stat-note">{{ props.stat.note }}</p>
   }
-</uiCard>
+</ui-card>

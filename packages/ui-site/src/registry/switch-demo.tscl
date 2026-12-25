@@ -5,7 +5,7 @@
 </script>
 
 <div class="demo">
-  <uiSwitch label="Wi-Fi" [(checked)]="wifi" />
+  <ui-switch label="Wi-Fi" [(checked)]="wifi" />
   <p>
     Wi-Fi: <span class="out">{{ wifi ? 'on' : 'off' }}</span>
   </p>

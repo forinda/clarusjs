@@ -12,17 +12,17 @@
 </script>
 
 <div class="review" [use]="follow">
-  <uiDialogTrigger target="review-sheet">Write a review</uiDialogTrigger>
+  <ui-dialog-trigger target="review-sheet">Write a review</ui-dialog-trigger>
   <p class="out" role="status">{{ posted }}</p>
-  <uiDialog id="review-sheet" data-side="bottom">
+  <ui-dialog id="review-sheet" data-side="bottom">
     @slot('title') {
       Review: Tuk-tuk city tour
     }
     <label for="review-text">Your review</label>
     <textarea id="review-text" rows="4" placeholder="What was it like?" [(value)]="text"></textarea>
     <button type="button" commandfor="review-sheet" command="close" data-part="close" (click)="posted = text.trim() ? 'Thanks: your review is posted.' : ''">Post</button>
-    <uiDialogClose target="review-sheet">Cancel</uiDialogClose>
-  </uiDialog>
+    <ui-dialog-close target="review-sheet">Cancel</ui-dialog-close>
+  </ui-dialog>
 </div>
 
 <style scoped>

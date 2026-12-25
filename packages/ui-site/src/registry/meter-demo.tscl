@@ -1,8 +1,8 @@
 @import uiMeter from './meter.tscl'
 
 <div class="demo">
-  <uiMeter [value]="0.3" [low]="0.5" [high]="0.8" [optimum]="0.2" label="Storage used" />
-  <uiMeter [value]="0.9" [low]="0.5" [high]="0.8" [optimum]="0.2" label="Memory used" />
+  <ui-meter [value]="0.3" [low]="0.5" [high]="0.8" [optimum]="0.2" label="Storage used" />
+  <ui-meter [value]="0.9" [low]="0.5" [high]="0.8" [optimum]="0.2" label="Memory used" />
 </div>
 
 <style scoped>

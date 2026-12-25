@@ -1,10 +1,10 @@
 @import uiCheckbox from './checkbox.tscl'
 
 <div class="demo example">
-  <uiCheckbox label="Unchecked" />
-  <uiCheckbox label="Checked" [checked]="true" />
-  <uiCheckbox label="Disabled" disabled />
-  <uiCheckbox label="Disabled and checked" disabled [checked]="true" />
+  <ui-checkbox label="Unchecked" />
+  <ui-checkbox label="Checked" [checked]="true" />
+  <ui-checkbox label="Disabled" disabled />
+  <ui-checkbox label="Disabled and checked" disabled [checked]="true" />
 </div>
 
 <style scoped>

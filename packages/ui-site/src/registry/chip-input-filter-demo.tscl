@@ -16,7 +16,7 @@
 </script>
 
 <div class="filter">
-  <uiChipInput id="post-tags" label="Posts tagged" placeholder="Add a tag…" hint="css, html, layout, forms, islands, signals" [(values)]="tags" />
+  <ui-chip-input id="post-tags" label="Posts tagged" placeholder="Add a tag…" hint="css, html, layout, forms, islands, signals" [(values)]="tags" />
   <p class="out" aria-live="polite">{{ shown.length }} of {{ posts.length }} posts</p>
   <ul aria-label="Posts">
     @for (p of shown; track p.title) {

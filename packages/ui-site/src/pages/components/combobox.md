@@ -9,11 +9,11 @@ description: "A text field that filters a list of options as you type."
 
 <p class="td-lead">A text field that filters a list of options as you type.</p>
 
-<div class="demo-frame"><comboboxDemo /></div>
+<div class="demo-frame"><combobox-demo /></div>
 
 ## When to use
 
-<whenToUse name="combobox" />
+<when-to-use name="combobox" />
 
 ## Usage
 
@@ -27,7 +27,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `combobox.css`, impor
 
 `[multiple]`: each pick becomes a chip; Backspace in the empty input removes the last.
 
-<div class="demo-frame"><comboboxMultipleDemo /></div>
+<div class="demo-frame"><combobox-multiple-demo /></div>
 
 <<< ../../registry/combobox-multiple-demo.tscl
 
@@ -35,7 +35,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `combobox.css`, impor
 
 `(search)`: answer each search yourself, for a source that isn't a URL (an API client, IndexedDB, a worker). The event brings the term (`$event.term`) and an `AbortSignal` (`$event.signal`, aborted by a newer search); `$event.respond()` takes the options or a promise of them. Answers are cached by search, like `[src]`'s. The listener is in an island's script, as here:
 
-<div class="demo-frame"><comboboxSearchDemo /></div>
+<div class="demo-frame"><combobox-search-demo /></div>
 
 <<< ../../registry/combobox-search-demo.tscl
 
@@ -43,7 +43,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `combobox.css`, impor
 
 `[src]`: typing asks the URL for `?q=<search>`, 200 ms after the last key, and lists what it answers (JSON: `[{ value, label }]`). The newest search wins; answers are cached by search. Here `/api/cities` is a small function on this site:
 
-<div class="demo-frame"><comboboxRemoteDemo /></div>
+<div class="demo-frame"><combobox-remote-demo /></div>
 
 <<< ../../registry/combobox-remote-demo.tscl
 
@@ -60,29 +60,29 @@ export default function cities(request: Request): Response {
 
 Compose mode: `[options]="[]"` and the rows written as `<li data-part="option" data-value="…">`, any markup; `data-label` is the text the field shows once one is picked, `data-disabled` and a `data-part="option-description"` work as in the array. They're wired where they are and never re-rendered. The `chevron` slot puts an icon after the input (a click on it opens or closes the list); empty, it takes no room. (Rows go in the combobox's own slot until islands take row templates, forinda/clarusjs#1263.)
 
-<div class="demo-frame"><comboboxComposeDemo /></div>
+<div class="demo-frame"><combobox-compose-demo /></div>
 
 <<< ../../registry/combobox-compose-demo.tscl
 
 ## API
 
-<componentApi name="combobox" />
+<component-api name="combobox" />
 
 ## Keyboard
 
-<keyTable name="combobox" />
+<key-table name="combobox" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `combobox.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `combobox.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="combobox">
+<source-flavor name="combobox">
 
 <<< ../../registry/combobox.css
 
 <<< ../../registry/combobox.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

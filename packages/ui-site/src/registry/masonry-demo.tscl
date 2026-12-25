@@ -24,7 +24,7 @@
 </script>
 
 <div class="demo">
-  <uiMasonry width="13rem">
+  <ui-masonry width="13rem">
     @for (p of PHOTOS; track p.seed) {
       <figure class="photo">
         <img
@@ -38,7 +38,7 @@
         <figcaption>{{ p.alt }}</figcaption>
       </figure>
     }
-  </uiMasonry>
+  </ui-masonry>
 </div>
 
 

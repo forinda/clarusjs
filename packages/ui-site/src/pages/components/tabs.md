@@ -9,11 +9,11 @@ description: "Tabs over panels you write: arrow keys, Home and End, ARIA from th
 
 <p class="td-lead">Tabs over panels you write: arrow keys, Home and End, ARIA from the server.</p>
 
-<div class="demo-frame"><tabsDemo /></div>
+<div class="demo-frame"><tabs-demo /></div>
 
 ## When to use
 
-<whenToUse name="tabs" />
+<when-to-use name="tabs" />
 
 ## Usage
 
@@ -27,7 +27,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `tabs.css`, imported 
 
 A form in each tab. A tab with changes not saved gets a dot in its name, so they aren't lost track of when switching away; Save is on only once something changed.
 
-<div class="demo-frame"><tabsSettingsDemo /></div>
+<div class="demo-frame"><tabs-settings-demo /></div>
 
 <<< ../../registry/tabs-settings-demo.tscl
 
@@ -35,29 +35,29 @@ A form in each tab. A tab with changes not saved gets a dot in its name, so they
 
 Monthly or yearly: each tab lists the plans at that price, and the line under the tabs follows the one picked through `[(value)]`.
 
-<div class="demo-frame"><tabsBillingDemo /></div>
+<div class="demo-frame"><tabs-billing-demo /></div>
 
 <<< ../../registry/tabs-billing-demo.tscl
 
 ## API
 
-<componentApi name="tabs" />
+<component-api name="tabs" />
 
 ## Keyboard
 
-<keyTable name="tabs" />
+<key-table name="tabs" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `tabs.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `tabs.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="tabs">
+<source-flavor name="tabs">
 
 <<< ../../registry/tabs.css
 
 <<< ../../registry/tabs.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

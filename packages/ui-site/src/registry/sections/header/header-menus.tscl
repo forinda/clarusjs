@@ -15,31 +15,31 @@
   const go = (href) => location.assign(href)
 </script>
 
-<uiNavbar menuId="header-menus-menu" aria-label="Site header" label="Site">
+<ui-navbar menuId="header-menus-menu" aria-label="Site header" label="Site">
   @slot('logo') {
     <a class="brand" [href]="brand.href">{{ brand.name }}</a>
   }
-  <uiMenu id="header-products" (select)="go($event)">
-    <uiMenuTrigger>Products</uiMenuTrigger>
-    <uiMenuList>
+  <ui-menu id="header-products" (select)="go($event)">
+    <ui-menu-trigger>Products</ui-menu-trigger>
+    <ui-menu-list>
       @for (p of products; track p.href) {
-        <uiMenuItem [value]="p.href">{{ p.label }}</uiMenuItem>
+        <ui-menu-item [value]="p.href">{{ p.label }}</ui-menu-item>
       }
-    </uiMenuList>
-  </uiMenu>
+    </ui-menu-list>
+  </ui-menu>
   @for (l of links; track l.href) {
     <a [href]="l.href">{{ l.label }}</a>
   }
   @slot('actions') {
-    <uiButton variant="ghost" size="sm" [href]="actions.login.href">{{ actions.login.label }}</uiButton>
-    <uiButton size="sm" [href]="actions.signup.href">{{ actions.signup.label }}</uiButton>
+    <ui-button variant="ghost" size="sm" [href]="actions.login.href">{{ actions.login.label }}</ui-button>
+    <ui-button size="sm" [href]="actions.signup.href">{{ actions.signup.label }}</ui-button>
   }
   @slot('mobile') {
     @for (l of [...products, ...links, actions.login, actions.signup]; track l.href) {
       <a [href]="l.href">{{ l.label }}</a>
     }
   }
-</uiNavbar>
+</ui-navbar>
 
 <style global>
   @layer theme, base, components, utilities;

@@ -9,11 +9,11 @@ description: "Move items between zones with the pointer, touch or the keyboard, 
 
 <p class="td-lead">Move items between zones with the pointer, touch or the keyboard, with each step announced: a kanban board.</p>
 
-<div class="demo-frame"><dragDropDemo /></div>
+<div class="demo-frame"><drag-drop-demo /></div>
 
 ## When to use
 
-<whenToUse name="drag-drop" />
+<when-to-use name="drag-drop" />
 
 ## Usage
 
@@ -33,7 +33,7 @@ description: "Move items between zones with the pointer, touch or the keyboard, 
 
 Drag a person onto a shift, or pick them up with Space; each shift says how many people it still needs.
 
-<div class="demo-frame"><dragDropShiftsDemo /></div>
+<div class="demo-frame"><drag-drop-shifts-demo /></div>
 
 <<< ../../registry/drag-drop-shifts-demo.tscl
 
@@ -41,7 +41,7 @@ Drag a person onto a shift, or pick them up with Space; each shift says how many
 
 Stories move from the backlog into the sprint; the points add up, and going past capacity says so in words.
 
-<div class="demo-frame"><dragDropSprintDemo /></div>
+<div class="demo-frame"><drag-drop-sprint-demo /></div>
 
 <<< ../../registry/drag-drop-sprint-demo.tscl
 
@@ -56,19 +56,19 @@ Stories move from the backlog into the sprint; the points add up, and going past
 
 ## Keyboard
 
-<keyTable name="drag-drop" />
+<key-table name="drag-drop" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `drag-drop.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `drag-drop.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="drag-drop">
+<source-flavor name="drag-drop">
 
 <<< ../../registry/drag-drop.css
 
 <<< ../../registry/drag-drop.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

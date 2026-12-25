@@ -2,8 +2,8 @@
 @import uiLabel from './label.tscl'
 
 <div class="demo">
-  <uiLabel control="demo-bio">About you</uiLabel>
-  <uiTextarea id="demo-bio" [rows]="4" placeholder="A line or two" />
+  <ui-label control="demo-bio">About you</ui-label>
+  <ui-textarea id="demo-bio" [rows]="4" placeholder="A line or two" />
 </div>
 
 <style scoped>

@@ -9,11 +9,11 @@ description: "A native range input, styled."
 
 <p class="td-lead">A native range input, styled.</p>
 
-<div class="demo-frame"><sliderDemo /></div>
+<div class="demo-frame"><slider-demo /></div>
 
 ## When to use
 
-<whenToUse name="slider" />
+<when-to-use name="slider" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "A native range input, styled."
 
 An `<output>` beside the label, kept in step as it moves.
 
-<div class="demo-frame"><sliderValueDemo /></div>
+<div class="demo-frame"><slider-value-demo /></div>
 
 <<< ../../registry/slider-value-demo.tscl
 
@@ -33,29 +33,29 @@ An `<output>` beside the label, kept in step as it moves.
 
 `step` with tick marks from a `<datalist>` (`list`), and a disabled one.
 
-<div class="demo-frame"><sliderStepsDemo /></div>
+<div class="demo-frame"><slider-steps-demo /></div>
 
 <<< ../../registry/slider-steps-demo.tscl
 
 ## API
 
-<componentApi name="slider" />
+<component-api name="slider" />
 
 ## Keyboard
 
-<keyTable name="slider" />
+<key-table name="slider" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `slider.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="slider">
+<source-flavor name="slider">
 
 <<< ../../registry/slider.tscl
 
 <<< ../../registry/slider.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

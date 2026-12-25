@@ -9,5 +9,5 @@
 </cl-head>
 
 <div data-ui-preview>
-  <aiEditorBlock />
+  <ai-editor-block />
 </div>

@@ -12,7 +12,7 @@ layout: "/src/layouts/wide.tscl"
 
 ## Centred
 
-<blockView name="hero-centred">
+<block-view name="hero-centred">
 
 <iframe src="/view/hero-centred" title="Hero, centred preview" loading="lazy" style="height: 460px"></iframe>
 
@@ -22,13 +22,13 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/button.tscl
 
-</blockView>
+</block-view>
 
 <needs name="hero-centred" />
 
 ## Split
 
-<blockView name="hero-split">
+<block-view name="hero-split">
 
 <iframe src="/view/hero-split" title="Hero, split preview" loading="lazy" style="height: 560px"></iframe>
 
@@ -38,13 +38,13 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/button.tscl
 
-</blockView>
+</block-view>
 
 <needs name="hero-split" />
 
 ## Grid
 
-<blockView name="hero-grid">
+<block-view name="hero-grid">
 
 <iframe src="/view/hero-grid" title="Hero, grid preview" loading="lazy" style="height: 640px"></iframe>
 
@@ -60,6 +60,6 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/grid-effect.ts
 
-</blockView>
+</block-view>
 
 <needs name="hero-grid" />

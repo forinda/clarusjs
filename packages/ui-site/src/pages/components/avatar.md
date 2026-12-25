@@ -9,11 +9,11 @@ description: "A round picture of someone, or their initials."
 
 <p class="td-lead">A round picture of someone, or their initials.</p>
 
-<div class="demo-frame"><avatarDemo /></div>
+<div class="demo-frame"><avatar-demo /></div>
 
 ## When to use
 
-<whenToUse name="avatar" />
+<when-to-use name="avatar" />
 
 ## Usage
 
@@ -27,7 +27,7 @@ Without a `src`, or when the picture fails to load (a 404, blocked, offline), th
 
 Who a document is shared with: the first four overlap, then how many more, each named for screen readers.
 
-<div class="demo-frame"><avatarSharedDemo /></div>
+<div class="demo-frame"><avatar-shared-demo /></div>
 
 <<< ../../registry/avatar-shared-demo.tscl
 
@@ -35,25 +35,25 @@ Who a document is shared with: the first four overlap, then how many more, each 
 
 A thread's authors: a picture, or initials when there's none or it fails to load.
 
-<div class="demo-frame"><avatarCommentsDemo /></div>
+<div class="demo-frame"><avatar-comments-demo /></div>
 
 <<< ../../registry/avatar-comments-demo.tscl
 
 ## API
 
-<componentApi name="avatar" />
+<component-api name="avatar" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `avatar.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="avatar">
+<source-flavor name="avatar">
 
 <<< ../../registry/avatar.tscl
 
 <<< ../../registry/avatar.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

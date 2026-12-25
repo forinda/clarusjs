@@ -9,11 +9,11 @@ description: "A panel anchored to its trigger, on the popover attribute."
 
 <p class="td-lead">A panel anchored to its trigger, on the popover attribute.</p>
 
-<div class="demo-frame"><popoverDemo /></div>
+<div class="demo-frame"><popover-demo /></div>
 
 ## When to use
 
-<whenToUse name="popover" />
+<when-to-use name="popover" />
 
 ## Usage
 
@@ -27,7 +27,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `popover.css`, import
 
 Checkboxes in a popover filter the list beside it as they're ticked. The trigger counts the filters set, so it shows what's hidden while the popover is closed.
 
-<div class="demo-frame"><popoverFiltersDemo /></div>
+<div class="demo-frame"><popover-filters-demo /></div>
 
 <<< ../../registry/popover-filters-demo.tscl
 
@@ -35,29 +35,29 @@ Checkboxes in a popover filter the list beside it as they're ticked. The trigger
 
 The link to copy, a button that copies it (and says so) and one that opens an email with it. Focusing the field selects the link, for copying by hand where the clipboard isn't allowed.
 
-<div class="demo-frame"><popoverShareDemo /></div>
+<div class="demo-frame"><popover-share-demo /></div>
 
 <<< ../../registry/popover-share-demo.tscl
 
 ## API
 
-<componentApi name="popover" />
+<component-api name="popover" />
 
 ## Keyboard
 
-<keyTable name="popover" />
+<key-table name="popover" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `popover.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `popover.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="popover">
+<source-flavor name="popover">
 
 <<< ../../registry/popover.css
 
 <<< ../../registry/popover.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

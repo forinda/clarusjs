@@ -9,11 +9,11 @@ description: "Native radios in a fieldset: one choice from a few."
 
 <p class="td-lead">Native radios in a fieldset: one choice from a few.</p>
 
-<div class="demo-frame"><radioGroupDemo /></div>
+<div class="demo-frame"><radio-group-demo /></div>
 
 ## When to use
 
-<whenToUse name="radio-group" />
+<when-to-use name="radio-group" />
 
 ## Usage
 
@@ -25,23 +25,23 @@ description: "Native radios in a fieldset: one choice from a few."
 
 An option that can't be chosen today, still listed so people know it exists.
 
-<div class="demo-frame"><radioGroupDisabledDemo /></div>
+<div class="demo-frame"><radio-group-disabled-demo /></div>
 
 <<< ../../registry/radio-group-disabled-demo.tscl
 
 ## API
 
-<componentApi name="radio-group" />
+<component-api name="radio-group" />
 
 ## Keyboard
 
-<keyTable name="radio-group" />
+<key-table name="radio-group" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `radio-group.tscl`. Its `<style global>` is the same as `@clarusjs/ui`'s rules for this part, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `radio-group.tw.tscl` copied as `radio-group.tscl` with `radio-group.tw.css` beside it.
 
-<sourceFlavor name="radio-group">
+<source-flavor name="radio-group">
 
 <<< ../../registry/radio-group.tscl
 
@@ -49,7 +49,7 @@ Copy it into `src/components/ui/` as `radio-group.tscl`. Its `<style global>` is
 
 <<< ../../registry/radio-group.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

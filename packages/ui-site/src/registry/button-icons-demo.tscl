@@ -1,10 +1,10 @@
 @import uiButton from './button.tscl'
 
 <div class="demo example">
-  <uiButton><icon name="lucide:download" /> Download</uiButton>
-  <uiButton variant="outline">Next <icon name="lucide:arrow-right" /></uiButton>
-  <uiButton variant="secondary"><icon name="lucide:plus" /> New file</uiButton>
-  <uiButton variant="ghost" aria-label="Settings"><icon name="lucide:settings" /></uiButton>
+  <ui-button><icon name="lucide:download" /> Download</ui-button>
+  <ui-button variant="outline">Next <icon name="lucide:arrow-right" /></ui-button>
+  <ui-button variant="secondary"><icon name="lucide:plus" /> New file</ui-button>
+  <ui-button variant="ghost" aria-label="Settings"><icon name="lucide:settings" /></ui-button>
 </div>
 
 <style scoped>

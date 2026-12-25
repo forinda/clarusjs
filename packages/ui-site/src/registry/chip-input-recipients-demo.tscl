@@ -23,12 +23,12 @@
 </script>
 
 <div class="compose">
-  <uiChipInput id="compose-to" label="To" placeholder="name@example.com" hint="Enter or a comma adds an address." [(values)]="to" (change)="check($event, $info)" />
+  <ui-chip-input id="compose-to" label="To" placeholder="name@example.com" hint="Enter or a comma adds an address." [(values)]="to" (change)="check($event, $info)" />
   @if (refused) {
     <p class="refused" role="alert">{{ refused }}</p>
   }
   <div class="row">
-    <uiButton [disabled]="!to.length" (click)="send()">Send</uiButton>
+    <ui-button [disabled]="!to.length" (click)="send()">Send</ui-button>
     <span class="out" aria-live="polite">{{ sent }}</span>
   </div>
 </div>

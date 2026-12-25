@@ -8,7 +8,7 @@ layout: "/src/layouts/wide.tscl"
 
 # Media library
 
-<blockView name="media-library">
+<block-view name="media-library">
 
 <iframe src="/view/media-library" title="Media library preview" loading="lazy" style="height: 720px"></iframe>
 
@@ -30,7 +30,7 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../registry/dialog.css
 
-</blockView>
+</block-view>
 
 ## Use it
 

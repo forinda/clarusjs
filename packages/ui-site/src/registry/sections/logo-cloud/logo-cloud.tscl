@@ -1,12 +1,12 @@
 {{-- Logo cloud: a line, then logos in ruled cells over a grid whose cells light up behind the pointer (trail). Delete
-     the <gridEffect> tag for no JavaScript. Its logos are placeholders in data.ts beside it. --}}
+     the <grid-effect> tag for no JavaScript. Its logos are placeholders in data.ts beside it. --}}
 @import gridBackdrop from '~/components/ui/grid-backdrop.tscl'
 @import gridEffect from '~/components/ui/grid-effect.tscl'
 @import { cloud, logos } from './data.ts'
 
 <section class="cloud">
-  <gridBackdrop />
-  <gridEffect effect="trail" />
+  <grid-backdrop />
+  <grid-effect effect="trail" />
   <h2>{{ cloud.title }}</h2>
   <ul>
     @for (logo of logos; track logo.name) {

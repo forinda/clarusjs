@@ -8,7 +8,7 @@ layout: "/src/layouts/wide.tscl"
 
 # Rich text editor
 
-<blockView name="rich-text-editor">
+<block-view name="rich-text-editor">
 
 <iframe src="/view/rich-text-editor" title="Rich text editor preview" loading="lazy" style="height: 760px"></iframe>
 
@@ -16,7 +16,7 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../registry/editor.css
 
-</blockView>
+</block-view>
 
 ## Use it
 

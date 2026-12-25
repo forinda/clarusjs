@@ -12,7 +12,7 @@ layout: "/src/layouts/wide.tscl"
 
 ## Newsletter
 
-<blockView name="newsletter">
+<block-view name="newsletter">
 
 <iframe src="/view/newsletter" title="Newsletter, newsletter preview" loading="lazy" style="height: 300px"></iframe>
 
@@ -24,6 +24,6 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/field.tscl
 
-</blockView>
+</block-view>
 
 <needs name="newsletter" />

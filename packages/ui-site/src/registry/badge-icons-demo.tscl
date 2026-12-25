@@ -1,10 +1,10 @@
 @import uiBadge from './badge.tscl'
 
 <div class="demo example">
-  <uiBadge variant="success"><icon name="lucide:circle-check" /> Paid</uiBadge>
-  <uiBadge variant="warning"><icon name="lucide:clock" /> Pending</uiBadge>
-  <uiBadge variant="destructive"><icon name="lucide:circle-x" /> Failed</uiBadge>
-  <uiBadge variant="outline"><icon name="lucide:git-branch" /> main</uiBadge>
+  <ui-badge variant="success"><icon name="lucide:circle-check" /> Paid</ui-badge>
+  <ui-badge variant="warning"><icon name="lucide:clock" /> Pending</ui-badge>
+  <ui-badge variant="destructive"><icon name="lucide:circle-x" /> Failed</ui-badge>
+  <ui-badge variant="outline"><icon name="lucide:git-branch" /> main</ui-badge>
 </div>
 
 <style scoped>

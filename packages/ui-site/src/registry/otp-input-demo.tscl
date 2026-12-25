@@ -6,7 +6,7 @@
 </script>
 
 <form class="demo" method="post" action="#">
-  <uiOtpField id="demo-otp" label="Verification code" name="code" (complete)="done = $event" />
+  <ui-otp-field id="demo-otp" label="Verification code" name="code" (complete)="done = $event" />
   <p>We sent a 6-digit code to your phone.</p>
   <output>{{ done ? 'Complete: ' + done : '' }}</output>
 </form>

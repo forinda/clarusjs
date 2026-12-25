@@ -2,17 +2,17 @@
 @import uiButton from './button.tscl'
 
 <div class="demo">
-  <uiCard>
+  <ui-card>
     @slot('header') {
       <h2>Team plan</h2>
       <p>For up to ten people.</p>
     }
     <p>Shared projects, roles, and one invoice.</p>
     @slot('footer') {
-      <uiButton variant="outline">Compare</uiButton>
-      <uiButton>Choose</uiButton>
+      <ui-button variant="outline">Compare</ui-button>
+      <ui-button>Choose</ui-button>
     }
-  </uiCard>
+  </ui-card>
 </div>
 
 <style scoped>

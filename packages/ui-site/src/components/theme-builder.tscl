@@ -285,11 +285,11 @@
   <div class="tb-body">
     <div class="tb-group" role="group" aria-labelledby="tb-g-colours">
       <p class="tb-group-title" id="tb-g-colours">Colours</p>
-      <uiPopoverTrigger target="tb-presets">
+      <ui-popover-trigger target="tb-presets">
         <span class="row-label">Preset</span>
         <span class="row-end"><span class="row-value">{{ theme.light.accent === presets[base]?.light.accent ? PRESETS.find((p) => p.name === base)?.label ?? 'Custom' : 'Custom' }}</span><span class="dot" [style]="'--sw: ' + theme[mode].accent"></span><icon name="lucide:chevron-right" /></span>
-      </uiPopoverTrigger>
-      <uiPopover id="tb-presets" side="bottom" align="end">
+      </ui-popover-trigger>
+      <ui-popover id="tb-presets" side="bottom" align="end">
         <div class="presets" role="group" aria-label="Presets">
           @for (p of PRESETS; track p.name) {
             <button
@@ -303,7 +303,7 @@
             </button>
           }
         </div>
-      </uiPopover>
+      </ui-popover>
       <label class="row" for="tb-brand">
         <span class="row-label">Brand</span>
         <span class="row-end">
@@ -374,16 +374,16 @@
     <div class="tb-group" role="group" aria-labelledby="tb-g-type">
       <p class="tb-group-title" id="tb-g-type">Type</p>
       <div class="row row-select">
-        <uiSelect id="tb-heading" label="Heading font" [options]="HEADINGS" [(value)]="theme.light['font-heading']" (change)="font('font-heading', $event)" />
+        <ui-select id="tb-heading" label="Heading font" [options]="HEADINGS" [(value)]="theme.light['font-heading']" (change)="font('font-heading', $event)" />
       </div>
       <div class="row row-select">
-        <uiSelect id="tb-font" label="Body font" [options]="FONTS" [(value)]="theme.light.font" (change)="font('font', $event)" />
+        <ui-select id="tb-font" label="Body font" [options]="FONTS" [(value)]="theme.light.font" (change)="font('font', $event)" />
       </div>
       <div class="row row-select">
-        <uiSelect id="tb-mono" label="Code font" [options]="MONOS" [(value)]="theme.light['font-mono']" (change)="font('font-mono', $event)" />
+        <ui-select id="tb-mono" label="Code font" [options]="MONOS" [(value)]="theme.light['font-mono']" (change)="font('font-mono', $event)" />
       </div>
       <div class="row row-select">
-        <uiSelect id="tb-size" label="Base size" [options]="SIZE_OPTIONS" [(value)]="theme.light['font-size']" (change)="set('font-size', $event)" />
+        <ui-select id="tb-size" label="Base size" [options]="SIZE_OPTIONS" [(value)]="theme.light['font-size']" (change)="set('font-size', $event)" />
       </div>
     </div>
     <div class="tb-group" role="group" aria-labelledby="tb-g-shape">
@@ -392,23 +392,23 @@
         <span class="row-label" id="tb-radius-label">Radius</span>
         <span class="row-end">
           <span class="row-value">{{ theme.light.radius }}</span>
-          <uiSlider id="tb-radius" aria-label="Radius" [min]="0" [max]="20" [value]="8" (input)="radius($event)" />
+          <ui-slider id="tb-radius" aria-label="Radius" [min]="0" [max]="20" [value]="8" (input)="radius($event)" />
         </span>
       </div>
       <div class="row row-select">
-        <uiSelect id="tb-density" label="Density" [options]="DENSITIES" [(value)]="theme.light.space" (change)="set('space', $event)" />
+        <ui-select id="tb-density" label="Density" [options]="DENSITIES" [(value)]="theme.light.space" (change)="set('space', $event)" />
       </div>
       <div class="row row-select">
-        <uiSelect id="tb-shadow" label="Shadow" [options]="SHADOW_OPTIONS" [(value)]="shadow" (change)="setShadow($event)" />
+        <ui-select id="tb-shadow" label="Shadow" [options]="SHADOW_OPTIONS" [(value)]="shadow" (change)="setShadow($event)" />
       </div>
     </div>
   </div>
   <div class="tb-foot">
-    <uiButton (click)="copy()"><icon name="lucide:copy" /> {{ copied ? 'Copied' : 'Copy CSS' }}</uiButton>
-    <uiButton variant="ghost" [aria-label]="exported ? 'Tokens copied' : 'Copy design tokens (DTCG JSON)'" (click)="exportTokens()"><icon name="lucide:braces" /></uiButton>
-    <uiButton variant="ghost" aria-label="Shuffle" (click)="shuffle()"><icon name="lucide:shuffle" /></uiButton>
-    <uiButton variant="ghost" [aria-label]="shared ? 'Link copied' : 'Share link'" (click)="share()"><icon name="lucide:link" /></uiButton>
-    <uiButton variant="ghost" aria-label="Reset" (click)="reset()"><icon name="lucide:rotate-ccw" /></uiButton>
+    <ui-button (click)="copy()"><icon name="lucide:copy" /> {{ copied ? 'Copied' : 'Copy CSS' }}</ui-button>
+    <ui-button variant="ghost" [aria-label]="exported ? 'Tokens copied' : 'Copy design tokens (DTCG JSON)'" (click)="exportTokens()"><icon name="lucide:braces" /></ui-button>
+    <ui-button variant="ghost" aria-label="Shuffle" (click)="shuffle()"><icon name="lucide:shuffle" /></ui-button>
+    <ui-button variant="ghost" [aria-label]="shared ? 'Link copied' : 'Share link'" (click)="share()"><icon name="lucide:link" /></ui-button>
+    <ui-button variant="ghost" aria-label="Reset" (click)="reset()"><icon name="lucide:rotate-ccw" /></ui-button>
     <a class="tb-preview" href="/theme" aria-label="Open the full preview">Preview <icon name="lucide:arrow-up-right" /></a>
   </div>
 </div>

@@ -2,7 +2,7 @@
 {{-- A docs site's header: its version beside the name, the sections, and the source one click away. --}}
 
 <div class="docs">
-  <uiNavbar label="Docs" menuId="navbar-docs-menu">
+  <ui-navbar label="Docs" menuId="navbar-docs-menu">
     @slot('logo') {
       <a href="#" class="brand">Orbit <span class="version">v3.2</span></a>
     }
@@ -18,7 +18,7 @@
       <a href="#blog">Blog</a>
       <a href="#source">Source</a>
     }
-  </uiNavbar>
+  </ui-navbar>
 </div>
 
 <style scoped>

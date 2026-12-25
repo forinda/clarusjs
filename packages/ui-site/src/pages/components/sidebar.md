@@ -9,11 +9,11 @@ description: "App navigation beside the page that collapses, and opens as a pane
 
 <p class="td-lead">App navigation beside the page that collapses, and opens as a panel on phones.</p>
 
-<div class="demo-frame"><sidebarDemo /></div>
+<div class="demo-frame"><sidebar-demo /></div>
 
 ## When to use
 
-<whenToUse name="sidebar" />
+<when-to-use name="sidebar" />
 
 ## Usage
 
@@ -27,7 +27,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `sidebar.css`, import
 
 Folders with their unread counts, the open one marked with `aria-current`, and the pane beside it showing that folder.
 
-<div class="demo-frame"><sidebarAppDemo /></div>
+<div class="demo-frame"><sidebar-app-demo /></div>
 
 <<< ../../registry/sidebar-app-demo.tscl
 
@@ -35,29 +35,29 @@ Folders with their unread counts, the open one marked with `aria-current`, and t
 
 A reading layout whose sidebar starts folded away (`[collapsed]`), giving the article the room; the trigger brings the chapters back.
 
-<div class="demo-frame"><sidebarCollapsedDemo /></div>
+<div class="demo-frame"><sidebar-collapsed-demo /></div>
 
 <<< ../../registry/sidebar-collapsed-demo.tscl
 
 ## API
 
-<componentApi name="sidebar" />
+<component-api name="sidebar" />
 
 ## Keyboard
 
-<keyTable name="sidebar" />
+<key-table name="sidebar" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `sidebar.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `sidebar.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="sidebar">
+<source-flavor name="sidebar">
 
 <<< ../../registry/sidebar.css
 
 <<< ../../registry/sidebar.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

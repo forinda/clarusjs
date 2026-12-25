@@ -10,17 +10,17 @@
 @import themeBuilder from '~/components/theme-builder.tscl'
 
 <span class="theme-sheet">
-  <uiDialogTrigger target="theme-sheet"
-    ><icon name="lucide:palette" /><span class="ts-label">Theme</span></uiDialogTrigger
+  <ui-dialog-trigger target="theme-sheet"
+    ><icon name="lucide:palette" /><span class="ts-label">Theme</span></ui-dialog-trigger
   >
-  <uiDialog id="theme-sheet" data-side="right">
+  <ui-dialog id="theme-sheet" data-side="right">
     @slot('title') {
       Theme
     }
     <p class="ts-lead">Every demo and block takes these at once. Saved in this browser.</p>
-    <span class="ts-close"><uiDialogClose target="theme-sheet"><icon name="lucide:x" /><span class="ts-hidden">Close</span></uiDialogClose></span>
-    <themeBuilder attach="visible" />
-  </uiDialog>
+    <span class="ts-close"><ui-dialog-close target="theme-sheet"><icon name="lucide:x" /><span class="ts-hidden">Close</span></ui-dialog-close></span>
+    <theme-builder attach="visible" />
+  </ui-dialog>
 </span>
 
 <style scoped>

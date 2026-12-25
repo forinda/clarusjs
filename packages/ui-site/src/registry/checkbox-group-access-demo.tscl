@@ -15,11 +15,11 @@
 </script>
 
 <div class="access">
-  <uiCheckboxGroup name="access" label="Grace can" [(value)]="can">
-    <uiCheckboxItem value="view" label="View" [disabled]="access.includes('edit')" />
-    <uiCheckboxItem value="comment" label="Comment" />
-    <uiCheckboxItem value="edit" label="Edit (includes View)" />
-  </uiCheckboxGroup>
+  <ui-checkbox-group name="access" label="Grace can" [(value)]="can">
+    <ui-checkbox-item value="view" label="View" [disabled]="access.includes('edit')" />
+    <ui-checkbox-item value="comment" label="Comment" />
+    <ui-checkbox-item value="edit" label="Edit (includes View)" />
+  </ui-checkbox-group>
   <p class="out" aria-live="polite">{{ sentence }}</p>
 </div>
 

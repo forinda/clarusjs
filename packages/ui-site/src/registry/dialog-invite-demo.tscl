@@ -29,19 +29,19 @@
 </script>
 
 <div class="demo example">
-  <uiDialogTrigger target="dialog-invite">Invite people…</uiDialogTrigger>
-  <uiDialog id="dialog-invite">
+  <ui-dialog-trigger target="dialog-invite">Invite people…</ui-dialog-trigger>
+  <ui-dialog id="dialog-invite">
     @slot('title') {
       Invite to the project
     }
     <form method="dialog" novalidate (submit)="send($event)">
-      <uiField id="dialog-invite-email" label="Email" type="email" placeholder="name@example.com" autocomplete="off" [error]="tried ? error : ''" [show]="tried" [(value)]="email" />
+      <ui-field id="dialog-invite-email" label="Email" type="email" placeholder="name@example.com" autocomplete="off" [error]="tried ? error : ''" [show]="tried" [(value)]="email" />
       <div class="actions">
-        <uiDialogClose target="dialog-invite">Cancel</uiDialogClose>
-        <uiButton type="submit">Send invite</uiButton>
+        <ui-dialog-close target="dialog-invite">Cancel</ui-dialog-close>
+        <ui-button type="submit">Send invite</ui-button>
       </div>
     </form>
-  </uiDialog>
+  </ui-dialog>
   <p>Invited:</p>
   <ul class="out" aria-label="Invited">
     @for (who of invited; track who) {

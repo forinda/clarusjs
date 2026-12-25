@@ -9,11 +9,11 @@ description: "A chart with a range switch and a tooltip that follows the pointer
 
 <p class="td-lead">A chart with a range switch and a tooltip that follows the pointer or the arrow keys.</p>
 
-<div class="demo-frame"><chartInteractiveDemo /></div>
+<div class="demo-frame"><chart-interactive-demo /></div>
 
 ## When to use
 
-<whenToUse name="chart-interactive" />
+<when-to-use name="chart-interactive" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "A chart with a range switch and a tooltip that follows the pointer
 
 Bars for a year of revenue; the range buttons narrow it to the last half or quarter.
 
-<div class="demo-frame"><chartInteractiveRevenueDemo /></div>
+<div class="demo-frame"><chart-interactive-revenue-demo /></div>
 
 <<< ../../registry/chart-interactive-revenue-demo.tscl
 
@@ -33,29 +33,29 @@ Bars for a year of revenue; the range buttons narrow it to the last half or quar
 
 Two days of response times as lines; narrow it to the last day or six hours to see the spike.
 
-<div class="demo-frame"><chartInteractiveLatencyDemo /></div>
+<div class="demo-frame"><chart-interactive-latency-demo /></div>
 
 <<< ../../registry/chart-interactive-latency-demo.tscl
 
 ## API
 
-<componentApi name="chart-interactive" />
+<component-api name="chart-interactive" />
 
 ## Keyboard
 
-<keyTable name="chart-interactive" />
+<key-table name="chart-interactive" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `chart-interactive.tscl`, beside the chart. It takes the chart's inputs and `ranges` (`{ label, last }`: show the last N points). Focus the plot and the arrow keys read each point (Home, End, Escape to hide).
 
-<sourceFlavor name="chart-interactive">
+<source-flavor name="chart-interactive">
 
 <<< ../../registry/chart-interactive.tscl
 
 <<< ../../registry/chart-interactive.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

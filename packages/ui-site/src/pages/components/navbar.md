@@ -9,11 +9,11 @@ description: "The bar at the top of a site: logo, links or menus, actions; on ph
 
 <p class="td-lead">The bar at the top of a site: logo, links or menus, actions; on phones a Menu button opens a sheet.</p>
 
-<div class="demo-frame"><navbarDemo /></div>
+<div class="demo-frame"><navbar-demo /></div>
 
 ## When to use
 
-<whenToUse name="navbar" />
+<when-to-use name="navbar" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "The bar at the top of a site: logo, links or menus, actions; on ph
 
 The page you're on is marked with `aria-current`, and on a phone the links fold into the menu sheet.
 
-<div class="demo-frame"><navbarAppDemo /></div>
+<div class="demo-frame"><navbar-app-demo /></div>
 
 <<< ../../registry/navbar-app-demo.tscl
 
@@ -33,17 +33,17 @@ The page you're on is marked with `aria-current`, and on a phone the links fold 
 
 The version beside the name, the sections, and the source one click away.
 
-<div class="demo-frame"><navbarDocsDemo /></div>
+<div class="demo-frame"><navbar-docs-demo /></div>
 
 <<< ../../registry/navbar-docs-demo.tscl
 
 ## API
 
-<componentApi name="navbar" />
+<component-api name="navbar" />
 
 ## Keyboard
 
-<keyTable name="navbar" />
+<key-table name="navbar" />
 
 ## Source
 

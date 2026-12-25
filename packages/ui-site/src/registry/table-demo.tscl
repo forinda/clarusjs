@@ -1,7 +1,7 @@
 @import uiTable from './table.tscl'
 
 <div class="demo">
-  <uiTable caption="Recent invoices">
+  <ui-table caption="Recent invoices">
     <thead>
       <tr>
         <th scope="col">Invoice</th>
@@ -26,7 +26,7 @@
         <td>$350.00</td>
       </tr>
     </tbody>
-  </uiTable>
+  </ui-table>
 </div>
 
 <style scoped>

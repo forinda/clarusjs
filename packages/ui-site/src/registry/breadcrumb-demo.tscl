@@ -1,7 +1,7 @@
 @import uiBreadcrumb from './breadcrumb.tscl'
 
 <div class="demo">
-  <uiBreadcrumb [items]="[{ label: 'Home', href: '/' }, { label: 'Components', href: '/' }, { label: 'Breadcrumb' }]" />
+  <ui-breadcrumb [items]="[{ label: 'Home', href: '/' }, { label: 'Components', href: '/' }, { label: 'Breadcrumb' }]" />
 </div>
 
 <style scoped>

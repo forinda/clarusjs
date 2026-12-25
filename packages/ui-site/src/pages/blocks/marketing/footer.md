@@ -12,7 +12,7 @@ layout: "/src/layouts/wide.tscl"
 
 ## Columns
 
-<blockView name="footer-columns">
+<block-view name="footer-columns">
 
 <iframe src="/view/footer-columns" title="Footer, columns preview" loading="lazy" style="height: 380px"></iframe>
 
@@ -20,13 +20,13 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/sections/footer/data.ts
 
-</blockView>
+</block-view>
 
 <needs name="footer-columns" />
 
 ## Simple
 
-<blockView name="footer-simple">
+<block-view name="footer-simple">
 
 <iframe src="/view/footer-simple" title="Footer, simple preview" loading="lazy" style="height: 200px"></iframe>
 
@@ -34,6 +34,6 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/sections/footer/data.ts
 
-</blockView>
+</block-view>
 
 <needs name="footer-simple" />

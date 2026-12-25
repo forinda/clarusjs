@@ -2,10 +2,10 @@
 @import uiLabel from './label.tscl'
 
 <div class="demo">
-  <uiLabel control="demo-email">Email</uiLabel>
-  <uiInput id="demo-email" type="email" placeholder="you@example.com" autocomplete="email" />
-  <uiLabel control="demo-code">Invite code</uiLabel>
-  <uiInput id="demo-code" placeholder="6-digit code" value="ABC" aria-invalid="true" aria-describedby="demo-code-error" />
+  <ui-label control="demo-email">Email</ui-label>
+  <ui-input id="demo-email" type="email" placeholder="you@example.com" autocomplete="email" />
+  <ui-label control="demo-code">Invite code</ui-label>
+  <ui-input id="demo-code" placeholder="6-digit code" value="ABC" aria-invalid="true" aria-describedby="demo-code-error" />
   <p id="demo-code-error" class="error">That code has expired.</p>
 </div>
 

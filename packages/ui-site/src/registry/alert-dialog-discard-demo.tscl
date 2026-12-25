@@ -22,22 +22,22 @@
   <textarea id="discard-reply" rows="3" placeholder="Write a reply" [(value)]="text" (input)="status = ''"></textarea>
   <div class="actions">
     @if (changed) {
-      <uiDialogTrigger target="discard-confirm">Discard changes…</uiDialogTrigger>
+      <ui-dialog-trigger target="discard-confirm">Discard changes…</ui-dialog-trigger>
     } @else {
       <span class="hint">No changes</span>
     }
   </div>
   <p class="out" role="status">{{ status }}</p>
-  <uiAlertDialog id="discard-confirm">
+  <ui-alert-dialog id="discard-confirm">
     @slot('title') {
       Discard your changes?
     }
     Your reply goes back to what was last saved.
     @slot('actions') {
-      <uiDialogClose target="discard-confirm">Keep editing</uiDialogClose>
+      <ui-dialog-close target="discard-confirm">Keep editing</ui-dialog-close>
       <button type="button" commandfor="discard-confirm" command="close" data-part="close" (click)="discard()">Discard</button>
     }
-  </uiAlertDialog>
+  </ui-alert-dialog>
 </div>
 
 <style scoped>

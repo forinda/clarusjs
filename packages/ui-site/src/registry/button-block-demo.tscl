@@ -1,9 +1,9 @@
 @import uiButton from './button.tscl'
 
 <div class="demo example">
-  <uiButton block>Create account</uiButton>
-  <uiButton block variant="outline">Continue with email</uiButton>
-  <uiButton block variant="dashed"><icon name="lucide:plus" /> Add a row</uiButton>
+  <ui-button block>Create account</ui-button>
+  <ui-button block variant="outline">Continue with email</ui-button>
+  <ui-button block variant="dashed"><icon name="lucide:plus" /> Add a row</ui-button>
 </div>
 
 <style scoped>

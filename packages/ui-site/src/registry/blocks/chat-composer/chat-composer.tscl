@@ -40,7 +40,7 @@
   function upload(files) {
     attached = [...attached, ...files.map((f) => f.name)]
   }
-  // The extensions this block's text uses, by name: what <editorField> mounts here (its codeBlocks and mentions on, a
+  // The extensions this block's text uses, by name: what <editor-field> mounts here (its codeBlocks and mentions on, a
   // placeholder of its own), and what the server's validate(body, extensions) checks a post with. A field of other
   // extensions is editorField() from @clarusjs/editor on a textarea (the guide's "Your own field").
   const extensions = ({ base, bold, italic, code, link, codeBlock, mention, markdownShortcuts, history }) =>
@@ -64,7 +64,7 @@
     }
   </ul>
   <form class="composer" data-focus-box (submit)="$event.preventDefault()">
-    <editorField
+    <editor-field
       class="field"
       attach="interaction"
       [id]="props.id"
@@ -74,20 +74,20 @@
       (send)="post($event.value)"
       (files)="upload($event.files)"
     />
-    <editorSuggestions [field]="props.id" char="@" (search)="$event.respond(find($event.query))" />
-    <editorSuggestions [field]="props.id" char="/" [commands]="commands" (command)="run($event)" />
-    <editorSuggestions [field]="props.id" char=":" />
+    <editor-suggestions [field]="props.id" char="@" (search)="$event.respond(find($event.query))" />
+    <editor-suggestions [field]="props.id" char="/" [commands]="commands" (command)="run($event)" />
+    <editor-suggestions [field]="props.id" char=":" />
     <div class="footer">
-      <editorToolbar [field]="props.id">
-        <editorTool command="bold" label="Bold"><b>B</b></editorTool>
-        <editorTool command="italic" label="Italic"><i>I</i></editorTool>
-        <editorTool command="code" label="Code">&lt;/&gt;</editorTool>
-        <editorTool command="link" label="Link">🔗</editorTool>
-        <editorTool command="codeBlock" label="Code block">{ }</editorTool>
-      </editorToolbar>
-      <editorFiles (files)="upload($event.files)" />
-      <editorCount [field]="props.id" />
-      <editorSend [field]="props.id" />
+      <editor-toolbar [field]="props.id">
+        <editor-tool command="bold" label="Bold"><b>B</b></editor-tool>
+        <editor-tool command="italic" label="Italic"><i>I</i></editor-tool>
+        <editor-tool command="code" label="Code">&lt;/&gt;</editor-tool>
+        <editor-tool command="link" label="Link">🔗</editor-tool>
+        <editor-tool command="codeBlock" label="Code block">{ }</editor-tool>
+      </editor-toolbar>
+      <editor-files (files)="upload($event.files)" />
+      <editor-count [field]="props.id" />
+      <editor-send [field]="props.id" />
     </div>
     @if (attached.length) {
       <p class="attached">Attached: {{ attached.join(', ') }}</p>

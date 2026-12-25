@@ -9,11 +9,11 @@ description: "Where a visitor is in a few steps, as a list: complete, current an
 
 <p class="td-lead">Where a visitor is in a few steps, as a list: complete, current and upcoming.</p>
 
-<div class="demo-frame"><stepperDemo /></div>
+<div class="demo-frame"><stepper-demo /></div>
 
 ## When to use
 
-<whenToUse name="stepper" />
+<when-to-use name="stepper" />
 
 ## Usage
 
@@ -30,7 +30,7 @@ description: "Where a visitor is in a few steps, as a list: complete, current an
 
 Where an order is: the steps behind it complete, and a line under them says what happens next.
 
-<div class="demo-frame"><stepperTrackingDemo /></div>
+<div class="demo-frame"><stepper-tracking-demo /></div>
 
 <<< ../../registry/stepper-tracking-demo.tscl
 
@@ -38,25 +38,25 @@ Where an order is: the steps behind it complete, and a line under them says what
 
 Back and Next move through the steps, and the stepper follows; Finish completes them all.
 
-<div class="demo-frame"><stepperSetupDemo /></div>
+<div class="demo-frame"><stepper-setup-demo /></div>
 
 <<< ../../registry/stepper-setup-demo.tscl
 
 ## API
 
-<componentApi name="stepper" />
+<component-api name="stepper" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `stepper.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="stepper">
+<source-flavor name="stepper">
 
 <<< ../../registry/stepper.tscl
 
 <<< ../../registry/stepper.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

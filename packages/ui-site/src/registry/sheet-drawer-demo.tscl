@@ -11,15 +11,15 @@
 
 {{-- A drawer: a sheet from the bottom with a handle (your own element: a bar here, an icon if you like). --}}
 <div class="demo example" [use]="drag">
-  <uiDialogTrigger target="sheet-drawer">Open the drawer</uiDialogTrigger>
-  <uiDialog id="sheet-drawer" data-side="bottom">
+  <ui-dialog-trigger target="sheet-drawer">Open the drawer</ui-dialog-trigger>
+  <ui-dialog id="sheet-drawer" data-side="bottom">
     <div data-part="sheet-handle" aria-hidden="true"></div>
     @slot('title') {
       Share
     }
     <p>Drag it down to close it (by its handle, on a touch screen).</p>
-    <uiDialogClose target="sheet-drawer">Done</uiDialogClose>
-  </uiDialog>
+    <ui-dialog-close target="sheet-drawer">Done</ui-dialog-close>
+  </ui-dialog>
 </div>
 
 <style scoped>

@@ -11,7 +11,7 @@
 </script>
 
 <div class="address">
-  <uiAutocomplete id="ship-city" label="Delivery city" name="city" placeholder="Nairobi" [inline]="true" [suggestions]="cities" [(value)]="city" />
+  <ui-autocomplete id="ship-city" label="Delivery city" name="city" placeholder="Nairobi" [inline]="true" [suggestions]="cities" [(value)]="city" />
   <p class="out" aria-live="polite">
     @if (known) {
       Delivered to {{ known }} in {{ days[known] }}.

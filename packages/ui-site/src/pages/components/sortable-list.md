@@ -9,11 +9,11 @@ description: "Reorder a list by dragging or with the keyboard, each step announc
 
 <p class="td-lead">Reorder a list by dragging or with the keyboard, each step announced; the order bound with [(value)].</p>
 
-<div class="demo-frame"><sortableListDemo /></div>
+<div class="demo-frame"><sortable-list-demo /></div>
 
 ## When to use
 
-<whenToUse name="sortable-list" />
+<when-to-use name="sortable-list" />
 
 ## Usage
 
@@ -30,7 +30,7 @@ The part comes from `@clarusjs/ui-primitives`; the look is `sortable-list.css`, 
 
 A survey question where the order is the answer: drag a row, or pick it up with Space and move it with the arrows. The top pick is said back.
 
-<div class="demo-frame"><sortableListPrioritiesDemo /></div>
+<div class="demo-frame"><sortable-list-priorities-demo /></div>
 
 <<< ../../registry/sortable-list-priorities-demo.tscl
 
@@ -38,29 +38,29 @@ A survey question where the order is the answer: drag a row, or pick it up with 
 
 A queue you reorder: what plays next follows the list.
 
-<div class="demo-frame"><sortableListPlaylistDemo /></div>
+<div class="demo-frame"><sortable-list-playlist-demo /></div>
 
 <<< ../../registry/sortable-list-playlist-demo.tscl
 
 ## API
 
-<componentApi name="sortable-list" />
+<component-api name="sortable-list" />
 
 ## Keyboard
 
-<keyTable name="sortable-list" />
+<key-table name="sortable-list" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `sortable-list.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `sortable-list.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="sortable-list">
+<source-flavor name="sortable-list">
 
 <<< ../../registry/sortable-list.css
 
 <<< ../../registry/sortable-list.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

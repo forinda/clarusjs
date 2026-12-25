@@ -19,15 +19,15 @@
 </script>
 
 <div class="demo example">
-  <uiPopoverTrigger target="popover-filters">Filters{{ set ? ` (${set})` : '' }}</uiPopoverTrigger>
-  <uiPopover id="popover-filters" side="bottom" align="start">
+  <ui-popover-trigger target="popover-filters">Filters{{ set ? ` (${set})` : '' }}</ui-popover-trigger>
+  <ui-popover id="popover-filters" side="bottom" align="start">
     <fieldset>
       <legend>Show</legend>
-      <uiCheckbox label="Open" [(checked)]="open" />
-      <uiCheckbox label="Done" [(checked)]="done" />
-      <uiCheckbox label="Only mine" [(checked)]="mine" />
+      <ui-checkbox label="Open" [(checked)]="open" />
+      <ui-checkbox label="Done" [(checked)]="done" />
+      <ui-checkbox label="Only mine" [(checked)]="mine" />
     </fieldset>
-  </uiPopover>
+  </ui-popover>
   <p class="out" role="status">{{ shown.length }} of {{ tasks.length }} tasks</p>
   <ul aria-label="Tasks">
     @for (t of shown; track t.title) {

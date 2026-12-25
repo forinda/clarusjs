@@ -16,26 +16,26 @@
 </script>
 
 <div class="billing">
-  <uiTabs id="billing" label="Billing period" [(value)]="period">
-    <uiTabList>
-      <uiTab value="month">Monthly</uiTab>
-      <uiTab value="year">Yearly (2 months free)</uiTab>
-    </uiTabList>
-    <uiTabPanel value="month">
+  <ui-tabs id="billing" label="Billing period" [(value)]="period">
+    <ui-tab-list>
+      <ui-tab value="month">Monthly</ui-tab>
+      <ui-tab value="year">Yearly (2 months free)</ui-tab>
+    </ui-tab-list>
+    <ui-tab-panel value="month">
       <ul class="plans">
         @for (p of plans; track p.name) {
           <li><strong>{{ p.name }}</strong> €{{ p.month }} a month</li>
         }
       </ul>
-    </uiTabPanel>
-    <uiTabPanel value="year">
+    </ui-tab-panel>
+    <ui-tab-panel value="year">
       <ul class="plans">
         @for (p of plans; track p.name) {
           <li><strong>{{ p.name }}</strong> €{{ year(p.month) }} a year</li>
         }
       </ul>
-    </uiTabPanel>
-  </uiTabs>
+    </ui-tab-panel>
+  </ui-tabs>
   <p class="out" aria-live="polite">{{ period === 'year' ? 'Billed once a year. Team saves €' + (29 * 12 - year(29)) + '.' : 'Billed every month. Cancel any time.' }}</p>
 </div>
 

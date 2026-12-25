@@ -66,7 +66,7 @@
         </button>
       }
     </div>
-    <uiInput
+    <ui-input
       type="search"
       aria-label="Search sections"
       placeholder="Search sections"
@@ -75,7 +75,7 @@
     />
   </div>
   {{-- The table region is named by the heading's word: one landmark, not two. --}}
-  <uiTable label="Sections">
+  <ui-table label="Sections">
     <thead>
       <tr>
         @for (c of COLUMNS; track c.key) {
@@ -98,7 +98,7 @@
           <td data-col="header">{{ r.header }}</td>
           <td data-col="type">{{ r.type }}</td>
           <td data-col="status">
-            <uiBadge [variant]="r.status === 'Done' ? 'success' : 'outline'">{{ r.status }}</uiBadge>
+            <ui-badge [variant]="r.status === 'Done' ? 'success' : 'outline'">{{ r.status }}</ui-badge>
           </td>
           <td data-col="target" data-number="true">{{ r.target }}</td>
           <td data-col="limit" data-number="true">{{ r.limit }}</td>
@@ -110,10 +110,10 @@
         </tr>
       }
     </tbody>
-  </uiTable>
+  </ui-table>
   <div class="dash-table-pages">
     <p>Page {{ view().page + 1 }} of {{ view().pages }}</p>
-    <uiButton
+    <ui-button
       variant="outline"
       size="sm"
       aria-label="Previous page"
@@ -121,8 +121,8 @@
       (click)="page = view().page - 1"
     >
       <icon name="lucide:chevron-left" />
-    </uiButton>
-    <uiButton
+    </ui-button>
+    <ui-button
       variant="outline"
       size="sm"
       aria-label="Next page"
@@ -130,6 +130,6 @@
       (click)="page = view().page + 1"
     >
       <icon name="lucide:chevron-right" />
-    </uiButton>
+    </ui-button>
   </div>
 </div>

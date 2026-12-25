@@ -6,13 +6,13 @@
 @import uiSidebarTrigger from '@clarusjs/ui-primitives/sidebar-trigger.tscl'
 
 <div class="demo">
-  <uiSidebar id="demo-nav" label="Project">
+  <ui-sidebar id="demo-nav" label="Project">
     <a href="#demo-overview" aria-current="page">Overview</a>
     <a href="#demo-issues">Issues</a>
     <a href="#demo-settings">Settings</a>
-  </uiSidebar>
+  </ui-sidebar>
   <div class="main">
-    <uiSidebarTrigger target="demo-nav">Menu</uiSidebarTrigger>
+    <ui-sidebar-trigger target="demo-nav">Menu</ui-sidebar-trigger>
     <p id="demo-overview">The page beside the sidebar.</p>
   </div>
 </div>

@@ -9,11 +9,11 @@ description: "Content that opens and closes under a trigger, on native details."
 
 <p class="td-lead">Content that opens and closes under a trigger, on native details.</p>
 
-<div class="demo-frame"><collapsibleDemo /></div>
+<div class="demo-frame"><collapsible-demo /></div>
 
 ## When to use
 
-<whenToUse name="collapsible" />
+<when-to-use name="collapsible" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "Content that opens and closes under a trigger, on native details."
 
 Each question opens on its own, the first open to start with (`[open]`). It's native `<details>`, so no JavaScript, and find-in-page opens the one that matches.
 
-<div class="demo-frame"><collapsibleFaqDemo /></div>
+<div class="demo-frame"><collapsible-faq-demo /></div>
 
 <<< ../../registry/collapsible-faq-demo.tscl
 
@@ -33,29 +33,29 @@ Each question opens on its own, the first open to start with (`[open]`). It's na
 
 A checkout's summary folded on a small screen, with the total in the trigger so it shows without opening.
 
-<div class="demo-frame"><collapsibleSummaryDemo /></div>
+<div class="demo-frame"><collapsible-summary-demo /></div>
 
 <<< ../../registry/collapsible-summary-demo.tscl
 
 ## API
 
-<componentApi name="collapsible" />
+<component-api name="collapsible" />
 
 ## Keyboard
 
-<keyTable name="collapsible" />
+<key-table name="collapsible" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `collapsible.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="collapsible">
+<source-flavor name="collapsible">
 
 <<< ../../registry/collapsible.tscl
 
 <<< ../../registry/collapsible.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

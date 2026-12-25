@@ -3,10 +3,10 @@
 @import uiPopoverTrigger from '@clarusjs/ui-primitives/popover-trigger.tscl'
 
 <div class="demo">
-  <uiPopoverTrigger target="demo-popover">Share</uiPopoverTrigger>
-  <uiPopover id="demo-popover" side="bottom" align="start">
+  <ui-popover-trigger target="demo-popover">Share</ui-popover-trigger>
+  <ui-popover id="demo-popover" side="bottom" align="start">
     <p>Copy the link, or send it by email.</p>
-  </uiPopover>
+  </ui-popover>
 </div>
 
 <style scoped>

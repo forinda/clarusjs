@@ -15,4 +15,4 @@
   let checked = defModel<boolean>(() => false)
 </script>
 
-<uiCheckbox [label]="props.label" [name]="props.name" [disabled]="props.disabled" [(checked)]="checked" />
+<ui-checkbox [label]="props.label" [name]="props.name" [disabled]="props.disabled" [(checked)]="checked" />

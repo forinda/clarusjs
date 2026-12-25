@@ -140,7 +140,7 @@
         </button>
       }
     </div>
-    <uiCalendar
+    <ui-calendar
       [id]="props.id + '-calendar'"
       [label]="props.label"
       [min]="props.min"

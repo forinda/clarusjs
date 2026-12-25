@@ -9,11 +9,11 @@ description: "A native table that scrolls sideways on small screens."
 
 <p class="td-lead">A native table that scrolls sideways on small screens.</p>
 
-<div class="demo-frame"><tableDemo /></div>
+<div class="demo-frame"><table-demo /></div>
 
 ## When to use
 
-<whenToUse name="table" />
+<when-to-use name="table" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "A native table that scrolls sideways on small screens."
 
 Each feature is a row header (`scope="row"`), so a screen reader names it with every cell; ✓ and – carry the words Included and Not included too.
 
-<div class="demo-frame"><tablePlansDemo /></div>
+<div class="demo-frame"><table-plans-demo /></div>
 
 <<< ../../registry/table-plans-demo.tscl
 
@@ -33,25 +33,25 @@ Each feature is a row header (`scope="row"`), so a screen reader names it with e
 
 Status as a badge with a word, not only a colour; amounts right-aligned in tabular figures; the total in a `<tfoot>` row.
 
-<div class="demo-frame"><tableInvoicesDemo /></div>
+<div class="demo-frame"><table-invoices-demo /></div>
 
 <<< ../../registry/table-invoices-demo.tscl
 
 ## API
 
-<componentApi name="table" />
+<component-api name="table" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `table.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="table">
+<source-flavor name="table">
 
 <<< ../../registry/table.tscl
 
 <<< ../../registry/table.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

@@ -1,6 +1,6 @@
 {{--
   Hero, grid: the headline centred on ruled grid lines with "+" marks, the lines bowing toward the pointer (lean), and
-  a row of logos under it. Change the effect (spotlight, trail) or delete the <gridEffect> tag for a still grid with no
+  a row of logos under it. Change the effect (spotlight, trail) or delete the <grid-effect> tag for a still grid with no
   JavaScript. Its words, links and logos are in data.ts beside it.
 --}}
 @import uiButton from '~/components/ui/button.tscl'
@@ -9,14 +9,14 @@
 @import { hero, logos } from './data.ts'
 
 <section class="hero">
-  <gridBackdrop corners />
-  <gridEffect effect="lean" />
+  <grid-backdrop corners />
+  <grid-effect effect="lean" />
   <div class="content">
     <h1>{{ hero.title }}</h1>
     <p class="line">{{ hero.line }}</p>
     <div class="actions">
-      <uiButton size="lg" [href]="hero.primary.href">{{ hero.primary.label }}</uiButton>
-      <uiButton size="lg" variant="outline" [href]="hero.secondary.href">{{ hero.secondary.label }}</uiButton>
+      <ui-button size="lg" [href]="hero.primary.href">{{ hero.primary.label }}</ui-button>
+      <ui-button size="lg" variant="outline" [href]="hero.secondary.href">{{ hero.secondary.label }}</ui-button>
     </div>
   </div>
   <div class="logos">

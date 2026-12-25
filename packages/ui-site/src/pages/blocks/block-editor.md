@@ -8,7 +8,7 @@ layout: "/src/layouts/wide.tscl"
 
 # Block editor
 
-<blockView name="block-editor">
+<block-view name="block-editor">
 
 <iframe src="/view/block-editor" title="Block editor preview" loading="lazy" style="height: 760px"></iframe>
 
@@ -16,7 +16,7 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../registry/editor.css
 
-</blockView>
+</block-view>
 
 ## Use it
 

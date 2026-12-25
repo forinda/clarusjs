@@ -17,8 +17,8 @@
   let value = defModel<string>(() => '')
 </script>
 
-<uiRadioGroup [name]="props.name" [label]="props.label" [(value)]="value">
+<ui-radio-group [name]="props.name" [label]="props.label" [(value)]="value">
   @for (o of props.options; track o.value) {
-    <uiRadio [value]="o.value" [label]="o.label" [disabled]="!!o.disabled" />
+    <ui-radio [value]="o.value" [label]="o.label" [disabled]="!!o.disabled" />
   }
-</uiRadioGroup>
+</ui-radio-group>

@@ -3,24 +3,24 @@
      the browser's find-in-page opens the one that matches. --}}
 
 <div class="faq">
-  <uiCollapsible [open]="true">
+  <ui-collapsible [open]="true">
     @slot('trigger') {
       Can I change plans later?
     }
     <p>Yes. A change takes effect at once, and what you paid for the rest of the month counts toward the new plan.</p>
-  </uiCollapsible>
-  <uiCollapsible>
+  </ui-collapsible>
+  <ui-collapsible>
     @slot('trigger') {
       Do you offer refunds?
     }
     <p>Within 14 days of paying, for any reason. Write to billing and we'll send it back the way you paid.</p>
-  </uiCollapsible>
-  <uiCollapsible>
+  </ui-collapsible>
+  <ui-collapsible>
     @slot('trigger') {
       Where is my data stored?
     }
     <p>In the EU (Frankfurt), with a copy in a second region for backups.</p>
-  </uiCollapsible>
+  </ui-collapsible>
 </div>
 
 <style scoped>

@@ -1,9 +1,9 @@
 @import uiAspectRatio from './aspect-ratio.tscl'
 
 <div class="demo">
-  <uiAspectRatio ratio="16/9">
+  <ui-aspect-ratio ratio="16/9">
     <img src="/logo.svg" alt="The clarusjs logo, in a 16:9 box" />
-  </uiAspectRatio>
+  </ui-aspect-ratio>
 </div>
 
 <style scoped>

@@ -4,19 +4,19 @@
 
 <div class="handle">
   <label for="handle-name">Username</label>
-  <uiInputGroup variant="filled">
+  <ui-input-group variant="filled">
     @slot('start') {
       {{ '@' }}
     }
-    <uiInput id="handle-name" autocomplete="username" placeholder="wanjiru" />
-  </uiInputGroup>
+    <ui-input id="handle-name" autocomplete="username" placeholder="wanjiru" />
+  </ui-input-group>
   <label for="handle-site">Shop address</label>
-  <uiInputGroup variant="filled">
-    <uiInput id="handle-site" placeholder="wanjiru-crafts" />
+  <ui-input-group variant="filled">
+    <ui-input id="handle-site" placeholder="wanjiru-crafts" />
     @slot('end') {
       .shop.example
     }
-  </uiInputGroup>
+  </ui-input-group>
 </div>
 
 <style scoped>

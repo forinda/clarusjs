@@ -9,11 +9,11 @@ description: "Short messages any island can send, announced politely, gone after
 
 <p class="td-lead">Short messages any island can send, announced politely, gone after a few seconds.</p>
 
-<div class="demo-frame"><toastDemo /></div>
+<div class="demo-frame"><toast-demo /></div>
 
 ## When to use
 
-<whenToUse name="toast" />
+<when-to-use name="toast" />
 
 ## Usage
 
@@ -28,29 +28,29 @@ The parts come from `@clarusjs/ui-primitives`; the look is `toast.css`, imported
 
 A toast that loads (`type: 'loading'`: its icon turns, and it stays) becomes how it went, where it is: `updateToast(id, …)` changes its message, type and action, and `toast.promise()` does that for a promise.
 
-<div class="demo-frame"><toastLoadingDemo /></div>
+<div class="demo-frame"><toast-loading-demo /></div>
 
 <<< ../../registry/toast-loading-demo.tscl
 
 ## API
 
-<componentApi name="toast" />
+<component-api name="toast" />
 
 ## Keyboard
 
-<keyTable name="toast" />
+<key-table name="toast" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `toast.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `toast.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="toast">
+<source-flavor name="toast">
 
 <<< ../../registry/toast.css
 
 <<< ../../registry/toast.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

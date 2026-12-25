@@ -9,11 +9,11 @@ description: "Sort (by several columns), search, filter, page and count rows, an
 
 <p class="td-lead">Sort (by several columns), search, filter, page and count rows, and keep it all in the URL: plain functions.</p>
 
-<div class="demo-frame"><dataTableDemo /></div>
+<div class="demo-frame"><data-table-demo /></div>
 
 ## When to use
 
-<whenToUse name="data-table" />
+<when-to-use name="data-table" />
 
 ## Usage
 
@@ -39,7 +39,7 @@ Pass a third argument, `(row, id) => value`, to `sortRows`, `filterRows` or `fac
 
 A checkbox per row, Shift-click for a range, and a header checkbox for them all (its indeterminate state is set on the element: HTML has no attribute for it). The count is a `status`, so screen readers hear it change. In a `<form>`, name the checkboxes (`name="ids"`) and a bulk action sends the selected ids, with or without JavaScript.
 
-<div class="demo-frame"><dataTableSelectionDemo /></div>
+<div class="demo-frame"><data-table-selection-demo /></div>
 
 <<< ../../registry/data-table-selection-demo.tscl
 
@@ -49,7 +49,7 @@ On a server-rendered page, the same functions make a table that works without Ja
 
 ## Keyboard
 
-<keyTable name="data-table" />
+<key-table name="data-table" />
 
 ## Source
 

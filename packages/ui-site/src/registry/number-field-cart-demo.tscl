@@ -17,7 +17,7 @@
   <ul aria-label="Basket">
     @for (i of items; track i.id) {
       <li>
-        <uiNumberField [id]="'qty-' + i.id" [label]="i.name + ' (' + i.stock + ' in stock)'" placeholder="0" [min]="0" [max]="i.stock" [(value)]="qty[i.id]" />
+        <ui-number-field [id]="'qty-' + i.id" [label]="i.name + ' (' + i.stock + ' in stock)'" placeholder="0" [min]="0" [max]="i.stock" [(value)]="qty[i.id]" />
         <span class="line">{{ eur(i.price * (qty[i.id] ?? 0)) }}</span>
       </li>
     }

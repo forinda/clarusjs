@@ -44,9 +44,9 @@
 <div class="demo example">
   <div class="inv-bar">
     <p role="status">{{ sel.ids.length ? sel.ids.length + ' selected' : 'None selected' }}</p>
-    <uiButton variant="outline" size="sm" [disabled]="!sel.ids.length" (click)="clear()">Clear selection</uiButton>
+    <ui-button variant="outline" size="sm" [disabled]="!sel.ids.length" (click)="clear()">Clear selection</ui-button>
   </div>
-  <uiTable label="Invoices">
+  <ui-table label="Invoices">
     <thead>
       <tr>
         <th scope="col" class="inv-check">
@@ -81,7 +81,7 @@
         </tr>
       }
     </tbody>
-  </uiTable>
+  </ui-table>
 </div>
 
 <style scoped>

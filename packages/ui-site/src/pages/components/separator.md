@@ -9,11 +9,11 @@ description: "A line between content, horizontal or vertical."
 
 <p class="td-lead">A line between content, horizontal or vertical.</p>
 
-<div class="demo-frame"><separatorDemo /></div>
+<div class="demo-frame"><separator-demo /></div>
 
 ## When to use
 
-<whenToUse name="separator" />
+<when-to-use name="separator" />
 
 ## Usage
 
@@ -21,19 +21,19 @@ description: "A line between content, horizontal or vertical."
 
 ## API
 
-<componentApi name="separator" />
+<component-api name="separator" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `separator.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="separator">
+<source-flavor name="separator">
 
 <<< ../../registry/separator.tscl
 
 <<< ../../registry/separator.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

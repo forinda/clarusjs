@@ -1,30 +1,30 @@
 @import uiAlert from './alert.tscl'
 
 <div class="demo">
-  <uiAlert>
+  <ui-alert>
     @slot('title') {
       Saved
     }
     Your changes are live.
-  </uiAlert>
-  <uiAlert variant="destructive">
+  </ui-alert>
+  <ui-alert variant="destructive">
     @slot('title') {
       Couldn't publish
     }
     The build failed: check the log.
-  </uiAlert>
-  <uiAlert variant="success">
+  </ui-alert>
+  <ui-alert variant="success">
     @slot('title') {
       Published
     }
     Your site is live.
-  </uiAlert>
-  <uiAlert variant="warning">
+  </ui-alert>
+  <ui-alert variant="warning">
     @slot('title') {
       Almost full
     }
     You've used 90% of your storage.
-  </uiAlert>
+  </ui-alert>
 </div>
 
 <style scoped>

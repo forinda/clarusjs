@@ -12,7 +12,7 @@ layout: "/src/layouts/wide.tscl"
 
 ## Plans
 
-<blockView name="pricing-plans">
+<block-view name="pricing-plans">
 
 <iframe src="/view/pricing-plans" title="Pricing, plans preview" loading="lazy" style="height: 760px"></iframe>
 
@@ -30,13 +30,13 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/grid-effect.ts
 
-</blockView>
+</block-view>
 
 <needs name="pricing-plans" />
 
 ## Comparison
 
-<blockView name="pricing-compare">
+<block-view name="pricing-compare">
 
 <iframe src="/view/pricing-compare" title="Pricing, comparison preview" loading="lazy" style="height: 820px"></iframe>
 
@@ -52,6 +52,6 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/grid-effect.ts
 
-</blockView>
+</block-view>
 
 <needs name="pricing-compare" />

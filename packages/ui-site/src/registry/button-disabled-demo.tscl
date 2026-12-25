@@ -1,12 +1,12 @@
 @import uiButton from './button.tscl'
 
 <div class="demo example">
-  <uiButton disabled>Default</uiButton>
-  <uiButton variant="secondary" disabled>Secondary</uiButton>
-  <uiButton variant="outline" disabled>Outline</uiButton>
-  <uiButton variant="dashed" disabled>Dashed</uiButton>
-  <uiButton variant="ghost" disabled>Ghost</uiButton>
-  <uiButton variant="destructive" disabled>Destructive</uiButton>
+  <ui-button disabled>Default</ui-button>
+  <ui-button variant="secondary" disabled>Secondary</ui-button>
+  <ui-button variant="outline" disabled>Outline</ui-button>
+  <ui-button variant="dashed" disabled>Dashed</ui-button>
+  <ui-button variant="ghost" disabled>Ghost</ui-button>
+  <ui-button variant="destructive" disabled>Destructive</ui-button>
 </div>
 
 <style scoped>

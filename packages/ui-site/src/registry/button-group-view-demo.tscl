@@ -8,11 +8,11 @@
 </script>
 
 <div class="views">
-  <uiButtonGroup label="Calendar view">
+  <ui-button-group label="Calendar view">
     @for (v of views; track v) {
-      <uiButton variant="outline" [aria-pressed]="view === v ? 'true' : 'false'" (click)="view = v">{{ v }}</uiButton>
+      <ui-button variant="outline" [aria-pressed]="view === v ? 'true' : 'false'" (click)="view = v">{{ v }}</ui-button>
     }
-  </uiButtonGroup>
+  </ui-button-group>
   <p class="out">Showing the {{ view.toLowerCase() }} of 21 December.</p>
 </div>
 

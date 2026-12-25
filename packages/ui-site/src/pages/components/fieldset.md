@@ -9,11 +9,11 @@ description: "Related fields in one labelled group, disabled together, marked wh
 
 <p class="td-lead">Related fields in one labelled group, disabled together, marked when one of them is invalid.</p>
 
-<div class="demo-frame"><fieldsetDemo /></div>
+<div class="demo-frame"><fieldset-demo /></div>
 
 ## When to use
 
-<whenToUse name="fieldset" />
+<when-to-use name="fieldset" />
 
 ## Usage
 
@@ -27,19 +27,19 @@ The part comes from `@clarusjs/ui-primitives`; the look is `fieldset.css`, impor
 
 ## API
 
-<componentApi name="fieldset" />
+<component-api name="fieldset" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `fieldset.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `fieldset.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="fieldset">
+<source-flavor name="fieldset">
 
 <<< ../../registry/fieldset.css
 
 <<< ../../registry/fieldset.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

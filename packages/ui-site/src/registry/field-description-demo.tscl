@@ -2,11 +2,11 @@
 @import richField from '@clarusjs/ui-primitives/field.tscl'
 
 <div class="demo example">
-  <uiField id="desc-username" label="Username" placeholder="ada-lovelace" description="Letters, numbers and dashes; shown on your profile." />
-  <uiField id="desc-email" label="Email" type="email" placeholder="you@example.com" description="We'll only use it to sign you in." />
-  <richField id="desc-password" label="Password" type="password" autocomplete="new-password" placeholder="At least 12 characters">
+  <ui-field id="desc-username" label="Username" placeholder="ada-lovelace" description="Letters, numbers and dashes; shown on your profile." />
+  <ui-field id="desc-email" label="Email" type="email" placeholder="you@example.com" description="We'll only use it to sign you in." />
+  <rich-field id="desc-password" label="Password" type="password" autocomplete="new-password" placeholder="At least 12 characters">
     @slot('description') { At least 12 characters. <a href="/components/field">How we store it</a> }
-  </richField>
+  </rich-field>
 </div>
 
 <style scoped>

@@ -11,12 +11,12 @@
 
 <form class="reply" method="post" action="#" (submit.prevent)="void 0">
   <p class="ticket"><strong>Amina Wanjiru</strong> · Order 4821 arrived with a cracked lid</p>
-  <editorToolbar [field]="'reply-body'">
-    <editorTool command="bold" label="Bold"><b>B</b></editorTool>
-    <editorTool command="italic" label="Italic"><i>I</i></editorTool>
-    <editorTool command="link" label="Link">🔗</editorTool>
-  </editorToolbar>
-  <editorField
+  <editor-toolbar [field]="'reply-body'">
+    <editor-tool command="bold" label="Bold"><b>B</b></editor-tool>
+    <editor-tool command="italic" label="Italic"><i>I</i></editor-tool>
+    <editor-tool command="link" label="Link">🔗</editor-tool>
+  </editor-toolbar>
+  <editor-field
     attach="interaction"
     [id]="'reply-body'"
     [label]="'Reply'"
@@ -27,7 +27,7 @@
   />
   <div class="actions">
     <span class="hint">Ctrl+Enter to send.</span>
-    <editorSend [field]="'reply-body'" label="Send reply" />
+    <editor-send [field]="'reply-body'" label="Send reply" />
   </div>
   <p class="out" role="status">{{ sent }}</p>
 </form>

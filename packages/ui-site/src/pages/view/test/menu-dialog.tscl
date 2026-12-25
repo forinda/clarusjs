@@ -25,34 +25,34 @@
 </script>
 
 <main data-ui-preview>
-  <uiMenu id="actions" (select)="choose($event, $info)">
-    <uiMenuTrigger>Actions</uiMenuTrigger>
-    <uiMenuList>
-      <uiMenuItem value="rename">Rename…</uiMenuItem>
-      <uiMenuItem value="keep">Keep open</uiMenuItem>
-    </uiMenuList>
-  </uiMenu>
-  <uiContextMenu id="file" (select)="choose($event, $info)">
+  <ui-menu id="actions" (select)="choose($event, $info)">
+    <ui-menu-trigger>Actions</ui-menu-trigger>
+    <ui-menu-list>
+      <ui-menu-item value="rename">Rename…</ui-menu-item>
+      <ui-menu-item value="keep">Keep open</ui-menu-item>
+    </ui-menu-list>
+  </ui-menu>
+  <ui-context-menu id="file" (select)="choose($event, $info)">
     <div tabindex="0" aria-label="report.pdf: right-click, or Shift+F10, for its menu">report.pdf</div>
-    <uiMenuList>
-      <uiMenuItem value="rename">Rename…</uiMenuItem>
-      <uiMenuItem value="keep">Keep open</uiMenuItem>
-    </uiMenuList>
-  </uiContextMenu>
+    <ui-menu-list>
+      <ui-menu-item value="rename">Rename…</ui-menu-item>
+      <ui-menu-item value="keep">Keep open</ui-menu-item>
+    </ui-menu-list>
+  </ui-context-menu>
   <button type="button" popovertarget="panel">Panel</button>
   <div id="panel" popover aria-label="Panel">
-    <uiMenu id="more" (select)="where($event)">
-      <uiMenuTrigger>More</uiMenuTrigger>
-      <uiMenuList>
-        <uiMenuItem value="copy">Copy</uiMenuItem>
-      </uiMenuList>
-    </uiMenu>
-    <uiContextMenu id="row" (select)="where($event)">
+    <ui-menu id="more" (select)="where($event)">
+      <ui-menu-trigger>More</ui-menu-trigger>
+      <ui-menu-list>
+        <ui-menu-item value="copy">Copy</ui-menu-item>
+      </ui-menu-list>
+    </ui-menu>
+    <ui-context-menu id="row" (select)="where($event)">
       <div tabindex="0" aria-label="row.pdf">row.pdf</div>
-      <uiMenuList>
-        <uiMenuItem value="copy">Copy</uiMenuItem>
-      </uiMenuList>
-    </uiContextMenu>
+      <ui-menu-list>
+        <ui-menu-item value="copy">Copy</ui-menu-item>
+      </ui-menu-list>
+    </ui-context-menu>
   </div>
   <output id="where"></output>
   <dialog id="rename-dialog" aria-label="Rename">

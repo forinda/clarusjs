@@ -9,11 +9,11 @@ description: "A rich text field in parts you put together: the field, a toolbar,
 
 <p class="td-lead">A rich text field in parts you put together: the field, a toolbar, suggestions for @ / and :, a count, Send.</p>
 
-<div class="demo-frame"><editorDemo /></div>
+<div class="demo-frame"><editor-demo /></div>
 
 ## When to use
 
-<whenToUse name="editor" />
+<when-to-use name="editor" />
 
 ## Usage
 
@@ -35,7 +35,7 @@ Whole examples built from these, to copy and change: the [chat composer](/blocks
 
 Format a reply, then Send reply (or Ctrl/⌘+Enter) sends it and clears the field.
 
-<div class="demo-frame"><editorReplyDemo /></div>
+<div class="demo-frame"><editor-reply-demo /></div>
 
 <<< ../../registry/editor-reply-demo.tscl
 
@@ -43,25 +43,25 @@ Format a reply, then Send reply (or Ctrl/⌘+Enter) sends it and clears the fiel
 
 A 280-character limit the count follows; Publish is off while the note is blank.
 
-<div class="demo-frame"><editorReleaseDemo /></div>
+<div class="demo-frame"><editor-release-demo /></div>
 
 <<< ../../registry/editor-release-demo.tscl
 
 ## API
 
-<componentApi name="editor" />
+<component-api name="editor" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `editor.css`. It's the same as `@clarusjs/ui`'s rules for the parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `editor.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="editor">
+<source-flavor name="editor">
 
 <<< ../../registry/editor.css
 
 <<< ../../registry/editor.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

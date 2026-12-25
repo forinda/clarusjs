@@ -28,9 +28,9 @@ test('every component has 3-5 use cases and 1-3 alternatives, each naming anothe
 test('a page has When to use exactly when its entry has use cases, and Keyboard exactly when it has keys', () => {
   for (const e of components.filter((e) => existsSync(resolve(import.meta.dirname, `../src/pages/components/${e.name}.md`)))) {
     const md = page(e.name)
-    expect(md.includes(`<whenToUse name="${e.name}" />`), `${e.name} when to use`).toBe(!!e.useCases?.length)
-    expect(md.includes(`<keyTable name="${e.name}" />`), `${e.name} keyboard`).toBe(!!e.keys?.length)
-    if (e.keys?.length) expect(md, e.name).toMatch(/\n## Keyboard\n\n<keyTable/)
-    if (e.useCases?.length) expect(md, e.name).toMatch(/\n## When to use\n\n<whenToUse/)
+    expect(md.includes(`<when-to-use name="${e.name}" />`), `${e.name} when to use`).toBe(!!e.useCases?.length)
+    expect(md.includes(`<key-table name="${e.name}" />`), `${e.name} keyboard`).toBe(!!e.keys?.length)
+    if (e.keys?.length) expect(md, e.name).toMatch(/\n## Keyboard\n\n<key-table/)
+    if (e.useCases?.length) expect(md, e.name).toMatch(/\n## When to use\n\n<when-to-use/)
   }
 })

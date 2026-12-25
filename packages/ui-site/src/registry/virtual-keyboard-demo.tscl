@@ -11,15 +11,15 @@
 
 <div class="demo" [use]="follow">
   <p>On a phone, open the reply and type: the sheet stays above the keyboard.</p>
-  <uiDialogTrigger target="demo-reply">Reply</uiDialogTrigger>
-  <uiDialog id="demo-reply" data-side="bottom">
+  <ui-dialog-trigger target="demo-reply">Reply</ui-dialog-trigger>
+  <ui-dialog id="demo-reply" data-side="bottom">
     @slot('title') {
       Reply
     }
     <label for="demo-reply-text">Message</label>
     <textarea id="demo-reply-text" rows="3" placeholder="Thanks, see you Friday"></textarea>
-    <uiDialogClose target="demo-reply">Send</uiDialogClose>
-  </uiDialog>
+    <ui-dialog-close target="demo-reply">Send</ui-dialog-close>
+  </ui-dialog>
 </div>
 
 <style scoped>

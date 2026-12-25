@@ -8,7 +8,7 @@
 
 <div class="demo">
   <p class="hint">Drag a row to reorder, or focus one and press Space, then the arrow keys.</p>
-  <uiSortableList label="Release steps" [labels]="names" [(value)]="order" />
+  <ui-sortable-list label="Release steps" [labels]="names" [(value)]="order" />
   <p class="order">Order: <output>{{ order.join(', ') }}</output></p>
 </div>
 

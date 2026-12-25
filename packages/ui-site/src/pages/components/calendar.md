@@ -9,11 +9,11 @@ description: "A month to pick a day or a range from, by pointer or keyboard, wit
 
 <p class="td-lead">A month to pick a day or a range from, by pointer or keyboard, within limits, in your locale.</p>
 
-<div class="demo-frame"><calendarDemo /></div>
+<div class="demo-frame"><calendar-demo /></div>
 
 ## When to use
 
-<whenToUse name="calendar" />
+<when-to-use name="calendar" />
 
 ## Usage
 
@@ -27,7 +27,7 @@ Bind the day with `[(value)]`, as `'YYYY-MM-DD'`: dates are plain strings, so no
 
 `[range]="true"`: the first pick is the start (`[(value)]`), the second the end (`[(end)]`), in either order; the days between are marked.
 
-<div class="demo-frame"><calendarRangeDemo /></div>
+<div class="demo-frame"><calendar-range-demo /></div>
 
 <<< ../../registry/calendar-range-demo.tscl
 
@@ -35,7 +35,7 @@ Bind the day with `[(value)]`, as `'YYYY-MM-DD'`: dates are plain strings, so no
 
 `min` and `max`, and `disabled` (a list of other days off, `'YYYY-MM-DD'`): those days stay reachable by keyboard, say they're unavailable, and can't be picked.
 
-<div class="demo-frame"><calendarLimitsDemo /></div>
+<div class="demo-frame"><calendar-limits-demo /></div>
 
 <<< ../../registry/calendar-limits-demo.tscl
 
@@ -43,29 +43,29 @@ Bind the day with `[(value)]`, as `'YYYY-MM-DD'`: dates are plain strings, so no
 
 The `prev-year`, `prev`, `next` and `next-year` slots take icons of yours; a filled one replaces its chevron (the default sits in `calendar-icon`, hidden once something follows it).
 
-<div class="demo-frame"><calendarIconsDemo /></div>
+<div class="demo-frame"><calendar-icons-demo /></div>
 
 <<< ../../registry/calendar-icons-demo.tscl
 
 ## API
 
-<componentApi name="calendar" />
+<component-api name="calendar" />
 
 ## Keyboard
 
-<keyTable name="calendar" />
+<key-table name="calendar" />
 
 ## Source
 
 Copy both files into `src/components/ui/`: `calendar.tscl` (in plain CSS, or in Tailwind classes: switch below; the Tailwind version needs `tailwind.css`), and `calendar-dates.ts` beside it.
 
-<sourceFlavor name="calendar">
+<source-flavor name="calendar">
 
 <<< ../../registry/calendar.tscl
 
 <<< ../../registry/calendar.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 <<< ../../registry/calendar-dates.ts
 

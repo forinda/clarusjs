@@ -12,7 +12,7 @@
 </script>
 
 <div class="demo example">
-  <uiCombobox id="search-language" label="Language" placeholder="Type a language…" (search)="$event.respond(findLanguages($event.term, $event.signal))" />
+  <ui-combobox id="search-language" label="Language" placeholder="Type a language…" (search)="$event.respond(findLanguages($event.term, $event.signal))" />
 </div>
 
 <style scoped>

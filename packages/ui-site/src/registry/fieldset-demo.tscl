@@ -11,11 +11,11 @@
 </script>
 
 <div class="demo">
-  <uiCheckbox label="Billing address is the shipping address" [(checked)]="same" />
-  <uiFieldset id="demo-billing" legend="Billing address" description="As it appears on your card." [disabled]="same">
-    <uiField id="demo-street" label="Street" placeholder="12 Market Street" [(value)]="street" />
-    <uiField id="demo-postcode" label="Postcode" placeholder="10115" inputmode="numeric" [error]="postcodeError" [(value)]="postcode" />
-  </uiFieldset>
+  <ui-checkbox label="Billing address is the shipping address" [(checked)]="same" />
+  <ui-fieldset id="demo-billing" legend="Billing address" description="As it appears on your card." [disabled]="same">
+    <ui-field id="demo-street" label="Street" placeholder="12 Market Street" [(value)]="street" />
+    <ui-field id="demo-postcode" label="Postcode" placeholder="10115" inputmode="numeric" [error]="postcodeError" [(value)]="postcode" />
+  </ui-fieldset>
 </div>
 
 <style scoped>

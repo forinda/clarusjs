@@ -33,7 +33,7 @@
   let value = defModel<string>(() => '')
 </script>
 
-<uiField
+<ui-field
   [id]="props.id"
   [label]="props.label"
   [description]="props.description"

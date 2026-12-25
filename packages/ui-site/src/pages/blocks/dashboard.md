@@ -8,7 +8,7 @@ layout: "/src/layouts/wide.tscl"
 
 # Dashboard
 
-<blockView name="dashboard">
+<block-view name="dashboard">
 
 <iframe src="/view/dashboard" title="Dashboard preview" loading="lazy" style="height: 1100px"></iframe>
 
@@ -40,7 +40,7 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../registry/data-table.ts
 
-</blockView>
+</block-view>
 
 ## Use it
 

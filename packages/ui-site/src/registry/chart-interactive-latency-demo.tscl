@@ -12,7 +12,7 @@
 </script>
 
 <div class="latency">
-  <uiChartInteractive
+  <ui-chart-interactive
     label="API response time, in milliseconds"
     type="line"
     [labels]="labels"

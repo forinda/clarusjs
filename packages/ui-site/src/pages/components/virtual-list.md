@@ -9,11 +9,11 @@ description: "A list of thousands of rows that renders only those in view, with 
 
 <p class="td-lead">A list of thousands of rows that renders only those in view, with rows of any height and the keyboard moving through all of them.</p>
 
-<div class="demo-frame"><virtualListDemo /></div>
+<div class="demo-frame"><virtual-list-demo /></div>
 
 ## When to use
 
-<whenToUse name="virtual-list" />
+<when-to-use name="virtual-list" />
 
 ## Usage
 
@@ -33,7 +33,7 @@ description: "A list of thousands of rows that renders only those in view, with 
 
 5,000 people from A to Z: a letter heads the first name under it, and only the rows in view exist.
 
-<div class="demo-frame"><virtualListContactsDemo /></div>
+<div class="demo-frame"><virtual-list-contacts-demo /></div>
 
 <<< ../../registry/virtual-list-contacts-demo.tscl
 
@@ -41,7 +41,7 @@ description: "A list of thousands of rows that renders only those in view, with 
 
 20,000 lines of a build: errors and warnings say so in words as well as colour; End goes to the last line.
 
-<div class="demo-frame"><virtualListLogDemo /></div>
+<div class="demo-frame"><virtual-list-log-demo /></div>
 
 <<< ../../registry/virtual-list-log-demo.tscl
 
@@ -58,19 +58,19 @@ With `@transition` around the `@for`, rows scrolled in or out don't animate: `vi
 
 ## Keyboard
 
-<keyTable name="virtual-list" />
+<key-table name="virtual-list" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `virtual-list.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `virtual-list.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="virtual-list">
+<source-flavor name="virtual-list">
 
 <<< ../../registry/virtual-list.css
 
 <<< ../../registry/virtual-list.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

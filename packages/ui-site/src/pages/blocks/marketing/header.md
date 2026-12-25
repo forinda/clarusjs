@@ -12,7 +12,7 @@ layout: "/src/layouts/wide.tscl"
 
 ## With menus
 
-<blockView name="header-menus">
+<block-view name="header-menus">
 
 <iframe src="/view/header-menus" title="Header, with menus preview" loading="lazy" style="height: 420px"></iframe>
 
@@ -26,13 +26,13 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/menu.css
 
-</blockView>
+</block-view>
 
 <needs name="header-menus" />
 
 ## Centred
 
-<blockView name="header-centred">
+<block-view name="header-centred">
 
 <iframe src="/view/header-centred" title="Header, centred preview" loading="lazy" style="height: 360px"></iframe>
 
@@ -44,6 +44,6 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/navbar.tscl
 
-</blockView>
+</block-view>
 
 <needs name="header-centred" />

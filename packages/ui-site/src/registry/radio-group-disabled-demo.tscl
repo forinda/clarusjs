@@ -9,7 +9,7 @@
 </script>
 
 <div class="demo example">
-  <uiRadioGroup name="delivery" label="Delivery" [options]="delivery" value="standard" />
+  <ui-radio-group name="delivery" label="Delivery" [options]="delivery" value="standard" />
 </div>
 
 <style scoped>

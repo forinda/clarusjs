@@ -9,11 +9,11 @@ description: "A date typed in segments, month, day and year in the locale's orde
 
 <p class="td-lead">A date typed in segments, month, day and year in the locale's order, each one a spinbutton.</p>
 
-<div class="demo-frame"><dateFieldDemo /></div>
+<div class="demo-frame"><date-field-demo /></div>
 
 ## When to use
 
-<whenToUse name="date-field" />
+<when-to-use name="date-field" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ Bind `[(value)]`: `'YYYY-MM-DD'` once every segment is filled, `''` until then. 
 
 ## Keyboard
 
-<keyTable name="date-field" />
+<key-table name="date-field" />
 
 ## Examples
 
@@ -33,7 +33,7 @@ Bind `[(value)]`: `'YYYY-MM-DD'` once every segment is filled, `''` until then. 
 
 Check-out can't be before the day after check-in: its `[min]` follows the check-in date. The nights and the price follow both.
 
-<div class="demo-frame"><dateFieldStayDemo /></div>
+<div class="demo-frame"><date-field-stay-demo /></div>
 
 <<< ../../registry/date-field-stay-demo.tscl
 
@@ -41,25 +41,25 @@ Check-out can't be before the day after check-in: its `[min]` follows the check-
 
 A task list's wording for the date: due today, due in so many days, or overdue, in the danger colour. "Today" is fixed to 10 March 2026 here, so the example reads the same every day.
 
-<div class="demo-frame"><dateFieldDueDemo /></div>
+<div class="demo-frame"><date-field-due-demo /></div>
 
 <<< ../../registry/date-field-due-demo.tscl
 
 ## API
 
-<componentApi name="date-field" />
+<component-api name="date-field" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `date-field.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `date-field.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="date-field">
+<source-flavor name="date-field">
 
 <<< ../../registry/date-field.css
 
 <<< ../../registry/date-field.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

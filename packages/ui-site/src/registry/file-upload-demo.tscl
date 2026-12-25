@@ -1,7 +1,7 @@
 @import uiFileUpload from './file-upload.tscl'
 
 <form class="demo" method="post" enctype="multipart/form-data" action="#">
-  <uiFileUpload
+  <ui-file-upload
     id="demo-attachments"
     label="Attachments"
     name="attachments"

@@ -17,7 +17,7 @@
 <div class="shared">
   <ul class="stack" [aria-label]="`Shared with ${people.length} people`">
     @for (p of shown; track p.name) {
-      <li><uiAvatar [src]="p.src ?? ''" [alt]="p.name" [fallback]="p.initials" /></li>
+      <li><ui-avatar [src]="p.src ?? ''" [alt]="p.name" [fallback]="p.initials" /></li>
     }
     <li class="more" [aria-label]="`and ${more} more: ${people.slice(4).map((p) => p.name).join(', ')}`">+{{ more }}</li>
   </ul>

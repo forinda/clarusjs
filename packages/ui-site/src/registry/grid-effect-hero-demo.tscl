@@ -9,15 +9,15 @@
 
 <div class="frame">
   <section class="hero" aria-labelledby="grid-hero-title">
-    <gridBackdrop />
-    <gridEffect effect="spotlight" />
+    <grid-backdrop />
+    <grid-effect effect="spotlight" />
     <div class="content">
       <h3 id="grid-hero-title">Pages that load before you blink</h3>
       <p>Server HTML first, a few kilobytes of JavaScript only where something moves.</p>
       @if (joined) {
         <p class="out" role="status">You're on the list. We'll write when the beta opens.</p>
       } @else {
-        <uiButton (click)="joined = true">Join the beta</uiButton>
+        <ui-button (click)="joined = true">Join the beta</ui-button>
       }
     </div>
   </section>

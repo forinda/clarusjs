@@ -27,15 +27,15 @@
     @for (file of files; track file.id) {
       <li>
         <span>{{ file.name }}@if (file.starred) { <icon name="lucide:star" aria-label="Starred" /> }</span>
-        <uiMenu [id]="'file-' + file.id" (select)="act(file, $event)">
-          <uiMenuTrigger [aria-label]="'Actions for ' + file.name"><icon name="lucide:ellipsis" /></uiMenuTrigger>
-          <uiMenuList>
-            <uiMenuItem value="duplicate">Duplicate</uiMenuItem>
-            <uiMenuItem value="star">{{ file.starred ? 'Unstar' : 'Star' }}</uiMenuItem>
-            <uiMenuSeparator />
-            <uiMenuItem value="delete">Delete</uiMenuItem>
-          </uiMenuList>
-        </uiMenu>
+        <ui-menu [id]="'file-' + file.id" (select)="act(file, $event)">
+          <ui-menu-trigger [aria-label]="'Actions for ' + file.name"><icon name="lucide:ellipsis" /></ui-menu-trigger>
+          <ui-menu-list>
+            <ui-menu-item value="duplicate">Duplicate</ui-menu-item>
+            <ui-menu-item value="star">{{ file.starred ? 'Unstar' : 'Star' }}</ui-menu-item>
+            <ui-menu-separator />
+            <ui-menu-item value="delete">Delete</ui-menu-item>
+          </ui-menu-list>
+        </ui-menu>
       </li>
     } @empty {
       <li class="none">No files</li>

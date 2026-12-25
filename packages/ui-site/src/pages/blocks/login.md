@@ -8,7 +8,7 @@ layout: "/src/layouts/wide.tscl"
 
 # Login
 
-<blockView name="login">
+<block-view name="login">
 
 <iframe src="/view/login" title="Login preview" loading="lazy" style="height: 640px"></iframe>
 
@@ -26,10 +26,10 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../registry/toast.css
 
-</blockView>
+</block-view>
 
 ## Use it
 
-Copy `login.tscl` into `src/pages/`, `login-form.tscl` and `data.ts` beside it, and the components under Code into `src/components/ui/`. Replace `signIn` in `data.ts` with your own: it gets the email and password and returns `{ errors: { password: '…' } }` to show an error on a field, or `{ user }` when it worked. A toast says which; the page brings its own `<toastRegion />`, so drop it if your layout has one.
+Copy `login.tscl` into `src/pages/`, `login-form.tscl` and `data.ts` beside it, and the components under Code into `src/components/ui/`. Replace `signIn` in `data.ts` with your own: it gets the email and password and returns `{ errors: { password: '…' } }` to show an error on a field, or `{ user }` when it worked. A toast says which; the page brings its own `<toast-region />`, so drop it if your layout has one.
 
 <needs name="login" />

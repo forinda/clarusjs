@@ -9,5 +9,5 @@
 </cl-head>
 
 <div data-ui-preview>
-  <chatComposerBlock />
+  <chat-composer-block />
 </div>

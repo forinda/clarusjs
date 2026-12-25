@@ -1,16 +1,16 @@
 @import uiButton from './button.tscl'
 
 <div class="demo">
-  <uiButton>Save</uiButton>
-  <uiButton variant="secondary">Secondary</uiButton>
-  <uiButton variant="outline">Outline</uiButton>
-  <uiButton variant="ghost">Ghost</uiButton>
-  <uiButton variant="destructive">Delete</uiButton>
-  <uiButton variant="link">Link</uiButton>
-  <uiButton size="sm">Small</uiButton>
-  <uiButton size="lg">Large</uiButton>
-  <uiButton disabled>Disabled</uiButton>
-  <uiButton href="/components/card" variant="outline">A link: Card</uiButton>
+  <ui-button>Save</ui-button>
+  <ui-button variant="secondary">Secondary</ui-button>
+  <ui-button variant="outline">Outline</ui-button>
+  <ui-button variant="ghost">Ghost</ui-button>
+  <ui-button variant="destructive">Delete</ui-button>
+  <ui-button variant="link">Link</ui-button>
+  <ui-button size="sm">Small</ui-button>
+  <ui-button size="lg">Large</ui-button>
+  <ui-button disabled>Disabled</ui-button>
+  <ui-button href="/components/card" variant="outline">A link: Card</ui-button>
 </div>
 
 <style scoped>

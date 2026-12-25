@@ -20,16 +20,16 @@
 
 <main class="overrides">
   <h1>Overrides</h1>
-  <uiButton variant="outline" class="brand">Brand</uiButton>
-  <uiButton class="rounded-full">Round</uiButton>
-  <uiCard class="flat">
+  <ui-button variant="outline" class="brand">Brand</ui-button>
+  <ui-button class="rounded-full">Round</ui-button>
+  <ui-card class="flat">
     @slot('header') {
       <h2>Card</h2>
     }
     Body
-  </uiCard>
-  <uiSwitch label="Styled" />
-  <partSwitch label="Big" class="big" style="margin: 7px" data-x="1" />
+  </ui-card>
+  <ui-switch label="Styled" />
+  <part-switch label="Big" class="big" style="margin: 7px" data-x="1" />
 </main>
 
 <style scoped>

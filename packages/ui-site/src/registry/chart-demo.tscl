@@ -1,7 +1,7 @@
 @import uiChart from './chart.tscl'
 
 <div class="demo">
-  <uiChart
+  <ui-chart
     label="Visitors this week"
     [labels]="['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']"
     [series]="[
@@ -9,7 +9,7 @@
       { name: 'Mobile', values: [80, 200, 120, 190, 130, 140, 110] },
     ]"
   />
-  <uiChart
+  <ui-chart
     label="Sign-ups by month"
     type="bar"
     [height]="180"

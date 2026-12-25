@@ -13,14 +13,14 @@
 
 {{-- Any content: cards of different lengths, each kept whole. --}}
 <div class="demo example">
-  <uiMasonry width="16rem">
+  <ui-masonry width="16rem">
     @for (q of QUOTES; track q.name) {
       <blockquote class="quote">
         <p>{{ q.text }}</p>
         <footer>{{ q.name }}</footer>
       </blockquote>
     }
-  </uiMasonry>
+  </ui-masonry>
 </div>
 
 

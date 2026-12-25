@@ -12,7 +12,7 @@ layout: "/src/layouts/wide.tscl"
 
 ## Centred
 
-<blockView name="cta-centred">
+<block-view name="cta-centred">
 
 <iframe src="/view/cta-centred" title="Call to action, centred preview" loading="lazy" style="height: 420px"></iframe>
 
@@ -28,13 +28,13 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/grid-effect.ts
 
-</blockView>
+</block-view>
 
 <needs name="cta-centred" />
 
 ## Split
 
-<blockView name="cta-split">
+<block-view name="cta-split">
 
 <iframe src="/view/cta-split" title="Call to action, split preview" loading="lazy" style="height: 360px"></iframe>
 
@@ -50,6 +50,6 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/grid-effect.ts
 
-</blockView>
+</block-view>
 
 <needs name="cta-split" />

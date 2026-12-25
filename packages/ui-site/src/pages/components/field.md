@@ -9,11 +9,11 @@ description: "A label, an input, a description and an error, wired together."
 
 <p class="td-lead">A label, an input, a description and an error, wired together.</p>
 
-<div class="demo-frame"><fieldDemo /></div>
+<div class="demo-frame"><field-demo /></div>
 
 ## When to use
 
-<whenToUse name="field" />
+<when-to-use name="field" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "A label, an input, a description and an error, wired together."
 
 A line under the label saying what goes in, linked to the input. For help with markup (a link), fill the `description` slot instead of `[description]`; it is linked the same way.
 
-<div class="demo-frame"><fieldDescriptionDemo /></div>
+<div class="demo-frame"><field-description-demo /></div>
 
 <<< ../../registry/field-description-demo.tscl
 
@@ -33,7 +33,7 @@ A line under the label saying what goes in, linked to the input. For help with m
 
 `[show]` shows the error at once, after a submit say; without it, once the field has been left.
 
-<div class="demo-frame"><fieldErrorDemo /></div>
+<div class="demo-frame"><field-error-demo /></div>
 
 <<< ../../registry/field-error-demo.tscl
 
@@ -41,7 +41,7 @@ A line under the label saying what goes in, linked to the input. For help with m
 
 With `field.tscl` from `@clarusjs/ui-primitives` (this page's component is an island, which can't pass slot content on), fill the `prefix` or `suffix` slot for a currency sign, a unit or a button: it sits beside the input, joined to it, and a click on text there focuses the input. A sign the label already says can be `aria-hidden`.
 
-<div class="demo-frame"><fieldAdornedDemo /></div>
+<div class="demo-frame"><field-adorned-demo /></div>
 
 <<< ../../registry/field-adorned-demo.tscl
 
@@ -49,7 +49,7 @@ With `field.tscl` from `@clarusjs/ui-primitives` (this page's component is an is
 
 `control="textarea"` makes the input a `<textarea>`, with the same label, description and error; `[rows]` sets its height.
 
-<div class="demo-frame"><fieldTextareaDemo /></div>
+<div class="demo-frame"><field-textarea-demo /></div>
 
 <<< ../../registry/field-textarea-demo.tscl
 
@@ -57,7 +57,7 @@ With `field.tscl` from `@clarusjs/ui-primitives` (this page's component is an is
 
 An error that appears when a field is left pushes everything under it down a line, and a button under it moves away from the pointer between the press and the release: the click is lost. Add `data-reserve-error` to the field, or to the form around it, to keep a line for each error, so showing it moves nothing. A message longer than the line ends in "…" on screen, and is still read out in full.
 
-<div class="demo-frame"><fieldReserveDemo /></div>
+<div class="demo-frame"><field-reserve-demo /></div>
 
 <<< ../../registry/field-reserve-demo.tscl
 
@@ -65,19 +65,19 @@ An error that appears when a field is left pushes everything under it down a lin
 
 Any input type: the keyboard on phones follows it (email, tel, number, date, url).
 
-<div class="demo-frame"><fieldTypesDemo /></div>
+<div class="demo-frame"><field-types-demo /></div>
 
 <<< ../../registry/field-types-demo.tscl
 
 ## API
 
-<componentApi name="field" />
+<component-api name="field" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `field.tscl`. Its `<style global>` is the same as `@clarusjs/ui`'s rules for this part, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `field.tw.tscl` copied as `field.tscl` with `field.tw.css` beside it.
 
-<sourceFlavor name="field">
+<source-flavor name="field">
 
 <<< ../../registry/field.tscl
 
@@ -85,7 +85,7 @@ Copy it into `src/components/ui/` as `field.tscl`. Its `<style global>` is the s
 
 <<< ../../registry/field.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

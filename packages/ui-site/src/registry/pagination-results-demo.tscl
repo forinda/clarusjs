@@ -16,7 +16,7 @@
       <li><a href="#page-3">{{ t }} guide</a></li>
     }
   </ol>
-  <uiPagination [page]="page" [pages]="Math.ceil(total / per)" href="#page-{page}" label="Result pages" />
+  <ui-pagination [page]="page" [pages]="Math.ceil(total / per)" href="#page-{page}" label="Result pages" />
 </div>
 
 <style scoped>

@@ -10,8 +10,8 @@
   <h1>{{ hero.title }}</h1>
   <p class="line">{{ hero.line }}</p>
   <div class="actions">
-    <uiButton size="lg" [href]="hero.primary.href">{{ hero.primary.label }}</uiButton>
-    <uiButton size="lg" variant="outline" [href]="hero.secondary.href">{{ hero.secondary.label }}</uiButton>
+    <ui-button size="lg" [href]="hero.primary.href">{{ hero.primary.label }}</ui-button>
+    <ui-button size="lg" variant="outline" [href]="hero.secondary.href">{{ hero.secondary.label }}</ui-button>
   </div>
 </section>
 

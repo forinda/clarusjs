@@ -1,13 +1,13 @@
 {{-- Features in a bento grid: one large card with a week of visits as bars, and smaller cards around it, over a grid
-     whose cells light up behind the pointer (trail). Delete the <gridEffect> tag for no JavaScript. Its words, icons
+     whose cells light up behind the pointer (trail). Delete the <grid-effect> tag for no JavaScript. Its words, icons
      and numbers are in data.ts beside it. --}}
 @import gridBackdrop from '~/components/ui/grid-backdrop.tscl'
 @import gridEffect from '~/components/ui/grid-effect.tscl'
 @import { features, items, week } from './data.ts'
 
 <section class="features">
-  <gridBackdrop />
-  <gridEffect effect="trail" />
+  <grid-backdrop />
+  <grid-effect effect="trail" />
   <h2>{{ features.title }}</h2>
   <div class="bento">
     <article class="big">

@@ -8,7 +8,7 @@ layout: "/src/layouts/wide.tscl"
 
 # Bucket upload
 
-<blockView name="bucket-upload">
+<block-view name="bucket-upload">
 
 <iframe src="/view/bucket-upload" title="Bucket upload preview" loading="lazy" style="height: 560px"></iframe>
 
@@ -24,7 +24,7 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../registry/button.tscl
 
-</blockView>
+</block-view>
 
 ## Use it
 

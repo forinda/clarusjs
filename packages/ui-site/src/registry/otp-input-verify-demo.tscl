@@ -20,11 +20,11 @@
   @if (status === 'verified') {
     <p class="out" role="status">Phone verified.</p>
   } @else {
-    <uiOtpField id="verify-code" label="Code from the text message" name="code" [(value)]="code" (complete)="check($event)" />
+    <ui-otp-field id="verify-code" label="Code from the text message" name="code" [(value)]="code" (complete)="check($event)" />
     <p class="out" [role]="status === 'wrong' ? 'alert' : 'status'">
       {{ status === 'wrong' ? "That code doesn't match. Try again." : status === 'resent' ? 'A new code is on its way.' : 'We sent a 6-digit code to +254 7•• ••• 321.' }}
     </p>
-    <uiButton variant="ghost" (click)="status = 'resent'; code = ''">Send a new code</uiButton>
+    <ui-button variant="ghost" (click)="status = 'resent'; code = ''">Send a new code</ui-button>
   }
 </div>
 

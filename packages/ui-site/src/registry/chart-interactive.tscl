@@ -73,7 +73,7 @@
     (pointerleave)="active = -1"
     (keydown)="key($event)"
   >
-    <uiChart [label]="props.label" [labels]="shownLabels()" [series]="shownSeries()" [type]="props.type" [height]="props.height" />
+    <ui-chart [label]="props.label" [labels]="shownLabels()" [series]="shownSeries()" [type]="props.type" [height]="props.height" />
     <div
       data-part="chart-guide"
       [hidden]="active < 0"

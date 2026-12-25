@@ -2,20 +2,20 @@
 @import uiBadge from './badge.tscl'
 
 <div class="demo example">
-  <uiCard>
+  <ui-card>
     @slot('header') {
       <p class="stat-label">Revenue</p>
       <p class="stat-value">$12,480</p>
     }
-    <uiBadge variant="success"><icon name="lucide:trending-up" /> +8.2%</uiBadge>
-  </uiCard>
-  <uiCard>
+    <ui-badge variant="success"><icon name="lucide:trending-up" /> +8.2%</ui-badge>
+  </ui-card>
+  <ui-card>
     @slot('header') {
       <p class="stat-label">Churn</p>
       <p class="stat-value">2.4%</p>
     }
-    <uiBadge variant="destructive"><icon name="lucide:trending-down" /> +0.6%</uiBadge>
-  </uiCard>
+    <ui-badge variant="destructive"><icon name="lucide:trending-down" /> +0.6%</ui-badge>
+  </ui-card>
 </div>
 
 <style scoped>

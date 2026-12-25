@@ -59,7 +59,7 @@
   (dragleave)="dragging = false"
   (drop)="dragging = false"
 >
-  <uiFileDrop
+  <ui-file-drop
     [id]="props.id"
     [label]="props.label"
     [hint]="['Drop ' + (props.multiple ? 'files' : 'a file') + ' here, or browse', props.description]"
@@ -74,7 +74,7 @@
     @slot('icon') { <icon name="lucide:upload" /> }
     @slot('file') { <icon name="lucide:file" /> }
     @slot('remove') { <icon name="lucide:x" /> }
-  </uiFileDrop>
+  </ui-file-drop>
   @if (problem) {
     <p data-part="file-error" role="alert">{{ problem }}</p>
   }

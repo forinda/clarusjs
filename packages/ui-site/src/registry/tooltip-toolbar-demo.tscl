@@ -17,8 +17,8 @@
 <div class="demo example">
   <div class="tools" role="group" aria-label="Formatting" data-tooltip-group>
     @for (t of tools; track t.id) {
-      <uiTooltipTrigger [target]="'tooltip-tool-' + t.id" [aria-label]="t.label" [aria-pressed]="on.includes(t.id) ? 'true' : 'false'" (click)="toggle(t.id)"><icon [name]="t.id" [map]="{ bold: 'lucide:bold', italic: 'lucide:italic', underline: 'lucide:underline' }" /></uiTooltipTrigger>
-      <uiTooltip [id]="'tooltip-tool-' + t.id" side="top">{{ t.label }} ({{ t.keys }})</uiTooltip>
+      <ui-tooltip-trigger [target]="'tooltip-tool-' + t.id" [aria-label]="t.label" [aria-pressed]="on.includes(t.id) ? 'true' : 'false'" (click)="toggle(t.id)"><icon [name]="t.id" [map]="{ bold: 'lucide:bold', italic: 'lucide:italic', underline: 'lucide:underline' }" /></ui-tooltip-trigger>
+      <ui-tooltip [id]="'tooltip-tool-' + t.id" side="top">{{ t.label }} ({{ t.keys }})</ui-tooltip>
     }
   </div>
   <p class="out" [class]="on.join(' ')">The quick brown fox</p>

@@ -9,11 +9,11 @@ description: "Several checkboxes as one value, a list of the checked ones, with 
 
 <p class="td-lead">Several checkboxes as one value, a list of the checked ones, with an optional box for all of them.</p>
 
-<div class="demo-frame"><checkboxGroupDemo /></div>
+<div class="demo-frame"><checkbox-group-demo /></div>
 
 ## When to use
 
-<whenToUse name="checkbox-group" />
+<when-to-use name="checkbox-group" />
 
 ## Usage
 
@@ -31,7 +31,7 @@ Bind the checked values with `[(value)]`, a string array. `(change)` comes first
 
 The channels to hear on, with Every channel ticking them all. Save is enabled only once something changed, and the line beside it says what is saved.
 
-<div class="demo-frame"><checkboxGroupNotifyDemo /></div>
+<div class="demo-frame"><checkbox-group-notify-demo /></div>
 
 <<< ../../registry/checkbox-group-notify-demo.tscl
 
@@ -39,29 +39,29 @@ The channels to hear on, with Every channel ticking them all. Save is enabled on
 
 Edit includes View, so while Edit is ticked View stays on and is disabled. The sentence under it is what the teammate is told.
 
-<div class="demo-frame"><checkboxGroupAccessDemo /></div>
+<div class="demo-frame"><checkbox-group-access-demo /></div>
 
 <<< ../../registry/checkbox-group-access-demo.tscl
 
 ## API
 
-<componentApi name="checkbox-group" />
+<component-api name="checkbox-group" />
 
 ## Keyboard
 
-<keyTable name="checkbox-group" />
+<key-table name="checkbox-group" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `checkbox-group.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `checkbox-group.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="checkbox-group">
+<source-flavor name="checkbox-group">
 
 <<< ../../registry/checkbox-group.css
 
 <<< ../../registry/checkbox-group.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

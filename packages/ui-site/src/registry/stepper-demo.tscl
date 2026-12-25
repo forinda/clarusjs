@@ -21,28 +21,28 @@
 </script>
 
 <form class="demo" novalidate [engine]="f">
-  <uiStepper label="Checkout" [steps]="names" [current]="at" />
+  <ui-stepper label="Checkout" [steps]="names" [current]="at" />
   <fieldset id="order-contact" data-cl-step>
     <legend>Contact</legend>
-    <uiField id="order-name" label="Name" required autocomplete="name" placeholder="Ada Lovelace" [(value)]="order.name" />
-    <uiField id="order-email" label="Email" type="email" required autocomplete="email" placeholder="you@example.com" [(value)]="order.email" />
-    <div class="actions"><uiButton type="button" (click)="f.next()">Next</uiButton></div>
+    <ui-field id="order-name" label="Name" required autocomplete="name" placeholder="Ada Lovelace" [(value)]="order.name" />
+    <ui-field id="order-email" label="Email" type="email" required autocomplete="email" placeholder="you@example.com" [(value)]="order.email" />
+    <div class="actions"><ui-button type="button" (click)="f.next()">Next</ui-button></div>
   </fieldset>
   <fieldset id="order-shipping" data-cl-step>
     <legend>Shipping</legend>
-    <uiField id="order-address" label="Street address" required autocomplete="street-address" placeholder="12 Kimathi Street" [(value)]="order.address" />
-    <uiField id="order-city" label="City" required autocomplete="address-level2" placeholder="Nairobi" [(value)]="order.city" />
+    <ui-field id="order-address" label="Street address" required autocomplete="street-address" placeholder="12 Kimathi Street" [(value)]="order.address" />
+    <ui-field id="order-city" label="City" required autocomplete="address-level2" placeholder="Nairobi" [(value)]="order.city" />
     <div class="actions">
-      <uiButton type="button" variant="outline" (click)="f.back()">Back</uiButton>
-      <uiButton type="button" (click)="f.next()">Next</uiButton>
+      <ui-button type="button" variant="outline" (click)="f.back()">Back</ui-button>
+      <ui-button type="button" (click)="f.next()">Next</ui-button>
     </div>
   </fieldset>
   <fieldset id="order-review" data-cl-step>
     <legend>Review</legend>
     <p>{{ order.name }} ({{ order.email }}), to {{ order.address }}, {{ order.city }}.</p>
     <div class="actions">
-      <uiButton type="button" variant="outline" (click)="f.back()">Back</uiButton>
-      <uiButton type="submit">{{ f.submitting ? 'Ordering…' : 'Order' }}</uiButton>
+      <ui-button type="button" variant="outline" (click)="f.back()">Back</ui-button>
+      <ui-button type="submit">{{ f.submitting ? 'Ordering…' : 'Order' }}</ui-button>
     </div>
   </fieldset>
   @if (done) {

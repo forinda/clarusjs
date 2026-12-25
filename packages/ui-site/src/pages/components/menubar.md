@@ -9,11 +9,11 @@ description: "A row of menus (File, Edit, View): the arrow keys and the pointer 
 
 <p class="td-lead">A row of menus (File, Edit, View): the arrow keys and the pointer move from one open menu to the next.</p>
 
-<div class="demo-frame"><menubarDemo /></div>
+<div class="demo-frame"><menubar-demo /></div>
 
 ## When to use
 
-<whenToUse name="menubar" />
+<when-to-use name="menubar" />
 
 ## Usage
 
@@ -34,7 +34,7 @@ In the demo the menus act on the document: File makes a new one or saves it, Edi
 
 A notes app's menubar: Sort and Show act on the list under it, and each menu marks the choice in force with `role="menuitemradio"` and `aria-checked`.
 
-<div class="demo-frame"><menubarNotesDemo /></div>
+<div class="demo-frame"><menubar-notes-demo /></div>
 
 <<< ../../registry/menubar-notes-demo.tscl
 
@@ -42,29 +42,29 @@ A notes app's menubar: Sort and Show act on the list under it, and each menu mar
 
 Bold and Italic are checkbox items (`role="menuitemcheckbox"`, bound with `[(checked)]`), the alignment a radio group: picking one keeps the menu open, and the paragraph follows.
 
-<div class="demo-frame"><menubarFormatDemo /></div>
+<div class="demo-frame"><menubar-format-demo /></div>
 
 <<< ../../registry/menubar-format-demo.tscl
 
 ## API
 
-<componentApi name="menubar" />
+<component-api name="menubar" />
 
 ## Keyboard
 
-<keyTable name="menubar" />
+<key-table name="menubar" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `menubar.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `menubar.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="menubar">
+<source-flavor name="menubar">
 
 <<< ../../registry/menubar.css
 
 <<< ../../registry/menubar.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

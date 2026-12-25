@@ -12,8 +12,8 @@
 
 <div class="stay">
   <div class="row">
-    <uiDateField id="stay-in" label="Check-in" name="checkin" min="2026-01-01" [(value)]="arrive" />
-    <uiDateField id="stay-out" label="Check-out" name="checkout" [min]="arrive ? next(arrive) : undefined" [(value)]="leave" />
+    <ui-date-field id="stay-in" label="Check-in" name="checkin" min="2026-01-01" [(value)]="arrive" />
+    <ui-date-field id="stay-out" label="Check-out" name="checkout" [min]="arrive ? next(arrive) : undefined" [(value)]="leave" />
   </div>
   <p class="out" aria-live="polite">
     @if (nights > 0) {

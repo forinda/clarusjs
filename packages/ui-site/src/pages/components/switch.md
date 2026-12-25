@@ -9,11 +9,11 @@ description: "An on/off switch on a native checkbox."
 
 <p class="td-lead">An on/off switch on a native checkbox.</p>
 
-<div class="demo-frame"><switchDemo /></div>
+<div class="demo-frame"><switch-demo /></div>
 
 ## When to use
 
-<whenToUse name="switch" />
+<when-to-use name="switch" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "An on/off switch on a native checkbox."
 
 Off, on, and disabled either way.
 
-<div class="demo-frame"><switchStatesDemo /></div>
+<div class="demo-frame"><switch-states-demo /></div>
 
 <<< ../../registry/switch-states-demo.tscl
 
@@ -33,7 +33,7 @@ Off, on, and disabled either way.
 
 Each switch with a line saying what it does.
 
-<div class="demo-frame"><switchSettingsDemo /></div>
+<div class="demo-frame"><switch-settings-demo /></div>
 
 <<< ../../registry/switch-settings-demo.tscl
 
@@ -47,17 +47,17 @@ A switch whose change is saved somewhere (a feature flag, a notification setting
 
 ## API
 
-<componentApi name="switch" />
+<component-api name="switch" />
 
 ## Keyboard
 
-<keyTable name="switch" />
+<key-table name="switch" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `switch.tscl`. Its `<style global>` is the same as `@clarusjs/ui`'s rules for this part, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `switch.tw.tscl` copied as `switch.tscl` with `switch.tw.css` beside it.
 
-<sourceFlavor name="switch">
+<source-flavor name="switch">
 
 <<< ../../registry/switch.tscl
 
@@ -65,7 +65,7 @@ Copy it into `src/components/ui/` as `switch.tscl`. Its `<style global>` is the 
 
 <<< ../../registry/switch.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

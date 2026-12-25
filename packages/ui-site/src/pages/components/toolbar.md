@@ -9,11 +9,11 @@ description: "A row of buttons, toggles and links that is one Tab stop, with the
 
 <p class="td-lead">A row of buttons, toggles and links that is one Tab stop, with the arrow keys moving between them.</p>
 
-<div class="demo-frame"><toolbarDemo /></div>
+<div class="demo-frame"><toolbar-demo /></div>
 
 ## When to use
 
-<whenToUse name="toolbar" />
+<when-to-use name="toolbar" />
 
 ## Usage
 
@@ -30,7 +30,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `toolbar.css`, import
 
 One Tab stop for the toolbar and ← → between its buttons. Play and Mute are toggles (`aria-pressed`); the skips keep the position within the track.
 
-<div class="demo-frame"><toolbarPlayerDemo /></div>
+<div class="demo-frame"><toolbar-player-demo /></div>
 
 <<< ../../registry/toolbar-player-demo.tscl
 
@@ -38,29 +38,29 @@ One Tab stop for the toolbar and ← → between its buttons. Play and Mute are 
 
 The toolbar over a list says how many messages are picked, and Mark read and Archive stay disabled until some are.
 
-<div class="demo-frame"><toolbarBulkDemo /></div>
+<div class="demo-frame"><toolbar-bulk-demo /></div>
 
 <<< ../../registry/toolbar-bulk-demo.tscl
 
 ## API
 
-<componentApi name="toolbar" />
+<component-api name="toolbar" />
 
 ## Keyboard
 
-<keyTable name="toolbar" />
+<key-table name="toolbar" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `toolbar.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `toolbar.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="toolbar">
+<source-flavor name="toolbar">
 
 <<< ../../registry/toolbar.css
 
 <<< ../../registry/toolbar.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

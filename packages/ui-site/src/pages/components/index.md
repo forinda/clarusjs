@@ -9,7 +9,7 @@ description: "Styled clarusjs components you copy into your project and make you
 
 <p class="td-lead">Styled components for clarusjs. Copy a component's file into your project: it's yours to change. Nothing to install but <code>@clarusjs/ui-primitives</code>, for the parts that need behaviour. They're built on native HTML (<code>&lt;dialog&gt;</code>, popover, <code>&lt;details&gt;</code>, real form inputs), so the browser does the hard parts.</p>
 
-<introShowcase />
+<intro-showcase />
 
 ## 1. Copy the theme
 
@@ -27,7 +27,7 @@ Pick one below or in the sidebar. Its page shows it working, how to use it, and 
 pnpm add @clarusjs/ui-primitives
 ```
 
-<componentList />
+<component-list />
 
 ## Using Tailwind CSS
 

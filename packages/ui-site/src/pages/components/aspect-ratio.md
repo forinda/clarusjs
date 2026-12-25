@@ -9,11 +9,11 @@ description: "A box that keeps its shape as its width changes."
 
 <p class="td-lead">A box that keeps its shape as its width changes.</p>
 
-<div class="demo-frame"><aspectRatioDemo /></div>
+<div class="demo-frame"><aspect-ratio-demo /></div>
 
 ## When to use
 
-<whenToUse name="aspect-ratio" />
+<when-to-use name="aspect-ratio" />
 
 ## Usage
 
@@ -25,25 +25,25 @@ description: "A box that keeps its shape as its width changes."
 
 `ratio` takes any CSS ratio: `"1/1"`, `"4/3"`, `"16/9"`, `"21/9"`, or `"3/4"` for portrait. Bind it to change the shape.
 
-<div class="demo-frame"><aspectRatioRatiosDemo /></div>
+<div class="demo-frame"><aspect-ratio-ratios-demo /></div>
 
 <<< ../../registry/aspect-ratio-ratios-demo.tscl
 
 ## API
 
-<componentApi name="aspect-ratio" />
+<component-api name="aspect-ratio" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `aspect-ratio.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="aspect-ratio">
+<source-flavor name="aspect-ratio">
 
 <<< ../../registry/aspect-ratio.tscl
 
 <<< ../../registry/aspect-ratio.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

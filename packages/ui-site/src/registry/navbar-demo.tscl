@@ -1,7 +1,7 @@
 @import uiNavbar from './navbar.tscl'
 
 <div class="demo">
-  <uiNavbar label="Demo" menuId="navbar-demo-menu">
+  <ui-navbar label="Demo" menuId="navbar-demo-menu">
     @slot('logo') {
       <a href="#" class="brand">Lumen</a>
     }
@@ -17,7 +17,7 @@
       <a href="#docs">Docs</a>
       <a href="#login">Log in</a>
     }
-  </uiNavbar>
+  </ui-navbar>
 </div>
 
 <style scoped>

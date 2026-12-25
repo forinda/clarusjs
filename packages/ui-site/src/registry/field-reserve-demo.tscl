@@ -8,7 +8,7 @@
 </script>
 
 <form class="demo example reserve-demo" data-reserve-error>
-  <uiField id="reserve-email" label="Email" type="email" placeholder="you@example.com" [error]="email.includes('@') ? '' : 'Enter a full email address.'" [(value)]="email" />
+  <ui-field id="reserve-email" label="Email" type="email" placeholder="you@example.com" [error]="email.includes('@') ? '' : 'Enter a full email address.'" [(value)]="email" />
   <button type="button" data-part="button" (click)="steps++">Next</button>
   <p data-part="description" role="status">Next pressed {{ steps }} times</p>
 </form>

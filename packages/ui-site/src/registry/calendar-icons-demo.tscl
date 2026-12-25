@@ -2,11 +2,11 @@
 
 {{-- Your own icons in the prev-year, prev, next and next-year slots, in place of the chevrons. --}}
 <div class="demo example">
-  <uiCalendar id="icons-cal" label="Pick a day" value="2026-11-18">
+  <ui-calendar id="icons-cal" label="Pick a day" value="2026-11-18">
     @slot('prev-year') { <icon name="lucide:arrow-left-to-line" /> }
     @slot('prev') { <icon name="lucide:arrow-left" /> }
     @slot('next') { <icon name="lucide:arrow-right" /> }
     @slot('next-year') { <icon name="lucide:arrow-right-to-line" /> }
-  </uiCalendar>
+  </ui-calendar>
 </div>
 

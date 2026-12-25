@@ -22,26 +22,26 @@
 </script>
 
 <div class="notes">
-  <uiMenubar label="Notes">
-    <uiMenu id="notes-sort">
-      <uiMenuTrigger role="menuitem">Sort</uiMenuTrigger>
-      <uiMenuList>
-        <uiMenuRadioGroup label="Sort by" [(value)]="sort">
-          <uiMenuRadioItem value="edited">Last edited</uiMenuRadioItem>
-          <uiMenuRadioItem value="title">Title</uiMenuRadioItem>
-        </uiMenuRadioGroup>
-      </uiMenuList>
-    </uiMenu>
-    <uiMenu id="notes-show">
-      <uiMenuTrigger role="menuitem">Show</uiMenuTrigger>
-      <uiMenuList>
-        <uiMenuRadioGroup label="Show" [(value)]="show">
-          <uiMenuRadioItem value="all">All notes</uiMenuRadioItem>
-          <uiMenuRadioItem value="starred">Starred only</uiMenuRadioItem>
-        </uiMenuRadioGroup>
-      </uiMenuList>
-    </uiMenu>
-  </uiMenubar>
+  <ui-menubar label="Notes">
+    <ui-menu id="notes-sort">
+      <ui-menu-trigger role="menuitem">Sort</ui-menu-trigger>
+      <ui-menu-list>
+        <ui-menu-radio-group label="Sort by" [(value)]="sort">
+          <ui-menu-radio-item value="edited">Last edited</ui-menu-radio-item>
+          <ui-menu-radio-item value="title">Title</ui-menu-radio-item>
+        </ui-menu-radio-group>
+      </ui-menu-list>
+    </ui-menu>
+    <ui-menu id="notes-show">
+      <ui-menu-trigger role="menuitem">Show</ui-menu-trigger>
+      <ui-menu-list>
+        <ui-menu-radio-group label="Show" [(value)]="show">
+          <ui-menu-radio-item value="all">All notes</ui-menu-radio-item>
+          <ui-menu-radio-item value="starred">Starred only</ui-menu-radio-item>
+        </ui-menu-radio-group>
+      </ui-menu-list>
+    </ui-menu>
+  </ui-menubar>
   <ol aria-label="Notes">
     @for (n of list; track n.title) {
       <li>{{ n.title }}{{ n.starred ? ' ★' : '' }}</li>

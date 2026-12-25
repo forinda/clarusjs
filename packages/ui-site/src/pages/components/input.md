@@ -9,11 +9,11 @@ description: "A native text field in four variants and three sizes, with icons, 
 
 <p class="td-lead">A native text field in four variants and three sizes, with icons, add-ons, states and the usual patterns.</p>
 
-<div class="demo-frame"><inputDemo /></div>
+<div class="demo-frame"><input-demo /></div>
 
 ## When to use
 
-<whenToUse name="input" />
+<when-to-use name="input" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "A native text field in four variants and three sizes, with icons, 
 
 Outline (the default), filled, borderless and underlined. Input group takes the same `variant`.
 
-<div class="demo-frame"><inputVariantsDemo /></div>
+<div class="demo-frame"><input-variants-demo /></div>
 
 <<< ../../registry/input-variants-demo.tscl
 
@@ -33,7 +33,7 @@ Outline (the default), filled, borderless and underlined. Input group takes the 
 
 `size="sm"` or `"lg"` on the input, or `data-size` on anything around a row of controls: inputs, selects, comboboxes, toggles and fields take their height from `--ui-control-sm`, `-md` and `-lg` (30, 36 and 44px at the default density). A button takes its own `size`.
 
-<div class="demo-frame"><inputSizesDemo /></div>
+<div class="demo-frame"><input-sizes-demo /></div>
 
 <<< ../../registry/input-sizes-demo.tscl
 
@@ -41,7 +41,7 @@ Outline (the default), filled, borderless and underlined. Input group takes the 
 
 An icon (or a key) before or after the text: Input group's `start` and `end` slots.
 
-<div class="demo-frame"><inputIconsDemo /></div>
+<div class="demo-frame"><input-icons-demo /></div>
 
 <<< ../../registry/input-icons-demo.tscl
 
@@ -49,7 +49,7 @@ An icon (or a key) before or after the text: Input group's `start` and `end` slo
 
 Text joined to the field, and a field joined to its button.
 
-<div class="demo-frame"><inputAddonsDemo /></div>
+<div class="demo-frame"><input-addons-demo /></div>
 
 <<< ../../registry/input-addons-demo.tscl
 
@@ -57,7 +57,7 @@ Text joined to the field, and a field joined to its button.
 
 Enabled, disabled, read-only; an error is `aria-invalid` with its message linked by `aria-describedby`, a warning `status="warning"`.
 
-<div class="demo-frame"><inputStatesDemo /></div>
+<div class="demo-frame"><input-states-demo /></div>
 
 <<< ../../registry/input-states-demo.tscl
 
@@ -65,7 +65,7 @@ Enabled, disabled, read-only; an error is `aria-invalid` with its message linked
 
 A button that shows and hides it, saying which with `aria-pressed`.
 
-<div class="demo-frame"><inputPasswordDemo /></div>
+<div class="demo-frame"><input-password-demo /></div>
 
 <<< ../../registry/input-password-demo.tscl
 
@@ -73,7 +73,7 @@ A button that shows and hides it, saying which with `aria-pressed`.
 
 A button that empties the field and puts the focus back in it; hidden while it's empty.
 
-<div class="demo-frame"><inputClearDemo /></div>
+<div class="demo-frame"><input-clear-demo /></div>
 
 <<< ../../registry/input-clear-demo.tscl
 
@@ -81,7 +81,7 @@ A button that empties the field and puts the focus back in it; hidden while it's
 
 A count under the field, linked to it, read politely rather than on every key.
 
-<div class="demo-frame"><inputCountDemo /></div>
+<div class="demo-frame"><input-count-demo /></div>
 
 <<< ../../registry/input-count-demo.tscl
 
@@ -89,25 +89,25 @@ A count under the field, linked to it, read politely rather than on every key.
 
 A search form: the field and its button, which waits while the search runs.
 
-<div class="demo-frame"><inputSearchDemo /></div>
+<div class="demo-frame"><input-search-demo /></div>
 
 <<< ../../registry/input-search-demo.tscl
 
 ## API
 
-<componentApi name="input" />
+<component-api name="input" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `input.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="input">
+<source-flavor name="input">
 
 <<< ../../registry/input.tscl
 
 <<< ../../registry/input.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

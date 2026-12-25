@@ -9,11 +9,11 @@ description: "The menu for what's under the pointer: right-click, Shift+F10 or a
 
 <p class="td-lead">The menu for what's under the pointer: right-click, Shift+F10 or a long press, placed where you asked for it.</p>
 
-<div class="demo-frame"><contextMenuDemo /></div>
+<div class="demo-frame"><context-menu-demo /></div>
 
 ## When to use
 
-<whenToUse name="context-menu" />
+<when-to-use name="context-menu" />
 
 ## Usage
 
@@ -33,7 +33,7 @@ In the demo each item acts on the file: Open says so, Star marks it (the item th
 
 Each message in the list has its own menu (right-click, Shift+F10 or the context-menu key): Mark read and Archive act on that one, and an archived message leaves the list.
 
-<div class="demo-frame"><contextMenuRowsDemo /></div>
+<div class="demo-frame"><context-menu-rows-demo /></div>
 
 <<< ../../registry/context-menu-rows-demo.tscl
 
@@ -41,29 +41,29 @@ Each message in the list has its own menu (right-click, Shift+F10 or the context
 
 A board's own menu adds a note, or clears the board; Clear is disabled while it's empty.
 
-<div class="demo-frame"><contextMenuBoardDemo /></div>
+<div class="demo-frame"><context-menu-board-demo /></div>
 
 <<< ../../registry/context-menu-board-demo.tscl
 
 ## API
 
-<componentApi name="context-menu" />
+<component-api name="context-menu" />
 
 ## Keyboard
 
-<keyTable name="context-menu" />
+<key-table name="context-menu" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `context-menu.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `context-menu.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="context-menu">
+<source-flavor name="context-menu">
 
 <<< ../../registry/context-menu.css
 
 <<< ../../registry/context-menu.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

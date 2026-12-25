@@ -9,11 +9,11 @@ description: "A field where each value typed becomes a chip: tags, email address
 
 <p class="td-lead">A field where each value typed becomes a chip: tags, email addresses.</p>
 
-<div class="demo-frame"><chipInputDemo /></div>
+<div class="demo-frame"><chip-input-demo /></div>
 
 ## When to use
 
-<whenToUse name="chip-input" />
+<when-to-use name="chip-input" />
 
 ## Usage
 
@@ -27,7 +27,7 @@ The part comes from `@clarusjs/ui-primitives`; the look is `chip-input.css`, imp
 
 Each address becomes a chip. One that isn't an email address is refused in `(change)` with `$info.cancel()`, and the reason shows under the field. Send needs at least one recipient.
 
-<div class="demo-frame"><chipInputRecipientsDemo /></div>
+<div class="demo-frame"><chip-input-recipients-demo /></div>
 
 <<< ../../registry/chip-input-recipients-demo.tscl
 
@@ -35,29 +35,29 @@ Each address becomes a chip. One that isn't an email address is refused in `(cha
 
 The tags filter a list: the posts shown carry every tag in the field, and removing a chip (Backspace in the empty field, or its ×) widens the list again.
 
-<div class="demo-frame"><chipInputFilterDemo /></div>
+<div class="demo-frame"><chip-input-filter-demo /></div>
 
 <<< ../../registry/chip-input-filter-demo.tscl
 
 ## API
 
-<componentApi name="chip-input" />
+<component-api name="chip-input" />
 
 ## Keyboard
 
-<keyTable name="chip-input" />
+<key-table name="chip-input" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `chip-input.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `chip-input.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="chip-input">
+<source-flavor name="chip-input">
 
 <<< ../../registry/chip-input.css
 
 <<< ../../registry/chip-input.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

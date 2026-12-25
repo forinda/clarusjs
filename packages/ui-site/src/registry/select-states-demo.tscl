@@ -10,8 +10,8 @@
 </script>
 
 <div class="demo example">
-  <uiSelect id="states-plan" label="Plan" placeholder="Choose a plan" [options]="plans" />
-  <uiSelect id="states-locked" label="Plan (locked)" [options]="plans" value="team" disabled />
+  <ui-select id="states-plan" label="Plan" placeholder="Choose a plan" [options]="plans" />
+  <ui-select id="states-locked" label="Plan (locked)" [options]="plans" value="team" disabled />
 </div>
 
 <style scoped>

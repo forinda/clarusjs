@@ -2,7 +2,7 @@
   Checkout: one page with the cart and its totals beside contact, shipping and payment. The form is
   checkout-form.tscl beside it, the cart, prices, rules and the call it makes in data.ts: replace them with yours.
   Copy the page into src/pages/ (as checkout.tscl), the other two beside it, and the components they import into
-  src/components/ui/. The page brings its own <toastRegion />: drop it if your layout has one.
+  src/components/ui/. The page brings its own <toast-region />: drop it if your layout has one.
 --}}
 @import checkoutForm from './checkout-form.tscl'
 @import '~/components/ui/toast.css'
@@ -14,8 +14,8 @@
 
 <main class="checkout" aria-labelledby="checkout-title">
   <h1 id="checkout-title">Checkout</h1>
-  <checkoutForm />
-  <toastRegion label="Checkout messages" />
+  <checkout-form />
+  <toast-region label="Checkout messages" />
 </main>
 
 <style scoped>

@@ -9,11 +9,11 @@ description: "Buttons that belong together, joined into one row."
 
 <p class="td-lead">Buttons that belong together, joined into one row.</p>
 
-<div class="demo-frame"><buttonGroupDemo /></div>
+<div class="demo-frame"><button-group-demo /></div>
 
 ## When to use
 
-<whenToUse name="button-group" />
+<when-to-use name="button-group" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "Buttons that belong together, joined into one row."
 
 One button pressed at a time, said with `aria-pressed`; the heading follows.
 
-<div class="demo-frame"><buttonGroupViewDemo /></div>
+<div class="demo-frame"><button-group-view-demo /></div>
 
 <<< ../../registry/button-group-view-demo.tscl
 
@@ -33,25 +33,25 @@ One button pressed at a time, said with `aria-pressed`; the heading follows.
 
 Out, the current level (which resets it) and in; the ends are off at the limits.
 
-<div class="demo-frame"><buttonGroupZoomDemo /></div>
+<div class="demo-frame"><button-group-zoom-demo /></div>
 
 <<< ../../registry/button-group-zoom-demo.tscl
 
 ## API
 
-<componentApi name="button-group" />
+<component-api name="button-group" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `button-group.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="button-group">
+<source-flavor name="button-group">
 
 <<< ../../registry/button-group.tscl
 
 <<< ../../registry/button-group.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

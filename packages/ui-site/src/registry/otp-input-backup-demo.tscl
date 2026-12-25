@@ -12,10 +12,10 @@
   @if (signedIn) {
     <p class="out" role="status">Signed in with {{ signedIn }}.</p>
   } @else if (backup) {
-    <uiOtpField id="signin-backup" label="Backup code" name="backup" [length]="8" (complete)="signedIn = 'a backup code'" />
+    <ui-otp-field id="signin-backup" label="Backup code" name="backup" [length]="8" (complete)="signedIn = 'a backup code'" />
     <button type="button" class="link" (click)="backup = false">Use the authenticator app</button>
   } @else {
-    <uiOtpField id="signin-app" label="Code from your authenticator app" name="code" (complete)="signedIn = 'the authenticator app'" />
+    <ui-otp-field id="signin-app" label="Code from your authenticator app" name="code" (complete)="signedIn = 'the authenticator app'" />
     <button type="button" class="link" (click)="backup = true">Use a backup code instead</button>
   }
 </div>

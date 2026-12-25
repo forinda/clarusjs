@@ -9,11 +9,11 @@ description: "A dialog that asks before something can't be undone."
 
 <p class="td-lead">A dialog that asks before something can't be undone.</p>
 
-<div class="demo-frame"><alertDialogDemo /></div>
+<div class="demo-frame"><alert-dialog-demo /></div>
 
 ## When to use
 
-<whenToUse name="alert-dialog" />
+<when-to-use name="alert-dialog" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "A dialog that asks before something can't be undone."
 
 Leaving a reply with changes not saved: the alert asks first, and Keep editing, the safe answer, comes first. Discard only shows once something changed.
 
-<div class="demo-frame"><alertDialogDiscardDemo /></div>
+<div class="demo-frame"><alert-dialog-discard-demo /></div>
 
 <<< ../../registry/alert-dialog-discard-demo.tscl
 
@@ -33,23 +33,23 @@ Leaving a reply with changes not saved: the alert asks first, and Keep editing, 
 
 One alert for the whole list: the row's Remove says who, and the alert names them, so the wrong person isn't removed.
 
-<div class="demo-frame"><alertDialogMemberDemo /></div>
+<div class="demo-frame"><alert-dialog-member-demo /></div>
 
 <<< ../../registry/alert-dialog-member-demo.tscl
 
 ## API
 
-<componentApi name="alert-dialog" />
+<component-api name="alert-dialog" />
 
 ## Keyboard
 
-<keyTable name="alert-dialog" />
+<key-table name="alert-dialog" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `alert-dialog.tscl`. Or the Tailwind version (switch below): the same look in Tailwind utilities, `alert-dialog.tw.tscl` copied as `alert-dialog.tscl` with `alert-dialog.tw.css` beside it.
 
-<sourceFlavor name="alert-dialog">
+<source-flavor name="alert-dialog">
 
 <<< ../../registry/alert-dialog.tscl
 
@@ -57,7 +57,7 @@ Copy it into `src/components/ui/` as `alert-dialog.tscl`. Or the Tailwind versio
 
 <<< ../../registry/alert-dialog.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

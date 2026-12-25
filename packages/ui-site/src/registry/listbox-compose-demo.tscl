@@ -5,7 +5,7 @@
      island would re-render what it passes in (#844). --}}
 
 <div class="demo example">
-  <uiListbox id="people" label="Reviewers" [multiple]="true">
+  <ui-listbox id="people" label="Reviewers" [multiple]="true">
     <div data-part="listbox-group">
       <div data-part="listbox-group-label">Design</div>
       <div data-part="option" data-value="ana" data-label="Ana Ruiz"><span class="avatar">AR</span> Ana Ruiz <span data-part="option-description">Lead</span></div>
@@ -17,7 +17,7 @@
       <div data-part="option" data-value="dee" data-label="Dee Patel" data-disabled><span class="avatar">DP</span> Dee Patel <span data-part="option-description">Away</span></div>
     </div>
     @slot('empty') { <icon name="lucide:user-x" /> }
-  </uiListbox>
+  </ui-listbox>
 </div>
 
 <style scoped>

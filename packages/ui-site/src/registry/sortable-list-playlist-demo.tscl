@@ -17,7 +17,7 @@
 
 <div class="queue">
   <p class="hint">Drag a row to reorder, or focus one and press Space, then the arrow keys.</p>
-  <uiSortableList label="Up next" [labels]="names" [(value)]="queue" />
+  <ui-sortable-list label="Up next" [labels]="names" [(value)]="queue" />
   <p class="next">Plays next: <output>{{ tracks[queue[0]].title }}</output> · {{ time(total) }} in all</p>
 </div>
 

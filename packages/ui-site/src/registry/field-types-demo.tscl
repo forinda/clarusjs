@@ -1,11 +1,11 @@
 @import uiField from './field.tscl'
 
 <div class="demo example">
-  <uiField id="types-email" label="Email" type="email" placeholder="you@example.com" />
-  <uiField id="types-phone" label="Phone" type="tel" placeholder="+1 555 0100" />
-  <uiField id="types-age" label="Age" type="number" placeholder="30" />
-  <uiField id="types-date" label="Start date" type="date" />
-  <uiField id="types-site" label="Website" type="url" placeholder="https://" />
+  <ui-field id="types-email" label="Email" type="email" placeholder="you@example.com" />
+  <ui-field id="types-phone" label="Phone" type="tel" placeholder="+1 555 0100" />
+  <ui-field id="types-age" label="Age" type="number" placeholder="30" />
+  <ui-field id="types-date" label="Start date" type="date" />
+  <ui-field id="types-site" label="Website" type="url" placeholder="https://" />
 </div>
 
 <style scoped>

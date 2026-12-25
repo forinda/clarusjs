@@ -24,22 +24,22 @@
       <li>
         <span class="who"><strong>{{ m.name }}</strong> <span>{{ m.role }}</span></span>
         @if (m.role !== 'Owner') {
-          <uiDialogTrigger target="member-remove" [aria-label]="'Remove ' + m.name" (click)="pending = { id: m.id, name: m.name }">Remove</uiDialogTrigger>
+          <ui-dialog-trigger target="member-remove" [aria-label]="'Remove ' + m.name" (click)="pending = { id: m.id, name: m.name }">Remove</ui-dialog-trigger>
         }
       </li>
     }
   </ul>
   <p class="out" role="status">{{ status }}</p>
-  <uiAlertDialog id="member-remove">
+  <ui-alert-dialog id="member-remove">
     @slot('title') {
       Remove {{ pending.name }}?
     }
     They lose access to the team's projects at once. You can invite them again later.
     @slot('actions') {
-      <uiDialogClose target="member-remove">Cancel</uiDialogClose>
+      <ui-dialog-close target="member-remove">Cancel</ui-dialog-close>
       <button type="button" commandfor="member-remove" command="close" data-part="close" (click)="remove()">Remove</button>
     }
-  </uiAlertDialog>
+  </ui-alert-dialog>
 </div>
 
 <style scoped>

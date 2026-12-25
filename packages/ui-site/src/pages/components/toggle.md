@@ -9,11 +9,11 @@ description: "A button that is on or off, alone or in a group with one Tab stop.
 
 <p class="td-lead">A button that is on or off, alone or in a group with one Tab stop.</p>
 
-<div class="demo-frame"><toggleDemo /></div>
+<div class="demo-frame"><toggle-demo /></div>
 
 ## When to use
 
-<whenToUse name="toggle" />
+<when-to-use name="toggle" />
 
 ## Usage
 
@@ -27,7 +27,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `toggle.css`, importe
 
 Icons alone, each named with `aria-label`: several on (Text style) or one (Alignment).
 
-<div class="demo-frame"><toggleIconsDemo /></div>
+<div class="demo-frame"><toggle-icons-demo /></div>
 
 <<< ../../registry/toggle-icons-demo.tscl
 
@@ -35,7 +35,7 @@ Icons alone, each named with `aria-label`: several on (Text style) or one (Align
 
 `data-variant="segmented"` on a single-choice group: the items sit in one track and the chosen one is raised on it, for a few views or modes (Day, Week, Month).
 
-<div class="demo-frame"><toggleSegmentedDemo /></div>
+<div class="demo-frame"><toggle-segmented-demo /></div>
 
 <<< ../../registry/toggle-segmented-demo.tscl
 
@@ -43,29 +43,29 @@ Icons alone, each named with `aria-label`: several on (Text style) or one (Align
 
 `data-size` around them, as for every control.
 
-<div class="demo-frame"><toggleSizesDemo /></div>
+<div class="demo-frame"><toggle-sizes-demo /></div>
 
 <<< ../../registry/toggle-sizes-demo.tscl
 
 ## API
 
-<componentApi name="toggle" />
+<component-api name="toggle" />
 
 ## Keyboard
 
-<keyTable name="toggle" />
+<key-table name="toggle" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `toggle.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `toggle.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="toggle">
+<source-flavor name="toggle">
 
 <<< ../../registry/toggle.css
 
 <<< ../../registry/toggle.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

@@ -9,11 +9,11 @@ description: "A text field with suggestions: what's typed is the value, and matc
 
 <p class="td-lead">A text field with suggestions: what's typed is the value, and matching suggestions are a key or a click away.</p>
 
-<div class="demo-frame"><autocompleteDemo /></div>
+<div class="demo-frame"><autocomplete-demo /></div>
 
 ## When to use
 
-<whenToUse name="autocomplete" />
+<when-to-use name="autocomplete" />
 
 ## Usage
 
@@ -31,7 +31,7 @@ The part comes from `@clarusjs/ui-primitives`; the look is `autocomplete.css`, i
 
 The page titles are suggestions, but any text searches: sending the form lists the pages that match what was typed, or says none do.
 
-<div class="demo-frame"><autocompleteSearchDemo /></div>
+<div class="demo-frame"><autocomplete-search-demo /></div>
 
 <<< ../../registry/autocomplete-search-demo.tscl
 
@@ -39,29 +39,29 @@ The page titles are suggestions, but any text searches: sending the form lists t
 
 `[inline]` completes a city shipped to in place, and the delivery time follows it. A city not listed is still taken, with a note that the date comes by email.
 
-<div class="demo-frame"><autocompleteAddressDemo /></div>
+<div class="demo-frame"><autocomplete-address-demo /></div>
 
 <<< ../../registry/autocomplete-address-demo.tscl
 
 ## API
 
-<componentApi name="autocomplete" />
+<component-api name="autocomplete" />
 
 ## Keyboard
 
-<keyTable name="autocomplete" />
+<key-table name="autocomplete" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `autocomplete.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `autocomplete.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="autocomplete">
+<source-flavor name="autocomplete">
 
 <<< ../../registry/autocomplete.css
 
 <<< ../../registry/autocomplete.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

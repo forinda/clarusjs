@@ -38,37 +38,37 @@
 </script>
 
 <div class="demo example">
-  <uiMenu id="app-view" (select)="act($event)">
-    <uiMenuTrigger>View</uiMenuTrigger>
-    <uiMenuList>
-      <uiMenuCheckboxItem shortcut="⌘B" [(checked)]="sidebar">Show sidebar</uiMenuCheckboxItem>
-      <uiMenuSeparator />
-      <uiMenuGroup id="app-view-sort" label="Sort by">
-        <uiMenuRadioGroup [(value)]="sort">
-          <uiMenuRadioItem value="name">Name</uiMenuRadioItem>
-          <uiMenuRadioItem value="date">Date</uiMenuRadioItem>
-          <uiMenuRadioItem value="size">Size</uiMenuRadioItem>
-        </uiMenuRadioGroup>
-      </uiMenuGroup>
-      <uiMenuSeparator />
-      <uiMenuSub id="app-view-zoom">
-        <uiMenuSubTrigger>
+  <ui-menu id="app-view" (select)="act($event)">
+    <ui-menu-trigger>View</ui-menu-trigger>
+    <ui-menu-list>
+      <ui-menu-checkbox-item shortcut="⌘B" [(checked)]="sidebar">Show sidebar</ui-menu-checkbox-item>
+      <ui-menu-separator />
+      <ui-menu-group id="app-view-sort" label="Sort by">
+        <ui-menu-radio-group [(value)]="sort">
+          <ui-menu-radio-item value="name">Name</ui-menu-radio-item>
+          <ui-menu-radio-item value="date">Date</ui-menu-radio-item>
+          <ui-menu-radio-item value="size">Size</ui-menu-radio-item>
+        </ui-menu-radio-group>
+      </ui-menu-group>
+      <ui-menu-separator />
+      <ui-menu-sub id="app-view-zoom">
+        <ui-menu-sub-trigger>
           @slot('icon') { <icon name="lucide:zoom-in" /> }
           Zoom
           @slot('chevron') { <icon name="lucide:chevron-right" /> }
-        </uiMenuSubTrigger>
-        <uiMenuList>
-          <uiMenuItem value="zoom-in" shortcut="⌘+">Zoom in</uiMenuItem>
-          <uiMenuItem value="zoom-out" shortcut="⌘−">Zoom out</uiMenuItem>
-          <uiMenuItem value="zoom-reset">Actual size</uiMenuItem>
-        </uiMenuList>
-      </uiMenuSub>
-      <uiMenuItem value="full-screen">
+        </ui-menu-sub-trigger>
+        <ui-menu-list>
+          <ui-menu-item value="zoom-in" shortcut="⌘+">Zoom in</ui-menu-item>
+          <ui-menu-item value="zoom-out" shortcut="⌘−">Zoom out</ui-menu-item>
+          <ui-menu-item value="zoom-reset">Actual size</ui-menu-item>
+        </ui-menu-list>
+      </ui-menu-sub>
+      <ui-menu-item value="full-screen">
         @slot('icon') { <icon name="lucide:maximize" /> }
         Full screen
-      </uiMenuItem>
-    </uiMenuList>
-  </uiMenu>
+      </ui-menu-item>
+    </ui-menu-list>
+  </ui-menu>
   <div id="app-view-pane" class="pane" [style]="'font-size: ' + zoom + '%'">
     @if (sidebar) {
       <ul class="side" aria-label="Folders"><li>Documents</li><li>Shared</li><li>Trash</li></ul>

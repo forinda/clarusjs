@@ -9,11 +9,11 @@ description: "A native select with its label, bound two ways."
 
 <p class="td-lead">A native select with its label, bound two ways.</p>
 
-<div class="demo-frame"><selectDemo /></div>
+<div class="demo-frame"><select-demo /></div>
 
 ## When to use
 
-<whenToUse name="select" />
+<when-to-use name="select" />
 
 ## Usage
 
@@ -27,29 +27,29 @@ The parts come from `@clarusjs/ui-primitives`; the look is `select.css`, importe
 
 A placeholder until something is chosen, an option that can't be picked, and the whole select disabled.
 
-<div class="demo-frame"><selectStatesDemo /></div>
+<div class="demo-frame"><select-states-demo /></div>
 
 <<< ../../registry/select-states-demo.tscl
 
 ## API
 
-<componentApi name="select" />
+<component-api name="select" />
 
 ## Keyboard
 
-<keyTable name="select" />
+<key-table name="select" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `select.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `select.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="select">
+<source-flavor name="select">
 
 <<< ../../registry/select.css
 
 <<< ../../registry/select.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

@@ -10,7 +10,7 @@
 
 {{-- [multiple]: each pick becomes a chip; Backspace in the empty input removes the last one. --}}
 <div class="demo example">
-  <uiCombobox
+  <ui-combobox
     id="multi-langs"
     label="Languages"
     placeholder="Add a language…"

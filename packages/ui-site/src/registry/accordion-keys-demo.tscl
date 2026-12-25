@@ -4,8 +4,8 @@
      header's chevron fills the icon slot. --}}
 
 <div class="demo example">
-  <uiAccordionRoot>
-    <uiAccordion group="plans">
+  <ui-accordion-root>
+    <ui-accordion group="plans">
       @slot('trigger') {
         Can I change plans later?
       }
@@ -13,8 +13,8 @@
         <icon name="lucide:chevron-down" />
       }
       Yes, from Settings, at any time.
-    </uiAccordion>
-    <uiAccordion group="plans" disabled>
+    </ui-accordion>
+    <ui-accordion group="plans" disabled>
       @slot('trigger') {
         Team billing (coming soon)
       }
@@ -22,8 +22,8 @@
         <icon name="lucide:chevron-down" />
       }
       Not yet.
-    </uiAccordion>
-    <uiAccordion group="plans">
+    </ui-accordion>
+    <ui-accordion group="plans">
       @slot('trigger') {
         Is there a free trial?
       }
@@ -31,7 +31,7 @@
         <icon name="lucide:chevron-down" />
       }
       Fourteen days, no card needed.
-    </uiAccordion>
-  </uiAccordionRoot>
+    </ui-accordion>
+  </ui-accordion-root>
 </div>
 

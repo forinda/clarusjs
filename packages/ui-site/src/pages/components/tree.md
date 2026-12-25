@@ -9,11 +9,11 @@ description: "A file tree or nested navigation: arrows open, close and move thro
 
 <p class="td-lead">A file tree or nested navigation: arrows open, close and move through it, a letter jumps, and Enter picks.</p>
 
-<div class="demo-frame"><treeDemo /></div>
+<div class="demo-frame"><tree-demo /></div>
 
 ## When to use
 
-<whenToUse name="tree" />
+<when-to-use name="tree" />
 
 ## Usage
 
@@ -33,7 +33,7 @@ description: "A file tree or nested navigation: arrows open, close and move thro
 
 Pick a folder with Enter or a click (`onSelect`), and Move says where the file goes. Folders open with → and close with ←.
 
-<div class="demo-frame"><treeMoveDemo /></div>
+<div class="demo-frame"><tree-move-demo /></div>
 
 <<< ../../registry/tree-move-demo.tscl
 
@@ -41,7 +41,7 @@ Pick a folder with Enter or a click (`onSelect`), and Move says where the file g
 
 Topics in a tree beside the article picked, as in a docs sidebar: topics open and close, articles show in the pane.
 
-<div class="demo-frame"><treeHelpDemo /></div>
+<div class="demo-frame"><tree-help-demo /></div>
 
 <<< ../../registry/tree-help-demo.tscl
 
@@ -54,19 +54,19 @@ Topics in a tree beside the article picked, as in a docs sidebar: topics open an
 
 ## Keyboard
 
-<keyTable name="tree" />
+<key-table name="tree" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `tree.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `tree.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="tree">
+<source-flavor name="tree">
 
 <<< ../../registry/tree.css
 
 <<< ../../registry/tree.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

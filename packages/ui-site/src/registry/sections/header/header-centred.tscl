@@ -7,7 +7,7 @@
 @import { actions, brand, links } from './data.ts'
 
 <div class="header-centred">
-  <uiNavbar menuId="header-centred-menu" aria-label="Site header, centred" label="Site, centred">
+  <ui-navbar menuId="header-centred-menu" aria-label="Site header, centred" label="Site, centred">
     @slot('logo') {
       <a class="brand" [href]="brand.href">{{ brand.name }}</a>
     }
@@ -15,14 +15,14 @@
       <a [href]="l.href">{{ l.label }}</a>
     }
     @slot('actions') {
-      <uiButton size="sm" [href]="actions.signup.href">{{ actions.signup.label }}</uiButton>
+      <ui-button size="sm" [href]="actions.signup.href">{{ actions.signup.label }}</ui-button>
     }
     @slot('mobile') {
       @for (l of [...links, actions.login, actions.signup]; track l.href) {
         <a [href]="l.href">{{ l.label }}</a>
       }
     }
-  </uiNavbar>
+  </ui-navbar>
 </div>
 
 <style global>

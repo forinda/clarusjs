@@ -17,8 +17,8 @@
 
 <div class="range">
   <div class="row">
-    <uiNumberField id="price-from" label="From (€)" placeholder="0" [min]="0" [max]="hi ?? undefined" [step]="50" [(value)]="lo" />
-    <uiNumberField id="price-to" label="To (€)" placeholder="Any" [min]="lo ?? 0" [step]="50" [(value)]="hi" />
+    <ui-number-field id="price-from" label="From (€)" placeholder="0" [min]="0" [max]="hi ?? undefined" [step]="50" [(value)]="lo" />
+    <ui-number-field id="price-to" label="To (€)" placeholder="Any" [min]="lo ?? 0" [step]="50" [(value)]="hi" />
   </div>
   <p class="out" aria-live="polite">{{ shown.length }} of {{ bikes.length }} bikes</p>
   <ul aria-label="Bikes">

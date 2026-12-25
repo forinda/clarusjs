@@ -9,11 +9,11 @@ description: "A message box with a title, plain or destructive."
 
 <p class="td-lead">A message box with a title, plain or destructive.</p>
 
-<div class="demo-frame"><alertDemo /></div>
+<div class="demo-frame"><alert-demo /></div>
 
 ## When to use
 
-<whenToUse name="alert" />
+<when-to-use name="alert" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "A message box with a title, plain or destructive."
 
 Four tones for four kinds of news.
 
-<div class="demo-frame"><alertVariantsDemo /></div>
+<div class="demo-frame"><alert-variants-demo /></div>
 
 <<< ../../registry/alert-variants-demo.tscl
 
@@ -33,25 +33,25 @@ Four tones for four kinds of news.
 
 An icon in the title for the eye, and what to do next under the text.
 
-<div class="demo-frame"><alertIconsDemo /></div>
+<div class="demo-frame"><alert-icons-demo /></div>
 
 <<< ../../registry/alert-icons-demo.tscl
 
 ## API
 
-<componentApi name="alert" />
+<component-api name="alert" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `alert.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="alert">
+<source-flavor name="alert">
 
 <<< ../../registry/alert.tscl
 
 <<< ../../registry/alert.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

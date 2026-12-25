@@ -9,10 +9,10 @@
 
 <div class="demo example">
   <div class="head">
-    <uiLabel control="value-volume">Volume</uiLabel>
+    <ui-label control="value-volume">Volume</ui-label>
     <output for="value-volume">{{ volume }}%</output>
   </div>
-  <uiSlider id="value-volume" [value]="40" (input)="moved($event)" />
+  <ui-slider id="value-volume" [value]="40" (input)="moved($event)" />
 </div>
 
 <style global>

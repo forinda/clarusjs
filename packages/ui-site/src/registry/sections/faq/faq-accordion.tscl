@@ -1,5 +1,5 @@
 {{-- FAQ, accordion: a heading beside questions that open one at a time (native details, no JavaScript for them), under
-     a soft light that follows the pointer (spotlight). Delete the <gridEffect> tag for no JavaScript at all. Its
+     a soft light that follows the pointer (spotlight). Delete the <grid-effect> tag for no JavaScript at all. Its
      questions are in data.ts beside it. --}}
 @import uiAccordion from '~/components/ui/accordion.tscl'
 @import gridBackdrop from '~/components/ui/grid-backdrop.tscl'
@@ -7,20 +7,20 @@
 @import { faq, questions } from './data.ts'
 
 <section class="faq">
-  <gridBackdrop />
-  <gridEffect effect="spotlight" />
+  <grid-backdrop />
+  <grid-effect effect="spotlight" />
   <header>
     <h2>{{ faq.title }}</h2>
     <p>{{ faq.line }}</p>
   </header>
   <div class="list">
     @for (item of questions; track item.q) {
-      <uiAccordion group="faq-accordion">
+      <ui-accordion group="faq-accordion">
         @slot('trigger') {
           {{ item.q }}
         }
         {{ item.a }}
-      </uiAccordion>
+      </ui-accordion>
     }
   </div>
 </section>

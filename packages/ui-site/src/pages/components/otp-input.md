@@ -9,11 +9,11 @@ description: "A one-time code shown as a box per digit; one native field, so pas
 
 <p class="td-lead">A one-time code shown as a box per digit; one native field, so paste and SMS autofill just work.</p>
 
-<div class="demo-frame"><otpInputDemo /></div>
+<div class="demo-frame"><otp-input-demo /></div>
 
 ## When to use
 
-<whenToUse name="otp-input" />
+<when-to-use name="otp-input" />
 
 ## Usage
 
@@ -23,7 +23,7 @@ The part, `otp-field.tscl`, comes from `@clarusjs/ui-primitives`; the look is `o
 
 ## Keyboard
 
-<keyTable name="otp-input" />
+<key-table name="otp-input" />
 
 A paste fills every box from the first; a click puts the caret on the box under the pointer (or the first empty one).
 
@@ -33,7 +33,7 @@ A paste fills every box from the first; a click puts the caret on the box under 
 
 The code is checked on `(complete)`, as soon as the last digit is in. A wrong one is cleared through `[(value)]`, with a reason, so the next can be typed straight away. The code here is 424242.
 
-<div class="demo-frame"><otpInputVerifyDemo /></div>
+<div class="demo-frame"><otp-input-verify-demo /></div>
 
 <<< ../../registry/otp-input-verify-demo.tscl
 
@@ -41,25 +41,25 @@ The code is checked on `(complete)`, as soon as the last digit is in. A wrong on
 
 Two-step sign-in: six digits from an authenticator app, or an eight-digit backup code (`[length]="8"`) when the phone isn't at hand.
 
-<div class="demo-frame"><otpInputBackupDemo /></div>
+<div class="demo-frame"><otp-input-backup-demo /></div>
 
 <<< ../../registry/otp-input-backup-demo.tscl
 
 ## API
 
-<componentApi name="otp-input" />
+<component-api name="otp-input" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `otp-input.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `otp-input.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="otp-input">
+<source-flavor name="otp-input">
 
 <<< ../../registry/otp-input.css
 
 <<< ../../registry/otp-input.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

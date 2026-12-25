@@ -12,7 +12,7 @@ layout: "/src/layouts/wide.tscl"
 
 ## One quote
 
-<blockView name="testimonials-quote">
+<block-view name="testimonials-quote">
 
 <iframe src="/view/testimonials-quote" title="Testimonials, one quote preview" loading="lazy" style="height: 420px"></iframe>
 
@@ -20,13 +20,13 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/sections/testimonials/data.ts
 
-</blockView>
+</block-view>
 
 <needs name="testimonials-quote" />
 
 ## Grid
 
-<blockView name="testimonials-grid">
+<block-view name="testimonials-grid">
 
 <iframe src="/view/testimonials-grid" title="Testimonials, grid preview" loading="lazy" style="height: 620px"></iframe>
 
@@ -34,6 +34,6 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/sections/testimonials/data.ts
 
-</blockView>
+</block-view>
 
 <needs name="testimonials-grid" />

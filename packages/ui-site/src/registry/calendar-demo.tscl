@@ -5,7 +5,7 @@
 </script>
 
 <div class="demo">
-  <uiCalendar id="demo-cal" label="Pick a day" [(value)]="day" />
+  <ui-calendar id="demo-cal" label="Pick a day" [(value)]="day" />
   <output>{{ day }}</output>
 </div>
 
