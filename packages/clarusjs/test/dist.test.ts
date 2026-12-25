@@ -279,7 +279,8 @@ test('size budget: the published package stays small (tarball 365 KB, unpacked 1
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {
   const pkg = JSON.parse(readFileSync(`${pkgDir}/package.json`, 'utf8'))
   const scripts = ['loader', 'router', 'fragments', 'navigation']
-  expect(pkg.sideEffects).toEqual([...scripts.map((s) => `./src/runtime/${s}.ts`), ...scripts.map((s) => `./dist/runtime/${s}.js`)])
+  // and the forms engine's steps part, which registers itself with the engine when imported
+  expect(pkg.sideEffects).toEqual([...scripts.map((s) => `./src/runtime/${s}.ts`), './src/forms/steps.ts', ...scripts.map((s) => `./dist/runtime/${s}.js`), './dist/forms/steps.js'])
 })
 
 // @sveltejs/acorn-typescript: <script lang="ts"> (the acorn plugin Svelte parses TypeScript scripts with; compiler only).
