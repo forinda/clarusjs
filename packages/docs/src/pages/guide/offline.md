@@ -179,14 +179,14 @@ clarusjs({ head: { tags: [['link', { rel: 'manifest', href: '/manifest.webmanife
 
 They work too, with three changes from their quick starts. Their worker is written when Vite's client build ends, before clarusjs prerenders, so by default it saves no pages: generate it from a `pages` hook as above (Workbox's `generateSW` from `workbox-build`, with `globDirectory: build.client`), and include `**/index.frag.html` in its patterns. Workbox's `pageCache` recipe answers only full page loads (`mode: 'navigate'`): fragments need a route of their own, or a link followed offline fails.
 
-The third: Workbox ignores `Cache-Control`, so a runtime route that caches page loads (`NetworkFirst`, the `pageCache` recipe) keeps server routes' signed-in pages too, and offline shows one to whoever opens the device after a sign-out. Give each such route a plugin that keeps only plain `200` answers. With a `cacheWillUpdate` of its own, Workbox's check for `200` no longer runs, so this one checks the status too:
+The third: Workbox ignores `Cache-Control`, so a runtime route that caches page loads (`NetworkFirst`, the `pageCache` recipe) keeps server routes' signed-in pages too, and offline shows one to whoever opens the device after a sign-out. Give each route that caches pages, the page route and the fragment route alike, a plugin that keeps only plain `200` answers. With a `cacheWillUpdate` of its own, Workbox's check for `200` no longer runs, so this one checks the status too:
 
 ```js
 const notPersonal = {
   cacheWillUpdate: async ({ response }) =>
-    response.status === 200 && !/private|no-store/.test(response.headers.get('cache-control') ?? '') ? response : null,
+    response.status === 200 && !/private|no-store/i.test(response.headers.get('cache-control') ?? '') ? response : null,
 }
 // new NetworkFirst({ cacheName: 'pages', plugins: [notPersonal] })
 ```
 
-A worker that has already kept a personal page keeps it until its cache is cleared. At sign-out, clear the caches before the full load (the [Auth guide](/guide/auth) signs out with one). A `Clear-Site-Data: "cache"` header isn't enough: it clears the browser's HTTP cache, and the specification doesn't say it clears a worker's caches.
+A worker that has already kept a personal page keeps it until its cache is cleared. At sign-out, delete the caches that route keeps (by its `cacheName`) before the full load (the [Auth guide](/guide/auth) signs out with one). A `Clear-Site-Data: "cache"` header isn't enough: it clears the browser's HTTP cache, and the specification doesn't say it clears a worker's caches.

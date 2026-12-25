@@ -17,19 +17,22 @@ test('#906: a fragment navigation requests its islands\' imports while their chu
   // The island chunks are held until the listed imports have been asked for: they can only be, then, by the list
   const asked = new Set<string>()
   let release!: () => void
-  const held = new Promise<void>((done) => (release = done))
+  let freed = false
+  const held = new Promise<void>((done) => (release = () => { freed = true; done() }))
+  let gaveUp = false // the hold's own timeout let a chunk go: the test proves nothing then
   page.on('request', (r) => {
     asked.add(new URL(r.url()).pathname)
     if (fresh.every((f) => asked.has(f))) release()
   })
   for (const src of islands.filter((s) => !loaded.includes(s))) {
     await page.route(`**${src}`, async (route) => {
-      await Promise.race([held, new Promise((r) => setTimeout(r, 5_000))])
+      await Promise.race([held, new Promise((r) => setTimeout(r, 10_000)).then(() => { if (!freed) gaveUp = true })])
       await route.continue()
     })
   }
   await page.evaluate((t) => navigation.navigate(t), target)
   await expect(page).toHaveURL(new RegExp(`${target}$`))
-  await expect.poll(() => fresh.filter((f) => !asked.has(f)), { timeout: 4_000 }).toEqual([])
+  await expect.poll(() => fresh.filter((f) => !asked.has(f)), { timeout: 8_000 }).toEqual([])
+  expect(gaveUp, 'the imports were asked for while their islands\' chunks were held').toBe(false)
   expect(await page.evaluate(() => (window as { __same?: boolean }).__same)).toBe(true) // swapped in, not loaded
 })

@@ -125,7 +125,7 @@ function preloadFragments(client: string, routes: string[], base: string, chunks
   const byFile = new Map(Object.values(chunks).map((c) => [c.file, c]))
   for (const route of routes) {
     if (!route.endsWith('/index.frag.html')) continue
-    const file = resolve(client, route.slice(1))
+    const file = resolve(client, routeToFile(route)) // decoded, as prerender wrote it (/a%20b/… → a b/…)
     const html = readFileSync(file, 'utf8')
     if (html.includes('<link rel="modulepreload"')) continue // the manifest is written again after a second prerender
     const local = (url: string) => (url.startsWith(base) ? url.slice(base.length) : url.replace(/^\//, ''))

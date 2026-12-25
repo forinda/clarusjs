@@ -30,8 +30,11 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Every installed package's registry signature and provenance attestation checks out (#897·6)
-      - run: npm audit signatures
+      # Every installed package's registry signature and provenance attestation checks out (#897·6). npm reads one
+      # package's tree, and pnpm installs each workspace's own dependencies beside it: so every workspace, the root too.
+      # About 3 minutes (each workspace's tree, mostly the same packages): once, not per Node version.
+      - run: pnpm -r --include-workspace-root exec npm audit signatures
+        if: matrix.node == 24
       - run: pnpm typecheck
       - run: pnpm test
       # The published packages and the examples (#891 P9): the two sites build in their own jobs, and nothing here reads
