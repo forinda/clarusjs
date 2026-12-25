@@ -32,7 +32,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm build
+      # The published packages and the examples (#891 P9): the two sites build in their own jobs, and nothing here reads
+      # their output.
+      - run: pnpm -r --filter '!@clarusjs/docs' --filter '!@clarusjs/ui-site' build
       # The VS Code extension packages (its grammar and snippet tests ran with pnpm test).
       - run: pnpm --filter clarusjs-vscode package
 
@@ -109,8 +111,13 @@ jobs:
           REQUIRE_RUNTIMES: '1'
 
   docs:
-    name: Docs site (build + browser tests)
+    # Two shards (#891 P4), each building the site for its half of the tests; the checks and the base suite run once.
+    name: Docs site (build + browser tests, ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -119,15 +126,17 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm docs:check
+      - if: matrix.shard == 1
+        run: pnpm docs:check
       - run: pnpm --filter @clarusjs/docs exec playwright install --with-deps chromium
-      - run: pnpm --filter @clarusjs/docs test:e2e
+      - run: pnpm --filter @clarusjs/docs test:e2e --shard=${{ matrix.shard }}/2
       # the same site under a base (/clarusjs/, as on GitHub Pages): every link, file and script stays under it
-      - run: pnpm --filter @clarusjs/docs test:e2e:base
+      - if: matrix.shard == 1
+        run: pnpm --filter @clarusjs/docs test:e2e:base
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: packages/docs/test-results
 
   devtools:
@@ -175,8 +184,13 @@ jobs:
           path: examples/notes/test-results
 
   ui-site:
-    name: UI site (build + browser tests)
+    # Three shards (#891 P1): axe makes this the longest job. Each builds the site for its third of the tests.
+    name: UI site (build + browser tests, ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -185,13 +199,18 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm ui:check
+      - if: matrix.shard == 1
+        run: pnpm ui:check
       - run: pnpm --filter @clarusjs/ui-site exec playwright install --with-deps chromium
-      - run: pnpm --filter @clarusjs/ui-site test:e2e
+      # Only the chromium project is sharded: Playwright keeps a project and the ones depending on it in one shard.
+      - run: pnpm --filter @clarusjs/ui-site test:e2e --project=chromium --shard=${{ matrix.shard }}/3
+      # The timing budgets (ranking.spec.ts) after this shard's tests, alone, as the config's timing project runs them
+      - if: matrix.shard == 2
+        run: pnpm --filter @clarusjs/ui-site test:e2e --project=timing --no-deps
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: ui-site-playwright-report
+          name: ui-site-playwright-report-${{ matrix.shard }}
           path: packages/ui-site/test-results
 
   size:
