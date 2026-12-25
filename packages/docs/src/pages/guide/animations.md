@@ -48,7 +48,7 @@ The same works for each row a list adds, here sliding in from the right:
 
 Try it:
 
-<enterDemo />
+<enter-demo />
 
 - **It runs on first render too**: an element's first style comes from `@starting-style`, whether `@if` or `@for` inserts it later or the server rendered it, so what the page loads with animates in as well. Scope the rules to a class you add after load if only later insertions should animate.
 - **Each element animates on its own**: to stagger rows, give them a `transition-delay` from `--cl-enter` {since=0.35.0}, which a row entering a `@transition` list gets: its place among the rows entering in that update, from 0 (`.list-enter-active { transition-delay: calc(var(--cl-enter) * 40ms) }`). A delay from `$index` would hold a row added to the end of a long list back by the whole list. A row moved by FLIP keeps its own inline `transform` and `transition-duration`.
@@ -58,7 +58,7 @@ Try it:
 
 The same technique, taken further: each digit is a row of a `@for` keyed by its place and its value (`track cell.key`, a key like `` `${i}:${ch}` ``). When a digit changes, its key changes, so it's a new row, and a new row animates in. Its two leaves start from where a split-flap card would be: the old top half upright, the new bottom half folded up. Then the browser turns them into place, one after the other (`transition-delay`).
 
-<flipClock />
+<flip-clock />
 
 ```css
 .fold { rotate: x -90deg; transition: rotate 0.25s ease-in; }       /* the old top, folded away */
@@ -104,7 +104,7 @@ To animate what leaves too, wrap an island's `@if` in `@transition`, with a name
 
 An enter or leave ends when the element's animations do (CSS transitions, CSS animations and the Web Animations API alike), and after 5 seconds at most. `@transition { … }` without a name uses `cl-enter-from` and the rest. A leaving element can't be focused or clicked, and it no longer belongs to the island: focus in it moves to what follows the block ([accessibility](./accessibility.md#when-a-branch-goes)). If a branch comes back while its old copy is still leaving, the old copy goes at once and a fresh one enters: each branch has at most one copy leaving, so toggling between two branches shows at most two branch copies. With `out-in`, a branch comes in only once the leave has ended.
 
-<transitionDemo />
+<transition-demo />
 
 ### Options
 

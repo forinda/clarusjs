@@ -11,17 +11,17 @@ description: "Pick one: native radios in a fieldset, bound two ways. The radios 
 
 **Styled:** [Radio group on ui.clarusjs.com](https://ui.clarusjs.com/components/radio-group), ready to copy, in plain CSS or Tailwind.
 
-<uiGallery part="radio" />
+<ui-gallery part="radio" />
 
 ```tscl
 @import uiRadioGroup from '@clarusjs/ui-primitives/radio-group.tscl'
 @import uiRadio from '@clarusjs/ui-primitives/radio.tscl'
 
-<uiRadioGroup name="size" label="Size" [(value)]="size">
-  <uiRadio value="s" label="Small" />
-  <uiRadio value="m" label="Medium" />
-  <uiRadio value="l" label="Large" [disabled]="true" />
-</uiRadioGroup>
+<ui-radio-group name="size" label="Size" [(value)]="size">
+  <ui-radio value="s" label="Small" />
+  <ui-radio value="m" label="Medium" />
+  <ui-radio value="l" label="Large" [disabled]="true" />
+</ui-radio-group>
 ```
 
 - **`name`** submits the choice with its form; **`label`** is the fieldset's legend.

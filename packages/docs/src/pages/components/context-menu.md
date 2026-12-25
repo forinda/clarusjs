@@ -11,20 +11,20 @@ description: "The menu for what's inside it, opened where you right-click, by Sh
 
 **Styled:** [Context menu on ui.clarusjs.com](https://ui.clarusjs.com/components/context-menu), ready to copy, in plain CSS or Tailwind.
 
-<partContextMenu />
+<part-context-menu />
 
 ```tscl
 @import uiContextMenu from '@clarusjs/ui-primitives/context-menu.tscl'
 @import uiMenuList from '@clarusjs/ui-primitives/menu-list.tscl'
 @import uiMenuItem from '@clarusjs/ui-primitives/menu-item.tscl'
 
-<uiContextMenu id="file" (select)="run($event)">
+<ui-context-menu id="file" (select)="run($event)">
   <div tabindex="0">report.pdf</div>
-  <uiMenuList>
-    <uiMenuItem value="open">Open</uiMenuItem>
-    <uiMenuItem value="delete">Delete</uiMenuItem>
-  </uiMenuList>
-</uiContextMenu>
+  <ui-menu-list>
+    <ui-menu-item value="open">Open</ui-menu-item>
+    <ui-menu-item value="delete">Delete</ui-menu-item>
+  </ui-menu-list>
+</ui-context-menu>
 ```
 
 - **`id`** names its list (`<id>-list`) and items; **`longPress`** is how long a touch press opens it, in ms (0: never).

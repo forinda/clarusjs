@@ -19,7 +19,7 @@
 
 @import '~/styles/docs.css'
 
-<docsTheme
+<docs-theme
   [config]="theme"
   [title]="props.title"
   [path]="props.path"
@@ -32,5 +32,5 @@
 >
   <slot />
   {{-- This site's own touches, through the theme's slots (#373). --}}
-  @slot('sidebar-bottom') {<drawerFooter [config]="theme" />}
-</docsTheme>
+  @slot('sidebar-bottom') {<drawer-footer [config]="theme" />}
+</docs-theme>

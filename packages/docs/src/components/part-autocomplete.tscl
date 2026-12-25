@@ -7,6 +7,6 @@
 </script>
 
 <div class="part-demo" data-gallery="autocomplete">
-  <uiAutocomplete id="demo-city" label="City" placeholder="Start typing" [suggestions]="cities" inline [(value)]="city" />
+  <ui-autocomplete id="demo-city" label="City" placeholder="Start typing" [suggestions]="cities" inline [(value)]="city" />
   <p class="part-out">City: {{ city || 'none' }}</p>
 </div>

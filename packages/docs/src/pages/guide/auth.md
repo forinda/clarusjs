@@ -163,7 +163,7 @@ This site's [/members](/members) page is guarded this way: sign in with the demo
 
 An island can't read an HttpOnly cookie, and shouldn't hold a token. It calls an endpoint with `fetch()`, the browser sends the cookie along, and the endpoint answers with what the island may see. Try it: sign in, reload the page, and you're still signed in. The cookie is the session.
 
-<signInDemo />
+<sign-in-demo />
 
 The demo's endpoint is the one above, and `handle()` turns the cookie into `locals.user`, so the endpoint just reads `locals.user`. (In the demo, the "session" is your name itself, which is not something to copy: a real session cookie holds a random id.)
 

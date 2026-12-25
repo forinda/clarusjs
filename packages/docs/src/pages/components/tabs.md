@@ -11,7 +11,7 @@ description: "Tabs over panels, Radix-shaped: the parts read the selection from 
 
 **Styled:** [Tabs on ui.clarusjs.com](https://ui.clarusjs.com/components/tabs), ready to copy, in plain CSS or Tailwind.
 
-<tabsDemo />
+<tabs-demo />
 
 ```tscl
 @import uiTabs from '@clarusjs/ui-primitives/tabs.tscl'
@@ -19,14 +19,14 @@ description: "Tabs over panels, Radix-shaped: the parts read the selection from 
 @import uiTab from '@clarusjs/ui-primitives/tab.tscl'
 @import uiTabPanel from '@clarusjs/ui-primitives/tab-panel.tscl'
 
-<uiTabs id="install" label="Install" value="npm">
-  <uiTabList>
-    <uiTab value="npm">npm</uiTab>
-    <uiTab value="pnpm"><icon name="lucide:package" /> pnpm</uiTab>
-  </uiTabList>
-  <uiTabPanel value="npm">npm i clarusjs</uiTabPanel>
-  <uiTabPanel value="pnpm">pnpm add clarusjs</uiTabPanel>
-</uiTabs>
+<ui-tabs id="install" label="Install" value="npm">
+  <ui-tab-list>
+    <ui-tab value="npm">npm</ui-tab>
+    <ui-tab value="pnpm"><icon name="lucide:package" /> pnpm</ui-tab>
+  </ui-tab-list>
+  <ui-tab-panel value="npm">npm i clarusjs</ui-tab-panel>
+  <ui-tab-panel value="pnpm">pnpm add clarusjs</ui-tab-panel>
+</ui-tabs>
 ```
 
 - **Each part says only its own value.** `tab-list`, `tab` and `tab-panel` read the rest from the `tabs` around them ([context](/guide/context)), so they ship no JavaScript and the server writes their ARIA and `hidden`.
@@ -41,6 +41,6 @@ description: "Tabs over panels, Radix-shaped: the parts read the selection from 
 
 Tabs work inside a page or component with state too: its holes and handlers inside the panels stay its own, and the tabs keep theirs ([slots in an island](/guide/slots#slots-in-an-island)). This one binds the tab two ways, and "Locked" cancels the change:
 
-<tabsBoundDemo />
+<tabs-bound-demo />
 
 From [`@clarusjs/ui-primitives`](/guide/ui-primitives#parts), styled by `@clarusjs/ui`: `@import '@clarusjs/ui/ui.css'` once, and change the look with its `--ui-` tokens (`--ui-accent`, `--ui-radius`, `--ui-font`…). Without it, the part is unstyled and works the same.

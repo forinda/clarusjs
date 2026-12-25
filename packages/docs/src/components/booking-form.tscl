@@ -5,6 +5,6 @@
 @import bookingTickets from './booking-tickets.tscl'
 
 <form class="steps-demo booking-form">
-  <bookingAttendee />
-  <bookingTickets />
+  <booking-attendee />
+  <booking-tickets />
 </form>

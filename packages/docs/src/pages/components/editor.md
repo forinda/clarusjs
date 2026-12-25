@@ -11,7 +11,7 @@ description: "A rich text editor in parts you put together: a field that's a tex
 
 **Styled:** [Editor on ui.clarusjs.com](https://ui.clarusjs.com/components/editor), with whole examples to copy: the [chat composer](https://ui.clarusjs.com/blocks/chat-composer) and the [comment box](https://ui.clarusjs.com/blocks/comment-box).
 
-<composerDemo />
+<composer-demo />
 
 ```tscl
 @import editorField from '@clarusjs/editor/components/field.tscl'
@@ -21,14 +21,14 @@ description: "A rich text editor in parts you put together: a field that's a tex
 @import editorCount from '@clarusjs/editor/components/count.tscl'
 @import editorSend from '@clarusjs/editor/components/send.tscl'
 
-<editorField attach="interaction" [id]="'msg'" [label]="'Message'" [maxLength]="2000" [(value)]="draft" (send)="post($event.value)" />
-<editorToolbar [field]="'msg'">
-  <editorTool command="bold" label="Bold">B</editorTool>
-  <editorTool command="link" label="Link">🔗</editorTool>
-</editorToolbar>
-<editorSuggestions [field]="'msg'" char="@" (search)="$event.respond(people($event.query, $event.signal))" />
-<editorCount [field]="'msg'" />
-<editorSend [field]="'msg'" />
+<editor-field attach="interaction" [id]="'msg'" [label]="'Message'" [maxLength]="2000" [(value)]="draft" (send)="post($event.value)" />
+<editor-toolbar [field]="'msg'">
+  <editor-tool command="bold" label="Bold">B</editor-tool>
+  <editor-tool command="link" label="Link">🔗</editor-tool>
+</editor-toolbar>
+<editor-suggestions [field]="'msg'" char="@" (search)="$event.respond(people($event.query, $event.signal))" />
+<editor-count [field]="'msg'" />
+<editor-send [field]="'msg'" />
 ```
 
 Each part is its own small island. The field is the editor; the others name it with `field="its id"` and wire up whenever it runs, before or after them. Use the ones you need, in the layout you want.

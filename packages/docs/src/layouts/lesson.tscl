@@ -15,6 +15,6 @@
 
 @import '~/styles/docs.css'
 
-<lessonTheme [config]="theme" [title]="props.title" [path]="props.path" [description]="props.description" [headings]="props.headings" [frontmatter]="props.frontmatter"
+<lesson-theme [config]="theme" [title]="props.title" [path]="props.path" [description]="props.description" [headings]="props.headings" [frontmatter]="props.frontmatter"
   ><slot
-/></lessonTheme>
+/></lesson-theme>

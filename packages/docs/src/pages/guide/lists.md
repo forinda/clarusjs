@@ -43,7 +43,7 @@ Besides its item, each row has:
 
 In an interactive component they follow the list: add a row, and the old last row isn't `$last` any more.
 
-<rowNames />
+<row-names />
 
 These names are taken: an item can't be called `$index`, `$count`, `$first`, `$last`, `$even` or `$odd`. A `@for` has one `track` and at most one `@empty`.
 
@@ -62,7 +62,7 @@ Other nestings the HTML parser rewrites, in any component (a `<div>` row straigh
 
 A list reorders by being set to a new order: a keyed `@for` moves the rows it already has, with their state and focus, and only the rows whose `$index` changed update their text. Here the rows are reranked by dragging (pointer or touch), by the keyboard (focus a row, Space picks it up, ↑ ↓ move it, Space drops it), or by typing a rank, and deleted:
 
-<rankingDemo />
+<ranking-demo />
 
 ```tscl
 <script lang="ts">
@@ -110,7 +110,7 @@ Inside a nested `@for`, `$index` and the other names are the inner loop's. To us
 
 `let` takes any of the row's names, separated by commas: `let s = $index, last = $last`. The alias follows the row like the name it stands for. Here, adding a section at the top renumbers every step below it:
 
-<nestedRows />
+<nested-rows />
 
 Indexing an outer loop's list with the inner `$index`, as in `sections[$index]` inside the steps loop, is a compile error that points to `let`: that `$index` counts steps, not sections, so it would read or write the wrong section. An inner row that reads neither its item nor `$index` and uses `$first`, `$last`, `$even`, `$odd` or `$count` gets a lint warning ([`for-outer-row`](/guide/lint#rules)): it most likely meant the outer row's. Binding a nested field two ways goes through the outer alias ([Forms](/guide/forms#large-forms)):
 

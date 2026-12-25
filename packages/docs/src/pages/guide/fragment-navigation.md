@@ -42,7 +42,7 @@ Nothing outside the region changes on a navigation: it keeps what the first page
 An element marked `data-cl-persist="key"` is kept across swaps: the one already on the page moves into the new page, in place of the new page's element with the same key. Its state, and any island in it, stay as they are; an island in it takes the props the new page rendered it with, in place, state kept {since=0.35.0}, so a layout's `<badge data-cl-persist="badge" [label]="title" />` follows the page. In browsers with `moveBefore()` (Chromium) it never leaves the page while it moves, so an iframe isn't reloaded and an open modal dialog stays modal; elsewhere it moves the usual way, and both reset. A kept element crosses sign-in and sign-out too: put who it's for in the key (`data-cl-persist="account-{{ user?.id ?? 'anon' }}"`), or sign out with a full page load. Give each kept element its own key: when a page has a key twice, the element already on the page goes to the first, and the second is the new page's own.
 
 ```tscl
-<span data-cl-persist="theme"><themeToggle /></span>
+<span data-cl-persist="theme"><theme-toggle /></span>
 ```
 
 It can go on a component's tag too. On an island, it marks the island itself, so it moves with its wiring; on a component without JavaScript, it lands on the root element.

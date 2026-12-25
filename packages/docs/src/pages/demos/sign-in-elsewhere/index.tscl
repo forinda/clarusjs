@@ -1,7 +1,7 @@
 {{-- Signed-in visitors only: ./+guard.ts sends the others to a sign-in provider on another origin (#1543). --}}
 @import docsLayout from '~/layouts/docs.tscl'
 
-<docsLayout
+<docs-layout
   [title]="'Signed in elsewhere'"
   [path]="'/guide/auth'"
   [source]="'/demos/sign-in-elsewhere'"
@@ -11,4 +11,4 @@
   <h1>Signed in elsewhere</h1>
   <p class="td-lead">You're signed in, so the folder's guard let you through. Signed out, it sends you to a sign-in provider.</p>
   <p>Back to the <a href="/guide/auth#guarding-a-folder">Auth guide</a>.</p>
-</docsLayout>
+</docs-layout>

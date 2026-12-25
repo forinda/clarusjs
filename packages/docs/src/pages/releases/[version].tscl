@@ -7,7 +7,7 @@
   }>()
 </script>
 
-<docsLayout
+<docs-layout
   [title]="'clarusjs ' + props.version"
   [path]="'/releases'"
   [source]="'/releases/[version]'"
@@ -27,4 +27,4 @@
       }
     </ul>
   }
-</docsLayout>
+</docs-layout>

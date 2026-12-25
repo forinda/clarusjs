@@ -48,7 +48,7 @@ Components in `src/components/` and `src/layouts/` can be used by name, without 
 - **The full name** is the folders and the file joined with hyphens: always there. **The short name** is the file alone, when no other component has it. When two do (`forms/date-field` and `admin/date-field`), `<date-field>` is an error naming both: write the full name.
 - **Only names with a hyphen**, as for custom elements, so a component never takes an HTML element's name. `src/components/card.tscl` is `<card>` to nobody: import it, or move it into a folder.
 - **Only what a template uses is imported**, exactly as if you had written the `@import`: nothing else is shipped.
-- **An explicit `@import` still works**, with any name (`<userCard>`), and wins for its own name. Since 0.17.0 a camelCase or PascalCase import name also works in kebab case: `@import userCard` or `@import UserCard` is `<user-card>` too. One-word names (`Button`) have no kebab form, so they never take an HTML element's place.
+- **An explicit `@import` still works**, with any name, and wins for its own name. Since 0.17.0 a camelCase or PascalCase import name also works in kebab case: `@import userCard` or `@import UserCard` is `<user-card>`, the form these docs use (`<userCard>` works too). One-word names (`Button`) have no kebab form, so they never take an HTML element's place.
 - **A web component** (`<my-widget>` registered in the browser) is left alone when no file has its name. When one does, the component wins.
 - A file whose name isn't kebab-case (`TextArea.tscl`) isn't named: the build warns about it.
 
@@ -83,7 +83,7 @@ Attributes you write on a component's tag land on its root element: an `id` to l
 - **One root:** they land on the component's [one root element](#one-root-element) (or a component there, which passes them on); with an `@if` chain at the top, outside islands, on the branch that renders.
 - **Mostly server HTML:** they ship no JavaScript, except in an island whose root binds one of them itself: it carries the passed value to the browser, so its binding doesn't overwrite it {since=0.38.0}. An island whose root is a component takes none yet. A root with its own `[...]` spread takes them after its own keys, so the passed ones win there too (all but `style`, which such a root doesn't take) {since=0.38.0}. A passed `style` reaches a root that binds single properties (`[style.color]`): the island sets only those in the browser, so the passed ones stay, and a property the root binds is the root's even when its value is `null`. A root that binds a whole `[style]` takes no passed `style`.
 
-<toneDemo />
+<tone-demo />
 
 ```tscl
 {{-- tone-label.tscl: an island --}}
@@ -184,7 +184,7 @@ export async function load({ locals }) {
 <p>Latest: clarusjs {{ version }}, with {{ changes }} changes.</p>
 ```
 
-The Release notes page shows this one, as `<latestRelease />`.
+The Release notes page shows this one, as `<latest-release />`.
 
 - **In parallel:** before a page renders, every component loader it uses runs at once, however deeply the components are nested, then the page renders with their results. A slow loader doesn't wait for another. Layout loaders (`+layout.load.ts`) run with them.
 - **The route's context:** a loader gets the same `{ params, request, url, cookies, locals }` as a page's `load()` (see [LoadContext](/reference/server#loadcontext)), but not its parent's props, so loaders can't depend on each other.

@@ -43,7 +43,7 @@
     }
   </ul>
   <form class="composer" (submit)="$event.preventDefault()">
-    <editorField
+    <editor-field
       class="field"
       attach="interaction"
       [id]="'guide-message'"
@@ -52,19 +52,19 @@
       [maxLength]="500"
       (send)="post($event.value)"
     />
-    <editorSuggestions [field]="'guide-message'" char="@" (search)="$event.respond(find($event.query))" />
-    <editorSuggestions [field]="'guide-message'" char="/" [commands]="commands" (command)="run($event)" />
-    <editorSuggestions [field]="'guide-message'" char=":" />
+    <editor-suggestions [field]="'guide-message'" char="@" (search)="$event.respond(find($event.query))" />
+    <editor-suggestions [field]="'guide-message'" char="/" [commands]="commands" (command)="run($event)" />
+    <editor-suggestions [field]="'guide-message'" char=":" />
     <div class="footer">
-      <editorToolbar [field]="'guide-message'">
-        <editorTool command="bold" label="Bold"><b>B</b></editorTool>
-        <editorTool command="italic" label="Italic"><i>I</i></editorTool>
-        <editorTool command="code" label="Code">&lt;/&gt;</editorTool>
-        <editorTool command="link" label="Link">🔗</editorTool>
-        <editorTool command="codeBlock" label="Code block">{ }</editorTool>
-      </editorToolbar>
-      <editorCount [field]="'guide-message'" />
-      <editorSend [field]="'guide-message'" />
+      <editor-toolbar [field]="'guide-message'">
+        <editor-tool command="bold" label="Bold"><b>B</b></editor-tool>
+        <editor-tool command="italic" label="Italic"><i>I</i></editor-tool>
+        <editor-tool command="code" label="Code">&lt;/&gt;</editor-tool>
+        <editor-tool command="link" label="Link">🔗</editor-tool>
+        <editor-tool command="codeBlock" label="Code block">{ }</editor-tool>
+      </editor-toolbar>
+      <editor-count [field]="'guide-message'" />
+      <editor-send [field]="'guide-message'" />
     </div>
   </form>
 </div>

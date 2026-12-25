@@ -11,13 +11,13 @@ description: "One thumb or two for a range, on native range inputs: the keys, dr
 
 **Styled:** [Slider on ui.clarusjs.com](https://ui.clarusjs.com/components/slider), ready to copy, in plain CSS or Tailwind.
 
-<partSlider />
+<part-slider />
 
 ```tscl
 @import uiSlider from '@clarusjs/ui-primitives/slider.tscl'
 
-<uiSlider id="volume" label="Volume" [(value)]="volume" readout />
-<uiSlider id="price" label="Price" [min]="0" [max]="500" [step]="10" [gap]="20" [(range)]="price" readout [format]="{ style: 'currency', currency: 'EUR' }" [marks]="[0, 250, 500]" name="price" />
+<ui-slider id="volume" label="Volume" [(value)]="volume" readout />
+<ui-slider id="price" label="Price" [min]="0" [max]="500" [step]="10" [gap]="20" [(range)]="price" readout [format]="{ style: 'currency', currency: 'EUR' }" [marks]="[0, 250, 500]" name="price" />
 ```
 
 - **`[(value)]`** binds one thumb; **`[(range)]`** binds two (`[lo, hi]`), kept **`gap`** apart and never crossed. A press on the track between them moves the nearer one.

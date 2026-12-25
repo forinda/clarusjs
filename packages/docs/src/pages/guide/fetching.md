@@ -12,14 +12,14 @@ description: "clarusjs/fetch: islands fetch their own data in the browser, in pa
 This dashboard is three kinds of islands. The stat cards share one batch, so the three of them make **one** request. The user panel and the activity feed share the signed-in user. The feed waits for it, and the demo server fails its first request so you can see the retry. Reload the page to watch it again.
 
 <div class="demo-row">
-  <statCard [key]="'visits'" [label]="'Visits'" />
-  <statCard [key]="'signups'" [label]="'Signups'" />
-  <statCard [key]="'revenue'" [label]="'Revenue'" [money]="true" />
+  <stat-card [key]="'visits'" [label]="'Visits'" />
+  <stat-card [key]="'signups'" [label]="'Signups'" />
+  <stat-card [key]="'revenue'" [label]="'Revenue'" [money]="true" />
 </div>
 
-<userPanel />
+<user-panel />
 
-<activityFeed />
+<activity-feed />
 
 ## A resource
 
@@ -197,7 +197,7 @@ The caching demo below renames a record with an action: the button says *Renamin
 
 `abort()` cancels a resource's run in flight. That isn't a failure: `loading` goes back to false, the last value stays, and `error` stays empty. `timeout` (ms) fails a run that takes too long, retries included, with a `TimeoutError`. That one is an error. `request()` takes `timeout` too, on top of the `signal` you pass.
 
-<exportDemo />
+<export-demo />
 
 ```tscl
 <script>
@@ -236,7 +236,7 @@ const feed = resource(load, { onError: () => false })           // handled here 
 
 Give a resource a `key`, and its answers are cached by it: a key seen before comes back without a request. This list has 20,000 records, 10 per page. Go forward and back: pages you've seen don't ask the server again, the next page is fetched ahead, and the previous page stays on screen while a new one loads. **Rename the first row** changes a record, then invalidates every cached page.
 
-<recordList />
+<record-list />
 
 ```tscl
 <script>
@@ -370,7 +370,7 @@ An island can't wait on the server: it attaches in the browser. To show a promis
 }
 ```
 
-<awaitDemo />
+<await-demo />
 
 - **It follows its signals.** When `page` changes, a new promise starts and the block shows the pending branch again. Only the newest promise's answer is shown; an older one that settles later is ignored.
 - **`@then` and `@catch` are optional,** and come in that order. Their names (`data`, `e`) are theirs alone.

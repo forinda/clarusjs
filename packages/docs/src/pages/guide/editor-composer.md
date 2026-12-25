@@ -9,7 +9,7 @@ description: "@clarusjs/editor: parts to put together (a field, a toolbar, sugge
 
 <p class="td-lead"><code>@clarusjs/editor</code> is a rich text editor made for clarusjs: an island whose value is a signal you bind with <code>[(value)]</code>, checked and rendered on the server, built on ProseMirror. It comes in layers: parts you put together, the behaviours they're made from, and the core under both.</p>
 
-<composerDemo />
+<composer-demo />
 
 Three kinds of product need rich text: a **composer** (chat and comments), a **rich field** (a CMS body, a form field) and a **document editor**. The parts make a composer today (below); the others will be built from the same core. If plain text, or Markdown typed into a `<textarea>`, is enough, use that: it costs nothing.
 
@@ -28,13 +28,13 @@ The editor comes as small parts you put together, each its own island. Use them 
 @import editorSuggestions from '@clarusjs/editor/components/suggestions.tscl'
 @import editorSend from '@clarusjs/editor/components/send.tscl'
 
-<editorField attach="interaction" [id]="'msg'" [label]="'Reply'" [maxLength]="2000" [(value)]="draft"
+<editor-field attach="interaction" [id]="'msg'" [label]="'Reply'" [maxLength]="2000" [(value)]="draft"
   (send)="post($event.value)" (files)="upload($event.files)" />
-<editorToolbar [field]="'msg'">
-  <editorTool command="bold" label="Bold">B</editorTool>
-</editorToolbar>
-<editorSuggestions [field]="'msg'" char="@" (search)="$event.respond(people($event.query, $event.signal))" />
-<editorSend [field]="'msg'" />
+<editor-toolbar [field]="'msg'">
+  <editor-tool command="bold" label="Bold">B</editor-tool>
+</editor-toolbar>
+<editor-suggestions [field]="'msg'" char="@" (search)="$event.respond(people($event.query, $event.signal))" />
+<editor-send [field]="'msg'" />
 ```
 
 - **`<editor-field>`** is the editor. Enter sends: `(send)` gets the value, then it clears (a send cancelled with `$info.cancel()` keeps the text). **Shift+Enter** is a new line. In a code block Enter is a new line and **Ctrl/⌘+Enter** sends; with `[enterSends]="false"` Enter is always a new line. Markdown as you type: `**bold**`, `*italic*`, `` `code` ``, three backticks for a code block. Files pasted or dropped go to `(files)` as `File`s, never into the text. `[codeBlocks]` and `[mentions]` turn those off.

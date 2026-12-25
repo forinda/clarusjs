@@ -61,14 +61,14 @@ Pass a class to a component with `class="…"` on its tag: it lands on the compo
 
 Only a static `class` passes through; `[class]` and `{{ }}` in it aren't supported on a component yet.
 
-<scopeDemo />
+<scope-demo />
 
 A component whose top-level element is another component, `<card class="featured" />` on its own, styles that component's top-level element as its own {since=0.38.0}: `:scope {}` and `.featured {}` both reach it, and nothing inside it does. Before 0.38 such a component's scoped rules matched nothing.
 
 ```tscl
 @import scopeChild from './scope-child.tscl'
 
-<scopeChild class="wrapped" />
+<scope-child class="wrapped" />
 
 <style scoped>
   :scope { border-left: 3px dashed teal; }   /* the child's top-level element */
@@ -76,20 +76,20 @@ A component whose top-level element is another component, `<card class="featured
 </style>
 ```
 
-<scopeWrap />
+<scope-wrap />
 
 The `cl-c-` class prefix is reserved for these marks.
 
 ### Parts of a compound component
 
-A parent's scoped rules reach the top-level element of each component it writes inside one of its own elements, and stop there. A component at the top of the parent's template has no element of the parent's around it, so wrap it in one (a `<div>` here) for its class to match. A component written directly inside another component's tag, such as a menu's trigger, list and items inside `<uiMenu>`, sits inside that component's top-level element, so the parent's rules don't match it. Its class still lands, but only a global rule can use it. The same goes for the parts a component renders inside itself, such as a dialog's title.
+A parent's scoped rules reach the top-level element of each component it writes inside one of its own elements, and stop there. A component at the top of the parent's template has no element of the parent's around it, so wrap it in one (a `<div>` here) for its class to match. A component written directly inside another component's tag, such as a menu's trigger, list and items inside `<ui-menu>`, sits inside that component's top-level element, so the parent's rules don't match it. Its class still lands, but only a global rule can use it. The same goes for the parts a component renders inside itself, such as a dialog's title.
 
 ```tscl
 <div class="file-menu">
-  <uiMenu id="file" class="file">
-    <uiMenuTrigger class="trigger">File</uiMenuTrigger>
+  <ui-menu id="file" class="file">
+    <ui-menu-trigger class="trigger">File</ui-menu-trigger>
     …
-  </uiMenu>
+  </ui-menu>
 </div>
 
 <style scoped>

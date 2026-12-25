@@ -3,7 +3,7 @@
 @import docsLayout from '~/layouts/docs.tscl'
 @import folderCounter from '~/components/folder-counter.tscl'
 
-<docsLayout
+<docs-layout
   [title]="'A page from another folder'"
   [path]="'/guide/routing'"
   [source]="'/demos/folder'"
@@ -12,6 +12,6 @@
   <cl-head><meta name="robots" content="noindex" /></cl-head>
   <h1>A page from another folder</h1>
   <p>This page is <code>src/more-pages/index.tscl</code>. The site's <code>pages</code> option mounts that folder at <code>/demos/folder</code>, beside <code>src/pages</code>.</p>
-  <folderCounter />
+  <folder-counter />
   <p>Back to <a href="/guide/routing#other-page-folders">Other page folders</a>.</p>
-</docsLayout>
+</docs-layout>

@@ -58,7 +58,7 @@ A sign-up form often lists a password's requirements, each ticked as it's met. W
 </ul>
 ```
 
-<passwordRules />
+<password-rules />
 
 ## When errors show
 
@@ -108,7 +108,7 @@ A value worked out from the others, such as an order's total, can be the form's 
 </form>
 ```
 
-<computedTotalDemo />
+<computed-total-demo />
 
 - **It's read only.** The state isn't written, so nothing types into it, and `f.dirty` and `f.changed()` ignore it. Each value is computed from the values as the schema sees them (with `typed: true`, an empty field is `undefined` there).
 - **Its error shows after a submit,** like other errors with no field: announced, and focused when it's the only one. A server error for the path lands there too. Without a `[data-cl-message="total"]` element, it goes to `data-cl-message="form"`.
@@ -159,4 +159,4 @@ Saving it with the page showing the new values at once, and going back if the sa
 
 Try "Next" with empty fields, the username `admin` (taken), the email `taken@example.com` (the pretend server says it's registered), and "Create account" from the last step with something missing.
 
-<signupSteps />
+<signup-steps />

@@ -11,12 +11,12 @@ description: "Values typed into one field, each a chip: Enter or a comma adds, B
 
 **Styled:** [Chip input on ui.clarusjs.com](https://ui.clarusjs.com/components/chip-input), ready to copy, in plain CSS or Tailwind.
 
-<partChipInput />
+<part-chip-input />
 
 ```tscl
 @import uiChipInput from '@clarusjs/ui-primitives/chip-input.tscl'
 
-<uiChipInput id="tags" label="Tags" name="tag" [(values)]="post.tags" />
+<ui-chip-input id="tags" label="Tags" name="tag" [(values)]="post.tags" />
 ```
 
 - **`[(values)]`** binds the list; with **`name`**, a hidden input per value sends them with a form. **`id`**, **`label`**, **`placeholder`** and **`hint`** (linked by `aria-describedby`).

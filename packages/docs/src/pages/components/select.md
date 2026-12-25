@@ -11,12 +11,12 @@ description: "A native <select>: the customizable select where the browser has i
 
 **Styled:** [Select on ui.clarusjs.com](https://ui.clarusjs.com/components/select), ready to copy, in plain CSS or Tailwind.
 
-<uiGallery part="select" />
+<ui-gallery part="select" />
 
 ```tscl
 @import uiSelect from '@clarusjs/ui-primitives/select.tscl'
 
-<uiSelect id="size" label="Size" [options]="sizes" [(value)]="form.size" />
+<ui-select id="size" label="Size" [options]="sizes" [(value)]="form.size" />
 ```
 
 - **`options`**: `{ value, label, disabled? }`; **`placeholder`**, **`name`**, **`disabled`**. Sends **`(change)`**.

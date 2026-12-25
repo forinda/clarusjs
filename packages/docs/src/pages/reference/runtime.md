@@ -188,7 +188,7 @@ What a run creates is that run's own {since=0.26.0}: an `effect()`, a `scope()` 
 
 Start a watcher or two, tick, then close the panel: the watchers end with it.
 
-<ownedEffectsDemo />
+<owned-effects-demo />
 
 ### Returns
 
@@ -461,7 +461,7 @@ A quantity that never reads below zero, and is kept rounded up to 10:
 
 Bound to a parent that holds -3: the quantity reads 0, an assignment keeps a whole number, and one past 10 is refused, so the parent keeps what it had.
 
-<modelOptionsDemo />
+<model-options-demo />
 
 ## defEvents() {since=0.25.0}
 

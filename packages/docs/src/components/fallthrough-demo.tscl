@@ -1,4 +1,4 @@
-{{-- The Events guide's demo: (click) on <likeButton>, which declares no @event, is the DOM click on its <button>. --}}
+{{-- The Events guide's demo: (click) on <like-button>, which declares no @event, is the DOM click on its <button>. --}}
 @import likeButton from './like-button.tscl'
 
 <script>
@@ -6,7 +6,7 @@
 </script>
 
 <div class="fallthrough-demo">
-  <likeButton (click)="likes++">Like</likeButton>
+  <like-button (click)="likes++">Like</like-button>
   <span class="likes">{{ likes }} {{ likes === 1 ? 'like' : 'likes' }}</span>
 </div>
 

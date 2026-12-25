@@ -11,12 +11,12 @@ description: "A text field with suggestions: what's typed is the value; arrows t
 
 **Styled:** [Autocomplete on ui.clarusjs.com](https://ui.clarusjs.com/components/autocomplete), ready to copy, in plain CSS or Tailwind.
 
-<partAutocomplete />
+<part-autocomplete />
 
 ```tscl
 @import uiAutocomplete from '@clarusjs/ui-primitives/autocomplete.tscl'
 
-<uiAutocomplete id="city" label="City" name="city" [suggestions]="cities" [(value)]="address.city" />
+<ui-autocomplete id="city" label="City" name="city" [suggestions]="cities" [(value)]="address.city" />
 ```
 
 - **`[(value)]`** binds the text; **`name`** sends it with a form. **`suggestions`** are strings; those containing what's typed are listed.

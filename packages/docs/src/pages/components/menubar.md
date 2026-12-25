@@ -11,7 +11,7 @@ description: "A row of menus, WAI-ARIA's menubar: one Tab stop, arrows between t
 
 **Styled:** [Menubar on ui.clarusjs.com](https://ui.clarusjs.com/components/menubar), ready to copy, in plain CSS or Tailwind.
 
-<partMenubar />
+<part-menubar />
 
 ```tscl
 @import uiMenubar from '@clarusjs/ui-primitives/menubar.tscl'
@@ -20,12 +20,12 @@ description: "A row of menus, WAI-ARIA's menubar: one Tab stop, arrows between t
 @import uiMenuList from '@clarusjs/ui-primitives/menu-list.tscl'
 @import uiMenuItem from '@clarusjs/ui-primitives/menu-item.tscl'
 
-<uiMenubar label="Editor">
-  <uiMenu id="file" (select)="run($event)">
-    <uiMenuTrigger role="menuitem">File</uiMenuTrigger>
-    <uiMenuList>…</uiMenuList>
-  </uiMenu>
-</uiMenubar>
+<ui-menubar label="Editor">
+  <ui-menu id="file" (select)="run($event)">
+    <ui-menu-trigger role="menuitem">File</ui-menu-trigger>
+    <ui-menu-list>…</ui-menu-list>
+  </ui-menu>
+</ui-menubar>
 ```
 
 - **`label`** names the menubar. Give each trigger **`role="menuitem"`**, as a menubar's items are.

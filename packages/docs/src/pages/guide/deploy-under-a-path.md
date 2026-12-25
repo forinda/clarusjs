@@ -37,7 +37,7 @@ export default defineConfig({
 
 <<< @/src/components/base-fetch.tscl [base-fetch.tscl]
 
-<baseFetch />
+<base-fetch />
 
 On this site the URL above is `/recipes/changelog.json`; built with `--base /my-lib/`, the same code fetches `/my-lib/recipes/changelog.json`. This site's tests build it both ways.
 

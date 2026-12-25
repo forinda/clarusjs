@@ -9,7 +9,7 @@ description: "Bind attributes, classes and styles: [name], {{ }} in values, [cla
 
 <p class="td-lead">Bind an attribute with <code verbatim>[name]="expression"</code>, put <code verbatim>{{ }}</code> inside a value, toggle classes and style properties one by one, or spread a whole object of attributes with <code>[...]</code>.</p>
 
-<attrDemo />
+<attr-demo />
 
 ```tscl
 <button
@@ -128,7 +128,7 @@ One exception {since=0.25.0}: an `<iframe>` or `<frame>` may show **a page of yo
 
 Try it: each color is a page of this site, `/demos/swatch/{{ color }}`. The last choice tries to leave the path, and stays text inside it.
 
-<frameDemo />
+<frame-demo />
 
 The path is written in the template and has at least one character after its first `/`, so even an empty value can't turn it into `//another.site`. `[src]`, `src="{{ url }}"`, `src="/{{ x }}"` and `src="https://…/{{ x }}"` stay build errors.
 

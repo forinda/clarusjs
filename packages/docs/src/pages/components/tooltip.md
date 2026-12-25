@@ -11,14 +11,14 @@ description: "A short hint on hover and focus: a hint popover anchored to its tr
 
 **Styled:** [Tooltip on ui.clarusjs.com](https://ui.clarusjs.com/components/tooltip), ready to copy, in plain CSS or Tailwind.
 
-<uiGallery part="tooltip" />
+<ui-gallery part="tooltip" />
 
 ```tscl
 @import uiTooltip from '@clarusjs/ui-primitives/tooltip.tscl'
 @import uiTooltipTrigger from '@clarusjs/ui-primitives/tooltip-trigger.tscl'
 
-<uiTooltipTrigger target="copy-tip">Copy link</uiTooltipTrigger>
-<uiTooltip id="copy-tip" side="bottom">Copies the page's address</uiTooltip>
+<ui-tooltip-trigger target="copy-tip">Copy link</ui-tooltip-trigger>
+<ui-tooltip id="copy-tip" side="bottom">Copies the page's address</ui-tooltip>
 ```
 
 - **`side`**: `top` (the default), `bottom`, `left` or `right`; it flips when there's no room.

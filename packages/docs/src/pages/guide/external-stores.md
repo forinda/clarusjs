@@ -20,8 +20,8 @@ description: "Use Zustand, Redux, RxJS, nanostores, XState or Preact signals in 
 
 Both buttons below use one store with Zustand's contract. Click one and both update; leave the page and come back, and they show the store's value, not the server's.
 
-<externalCounter />
-<externalCounter />
+<external-counter />
+<external-counter />
 
 Read straight in an island's template (`{{ counter.getState().n }}`), a store shows the value it had on the server and never updates: nothing subscribes to it. The `foreign-store` [lint rule](/guide/lint#rules) points that out.
 

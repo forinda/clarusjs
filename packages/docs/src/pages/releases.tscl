@@ -3,7 +3,7 @@
 @import { releases } from '~/releases.ts'
 @import { changelogUpdated } from '~/changelog-date.ts'
 
-<docsLayout
+<docs-layout
   [title]="'Release notes'"
   [path]="'/releases'"
   [description]="'Every clarusjs release and what changed in it, from the package changelog.'"
@@ -17,7 +17,7 @@
     Every release of the <code>clarusjs</code> package, newest first. Each page is generated from the changelog when
     this site is built.
   </p>
-  <latestRelease />
+  <latest-release />
   <ul class="releases">
     @for (r of releases; track r.version) {
       <li>
@@ -30,4 +30,4 @@
       <li>No releases yet.</li>
     }
   </ul>
-</docsLayout>
+</docs-layout>

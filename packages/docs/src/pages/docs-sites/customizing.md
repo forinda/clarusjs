@@ -24,11 +24,11 @@ The drawer and the ⋯ menu are native popovers: they open and close without Jav
 Add your own content in place, without copying the layout:
 
 ```tscl
-<docsTheme [config]="config" [title]="title" [path]="path">
+<docs-theme [config]="config" [title]="title" [path]="path">
   <slot />
   @slot('sidebar-top') {<a class="banner" href="/learn">New: the learning path</a>}
   @slot('footer') {<p>© Acme</p>}
-</docsTheme>
+</docs-theme>
 ```
 
 The slots are `header-end` (in the header, before the theme toggle: a site's own button or menu, kept across navigations), `sidebar-top`, `sidebar-bottom`, `content-top`, `content-bottom` and `footer` (it replaces `config.footer`).
@@ -55,7 +55,7 @@ The layout is made of parts, each a component in `@clarusjs/theme-docs/parts/`. 
 </script>
 
 <fragment>
-  <siteHeader [config]="config" [path]="path" />
+  <site-header [config]="config" [path]="path" />
   <main><slot /></main>
 </fragment>
 ```

@@ -128,7 +128,7 @@ A site uses it the way it uses the docs theme:
   }>()
 </script>
 
-<acmeTheme [config]="config" [title]="title" [path]="path" [headings]="headings"><slot /></acmeTheme>
+<acme-theme [config]="config" [title]="title" [path]="path" [headings]="headings"><slot /></acme-theme>
 ```
 
 A test builds and type-checks this theme as a site's, so it keeps working as the docs theme changes.

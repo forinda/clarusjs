@@ -11,17 +11,17 @@ description: "The app's navigation beside the page: inline and collapsible (reme
 
 **Styled:** [Sidebar on ui.clarusjs.com](https://ui.clarusjs.com/components/sidebar), ready to copy, in plain CSS or Tailwind.
 
-<partSidebar />
+<part-sidebar />
 
 ```tscl
 @import uiSidebar from '@clarusjs/ui-primitives/sidebar.tscl'
 @import uiSidebarTrigger from '@clarusjs/ui-primitives/sidebar-trigger.tscl'
 
-<uiSidebar id="app-nav" label="Main">
+<ui-sidebar id="app-nav" label="Main">
   <a href="/" aria-current="page">Overview</a>
   <a href="/settings">Settings</a>
-</uiSidebar>
-<uiSidebarTrigger target="app-nav">Menu</uiSidebarTrigger>
+</ui-sidebar>
+<ui-sidebar-trigger target="app-nav">Menu</ui-sidebar-trigger>
 ```
 
 - **`id`** is what the trigger's **`target`** names; **`label`** names the navigation for screen readers; **`collapsed`** starts it collapsed on a wide screen.

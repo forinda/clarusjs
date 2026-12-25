@@ -6,7 +6,7 @@
   }>()
 </script>
 
-<docsLayout
+<docs-layout
   [title]="'Members (client route)'"
   [path]="'/guide/auth'"
   [source]="'/demos/client-members'"
@@ -19,4 +19,4 @@
     Its markup is a public file; its <code>__data.json</code> is answered per request, after
     <code>+guard.ts</code>. Back to the <a href="/guide/auth#client-routes-and-open-pages">Auth guide</a>.
   </p>
-</docsLayout>
+</docs-layout>

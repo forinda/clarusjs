@@ -9,7 +9,7 @@ description: "One form over several steps with clarusjs/forms: steps in the URL,
 
 <p class="td-lead">A long form, a step at a time. It's still one form and one piece of state: the <a href="/guide/form-validation">forms engine</a> shows a step at a time, checks each before moving on, and takes you to the step holding an error.</p>
 
-<signupSteps />
+<signup-steps />
 
 Try it: press Next with the fields empty, fill them in, go back with the browser's Back button, reload on the second step, and send from the last one with something missing.
 
@@ -96,7 +96,7 @@ A branch the visitor may not take, like company details for business accounts on
 
 Tick and untick the business account below: Next takes you past the company step, or to it.
 
-<skipStepDemo />
+<skip-step-demo />
 
 ## A review step
 
@@ -150,8 +150,8 @@ A long form reads better as a component per step. Write `id` and `data-cl-step` 
 </script>
 
 <form method="post" action="/api/applications" [engine]="f">
-  <applyApplicant id="apply-applicant" data-cl-step [(value)]="application.applicant" />
-  <applyAddresses id="apply-addresses" data-cl-step [(value)]="application.addresses" />
+  <apply-applicant id="apply-applicant" data-cl-step [(value)]="application.applicant" />
+  <apply-addresses id="apply-addresses" data-cl-step [(value)]="application.addresses" />
   <fieldset id="apply-review" data-cl-step>…</fieldset>
 </form>
 ```
@@ -206,7 +206,7 @@ A step can hold a list. The addresses step keeps one to five addresses, and exac
 </fieldset>
 ```
 
-<applyForm />
+<apply-form />
 
 Try it: add addresses up to five, remove them down to one, make the second one the default, then remove it.
 
@@ -292,7 +292,7 @@ Each step connects the closest `<form>` around it (one form in the page holds th
 
 Here each step is an island of its own, on one store. The `<form>` around them is a component without a script, so it ships nothing:
 
-<bookingForm />
+<booking-form />
 
 ## Accessibility
 

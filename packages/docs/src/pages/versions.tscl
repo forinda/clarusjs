@@ -4,7 +4,7 @@
   import versions from 'virtual:theme-docs/versions'
 </script>
 
-<docsLayout
+<docs-layout
   [title]="'All versions'"
   [path]="'/versions'"
   [description]="'Every version of the clarusjs docs: the latest, and each earlier release kept as it was.'"
@@ -14,5 +14,5 @@
     These docs are for the latest release. Earlier releases keep their docs as they were, each at its own path (see
     <a href="/docs-sites/versioned-docs">Versioned docs</a>).
   </p>
-  @if (versions) {<versionList [versions]="versions" />}
-</docsLayout>
+  @if (versions) {<version-list [versions]="versions" />}
+</docs-layout>

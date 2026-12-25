@@ -28,7 +28,7 @@
     />
     <button type="submit">Add</button>
   </form>
-  <p class="todo-count"><optionPill [text]="items.length === 1 ? '1 item' : items.length + ' items'" /></p>
+  <p class="todo-count"><option-pill [text]="items.length === 1 ? '1 item' : items.length + ' items'" /></p>
   <ul class="todo-list">
     @for (item of items; track item.id) {
       <li>

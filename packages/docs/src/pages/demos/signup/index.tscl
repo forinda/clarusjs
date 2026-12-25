@@ -8,7 +8,7 @@
   const { posted, done } = defProps<{ posted?: { values: Partial<Signup>; errors: Record<string, string> }; done: string }>()
 </script>
 
-<docsLayout
+<docs-layout
   [title]="'Sign up'"
   [path]="'/guide/forms-without-js'"
   [source]="'/demos/signup'"
@@ -19,6 +19,6 @@
   @if (done) {
     <p role="status" class="signup-done">Signed up, in {{ done }}. Nothing was saved: this is a demo.</p>
   }
-  <signupPostForm [posted]="posted" />
+  <signup-post-form [posted]="posted" />
   <p>Back to <a href="/guide/forms-without-js#errors-on-the-page">Forms without JavaScript</a>.</p>
-</docsLayout>
+</docs-layout>

@@ -126,7 +126,7 @@ Here the demo adds items and a Settings entry in the browser, inside the menu is
 
 <<< @/src/components/context-list-demo.tscl [context-list-demo.tscl]
 
-<contextListDemo />
+<context-list-demo />
 
 ::: warning Public means in the page
 Make a key public only for values anyone may see in the page source: a theme, a locale, which tab is open. Not a session, a whole user record, or secrets from a `<script server>`: provide those through a key that isn't public, and read them in components without a script.

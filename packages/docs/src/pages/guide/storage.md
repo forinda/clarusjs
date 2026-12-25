@@ -93,7 +93,7 @@ Back up the volume: unlike cPanel's, a container host doesn't do it for you.
 
 Try it: this demo does steps 1 to 3 against a simulated bucket on this site, which takes a `PUT` only with a valid, unexpired signature.
 
-<storageDemo />
+<storage-demo />
 
 The island's part:
 

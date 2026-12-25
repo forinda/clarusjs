@@ -4,17 +4,17 @@
 @import uiNavMenuPanel from '@clarusjs/ui-primitives/nav-menu-panel.tscl'
 
 <div class="part-demo" data-gallery="nav-menu">
-  <uiNavMenu id="demo-nav" label="Example site">
+  <ui-nav-menu id="demo-nav" label="Example site">
     <li>
-      <uiNavMenuTrigger target="demo-nav-guides">Guides</uiNavMenuTrigger>
-      <uiNavMenuPanel id="demo-nav-guides">
+      <ui-nav-menu-trigger target="demo-nav-guides">Guides</ui-nav-menu-trigger>
+      <ui-nav-menu-panel id="demo-nav-guides">
         <ul>
           <li><a href="/guide/routing">Routing</a></li>
           <li><a href="/guide/api-routes">API routes</a></li>
           <li><a href="/guide/deploy">Deploying</a></li>
         </ul>
-      </uiNavMenuPanel>
+      </ui-nav-menu-panel>
     </li>
     <li><a href="/components">Components</a></li>
-  </uiNavMenu>
+  </ui-nav-menu>
 </div>

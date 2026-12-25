@@ -7,6 +7,6 @@
 </script>
 
 <div class="part-demo" data-gallery="otp-field">
-  <uiOtpField id="demo-code" label="Verification code" [(value)]="code" (complete)="done = $event" />
+  <ui-otp-field id="demo-code" label="Verification code" [(value)]="code" (complete)="done = $event" />
   <p class="part-out" role="status">{{ done ? 'Checking ' + done + '…' : code.length + ' of 6 digits' }}</p>
 </div>

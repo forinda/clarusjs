@@ -72,7 +72,7 @@ One event's handlers update the page once, after they have all run {since=0.26.0
 
 Edit shows a field in place of the name; the handler awaits `tick()` before selecting the field's text, since the field isn't on the page until then:
 
-<tickDemo />
+<tick-demo />
 
 ```tscl
 <script lang="ts">
@@ -194,7 +194,7 @@ A `(name)` the component doesn't declare as an event is the DOM event on what it
 <like-button (click)="likes++">Like</like-button>
 ```
 
-<fallthroughDemo />
+<fallthrough-demo />
 
 - **Any DOM event that bubbles:** `(click)`, `(keydown)`, `(input)`… It's heard as it bubbles up from what the component renders, so a click on anything inside counts, content you pass it included. Events that don't bubble never arrive, so `clarusjs check` reports them: use `(focusin)` and `(focusout)` for focus and blur, `(mouseover)` and `(mouseout)` for entering and leaving.
 - **A declared event wins:** a component that declares a `click` event sends its own `click` (with its value); the DOM click on it doesn't also reach you.
@@ -281,4 +281,4 @@ The full component is in the repository's example app: `examples/counter/src/com
 
 Try it: hover and click the stars, type a note, press Escape or Enter.
 
-<eventDemo />
+<event-demo />

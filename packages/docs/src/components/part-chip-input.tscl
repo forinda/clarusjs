@@ -6,6 +6,6 @@
 </script>
 
 <div class="part-demo" data-gallery="chip-input">
-  <uiChipInput id="demo-tags" label="Tags" name="tag" [(values)]="tags" />
+  <ui-chip-input id="demo-tags" label="Tags" name="tag" [(values)]="tags" />
   <p class="part-out">{{ tags.length }} {{ tags.length === 1 ? 'tag' : 'tags' }}: {{ tags.join(', ') }}</p>
 </div>

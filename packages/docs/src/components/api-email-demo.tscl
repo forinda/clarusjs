@@ -6,7 +6,7 @@
 </script>
 
 <form class="api-demo" (submit)="$event.preventDefault()">
-  <emailField
+  <email-field
     label="Email"
     [required]="true"
     [(value)]="email"

@@ -11,7 +11,7 @@ description: "A menu button: a popover list of actions opened by its trigger, wi
 
 **Styled:** [Menu on ui.clarusjs.com](https://ui.clarusjs.com/components/menu), ready to copy, in plain CSS or Tailwind.
 
-<uiGallery part="menu" />
+<ui-gallery part="menu" />
 
 ```tscl
 @import uiMenu from '@clarusjs/ui-primitives/menu.tscl'
@@ -19,13 +19,13 @@ description: "A menu button: a popover list of actions opened by its trigger, wi
 @import uiMenuList from '@clarusjs/ui-primitives/menu-list.tscl'
 @import uiMenuItem from '@clarusjs/ui-primitives/menu-item.tscl'
 
-<uiMenu id="file" (select)="run($event)">
-  <uiMenuTrigger>File</uiMenuTrigger>
-  <uiMenuList>
-    <uiMenuItem value="new">New</uiMenuItem>
-    <uiMenuItem value="open" [disabled]="true">Open…</uiMenuItem>
-  </uiMenuList>
-</uiMenu>
+<ui-menu id="file" (select)="run($event)">
+  <ui-menu-trigger>File</ui-menu-trigger>
+  <ui-menu-list>
+    <ui-menu-item value="new">New</ui-menu-item>
+    <ui-menu-item value="open" [disabled]="true">Open…</ui-menu-item>
+  </ui-menu-list>
+</ui-menu>
 ```
 
 - **`id`** names the menu: its trigger and list get ids from it, and the list is labelled by the trigger.

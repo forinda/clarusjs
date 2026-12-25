@@ -31,7 +31,7 @@ Wait until typing pauses, then search. A newer search aborts the request still i
 @if (term && results.value) { <ul>@for (city of results.value; track city.value) { <li>{{ city.label }}</li> }</ul> }
 ```
 
-<recipeSearch />
+<recipe-search />
 
 A fetcher returning `false` means "not ready": nothing is asked while the field is empty. A `key` would cache each search by its words, but a keyed request is shared by every resource showing it, so a newer search doesn't abort it: keep the key off where cancelling matters. For a field that picks from the results, see the [combobox](/guide/forms#a-combobox).
 
@@ -63,7 +63,7 @@ Keep the rows in state and add each page's to them. The resource runs again when
 }
 ```
 
-<recipeLoadMore />
+<recipe-load-more />
 
 For numbered pages instead, show `batch.value.rows` and give the resource a `key` (`['records', page]`): pages already seen come from the cache. [Caching](/guide/fetching#caching) has a live example.
 
@@ -75,7 +75,7 @@ For numbered pages instead, show `batch.value.rows` and give the resource a `key
 const clock = resource(({ signal }) => json('/api/clock', { signal }), { refetch: { interval: 2000, focus: true } })
 ```
 
-<recipePoll />
+<recipe-poll />
 
 ## Optimistic update, with rollback
 
@@ -97,7 +97,7 @@ Show the change at once, send it, and put it back if the server says no. An acti
 - **When it fails,** the value from before comes back, with no request.
 - **Edits that overlap** (two calls on the same key, with different inputs) don't undo each other: a failure leaves the edits still in flight alone, and once the last one settles the key is fetched again, unless every one of them failed, when the value from before comes back.
 
-<recipeOptimistic />
+<recipe-optimistic />
 
 ## A feed: posts and likes, optimistic
 
@@ -142,7 +142,7 @@ A new post shows at once, marked as on its way, and a like flips at once. The se
 
 [`api()`](/reference/fetch#api) calls the endpoint by its route, under the site's base; its input and answer are typed from the endpoint (a post on its way gets a negative id, so it fits the posts' type). The roll back puts back the post as it was when the call started (`post`), not "one less". That holds only if nothing else changed the post meanwhile, so a post takes one like at a time (`liking`, and its button is `[disabled]` while one is on its way); different posts' likes still run at once. A failed post's text goes back into the box only if the box is still empty, so a newer draft isn't lost. Try it, then make the server fail and post or like again:
 
-<recipeFeed />
+<recipe-feed />
 
 ## Editing a profile: save, or roll back
 
@@ -186,7 +186,7 @@ The form starts from the saved profile, and the page shows the new values as soo
 
 Try it: change the name and save, then make the server fail and save again. A name over 40 characters gets the server's error on the field.
 
-<recipeProfile />
+<recipe-profile />
 
 Tick *Make the server fail*, then like: the count goes up, and back down when the answer comes. With a cache key, [`setData()`](/reference/fetch#setdata) changes every resource showing that key at once.
 
@@ -209,7 +209,7 @@ A resource that reads another's `value` waits for it, and runs again when it cha
 </script>
 ```
 
-<recipeChain />
+<recipe-chain />
 
 ## A token that expires
 
@@ -241,7 +241,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 }
 ```
 
-<recipeToken />
+<recipe-token />
 
 The demo's tokens last 3 seconds: ask, wait a few seconds, and ask again. *Tokens fetched* goes up by one, and the answer still comes. With axios, an interceptor does the same: see [With axios, ky or your own client](/guide/fetching#with-axios-ky-or-your-own-client).
 
@@ -255,7 +255,7 @@ const visits = resource(({ signal }) => json('/api/stats?keys=visits', { signal 
 })
 ```
 
-<recipeRetry />
+<recipe-retry />
 
 `onError` runs once, after the last attempt, and `error` holds the last failure. A cancelled run isn't retried.
 
@@ -279,7 +279,7 @@ Pointing at a link is a good guess that it's next. `prefetch()` fetches it into 
 }
 ```
 
-<recipePrefetch />
+<recipe-prefetch />
 
 ## Uploading a file
 
@@ -306,7 +306,7 @@ Pointing at a link is a good guess that it's next. `prefetch()` fetches it into 
 <button [disabled]="!send.pending" (click)="send.abort()">Cancel</button>
 ```
 
-<recipeUpload />
+<recipe-upload />
 
 On the server, [`files`](/reference/server#files) reads each file as it arrives, so a large one is never held in memory: send its stream to disk or object storage, and what you return stands in for the file in the checked body. {since=0.38.0}
 
@@ -355,7 +355,7 @@ Render the data on the server, so the page shows it before any JavaScript runs, 
   import { json } from 'clarusjs/fetch'
   const stats = await json('https://api.example.com/stats')
 </script>
-<statsPanel [stats]="stats" />
+<stats-panel [stats]="stats" />
 
 {{-- src/components/stats-panel.tscl --}}
 <script lang="ts">
@@ -368,7 +368,7 @@ Render the data on the server, so the page shows it before any JavaScript runs, 
 
 The server HTML has the numbers; the browser fetches again quietly (no loading state) and every 30 seconds after.
 
-<recipeServerFirst />
+<recipe-server-first />
 
 Here the number is in the page as built; once the island attaches, it asks the demo API again and says so.
 
@@ -408,7 +408,7 @@ export const GET: RequestHandler = async ({ request }) => {
 ```
 :::
 
-<recipeProxy />
+<recipe-proxy />
 
 The demo's route calls a stand-in API on this site that refuses requests without the key, and answers with more than the page shows (an account id). The island only ever sees `temp` and `summary`.
 
@@ -426,6 +426,6 @@ const repo = resource(async ({ signal }) => {
 })
 ```
 
-<recipeRateLimit />
+<recipe-rate-limit />
 
 This one uses `fetch` itself because it needs the answer's headers on a failure. `request()` throws on a non-2xx answer with `status` and the body (`data`), which is enough everywhere else.

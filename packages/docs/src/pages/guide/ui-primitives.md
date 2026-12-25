@@ -27,7 +27,7 @@ The package is TypeScript source, as its parts are `.tscl` files: Vite compiles 
 </div>
 ```
 
-<primitivesDemo />
+<primitives-demo />
 
 Tab into the toolbar, then use the arrow keys; Underline is disabled, so it's skipped. In the list, type `b` (again for the next b), and the arrow keys. Open *Details*, then press Escape or click outside: focus goes back to the button.
 
@@ -53,7 +53,7 @@ Each is its own module, so an island ships only the ones it imports (the index's
 </ul>
 ```
 
-<rovingActiveDemo />
+<roving-active-demo />
 
 ### typeahead
 
@@ -191,15 +191,15 @@ Headless components in the same package, as `.tscl` files: they render the platf
 @import uiDialogTrigger from '@clarusjs/ui-primitives/dialog-trigger.tscl'
 @import uiDialogClose from '@clarusjs/ui-primitives/dialog-close.tscl'
 
-<uiDialogTrigger target="confirm">Delete file…</uiDialogTrigger>
-<uiDialog id="confirm">
+<ui-dialog-trigger target="confirm">Delete file…</ui-dialog-trigger>
+<ui-dialog id="confirm">
   @slot('title') { Delete this file? }
   <p>It can't be undone.</p>
-  <uiDialogClose target="confirm">Cancel</uiDialogClose>
-</uiDialog>
+  <ui-dialog-close target="confirm">Cancel</ui-dialog-close>
+</ui-dialog>
 ```
 
-<partsDemo />
+<parts-demo />
 
 | Part | Built on | JavaScript |
 |---|---|---|

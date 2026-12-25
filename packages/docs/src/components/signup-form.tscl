@@ -37,13 +37,13 @@
 </script>
 
 <form class="signup" (submit)="$event.preventDefault()">
-  <textField
+  <text-field
     [label]="'Name'"
     [placeholder]="'Ada Lovelace'"
     [(value)]="form.name"
     (blur)="activity = 'Left the name field.'"
   />
-  <textField
+  <text-field
     [label]="'Email'"
     [type]="'email'"
     [placeholder]="'ada@example.com'"
@@ -63,7 +63,7 @@
       <label><input type="checkbox" [value]="t.id" [(value)]="form.topics" /> {{ t.label }}</label>
     }
   </fieldset>
-  <uiCombobox
+  <ui-combobox
     [id]="'signup-langs'"
     [label]="'Languages'"
     [options]="langs"

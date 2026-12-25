@@ -11,15 +11,15 @@ description: "Sections that open and close: <details> and <summary>, one open at
 
 **Styled:** [Accordion on ui.clarusjs.com](https://ui.clarusjs.com/components/accordion), ready to copy, in plain CSS or Tailwind.
 
-<uiGallery part="accordion" />
+<ui-gallery part="accordion" />
 
 ```tscl
 @import uiAccordionItem from '@clarusjs/ui-primitives/accordion-item.tscl'
 
-<uiAccordionItem group="faq" [open]="true">
+<ui-accordion-item group="faq" [open]="true">
   @slot('trigger') { Is it free? }
   Yes, MIT licensed.
-</uiAccordionItem>
+</ui-accordion-item>
 ```
 
 - **`group`**: items with the same group are exclusive. **`open`**: open at first.

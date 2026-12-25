@@ -228,10 +228,10 @@ themeDocs({
   import versions from 'virtual:theme-docs/versions'
 </script>
 
-<docsLayout [title]="'All versions'" [path]="'/versions'">
+<docs-layout [title]="'All versions'" [path]="'/versions'">
   <h1>All versions</h1>
-  @if (versions) {<versionList [versions]="versions" />}
-</docsLayout>
+  @if (versions) {<version-list [versions]="versions" />}
+</docs-layout>
 ```
 
 This site has one: [All versions](/versions).

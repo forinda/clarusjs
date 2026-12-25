@@ -27,7 +27,7 @@ Components in your own folders don't need the import. Name the folders in `markd
 markdown({ layout: '/src/layouts/docs.tscl', components: '/src/components' }) // or several: ['/src/components', '/src/ui']
 ```
 
-- `<counter />` imports `counter.tscl`, and `<todoSummary />` imports `todo-summary.tscl`. The first folder that has the file wins.
+- `<counter />` imports `counter.tscl`, and `<todo-summary />` imports `todo-summary.tscl`. The first folder that has the file wins.
 - An explicit `@import` wins over a folder.
 - HTML's own elements are never taken for components, and tags inside code stay text.
 - A camelCase tag that matches no file fails the build, naming the page and the tag. No HTML element has capitals, so it's a typo or a missing component. An unknown tag with a dash is left alone: it can be a custom element.

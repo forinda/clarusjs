@@ -16,6 +16,6 @@ Inputs belong to the parent, so a component reads them and never writes them: as
 
 Try it: pin the swatch, then change the colour. The swatch is its own island; its hue comes from the picker, its pin is its own.
 
-<huePicker />
+<hue-picker />
 
 The to-do list on the [home page](/) shows its count with a small component whose text comes from the island's state.

@@ -11,12 +11,12 @@ description: "Reorder by dragging or the keyboard: Space picks up, arrows move, 
 
 **Styled:** [Sortable list on ui.clarusjs.com](https://ui.clarusjs.com/components/sortable-list), ready to copy, in plain CSS or Tailwind.
 
-<partSortableList />
+<part-sortable-list />
 
 ```tscl
 @import uiSortableList from '@clarusjs/ui-primitives/sortable-list.tscl'
 
-<uiSortableList label="Priorities" [labels]="names" [(value)]="order" />
+<ui-sortable-list label="Priorities" [labels]="names" [(value)]="order" />
 ```
 
 - **`[(value)]`** binds the order, a list of values; **`labels`** gives each value its text (the value itself otherwise). **`label`** names the list.

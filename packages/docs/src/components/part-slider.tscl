@@ -7,7 +7,7 @@
 </script>
 
 <div class="part-demo" data-gallery="slider">
-  <uiSlider id="demo-volume" label="Volume" [(value)]="volume" readout />
-  <uiSlider id="demo-price" label="Price" [min]="0" [max]="500" [step]="10" [gap]="20" [(range)]="price" readout [format]="{ style: 'currency', currency: 'EUR' }" [marks]="[0, 250, 500]" [thumbLabels]="['Lowest price', 'Highest price']" />
+  <ui-slider id="demo-volume" label="Volume" [(value)]="volume" readout />
+  <ui-slider id="demo-price" label="Price" [min]="0" [max]="500" [step]="10" [gap]="20" [(range)]="price" readout [format]="{ style: 'currency', currency: 'EUR' }" [marks]="[0, 250, 500]" [thumbLabels]="['Lowest price', 'Highest price']" />
   <p class="part-out">Volume {{ volume }}; price {{ price?.join('–') }}.</p>
 </div>

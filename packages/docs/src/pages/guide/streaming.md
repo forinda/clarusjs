@@ -51,7 +51,7 @@ source.addEventListener('done', () => source.close())
 
 Try it:
 
-<eventsDemo />
+<events-demo />
 
 - **`EventSource` reconnects** when the stream ends, sending the last `id` as `Last-Event-ID`. Send a last event (`done` here) and close it, or the browser asks again.
 - **Events aren't held back:** the answer tells proxies and CDNs not to buffer or compress it.
@@ -112,7 +112,7 @@ for await (const row of ndjson<Row>('/api/rows')) rows = [...rows, row]
 
 [`events()`](/reference/fetch#events) reads server-sent events the same way, without `EventSource`, so with any method and body. Leaving the loop, or aborting its `signal`, cancels the request. Here both read as the answer arrives, and Stop aborts:
 
-<readerDemo />
+<reader-demo />
 
 ## Downloads
 

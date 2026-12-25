@@ -4,7 +4,7 @@
 
 <div class="scope-demo">
   <p>The parent's paragraph: teal, from the parent's <code>p</code> rule.</p>
-  <scopeChild class="framed" />
+  <scope-child class="framed" />
 </div>
 <style scoped>
   /* The theme's accent: teal in light mode, a lighter teal that keeps its contrast in dark. */

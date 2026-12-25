@@ -2,5 +2,5 @@
 @import toneLabel from './tone-label.tscl'
 
 <div class="tone-demo">
-  <toneLabel [style]="{ fontStyle: 'italic', paddingLeft: '8px' }">Passed style: italic, indented.</toneLabel>
+  <tone-label [style]="{ fontStyle: 'italic', paddingLeft: '8px' }">Passed style: italic, indented.</tone-label>
 </div>
