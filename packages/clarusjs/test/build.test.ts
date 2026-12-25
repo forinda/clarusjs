@@ -543,7 +543,7 @@ test('size budget: clarusjs/forms stays within 5,300 B gzip on its own (its step
     configFile: false, logLevel: 'silent',
     build: { write: false, minify: true, lib: { entry: resolve(import.meta.dirname, '../src/forms/index.ts'), formats: ['es'], fileName: 'forms' }, rollupOptions: { external: [/\/runtime\//] } },
   })) as { output: { type: string; code?: string }[] }[]
-  const chunks = out[0]!.output.filter((o) => o.type === 'chunk') as { code: string; isEntry: boolean }[]
+  const chunks = out[0]!.output.filter((o) => o.type === 'chunk') as unknown as { code: string; isEntry: boolean }[]
   const code = chunks.find((c) => c.isEntry)!.code
   const steps = gzipSync(chunks.find((c) => !c.isEntry)!.code, { level: 9 }).length
   // The steps part, its own chunk (forms split, batch 71): measures 1,647 B; the engine without it went from 5,970 to 5,228 B
