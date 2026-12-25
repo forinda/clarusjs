@@ -36,10 +36,11 @@
 }
 <title>{{ props.title }}</title>
 {{--
-  A docs page is an article, as its TechArticle says (#852); the home page and a tool page are a website. Written on both,
-  so a client route swapping from an article to the home page puts website back (#1844 review).
+  A docs page is an article, as its TechArticle says (#852); the home page, a tool page and the error pages (/404 and
+  /500, as the framework names them) are a website. Written on both, so a client route swapping from an article to the
+  home page puts website back (#1844 review).
 --}}
-<meta property="og:type" content="{{ props.app || isHome(props.url ?? '/') ? 'website' : 'article' }}" />
+<meta property="og:type" content="{{ props.app || isHome(props.url ?? '/') || props.url === '/404' || props.url === '/500' ? 'website' : 'article' }}" />
 @if (props.config.siteUrl) {
   <script type="application/ld+json">
     {{ { '@context': 'https://schema.org', '@type': 'TechArticle', headline: props.title, description: props.description, url: `${props.config.siteUrl}${props.url === '/' ? '' : props.url}` } }}
