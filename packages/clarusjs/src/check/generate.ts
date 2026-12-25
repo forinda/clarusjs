@@ -77,7 +77,7 @@ const FACTORY_DOCS: [string, string][] = [
   ['defProps', 'The component\'s inputs, typed by `T`: `const { size = \'md\' } = defProps<{ size?: \'sm\' | \'md\' }>()`. Compiled away; since 0.25.0 (`props()` before). @see https://clarusjs.com/reference/runtime#defprops '],
   ['defModel', 'A two-way value the parent binds with `[(value)]`; written back when assigned: `let value = defModel<string>()`. Since 0.25.0 (`model()` before). @see https://clarusjs.com/reference/runtime#defmodel '],
   ['defEvents', 'The events this component sends, typed by `T`: `const emit = defEvents<{ pick: string }>()`, then `emit(\'pick\', id)`. Since 0.25.0 (`events()` before). @see https://clarusjs.com/reference/runtime#defevents '],
-  ['defAttrs', 'The attributes a parent passes, placed where you spread them: `const attrs = defAttrs<\'input\'>()`, then `<input [...]="attrs" />`. The tag decides which names pass, and types them on the parent; the root no longer takes them. Since 0.41.0. @see https://clarusjs.com/guide/components#placing-passed-attributes-defattrs'],
+  ['defAttrs', 'The attributes a parent passes, placed where you spread them: `const attrs = defAttrs<\'input\'>()`, then `<input [...]="attrs" />`. The tag decides which names pass, and types them on the parent; the root no longer takes them. Since 0.41.0. @see https://clarusjs.com/guide/components#placing-passed-attributes-defattrs '],
   ['defContext', 'A value a component around this one provides, read through its key: `const tabs = defContext(tabsKey)`. Since 0.25.0 (`context()` before). @see https://clarusjs.com/reference/runtime#defcontext '],
 ]
 
