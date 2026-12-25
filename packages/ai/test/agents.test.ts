@@ -63,6 +63,7 @@ test('#1823: every public clarusjs entry point is named in the guidance, or on t
     './plugin': 'for plugin authors',
     './plugin/testing': 'for plugin authors',
     './forms/testing': 'tests of forms, in their own guide',
+    './forms/steps': 'imported by compiled output, not written by hand',
     './manifest': 'build output, for hosts',
     './node': 'for apps with their own server',
     './icons': 'small, found from the docs',
