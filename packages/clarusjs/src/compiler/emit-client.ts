@@ -89,7 +89,12 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
     else out += `import { render as ${renderName(imp.name)} } from '${imp.from}?render'\n`
   }
   for (const d of ir.dataImports) { const clause = valueClause(d.clause); if (clause) out += `import ${clause} from '${d.from}'\n` }
-  if (all.some((n) => n.kind === 'connect')) out += `import { connect as __cl_connect } from 'clarusjs/forms'\n`
+  if (all.some((n) => n.kind === 'connect')) {
+    out += `import { connect as __cl_connect } from 'clarusjs/forms'\n`
+    // The steps code with the island, when its template has steps; steps from elsewhere, the engine loads (forms/steps.ts).
+    // ponytail: any mention of data-cl-step in the template counts (a code sample's text too): an import too many, never one too few.
+    if (JSON.stringify(ir.nodes).includes('data-cl-step')) out += `import 'clarusjs/forms/steps'\n`
+  }
   for (const line of ir.scriptImports) out += `${line}\n`
   out += `\nexport function attach(__cl_root, __cl_props = {}, __cl_state) {\n`
   out += `  const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";\n`

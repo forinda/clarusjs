@@ -3,6 +3,7 @@
 // URL hash; next() checks the current step, back() never does.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { connect, form } from '../../src/forms/index.ts'
+import '../../src/forms/steps.ts' // as the compiler imports it with a template that has steps
 import { scope, state } from '../../src/runtime/signals.ts'
 
 beforeEach(() => history.replaceState(null, '', '/signup'))

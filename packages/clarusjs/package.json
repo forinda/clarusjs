@@ -30,10 +30,12 @@
   "type": "module",
   "sideEffects": [
     "./src/runtime/loader.ts",
+    "./src/forms/steps.ts",
     "./src/runtime/router.ts",
     "./src/runtime/fragments.ts",
     "./src/runtime/navigation.ts",
     "./dist/runtime/loader.js",
+    "./dist/forms/steps.js",
     "./dist/runtime/router.js",
     "./dist/runtime/fragments.js",
     "./dist/runtime/navigation.js"
@@ -44,6 +46,7 @@
     "./runtime": "./src/runtime/index.ts",
     "./navigation": "./src/runtime/navigation.ts",
     "./forms": "./src/forms/index.ts",
+    "./forms/steps": "./src/forms/steps.ts",
     "./forms/testing": "./src/forms/testing.ts",
     "./fetch": "./src/fetch/index.ts",
     "./runtime/server": "./src/runtime/server.ts",
@@ -124,6 +127,10 @@
       "./forms": {
         "types": "./dist/forms/index.d.ts",
         "default": "./dist/forms/index.js"
+      },
+      "./forms/steps": {
+        "types": "./dist/forms/steps.d.ts",
+        "default": "./dist/forms/steps.js"
       },
       "./forms/testing": {
         "types": "./dist/forms/testing.d.ts",

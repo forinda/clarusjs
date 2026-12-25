@@ -4,6 +4,7 @@
 // out of the steps and its fields' errors (native or schema) out of the form's.
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { connect, form } from '../../src/forms/index.ts'
+import '../../src/forms/steps.ts' // as the compiler imports it with a template that has steps
 import { scope, state } from '../../src/runtime/signals.ts'
 
 beforeEach(() => history.replaceState(null, '', '/signup'))
