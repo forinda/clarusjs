@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A `<slot>` with data directly in an island's `@for` row is no longer an error: it's a row template, and its fill is type-checked against what the slot passes (#1263).
+- A new `variant-selector` rule: a `:scope[data-variant='x']` rule whose value isn't in the union of the prop the root binds `[data-variant]` to, and a member with no rule (#825).
+- `defAttrs<'input'>()` in a component's script: hover, and the parent's attributes typed by the tag (#825).
+- `[class]`, `class="a {{ x }}"`, `[class.x]`, `[style]` and `[style.x]` on a component tag are no longer errors: the bundled compiler folds them into the component's class and style, and they're type-checked as on an element (#825).
+- `@placeholder { … }` after an `@if` is highlighted and completed as a block keyword, and the bundled compiler knows `?lazy` component imports (#1315).
 - A model's field bound two ways on a component's tag (`<name-field [(value)]="value.city" />`) is no longer reported as read-only, as on an `<input>`: the write goes to the parent. A read-only input bound that way is still an error (#1826).
 - Rename a component's prop (an `@input`, a `defProps<T>()` key, a model) from its declaration, a read in the component or an attribute where it's used: the declaration, its reads (`props.x`, the local), and `x="…"`, `[x]` and `[(x)]` on every tag of the component, in every app of the workspace, are renamed together. Renaming from a read no longer writes `heading: renamed` over an `@input heading`; a shorthand `{ name }` keeps its key, and strings, regular expressions and template text keep the old name. When the component declares the name again (a parameter, an `@for` item), the rename is declined (#878).
 - A new `foreign-store` rule warns when an island's template reads another library's store (`counter.getState()`, a Preact signal's `.value`): it would show the server's value and never update.

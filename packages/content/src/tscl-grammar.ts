@@ -259,7 +259,7 @@ export const template = {
         },
         {
           "comment": "@else, @empty",
-          "match": "(@)(else|empty|transition)\\b",
+          "match": "(@)(else|empty|placeholder|transition)\\b",
           "captures": {
             "1": {
               "name": "punctuation.definition.keyword.tscl"

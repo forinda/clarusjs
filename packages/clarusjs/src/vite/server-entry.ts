@@ -22,7 +22,7 @@ export type EntryContext = {
   aliases: Alias[]
   modes: ModeTable
   extensions: string[]
-  options: Pick<ClarusOptions, 'fragments' | 'site' | 'head' | 'api' | 'csrf'>
+  options: Pick<ClarusOptions, 'fragments' | 'site' | 'head' | 'api' | 'csrf' | 'classMerge'>
   base: string
   command: 'build' | 'serve'
   urls: Map<string, string> | undefined
@@ -195,6 +195,9 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
   return provides.map((p, i) => `import __cl_provide${i} from ${JSON.stringify(p.module.replace(/\\/g, '/'))}\n`).join('') +
     envs.map((e, i) => `import * as __cl_env${i} from ${JSON.stringify(e.module.replace(/\\/g, '/'))}\n`).join('') +
     `import { createHandler } from ${JSON.stringify(here('../server/handler'))}\n` +
+    // #825 P6: the app's class merger, registered where the compiled components import their server runtime
+    (options.classMerge ? `import * as __cl_classMerge from ${JSON.stringify(normalizePath(resolve(root, options.classMerge)))}\nimport { setClassMerge as __cl_setClassMerge } from 'clarusjs/runtime/server'\n` +
+      `if (typeof __cl_classMerge.default !== 'function') throw new Error(${JSON.stringify(`clarusjs: classMerge: ${options.classMerge} has no default export (a function (own, passed) => string)`)})\n__cl_setClassMerge(__cl_classMerge.default)\n` : '') +
     (trace && `import { tracer as __cl_tracer } from ${JSON.stringify(here('../server/trace'))}\n`) +
     `import { registerViews, render } from ${JSON.stringify(here('../server/views'))}\n` +
     // Every view under src/, for render(name, props) in server code. Also exported for apps that import the build.
@@ -228,6 +231,8 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     // The api.bodyLimit option (#1619): BODY_LIMIT wins at run time.
     `  bodyLimit: ${JSON.stringify(options.api?.bodyLimit)},\n` +
     `  fragments: ${options.fragments === true},\n` +
+    // Each island chunk's imports (#906), listed in fragments so the navigator loads them with the island
+    (options.fragments === true && urls ? `  preloads: ${JSON.stringify(Object.fromEntries([...urls].filter(([k]) => k.endsWith('#imports')).map(([k, v]) => [k.slice(0, -8), v.split('\n')])))},\n` : '') +
     // The dev server shows a failing page's error itself; builds and production answer with the 500 page.
     `  dev: ${command === 'serve'},\n` +
     (provides.length ? `  providers: { server: ${providers('server')}, request: ${providers('request')} },\n` : '') +

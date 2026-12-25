@@ -1,0 +1,4 @@
+{{-- The row template's fill: each person's name and a chip for their role, rendered on the server and, for the rows the list adds, from its own module in the browser. --}}
+<row-pick [people]="[{ id: 'ada', name: 'Ada Lovelace', role: 'Analyst' }, { id: 'grace', name: 'Grace Hopper', role: 'Admiral' }, { id: 'alan', name: 'Alan Turing', role: 'Codebreaker' }]">
+  @slot('person', { person }) {<strong class="who">{{ person.name }}</strong> <tone-chip>{{ person.role }}</tone-chip>}
+</row-pick>

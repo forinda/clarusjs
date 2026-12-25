@@ -5,7 +5,7 @@ import { keepSlots, owner } from './dom.ts'
 import { parse } from './serialize.ts'
 import { scope } from './signals.ts'
 
-type IslandModule = { attach(root: Element, props: Record<string, unknown>, state?: Record<string, unknown>): void | ((props: Record<string, unknown>) => void) }
+type IslandModule = { attach(root: Element, props: Record<string, unknown>, state?: Record<string, unknown>): void | ((props: Record<string, unknown>) => void); ready?(root: Element, load: Load): Promise<void> }
 type Load = (src: string) => Promise<IslandModule>
 
 // Islands scheduled or loading. `data-cl-ready` is set only after attach() succeeds.
@@ -109,6 +109,7 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
     const src = el.getAttribute('src')!, origin = (url: string) => new URL(url, location.href).origin, o = origin(src)
     if (o == 'null' || o != location.origin && o != origin(import.meta.url)) throw src
     mod = await load(src)
+    await mod.ready?.(el, load) // #1263: what it renders rows with
     // Waiting or loading while it started leaving (@transition marks it ready): it's going. Not [inert]: the app's (#1224).
     if (el.hasAttribute('data-cl-ready')) return
     // Islands in it holding its content attach first (#465): content it re-renders there reads what they provide. One

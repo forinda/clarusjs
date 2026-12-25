@@ -88,12 +88,35 @@ An [island](/guide/islands) wraps content too: a tab list or a menu keeps its st
 
 The server renders the content once, in the page's scope; the browser never re-renders it, and the island wires its own parts around it. So in an island:
 
-- **A `<slot />` sits outside `@if`, `@for` and `@await`** (an `@if` on `$slots` alone is the exception), and outside content it gives a child component: the browser re-renders those, and the content only exists on the server. Show and hide it with an attribute instead, like `[hidden]` above.
-- **A slot passes no data.**
+- **A `<slot />` sits outside `@if`, `@for` and `@await`** (an `@if` on `$slots` alone is the exception, and a slot directly in a `@for` row is a [row template](#row-templates-in-an-island)), and outside content it gives a child component: the browser re-renders those, and the content only exists on the server. Show and hide it with an attribute instead, like `[hidden]` above.
+- **A slot passes no data,** unless it's a row template.
 - **Fallback content is fixed** {since=0.38.0}: `<slot><p>Nothing here yet</p></slot>` shows when nothing fills the slot. The server picks it, as it renders a fill, so it holds plain content only: no state, inputs or events. For fallback that changes, put it beside the slot: `@if (!$slots.default) { <p>{{ count }} items</p> }` (see [Is a slot filled?](#is-a-slot-filled)).
 - **The content can come from anywhere,** another island included: its holes and handlers stay that island's, and the receiving island wires only its own. In the HTML, the content sits between `<!--[s-->` and `<!--]s-->`.
 
 Each is an error that names the place.
+
+### Row templates in an island {since=0.41.0}
+
+A `<slot>` directly in an island's `@for` row is a row template: it passes the row, and the user's fill renders each one. The island keeps its keys, filtering and state; the user decides what a row shows.
+
+```tscl
+{{-- components/row-pick.tscl --}}
+<ul>
+  @for (person of shown; track person.id) {
+    <li><slot name="person" [person]="person">•</slot></li>
+  }
+</ul>
+```
+
+```tscl
+<row-pick [people]="people">
+  @slot('person', { person }) {<strong>{{ person.name }}</strong> <tone-chip>{{ person.role }}</tone-chip>}
+</row-pick>
+```
+
+The server renders the fill in each row it sends. For the rows the browser adds (type a name below and press Add, or clear the filter), the fill is compiled on its own into a small module the island loads before it attaches. So a fill there reads only what its slot passes and the components it renders: a name from the page's script would not exist in the browser, and is an error that says to pass it through the slot. A fill in a row template binds no events yet. A row template nobody fills shows its fallback, which is fixed content as above.
+
+<div class="demo" id="row-pick-demo"><row-pick-demo /></div>
 
 ## Is a slot filled?
 

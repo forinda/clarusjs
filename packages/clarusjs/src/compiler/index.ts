@@ -2,13 +2,15 @@
 import { emitClient } from './emit-client.ts'
 import { ClarusError } from './errors.ts'
 import { emitServer } from './emit-server.ts'
+import { emitFill } from './emit-fill.ts'
+import { walk } from './html-expr.ts'
 import { isIsland, lower, SPREAD_REFUSED, type ComponentIR } from './ir.ts'
 import { autoImport, type ComponentNames } from './components.ts'
 import { ELEMENT_ATTRS, knownElement } from './element-attrs.ts'
 import { deprecatedFactory } from './factories.ts'
 import { closest } from './events.ts'
 import { stripTemplate } from './strip-types.ts'
-import { awaitLists, fragmentRoot, parse, rootNodes, type Attr, type TemplateNode } from './parse.ts'
+import { awaitLists, fragmentRoot, ifBranches, parse, rootNodes, type Attr, type TemplateNode } from './parse.ts'
 
 export { ClarusError } from './errors.ts'
 export { parse } from './parse.ts'
@@ -68,6 +70,21 @@ export type CompileOptions = {
   file: string
   target: 'server' | 'client'
   clientUrl?: string
+  /**
+   * #825 P6: the server render passes each top-level element's class through the app's `classMerge` (registered with
+   * `setClassMerge()` from `clarusjs/runtime/server`), with the class a parent passed. Server target only.
+   */
+  classMerge?: boolean
+  /**
+   * #1263, server target: the URL of a numbered fill's browser module (a fill that takes data, numbered in template
+   * order), so an island's row template renders the rows it adds with it. Undefined: none.
+   */
+  fillUrl?: (index: number) => string | undefined
+  /**
+   * #1263: compile the file's numbered fill on its own, as a browser module: `render(data)`, the fill's HTML for what
+   * its slot passes. With `target: 'server'` and `renderImports`.
+   */
+  fill?: number
   renderImports?: boolean
   scope?: string
   collapseWhitespace?: boolean
@@ -108,12 +125,12 @@ export type CompileResult = { code: string; stateful: boolean; css: string; warn
  */
 export function compile(source: string, options: CompileOptions): CompileResult {
   const front = frontOf(source, options)
-  if (!front.wrapper) return emitLowered(front.page, options)
+  if (!front.wrapper || options.fill !== undefined) return emitLowered(front.page, options)
   if (options.renderImports) throw new ClarusError('this page is an island (it has a <script> or a @model input), and its layouts are rendered in the browser here (a client route): make the route static or server, move the script into a component the page uses, or add @layout none', options.file, source, 0)
   // An island page with layouts: one module, the page's render under another name and the wrapper's as the module's.
   const page = emitLowered(front.page, options)
   if (options.target === 'client') return page
-  const wrapper = emitLowered(front.wrapper, { ...options, loader: undefined })
+  const wrapper = emitLowered(front.wrapper, { ...options, loader: undefined, fillUrl: undefined }) // its fills are numbered apart
   const inner = page.code.replace(/^export (async )?function render\(/m, '$1function __cl_page_render(')
   const [innerHead, ...innerRest] = inner.split('\n')
   const [outerHead, ...outerRest] = wrapper.code.split('\n')
@@ -123,6 +140,18 @@ export function compile(source: string, options: CompileOptions): CompileResult 
   const self = /render as (\w+)/.exec(outerRest[selfImport]!)![1]
   outerRest.splice(selfImport, 1, `const ${self} = __cl_page_render`)
   return { code: [runtime, ...innerRest, ...outerRest].join('\n'), stateful: page.stateful, css: page.css, warnings: [...page.warnings, ...wrapper.warnings] }
+}
+
+/**
+ * #1263: a file's row templates (its <slot>s in an island's @for, by name) and its numbered fills (those that take
+ * data: their number, slot name and the import of the component they fill), for the build's fill modules.
+ * @internal
+ */
+export function rowTemplates(source: string, options: CompileOptions): { rowSlots: string[]; fills: { index: number; name: string; from: string }[] } {
+  const { ir } = frontOf(source, options).page
+  const from = new Map(ir.imports.map((i) => [i.name, i.from]))
+  const fills = walk(ir.nodes).flatMap((n) => (n.kind === 'component' ? n.fills.flatMap((f) => (f.index !== undefined && from.has(n.name) ? [{ index: f.index, name: f.name, from: from.get(n.name)! }] : [])) : []))
+  return { rowSlots: ir.rowSlots ?? [], fills }
 }
 
 /** A file lowered, before a target's emit: the IR, its stylesheet and warnings. */
@@ -135,7 +164,7 @@ type Front = { page: Lowered; wrapper?: Lowered }
 // function per call) by what it answered: asked again, it must answer the same.
 // ponytail: one entry per file (its latest source and options), for the life of the process.
 // The automatic names by what they hold (a record that may change between calls), serialized with the rest.
-const EMIT_ONLY = new Set(['target', 'clientUrl', 'hot', 'loader', 'icon', 'renderImports'])
+const EMIT_ONLY = new Set(['target', 'clientUrl', 'hot', 'loader', 'icon', 'renderImports', 'classMerge', 'fill', 'fillUrl'])
 const fronts = new Map<string, { source: string; key: string; icons: Map<string, string>; front: Front }>()
 
 function frontOf(source: string, options: CompileOptions): Front {
@@ -155,11 +184,13 @@ function frontOf(source: string, options: CompileOptions): Front {
 
 /** A target's module from the lowered file. */
 function emitLowered({ ir, css, warnings, source, serverScript }: Lowered, options: CompileOptions): CompileResult {
+  // #1263: one of its fills, as a browser module
+  if (options.fill !== undefined) return { code: emitFill(ir, options.fill, source), stateful: false, css: '', warnings: [] }
   // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
   if (options.renderImports && serverScript !== undefined) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, serverScript)
   if (options.target === 'client') return { code: emitClient(ir, options.hot), stateful: ir.stateful, css, warnings: [...warnings] }
   if (ir.stateful && !options.clientUrl) throw new Error(`[clarusjs] ${options.file}: clientUrl is required to compile a stateful component for the server`)
-  return { code: emitServer(ir, options.clientUrl ?? '', options.renderImports, options.loader), stateful: ir.stateful, css, warnings: [...warnings] }
+  return { code: emitServer(ir, options.clientUrl ?? '', options.renderImports, options.loader, options.classMerge, options.fillUrl), stateful: ir.stateful, css, warnings: [...warnings] }
 }
 
 function lowerFront(source: string, options: CompileOptions): Front {
@@ -262,7 +293,7 @@ const UNMARKED = new Set(['slot', 'cl-head', 'script', 'style', 'html', 'title',
 function markSlotContent(nodes: TemplateNode[], cls: string, components: Set<string>): void {
   for (const node of nodes) {
     if (node.type === 'fill') markSlotContent(node.children, cls, components)
-    else if (node.type === 'if') for (const b of node.branches) markSlotContent(b.children, cls, components)
+    else if (node.type === 'if') for (const b of ifBranches(node)) markSlotContent(b.children, cls, components)
     else if (node.type === 'for') {
       markSlotContent(node.children, cls, components)
       if (node.empty) markSlotContent(node.empty, cls, components)
@@ -288,6 +319,9 @@ const ID_LISTS = ['aria-describedby', 'aria-labelledby', 'aria-controls', 'aria-
  */
 function checkExtends(parsed: ReturnType<typeof parse>, file: string, source: string): void {
   const ext = parsed.extends
+  const da = parsed.attrs
+  if (da && ext) throw new ClarusError('@extends puts the attributes on the root, defAttrs() where you place them: use one', file, source, ext.start)
+  if (da?.tag && !knownElement(da.tag)) throw new ClarusError(`defAttrs<'${da.tag}'>(): clarusjs knows the attributes of ${Object.keys(ELEMENT_ATTRS).join(', ')}`, file, source, da.tagStart ?? da.start)
   if (!ext) return
   const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
   if (!knownElement(ext.tag)) fail(`@extends ${ext.tag}: clarusjs knows the attributes of ${Object.keys(ELEMENT_ATTRS).join(', ')}`, ext.start)
@@ -356,18 +390,21 @@ function unwrapFragments(parsed: ReturnType<typeof parse>, file: string, source:
  * ponytail: nothing falls through with several top-level elements, or text or blocks beside one; Vue warns there.
  */
 function fallThrough(parsed: ReturnType<typeof parse>, island: boolean): void {
+  // defAttrs() (#825 P5): the component places them itself ([...]="attrs"); an island ships them all for the browser
+  if (parsed.attrs) return void (island && shipping.set(parsed, '*'))
   // The root oneRoot accepts (#810): past what renders no box (unless that's all there is: a lone hidden input is the
   // root); an @if chain, with or without @else
   const meaningfulOf = (nodes: typeof parsed.nodes) => { const r = roots(nodes); return (r.length ? r : rootNodes(nodes)).filter((n) => !(n.type === 'element' && UNMARKED.has(n.tag))) }
   const meaningful = meaningfulOf(parsed.nodes)
   if (meaningful.length !== 1) return
   const top = meaningful[0]!
-  // An @if chain, one element per branch: each is the root (not in an island: its browser render lacks them).
+  // An @if chain, one element per branch: each is the root. An island (#825) ships the passed attributes for the
+  // branches its browser renders (an island, not any script: one that only declares ships nothing, #720).
   if (top.type === 'if') {
     const branches = top.branches.map((b) => meaningfulOf(b.children))
-    // An island, not any script: a script that only declares (defProps(), imports, types) ships nothing (#720).
-    if (island || branches.some((r) => r.length !== 1 || r[0]!.type !== 'element')) return
+    if (branches.some((r) => r.length !== 1 || r[0]!.type !== 'element')) return
     for (const [r] of branches) fallOnto(parsed, r as El, island)
+    if (island) shipping.set(parsed, '*')
     return
   }
   if (top.type === 'element') fallOnto(parsed, top, island)
@@ -384,8 +421,8 @@ const passable = new WeakSet<object>()
 function fallOnto(parsed: ReturnType<typeof parse>, root: El, island: boolean): void {
   // Not onto elements that load something (iframe, embed…): a spread could set what they load.
   if (SPREAD_REFUSED.has(root.tag.toLowerCase())) return
-  // ponytail: an island whose root is a component re-renders it in the browser, which doesn't have the passed attributes.
-  if (island && parsed.imports.some((i) => i.name === root.tag)) return
+  // An island whose root is a component re-renders it in the browser: it ships the passed attributes for that (#825).
+  if (island && parsed.imports.some((i) => i.name === root.tag)) shipping.set(parsed, '*')
   // The root's own [...] takes the passed attributes after its own keys (style aside: the fold below has it), so they
   // win; an island ships them all for it, since its spread is wired in the browser.
   const own = root.attrs.findIndex((a) => a.kind === 'prop' && a.name === '...')
@@ -456,7 +493,7 @@ function fallOnto(parsed: ReturnType<typeof parse>, root: El, island: boolean): 
 function markPassed(nodes: TemplateNode[], cls: string, components: Set<string>): void {
   for (const node of nodes) {
     if (node.type === 'element' && components.has(node.tag)) markSlotContent(node.children, cls, components)
-    else if (node.type === 'if') for (const b of node.branches) markPassed(b.children, cls, components)
+    else if (node.type === 'if') for (const b of ifBranches(node)) markPassed(b.children, cls, components)
     else if (node.type === 'for') {
       markPassed(node.children, cls, components)
       if (node.empty) markPassed(node.empty, cls, components)
@@ -490,7 +527,7 @@ function markRoots(nodes: TemplateNode[], cls: string, components: Set<string>, 
       else node.attrs.push({ kind: 'static', name: 'class', value: `${cls}-r`, start: node.start })
       rootComponent = true
     } else if (node.type === 'if') {
-      for (const b of node.branches) rootComponent = markRoots(b.children, cls, components, scoped) || rootComponent
+      for (const b of ifBranches(node)) rootComponent = markRoots(b.children, cls, components, scoped) || rootComponent
     } else if (node.type === 'for') {
       rootComponent = markRoots(node.children, cls, components, scoped) || rootComponent
       if (node.empty) rootComponent = markRoots(node.empty, cls, components, scoped) || rootComponent
@@ -541,7 +578,7 @@ function markPageHead(nodes: TemplateNode[]): void {
       if (node.tag === 'cl-head' && !node.attrs.some((a) => a.name === 'data-cl-page')) node.attrs.push({ kind: 'static', name: 'data-cl-page', value: true, start: node.start })
       markPageHead(node.children)
     } else if ('children' in node && Array.isArray(node.children)) markPageHead(node.children as TemplateNode[])
-    if (node.type === 'if') for (const b of node.branches) markPageHead(b.children)
+    if (node.type === 'if') for (const b of ifBranches(node)) markPageHead(b.children)
     if (node.type === 'for' && node.empty) markPageHead(node.empty)
     if (node.type === 'await') for (const kids of awaitLists(node)) markPageHead(kids)
   }

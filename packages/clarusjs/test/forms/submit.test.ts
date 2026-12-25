@@ -3,6 +3,7 @@
 // error listed for a summary; server errors from the submit callback land the same way.
 import { afterEach, beforeEach, expect, expectTypeOf, test, vi } from 'vitest'
 import { connect, form } from '../../src/forms/index.ts'
+import '../../src/forms/steps.ts' // as the compiler imports it with a template that has steps
 import type { FormOptions } from '../../src/forms/types.ts'
 import { effect, scope, state } from '../../src/runtime/signals.ts'
 

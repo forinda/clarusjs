@@ -57,13 +57,14 @@ test('an island takes content from inside another island (#465): it renders, ins
 test('in an island, <slot /> inside a block or component content is a located build error', () => {
   const s = (body: string) => `<script>\n  let on = state(true)\n</script>\n<div>${body}</div>\n`
   expect(compileError(s('@if (on) { <slot /> }'))).toMatch(/^x\.tscl:4:17 .*outside @if, @for and @await/)
-  expect(compileError(s('@for (i of [1]; track i) { <slot /> }'))).toMatch(/^x\.tscl:4:33 .*outside @if, @for and @await/)
+  // #1263: in a @for row it's a row template, which takes the row
+  expect(compileError(s('@for (i of [1]; track i) { <slot /> }'))).toMatch(/^x\.tscl:4:33 a slot in an island's @for is a row template/)
   expect(compileError(`@import card from './card.tscl'\n${s('<card><slot /></card>')}`)).toMatch(/^x\.tscl:5:12 .*outside @if, @for and @await/)
 })
 
 test('in an island, a slot passes no data; its fallback content may not change (it is server HTML, as a fill is)', () => {
   const s = (body: string) => `<script>\n  let on = state(true)\n</script>\n<div>${body}</div>\n`
-  expect(compileError(s('<slot [on]="on" />'))).toMatch(/^x\.tscl:4:6 .*in an island, a slot passes no data/)
+  expect(compileError(s('<slot [on]="on" />'))).toMatch(/^x\.tscl:4:6 .*in an island, a slot outside a @for passes no data/)
   expect(compileError(s('<slot><b>{{ on }}</b></slot>'))).toMatch(/^x\.tscl:4:6 .*in an island, a slot's fallback content is rendered once, on the server: it can't read state or inputs, or bind events/)
   expect(compileError(s('<div>\n<slot><button (click)="on = !on">x</button></slot>\n</div>'))).toMatch(/in an island, a slot's fallback content is rendered once/)
   expect(compileError(`<script lang="ts">\n  const { t } = defProps<{ t: string }>()\n  let on = state(true)\n</script>\n<div>\n<slot>{{ t }}</slot>\n</div>\n`)).toMatch(/fallback content is rendered once/) // an input can change when a parent island re-renders

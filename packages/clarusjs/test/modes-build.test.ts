@@ -227,6 +227,35 @@ test('#906: a fragment with islands lists their chunks\' imports as modulepreloa
   expect(readFileSync(resolve(root, 'dist/client/tally/index.html'), 'utf8')).not.toContain('modulepreload')
 })
 
+// #906: a server route's fragment, rendered per request, lists the same imports: the built handler has each island
+// chunk's imports from the client build.
+test('#906: a server route\'s fragment lists its islands\' imports as the prerendered ones do', async () => {
+  const { default: handler } = await import(`${pathToFileURL(resolve(root, 'dist/server/index.mjs')).href}?t=${Date.now()}`)
+  const served = await (await handler.fetch(new Request('http://x/account/tally/index.frag.html'))).text()
+  const links = (html: string) => [...html.matchAll(/<link rel="modulepreload" href="[^"]+">/g)].map((m) => m[0])
+  const built = links(readFileSync(resolve(root, 'dist/client/tally/index.frag.html'), 'utf8'))
+  expect(built.length).toBeGreaterThan(0)
+  expect(links(served)).toEqual(built)
+  expect(served.indexOf('rel="modulepreload"')).toBeGreaterThan(served.indexOf('name="cl-build"'))
+  // a full page carries none: the browser finds its imports itself
+  expect(await (await handler.fetch(new Request('http://x/account/tally'))).text()).not.toContain('modulepreload')
+})
+
+// #1315: a child imported with ?lazy is its own chunk, import()ed by the island's: never in the island's chunk.
+test('#1315: a ?lazy child is a chunk of its own, loaded by import() from its island\'s', async () => {
+  const html = readFileSync(resolve(root, 'dist/client/lazy/index.html'), 'utf8')
+  const src = /<cl-island c="lazy-pick" src="\/([^"]+)"/.exec(html)![1]!
+  const island = readFileSync(resolve(root, 'dist/client', src), 'utf8')
+  expect(island).not.toContain('LAZYMARK')
+  const { readdirSync } = await import('node:fs')
+  const own = (readdirSync(resolve(root, 'dist/client/assets'), { recursive: true }) as string[])
+    .filter((f) => f.endsWith('.js') && readFileSync(resolve(root, 'dist/client/assets', f), 'utf8').includes('LAZYMARK'))
+  expect(own).toHaveLength(1)
+  expect(island).toContain(posix.basename(own[0]!)) // named by the island's chunk, loaded when the branch needs it
+  expect(island).toMatch(/import\(/)
+  expect(html).not.toContain('wait') // the server renders the branch it picks, never the placeholder
+})
+
 test('#307: collapseWhitespace: false keeps template text as written at build', () => {
   const html = readFileSync(resolve(root, 'dist/client/spacing/index.html'), 'utf8')
   expect(html).toContain('<p>\n        Indented    text\n    </p>')

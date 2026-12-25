@@ -3,7 +3,7 @@
 // class, __cl_classValue([...]) in the order written, toggles last: the existing attribute path then escapes it, merges
 // the scope class (markRoots, which runs after) and updates it in islands. An element with only class="…", or only a
 // bound [class] (attrValue normalizes an object or an array there), is untouched.
-import { awaitLists, type Attr, type TemplateNode } from './parse.ts'
+import { awaitLists, ifBranches, type Attr, type TemplateNode } from './parse.ts'
 import { styleValue } from '../runtime/attrs.ts'
 
 /** A [...]="attrs" spread's expression (#405), if the element has one. */
@@ -49,9 +49,32 @@ function foldStyle(node: Extract<TemplateNode, { type: 'element' }>): void {
   node.attrs = [...node.attrs.filter((a) => !isSource(a, 'style') && !props.includes(a)), { kind: 'prop', name: 'style', expr: `__cl_styleValue([${exprs.join(', ')}])`, start, ...(own ? { own } : {}) }]
 }
 
+/**
+ * #825 P1: on a component tag every class form (class="… {{ }}", [class], [class.x]) folds into one bound class, and
+ * [style.x] with the other style sources into one bound style: the one string each the child already takes. A static
+ * class="…" alone stays as written (merged at build time); so does a lone style="…" or [style].
+ */
+function foldComponent(node: Extract<TemplateNode, { type: 'element' }>): void {
+  const toggles = node.attrs.filter((a) => a.kind === 'prop' && a.name.startsWith('class.'))
+  const classes = node.attrs.filter((a) => isSource(a, 'class'))
+  if (toggles.length || classes.some((a) => a.kind !== 'static')) {
+    const exprs = [...classes.map(part), ...toggles.map((t) => `{ ${JSON.stringify(t.name.slice(6))}: (${(t as { expr: string }).expr}) }`)]
+    const start = (classes[0] ?? toggles[0])!.start
+    node.attrs = [...node.attrs.filter((a) => !isSource(a, 'class') && !toggles.includes(a)), { kind: 'prop', name: 'class', expr: `__cl_classValue([${exprs.join(', ')}])`, start }]
+  }
+  const props = node.attrs.filter((a) => a.kind === 'prop' && a.name.startsWith('style.'))
+  const styles = node.attrs.filter((a) => isSource(a, 'style'))
+  if (props.length || styles.length > 1) {
+    const exprs = [...styles.map(part), ...props.map((p) => `{ ${JSON.stringify(p.name.slice(6))}: (${(p as { expr: string }).expr}) }`)]
+    const start = (styles[0] ?? props[0])!.start
+    node.attrs = [...node.attrs.filter((a) => !isSource(a, 'style') && !props.includes(a)), { kind: 'prop', name: 'style', expr: `__cl_styleValue([${exprs.join(', ')}])`, start }]
+  }
+}
+
 export function foldClass(nodes: TemplateNode[], components: Set<string>): void {
   for (const node of nodes) {
     if (node.type === 'element') {
+      if (components.has(node.tag)) foldComponent(node)
       if (!components.has(node.tag)) foldStyle(node)
       if (!components.has(node.tag)) {
         const toggles = node.attrs.filter((a) => a.kind === 'prop' && a.name.startsWith('class.'))
@@ -68,7 +91,7 @@ export function foldClass(nodes: TemplateNode[], components: Set<string>): void 
         }
       }
       foldClass(node.children, components)
-    } else if (node.type === 'if') for (const b of node.branches) foldClass(b.children, components)
+    } else if (node.type === 'if') for (const b of ifBranches(node)) foldClass(b.children, components)
     else if (node.type === 'for') {
       foldClass(node.children, components)
       if (node.empty) foldClass(node.empty, components)

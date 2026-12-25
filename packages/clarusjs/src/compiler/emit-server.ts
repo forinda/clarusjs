@@ -5,7 +5,7 @@ import { valueClause } from './parse.ts'
 import { rewriteServer, serverModels, useIdNames } from './script.ts'
 import { contextLines, contextName, indentScript, inputsLine, propKey, propLocal, renderName } from './shared.ts'
 
-export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = false, loader?: string): string {
+export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = false, loader?: string, classMerge = false, fillUrl?: (index: number) => string | undefined): string {
   // A folder layout's fills for the layouts around it (#850 P2): its `fills` export, by each layout's specifier.
   const given = ir.nodes.filter((n): n is Extract<typeof n, { kind: 'component' }> => n.kind === 'component' && n.name.startsWith('__cl_fills_'))
   if (given.length) ir = { ...ir, nodes: ir.nodes.filter((n) => !given.includes(n as never)), imports: ir.imports.filter((i) => !i.name.startsWith('__cl_fills_')) }
@@ -18,7 +18,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
     ...(n.kind === 'await' ? [n.then?.name, n.catch?.name] : []),
   ].some((x) => x?.includes('__cl_row')))
   const fills = given.length ? `{ ${given.map((n) => `${n.props.find((p) => p.name === 'for')!.expr}: ${slotsObject(n, asWritten, { island: null, browser: plainFor })}`).join(', ')} }` : ''
-  const html = htmlExpr(ir.nodes, asWritten, { island: ir.stateful ? ir.name : null, top: true, browser: plainFor })
+  const html = htmlExpr(ir.nodes, asWritten, { island: ir.stateful ? ir.name : null, top: true, browser: plainFor, ...(classMerge ? { merge: true } : {}), ...(fillUrl ? { fillUrl } : {}) })
   const used = html + fills
   // A model with options is a signal, read and written as the browser does (#1789)
   const kept = ir.inputs.filter((i) => i.options).map((i) => propLocal(ir, i.name))
@@ -33,10 +33,13 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
     all.some((n) => n.kind === 'attr' && n.name !== '...' && !n.prop?.only) && 'attr as __cl_attrHtml',
     used.includes('__cl_spreadHtml(') && 'spreadHtml as __cl_spreadHtml',
     used.includes('__cl_passedHtml(') && 'passedHtml as __cl_passedHtml',
-    all.some((n) => n.kind === 'attr' && JSON.stringify(n.value).includes('__cl_classValue(')) && 'classValue as __cl_classValue',
+    used.includes('__cl_mergeClass(') && 'mergeClass as __cl_mergeClass',
+    used.includes('__cl_fillAt(') && 'fillAt as __cl_fillAt',
+    !!ir.rowSlots && 'rowFills as __cl_rowFills',
+    all.some((n) => (n.kind === 'attr' && JSON.stringify(n.value).includes('__cl_classValue(')) || (n.kind === 'component' && !!n.classExpr)) && 'classValue as __cl_classValue',
     all.some((n) => n.kind === 'attr' && n.name !== '...' && !!n.base) && 'baseUrl as __cl_baseUrl',
     all.some((n) => n.kind === 'attr' && n.name === '...' && !!n.base) && 'baseAttrs as __cl_baseAttrs',
-    all.some((n) => n.kind === 'attr' && JSON.stringify(n.value).includes('__cl_styleValue(')) && 'styleValue as __cl_styleValue',
+    all.some((n) => (n.kind === 'attr' && JSON.stringify(n.value).includes('__cl_styleValue(')) || (n.kind === 'component' && JSON.stringify(n.props).includes('__cl_styleValue('))) && 'styleValue as __cl_styleValue',
     all.some((n) => n.kind === 'attr' && JSON.stringify(n.value).includes('__cl_styleWithout(')) && 'styleWithout as __cl_styleWithout',
     all.some((n) => (n.kind === 'if' || n.kind === 'await') && n.block >= 0) && 'blockHtml as __cl_blockHtml',
     all.some((n) => n.kind === 'await' && n.block < 0) && 'awaitHtml as __cl_awaitHtml',
@@ -51,7 +54,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
     used.includes('__cl_join(') && 'join as __cl_join',
     script.includes('__cl_snapshot(') && 'snapshot as __cl_snapshot',
     used.includes('__cl_sync(') && 'sync as __cl_sync',
-    used.includes('__cl_attrs') && 'passed as __cl_passed',
+    (used.includes('__cl_attrs') || !!ir.attrs) && 'passed as __cl_passed',
     ir.passedBound && 'shipAttrs as __cl_shipAttrs',
     used.includes('d: __cl_d') && 'depth as __cl_depth',
   ].filter(Boolean).join(', ')
@@ -93,7 +96,8 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   // An island's data-cl-persist goes on its <cl-island> instead (#783): a swap keeps the island whole, wiring and all.
   const notPassed = [...ir.inputs.map((i) => i.name), ...(ir.stateful ? ['data-cl-persist'] : [])]
   // The data-cl- attributes authors write (TAG_MARKS in ir.ts), written on this component's tag, come in the options (__cl_opts.marks), never from props.
-  if (used.includes('__cl_attrs')) pre += `  const __cl_attrs = { ...__cl_passed(__cl_props, ${JSON.stringify(notPassed)}${ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''}), ...__cl_opts?.marks };\n`
+  if (used.includes('__cl_attrs') || ir.attrs) pre += `  const __cl_attrs = { ...__cl_passed(__cl_props, ${JSON.stringify(notPassed)}${ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''}), ...__cl_opts?.marks };\n`
+  if (ir.attrs) pre += `  const ${ir.attrs} = __cl_attrs;\n` // defAttrs() (#825 P5)
   pre += contextLines(ir, '__cl_opts?.cx')
   // $slots: which of its slots were given content, fixed for this render. An island sends it with its state.
   if (ir.slots) pre += `  const $slots = { ${ir.slots.map((n) => `${JSON.stringify(n)}: !!__cl_slots?.[${JSON.stringify(n)}]`).join(', ')} };\n`
@@ -106,7 +110,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   if (ir.server) pre += indentScript(ir.server.body)
   out += head + checks + pre
   out += ir.stateful
-    ? `  return __cl_island(${JSON.stringify(ir.name)}, ${JSON.stringify(clientUrl)}, ${props}, ${html}, ${stateArg(ir)}, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"]);\n`
+    ? `  return __cl_island(${JSON.stringify(ir.name)}, ${JSON.stringify(clientUrl)}, ${props}, ${html}, ${stateArg(ir)}, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"]${ir.rowSlots ? `, __cl_rowFills(__cl_slots, ${JSON.stringify(ir.rowSlots)})` : ''});\n`
     : `  return ${html};\n`
   out += '}\n'
   // Set up where a fill renders, inside the layouts around it: once per context they provide there (#850 P2).

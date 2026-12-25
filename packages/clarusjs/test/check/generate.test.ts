@@ -490,6 +490,42 @@ test('a component whose root is a <fragment> takes no attributes or DOM events: 
   ])
 })
 
+test('#825 P1: class and style forms on a component tag are checked as on an element', () => {
+  const card = '<section class="card"><slot /></section>\n'
+  const page = `@import card from '../components/card.tscl'
+@input on: boolean = false
+@input tone: string = 'a'
+<div>
+  <card class="a {{ tone }}" [class.on]="on" [class]="{ b: on }" [style.color]="tone" [style.--w]="on ? '1px' : null">x</card>
+  <card [class.on]="missing">y</card>
+  <card [style]="{ color: tone }">z</card>
+</div>
+`
+  expect(check({ 'src/components/card.tscl': card, 'src/pages/index.tscl': page })).toEqual([
+    expect.stringMatching(/^src\/pages\/index\.tscl:6:\d+ Cannot find name 'missing'/),
+  ])
+})
+
+test('#825 P5: defAttrs<\'input\'>(): the parent\'s attributes are typed as the input\'s, and the variable spreads onto it', () => {
+  const field = `<script lang="ts">
+  const attrs = defAttrs<'input'>()
+</script>
+<div class="field"><input [...]="attrs" /></div>
+`
+  const page = `@import field from '../components/field.tscl'
+<main>
+  <field autocomplete="email" maxlength="40" data-test="x" />
+  <field [maxlength]="{}" />
+  <field nonsense="1" />
+</main>
+`
+  const errors = check({ 'src/components/field.tscl': field, 'src/pages/index.tscl': page })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/pages\/index\.tscl:4:\d+ .*'\{\}' is not assignable/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:5:\d+ .*'nonsense' does not exist/),
+  ])
+})
+
 test('@extends button: the tag takes every button attribute, typed; others are reported', () => {
   const btn = '@extends button\n@input value: number = 0\n<button type="button">{{ value }}</button>\n'
   const page = `@import btn from '../components/btn.tscl'

@@ -12,6 +12,39 @@ export type { Check, Form, FormError, FormOptions, Path, StandardSchema, Typed }
 
 type Engine<T> = Form<T> & { connect(el: Element): () => void }
 
+/** @internal The engine's parts the steps module (steps.ts) works with. */
+export type StepCore = {
+  roots: Map<Element, number>
+  current: Signal<string> & { set(v: string): void }
+  checking: { set(v: boolean): void }
+  options: FormOptions<any, any, any>
+  signal: Signal<any>
+  fields(): { el: HTMLInputElement; path: string }[]
+  shown(path: string): boolean
+  errors(): Record<string, string>
+  refresh(): void
+  check(): void
+  settle(): Promise<void>
+  retry(): void
+  land(errors: Record<string, string> | null | undefined): boolean
+  mark(el: Element): void
+}
+/** @internal What the steps module gives the engine. */
+export type StepKit = {
+  show(id: string, push: boolean | 2, focus?: unknown): void
+  go(id: string): void
+  list(): { id: string; current: boolean; done: boolean; errors: number }[]
+  before(): boolean
+  checkAll(): Promise<boolean>
+  next(): Promise<boolean>
+  back(): void
+  connect(root: Element): void
+  stop(): void
+}
+let kit: ((c: StepCore) => StepKit) | undefined
+/** @internal steps.ts registers itself here when it's imported. */
+export const registerSteps = (make: (c: StepCore) => StepKit): void => { kit = make }
+
 const CONTAINERS = 'label, [data-cl-field], fieldset, cl-island'
 const FIELDS = 'input[data-cl-path],select[data-cl-path],textarea[data-cl-path]'
 // The form's own message element, errors no field shows (#857), and those named by a path a value computed from the
@@ -125,14 +158,11 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
   let last = initial
   const current = state('') // the step shown (multi-step forms)
   const submitting = state(false)
-  const passed = new Set<string>() // steps left with next()
-  let run: AbortController | undefined // the step checks running (options.steps), from next() or submit()
+  let st: StepKit | undefined // the steps part (steps.ts), once a covered form has steps
   let stepFailed = false // the form-level error ('') is a step check's failure: the next next() or submit() retries
   /** Before checking again: a step check's failure, said before, goes (any other server error stays). */
   const retry = () => { if (stepFailed) { delete server['']; stepFailed = false; refresh() } }
   const checking = state(false)
-
-  const now = () => untrack(() => current.get())
   /**
    * A field's message element: the first [data-cl-message] in the nearest container around it (label,
    * [data-cl-field], fieldset, island) that has one, if that container holds no other field (a radio group's share
@@ -276,65 +306,21 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     }
   }
   /** A check of the current values, done: a pending pause is cut short, and values changed meanwhile checked again. */
-  async function settle(): Promise<void> {
-    for (;;) {
-      clearTimeout(timer)
-      const start = revision
-      const p = check(), seq = checkSeq // this check's number: a newer one means check again
-      await p
-      if (seq === checkSeq && revision === start) return
-    }
+  // One at a time: two settles (a submit, and the check on a load on a later step) would each start a newer check than
+  // the other's, forever (#1842 review). A settle running is everyone's.
+  let settling: Promise<void> | undefined
+  function settle(): Promise<void> {
+    return (settling ??= (async () => {
+      for (;;) {
+        clearTimeout(timer)
+        const start = revision
+        const p = check(), seq = checkSeq // this check's number: a newer one means check again
+        await p
+        if (seq === checkSeq && revision === start) return
+      }
+    })().finally(() => { settling = undefined }))
   }
 
-  // Steps: [data-cl-step][id] sections of the covered form, one shown at a time, the current one in the URL hash. A
-  // disabled one (<fieldset disabled>: a branch the visitor doesn't take, #1010) is no step: hidden, passed over, and its
-  // fields' errors don't count (the browser leaves its controls out of validation and of the posted data too).
-  const all = () => [...roots.keys()].flatMap((root) => [...root.querySelectorAll<HTMLElement>('[data-cl-step][id]')])
-  const steps = () => all().filter((s) => !(s as HTMLFieldSetElement).disabled)
-  function showStep(id: string, push: boolean, focus?: unknown): void {
-    // Another step: a step check still running is about a move that is no longer happening.
-    if (run) { run.abort(); run = undefined; checking.set(false) }
-    if (!steps().some((s) => s.id === id)) return // a skipped one never opens (go(), focus(): #1777 review)
-    current.set(id)
-    for (const step of all()) {
-      step.hidden = step.id !== id
-      step.toggleAttribute('data-cl-current', step.id === id)
-    }
-    // A history entry, no jump. Where history can't be written (a sandboxed srcdoc frame: an opaque origin), the step
-    // still moves, without the hash.
-    if (push && location.hash !== `#${id}`) try { history.pushState(null, '', `#${id}`) } catch {}
-    refresh()
-    if (!focus) return
-    const step = steps().find((s) => s.id === id)
-    // Its legend or heading, so a screen reader names the step (else its first control)
-    const title = step?.querySelector<HTMLElement>('legend, h1, h2, h3, h4, h5, h6')
-    if (title && !title.hasAttribute('tabindex')) title.tabIndex = -1
-    ;(title ?? step?.querySelector<HTMLElement>('input, select, textarea, button, [tabindex]'))?.focus()
-  }
-  /** The step in the URL, if it's one of this form's (another hash, like a heading's, isn't the form's business). */
-  const hashStep = () => {
-    let id = ''
-    try { id = decodeURIComponent(location.hash.slice(1)) } catch {}
-    return steps().find((s) => s.id === id)?.id
-  }
-  const onHash = () => {
-    // No hash: the entry the page loaded on, before any step was pushed: the first step.
-    const id = hashStep() ?? (location.hash.length > 1 ? undefined : steps()[0]?.id)
-    // Focus in the step being hidden (or already lost to <body>) moves to the new one, as go() does; elsewhere it stays.
-    // This form's steps only (another form's keep their focus), the step itself too (#1512 review).
-    const a = document.activeElement
-    if (id && id !== now()) showStep(id, false, a == document.body || steps().some((s) => s.contains(a)))
-  }
-  const go = (id: string) => showStep(id, true, 1)
-  // A step disabled or enabled again (its condition changed): a current one that went hands over to the next step (else
-  // the one before), and the schema checks again, without (or with) its fields (#1777 review)
-  const watch = new MutationObserver(() => {
-    const every = all(), at = every.findIndex((s) => s.id === now())
-    const to = every.find((s, i) => i >= at && !(s as HTMLFieldSetElement).disabled) ?? steps().at(-1)
-    if (to && to.id !== now()) showStep(to.id, false)
-    check()
-  })
-  const errorsIn = (step: Element) => new Set(fields().filter((f) => step.contains(f.el) && shown(f.path) && errorsNow[f.path]).map((f) => f.path)).size
   const typedIn = new Set<Element>()
   /**
    * One refresh on the next microtask, for every change until then (a keystroke's input and its value write). Only
@@ -434,9 +420,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
   const onSubmit = (e: Event) => {
     if (native) return
     e.preventDefault()
-    // On a step before the last, a submit (Enter in a field) means Next: the later steps aren't checked yet (#858).
-    const list = steps(), at = list.findIndex((s) => s.id === now())
-    if (at >= 0 && at < list.length - 1) return void engine.next()
+    if (st?.before()) return void engine.next()
     const form = e.currentTarget, by = (e as SubmitEvent).submitter
     // A task later (#859): while the browser fires submit, requestSubmit() is ignored, and a check that is only
     // microtasks would still be inside it.
@@ -456,32 +440,6 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     engine.reset()
   }
   const listeners = [['input', onInput], ['change', onInput], ['focusout', onLeave], ['submit', onSubmit], ['reset', onReset]] as const
-  /**
-   * Run the step checks of these steps (options.steps) on the values as they are, all at once: their errors by path,
-   * null when one failed (thrown, rejected: a network error), undefined when a newer move or check superseded them.
-   */
-  async function stepChecks(ids: string[]): Promise<Record<string, string> | null | undefined> {
-    const checks = ids.flatMap((id) => options.steps?.[id] ?? [])
-    if (!checks.length) return {}
-    run?.abort()
-    const mine = (run = new AbortController())
-    checking.set(true)
-    try {
-      // A value changed while the server answered: that answer is about values no longer there, so ask again.
-      for (;;) {
-        const sent = untrack(() => signal.get())
-        const answers = await Promise.all(checks.map((check) => check(sent, { signal: mine.signal })))
-        if (run !== mine) return undefined
-        if (untrack(() => signal.get()) === sent) return Object.assign({}, ...answers)
-      }
-    } catch (err) {
-      if (run !== mine) return undefined
-      console.error('[clarusjs] a step check failed', err)
-      return null
-    } finally {
-      if (run === mine) { run = undefined; checking.set(false) }
-    }
-  }
   /** A step check's answer, applied: its errors land like the server's (shown, on their fields). False: stay. */
   const land = (errors: Record<string, string> | null | undefined) => {
     if (errors === undefined) return false
@@ -506,7 +464,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     const boxes = formBoxes().filter((b) => !b.hidden)
     const box = boxes.find((b) => !b.closest('[hidden]')) ?? boxes[0]
     const step = box?.closest<HTMLElement>('[data-cl-step][id]')
-    if (step?.hidden) showStep(step.id, true)
+    if (step?.hidden) st!.show(step.id, true)
     box?.focus()
   }
   /**
@@ -540,7 +498,6 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       el.setAttribute(el === root ? 'aria-busy' : 'aria-disabled', `${on}`) // "false" after: the same as none
     }
   }
-  const urlEvents = ['popstate', 'hashchange']
 
   const engine: Engine<T> = {
     error(path) { version.get(); return shown(path) ? errorsNow[path] ?? '' : '' },
@@ -574,39 +531,14 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       const group = fields().filter((f) => f.path === path).map((f) => f.el)
       const el = group.find((x) => x.checked) ?? group[0]
       const step = el?.closest<HTMLElement>('[data-cl-step][id]')
-      if (step?.hidden) showStep(step.id, true) // open the step it's in
+      if (step?.hidden) st!.show(step.id, true) // open the step it's in
       el?.focus()
     },
     get step() { return current.get() },
-    get steps() {
-      version.get()
-      const shownStep = current.get()
-      return steps().map((s) => { const errors = errorsIn(s); return { id: s.id, current: s.id === shownStep, done: passed.has(s.id) && !errors, errors } })
-    },
-    async next() {
-      const list = steps()
-      const at = list.findIndex((s) => s.id === now())
-      const step = list[at]
-      if (!step) return false
-      retry()
-      for (const f of fields()) if (step.contains(f.el)) checked.add(f.el) // this step's errors show now
-      await settle()
-      refresh()
-      // The step's fields as they are now: rows may have moved while the check ran.
-      const bad = fields().find((f) => step.contains(f.el) && errorsNow[f.path])
-      if (bad) { bad.el.focus(); return false }
-      // Its own checks pass: now the remote one (is this username taken?), if the step has one.
-      if (!land(await stepChecks([step.id]))) return false
-      passed.add(step.id)
-      if (list[at + 1]) go(list[at + 1]!.id)
-      return true
-    },
-    back() {
-      const list = steps()
-      const prev = list[list.findIndex((s) => s.id === now()) - 1]
-      if (prev) go(prev.id)
-    },
-    go,
+    get steps() { version.get(); return st?.list() ?? [] },
+    next: async () => !!(await st?.next()),
+    back: () => st?.back(),
+    go: (id) => st?.go(id),
     get submitting() { return submitting.get() },
     // Follows submitting (set as an attempt starts) and version (reset() refreshes)
     get submitted() { submitting.get(); version.get(); return shownAll.on },
@@ -624,7 +556,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
         refresh()
         if (!toFirstError()) return false
         // Every step's remote check, once: a value may have changed since its step was left.
-        if (!land(await stepChecks(steps().map((s) => s.id)))) return false
+        if (st && !(await st.checkAll())) return false
         // With remote step checks, a value may have changed while they ran: the schema checks the values again (settle()
         // waits until they stop changing), so parsed is its output for what is sent
         if (options.steps) {
@@ -667,12 +599,11 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       if (!count) {
         if (root instanceof HTMLFormElement) root.noValidate = true
         for (const [type, fn] of listeners) root.addEventListener(type, fn)
-        watch.observe(root, { attributeFilter: ['disabled'], subtree: true })
-        if (roots.size === 1) for (const type of urlEvents) addEventListener(type, onHash)
-        const list = steps()
-        if (list.length) {
-          root.setAttribute('data-cl-steps', '')
-          showStep(hashStep() || now() || list[0]!.id, false)
+        // Steps: the steps part, loaded if no island brought it (steps from another component's template)
+        if (st) st.connect(root)
+        else if (root.querySelector('[data-cl-step][id]')) {
+          const start = () => { if (!st && kit && roots.size) { st = kit(core); for (const r of roots.keys()) st.connect(r) } }
+          kit ? start() : import('./steps.ts').then(start)
         }
         refresh()
         check()
@@ -683,12 +614,17 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
         roots.delete(root)
         for (const [type, fn] of listeners) root.removeEventListener(type, fn)
         if (!roots.size) {
-          watch.disconnect()
-          for (const type of urlEvents) removeEventListener(type, onHash)
+          st?.stop()
           clearTimeout(timer) // nothing left to check
         }
       }
     },
+  }
+  // What the steps part reads and calls (steps.ts)
+  const core: StepCore = {
+    roots, current, checking, options, signal, fields, shown, refresh, check, settle, retry, land,
+    errors: () => errorsNow,
+    mark: (el) => checked.add(el),
   }
   return engine
 }

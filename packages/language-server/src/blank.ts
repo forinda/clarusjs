@@ -12,7 +12,7 @@ export const DIRECTIVE = /^[ \t]*(@(?:import|input|model|event|context|layout|ex
 // As the compiler reads them: @if/@for/@slot need a space or `(` after (an email's @if.com isn't one); @else and
 // @empty only follow a block's closing brace.
 export const OPENER = /^@(?:(if|for|slot|await)(?=[\s(])|(transition)(?=[\s({]))/ // @transition { … }: no arguments
-export const FOLLOWER = /^@(else\s+if(?=[\s(])|else(?=[\s{])|empty(?=[\s{])|then(?=[\s(])|catch(?=[\s(]))/ // @then / @catch: #430
+export const FOLLOWER = /^@(else\s+if(?=[\s(])|else(?=[\s{])|empty(?=[\s{])|placeholder(?=[\s{])|then(?=[\s(])|catch(?=[\s(]))/ // @then / @catch: #430; @placeholder: #1315
 // FOLLOWER at a position of the whole text: `@else` and its `if` may be lines apart (#1669 review).
 const FOLLOWER_AT = new RegExp(FOLLOWER.source.slice(1), 'y')
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])

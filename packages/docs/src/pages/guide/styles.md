@@ -59,7 +59,32 @@ Pass a class to a component with `class="…"` on its tag: it lands on the compo
 </style>
 ```
 
-Only a static `class` passes through; `[class]` and `{{ }}` in it aren't supported on a component yet.
+Every class and style form an element takes works on a component tag too {since=0.41.0}: `class="a {{ tone }}"`, a bound `[class]` (a string, an object or an array), `[class.name]` toggles, `[style]` and `[style.prop]`. They merge into the one class and style the component's top-level element gets, and in an island they follow its state.
+
+```tscl
+<tone-card class="note" [class.featured]="featured" [style.--edge]="featured ? '6px' : null">…</tone-card>
+```
+
+<div class="demo" id="class-forms-demo"><class-forms-demo /></div>
+
+### Merging utility classes {since=0.41.0}
+
+A passed class comes after the component's own, but with utility classes the order in `class` decides nothing: `px-2 px-4` applies whichever the stylesheet defines last. Two ways to let the parent's win:
+
+- **A merger, on the server:** name a module with [`classMerge`](/reference/vite-plugin#classmerge), whose default export is `(own, passed) => string`, such as tailwind-merge's `twMerge(own, passed)`. The server's HTML gets the merged class, and the merger never reaches the browser. A block an island renders again in the browser joins the classes as written.
+- **A cascade layer, with no code:** write the component's own rules in a layer, so any unlayered rule of the parent beats them whatever their order:
+
+```css
+@layer components {
+  :where(:scope) { padding-inline: 0.5rem; }
+}
+```
+
+The layer works for a component's scoped CSS, not for utility classes in its markup.
+
+This site's merger lets a passed `tone-*` class replace a component's own: `<tone-chip class="tone-accent">` renders `class="tone-chip … tone-accent"`, without the chip's `tone-plain`.
+
+<div class="demo" id="class-merge-demo"><tone-chip>plain</tone-chip> <tone-chip class="tone-accent">accent</tone-chip></div>
 
 <scope-demo />
 

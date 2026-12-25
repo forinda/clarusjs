@@ -19,19 +19,21 @@ export const asWritten: Rewriter = { expr: (e) => e, without: () => asWritten }
  * when an awaiting component is in it); inside an island, a component call is checked not to be a promise.
  */
 /** `browser`: a render module that runs in the browser (renderImports), or names that would shadow them: no located @for helpers (#842 P7 review). */
-export type ServerCtx = { island: string | null; top?: boolean; browser?: boolean }
+export type ServerCtx = { island: string | null; top?: boolean; browser?: boolean; /** #825 P6: root classes through the app's classMerge */ merge?: boolean; /** #1263: the URL of a numbered fill's browser module (row templates) */ fillUrl?: (index: number) => string | undefined }
 
 /** Could this HTML be a promise: does it call a component or place a slot (whose content may await)? */
 const mayWait = (nodes: IRNode[]) => walk(nodes).some((n) => n.kind === 'component' || n.kind === 'slot' || (n.kind === 'await' && n.block < 0))
 
 export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: ServerCtx): string {
   // An island's own level (top) joins its parts when it places a slot: the content may await (#430, #465).
-  const ctx = top?.top ? { island: top.island, browser: top.browser } : top
+  const ctx = top?.top ? { island: top.island, browser: top.browser, merge: top.merge, fillUrl: top.fillUrl } : top
   const parts = nodes.map((n) => {
     // A root attribute a parent may pass (#830 P3): on the server, left out when one is passed (passedHtml renders it).
     if (n.kind === 'static') return n.unless && ctx ? `(${JSON.stringify(n.unless)} in __cl_attrs ? "" : ${JSON.stringify(n.html)})` : JSON.stringify(n.html)
     // The fill (called with what the slot passes, when it takes data: #455), or the fallback.
     if (n.kind === 'slot') {
+      // #1263: a row template, in the browser: the fill's module renders it (runtime/row-fills.ts), else the fallback
+      if (n.row && !ctx) return `__cl_rowSlot(__cl_root, ${JSON.stringify(n.name)}, { ${n.props.map((p) => `${p.name === '__proto__' ? '["__proto__"]' : p.name}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }, () => ${n.fallback.length ? htmlExpr(n.fallback, rw) : '""'})`
       const data = n.props.length ? `{ ${n.props.map((p) => `${p.name === '__proto__' ? '["__proto__"]' : p.name}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }` : 'undefined'
       const placed = `__cl_slot(__cl_slots?.[${JSON.stringify(n.name)}], ${data}, () => ${n.fallback.length ? htmlExpr(n.fallback, rw, ctx) : '""'}, __cl_cx)`
       // In an island, its slot range (#465): the content in it is the outer island's (runtime/dom.ts owner()).
@@ -50,6 +52,8 @@ export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: Server
     if (n.kind === 'attr' && n.prop?.only) return '""'
     // A custom element's object or function is a property the browser sets (#831): no attribute for it.
     if (n.kind === 'attr' && n.prop?.custom) return `__cl_attrHtml(${JSON.stringify(n.name)}, ((__cl_v) => (typeof __cl_v === 'object' || typeof __cl_v === 'function' ? null : __cl_v))(${attrValue(n, rw.expr)})${tagArg(n)})`
+    // #825 P6: a top-level element's class (it ends with the passed one, markRoots) through the app's classMerge
+    if (n.kind === 'attr' && ctx?.merge && n.name === 'class' && 'parts' in n.value && (n.value.parts.at(-1) as { expr?: string })?.expr === '__cl_class') return `__cl_attrHtml("class", __cl_mergeClass(${attrValue(n, rw.expr)}, __cl_opts?.class))`
     if (n.kind === 'attr') return `__cl_attrHtml(${JSON.stringify(n.name)}, ${attrValue(n, rw.expr)}${tagArg(n)})`
     if (n.kind === 'if') {
       if (n.block === -1) {
@@ -110,7 +114,7 @@ export function componentCall(n: Extract<IRNode, { kind: 'component' }>, rw: Rew
   const props = n.props.map((p) => (p.name === '...' ? `...${wrapExpr(rw.expr(p.expr))}` : `${/^[A-Za-z_$][\w$]*$/.test(p.name) ? p.name : JSON.stringify(p.name)}: ${wrapExpr(rw.expr(p.expr))}`)).join(', ') // a spread first (#406); data-x quoted
   const slotsArg = slotsObject(n, rw, ctx, capture)
   // Render options: when to attach, and (for the forms engine) the path this component is bound to.
-  const opts = ['cx: __cl_cx', ...(ctx ? ['d: __cl_d'] : []), ...(n.attach ? [`attach: ${JSON.stringify(n.attach)}`] : []), ...(n.class || n.passClass ? [`class: ${JSON.stringify(n.class ?? '')}${n.passClass ? ' + __cl_class' : ''}`] : []), ...(n.marks ? [`marks: { ${n.marks.map((m) => (m.name === '...' ? `...${m.expr}` : `${JSON.stringify(m.name)}: ${wrapExpr(rw.expr(m.expr))}`)).join(', ')} }`] : []), ...(n.paths ? [`paths: { ${n.paths.map((p) => `${JSON.stringify(p.name)}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }`] : [])]
+  const opts = ['cx: __cl_cx', ...(ctx ? ['d: __cl_d'] : []), ...(n.attach ? [`attach: ${JSON.stringify(n.attach)}`] : []), ...(n.class || n.classExpr || n.passClass ? [`class: ${n.classExpr ? wrapExpr(rw.expr(n.classExpr)) : JSON.stringify(n.class ?? '')}${n.passClass ? ' + __cl_class' : ''}`] : []), ...(n.marks ? [`marks: { ${n.marks.map((m) => (m.name === '...' ? `...${m.expr}` : `${JSON.stringify(m.name)}: ${wrapExpr(rw.expr(m.expr))}`)).join(', ')} }`] : []), ...(n.paths ? [`paths: { ${n.paths.map((p) => `${JSON.stringify(p.name)}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }`] : [])]
   if (opts.length) return `${renderName(n.name)}({ ${props} }, ${slotsArg ?? 'undefined'}, { ${opts.join(', ')} })`
   return slotsArg ? `${renderName(n.name)}({ ${props} }, ${slotsArg})` : `${renderName(n.name)}({ ${props} })`
 }
@@ -137,7 +141,12 @@ export function slotsObject(n: Extract<IRNode, { kind: 'component' }>, rw: Rewri
     ...(n.given ? [`...${n.given}`] : []), // first: what's written here wins
     // Content is a function of the context where it is placed (#465), and of what its slot passes (#455).
     ...(n.children.length ? [`"default": ${fill(undefined, n.children, 'default')}`] : []),
-    ...n.fills.map((f) => `${JSON.stringify(f.name)}: ${fill(f.params, f.nodes, f.name)}`),
+    ...n.fills.map((f) => {
+      // #1263: on the server, a fill that takes data carries its browser module's URL, for an island's row template
+      const url = ctx && !ctx.browser && f.index !== undefined ? ctx.fillUrl?.(f.index) : undefined
+      const fn = fill(f.params, f.nodes, f.name)
+      return `${JSON.stringify(f.name)}: ${url ? `__cl_fillAt(${fn}, ${JSON.stringify(url)})` : fn}`
+    }),
   ]
   return slots.length ? `{ ${slots.join(', ')} }` : undefined
 }
@@ -183,7 +192,7 @@ export function tagArg(n: Extract<IRNode, { kind: 'attr' }>): string {
 export function walk(nodes: IRNode[]): IRNode[] {
   return nodes.flatMap((n) => [
     n,
-    ...(n.kind === 'if' ? n.branches.flatMap((b) => walk(b.nodes))
+    ...(n.kind === 'if' ? [...n.branches.flatMap((b) => walk(b.nodes)), ...walk(n.placeholder ?? [])]
       : n.kind === 'await' ? [...walk(n.pending), ...walk(n.then?.nodes ?? []), ...walk(n.catch?.nodes ?? [])]
       : n.kind === 'for' ? [...walk(n.nodes), ...walk(n.empty ?? [])]
       : n.kind === 'component' ? [...walk(n.children), ...n.fills.flatMap((f) => walk(f.nodes))]

@@ -142,6 +142,11 @@ test('literal { and } in text format (R4), and a quoted > before verbatim', asyn
   }
 })
 
+test('#1315: @placeholder follows its @if as @else does: stable, and the space before it kept to one', async () => {
+  await same('@if (a) {<p>a</p>} @else {<p>b</p>} @placeholder {<p>…</p>}\n')
+  await same('@if (a) {<p>a</p>}\n\n@placeholder {<p>…</p>}\n')
+})
+
 test('blank lines before @else and @empty: stable (R6)', async () => {
   await same('@if (a) {<p>a</p>}\n\n@else {<p>b</p>}\n')
   await same('<ul>@for (x of xs; track x) {<li>{{ x }}</li>}\n\n@empty {<li>none</li>}</ul>\n')

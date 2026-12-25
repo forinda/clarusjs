@@ -277,6 +277,7 @@ with.
 | `<!--[cn-->…<!--]-->` | a child component inside an island whose props or slot content read state; the browser re-renders it, or, when it is a nested island, passes it the new props in place (its inputs are read-only signals; its state is kept) |
 | `<!--[fn-->…<!--]-->` | `@for` list `n` inside an island; each row is wrapped in `<!--[r-->…<!--]-->` (with `track`, `<!--[r:KEY-->`: the row's key, `String(key)` with `%`, `-`, `<>&"'`, CR and NUL written `%` and their hex code, so it can't end the comment or the element around it and parses as written, so a list whose length changed before attach keeps the server's rows it still has, by key; a list as long is adopted by position, and keys that write the same marker (`1` and `"1"`) adopt none), `@empty` content in `<!--[e-->…<!--]-->`. Markers inside a row repeat per row and are looked up within that row |
 | `<!--[s-->…<!--]s-->` | content an island places at a `<slot />`: owned by the island around this one (see below) |
+| `<cl-island f>` | the fills of an island's row slots (#1263), as `{"slot name": URL}` serialized like `p`: each URL a module of the fill's author, `render(data) → HTML`, for the rows the browser adds. Omitted when the island has no row slot or none is filled |
 
 An island's slot content (#465) sits in a slot range, `<!--[s-->…<!--]s-->`, one per `<slot />`. A `<slot />` in an
 island is outside its `@if`, `@for` and `@await` blocks and outside the content it gives child components, so the
@@ -285,8 +286,18 @@ another island (with that island's markers). **Ownership:** a node belongs to it
 each slot range it sits inside moves ownership one island outward (`owner()` in `runtime/dom.ts`); every lookup
 (markers, event delegation, `[use]`, child events, events replayed before attach, forms paths) uses it. So each
 island wires only its own markers, at any nesting depth, and no element is added between parent and child. An
-island's slot passes no data and has no fallback content. A component without a script places content with no
-marker.
+island's slot outside a `@for` passes no data; its fallback content is fixed, picked by the server. A component
+without a script places content with no marker.
+
+**Row slots (#1263).** A `<slot name="option" [option]="o" />` inside an island's `@for` is a row template: its
+fill, `@slot('option', { option }) { … }`, gives each row's content. Rows the server renders hold it in a slot range,
+as any slot content. Rows the browser adds get it from the fill's module: the fill compiled for the browser on its
+own (`page.tscl?fill=N`, the page's N-th fill), named in the island's `f` attribute and imported by the loader with
+the island's module, before attach. Its `render(data)` returns the content's HTML for the row's slot data; the
+island puts it in the row's slot range, so ownership is the same for both kinds of row. A fill module holds the fill
+only: it reads the slot's data, the fill author's imports and module constants, never the page's server values (the
+compiler says so; pass them through the slot), and in this version it binds no events, state or `[use]`, so the HTML
+it returns has no markers to wire. A row slot nobody fills renders its fallback, fixed content, in both kinds of row.
 
 Every component marks its top-level elements with the class `cl-c-<scope id>`
 (the id from its file path; the `cl-c-` class prefix is reserved), merged with
@@ -405,7 +416,7 @@ selects a fragment, so it works on static hosts and caches like any file.
 | Part | Meaning |
 |---|---|
 | `data-cl-swap` | the region a fragment replaces (one per page); without it, the body |
-| `<path>/index.frag.html` | `<title>…</title>` + the page's stylesheet links + `<meta name="cl-build">` (built sites) + `<link rel="modulepreload">` for what its islands that attach at once import (prerendered fragments; #906), which the navigator imports with those islands + the page's keyed head tags (`<meta>` by `name`, not its viewport, or by `property`, and `<link rel="canonical">`; #849 P8), which the navigator puts in for the old page's + the swap region's HTML |
+| `<path>/index.frag.html` | `<title>…</title>` + the page's stylesheet links + `<meta name="cl-build">` (built sites) + `<link rel="modulepreload">` for what its islands that attach at once import (built sites; #906), which the navigator imports with those islands + the page's keyed head tags (`<meta>` by `name`, not its viewport, or by `property`, and `<link rel="canonical">`; #849 P8), which the navigator puts in for the old page's + the swap region's HTML |
 | `<meta name="cl-build" content="ID">` | in built pages and fragments: the build's id, a hash of the client entries' URLs. A fragment whose id differs from the page's comes from another deploy: the navigator loads the page normally instead of mixing two builds' modules (#923) |
 | `data-cl-persist="key"` | an element kept across swaps: the one already on the page moves into the new region, in place of the new page's element with the same key. Written on a component's tag, it goes on the island's `<cl-island>` (the island moves whole, wiring and all), or on a static component's root element |
 | `data-cl-reload` or `rel="external"` on a link (or around it) | the link loads as the browser loads it: no fragment is asked for, and no client route takes it |

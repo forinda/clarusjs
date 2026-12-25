@@ -1,0 +1,27 @@
+{{-- A filterable list (an island) whose rows come from a row template: the user's fill renders each person (#1263). --}}
+<script lang="ts">
+  type Person = { id: string; name: string; role: string }
+  const props = defProps<{ people: Person[] }>()
+  let query = state('')
+  let added = state<Person[]>([])
+  const add = () => {
+    const name = query.trim()
+    if (!name) return
+    added = [...added, { id: `new-${added.length}`, name, role: 'New' }]
+    query = ''
+  }
+</script>
+<div class="row-pick">
+  <label>Filter, or name someone new <input [(value)]="query" /></label>
+  <button type="button" (click)="add()">Add</button>
+  <ul>
+    @for (person of [...props.people, ...added].filter((p) => p.name.toLowerCase().includes(query.toLowerCase())); track person.id) {
+      <li><slot name="person" [person]="person">•</slot></li>
+    }
+  </ul>
+</div>
+
+<style scoped>
+  ul { list-style: none; padding: 0; display: grid; gap: 0.25rem; }
+  li { display: flex; gap: 0.5rem; align-items: center; }
+</style>

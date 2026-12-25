@@ -3,7 +3,7 @@
 import { existsSync, realpathSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { autoImport, type ComponentNames } from '../compiler/components.ts'
-import { compile, type CompileOptions } from '../compiler/index.ts'
+import { compile, rowTemplates, type CompileOptions } from '../compiler/index.ts'
 import { parse, slotNames } from '../compiler/parse.ts'
 import { resolvePackage } from './build.ts'
 import type { IslandWhy, RouteParts } from './manifest.ts'
@@ -91,6 +91,17 @@ export function isStateful(file: string, text: string, options: FrontOptions): b
  * Each page's stylesheets (absolute paths), from its own `@import './x.css'` and its components', transitively.
  * Dependencies come first, so a layout's base CSS is linked before what the page adds.
  */
+/** The file an import in `file` names: relative to it, root-relative ('/src/layouts/docs.tscl'), a path alias, or a package's. */
+export function importedFile(root: string, file: string, from: string, aliases: Alias[] = []): string | undefined {
+  const path = from.replace(/\?.*$/, '')
+  if (/^[./]/.test(path)) return path.startsWith('/') ? resolve(root, `.${path}`) : resolve(dirname(file), path)
+  // A path alias (~/, tsconfig paths, Vite's resolve.alias), else a package specifier (from this file, then the app).
+  const alias = resolveAlias(path, aliases)
+  if (alias) return alias
+  const found = resolvePackage(root, file, path)
+  return found && realpathSync(found)
+}
+
 export function pageGraph(root: string, files: Files, aliases: Alias[] = []): Map<string, { css: string[]; components: string[] }> {
   const deps = new Map<string, { css: string[]; components: string[] }>()
   const names = files.names(root)
@@ -102,18 +113,11 @@ export function pageGraph(root: string, files: Files, aliases: Alias[] = []): Ma
         // Components used by their tag (automatic imports, libraries too) are the page's as well.
         parsed = parseFile(file, files.read(file, root), names)
       } catch { parsed = null } // errors surface on compile
-      // Relative to the file, or root-relative ('/src/layouts/docs.tscl', as Vite resolves it).
-      const near = (from: string) => {
-        const path = from.replace(/\?.*$/, '')
-        return path.startsWith('/') ? resolve(root, `.${path}`) : resolve(dirname(file), path)
-      }
-      // A path alias (~/, tsconfig paths, Vite's resolve.alias), else a package specifier (from this file, then the app).
-      const packageFile = (spec: string) => { const found = resolvePackage(root, file, spec); return found && realpathSync(found) }
-      const bare = (from: string) => resolveAlias(from.replace(/\?.*$/, ''), aliases) ?? packageFile(from.replace(/\?.*$/, ''))
+      const target = (from: string) => importedFile(root, file, from, aliases)
       deps.set(file, {
-        css: parsed?.cssImports.map((c) => (/^[./]/.test(c.from) ? near(c.from) : bare(c.from))).filter((f): f is string => !!f) ?? [],
+        css: parsed?.cssImports.map((c) => target(c.from)).filter((f): f is string => !!f) ?? [],
         // Components in packages too ('@clarusjs/theme-docs/layout.tscl'): their stylesheets are the page's as well.
-        components: parsed?.imports.map((imp) => (/^[./]/.test(imp.from) ? near(imp.from) : bare(imp.from))).filter((f): f is string => !!f) ?? [],
+        components: parsed?.imports.map((imp) => target(imp.from)).filter((f): f is string => !!f) ?? [],
       })
     }
     return deps.get(file)!
@@ -345,4 +349,36 @@ export function clientPages(appRoot: string, modes: ModeTable, files: Files): Ma
     if (modeFor(route, modes) === 'client') pages.set(route, file)
   }
   return pages
+}
+
+/**
+ * #1263: the fills (file, number) given to an island's row template (a <slot> in its @for), each a browser module in
+ * the build. A fill that takes data, on the tag of a stateful component whose row template has its name.
+ */
+export function rowFills(root: string, files: Files, aliases: Alias[] = []): [string, number][] {
+  const out: [string, number][] = []
+  const rows = new Map<string, string[]>()
+  const rowSlotsOf = (file: string): string[] => {
+    if (!rows.has(file)) {
+      let found: string[] = []
+      try {
+        const text = files.read(file, root), options = files.compileOptions(file, root)
+        if (/<slot\b/.test(text) && isStateful(file, text, options)) found = rowTemplates(text, { file, ...options, target: 'client' }).rowSlots
+      } catch {} // its compile reports it
+      rows.set(file, found)
+    }
+    return rows.get(file)!
+  }
+  for (const file of files.components(root)) {
+    if (!file.endsWith('.tscl')) continue
+    const text = files.read(file, root)
+    if (!/@slot\(\s*(['"])[\w-]+\1\s*,/.test(text)) continue // no fill that takes data
+    let fills
+    try { fills = rowTemplates(text, { file, ...files.compileOptions(file, root), target: 'server' }).fills } catch { continue }
+    for (const f of fills) {
+      const target = importedFile(root, file, f.from, aliases)
+      if (target && existsSync(target) && rowSlotsOf(target).includes(f.name)) out.push([file, f.index])
+    }
+  }
+  return out
 }

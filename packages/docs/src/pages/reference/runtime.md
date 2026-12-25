@@ -372,7 +372,7 @@ An island's script already runs in a scope, as does each `@if` branch and `@for`
 ## defProps() {since=0.25.0}
 
 ::: tip Renamed in 0.25
-`defProps()`, `defModel()`, `defEvents()` and `defContext()` were `props()`, `model()`, `events()` and `context()` from 0.20 until 0.25: on clarusjs 0.24 or older, a `defProps()` call isn't compiled away, and fails with "Cannot find name 'defProps'" in `clarusjs check` and "defProps is not defined" when the page renders. Upgrade clarusjs, or use the old names there. Since 0.38 the old names are a compile error that names the new one (the [`deprecated-factory`](/guide/lint#rules) rule fixes them); `clarusjs migrate` renames the calls.
+`defProps()`, `defModel()`, `defEvents()` and `defContext()` (`defAttrs()` came later, in 0.41) were `props()`, `model()`, `events()` and `context()` from 0.20 until 0.25: on clarusjs 0.24 or older, a `defProps()` call isn't compiled away, and fails with "Cannot find name 'defProps'" in `clarusjs check` and "defProps is not defined" when the page renders. Upgrade clarusjs, or use the old names there. Since 0.38 the old names are a compile error that names the new one (the [`deprecated-factory`](/guide/lint#rules) rule fixes them); `clarusjs migrate` renames the calls.
 :::
 
 ```ts
@@ -507,6 +507,14 @@ A value a component around this one provides, read through a [typed key](#contex
 </script>
 <p [class]="theme">…</p>
 ```
+
+## defAttrs() {since=0.41.0}
+
+```ts
+defAttrs<Tag extends string>(): Readonly<Record<string, unknown>>
+```
+
+The attributes a parent passes to this component, for it to place with `[...]` instead of on its root: `const attrs = defAttrs<'input'>()`, then `<input [...]="attrs" />`. `Tag` decides which names pass (that element's attributes, plus `id`, `role`, `data-*`, `aria-*`) and how `clarusjs check` types them on the parent. Compiled away; one per component, not with `@extends`. See [Placing passed attributes](/guide/components#placing-passed-attributes-defattrs).
 
 ## provide() {since=0.15.0}
 

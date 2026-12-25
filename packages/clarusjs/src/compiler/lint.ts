@@ -3,7 +3,7 @@
 // LintRuleDef: the built-in ones below, and a project's own (the plugin's `lintRules`).
 
 import { ClarusError } from './errors.ts'
-import { awaitLists, FOR_IMPLICIT, importNames, kebabOf, parse, rootNodes, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
+import { awaitLists, FOR_IMPLICIT, ifBranches, importNames, kebabOf, parse, rootNodes, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
 import { boundNames, formName, parseScript, referencesNames, scriptDeclarations, scriptNames, snapshots, splitImports, storeRead, unnotifiedLets } from './script.ts'
 import { deprecatedFactory, OLD } from './factories.ts'
 import { parseExpressionAt, tokenizer } from 'acorn'
@@ -17,7 +17,7 @@ import { isIsland } from './ir.ts'
  * @stability stable
  * @see https://clarusjs.com/guide/lint#rules
  */
-export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import' | 'state-snapshot' | 'spread-shadowed' | 'foreign-store'
+export type LintRule = 'unused-input' | 'variant-selector' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import' | 'state-snapshot' | 'spread-shadowed' | 'foreign-store'
 /**
  * Each rule's level, built-in or a project's, keyed by rule name.
  * @stability stable
@@ -124,7 +124,7 @@ const IGNORE_RE = /\{\{--\s*clarusjs-ignore\b([\w\s,-]*?)\s*--\}\}/g
 function* elements(nodes: TemplateNode[]): Generator<LintElement> {
   for (const n of nodes) {
     if (n.type === 'element') { yield n; yield* elements(n.children) }
-    else if (n.type === 'if') for (const b of n.branches) yield* elements(b.children)
+    else if (n.type === 'if') for (const b of ifBranches(n)) yield* elements(b.children)
     else if (n.type === 'for') { yield* elements(n.children); if (n.empty) yield* elements(n.empty) }
     else if (n.type === 'fill') yield* elements(n.children)
     else if (n.type === 'await') for (const kids of awaitLists(n)) yield* elements(kids)
@@ -135,7 +135,7 @@ function* elements(nodes: TemplateNode[]): Generator<LintElement> {
 function* fors(nodes: TemplateNode[]): Generator<Extract<TemplateNode, { type: 'for' }>> {
   for (const n of nodes) {
     if (n.type === 'element' || n.type === 'fill') yield* fors(n.children)
-    else if (n.type === 'if') for (const b of n.branches) yield* fors(b.children)
+    else if (n.type === 'if') for (const b of ifBranches(n)) yield* fors(b.children)
     else if (n.type === 'for') { yield n; yield* fors(n.children); if (n.empty) yield* fors(n.empty) }
     else if (n.type === 'await') for (const kids of awaitLists(n)) yield* fors(kids)
   }
@@ -190,7 +190,7 @@ function* expressions(nodes: TemplateNode[], shown: boolean | 'writes' = false, 
       // @transition (name, options) around it reads names too.
       if (n.transition?.name) yield n.transition.name
       if (n.transition?.options) yield n.transition.options
-      for (const b of n.branches) { if (b.cond) yield b.cond; yield* expressions(b.children, shown, name) }
+      for (const b of ifBranches(n)) { if (b.cond) yield b.cond; yield* expressions(b.children, shown, name) }
     }
     else if (n.type === 'for') {
       if (n.transition?.name) yield n.transition.name
@@ -218,7 +218,7 @@ function named(nodes: TemplateNode[], components: Set<string>): boolean {
   return nodes.some((n) => {
     if (n.type === 'text') return n.value.trim() !== ''
     if (n.type === 'expr' || n.type === 'raw') return true
-    if (n.type === 'if') return n.branches.some((b) => named(b.children, components))
+    if (n.type === 'if') return ifBranches(n).some((b) => named(b.children, components))
     if (n.type === 'for') return named(n.children, components)
     if (n.type === 'await') return awaitLists(n).some((kids) => named(kids, components))
     if (n.type !== 'element') return false
@@ -328,7 +328,7 @@ function htmlNesting({ source, parsed, components, report }: LintContext): void 
   }
   const walk = (nodes: TemplateNode[], stack: LintElement[], block = false): void => {
     for (const n of nodes) {
-      if (n.type === 'if') for (const b of n.branches) walk(b.children, stack, true)
+      if (n.type === 'if') for (const b of ifBranches(n)) walk(b.children, stack, true)
       else if (n.type === 'for') { walk(n.children, stack, true); if (n.empty) walk(n.empty, stack, true) }
       else if (n.type === 'await') for (const kids of awaitLists(n)) walk(kids, stack, true)
       else if (n.type === 'element' && !opaque(n.tag)) {
@@ -577,6 +577,39 @@ export const lintRules: LintRuleDef[] = [
     },
   },
   {
+    // #825 P7: a root binding [data-x] to a prop typed as a union of strings, styled by [data-x='v'] rules in the
+    // component's scoped CSS: a rule's value that isn't in the union (a typo styles nothing), and a member with no rule
+    // (its default aside: that look is the base one).
+    name: 'variant-selector',
+    check({ parsed, report }) {
+      const scoped = parsed.styles.filter((st) => st.mode === 'scoped')
+      if (!scoped.length) return
+      const union = (type: string): string[] | null => {
+        const parts = type.split('|').map((t) => t.trim()).filter((t) => t !== 'undefined' && t !== 'null')
+        return parts.length && parts.every((t) => /^(['"]).*\1$/.test(t)) ? parts.map((t) => t.slice(1, -1)) : null
+      }
+      for (const root of rootNodes(parsed.nodes)) {
+        if (root.type !== 'element') continue
+        for (const a of root.attrs) {
+          if (a.kind !== 'prop' || !/^data-[\w-]+$/.test(a.name)) continue
+          const m = /^\s*(?:([A-Za-z_$][\w$]*)\s*\.\s*)?([A-Za-z_$][\w$]*)\s*$/.exec(a.expr)
+          if (!m || (m[1] && m[1] !== parsed.props?.name)) continue
+          const input = parsed.inputs.find((i) => i.name === m[2])
+          const values = input && union(input.type)
+          if (!values) continue
+          const rules: { value: string; at: number }[] = []
+          const selector = new RegExp(`\\[\\s*${a.name}\\s*=\\s*(['"]?)([^\\]'"\\s]*)\\1\\s*\\]`, 'g')
+          for (const st of scoped) for (const r of st.css.matchAll(selector)) rules.push({ value: r[2]!, at: st.start + r.index! + r[0].indexOf(r[2]!, a.name.length + 1) })
+          if (!rules.length) continue
+          const list = values.map((v) => `'${v}'`).join(' | ')
+          for (const r of rules) if (!values.includes(r.value)) report(r.at, `[${a.name}='${r.value}'] matches no value of ${input.name} (${list})`)
+          const fallback = input.default?.trim().replace(/^(['"])(.*)\1$/, '$2')
+          for (const v of values) if (v !== fallback && !rules.some((r) => r.value === v)) report(a.start, `${input.name} '${v}' has no [${a.name}='${v}'] rule in this component's <style scoped>`)
+        }
+      }
+    },
+  },
+  {
     name: 'unused-input',
     check({ parsed, source, reads, report }) {
       // A defProps<T>() prop is read as props.name, or with props as a whole (passed on, spread).
@@ -641,7 +674,7 @@ export const lintRules: LintRuleDef[] = [
       const walk = (nodes: TemplateNode[], outer: For | null): void => {
         for (const n of nodes) {
           if (n.type === 'element' || n.type === 'fill') walk(n.children, outer)
-          else if (n.type === 'if') for (const b of n.branches) walk(b.children, outer)
+          else if (n.type === 'if') for (const b of ifBranches(n)) walk(b.children, outer)
           else if (n.type === 'await') for (const kids of awaitLists(n)) walk(kids, outer)
           else if (n.type === 'for') {
             if (outer) check(n, outer)
@@ -661,7 +694,7 @@ export const lintRules: LintRuleDef[] = [
       const script = parsed.script
       if (!script?.factories?.length) return
       const source = script.ts ?? script.code
-      const called = new Set(script.factories.map(([s, e]) => /=\s*(defProps|defModel|defEvents|defContext|props|model|events|context)\s*[<(]/.exec(source.slice(s, e))?.[1]).filter(Boolean))
+      const called = new Set(script.factories.map(([s, e]) => /=\s*(defProps|defModel|defEvents|defContext|defAttrs|props|model|events|context)\s*[<(]/.exec(source.slice(s, e))?.[1]).filter(Boolean))
       let declared: ReturnType<typeof scriptDeclarations>
       try { declared = scriptDeclarations(script.code) } catch { return } // the compiler reports it
       const KIND = { import: 'an import', function: 'a function', class: 'a class', variable: 'a variable' }

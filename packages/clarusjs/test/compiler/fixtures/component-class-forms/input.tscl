@@ -1,0 +1,10 @@
+<script lang="ts">
+  import NiceCard from './nice-card.tscl'
+  let on = state(false)
+  let tone = state('calm')
+</script>
+<div>
+  <nice-card class="base {{ tone }}" [class.on]="on" [style.--w]="on ? '2px' : null">bound</nice-card>
+  <nice-card class="wide">static</nice-card>
+  <button type="button" (click)="on = !on">toggle</button>
+</div>

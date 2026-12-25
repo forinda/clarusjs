@@ -59,6 +59,7 @@ export type ClarusOptions = {
     };
     robots?: boolean;
     collapseWhitespace?: boolean;
+    classMerge?: string;
     compress?: boolean;
     api?: ApiOptions;
 };
@@ -197,6 +198,7 @@ export type ImportDecl = {
     name: string;
     from: string;
     start: number;
+    lazy?: 'load' | 'idle';
 };
 
 // InputDecl (not exported here, reached from the exports above)
@@ -259,7 +261,7 @@ export type LintFix = {
 export type LintLevel = 'off' | 'warn' | 'error';
 
 // LintRule (not exported here, reached from the exports above)
-export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import' | 'state-snapshot' | 'spread-shadowed' | 'foreign-store';
+export type LintRule = 'unused-input' | 'variant-selector' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import' | 'state-snapshot' | 'spread-shadowed' | 'foreign-store';
 
 // LintRuleDef (not exported here, reached from the exports above)
 export type LintRuleDef = {
@@ -316,6 +318,13 @@ export type ParsedFile = {
     extends?: {
         tag: string;
         start: number;
+    };
+    attrs?: {
+        name: string;
+        nameStart: number;
+        start: number;
+        tag?: string;
+        tagStart?: number;
     };
     nodes: TemplateNode[];
 };
@@ -398,6 +407,10 @@ export type TemplateNode = {
     }[];
     start: number;
     transition?: Transition;
+    placeholder?: {
+        start: number;
+        children: TemplateNode[];
+    };
 } | {
     type: 'await';
     expr: string;

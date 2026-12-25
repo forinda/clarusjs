@@ -2,6 +2,7 @@
 // What a keystroke re-checks (#1752's fast path), and the error summary's edges (#1756), from the #1774 review.
 import { afterEach, expect, test } from 'vitest'
 import { connect, form } from '../../src/forms/index.ts'
+import '../../src/forms/steps.ts' // as the compiler imports it with a template that has steps
 import type { FormOptions } from '../../src/forms/types.ts'
 import { scope, state } from '../../src/runtime/signals.ts'
 

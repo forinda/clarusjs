@@ -2,7 +2,7 @@
 // template needs from them. Pure: paths in, names out; the plugin, `clarusjs check` and the language server find the
 // files and share these, so they agree on what a tag means.
 import { ClarusError } from './errors.ts'
-import { awaitLists, type ParsedFile, type TemplateNode } from './parse.ts'
+import { awaitLists, ifBranches, type ParsedFile, type TemplateNode } from './parse.ts'
 
 /**
  * Tag name → the component's root path ('/src/components/forms/text-field.tscl'), or every candidate when ambiguous.
@@ -118,7 +118,7 @@ export function autoImport(parsed: ParsedFile, names: ComponentNames, file: stri
           imported.add(node.tag)
         }
         walk(node.children)
-      } else if (node.type === 'if') for (const b of node.branches) walk(b.children)
+      } else if (node.type === 'if') for (const b of ifBranches(node)) walk(b.children)
       else if (node.type === 'for') {
         walk(node.children)
         if (node.empty) walk(node.empty)

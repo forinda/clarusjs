@@ -17,10 +17,10 @@ export type IRNode =
   // region: inside an island, a component whose props read state or that wraps content gets markers so the browser
   // can re-render it (-1 otherwise).
   // models: [(name)]="path" bindings: each write from the child runs `set` (a statement using __cl_v).
-  | { kind: 'component'; name: string; props: { name: string; expr: string }[]; models?: { name: string; set: string }[]; listens?: { name: string; handler: string }[]; children: IRNode[]; fills: { name: string; params?: string; nodes: IRNode[] }[]; region: number; attach?: string; paths?: { name: string; expr: string }[]; class?: string; /** A root component (#826): it takes this one's __cl_class too. */ passClass?: true; marks?: { name: string; expr: string }[]; given?: string }
+  | { kind: 'component'; name: string; props: { name: string; expr: string }[]; models?: { name: string; set: string }[]; listens?: { name: string; handler: string }[]; children: IRNode[]; fills: { name: string; params?: string; index?: number; nodes: IRNode[] }[]; region: number; attach?: string; paths?: { name: string; expr: string }[]; class?: string; /** a bound class (#825 P1): every class form folded into one expression */ classExpr?: string; /** A root component (#826): it takes this one's __cl_class too. */ passClass?: true; marks?: { name: string; expr: string }[]; given?: string }
   // Where a stateless component renders content it is given ('default' or a name); fallback shows when none is given.
   // props: what the slot passes to the content filling it (#455): <slot name="row" [item]="r" />.
-  | { kind: 'slot'; name: string; props: { name: string; expr: string }[]; fallback: IRNode[] }
+  | { kind: 'slot'; name: string; props: { name: string; expr: string }[]; fallback: IRNode[]; /** #1263: in an island's @for row */ row?: true }
   // A dynamic attribute: [name]="expr" (value) or name="a {{ b }}" (parts, joined into a string).
   // name '...': a spread (#405); skip: the names written on the element (lowercase), where: its place, for warnings.
   // content: a textarea's value, written as its text in HTML (a value attribute means nothing there); the browser
@@ -39,7 +39,7 @@ export type IRNode =
   // @if / @else. block = -1 outside islands (plain server-side choice); inside an island, the block's marker index.
   // fixed: in an island, an @if that reads only $slots (fixed for a render): chosen on the server, no markers; the
   // browser wires the branch it was given (`fixed` is its events' scope prefix, `s<n>`).
-  | { kind: 'if'; branches: { cond: string | null; nodes: IRNode[] }[]; block: number; transition?: { name: string | null; options: string | null }; fixed?: string }
+  | { kind: 'if'; branches: { cond: string | null; nodes: IRNode[] }[]; block: number; /** #1315: shown in the browser while a branch's lazy children load */ placeholder?: IRNode[]; transition?: { name: string | null; options: string | null }; fixed?: string }
   // @await (#430): `block` shares @if's markers (<!--[bN:K-->, K = 0 pending, 1 then, 2 catch); -1 outside islands.
   | { kind: 'await'; expr: string; pending: IRNode[]; then: { name: string; nodes: IRNode[] } | null; catch: { name: string; nodes: IRNode[] } | null; block: number; transition?: { name: string | null; options: string | null } }
   // @for / @empty. block = -1 outside islands; inside an island, the list's marker index. `item` and `$index` are in
@@ -54,8 +54,12 @@ export type ComponentIR = {
   inputs: InputDecl[]
   /** defProps<T>() in the script: the object it's read through (props.name) and its keys. */
   props?: { name: string; keys: string[] }
+  /** #1263: the island's row templates (<slot>s in a @for row), by name: its `f` attribute names their fills. */
+  rowSlots?: string[]
   /** `@extends tag`: the attribute names passed through to the root besides the usual ones. */
   extends?: string[]
+  /** `const attrs = defAttrs()` (#825 P5): the variable the passed attributes are. */
+  attrs?: string
   /** @internal The passed attributes an island ships for its root's own bindings (#830 P3), see ParsedFile. */
   passedBound?: string[] | '*'
   imports: ImportDecl[]
@@ -240,7 +244,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // A hole is reactive if it reads anything the script declares: a signal directly, or a function/value that may read one.
   // text()'s effect tracks the real dependencies, so over-marking only costs a pair of comment markers.
   // defProps<T>()'s object too: its statement is spaces in the script, and reading it reads inputs
-  const scriptScope = parsed.script ? new Set([...signals.keys(), ...scriptNames(parsed.script.code), ...(parsed.props ? [parsed.props.name] : [])]) : new Set<string>()
+  const scriptScope = parsed.script ? new Set([...signals.keys(), ...scriptNames(parsed.script.code), ...(parsed.props ? [parsed.props.name] : []), ...(parsed.attrs ? [parsed.attrs.name] : [])]) : new Set<string>()
   // An island's inputs are read-only signals its parent updates in place: what reads them is reactive, and writing
   // to one is an error (to change a value locally, copy it into state()).
   // By local: a prop the script also names is __cl_p_name (propLocal)
@@ -452,6 +456,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   const slotsMagic = !scriptScope.has('$slots')
   let fixedCount = 0
   let realScope: string | undefined
+  let fillCount = 0
+  const rowSlots = new Set<string>() // #1263: the island's row templates, by slot name
   let readsSlots = false
 
   const emitStatic = (html: string) => {
@@ -489,10 +495,15 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   let parentTag: string | undefined
   let inSvg = false
   let viaBlock: { kind: string; start: number } | undefined
+  // The innermost @for row or @await branch, where a ?lazy child can't go yet (#1315): rows and resolved branches render
+  // synchronously in the browser
+  let rendersNow: string | null = null
   const inBlock = <T>(kind: string, start: number, fn: () => T): T => {
     const outer = viaBlock
+    const was = rendersNow
     viaBlock ??= { kind, start }
-    try { return fn() } finally { viaBlock = outer }
+    if (kind !== 'if') rendersNow = kind
+    try { return fn() } finally { viaBlock = outer; rendersNow = was }
   }
 
   // A whitespace run (not \u00a0) becomes one character, \n if it had one.
@@ -530,11 +541,26 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         b.children.forEach((child) => visit(child, rawText))
         return { cond: b.cond === null ? null : rowReadsFor(b.cond), nodes: branchNodes }
       })
-      const branches = fixed ? lower() : inBlock('if', node.start, lower)
+      // #1315: @placeholder is a branch only the browser renders, while a branch's lazy children load
+      let placeholder: IRNode[] | undefined
+      const lowerAll = () => {
+        const b = lower()
+        if (node.placeholder) {
+          const lazy = new Set(parsed.imports.filter((x) => x.lazy).map((x) => x.name))
+          const holds = (nodes: TemplateNode[]): boolean => nodes.some((c) => (c.type === 'element' && lazy.has(c.tag)) || ('children' in c && Array.isArray(c.children) && holds(c.children as TemplateNode[])) || (c.type === 'if' && c.branches.some((x) => holds(x.children))))
+          if (!stateful || !node.branches.some((x) => holds(x.children))) fail('@placeholder shows in an island while a branch\'s lazy children load: this @if has none (import one with ?lazy)', node.placeholder.start)
+          placeholder = []
+          out = placeholder
+          scopeKey = `${block}.${node.branches.length}`
+          node.placeholder.children.forEach((child) => visit(child, rawText))
+        }
+        return b
+      }
+      const branches = fixed ? lower() : inBlock('if', node.start, lowerAll)
       out = parent
       scopeKey = parentScope
       realScope = parentReal
-      out.push({ kind: 'if', branches, block, ...(tr ? { transition: { name: tr.name, options: tr.options } } : {}), ...(fixed ? { fixed } : {}) })
+      out.push({ kind: 'if', branches, block, ...(placeholder ? { placeholder } : {}), ...(tr ? { transition: { name: tr.name, options: tr.options } } : {}), ...(fixed ? { fixed } : {}) })
       return
     }
     if (node.type === 'await') {
@@ -648,13 +674,13 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const models: { name: string; set: string }[] = []
       let attach: string | undefined
       let cls: string | undefined
+      let classExpr: string | undefined
       let passClass = false
       let given: string | undefined
       const marks: { name: string; expr: string }[] = [] // TAG_MARKS written on the tag, for the child's root
       const paths: { name: string; expr: string }[] = []
       const listens: { name: string; handler: string }[] = []
       for (const a of node.attrs) {
-        if (/^(class|style)\./.test(a.name)) fail(`a component takes a static class="…" only: [${a.name}] is for elements`, a.start)
         if (a.kind === 'prop' && a.name === 'use') fail('[use] is for elements: put it on an element inside the component', a.start)
         // [...]="props" (#406): every key a prop, first, so props written on the tag win.
         if (a.kind === 'prop' && a.name === '...') {
@@ -679,8 +705,10 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         }
         if (a.name === 'class') {
           // Passed through to the component's top-level elements (see markRoots in index.ts).
-          if (a.kind !== 'static' || typeof a.value !== 'string') fail('a component takes a static class="…" only ([class] and {{ }} in it aren\'t supported on a component yet)', a.start)
-          else cls = a.value
+          // A bound one (#825 P1) is every class form folded into one (foldComponent in class-style.ts).
+          if (a.kind === 'prop') { readExpr(a.expr, a.start); classExpr = a.expr }
+          else if (a.kind === 'static' && typeof a.value === 'string') cls = a.value
+          else fail('class on a component is a value: class="…", or a bound [class]', a.start)
           continue
         }
         if (a.name === '__cl_passclass') { passClass = true; continue } // a root component takes this one's __cl_class (#826)
@@ -722,7 +750,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       }
       // Content is rendered here, in this component's scope, and handed to the child for its slots.
       const hasContent = node.children.some((c) => c.type !== 'text' || c.value.trim())
-      const readsState = [...props, ...marks].some((p) => referencesNames(p.expr, scriptScope) || referencesNames(p.expr, loopNames))
+      const readsState = [...props, ...marks, ...(classExpr ? [{ expr: classExpr }] : [])].some((p) => referencesNames(p.expr, scriptScope) || referencesNames(p.expr, loopNames))
       // An island that provides (#465): any child may read the context, so each re-renders when what it reads changes.
       const region = stateful && (hasContent || readsState || models.length > 0 || listens.length > 0 || provides) ? regionCount++ : -1
       const parentScope = scopeKey
@@ -742,7 +770,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         inSvg = outerSvg
         return nodes_
       }
-      const fills: { name: string; params?: string; nodes: IRNode[] }[] = []
+      const fills: { name: string; params?: string; index?: number; nodes: IRNode[] }[] = []
       for (const child of node.children) {
         if (child.type !== 'fill') continue
         if (fills.some((f) => f.name === child.name)) fail(`slot "${child.name}" is filled twice`, child.start)
@@ -761,19 +789,24 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
             stateful = true
           } else nodes = lowerList(child.children)
         } else nodes = lowerList(child.children)
-        fills.push({ name: child.name, ...(child.params !== undefined ? { params: child.params } : {}), nodes })
+        // #1263: a fill that takes data is numbered, in template order: the browser's module of it (compile option `fill`)
+        fills.push({ name: child.name, ...(child.params !== undefined ? { params: child.params, index: fillCount++ } : {}), nodes })
       }
       const rest = node.children.filter((c) => c.type !== 'fill')
       // Whitespace around @slot blocks is not content for the default slot.
       const children = rest.every((c) => c.type === 'text' && !c.value.trim()) ? [] : lowerList(rest)
       if (children.length && fills.some((f) => f.name === 'default')) fail('the default slot is filled twice: by @slot(\'default\') and by content outside any @slot', node.start)
       scopeKey = parentScope
-      out.push({ kind: 'component', name: node.tag, props, ...(models.length ? { models } : {}), ...(listens.length ? { listens } : {}), children, fills, region, ...(attach ? { attach } : {}), ...(paths.length ? { paths } : {}), ...(cls ? { class: cls } : {}), ...(passClass ? { passClass } : {}), ...(marks.length ? { marks } : {}), ...(given ? { given } : {}) })
+      if (stateful && rendersNow && parsed.imports.some((x) => x.lazy && x.name === node.tag)) fail(`${node.tag} is imported with ?lazy, which in an island goes in an @if branch or outside blocks: an @${rendersNow === 'for' ? 'for row' : 'await branch'} renders at once. Import it without ?lazy`, node.start)
+      out.push({ kind: 'component', name: node.tag, props, ...(models.length ? { models } : {}), ...(listens.length ? { listens } : {}), children, fills, region, ...(attach ? { attach } : {}), ...(paths.length ? { paths } : {}), ...(cls ? { class: cls } : {}), ...(classExpr ? { classExpr } : {}), ...(passClass ? { passClass } : {}), ...(marks.length ? { marks } : {}), ...(given ? { given } : {}) })
       return
     }
     if (node.tag === 'slot') {
       // In an island (#465) the content is server HTML the browser never re-renders: so not where the browser re-renders.
-      if (stateful && (scopeKey?.startsWith('s') ? realScope : scopeKey) !== undefined) fail('in an island, <slot /> goes outside @if, @for and @await blocks and component content: the browser re-renders those, and slot content only exists on the server', node.start)
+      // #1263: directly in a @for row, a row template: its fill renders each row, in the browser through the fill's module
+      const where = scopeKey?.startsWith('s') ? realScope : scopeKey
+      const row = stateful && !!where && /^f\d+$/.test(where)
+      if (stateful && where !== undefined && !row) fail('in an island, <slot /> goes outside @if, @for and @await blocks and component content: the browser re-renders those, and slot content only exists on the server', node.start)
       let name = 'default'
       const props: { name: string; expr: string }[] = []
       for (const a of node.attrs) {
@@ -796,9 +829,11 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       node.children.forEach((child) => visit(child, rawText))
       out = parent
       // ponytail: island slots are plain holes for server HTML. Data, and fallbacks that change, would need the slot in the browser.
-      if (stateful && props.length) fail('in an island, a slot passes no data: render the component outside the island to use [name]="…" on <slot>', node.start)
+      if (stateful && !row && props.length) fail('in an island, a slot outside a @for passes no data: render the component outside the island to use [name]="…" on <slot>, or place the slot in the @for, as a row template', node.start)
+      if (row && !props.length) fail(`a slot in an island's @for is a row template: pass it the row, <slot name="${name}" [item]="…">`, node.start)
+      if (row) rowSlots.add(name)
       if (stateful && wired() !== before) fail('in an island, a slot\'s fallback content is rendered once, on the server: it can\'t read state or inputs, or bind events. Keep it to plain content, or show changing content with @if (!$slots.name) { … } beside the slot', node.start)
-      out.push({ kind: 'slot', name, props, fallback })
+      out.push({ kind: 'slot', name, props, fallback, ...(row ? { row } : {}) })
       return
     }
     // Tag names are case-insensitive in HTML: <SCRIPT> is a <script>, so the rules below (checked by lowercase name)
@@ -1125,7 +1160,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     name: file.split('/').pop()!.replace(/\.tscl$/, ''),
     inputs: parsed.inputs,
     ...(parsed.props ? { props: parsed.props } : {}),
-    ...(parsed.extends ? { extends: Object.keys(extendedAttrs(parsed.extends.tag)) } : {}),
+    ...(rowSlots.size ? { rowSlots: [...rowSlots] } : {}),
+    ...(parsed.extends ? { extends: Object.keys(extendedAttrs(parsed.extends.tag)) } : parsed.attrs?.tag ? { extends: Object.keys(extendedAttrs(parsed.attrs.tag)) } : {}),
+    ...(parsed.attrs ? { attrs: parsed.attrs.name } : {}),
     ...(options.passedBound ? { passedBound: options.passedBound } : {}),
     imports: parsed.imports,
     script: parsed.script ? split.body : undefined,

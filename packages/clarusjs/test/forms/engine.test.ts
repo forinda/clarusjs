@@ -3,6 +3,7 @@
 // Schema and the server, shown on their fields with ARIA, by the show rule.
 import { afterEach, expect, test, vi } from 'vitest'
 import { connect, form } from '../../src/forms/index.ts'
+import '../../src/forms/steps.ts' // as the compiler imports it with a template that has steps
 import { scope, state } from '../../src/runtime/signals.ts'
 
 afterEach(() => { document.body.innerHTML = ''; vi.useRealTimers() })

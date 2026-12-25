@@ -80,8 +80,8 @@ Attributes you write on a component's tag land on its root element: an `id` to l
 - **The passed attribute wins** over the one the component's root writes itself {since=0.38.0}: `<card role="note">` on a root written `role="region"` renders `role="note"`, and a passed `null` removes it. Before 0.38 the root's own won. Except `style`, which is added after a written `style` (a string, an object or an array, as `[style]` takes on an element), and ARIA id lists (`aria-describedby`, `aria-labelledby`, `aria-controls`, `aria-owns`), which are joined: both ids are kept.
 - **The `data-cl-` attributes you write**, the forms engine's `data-cl-step`, `data-cl-field` and `data-cl-message` and fragment navigation's `data-cl-swap`, land on the root when written on the tag (`<address-step id="address" data-cl-step />`), as is or bound. From a spread (`[...]`) they're dropped, and the ones the framework sets or wires never pass, wherever they come from: data passed in can't mark a step or fake the runtime's wiring. (`data-cl-persist` passes like any `data-*`.)
 - **A declared input is never an attribute:** a component that declares `id` in `defProps()` gets `id` as its input.
-- **One root:** they land on the component's [one root element](#one-root-element) (or a component there, which passes them on); with an `@if` chain at the top, outside islands, on the branch that renders.
-- **Mostly server HTML:** they ship no JavaScript, except in an island whose root binds one of them itself: it carries the passed value to the browser, so its binding doesn't overwrite it {since=0.38.0}. An island whose root is a component takes none yet. A root with its own `[...]` spread takes them after its own keys, so the passed ones win there too (all but `style`, which such a root doesn't take) {since=0.38.0}. A passed `style` reaches a root that binds single properties (`[style.color]`): the island sets only those in the browser, so the passed ones stay, and a property the root binds is the root's even when its value is `null`. A root that binds a whole `[style]` takes no passed `style`.
+- **One root:** they land on the component's [one root element](#one-root-element) (or a component there, which passes them on); with an `@if` chain at the top, on the branch that renders, in an island too {since=0.41.0}.
+- **Mostly server HTML:** they ship no JavaScript, except in an island whose root binds one of them itself: it carries the passed value to the browser, so its binding doesn't overwrite it {since=0.38.0}. So does an island whose root is an `@if` chain or a component, for the roots it renders in the browser {since=0.41.0}. A root with its own `[...]` spread takes them after its own keys, so the passed ones win there too (all but `style`, which such a root doesn't take) {since=0.38.0}. A passed `style` reaches a root that binds single properties (`[style.color]`): the island sets only those in the browser, so the passed ones stay, and a property the root binds is the root's even when its value is `null`. A root that binds a whole `[style]` takes no passed `style`.
 
 <tone-demo />
 
@@ -146,6 +146,33 @@ A fragment takes no attributes.
 - **The root is that element:** one `<input>` here (or, in a stateless component, with no `<script>` and no `@model`, an `@if` … `@else` of one each). Anything else is a build error.
 - **Elements:** `button`, `input`, `textarea`, `select`, `option`, `a`, `img`, `form`, `label`, `details`, `dialog`, plus the attributes every element takes (`title`, `autofocus`, `popover`…).
 - **The rules above still hold:** the passed attribute wins over the root's own (`type` here, since 0.38; not on a root with a two-way binding such as `[(value)]`, which is compiled for its own `type`), and a declared input is never an attribute.
+
+### Placing passed attributes: `defAttrs()` {since=0.41.0}
+
+A component whose root isn't where the attributes belong (a field wrapped in a `<div>` with its label) takes them with `defAttrs()` and puts them where it wants. Its root no longer takes them; a passed `class` still merges with the root's.
+
+```tscl
+{{-- components/labeled-input.tscl --}}
+<script lang="ts">
+  const { label = '', hint = '' } = defProps<{ label?: string; hint?: string }>()
+  const attrs = defAttrs<'input'>()
+</script>
+<div class="labeled-input">
+  <label for="li-field">{{ label }}</label>
+  <input id="li-field" [...]="attrs" aria-describedby="li-hint" />
+  <small id="li-hint">{{ hint }}</small>
+</div>
+
+{{-- a page --}}
+<labeled-input label="Email" hint="We never share it." type="email" autocomplete="email" required />
+```
+
+<div class="demo" id="def-attrs-demo"><labeled-input label="Email" hint="We never share it." type="email" autocomplete="email" placeholder="you@example.com" required /></div>
+
+- **The tag decides which names pass:** `defAttrs<'input'>()` takes every attribute an `<input>` takes, as `@extends` does, plus `id`, `role`, `data-*` and `aria-*`; `clarusjs check` types them on the parent's tag. `defAttrs()` without a tag takes only those usual names.
+- **Where you spread them,** the element's own attributes win, as with any `[...]`: the `id` written on the `<input>` above stays.
+- **One per component,** and not with `@extends`, which puts them on the root.
+- **In an island,** the attributes passed when it attaches reach the elements it renders in the browser too.
 
 ## Importing data
 

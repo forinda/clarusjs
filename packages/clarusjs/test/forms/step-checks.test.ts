@@ -4,6 +4,7 @@
 // per keystroke. Its errors land like the server's; a newer move aborts it; a failing one keeps the visitor on the step.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { connect, form } from '../../src/forms/index.ts'
+import '../../src/forms/steps.ts' // as the compiler imports it with a template that has steps
 import type { FormOptions } from '../../src/forms/types.ts'
 import { scope, state } from '../../src/runtime/signals.ts'
 

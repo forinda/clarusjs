@@ -406,7 +406,7 @@ test('for-outer-row: the innermost loop of three is checked against its own item
 
 test('LintRule names every built-in rule, and only those', () => {
   // satisfies: each LintRule is listed, and nothing else; the test: each is a built-in rule, and each built-in is listed.
-  const named = { 'unused-input': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1, 'attribute-name': 1, 'non-reactive-update': 1, 'html-nesting': 1, 'script-css-import': 1, 'state-snapshot': 1, 'spread-shadowed': 1, 'foreign-store': 1 } satisfies Record<LintRule, 1>
+  const named = { 'unused-input': 1, 'variant-selector': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1, 'attribute-name': 1, 'non-reactive-update': 1, 'html-nesting': 1, 'script-css-import': 1, 'state-snapshot': 1, 'spread-shadowed': 1, 'foreign-store': 1 } satisfies Record<LintRule, 1>
   expect(Object.keys(named).sort()).toEqual(lintRules.map((r) => r.name).sort())
 })
 
@@ -795,4 +795,32 @@ test('#884 P4 review: foreign-store reads the code, not its layout, its strings 
   expect(found(island("  import { counter } from './store.ts'", '{{ /* counter.get() */ n }}'))).toEqual([])
   expect(found(island("  import { counter } from './store.ts'\n  const rows = [{ get: () => 1 }]", "{{ rows.map(counter => counter.get()).join(',') }}"))).toEqual([])
   expect(found(island("  import { counter } from './store.ts'", '<span [use]="(el) => { el.onclick = () => counter.getState() }"></span>'))).toEqual([])
+})
+
+test('#825 P7 variant-selector: a [data-x=\'v\'] rule checked against the union of the prop the root binds data-x to', () => {
+  const badge = (css: string, script = "const { variant = 'neutral' } = defProps<{ variant?: 'neutral' | 'danger' | 'success' }>()") => `<script lang="ts">
+  ${script}
+</script>
+<span class="badge" [data-variant]="variant"><slot /></span>
+
+<style scoped>
+${css}
+</style>
+`
+  const at = (src: string) => lint(src, 'src/components/badge.tscl').filter((m) => m.rule === 'variant-selector').map((m) => `${m.line}:${m.column} ${m.message}`)
+  // a typo, and success with no rule (neutral is the default: its look is the base one)
+  expect(at(badge(":scope[data-variant='danger'] { color: red; }\n:scope[data-variant=\"dangr\"] { color: red; }"))).toEqual([
+    "4:21 variant 'success' has no [data-variant='success'] rule in this component's <style scoped>",
+    "8:22 [data-variant='dangr'] matches no value of variant ('neutral' | 'danger' | 'success')",
+  ])
+  expect(at(badge(":scope[data-variant='danger'], :scope[data-variant=success] { color: red; }"))).toEqual([])
+  // read as props.variant, an unquoted value
+  expect(at(badge(':scope[data-variant=dangr] { color: red; }', "const props = defProps<{ variant?: 'neutral' | 'danger' }>()").replace('"variant"', '"props.variant"'))).toEqual([
+    "4:21 variant 'neutral' has no [data-variant='neutral'] rule in this component's <style scoped>",
+    "4:21 variant 'danger' has no [data-variant='danger'] rule in this component's <style scoped>",
+    "7:21 [data-variant='dangr'] matches no value of variant ('neutral' | 'danger')",
+  ])
+  // nothing to say: a prop that isn't a union of strings, or no rule for the attribute at all
+  expect(at(badge(":scope[data-variant='x'] {}", 'const { variant = \'\' } = defProps<{ variant?: string }>()'))).toEqual([])
+  expect(at(badge(':scope { color: red; }'))).toEqual([])
 })

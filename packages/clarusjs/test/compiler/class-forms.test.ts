@@ -52,12 +52,6 @@ test('in an island, a toggle and an object class update when state changes', asy
   expect(button.className.split(' ').sort()).toEqual(['b', 'cl-c-i'])
 })
 
-test('[class.x] on a component tag is a located error (a component takes a static class)', () => {
-  let err: unknown
-  try { compile("@import card from './card.tscl'\n@input on: boolean\n<card [class.on]=\"on\" />\n", { file: 'p.tscl', target: 'server' }) } catch (e) { err = e }
-  expect(err).toBeInstanceOf(ClarusError)
-  expect((err as Error).message).toMatch(/p\.tscl:3:7 .*static class/)
-})
 
 test('#408 review: interpolation in a folded class joins like any attribute (null is empty, numbers are text)', async () => {
   const out = await html('@input maybe: string | null = null\n@input a: number = 1\n@input b: number = 2\n<div><p class="base {{ maybe }}" [class.on]="true">x</p><i class="n{{ a }}{{ b }}" [class.on]="true">y</i></div>\n')

@@ -51,6 +51,10 @@ test('directives: @import, @input and @model with TypeScript types, @type and @i
   expect(scopesOf(src, 'p')).toContain('entity.name.tag') // the template after the directives is HTML again
 })
 
+test('#1315: @placeholder is a flow keyword, as @else is', () => {
+  expect(scopesOf('@if (a) {<p>a</p>} @placeholder {<p>…</p>}\n', 'placeholder')).toContain('keyword.control.flow.tscl')
+})
+
 test('holes and blocks: {{ expression }}, @if/@else/@for with TypeScript inside, @empty, @slot', () => {
   const src = "@if (user.admin) {<b>{{ user.name.toUpperCase() }}</b>} @else {<i>guest</i>}\n@for (item of items; track item.id) {<li>{{ item }}</li>} @empty {<li>none</li>}\n<card>@slot('title') {Hi}</card>\n"
   expect(scopesOf(src, 'if')).toContain('keyword.control.flow.tscl')

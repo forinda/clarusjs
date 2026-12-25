@@ -30,18 +30,20 @@ const big = new Set<string>() // components warned about (#837·2)
  * component has state, the state values it rendered with (`s`), so the browser starts from the same values.
  * @internal Compiled components call this; apps don't.
  */
-export function island(name: string, src: string, props: Record<string, unknown>, html: string, state?: Record<string, unknown>, attach?: string, paths?: Record<string, unknown>, persist?: unknown): string
-export function island(name: string, src: string, props: Record<string, unknown>, html: string | Promise<string>, state?: Record<string, unknown>, attach?: string, paths?: Record<string, unknown>, persist?: unknown): string | Promise<string>
-export function island(name: string, src: string, props: Record<string, unknown>, html: string | Promise<string>, state?: Record<string, unknown>, attach?: string, paths?: Record<string, unknown>, persist?: unknown): string | Promise<string> {
+export function island(name: string, src: string, props: Record<string, unknown>, html: string, state?: Record<string, unknown>, attach?: string, paths?: Record<string, unknown>, persist?: unknown, fills?: Record<string, string>): string
+export function island(name: string, src: string, props: Record<string, unknown>, html: string | Promise<string>, state?: Record<string, unknown>, attach?: string, paths?: Record<string, unknown>, persist?: unknown, fills?: Record<string, string>): string | Promise<string>
+export function island(name: string, src: string, props: Record<string, unknown>, html: string | Promise<string>, state?: Record<string, unknown>, attach?: string, paths?: Record<string, unknown>, persist?: unknown, fills?: Record<string, string>): string | Promise<string> {
   // Slot content that awaits (#430) makes the island's HTML a promise: wrap it once it's there.
-  if (html instanceof Promise) return html.then((h) => island(name, src, props, h, state, attach, paths, persist))
+  if (html instanceof Promise) return html.then((h) => island(name, src, props, h, state, attach, paths, persist, fills))
   const s = state === undefined ? '' : ` s="${escape(toBrowser(state))}"`
   const a = attach && attach !== 'load' ? ` a="${escape(attach)}"` : '' // when to attach: see runtime/loader.ts
   // A component bound two ways carries each binding's path for the forms engine (clarusjs/forms), given by its parent.
   const d = Object.entries(paths ?? {}).map(([model, path]) => ` data-cl-path-${escape(model)}="${escape(String(path))}"`).join('')
   // data-cl-persist written on the component's tag (#783): fragment navigation keeps this island across swaps.
   const k = persist == null || persist === false ? '' : ` data-cl-persist="${escape(String(persist))}"`
-  const out = `<cl-island c="${escape(name)}" src="${escape(src)}" p="${escape(toBrowser(props))}"${s}${a}${d}${k}>${html}</cl-island>`
+  // #1263: the fills of its row templates, by slot name: their browser modules render the rows it adds
+  const f = fills ? ` f="${escape(toBrowser(fills))}"` : ''
+  const out = `<cl-island c="${escape(name)}" src="${escape(src)}" p="${escape(toBrowser(props))}"${s}${a}${f}${d}${k}>${html}</cl-island>`
   // #837·2, development only: a page carries props and state as HTML, parsed before the island attaches. Measured as
   // the island's tags (p, s and a few attributes), so a production build's output stays as it was.
   if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV && out.length - html.length > BIG && !big.has(name)) {
@@ -240,4 +242,34 @@ export function snapshot<T>(v: T, seen = new Map<object, unknown>()): T {
   // defined: an own __proto__ key stays a key
   for (const k of Object.keys(v)) Object.defineProperty(out, k, { value: snapshot((v as Record<string, unknown>)[k], seen), enumerable: true, writable: true, configurable: true })
   return out as T
+}
+
+let merger: ((own: string, passed: string) => string) | undefined
+
+/**
+ * #825 P6: the app's class merger (`classMerge` in the Vite plugin's options), for the class a parent passes to a
+ * component's top-level elements: `(own, passed) => string`, such as tailwind-merge's. The server entry registers it.
+ * @internal
+ */
+export function setClassMerge(fn: ((own: string, passed: string) => string) | undefined): void {
+  merger = fn
+}
+
+/**
+ * A top-level element's class, `full` its own then the passed one: through the merger when there is one and a class
+ * was passed, else as written.
+ * @internal
+ */
+export function mergeClass(full: string, passed: string | undefined): string {
+  if (!merger || !passed || !full.endsWith(` ${passed}`)) return full
+  return merger(full.slice(0, -passed.length - 1), passed)
+}
+
+/** #1263: a fill (a function of what its slot passes) with the URL of its browser module. @internal */
+export const fillAt = <F>(fn: F, url: string): F => (typeof fn === 'function' ? Object.assign(fn, { u: url }) : fn) // a forwarding fill may be none
+
+/** #1263: the URLs of an island's row templates' fills, by slot name; undefined for none. @internal */
+export function rowFills(slots: Record<string, unknown> | undefined, names: string[]): Record<string, string> | undefined {
+  const out = names.flatMap((n) => { const u = (slots?.[n] as { u?: unknown } | undefined)?.u; return typeof u === 'string' ? [[n, u]] : [] })
+  return out.length ? Object.fromEntries(out) : undefined
 }

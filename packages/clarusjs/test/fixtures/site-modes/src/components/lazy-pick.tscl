@@ -1,0 +1,6 @@
+<script lang="ts">
+  import LazyLabel from "./lazy-label.tscl?lazy"
+  let on = state(false)
+</script>
+<div>@if (on) { <lazy-label [v]="1" /> } @placeholder { <p>wait</p> }
+<button type="button" (click)="on = !on">toggle</button></div>

@@ -2458,6 +2458,20 @@ test('multistep forms: steps as islands of their own, one form through a store; 
   await expect(tickets.getByRole('status')).toHaveText('Booked: 1 workshop ticket for Grace Hopper.') // one state, written by both islands
 })
 
+test('#1842: a link to a later step, with the earlier one empty, opens the earlier step and replaces the hash', async ({ page }) => {
+  const demo = await stepsDemo(page, '/guide/multistep-forms#signup-confirm')
+  await expect(demo.locator('#signup-details')).toBeVisible()
+  await expect(demo.locator('#signup-confirm')).toBeHidden()
+  await expect(page).toHaveURL(/#signup-details$/)
+  await expect(demo.locator('#signup-details [aria-invalid="true"]')).toHaveCount(0) // nothing typed: no errors shown yet
+  await demo.getByLabel('Name', { exact: true }).fill('Ada')
+  await demo.getByLabel('Email', { exact: true }).fill('ada@example.com')
+  await demo.getByRole('button', { name: 'Next' }).first().click()
+  await expect(page).toHaveURL(/#signup-account$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/#signup-details$/) // the later step's entry was replaced, not kept behind it
+})
+
 test('multistep forms (#858): Enter in a field of the first step means Next: no later step is checked or sent', async ({ page }) => {
   const demo = await stepsDemo(page, '/guide/multistep-forms')
   await demo.getByLabel('Name', { exact: true }).fill('Ada')
@@ -2492,8 +2506,10 @@ test('form validation: Next stays on a step with errors, shown on their fields a
   await expect(demo.locator('#signup-account')).toBeVisible()
 })
 
-test('form validation: a reload on a step\'s hash opens it; a heading\'s hash leaves the form on its first step', async ({ page }) => {
-  let demo = await stepsDemo(page, '/guide/form-validation#signup-account')
+test('form validation: a step\'s hash opens it; a heading\'s hash leaves the form on its first step', async ({ page }) => {
+  // After the load (a link on the page, Back): a load on it with the earlier step empty opens that one (#1842, above)
+  let demo = await stepsDemo(page)
+  await page.evaluate(() => { location.hash = '#signup-account' })
   await expect(demo.locator('#signup-account')).toBeVisible()
   await expect(demo.locator('#signup-details')).toBeHidden()
   const heading = await page.locator('main h2[id]').first().getAttribute('id')
@@ -2504,7 +2520,8 @@ test('form validation: a reload on a step\'s hash opens it; a heading\'s hash le
 })
 
 test('form validation: submit from the last step goes to the first error, with a summary linking to every field', async ({ page }) => {
-  const demo = await stepsDemo(page, '/guide/form-validation#signup-confirm')
+  const demo = await stepsDemo(page)
+  await page.evaluate(() => { location.hash = '#signup-confirm' }) // after the load: on a load, #1842 opens the first step
   await demo.getByRole('button', { name: 'Create account' }).click()
   await expect(demo.locator('#signup-details')).toBeVisible()
   await expect(demo.getByLabel('Name', { exact: true })).toBeFocused()

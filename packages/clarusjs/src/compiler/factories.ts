@@ -3,6 +3,7 @@
 //   let open = defModel<boolean>(() => false)            a two-way input named like the variable
 //   const emit = defEvents<{ pick: string }>()            events: one per member
 //   const theme = defContext(themeKey, () => fallback)      a context, through a public typed key (contextKey<T>(name, { public: true }))
+//   const attrs = defAttrs<'input'>()                       the attributes a parent passes, placed by [...]="attrs" (#825 P5)
 // Their old names (props, model, events, context; #944) still work for a minor, each call listed in `old` for a warning.
 // They become the same declarations @input, @model and @event make, so everything after the parser is unchanged. The
 // statements themselves are turned to spaces (the parser emits what they stand for). Positions are into the script.
@@ -19,7 +20,7 @@ const TS = Parser.extend(tsPlugin() as never)
 export type FactoryInput = { name: string; type: string; nameStart: number; typeStart: number; /** Destructured, const { name } = defProps<T>(): where the pattern names it. */ bindingStart?: number; default?: string; /** The default as written (TypeScript), for type checking. */ defaultTs?: string; defaultStart?: number; /** defModel()'s { get, set }: as compiled, as written, and where. */ options?: string; optionsTs?: string; optionsStart?: number; model?: true; optional?: true; doc?: string; start: number }
 export type FactoryEvent = { name: string; type: string; nameStart: number; typeStart: number; start: number; doc?: string }
 export type FactoryContext = Omit<FactoryInput, 'model'> & { key?: string }
-export type Factories = { inputs: FactoryInput[]; events: FactoryEvent[]; contexts: FactoryContext[]; props?: { name: string; keys: string[]; nameStart: number }; /** Where const emit = defEvents<T>() names emit. */ emitStart?: number; blank: [number, number][]; /** Each factory call's name, where it is, and where its type argument list is (for check's hovers, and so the types it names count as used, #1715). */ calls: { name: string; start: number; typeArgs?: [number, number] }[]; /** The names their arguments use at runtime (a key, a default's import): not type members. */ refs: string[]; /** Old-name calls (#944) */ old: { name: string; start: number }[] }
+export type Factories = { /** const attrs = defAttrs<'tag'>() (#825 P5) */ attrs?: { name: string; nameStart: number; start: number; tag?: string; tagStart?: number }; inputs: FactoryInput[]; events: FactoryEvent[]; contexts: FactoryContext[]; props?: { name: string; keys: string[]; nameStart: number }; /** Where const emit = defEvents<T>() names emit. */ emitStart?: number; blank: [number, number][]; /** Each factory call's name, where it is, and where its type argument list is (for check's hovers, and so the types it names count as used, #1715). */ calls: { name: string; start: number; typeArgs?: [number, number] }[]; /** The names their arguments use at runtime (a key, a default's import): not type members. */ refs: string[]; /** Old-name calls (#944) */ old: { name: string; start: number }[] }
 
 // #944: each factory by its name, the old ones (an error since 0.38; clarusjs migrate renames them) by the new name they stand for.
 export const OLD: Record<string, 'defProps' | 'defModel' | 'defEvents' | 'defContext'> = { props: 'defProps', model: 'defModel', events: 'defEvents', context: 'defContext' }
@@ -27,7 +28,7 @@ export const OLD: Record<string, 'defProps' | 'defModel' | 'defEvents' | 'defCon
 export const RENAMED: Record<string, string> = { props: 'const props = defProps<T>()', model: 'let value = defModel<T>()', events: 'const emit = defEvents<T>()', context: 'const theme = defContext(key)' }
 // The message for a call by an old name (the compile error, and the deprecated-factory lint rule migrate fixes with).
 export const deprecatedFactory = (name: string) => `${name}() is now ${OLD[name]}(): ${RENAMED[name]} (clarusjs migrate renames it)`
-const FACTORIES: Record<string, 'defProps' | 'defModel' | 'defEvents' | 'defContext'> = { defProps: 'defProps', defModel: 'defModel', defEvents: 'defEvents', defContext: 'defContext', ...OLD }
+const FACTORIES: Record<string, 'defProps' | 'defModel' | 'defEvents' | 'defContext' | 'defAttrs'> = { defProps: 'defProps', defModel: 'defModel', defEvents: 'defEvents', defContext: 'defContext', defAttrs: 'defAttrs', ...OLD }
 
 /** The names an expression reads (not property names, object keys, or what's inside a type). */
 function identifiers(n: N | null | undefined): string[] {
@@ -312,6 +313,13 @@ export function factories(code: string, js: string = code, options: { js?: boole
       const value = returned(keyed ? second : first, 'defContext()')
       const doc = docBefore(stmt.start)
       out.contexts.push({ name: d.id.name, nameStart: d.id.start, type: keyed ? `__cl_ContextOf<typeof ${code.slice(first.start, first.end)}>` : t ? typeText(t) : 'any', typeStart: keyed ? first.start : t?.start ?? d.id.start, start: stmt.start, ...(keyed ? { key: code.slice(first.start, first.end) } : {}), ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
+    } else if (kind === 'defAttrs') {
+      // #825 P5: const attrs = defAttrs<'input'>(): the tag decides which names pass, as @extends does
+      if (stmt.kind !== 'const' || d.id.type !== 'Identifier' || call.arguments.length) fail("defAttrs(): const attrs = defAttrs<'input'>(), then <input [...]=\"attrs\" />", stmt.start)
+      if (out.attrs) fail('a component has one defAttrs()', stmt.start)
+      const lit = t?.type === 'TSLiteralType' && typeof t.literal?.value === 'string' ? t.literal : undefined
+      if (t && !lit) fail("defAttrs<'tag'>(): the element the attributes are for, as a string: defAttrs<'input'>()", t.start)
+      out.attrs = { name: d.id.name, nameStart: d.id.start, start: stmt.start, ...(lit ? { tag: lit.value as string, tagStart: lit.start } : {}) }
     } else {
       if (d.id.type !== 'Identifier' || d.id.name !== 'emit') fail('defEvents(): const emit = defEvents<{ name: Type }>(), then emit(\'name\', value)', d.id.start)
       out.emitStart = d.id.start

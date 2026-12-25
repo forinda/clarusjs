@@ -54,6 +54,8 @@ export const scopeFor = (root: string, file: string) => scopeId(relative(real(ro
 
 // Client entry name of a client-mode page's browser render module.
 export const renderEntry = (name: string) => `render/${name}`
+/** #1263: the build entry of a file's numbered fill, for an island's row template. */
+export const fillEntry = (name: string, index: number) => `fill/${name}.${index}`
 export const CLIENT_OUT = 'dist/client'
 // Placeholder for a nested island's chunk URL in the client build, replaced once the bundle's file names are known.
 export const CHUNK_TOKEN = '__CLARUS_CHUNK__'

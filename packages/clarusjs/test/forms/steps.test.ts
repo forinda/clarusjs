@@ -3,6 +3,7 @@
 // URL hash; next() checks the current step, back() never does.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { connect, form } from '../../src/forms/index.ts'
+import '../../src/forms/steps.ts' // as the compiler imports it with a template that has steps
 import { scope, state } from '../../src/runtime/signals.ts'
 
 beforeEach(() => history.replaceState(null, '', '/signup'))
@@ -14,9 +15,11 @@ const html = `<form data-cl-form="0">
   <fieldset id="confirm" data-cl-step><button>Send</button></fieldset>
 </form>`
 
-function mount() {
+function mount(values = { name: '', plan: '' }) {
   document.body.innerHTML = html
-  const f = form(state({ name: '', plan: '' }))
+  // as the server renders them (or the browser restores them)
+  for (const [path, value] of Object.entries(values)) (document.querySelector(`[data-cl-path="${path}"]`) as HTMLInputElement).value = value
+  const f = form(state(values))
   const dispose = scope(() => connect(document.body, 0, () => f))
   const step = (id: string) => document.getElementById(id)!
   const input = (path: string) => document.querySelector(`[data-cl-path="${path}"]`) as HTMLInputElement
@@ -65,11 +68,35 @@ test('Back/Forward (popstate, hashchange) land on the step in the hash', () => {
   expect(f.step).toBe('plan')
 })
 
-test('a reload on a step\'s hash starts there', () => {
+test('a reload on a step\'s hash starts there, when the steps before it are filled', async () => {
   history.replaceState(null, '', '/signup#plan')
-  const { f, step } = mount()
+  const { f, step } = mount({ name: 'Ada', plan: '' })
   expect(f.step).toBe('plan')
   expect(step('details').hidden).toBe(true)
+  await new Promise((r) => setTimeout(r, 10))
+  expect(f.step).toBe('plan') // its own errors don't send it back
+  expect(location.hash).toBe('#plan')
+})
+
+test('#1842: a reload (or a link) on a later step opens the first earlier step that isn\'t valid, and replaces the hash', async () => {
+  history.replaceState(null, '', '/signup#confirm')
+  const length = history.length
+  const { f, step } = mount({ name: '', plan: 'pro' })
+  await new Promise((r) => setTimeout(r, 10))
+  expect(f.step).toBe('details')
+  expect(step('details').hidden).toBe(false)
+  expect(step('confirm').hidden).toBe(true)
+  expect(location.hash).toBe('#details')
+  expect(history.length).toBe(length) // replaced: Back doesn't lead to the later step
+  expect(f.error('name')).toBe('') // not shown yet: nothing was typed
+})
+
+test('#1842: a step moved to before the first check settles is left where the visitor took it', async () => {
+  history.replaceState(null, '', '/signup#confirm')
+  const { f } = mount()
+  f.go('plan')
+  await new Promise((r) => setTimeout(r, 10))
+  expect(f.step).toBe('plan')
 })
 
 test('another hash on the page (a heading anchor) leaves the form alone', () => {
@@ -290,4 +317,15 @@ test('after a failed next(), fixing a field hides its message as it is typed, no
   expect(document.getElementById('b-m')!.hidden).toBe(true)
   expect(document.getElementById('a-m')!.hidden).toBe(false)
   dispose()
+})
+
+test('#1842 review: a submit right after a load on a later step settles once with the load\'s own check, not forever', async () => {
+  history.replaceState(null, '', '/signup#plan')
+  document.body.innerHTML = html
+  for (const [path, value] of Object.entries({ name: 'Ada', plan: 'pro' })) (document.querySelector(`[data-cl-path="${path}"]`) as HTMLInputElement).value = value
+  const schema = { '~standard': { version: 1 as const, vendor: 'test', validate: (v: unknown) => Promise.resolve({ value: v }) } }
+  const f = form(state({ name: 'Ada', plan: 'pro' }), { schema, submit: () => {} })
+  scope(() => connect(document.body, 0, () => f))
+  const done = await Promise.race([f.submit().then(() => 'settled'), new Promise((r) => setTimeout(() => r('stuck'), 500))])
+  expect(done).toBe('settled')
 })
