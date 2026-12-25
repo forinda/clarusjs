@@ -45,3 +45,24 @@ next: false
 
 - Every heading gets an `id` and an anchor link, so `#install` links straight to it. [Choose the id](./links.md#heading-ids) with `{#id}` at the end of the heading.
 - Markdown is static: `{{ value }}` and `@if` in your prose are shown as written, never run as template code.
+
+## Beyond CommonMark
+
+Besides GitHub's tables, alerts and autolinks:
+
+- **Task lists** {since=0.17.0}. `- [ ]` and `- [x]` at the start of a list item become a checkbox, ticked or not, that readers can't change, labelled by the item's text for screen readers:
+
+  - [x] Write the page
+  - [ ] Ask for a review
+
+  The list gets the class `contains-task-list` and each item `task-list-item`, as on GitHub. A [quiz](./quizzes.md) keeps its own reading of the same list.
+- **Highlights** {since=0.17.0}. `==text==` marks ==a passage== with `<mark>`.
+- **Definition lists** {since=0.17.0}. A term on its own line, then each definition on a line starting with `: `:
+
+  ```md
+  Island
+  : A component that runs in the browser.
+  ```
+- **Footnotes** {since=0.17.0}. `[^1]` in the text, and `[^1]: …` anywhere on the page for the note[^notes]. The notes are listed at the end of the page, each with a link back to where it was referenced. Name the list and those links in another language with `markdown({ titles: { footnotes, footnoteBack } })`.
+
+[^notes]: Like this one. A note's label can be a word as well as a number; the notes are numbered in the order they're first referenced.

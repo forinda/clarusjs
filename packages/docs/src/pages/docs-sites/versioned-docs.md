@@ -168,7 +168,7 @@ After the build, add the archives to it:
 vite build && clarusjs-docs-versions fetch
 ```
 
-`fetch` downloads each archive in `versions.json`, unpacks it into the built site at `v<version>/`, and writes the host rules for each version's 404 page and for retired versions (see [Hosting](#hosting)). The version menu links each page to the same page in every version; where a version doesn't have that page (it was added later), `fetch` points the link at that version's home instead. Use it as your host's build command, or in your CI before uploading.
+`fetch` downloads each archive in `versions.json`, unpacks it into the built site at `v<version>/`, and writes the host rules for each version's 404 page and for retired versions (see [Hosting](#hosting)). The version menu links each page to the same page in every version; where a version doesn't have that page (it was added later), `fetch` points the link at that version's home instead. An archive's own menu was built when it was the latest; `fetch` brings it up to date on each deploy, with every version archived since and "latest" pointing at the live docs. Use it as your host's build command, or in your CI before uploading.
 
 `--from <folder>` uses archives already on disk instead of downloading them (`--from .versions` after a `snapshot`, to look at the result with `vite preview`).
 

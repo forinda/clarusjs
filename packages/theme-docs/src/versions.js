@@ -282,7 +282,6 @@ export function linkSiblings(html, base, version, versions) {
  * An archived page's version menu, as of now: built when its version was the latest, its own entry said "(latest)".
  * The label leaves that entry, and an entry before it, in the archive's own word for latest, goes to the same page in
  * the latest docs (the banner's link; without a banner, their home). Archives already published are mended on fetch.
- * ponytail: the menu still lists only the versions older than the archive; newer ones are a click away, in the latest.
  * @param {string} html
  * @param {string} base the site's base ('/')
  * @param {string} version the archived page's version ('0.37')
@@ -296,6 +295,35 @@ export function markMenu(html, base, version) {
     const entry = `<a href="${latest}"${rest}>${word}</a>`
     return li ? `<li>${entry}</li><li><a${attrs}>${name}</a>` : `${entry}<a${attrs}>${name}</a>`
   })
+}
+
+/**
+ * An archived page's version menu, with the versions archived since (#915): built when its version was the latest, it
+ * listed only older ones. Each version in `newer` (newest first) goes in before the page's own entry, to the same page
+ * in that version (linkArchived then sends a page that version lacks to its home), shaped as that entry, without its
+ * current mark. Run after markMenu, on each deploy: a version already in the menu isn't added again.
+ * @param {string} html
+ * @param {string} base the site's base ('/')
+ * @param {string} version the archived page's version ('0.23')
+ * @param {string[]} newer the served versions newer than it, newest first
+ */
+export function markNewer(html, base, version, newer) {
+  const own = `${base}v${version}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const current = new RegExp(`(<li>)?<a\\b([^>]*?)\\s*\\bhref="${own}([/?#][^"]*|)"([^>]*\\baria-current="true"[^>]*)>`)
+  let out = ''
+  let at = 0
+  for (const [start, end] of versionMenus(html)) {
+    const menu = html.slice(start, end)
+    const m = current.exec(menu)
+    const missing = m ? newer.filter((v) => !new RegExp(`href="${base}v${v.replace(/\./g, '\\.')}[/?#"]`).test(menu)) : []
+    if (!m || !missing.length) { out += html.slice(at, end); at = end; continue }
+    const [, li, before, path, after] = /** @type {string[]} */ (m)
+    const attrs = (before + after).replace(/\s*\baria-current="true"/, '').replace(/\bfont-semibold text-accent\b/, 'text-fg')
+    const entries = missing.map((v) => `<a href="${base}v${v}${path}"${attrs}>v${v}</a>`).map((a) => (li ? `<li>${a}</li>` : a))
+    out += html.slice(at, start) + menu.slice(0, m.index) + entries.join('') + menu.slice(m.index)
+    at = end
+  }
+  return out + html.slice(at)
 }
 
 /** A page's path from its file in the built site: 'guide/lists/index.html' → '/guide/lists'. @param {string} file */

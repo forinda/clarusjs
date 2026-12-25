@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { archivedGuard, archivePaths, downloadUrl, LATEST_GUARD, lineOf, linkArchived, linkLatest, linkSiblings, markMenu, markSnapshot, pagePath, plan, settingsOf, toArchive } from '../src/versions.js'
+import { archivedGuard, archivePaths, downloadUrl, LATEST_GUARD, lineOf, linkArchived, linkLatest, linkSiblings, markMenu, markNewer, markSnapshot, pagePath, plan, settingsOf, toArchive } from '../src/versions.js'
 
 const page = (head: string, body = '<main>Lists</main>') =>
   `<!doctype html><html lang="en"><head><title>Lists</title>${head}</head><body class="x">${body}</body></html>`
@@ -421,4 +421,47 @@ test('#1804 review: on an archived page, linkArchived leaves its links into its 
   const own = '<a href="/v0.30/guide/not-listed">'
   expect(linkArchived(own, '/', pages, '0.30')).toBe(own)
   expect(linkArchived(own, '/', pages)).toBe('<a href="/v0.30/">')
+})
+
+test('#915·5: markNewer: an archived menu lists the versions archived after it, between the latest docs and its own', () => {
+  const cls = 'block px-2 py-1.5 font-semibold text-accent no-underline'
+  const html = '<span id="version-menu" popover><a href="/guide/start"><span lang="en">latest</span></a><a href="/v0.23/guide/start" aria-current="true">v0.23.1</a><a href="/v0.22/guide/start">v0.22</a></span>' +
+    `<details class="td-version-menu"><ul><li><a href="/guide/start" class="block px-2 py-1.5 text-fg no-underline">latest</a></li><li><a href="/v0.23/guide/start" aria-current="true" class="${cls}">v0.23.1</a></li><li><a href="/v0.22/guide/start" class="x">v0.22</a></li></ul></details>`
+  const out = markNewer(html, '/', '0.23', ['0.25', '0.24'])
+  expect(out).toBe('<span id="version-menu" popover><a href="/guide/start"><span lang="en">latest</span></a><a href="/v0.25/guide/start">v0.25</a><a href="/v0.24/guide/start">v0.24</a><a href="/v0.23/guide/start" aria-current="true">v0.23.1</a><a href="/v0.22/guide/start">v0.22</a></span>' +
+    `<details class="td-version-menu"><ul><li><a href="/guide/start" class="block px-2 py-1.5 text-fg no-underline">latest</a></li><li><a href="/v0.25/guide/start" class="block px-2 py-1.5 text-fg no-underline">v0.25</a></li><li><a href="/v0.24/guide/start" class="block px-2 py-1.5 text-fg no-underline">v0.24</a></li><li><a href="/v0.23/guide/start" aria-current="true" class="${cls}">v0.23.1</a></li><li><a href="/v0.22/guide/start" class="x">v0.22</a></li></ul></details>`)
+  // Again (each deploy unpacks and marks): nothing added twice; under a base, the base kept
+  expect(markNewer(out, '/', '0.23', ['0.25', '0.24'])).toBe(out)
+  expect(markNewer('<span id="version-menu"><a href="/docs/v1.2/" aria-current="true">v1.2.0</a></span>', '/docs/', '1.2', ['1.3'])).toBe('<span id="version-menu"><a href="/docs/v1.3/">v1.3</a><a href="/docs/v1.2/" aria-current="true">v1.2.0</a></span>')
+  // Outside a version menu, a current link is left alone
+  expect(markNewer('<nav><a href="/v0.23/guide/start" aria-current="true">Start</a></nav>', '/', '0.23', ['0.24'])).toBe('<nav><a href="/v0.23/guide/start" aria-current="true">Start</a></nav>')
+})
+
+test('#915·5: fetch: an archived menu lists the versions archived after it; a page the newer one lacks goes to its home', async () => {
+  const { execFileSync } = await import('node:child_process')
+  const { mkdirSync, mkdtempSync, readFileSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join, resolve } = await import('node:path')
+  const site = mkdtempSync(join(tmpdir(), 'versions-newer-'))
+  const pack = (version: string, files: Record<string, string>) => {
+    const arch = join(site, `arch-${version}`)
+    for (const [file, html] of Object.entries(files)) {
+      mkdirSync(join(arch, file, '..'), { recursive: true })
+      writeFileSync(join(arch, file), html)
+    }
+    execFileSync('tar', ['-czf', join(site, `archives/docs-v${version}.tar.gz`), '-C', arch, '.'])
+  }
+  mkdirSync(join(site, 'archives'))
+  mkdirSync(join(site, 'dist/client'), { recursive: true })
+  // As built when each was the latest: its own entry current, older ones after it
+  const menu = (own: string, path: string, older: string[]) => `<span id="version-menu" popover><a href="/v${own}${path}" aria-current="true">v${own}.0 (<span>latest</span>)</a>${older.map((v) => `<a href="/v${own}/v${v}${path}">v${v}</a>`).join('')}</span>`
+  pack('0.20', { 'index.html': menu('0.20', '/', ['0.19']), 'guide/a/index.html': menu('0.20', '/guide/a', ['0.19']) })
+  pack('0.19', { 'index.html': menu('0.19', '/', []), 'guide/a/index.html': menu('0.19', '/guide/a', []), 'guide/gone/index.html': menu('0.19', '/guide/gone', []) })
+  writeFileSync(join(site, 'versions.json'), JSON.stringify({ versions: [{ version: '0.20', tag: 'v0.20.0' }, { version: '0.19', tag: 'v0.19.0' }] }))
+  execFileSync(process.execPath, [resolve(import.meta.dirname, '../src/versions-cli.js'), 'fetch', '--from', 'archives'], { cwd: site, stdio: 'ignore' })
+  const read = (file: string) => readFileSync(join(site, 'dist/client', file), 'utf8')
+  expect(read('v0.19/guide/a/index.html')).toBe('<span id="version-menu" popover><a href="/"><span>latest</span></a><a href="/v0.20/guide/a">v0.20</a><a href="/v0.19/guide/a" aria-current="true">v0.19.0</a></span>')
+  expect(read('v0.19/guide/gone/index.html')).toContain('<a href="/v0.20/">v0.20</a>') // 0.20 has no /guide/gone
+  // The newest archive has none newer: as before
+  expect(read('v0.20/guide/a/index.html')).toBe('<span id="version-menu" popover><a href="/"><span>latest</span></a><a href="/v0.20/guide/a" aria-current="true">v0.20.0</a><a href="/v0.19/guide/a">v0.19</a></span>')
 })

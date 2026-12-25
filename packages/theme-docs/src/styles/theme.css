@@ -222,6 +222,19 @@ h2 + h3, :is(h2, .heading-wrap:has(> h2)) + .heading-wrap:has(> h3) { margin-top
 .header-anchor:hover { color: var(--td-accent); }
 p, ul, ol { margin: 0 0 16px; }
 li { margin-bottom: 6px; }
+/* GFM task lists (#914): the box in place of the bullet */
+.contains-task-list { padding-left: 0; }
+.contains-task-list > .task-list-item { list-style: none; }
+.task-list-item-checkbox { margin: 0 0.4em 0 0; vertical-align: -0.1em; accent-color: var(--td-accent); }
+/* Definition lists (#914): the term bold, its definitions indented under it */
+dl { margin: 0 0 16px; }
+dt { font-weight: var(--ui-weight-semibold, 600); }
+dd { margin: 2px 0 10px 1.5em; }
+/* Footnotes (#914): set apart under a rule, a size down */
+.footnotes-sep { border: 0; border-top: 1px solid var(--td-rule); margin: 32px 0 16px; }
+.footnotes { font-size: 0.9em; }
+/* ==text== (#914): a tint of the accent, readable in both themes, rather than the browser's yellow */
+mark { background: color-mix(in srgb, var(--td-accent) 22%, transparent); color: inherit; padding: 0 0.15em; border-radius: var(--ui-radius-sm, 4px); }
 
 /* A long inline name breaks rather than widen the page at 320px (WCAG 1.4.10); code blocks scroll in their own box.
    break-word, not anywhere: anywhere also shrinks min-content, so table columns squeeze code mid-word at 375px. */

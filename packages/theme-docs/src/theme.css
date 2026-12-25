@@ -678,6 +678,43 @@
   li {
     margin-bottom: 6px;
   }
+  .contains-task-list {
+    padding-left: 0;
+  }
+  .contains-task-list > .task-list-item {
+    list-style: none;
+  }
+  .task-list-item-checkbox {
+    margin: 0 0.4em 0 0;
+    vertical-align: -0.1em;
+    accent-color: var(--td-accent);
+  }
+  dl {
+    margin: 0 0 16px;
+  }
+  dt {
+    font-weight: var(--ui-weight-semibold, 600);
+  }
+  dd {
+    margin: 2px 0 10px 1.5em;
+  }
+  .footnotes-sep {
+    border: 0;
+    border-top: 1px solid var(--td-rule);
+    margin: 32px 0 16px;
+  }
+  .footnotes {
+    font-size: 0.9em;
+  }
+  mark {
+    background: var(--td-accent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background: color-mix(in srgb, var(--td-accent) 22%, transparent);
+    }
+    color: inherit;
+    padding: 0 0.15em;
+    border-radius: var(--ui-radius-sm, 4px);
+  }
   code {
     font: var(--text-md) var(--mono);
     background: var(--td-code-bg);

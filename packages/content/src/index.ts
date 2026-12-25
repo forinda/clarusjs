@@ -4,6 +4,9 @@ import { existsSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 import MarkdownIt from 'markdown-it'
+import mark from 'markdown-it-mark'
+import deflist from 'markdown-it-deflist'
+import footnote from 'markdown-it-footnote'
 import { parse as parseYaml } from 'yaml'
 import type { LanguageRegistration } from 'shiki/core'
 import type { Source } from 'clarusjs/vite'
@@ -29,7 +32,7 @@ export type MarkdownOptions = {
    * `title` slot. Without it they are plain HTML: `<div class="custom-block tip">`.
    */
   container?: { tag: string; from: string }
-  /** Block titles, to localize them: { tip: 'Astuce', note: 'Remarque', … }. */
+  /** Block titles, and the footnotes' names (footnotes, footnoteBack), to localize them: { tip: 'Astuce', note: 'Remarque', … }. */
   titles?: Partial<Record<string, string>>
   /**
    * Put your copy component in every code block: `<tag attach="interaction" />` (it finds the code itself). With
@@ -163,7 +166,7 @@ function validateFrontmatter(data: Record<string, unknown>, schema: MarkdownOpti
 }
 
 const TYPES = ['tip', 'info', 'warning', 'danger', 'details', 'code-group', 'quiz'] as const
-const TITLES: Record<string, string> = { tip: 'Tip', info: 'Info', warning: 'Warning', danger: 'Danger', details: 'Details', note: 'Note', important: 'Important', caution: 'Caution' }
+const TITLES: Record<string, string> = { footnotes: 'Footnotes', footnoteBack: 'Back to reference', tip: 'Tip', info: 'Info', warning: 'Warning', danger: 'Danger', details: 'Details', note: 'Note', important: 'Important', caution: 'Caution' }
 // GitHub alerts → container type (the alert's name stays its title).
 const ALERTS: Record<string, string> = { note: 'info', tip: 'tip', important: 'info', warning: 'warning', caution: 'danger' }
 /** Text safe inside generated .tscl markup: HTML escaped, and nothing a template would read ({ } @). */
@@ -216,6 +219,17 @@ const HEADING_WRAP = '<div class="heading-wrap">'
 function renderer(options: MarkdownOptions): Md {
   const md = new MarkdownIt({ html: true, linkify: true })
   const titles = { ...TITLES, ...options.titles }
+  md.use(mark).use(deflist).use(footnote) // ==text==, definition lists, footnotes (#914)
+  // Footnotes as on GitHub: a reference repeated keeps its number ([1], not [1:1]), and the section and the ↩︎ links
+  // back have names a screen reader reads (titles.footnotes, titles.footnoteBack).
+  md.renderer.rules.footnote_caption = (tokens, i) => `[${(tokens[i]!.meta as { id: number }).id + 1}]`
+  md.renderer.rules.footnote_block_open = () => `<hr class="footnotes-sep">\n<section class="footnotes" aria-label="${escapeHtml(titles.footnotes!)}">\n<ol class="footnotes-list">\n`
+  md.renderer.rules.footnote_anchor = (tokens, i, opts, env, self) => {
+    const { id, subId } = tokens[i]!.meta as { id: number; subId: number }
+    const name = `${titles.footnoteBack} ${id + 1}${subId > 0 ? ` (${subId + 1})` : ''}`
+    const ref = self.rules.footnote_anchor_name!(tokens, i, opts, env, self) + (subId > 0 ? `:${subId}` : '')
+    return ` <a href="#fnref${ref}" class="footnote-backref" aria-label="${escapeHtml(name)}">\u21a9\uFE0E</a>`
+  }
 
   // ::: type [title] … ::: (a longer fence, such as ::::, nests around a shorter one).
   md.block.ruler.before('fence', 'cl_container', (state, startLine, endLine, silent) => {
@@ -313,6 +327,37 @@ function renderer(options: MarkdownOptions): Md {
       const token = new state.Token('cl_quiz', '', 0)
       token.meta = t[i]!.meta
       t.splice(start, end - start + 1, token)
+    }
+  })
+
+  // GFM task lists (#914): a list item starting "[ ] " or "[x] " gets a disabled checkbox, with GitHub's classes on the
+  // item and its list. Last, once inline content is parsed and cl_quiz has turned a quiz's list into its options.
+  md.core.ruler.push('cl_tasks', (state) => {
+    const t = state.tokens
+    for (let i = 2; i < t.length; i++) {
+      const inline = t[i]!
+      if (inline.type !== 'inline' || t[i - 1]!.type !== 'paragraph_open' || t[i - 2]!.type !== 'list_item_open') continue
+      const m = /^\[([ xX])\] /.exec(inline.content)
+      const first = inline.children?.[0]
+      if (!m || first?.type !== 'text' || !first.content.startsWith(m[0])) continue
+      first.content = first.content.slice(m[0].length - 1) // keeps the space after the box
+      const box = new state.Token('html_inline', '', 0)
+      // Labelled by the item's own text (its first paragraph), so a screen reader names the box; a nested list stays out
+      box.content = `<label><input type="checkbox" class="task-list-item-checkbox" disabled${m[1] === ' ' ? '' : ' checked'} />`
+      const close = new state.Token('html_inline', '', 0)
+      close.content = '</label>'
+      inline.children!.unshift(box)
+      inline.children!.push(close)
+      t[i - 2]!.attrJoin('class', 'task-list-item')
+      for (let j = i - 3, depth = 0; j >= 0; j--) {
+        const type = t[j]!.type
+        if (type === 'bullet_list_close' || type === 'ordered_list_close') depth++
+        else if (type === 'bullet_list_open' || type === 'ordered_list_open') {
+          if (depth-- > 0) continue
+          if (!String(t[j]!.attrGet('class') ?? '').split(' ').includes('contains-task-list')) t[j]!.attrJoin('class', 'contains-task-list')
+          break
+        }
+      }
     }
   })
 

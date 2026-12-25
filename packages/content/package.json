@@ -53,6 +53,9 @@
   "dependencies": {
     "@shikijs/transformers": "^4.7.0",
     "markdown-it": "^15.2.0",
+    "markdown-it-deflist": "^4.0.0",
+    "markdown-it-footnote": "^4.1.0",
+    "markdown-it-mark": "^4.0.0",
     "shiki": "^4.7.0",
     "yaml": "^2.9.1"
   },

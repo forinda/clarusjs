@@ -112,7 +112,13 @@ When a `--ui-*` token isn't set (a site without `@clarusjs/ui`), the theme uses 
 
 Corners, shadows, font weights and the focus ring read the same scales (`--ui-radius-sm`, `-md`, `-lg` and `-full`, `--ui-shadow`, `--ui-weight-medium`, `-semibold` and `-bold`, `--ui-focus-width` and `--ui-focus-offset`). Text sizes read `@clarusjs/ui`'s scale (`--ui-text-xs` to `--ui-text-2xl`, one 1.2 ratio) through the theme's `--text-xs` … `--text-4xl`, so the docs and the ui parts on them share it. Prose reads at `--text-body` (1rem). Set `--ui-font-size` or `--ui-type-ratio` to move the whole scale, or a `--text-*` step for the docs alone.
 
-Dark mode sets the colour tokens again under `prefers-color-scheme: dark` and `[data-theme='dark']` (the toggle); set yours in the same places. The derived ones follow.
+One colour for both modes is one rule, as above: the theme's tokens are in a cascade layer, so a plain `:root` rule wins in light and dark alike. For a colour per mode, give both in the same rule with `light-dark()`: the theme sets `color-scheme` for the mode the reader is in (the toggle, or the system's setting), and the browser picks the matching one. The derived tokens follow.
+
+```css
+:root {
+  --ui-accent: light-dark(#7c3aed, #a78bfa);
+}
+```
 
 ### Prefixed tokens and parts {since=0.15.0}
 
