@@ -616,6 +616,8 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       busy(true)
       try {
         retry()
+        // A server error no field has (#1828): no change to a field clears it, so a new attempt does
+        for (const p in server) if (!fields().some((f) => f.path == p)) delete server[p]
         await settle()
         refresh()
         if (!toFirstError()) return false

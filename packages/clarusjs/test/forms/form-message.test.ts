@@ -159,3 +159,17 @@ test('#1827: writing a message keeps the markers of a {{ }} inside the message e
   expect(markers(fieldBox)).toEqual(['[1', ']'])
 })
 
+// #1828: a server error no field has can't be fixed by changing a field: the next submit runs submit again
+test('#1828: a submit error at a path no field has doesn\'t block the next submit', async () => {
+  let sent = 0
+  const { f, values, box } = mount({ submit: () => (++sent === 1 ? { errors: { '': 'We are full. Try again later.' } as Record<string, string> } : sent === 2 ? { errors: { other: 'Nope' } as Record<string, string> } : undefined) })
+  values.set({ a: 'x', b: '' })
+  expect(await f.submit()).toBe(false)
+  expect(box.textContent).toBe('We are full. Try again later.')
+  await f.submit() // nothing changed: submit runs again
+  expect(sent).toBe(2)
+  expect(box.textContent).toBe('Nope')
+  expect(await f.submit()).toBe(true)
+  expect(sent).toBe(3)
+  expect(box.textContent).toBe('')
+})
