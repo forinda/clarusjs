@@ -306,14 +306,19 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     }
   }
   /** A check of the current values, done: a pending pause is cut short, and values changed meanwhile checked again. */
-  async function settle(): Promise<void> {
-    for (;;) {
-      clearTimeout(timer)
-      const start = revision
-      const p = check(), seq = checkSeq // this check's number: a newer one means check again
-      await p
-      if (seq === checkSeq && revision === start) return
-    }
+  // One at a time: two settles (a submit, and the check on a load on a later step) would each start a newer check than
+  // the other's, forever (#1842 review). A settle running is everyone's.
+  let settling: Promise<void> | undefined
+  function settle(): Promise<void> {
+    return (settling ??= (async () => {
+      for (;;) {
+        clearTimeout(timer)
+        const start = revision
+        const p = check(), seq = checkSeq // this check's number: a newer one means check again
+        await p
+        if (seq === checkSeq && revision === start) return
+      }
+    })().finally(() => { settling = undefined }))
   }
 
   const typedIn = new Set<Element>()

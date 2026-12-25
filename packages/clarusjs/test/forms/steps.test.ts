@@ -318,3 +318,14 @@ test('after a failed next(), fixing a field hides its message as it is typed, no
   expect(document.getElementById('a-m')!.hidden).toBe(false)
   dispose()
 })
+
+test('#1842 review: a submit right after a load on a later step settles once with the load\'s own check, not forever', async () => {
+  history.replaceState(null, '', '/signup#plan')
+  document.body.innerHTML = html
+  for (const [path, value] of Object.entries({ name: 'Ada', plan: 'pro' })) (document.querySelector(`[data-cl-path="${path}"]`) as HTMLInputElement).value = value
+  const schema = { '~standard': { version: 1 as const, vendor: 'test', validate: (v: unknown) => Promise.resolve({ value: v }) } }
+  const f = form(state({ name: 'Ada', plan: 'pro' }), { schema, submit: () => {} })
+  scope(() => connect(document.body, 0, () => f))
+  const done = await Promise.race([f.submit().then(() => 'settled'), new Promise((r) => setTimeout(() => r('stuck'), 500))])
+  expect(done).toBe('settled')
+})
