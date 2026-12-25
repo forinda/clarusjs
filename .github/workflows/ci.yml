@@ -32,7 +32,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm build
+      # The published packages and the examples (#891 P9): the two sites build in their own jobs, and nothing here reads
+      # their output.
+      - run: pnpm -r --filter '!@clarusjs/docs' --filter '!@clarusjs/ui-site' build
       # The VS Code extension packages (its grammar and snippet tests ran with pnpm test).
       - run: pnpm --filter clarusjs-vscode package
 
@@ -81,6 +83,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -88,6 +92,18 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: sh scripts/docker-smoke.sh
+      # #1799: cpanelStorage() uploads served by Apache in a cPanel-like account. On main always; on a PR only when it
+      # changes what that serves (the adapters, clarusjs), the stand-in, or this workflow.
+      - name: Does the cPanel stand-in need to run?
+        id: cpanel
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -z "$BASE" ] || git diff --name-only "$BASE"...HEAD | grep -qE '^(packages/(deploy|clarusjs)/|scripts/cpanel|\.github/workflows/ci\.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.cpanel.outputs.run == 'true'
+        run: sh scripts/cpanel-smoke.sh
 
   hosts:
     # #1627: the built site under Bun and Deno (examples/hosts' recipes; the Node hosts run in the check job's pnpm test).
@@ -109,8 +125,16 @@ jobs:
           REQUIRE_RUNTIMES: '1'
 
   docs:
-    name: Docs site (build + browser tests)
+    # Four jobs (#891 P4), each building the site: the page-wide axe tests (@axe, about 45 s each, e2e/a11y.spec.ts)
+    # in two shards of their own, and the rest in two. Playwright shards in test order, not by time, so with one
+    # split the axe tests all landed in one half (10 min, against 3). The checks and the base suite run once.
+    name: Docs site (build + browser tests, ${{ matrix.part }} ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [rest, axe]
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -119,15 +143,17 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm docs:check
+      - if: matrix.part == 'rest' && matrix.shard == 1
+        run: pnpm docs:check
       - run: pnpm --filter @clarusjs/docs exec playwright install --with-deps chromium
-      - run: pnpm --filter @clarusjs/docs test:e2e
+      - run: pnpm --filter @clarusjs/docs test:e2e ${{ matrix.part == 'axe' && '--grep @axe' || '--grep-invert @axe' }} --shard=${{ matrix.shard }}/2
       # the same site under a base (/clarusjs/, as on GitHub Pages): every link, file and script stays under it
-      - run: pnpm --filter @clarusjs/docs test:e2e:base
+      - if: matrix.part == 'rest' && matrix.shard == 1
+        run: pnpm --filter @clarusjs/docs test:e2e:base
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}-${{ matrix.shard }}
           path: packages/docs/test-results
 
   devtools:
@@ -175,8 +201,13 @@ jobs:
           path: examples/notes/test-results
 
   ui-site:
-    name: UI site (build + browser tests)
+    # Three shards (#891 P1): axe makes this the longest job. Each builds the site for its third of the tests.
+    name: UI site (build + browser tests, ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -185,13 +216,18 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm ui:check
+      - if: matrix.shard == 1
+        run: pnpm ui:check
       - run: pnpm --filter @clarusjs/ui-site exec playwright install --with-deps chromium
-      - run: pnpm --filter @clarusjs/ui-site test:e2e
+      # Only the chromium project is sharded: Playwright keeps a project and the ones depending on it in one shard.
+      - run: pnpm --filter @clarusjs/ui-site test:e2e --project=chromium --shard=${{ matrix.shard }}/3
+      # The timing budgets (ranking.spec.ts) after this shard's tests, alone, as the config's timing project runs them
+      - if: matrix.shard == 2
+        run: pnpm --filter @clarusjs/ui-site test:e2e --project=timing --no-deps
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: ui-site-playwright-report
+          name: ui-site-playwright-report-${{ matrix.shard }}
           path: packages/ui-site/test-results
 
   size:

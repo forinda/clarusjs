@@ -187,6 +187,7 @@ export type ResourceOptions<T> = {
     refetch?: {
         interval?: number;
         focus?: boolean;
+        online?: boolean;
         onStart?: boolean;
     };
     key?: () => CacheKey | undefined | null | false;

@@ -1,0 +1,31 @@
+{{-- Fetching recipes: back online. No interval and no focus: only the connection coming back runs it again (#923). --}}
+
+<script>
+  import { json, resource } from 'clarusjs/fetch'
+  const clock = resource(({ signal }) => json('/api/demo-clock', { signal }), {
+    refetch: { online: true },
+  })
+</script>
+
+<div id="recipe-reconnect">
+  <p role="status">
+    @if (clock.error) {
+      Couldn't reach the server: it asks again when the connection is back.
+    } @else if (clock.value) {
+      Server time <strong class="time">{{ clock.value.now.slice(11, 19) }}</strong>.
+    } @else {
+      Asking the server…
+    }
+  </p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: 8px;
+    margin: 12px 0;
+    padding: 12px 16px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+  }
+</style>

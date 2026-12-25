@@ -5,6 +5,7 @@ import { pagesIn, pagesNav } from '@clarusjs/theme-docs/nav.ts'
 import { readPages } from '@clarusjs/theme-docs/vite.js'
 import { sidebar } from '../src/sidebar.ts'
 import AxeBuilder from '@axe-core/playwright'
+import { axe, sitemapPaths } from './helpers.ts'
 
 // The site's sidebar, built the way themeDocs() and nav.ts build it, from the pages as read before the run started
 // (pages.setup.ts, #1672: hmr.spec edits a page meanwhile); read here when run without the setup.
@@ -22,17 +23,6 @@ const pages = [{ path: '/', title: 'clarusjs' }, ...items(sections)]
 const guides = docs.filter((d) => d.path !== '/repl')
 // axe reads computed colours: let animations (a lesson step fading in) finish first, or it sees them mid-fade. Only
 // ones that end: a loop (the home's rockets bobbing) or a scroll-driven one never does.
-const axe = async (page: Page) => {
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.timeline instanceof DocumentTimeline && a.effect?.getComputedTiming().iterations !== Infinity)
-        .map((a) => a.finished),
-    ),
-  )
-  return new AxeBuilder({ page })
-}
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** Collect console errors and script requests while visiting a page. */
@@ -3292,45 +3282,6 @@ test('#372: the home is a bento grid: live islands in cards, columns on desktop,
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
-// Every page, as a phone (light) and a desktop (dark) see it: no WCAG 2.2 AA or best-practice violation axe finds.
-// (A full audit found the phone search button unnamed, small lesson segments, unfocusable scrolling tables and low
-// contrast in dark mode, each only in one of these two.)
-// In slices that run in parallel: all the pages in one test took 2–3.5 minutes and timed out under load. The page list
-// comes from the built sitemap, so it is read when a test runs (the build comes after the tests are listed).
-const AXE_SLICES = 8
-const sitemapPaths = () => [...readFileSync(new URL('../dist/client/sitemap.xml', import.meta.url), 'utf8').matchAll(/<loc>https?:\/\/[^/<]+(\/[^<]*)<\/loc>/g)].map((m) => m[1]!)
-// Slice i of n: every n-th page from the i-th, so slow pages (the long guides sit together) spread across the slices.
-const axeSlice = (paths: string[], i: number) => paths.filter((_, n) => n % AXE_SLICES === i)
-
-test('a11y: the axe slices together cover every page in the sitemap, once', () => {
-  const paths = sitemapPaths()
-  expect(paths.length).toBeGreaterThan(50)
-  expect(Array.from({ length: AXE_SLICES }, (_, i) => axeSlice(paths, i)).flat().sort()).toEqual([...paths].sort())
-})
-
-for (const [label, viewport, colorScheme] of [['phone, light', { width: 390, height: 800 }, 'light'], ['desktop, dark', { width: 1280, height: 900 }, 'dark']] as const) {
-  for (let slice = 0; slice < AXE_SLICES; slice++) {
-    test(`a11y: every page passes axe (${label}) [${slice + 1}/${AXE_SLICES}]`, async ({ browser }) => {
-      test.setTimeout(120_000)
-      const paths = axeSlice(sitemapPaths(), slice)
-      expect(paths.length).toBeGreaterThan(0)
-      const context = await browser.newContext({ viewport, colorScheme, reducedMotion: 'reduce' })
-      const page = await context.newPage()
-      const failures: string[] = []
-      for (const path of paths) {
-        await page.goto(path)
-        // No transitions: the reduced-motion rule makes every change a 0.01ms one, so a button leaving [disabled] when
-        // its data arrives keeps its disabled colours for a frame, and axe measuring that frame fails contrast.
-        await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important }' })
-        const { violations } = await (await axe(page)).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
-        for (const v of violations) failures.push(`${path} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
-      }
-      await context.close()
-      expect(failures).toEqual([])
-    })
-  }
-}
-
 test('icons: <icon> is inline SVG, 1em high, hidden from screen readers, with no script for it', async ({ page }) => {
   const scripts: string[] = []
   page.on('request', (r) => { if (r.resourceType() === 'script') scripts.push(r.url()) })
@@ -3705,6 +3656,20 @@ test('#454 recipes: polling asks again every 2 seconds', async ({ page }) => {
   await expect(asked).toHaveText(/^\d+$/)
   const first = Number(await asked.textContent())
   await expect.poll(async () => Number(await asked.textContent()), { timeout: 6000 }).toBeGreaterThan(first)
+})
+
+test('#923 recipes: a resource that failed offline recovers when the connection comes back, nothing else asking', async ({ page, context }) => {
+  // the first request fails as it would offline; this resource has no interval and no focus refetch
+  await page.route('**/api/demo-clock', (route) => route.abort('internetdisconnected'))
+  await page.goto('/guide/fetching-recipes#back-online')
+  const box = await recipe(page, 'recipe-reconnect')
+  await expect(box.getByRole('status')).toHaveText(/Couldn't reach the server/)
+  await page.unroute('**/api/demo-clock')
+  await page.waitForTimeout(1000)
+  await expect(box.getByRole('status')).toHaveText(/Couldn't reach the server/) // still: nothing else refetches it
+  await context.setOffline(true)
+  await context.setOffline(false) // the browser's online event
+  await expect(box.getByRole('status')).toHaveText(/Server time \d\d:\d\d:\d\d\./)
 })
 
 test('#454 recipes: an optimistic like shows at once, and rolls back when the server fails', async ({ page }) => {
@@ -5535,6 +5500,46 @@ test('#1616 storage: the endpoint signs, the browser PUTs straight to the (simul
   expect((await page.request.put(signed.href, { data: 'x', headers: { 'content-type': 'text/plain' } })).status()).toBe(403)
   signed.searchParams.delete('sig')
   expect((await page.request.put(signed.href, { data: 'x', headers: { 'content-type': 'text/plain' } })).status()).toBe(403)
+})
+
+test('#921 offline: the demo service worker saves its pages; offline, a link swaps in the next one, its island works, a reload opens it', async ({ page, context }) => {
+  await page.goto('/demos/offline/one')
+  await expect(page.getByRole('status')).toHaveText('Saved: these pages now open offline.')
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  await context.setOffline(true)
+  await page.getByRole('link', { name: /^Next page/ }).click()
+  await expect(page).toHaveURL(/\/demos\/offline\/two$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Offline demo, page two')
+  await page.getByRole('button', { name: 'Clicked 0 times' }).click()
+  await expect(page.getByRole('button', { name: 'Clicked 1 time' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Offline demo, page two')
+  // the rest of the site has no worker: offline, its pages aren't there
+  await expect(page.goto('/guide/offline')).rejects.toThrow()
+  await context.setOffline(false)
+  await page.goto('/guide/offline')
+  expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull()
+})
+
+test('#921 offline: arrived by a link from the guide (a swapped-in page), the demo still ends up saved and controlled', async ({ page, context }) => {
+  await page.goto('/guide/offline')
+  await page.getByRole('link', { name: 'offline demo' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Offline demo')
+  await expect(page.getByRole('status')).toHaveText('Saved: these pages now open offline.')
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Offline demo')
+})
+
+test('#921 offline: arrived by a link from the guide a second time in the same tab, the demo is controlled again', async ({ page }) => {
+  for (let visit = 1; visit <= 2; visit++) {
+    await page.goto('/guide/offline') // a new document each time, outside the worker's folder
+    await page.getByRole('link', { name: 'offline demo' }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Offline demo')
+    await expect(page.getByRole('status'), `visit ${visit}`).toHaveText('Saved: these pages now open offline.')
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { message: `visit ${visit}` }).toBe(true)
+  }
 })
 
 test('#1620 route folders: a page from src/more-pages, with an island, at /demos/folder, an endpoint from src/endpoints at /api', async ({ page, request }) => {

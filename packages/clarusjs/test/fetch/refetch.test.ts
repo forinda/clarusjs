@@ -96,6 +96,50 @@ test('focus: refetches when the page becomes visible again; not while a run is i
   expect(f).toHaveBeenCalledTimes(3)
 })
 
+// #923·7: after a reconnect a resource stayed on "Failed to fetch" until focus, an interval or refetch().
+test('online: refetches when the connection comes back, an errored resource recovers; not while a run is in flight', async () => {
+  let offline = true
+  let slow = false
+  const f = vi.fn(() => (offline ? Promise.reject(new TypeError('Failed to fetch')) : slow ? new Promise<number>(() => {}) : Promise.resolve(7)))
+  const r = resource(f, { refetch: { online: true } })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(r.error).toBeInstanceOf(TypeError)
+  offline = false
+  window.dispatchEvent(new Event('online'))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(f).toHaveBeenCalledTimes(2)
+  expect(r.error).toBeUndefined()
+  expect(r.value).toBe(7)
+  slow = true
+  window.dispatchEvent(new Event('online'))
+  window.dispatchEvent(new Event('online'))
+  expect(f).toHaveBeenCalledTimes(3)
+})
+
+test('online: a tab in the background recovers too (no focus needed to come back to)', async () => {
+  let offline = true
+  const f = vi.fn(() => (offline ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve(7)))
+  const r = resource(f, { refetch: { online: true } })
+  await vi.advanceTimersByTimeAsync(0)
+  show('hidden')
+  offline = false
+  window.dispatchEvent(new Event('online'))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(r.value).toBe(7)
+})
+
+test('online: off by default; dispose removes the listener', async () => {
+  const f = vi.fn(() => Promise.resolve(1))
+  resource(f)
+  const dispose = scope(() => { resource(f, { refetch: { online: true } }) })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(f).toHaveBeenCalledTimes(2)
+  dispose()
+  window.dispatchEvent(new Event('online'))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(f).toHaveBeenCalledTimes(2)
+})
+
 test('dispose removes the interval and the visibility listener', async () => {
   const f = vi.fn(() => Promise.resolve(1))
   const dispose = scope(() => { resource(f, { refetch: { interval: 1000, focus: true } }) })

@@ -43,10 +43,11 @@ export type ResourceOptions<T> = {
    */
   retry?: number | { count: number; delay?(attempt: number): number; when?(error: unknown, attempt: number): boolean }
   /**
-   * When to run again: every `interval` ms while the page is visible; on `focus` (the page shown again). `onStart`
-   * (default true): run on attach. With `onStart: false` the resource doesn't follow its signals until a first run.
+   * When to run again: every `interval` ms while the page is visible; on `focus` (the page shown again); on `online`
+   * (the connection back, so a resource that failed offline recovers). `onStart` (default true): run on attach. With
+   * `onStart: false` the resource doesn't follow its signals until a first run.
    */
-  refetch?: { interval?: number; focus?: boolean; onStart?: boolean }
+  refetch?: { interval?: number; focus?: boolean; online?: boolean; onStart?: boolean }
   /** Cache answers by this key (`['items', { page }]`), page-wide: seen keys need no request until invalidated. */
   key?: () => CacheKey | undefined | null | false
   /** With `key`: refetch cached answers older than this (ms). Unset: fresh until invalidated. */
@@ -132,7 +133,7 @@ type Fetcher<T> = (ctx: { signal: AbortSignal }) => T | Promise<T> | undefined |
  *
  * @param fetcher Returns the value or a promise of it (it can be `async`); pass `signal` on to `fetch`. Signals it
  *   reads before its first `await` are the ones it follows.
- * @param options `initial` (a starting value), `retry`, `refetch: { interval, focus, onStart }`.
+ * @param options `initial` (a starting value), `retry`, `refetch: { interval, focus, online, onStart }`.
  * @returns A {@link Resource}: `value`, `loading`, `error`, `refetch()`, `mutate()`.
  * @example
  * ```ts
@@ -157,7 +158,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
   let stop: (() => void) | undefined
   let disposed = false
   let quiet = options.initial !== undefined // revalidating initial: no loading state for the first run
-  let busy = false // a run is in flight (quietly too): interval and focus skip
+  let busy = false // a run is in flight (quietly too): interval, focus and online skip
   let inFetcher = false // the fetcher is running: reading this resource there mustn't subscribe it to itself
   const retry = typeof options.retry === 'number' ? { count: options.retry } : options.retry ?? { count: 0 }
   const delay = retry.delay ?? ((attempt: number) => Math.min(500 * 2 ** (attempt - 1), 8000))
@@ -166,7 +167,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
 
   const keyed = browser && !!options.key
   let entry: Entry | undefined // the cache entry this (keyed) resource shows
-  let force = 0 // 1, refetch(): a request of its own; 2, interval or focus: past a fresh answer, sharing one in flight
+  let force = 0 // 1, refetch(): a request of its own; 2, interval, focus or online: past a fresh answer, sharing one in flight
   let cancelled = -1 // the entry request (its seq) an abort() left in flight: its answer isn't shown here
   const user: User = {
     keep: options.keep ?? KEEP,
@@ -265,14 +266,16 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
 
   const timers: (() => void)[] = []
   const dispose = () => { disposed = true; stop?.(); controller?.abort(); for (const t of timers) t(); join(undefined) }
-  // Interval and focus refetches don't interrupt a run in flight (it's already fresh); only refetch() does.
-  const again = () => { if (!busy && document.visibilityState !== 'hidden') void refetch(2) }
+  // Interval, focus and online refetches don't interrupt a run in flight (it's already fresh); only refetch() does.
+  // `online` runs on hidden pages too: nothing else would bring a background tab's failed resource back.
+  const again = (e?: Event) => { if (!busy && (e?.type == 'online' || document.visibilityState !== 'hidden')) void refetch(2) }
   if (browser) {
     onDispose(dispose)
     if (options.refetch?.onStart !== false) stop = effect(run)
-    const { interval, focus } = options.refetch ?? {}
+    const { interval, focus, online } = options.refetch ?? {}
     if (interval) { const t = setInterval(again, interval); timers.push(() => clearInterval(t)) }
     if (focus) { document.addEventListener('visibilitychange', again); timers.push(() => document.removeEventListener('visibilitychange', again)) }
+    if (online) { addEventListener('online', again); timers.push(() => removeEventListener('online', again)) }
   }
 
   // Read inside its own fetcher (a guard on loading, a cursor from value): untracked, or its own writes would rerun it.

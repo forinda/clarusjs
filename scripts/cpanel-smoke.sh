@@ -2,7 +2,7 @@
 # #1799 D3: on a cPanel account, Apache itself serves what cpanelStorage() writes to ~/public_html/uploads, under that
 # folder's .htaccess, without the app. Checked in a stand-in (scripts/cpanel-standin: Apache with Passenger, laid out as
 # cPanel does), with this checkout's clarusjs and @clarusjs/deploy packed as a registry would serve them.
-# Run from the repo root after pnpm install: sh scripts/cpanel-smoke.sh
+# Run from the repo root after pnpm install: sh scripts/cpanel-smoke.sh. CI runs it in the Docker job (ci.yml).
 set -eu
 pnpm --filter clarusjs --filter @clarusjs/deploy build >/dev/null
 work=$(mktemp -d)

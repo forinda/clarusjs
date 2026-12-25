@@ -1,0 +1,7 @@
+{{-- The offline demo's second page (#921): an island whose module the service worker saved with the page. --}}
+
+<script>
+  let count = state(0)
+</script>
+
+<button type="button" class="offline-counter" (click)="count++">Clicked {{ count }} {{ count === 1 ? 'time' : 'times' }}</button>

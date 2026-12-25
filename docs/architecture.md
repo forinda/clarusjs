@@ -446,7 +446,7 @@ Under 6 KB gzip in total (5,758 B, with child components inside islands measured
 | `clarusjs/runtime/server` | `escape`, `escapeAttr`, `island()` | server/build |
 | `clarusjs/runtime` signals | `state`, `derived`, `effect` (push-pull, alien-signals-style) | browser |
 | `clarusjs/runtime` DOM | `holes`, `text`, `attr`, `on` (one delegated listener per event type) | browser |
-| `clarusjs/runtime/loader` | find `<cl-island>`, `import(src)`, call `attach` | browser |
+| loader (`src/runtime/loader.ts`; not an export: the build injects it, as `/cl-loader.js` in dev) | find `<cl-island>`, `import(src)`, call `attach` | browser |
 
 ```mermaid
 sequenceDiagram

@@ -6,6 +6,7 @@ import { themeDocs } from '@clarusjs/theme-docs/vite.js'
 import { guidePage } from './src/schemas.ts'
 import { replRuntime } from './src/repl/bundle.ts'
 import { noInlineStyle } from './src/lint/no-inline-style.ts'
+import { offline } from './src/offline.ts'
 import pkg from '../clarusjs/package.json' with { type: 'json' }
 
 export default defineConfig({
@@ -35,6 +36,8 @@ export default defineConfig({
     highlightTemplates(),
     // On Netlify: the server routes as a Netlify Function (see the Deploy guide).
     netlify(),
+    // A service worker for the offline demo's pages only (see the Offline guide): the rest of the site has none.
+    offline({ scope: 'demos/offline/' }),
     clarusjs({
       // Rendered on every request; on Netlify, by a function (see the Server demo page).
       routes: { '/server-demo': 'server', '/tour/*': 'client', '/demos/files/*': 'client', '/members/*': 'server', '/demos/client-members': 'client', '/demos/slow-report': 'server', '/demos/sign-in-elsewhere': 'server', '/demos/signup': 'server' },

@@ -30,7 +30,13 @@ for (const file of readdirSync('src', { recursive: true, encoding: 'utf8' })) {
   if (count(code, DYNAMIC) !== marked || code.includes(IGNORE)) {
     throw new Error(`build-package: ${out} has ${count(code, DYNAMIC)} ${DYNAMIC}, but src/${file} marks ${marked} import(${IGNORE})`)
   }
-  writeFileSync(out, code.replaceAll(DYNAMIC, `${DYNAMIC}${IGNORE} `))
+  // The browser runtime's dynamic imports are all absolute URLs, which the helper leaves as they are: there it is the
+  // identity, not about 400 B gzip in every page's loader (#919·7). Node code (plugin, serve) keeps it.
+  const browser = file.replaceAll('\\', '/').startsWith('runtime/')
+  const helper = /^var __rewriteRelativeImportExtension = [\s\S]*?\n};\n/m
+  if (browser && !helper.test(code)) throw new Error(`build-package: ${out} has no import-rewrite helper to replace`)
+  const shipped = browser ? code.replace(helper, 'var __rewriteRelativeImportExtension = (path) => path;\n') : code
+  writeFileSync(out, shipped.replaceAll(DYNAMIC, `${DYNAMIC}${IGNORE} `))
 }
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))

@@ -30,6 +30,7 @@ Runs `fetcher` and gives its answer as `value`, `loading` and `error`. It runs a
   - **`refetch`**:
     - **`interval`** (ms): run again on this interval while the page is visible;
     - **`focus`**: run again when the page is shown again;
+    - **`online`** {since=0.40.0}: run again when the connection comes back (the `online` event), hidden pages too, so a resource that failed offline recovers;
     - **`onStart`** (default `true`): run when the island attaches.
   - **`key`**: a function returning the cache key, an array such as `['items', { page }]`. Answers are cached by it and shared by every resource on the page; a key seen before is served without a request until it's invalidated. A falsy key means "not ready". See [Caching](#caching).
   - **`stale`** (ms, with `key`): a cached answer older than this is fetched again when used. Unset: fresh until invalidated. `0`: always fetched.
@@ -53,7 +54,7 @@ A `Resource<T>`:
 ### Caveats
 
 - **The latest run wins.** An older run's answer is ignored, and its `signal` is aborted.
-- **Interval and focus refetches skip** while a run is in flight or the page is hidden. Only `refetch()` interrupts a run.
+- **Interval, focus and online refetches skip** while a run is in flight, and interval and focus ones while the page is hidden. Only `refetch()` interrupts a run.
 - **On the server the fetcher never runs.** `loading` is `true` without `initial`.
 - **Created in an island,** it stops when the island goes away: the request is aborted and its timers are cleared. **Created in a module** (a store), it lives as long as the page.
 - **With `refetch: { onStart: false }`,** it doesn't follow its signals until its first run.
