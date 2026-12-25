@@ -12,7 +12,7 @@
 </script>
 
 <div class="orders">
-  <uiTable caption="Orders, page 2 of 4">
+  <ui-table caption="Orders, page 2 of 4">
     <thead>
       <tr>
         <th scope="col">Order</th>
@@ -29,8 +29,8 @@
         </tr>
       }
     </tbody>
-  </uiTable>
-  <uiPagination [page]="2" [pages]="4" href="#page-{page}" label="Order pages" />
+  </ui-table>
+  <ui-pagination [page]="2" [pages]="4" href="#page-{page}" label="Order pages" />
 </div>
 
 <style scoped>

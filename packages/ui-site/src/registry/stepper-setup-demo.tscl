@@ -14,18 +14,18 @@
 </script>
 
 <div class="setup">
-  <uiStepper label="Workspace setup" [steps]="steps" [current]="done ? steps.length : at" />
+  <ui-stepper label="Workspace setup" [steps]="steps" [current]="done ? steps.length : at" />
   @if (done) {
     <p class="out" role="status">Your workspace is ready.</p>
   } @else {
     <h3>{{ steps[at] }}</h3>
     <p>{{ text[at] }}</p>
     <div class="actions">
-      <uiButton type="button" variant="outline" [disabled]="at === 0" (click)="at = at - 1">Back</uiButton>
+      <ui-button type="button" variant="outline" [disabled]="at === 0" (click)="at = at - 1">Back</ui-button>
       @if (at < steps.length - 1) {
-        <uiButton type="button" (click)="at = at + 1">Next</uiButton>
+        <ui-button type="button" (click)="at = at + 1">Next</ui-button>
       } @else {
-        <uiButton type="button" (click)="done = true">Finish</uiButton>
+        <ui-button type="button" (click)="done = true">Finish</ui-button>
       }
     </div>
   }

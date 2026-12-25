@@ -9,11 +9,11 @@ description: "One thumb or two for a range: native range inputs, kept apart, wit
 
 <p class="td-lead">One thumb or two for a range: native range inputs, kept apart, with a readout, marks and a formatted value.</p>
 
-<div class="demo-frame"><rangeSliderDemo /></div>
+<div class="demo-frame"><range-slider-demo /></div>
 
 ## When to use
 
-<whenToUse name="range-slider" />
+<when-to-use name="range-slider" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ For a plain styled range input with no JavaScript, see [Slider](/components/slid
 
 ## Keyboard
 
-<keyTable name="range-slider" />
+<key-table name="range-slider" />
 
 ## Examples
 
@@ -33,7 +33,7 @@ For a plain styled range input with no JavaScript, see [Slider](/components/slid
 
 Two thumbs, kept €20 apart (`[gap]`), narrow the hotels listed. `[thumbLabels]` names each thumb for screen readers.
 
-<div class="demo-frame"><rangeSliderFilterDemo /></div>
+<div class="demo-frame"><range-slider-filter-demo /></div>
 
 <<< ../../registry/range-slider-filter-demo.tscl
 
@@ -41,25 +41,25 @@ Two thumbs, kept €20 apart (`[gap]`), narrow the hotels listed. `[thumbLabels]
 
 Text size and line spacing, each applied to the passage as the thumb moves. `[marks]` shows the sizes to aim for.
 
-<div class="demo-frame"><rangeSliderReadingDemo /></div>
+<div class="demo-frame"><range-slider-reading-demo /></div>
 
 <<< ../../registry/range-slider-reading-demo.tscl
 
 ## API
 
-<componentApi name="range-slider" />
+<component-api name="range-slider" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `range-slider.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `range-slider.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="range-slider">
+<source-flavor name="range-slider">
 
 <<< ../../registry/range-slider.css
 
 <<< ../../registry/range-slider.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

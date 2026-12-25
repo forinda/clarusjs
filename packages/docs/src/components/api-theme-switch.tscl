@@ -9,8 +9,8 @@
 </script>
 
 <div class="api-switch" [data-theme]="theme">
-  <themePicker [current]="theme" (pick)="theme = $event" />
-  <themedNote />
+  <theme-picker [current]="theme" (pick)="theme = $event" />
+  <themed-note />
 </div>
 
 <style scoped>

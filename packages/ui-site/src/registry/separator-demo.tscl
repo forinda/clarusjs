@@ -2,12 +2,12 @@
 
 <div class="demo">
   <p>Above the line</p>
-  <uiSeparator />
+  <ui-separator />
   <div class="row">
     <span>Docs</span>
-    <uiSeparator orientation="vertical" />
+    <ui-separator orientation="vertical" />
     <span>Source</span>
-    <uiSeparator orientation="vertical" decorative />
+    <ui-separator orientation="vertical" decorative />
     <span>Issues</span>
   </div>
 </div>

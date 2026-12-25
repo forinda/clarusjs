@@ -8,7 +8,7 @@ layout: "/src/layouts/wide.tscl"
 
 # Calendar
 
-<blockView name="calendar-app">
+<block-view name="calendar-app">
 
 <iframe src="/view/calendar-app" title="Calendar preview" loading="lazy" style="height: 980px"></iframe>
 
@@ -24,7 +24,7 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../registry/dialog.css
 
-</blockView>
+</block-view>
 
 ## Use it
 

@@ -19,7 +19,7 @@
 <div class="quiz" [data-quiz]="props.name">
   {{-- the question slot: its inline Markdown, as @clarusjs/content passes it (#1190); else the plain text --}}
   <p class="quiz-question" [id]="props.name + '-q'"><slot name="question">{{ props.question }}</slot></p>
-  <quizChoices [name]="props.name" [options]="props.options" [answer]="props.answer" [labels]="props.labels" />
+  <quiz-choices [name]="props.name" [options]="props.options" [answer]="props.answer" [labels]="props.labels" />
   <details class="quiz-answer">
     <summary [lang]="en(props.labels, 'showAnswer')">{{ say(props.labels, 'showAnswer') }}</summary>
     <p class="quiz-correct" [lang]="en(props.labels, 'answerShown')">{{ say(props.labels, 'answerShown', { answer: props.options[props.answer] }) }}</p>

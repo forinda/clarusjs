@@ -72,7 +72,7 @@
 </script>
 
 <div data-part="command" [use]="wire">
-  <uiDialog [id]="props.id" data-command-palette="">
+  <ui-dialog [id]="props.id" data-command-palette="">
     @slot('title') {
       {{ props.label }}
     }
@@ -90,11 +90,11 @@
       [value]="query"
       (input)="query = $event.target.value"
     />
-    <uiListbox [id]="props.id + '-list'" [label]="props.label" [input]="props.id + '-search'" [query]="query" [options]="shown" [empty]="props.empty" (select)="run($event.value, $info)" />
+    <ui-listbox [id]="props.id + '-list'" [label]="props.label" [input]="props.id + '-search'" [query]="query" [options]="shown" [empty]="props.empty" (select)="run($event.value, $info)" />
     @if (props.shortcut) {
       <p data-part="command-hint"><kbd>⌘</kbd> or <kbd>Ctrl</kbd> + <kbd>{{ props.shortcut.toUpperCase() }}</kbd> opens it, <kbd>Esc</kbd> closes it</p>
     }
-  </uiDialog>
+  </ui-dialog>
 </div>
 
 <style global>

@@ -1,13 +1,13 @@
 {{-- FAQ in columns: every question with its answer showing, in two columns over ruled grid lines under a soft light
-     that follows the pointer (spotlight). Delete the <gridEffect> tag for no JavaScript. Its questions are in data.ts
+     that follows the pointer (spotlight). Delete the <grid-effect> tag for no JavaScript. Its questions are in data.ts
      beside it. --}}
 @import gridBackdrop from '~/components/ui/grid-backdrop.tscl'
 @import gridEffect from '~/components/ui/grid-effect.tscl'
 @import { faq, questions } from './data.ts'
 
 <section class="faq">
-  <gridBackdrop />
-  <gridEffect effect="spotlight" />
+  <grid-backdrop />
+  <grid-effect effect="spotlight" />
   <h2>{{ faq.title }}</h2>
   <dl>
     @for (item of questions; track item.q) {

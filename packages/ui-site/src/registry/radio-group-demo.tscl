@@ -11,7 +11,7 @@
 </script>
 
 <div class="demo">
-  <uiRadioGroup name="size" label="Size" [options]="sizes" [(value)]="size" />
+  <ui-radio-group name="size" label="Size" [options]="sizes" [(value)]="size" />
   <p>
     Size: <span class="out">{{ size }}</span>
   </p>

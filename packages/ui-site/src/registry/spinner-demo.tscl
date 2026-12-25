@@ -1,8 +1,8 @@
 @import uiSpinner from './spinner.tscl'
 
 <div class="demo">
-  <uiSpinner />
-  <uiSpinner label="Saving" />
+  <ui-spinner />
+  <ui-spinner label="Saving" />
 </div>
 
 <style scoped>

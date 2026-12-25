@@ -2,7 +2,7 @@
   Login: a page that signs people in with email and password. The form is login-form.tscl beside it, its rules and
   the call it makes in data.ts: replace signIn with your own. Copy the page into src/pages/ (as login.tscl), the
   other two beside it, and the components they import into src/components/ui/. The page brings its own
-  <toastRegion />: drop it if your layout has one.
+  <toast-region />: drop it if your layout has one.
 --}}
 @import uiCard from '~/components/ui/card.tscl'
 @import loginForm from './login-form.tscl'
@@ -14,17 +14,17 @@
 </cl-head>
 
 <main class="login" aria-labelledby="login-title">
-  <uiCard>
+  <ui-card>
     @slot('header') {
       <h1 id="login-title" class="login-title">Sign in to your account</h1>
       <p class="login-lead">Enter your email and password.</p>
     }
-    <loginForm />
+    <login-form />
     @slot('footer') {
       <p class="login-footer">Don't have an account? <a href="#">Sign up</a></p>
     }
-  </uiCard>
-  <toastRegion label="Sign-in messages" />
+  </ui-card>
+  <toast-region label="Sign-in messages" />
 </main>
 
 <style scoped>

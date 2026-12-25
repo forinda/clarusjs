@@ -9,11 +9,11 @@ description: "Grid lines that react to a pointer or finger: a spotlight, a trail
 
 <p class="td-lead">Grid lines that react to a pointer or finger: a spotlight, a trail or a lean.</p>
 
-<div class="demo-frame"><gridEffectDemo /></div>
+<div class="demo-frame"><grid-effect-demo /></div>
 
 ## When to use
 
-<whenToUse name="grid-effect" />
+<when-to-use name="grid-effect" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "Grid lines that react to a pointer or finger: a spotlight, a trail
 
 The spotlight follows the pointer; the button on top still takes the click.
 
-<div class="demo-frame"><gridEffectHeroDemo /></div>
+<div class="demo-frame"><grid-effect-hero-demo /></div>
 
 <<< ../../registry/grid-effect-hero-demo.tscl
 
@@ -33,13 +33,13 @@ The spotlight follows the pointer; the button on top still takes the click.
 
 The cells the pointer crosses fill and fade, behind the one thing to do next.
 
-<div class="demo-frame"><gridEffectEmptyDemo /></div>
+<div class="demo-frame"><grid-effect-empty-demo /></div>
 
 <<< ../../registry/grid-effect-empty-demo.tscl
 
 ## API
 
-<componentApi name="grid-effect" />
+<component-api name="grid-effect" />
 
 ## Source
 

@@ -26,6 +26,6 @@ description: "Print values in templates with {{ }} holes; they are always escape
 </div>
 ```
 
-<displayDemo />
+<display-demo />
 
 HTML in a value is shown as text, never as markup. To show the characters `{` and `}` themselves, see [Verbatim](/guide/verbatim).

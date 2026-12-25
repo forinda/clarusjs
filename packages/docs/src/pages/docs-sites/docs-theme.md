@@ -33,7 +33,7 @@ Wrap the theme's layout in your own, with your settings:
   }>()
 </script>
 
-<docsTheme [config]="config" [title]="title" [path]="path" [description]="description" [headings]="headings"><slot /></docsTheme>
+<docs-theme [config]="config" [title]="title" [path]="path" [description]="description" [headings]="headings"><slot /></docs-theme>
 ```
 
 With [Markdown pages](/docs-sites/markdown-pages), point `layout` at this file: each page's title, description and headings are passed along.
@@ -99,7 +99,7 @@ The layout passes the labels to its own parts, and the lesson layout and progres
   import { config } from '../theme.config.ts'
   const props = defProps<{ label?: string }>()
 </script>
-<themeCopy [label]="props.label" [labels]="labelsOf(config)" />
+<theme-copy [label]="props.label" [labels]="labelsOf(config)" />
 ```
 
 ```tscl [src/components/quiz.tscl]
@@ -109,10 +109,10 @@ The layout passes the labels to its own parts, and the lesson layout and progres
   import { config } from '../theme.config.ts'
   const props = defProps<{ name: string; question: string; options: string[]; answer: number }>()
 </script>
-<themeQuiz [name]="props.name" [question]="props.question" [options]="props.options" [answer]="props.answer" [labels]="labelsOf(config)">
+<theme-quiz [name]="props.name" [question]="props.question" [options]="props.options" [answer]="props.answer" [labels]="labelsOf(config)">
   @slot('question') { <slot name="question">{{ props.question }}</slot> }
   <slot />
-</themeQuiz>
+</theme-quiz>
 ```
 
 ## Config reference

@@ -9,11 +9,11 @@ description: "A native label for a field."
 
 <p class="td-lead">A native label for a field.</p>
 
-<div class="demo-frame"><labelDemo /></div>
+<div class="demo-frame"><label-demo /></div>
 
 ## When to use
 
-<whenToUse name="label" />
+<when-to-use name="label" />
 
 ## Usage
 
@@ -21,19 +21,19 @@ description: "A native label for a field."
 
 ## API
 
-<componentApi name="label" />
+<component-api name="label" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `label.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="label">
+<source-flavor name="label">
 
 <<< ../../registry/label.tscl
 
 <<< ../../registry/label.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

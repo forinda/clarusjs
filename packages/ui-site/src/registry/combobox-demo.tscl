@@ -14,8 +14,8 @@
 </script>
 
 <form class="demo" (submit)="$event.preventDefault(); if (fruit) basket = [...basket, fruit]">
-  <uiCombobox [id]="'demo-fruit'" [label]="'Fruit'" [options]="fruits" [(value)]="fruit" />
-  <uiButton type="submit" [disabled]="!fruit">Add to basket</uiButton>
+  <ui-combobox [id]="'demo-fruit'" [label]="'Fruit'" [options]="fruits" [(value)]="fruit" />
+  <ui-button type="submit" [disabled]="!fruit">Add to basket</ui-button>
   <p class="out" role="status">{{ basket.length ? 'Basket: ' + basket.map((v) => fruits.find((f) => f.value === v)?.label).join(', ') : 'The basket is empty' }}</p>
 </form>
 

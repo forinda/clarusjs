@@ -11,16 +11,16 @@ description: "A native fieldset and legend around related fields: disabled is th
 
 **Styled:** [Fieldset on ui.clarusjs.com](https://ui.clarusjs.com/components/fieldset), ready to copy, in plain CSS or Tailwind.
 
-<partFieldset />
+<part-fieldset />
 
 ```tscl
 @import uiFieldset from '@clarusjs/ui-primitives/fieldset.tscl'
 @import uiField from '@clarusjs/ui-primitives/field.tscl'
 
-<uiFieldset legend="Shipping address" id="ship" description="Where the parcel goes.">
-  <uiField id="street" label="Street" [(value)]="address.street" />
-  <uiField id="city" label="City" [(value)]="address.city" />
-</uiFieldset>
+<ui-fieldset legend="Shipping address" id="ship" description="Where the parcel goes.">
+  <ui-field id="street" label="Street" [(value)]="address.street" />
+  <ui-field id="city" label="City" [(value)]="address.city" />
+</ui-fieldset>
 ```
 
 - **`legend`** names the group; **`description`** goes under it, linked by `aria-describedby` (give the fieldset an **`id`**).

@@ -11,13 +11,13 @@ description: "A native number input between − and + buttons: PageUp and PageDo
 
 **Styled:** [Number field on ui.clarusjs.com](https://ui.clarusjs.com/components/number-field), ready to copy, in plain CSS or Tailwind.
 
-<partNumberField />
+<part-number-field />
 
 ```tscl
 @import uiNumberField from '@clarusjs/ui-primitives/number-field.tscl'
 
-<uiNumberField id="qty" label="Quantity" [min]="1" [max]="99" [(value)]="qty" />
-<uiNumberField id="price" label="Price" [step]="0.5" [format]="{ style: 'currency', currency: 'EUR' }" locale="de-DE" [(value)]="price" />
+<ui-number-field id="qty" label="Quantity" [min]="1" [max]="99" [(value)]="qty" />
+<ui-number-field id="price" label="Price" [step]="0.5" [format]="{ style: 'currency', currency: 'EUR' }" locale="de-DE" [(value)]="price" />
 ```
 
 - **`[(value)]`** binds the number: `null` while the field is empty. **`min`**, **`max`**, **`step`**, **`name`**, **`placeholder`**, **`required`** and **`disabled`** are the input's.

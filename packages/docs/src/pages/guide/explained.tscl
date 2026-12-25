@@ -12,7 +12,7 @@
   const commit = (await promisify(execFile)('git', ['rev-parse', '--short', 'HEAD'])).stdout.trim()
 </script>
 
-<docsLayout
+<docs-layout
   [title]="'This site, explained'"
   [path]="'/guide/explained'"
   [description]="'Every page of this site with its islands and the JavaScript it ships, generated from the route manifest at build time.'"
@@ -25,7 +25,7 @@
   </p>
 
   {{-- On both build passes, so the first manifest already counts this table's own JavaScript. --}}
-  <explainedTable [stats]="site.stats" [rows]="pack(site.rows)" />
+  <explained-table [stats]="site.stats" [rows]="pack(site.rows)" />
   <p class="explained-commit">
     Built from commit <code>{{ commit }}</code
     >.
@@ -52,7 +52,7 @@
 @for (entry of routes; track entry[0]) {
   <p>{{ entry[0] }}: {{ entry[1].islands.length }} islands</p>
 }</code></pre>
-    <copyButton attach="interaction" />
+    <copy-button attach="interaction" />
   </div>
   <p>To see one page in detail, run <code>clarusjs explain /guide/state</code> after a build.</p>
-</docsLayout>
+</docs-layout>

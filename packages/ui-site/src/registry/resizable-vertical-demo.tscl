@@ -2,14 +2,14 @@
 {{-- orientation="vertical": the panels stack; Up and Down move the handle. --}}
 
 <div class="demo example">
-  <uiResizable id="demo-stack" label="Resize the editor" orientation="vertical" [size]="65">
+  <ui-resizable id="demo-stack" label="Resize the editor" orientation="vertical" [size]="65">
     @slot('start') {
       <div class="resizable-pane">Editor</div>
     }
     @slot('end') {
       <div class="resizable-pane">Console</div>
     }
-  </uiResizable>
+  </ui-resizable>
 </div>
 
 <style scoped>

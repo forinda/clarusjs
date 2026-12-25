@@ -114,7 +114,7 @@ test("/blocks/login: Code shows a tree of every file to copy, the block's and it
   for (const f of ['login.tscl', 'data.ts', 'card.tscl', 'field.tscl', 'button.tscl'])
     await expect(tree.getByRole('button', { name: f })).toBeVisible()
   await expect(page.locator('.code-block:visible')).toHaveCount(1)
-  await expect(page.locator('.code-block:visible')).toContainText('<uiCard>')
+  await expect(page.locator('.code-block:visible')).toContainText('<ui-card>')
   await tree.getByRole('button', { name: 'data.ts' }).click()
   await expect(page.locator('.code-block:visible')).toHaveCount(1)
   await expect(page.locator('.code-block:visible')).toContainText('export function validateLogin')

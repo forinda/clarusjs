@@ -4,14 +4,14 @@
 @import uiDialogClose from '@clarusjs/ui-primitives/dialog-close.tscl'
 
 <div class="demo example">
-  <uiDialogTrigger target="sheet-backdrop-blur">Open, page blurred</uiDialogTrigger>
-  <uiDialog id="sheet-backdrop-blur" data-side="right" data-backdrop="blur">
+  <ui-dialog-trigger target="sheet-backdrop-blur">Open, page blurred</ui-dialog-trigger>
+  <ui-dialog id="sheet-backdrop-blur" data-side="right" data-backdrop="blur">
     @slot('title') {
       Filters
     }
     <p>The page behind is dimmed and blurred: data-backdrop="blur".</p>
-    <uiDialogClose target="sheet-backdrop-blur">Done</uiDialogClose>
-  </uiDialog>
+    <ui-dialog-close target="sheet-backdrop-blur">Done</ui-dialog-close>
+  </ui-dialog>
 </div>
 
 <style scoped>

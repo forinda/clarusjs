@@ -9,11 +9,11 @@ description: "A native multi-line text field that grows with resize."
 
 <p class="td-lead">A native multi-line text field that grows with resize.</p>
 
-<div class="demo-frame"><textareaDemo /></div>
+<div class="demo-frame"><textarea-demo /></div>
 
 ## When to use
 
-<whenToUse name="textarea" />
+<when-to-use name="textarea" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "A native multi-line text field that grows with resize."
 
 Enabled, disabled, read-only, and an error with its message linked by `aria-describedby`.
 
-<div class="demo-frame"><textareaStatesDemo /></div>
+<div class="demo-frame"><textarea-states-demo /></div>
 
 <<< ../../registry/textarea-states-demo.tscl
 
@@ -33,25 +33,25 @@ Enabled, disabled, read-only, and an error with its message linked by `aria-desc
 
 A limit (`maxlength`) and what's left, read politely rather than on every key.
 
-<div class="demo-frame"><textareaCountDemo /></div>
+<div class="demo-frame"><textarea-count-demo /></div>
 
 <<< ../../registry/textarea-count-demo.tscl
 
 ## API
 
-<componentApi name="textarea" />
+<component-api name="textarea" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `textarea.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="textarea">
+<source-flavor name="textarea">
 
 <<< ../../registry/textarea.tscl
 
 <<< ../../registry/textarea.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

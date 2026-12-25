@@ -2,26 +2,26 @@
 @import uiButton from './button.tscl'
 
 <div class="demo example">
-  <uiCard>
+  <ui-card>
     @slot('header') {
       <h3 class="card-title">Invite your team</h3>
       <p class="card-muted">They'll get an email with a link.</p>
     }
     <p class="card-muted">3 seats left on your plan.</p>
     @slot('footer') {
-      <uiButton variant="outline">Later</uiButton>
-      <uiButton>Invite</uiButton>
+      <ui-button variant="outline">Later</ui-button>
+      <ui-button>Invite</ui-button>
     }
-  </uiCard>
-  <uiCard>
+  </ui-card>
+  <ui-card>
     @slot('header') {
       <h3 class="card-title">Delete project</h3>
       <p class="card-muted">This removes its files for everyone.</p>
     }
     @slot('footer') {
-      <uiButton variant="destructive">Delete</uiButton>
+      <ui-button variant="destructive">Delete</ui-button>
     }
-  </uiCard>
+  </ui-card>
 </div>
 
 <style scoped>

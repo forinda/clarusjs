@@ -11,12 +11,12 @@ description: "An input that filters a list as you type: one pick or several, opt
 
 **Styled:** [Combobox on ui.clarusjs.com](https://ui.clarusjs.com/components/combobox), ready to copy, in plain CSS or Tailwind.
 
-<uiGallery part="combobox" />
+<ui-gallery part="combobox" />
 
 ```tscl
 @import uiCombobox from '@clarusjs/ui-primitives/combobox.tscl'
 
-<uiCombobox [id]="'fruit'" [label]="'Fruit'" [options]="fruits" [(value)]="form.fruit" />
+<ui-combobox [id]="'fruit'" [label]="'Fruit'" [options]="fruits" [(value)]="form.fruit" />
 ```
 
 - **`multiple`** with `[(values)]`; **`src`** for options from the server. Sends **`(change)`**, which a parent can cancel. See [Forms](/guide/forms#a-combobox).

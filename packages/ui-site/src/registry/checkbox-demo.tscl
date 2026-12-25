@@ -5,7 +5,7 @@
 </script>
 
 <div class="demo">
-  <uiCheckbox label="I accept the terms" [(checked)]="terms" />
+  <ui-checkbox label="I accept the terms" [(checked)]="terms" />
   <p>
     Accepted: <span class="out">{{ terms ? 'on' : 'off' }}</span>
   </p>

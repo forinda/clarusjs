@@ -10,9 +10,9 @@
 
 <form class="delivery" method="post" action="#" (submit.prevent)="done = true">
   <p class="parcel">Parcel <strong>KE-20491</strong>, 2 boxes, to Westlands.</p>
-  <uiField id="delivery-name" name="received_by" label="Received by" required autocomplete="name" placeholder="Name of the person" />
-  <uiSignaturePad name="delivery_signature" label="Signature of the person receiving it" [height]="140" />
-  <uiButton type="submit">Confirm delivery</uiButton>
+  <ui-field id="delivery-name" name="received_by" label="Received by" required autocomplete="name" placeholder="Name of the person" />
+  <ui-signature-pad name="delivery_signature" label="Signature of the person receiving it" [height]="140" />
+  <ui-button type="submit">Confirm delivery</ui-button>
   <p class="out" role="status">{{ done ? 'Delivery confirmed.' : '' }}</p>
 </form>
 

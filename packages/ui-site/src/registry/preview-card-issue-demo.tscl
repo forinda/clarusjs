@@ -6,24 +6,24 @@
 <section class="notes" aria-labelledby="issue-notes">
   <h3 id="issue-notes">Version 2.4</h3>
   <ul>
-    <li>Exports keep their column order (<uiPreviewCardTrigger target="issue-412" href="#issue-412-closed">#412</uiPreviewCardTrigger>).</li>
-    <li>Search finds names with accents (<uiPreviewCardTrigger target="issue-398" href="#issue-398-closed">#398</uiPreviewCardTrigger>).</li>
+    <li>Exports keep their column order (<ui-preview-card-trigger target="issue-412" href="#issue-412-closed">#412</ui-preview-card-trigger>).</li>
+    <li>Search finds names with accents (<ui-preview-card-trigger target="issue-398" href="#issue-398-closed">#398</ui-preview-card-trigger>).</li>
   </ul>
   <p class="closed">Closed in this release: <span id="issue-412-closed">#412 CSV export reorders columns</span>, <span id="issue-398-closed">#398 Searching "José" finds nothing</span>.</p>
-  <uiPreviewCard id="issue-412">
+  <ui-preview-card id="issue-412">
     <div class="issue">
       <span class="state">Closed</span>
       <strong>CSV export reorders columns</strong>
       <span>Opened by Amara · 6 comments · bug, export</span>
     </div>
-  </uiPreviewCard>
-  <uiPreviewCard id="issue-398">
+  </ui-preview-card>
+  <ui-preview-card id="issue-398">
     <div class="issue">
       <span class="state">Closed</span>
       <strong>Searching "José" finds nothing</strong>
       <span>Opened by Diego · 3 comments · bug, search</span>
     </div>
-  </uiPreviewCard>
+  </ui-preview-card>
 </section>
 
 <style scoped>

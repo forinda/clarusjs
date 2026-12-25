@@ -2,11 +2,11 @@
 @import uiButton from './button.tscl'
 
 <div class="demo">
-  <uiButtonGroup label="Text alignment">
-    <uiButton variant="outline">Left</uiButton>
-    <uiButton variant="outline">Center</uiButton>
-    <uiButton variant="outline">Right</uiButton>
-  </uiButtonGroup>
+  <ui-button-group label="Text alignment">
+    <ui-button variant="outline">Left</ui-button>
+    <ui-button variant="outline">Center</ui-button>
+    <ui-button variant="outline">Right</ui-button>
+  </ui-button-group>
 </div>
 
 <style scoped>

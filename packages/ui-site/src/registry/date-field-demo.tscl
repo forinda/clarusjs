@@ -7,8 +7,8 @@
 </script>
 
 <div class="demo">
-  <uiDateField id="demo-born" label="Date of birth" name="born" [(value)]="born" />
-  <uiDateField id="demo-start" label="Beginn" locale="de-DE" min="2026-01-01" [(value)]="start" />
+  <ui-date-field id="demo-born" label="Date of birth" name="born" [(value)]="born" />
+  <ui-date-field id="demo-start" label="Beginn" locale="de-DE" min="2026-01-01" [(value)]="start" />
   <p>
     Born: <span class="out">{{ born || 'none' }}</span>, start: <span class="out">{{ start || 'none' }}</span>
   </p>

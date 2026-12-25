@@ -4,7 +4,7 @@
 </script>
 
 <div class="demo example">
-  <uiField id="textarea-bio" label="Bio" control="textarea" [rows]="3" placeholder="A line or two about you" [description]="bio.length + ' of 160 characters'" [error]="bio.length > 160 ? 'Keep it to 160 characters.' : ''" [show]="bio.length > 160" [(value)]="bio" />
+  <ui-field id="textarea-bio" label="Bio" control="textarea" [rows]="3" placeholder="A line or two about you" [description]="bio.length + ' of 160 characters'" [error]="bio.length > 160 ? 'Keep it to 160 characters.' : ''" [show]="bio.length > 160" [(value)]="bio" />
 </div>
 
 <style scoped>

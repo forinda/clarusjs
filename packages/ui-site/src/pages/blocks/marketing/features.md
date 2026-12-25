@@ -12,7 +12,7 @@ layout: "/src/layouts/wide.tscl"
 
 ## Columns
 
-<blockView name="features-columns">
+<block-view name="features-columns">
 
 <iframe src="/view/features-columns" title="Features, columns preview" loading="lazy" style="height: 420px"></iframe>
 
@@ -20,13 +20,13 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/sections/features/data.ts
 
-</blockView>
+</block-view>
 
 <needs name="features-columns" />
 
 ## Ruled grid
 
-<blockView name="features-grid">
+<block-view name="features-grid">
 
 <iframe src="/view/features-grid" title="Features, ruled grid preview" loading="lazy" style="height: 640px"></iframe>
 
@@ -40,13 +40,13 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/grid-effect.ts
 
-</blockView>
+</block-view>
 
 <needs name="features-grid" />
 
 ## Bento
 
-<blockView name="features-bento">
+<block-view name="features-bento">
 
 <iframe src="/view/features-bento" title="Features, bento preview" loading="lazy" style="height: 640px"></iframe>
 
@@ -60,6 +60,6 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/grid-effect.ts
 
-</blockView>
+</block-view>
 
 <needs name="features-bento" />

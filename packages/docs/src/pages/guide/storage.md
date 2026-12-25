@@ -87,13 +87,13 @@ Back up the volume: unlike cPanel's, a container host doesn't do it for you.
 ## Presigned uploads
 
 1. The island asks your endpoint for an upload URL, with the file's type and size.
-2. The endpoint checks the visitor, picks a key, and signs a `PUT` URL for it, valid for a minute.
+2. The endpoint checks the visitor, the type and the size, picks a key, and signs a `PUT` URL for exactly that type and size, valid for a minute.
 3. The browser `PUT`s the file to that URL.
-4. The island tells your endpoint it's done; the endpoint checks the object is there and its size (a `HEAD`) before it records it.
+4. The island tells your endpoint it's done; the endpoint checks the object is there (a `HEAD`) before it records it.
 
-Try it: this demo does steps 1 to 3 against a simulated bucket on this site, which takes a `PUT` only with a valid, unexpired signature.
+Try it: this demo does steps 1 to 3 against a simulated bucket on this site, which takes a `PUT` only with a valid, unexpired signature, of the signed type and size.
 
-<storageDemo />
+<storage-demo />
 
 The island's part:
 
@@ -119,29 +119,33 @@ import { z } from 'zod'
 
 // WHEN_REQUIRED: no checksum of an empty body in the URL, which some S3-compatible stores check against the upload.
 const s3 = new S3Client({ region: process.env.S3_REGION, requestChecksumCalculation: 'WHEN_REQUIRED' })
-const body = z.object({ type: z.enum(['image/png', 'image/jpeg', 'application/pdf']), size: z.number().max(50_000_000) })
+const body = z.object({ type: z.enum(['image/png', 'image/jpeg', 'application/pdf']), size: z.number().int().positive().max(50_000_000) })
 
 export const POST = defineHandler({ body }, async ({ body, locals }) => {
   const key = `uploads/${locals.user.id}/${crypto.randomUUID()}`
-  const command = new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, ContentType: body.type })
-  // content-type signed: a PUT with another type fails the signature check.
-  return { key, url: await getSignedUrl(s3, command, { expiresIn: 60, signableHeaders: new Set(['content-type']) }) }
+  const command = new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, ContentType: body.type, ContentLength: body.size })
+  // content-type and content-length signed: a PUT with another type or size fails the signature check.
+  const signableHeaders = new Set(['content-type', 'content-length'])
+  return { key, url: await getSignedUrl(s3, command, { expiresIn: 60, signableHeaders }) }
 })
 ```
 
-Signing `content-type` means the bucket refuses a `PUT` with another type than the one you checked. The size isn't bound by the URL: check it when the upload is done, and delete an object that's too large:
+Signing both headers means the bucket refuses a `PUT` with another type or another size than the ones you checked, before it stores anything. The island's code stays the same: the browser sets `content-length` itself, from the file.
+
+The browser saying the upload is done isn't proof it arrived. Before you record it, `HEAD` the key from the server:
 
 ```ts
 // src/pages/api/upload-done.ts: the island calls it with the key once the PUT succeeded
-import { DeleteObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3'
+import { HeadObjectCommand } from '@aws-sdk/client-s3'
 
+// null only for a missing key: wrong credentials or a network failure still throw
 const head = await s3.send(new HeadObjectCommand({ Bucket: process.env.S3_BUCKET, Key: body.key }))
-if ((head.ContentLength ?? 0) > 50_000_000) {
-  await s3.send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET, Key: body.key }))
-  return Response.json({ error: 'Too large' }, { status: 413 })
-}
-// record it
+  .catch((err: Error) => { if (err.name === 'NotFound') return null; throw err })
+if (!head) return Response.json({ error: 'Not uploaded' }, { status: 404 })
+// record it, with head.ContentLength and head.ContentType
 ```
+
+A file whose upload is never confirmed stays in the bucket unrecorded. To clear those, sign uploads under a prefix of their own (`pending/`), copy each one to its final key when it's confirmed, and give the bucket a lifecycle rule that expires `pending/` after a day.
 
 ## Signing on Cloudflare Workers
 
@@ -159,7 +163,9 @@ export const POST = defineHandler({ body }, async ({ body }) => {
   const key = `uploads/${crypto.randomUUID()}`
   const url = new URL(`https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${process.env.R2_BUCKET}/${key}`)
   url.searchParams.set('X-Amz-Expires', '60')
-  const signed = await r2.sign(new Request(url, { method: 'PUT', headers: { 'content-type': body.type } }), { aws: { signQuery: true, allHeaders: true } })
+  // allHeaders: both headers signed, so R2 refuses another type or size
+  const headers = { 'content-type': body.type, 'content-length': String(body.size) }
+  const signed = await r2.sign(new Request(url, { method: 'PUT', headers }), { aws: { signQuery: true, allHeaders: true } })
   return { key, url: signed.url }
 })
 ```
@@ -204,6 +210,6 @@ The same code works with any store that speaks the S3 API (Backblaze B2, Digital
 ## Checks
 
 - **Pick the key on the server,** under the visitor's own prefix, and never from the file name.
-- **Check the type and size before signing,** and sign the type, so the bucket enforces it. The URL doesn't bind the size: check it afterwards.
+- **Check the type and size before signing,** and sign both, so the bucket enforces them.
 - **Keep the expiry short:** a minute is enough to start an upload.
-- **Confirm before you record it:** the browser saying it's done isn't proof; `HEAD` the key from the server, check its size, and delete it if it's too large.
+- **Confirm before you record it:** the browser saying it's done isn't proof; `HEAD` the key from the server.

@@ -1,36 +1,36 @@
 @import uiAlert from './alert.tscl'
 
 <div class="demo example">
-  <uiAlert>
+  <ui-alert>
     @slot('title') {
       Heads up
     }
     A new version is ready.
-  </uiAlert>
-  <uiAlert variant="info">
+  </ui-alert>
+  <ui-alert variant="info">
     @slot('title') {
       Maintenance on Sunday
     }
     Publishing pauses from 02:00 to 03:00 UTC.
-  </uiAlert>
-  <uiAlert variant="success">
+  </ui-alert>
+  <ui-alert variant="success">
     @slot('title') {
       Saved
     }
     Your changes are live.
-  </uiAlert>
-  <uiAlert variant="warning">
+  </ui-alert>
+  <ui-alert variant="warning">
     @slot('title') {
       Almost full
     }
     You've used 90% of your storage.
-  </uiAlert>
-  <uiAlert variant="destructive">
+  </ui-alert>
+  <ui-alert variant="destructive">
     @slot('title') {
       Couldn't publish
     }
     Check your connection and try again.
-  </uiAlert>
+  </ui-alert>
 </div>
 
 <style scoped>

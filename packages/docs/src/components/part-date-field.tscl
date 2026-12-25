@@ -8,7 +8,7 @@
 </script>
 
 <div class="part-demo" data-gallery="date-field">
-  <uiDateField id="demo-day" label="Date" min="2026-01-01" [(value)]="day" />
-  <uiTimeField id="demo-start" label="Starts at" [(value)]="start" />
+  <ui-date-field id="demo-day" label="Date" min="2026-01-01" [(value)]="day" />
+  <ui-time-field id="demo-start" label="Starts at" [(value)]="start" />
   <p class="part-out">{{ day || 'no date' }} at {{ start || 'no time' }}.</p>
 </div>

@@ -6,22 +6,22 @@
 <article class="comment">
   <header><strong>Ruth Mwangi</strong> <time datetime="2026-12-22T09:14">Tue 09:14</time></header>
   <p>
-    <uiPreviewCardTrigger target="mention-kofi" href="#thread-kofi">@Kofi</uiPreviewCardTrigger> can you take the API part?
-    <uiPreviewCardTrigger target="mention-lena" href="#thread-lena">@Lena</uiPreviewCardTrigger> has the designs.
+    <ui-preview-card-trigger target="mention-kofi" href="#thread-kofi">@Kofi</ui-preview-card-trigger> can you take the API part?
+    <ui-preview-card-trigger target="mention-lena" href="#thread-lena">@Lena</ui-preview-card-trigger> has the designs.
   </p>
   <footer class="people">In this thread: <span id="thread-kofi">Kofi Asante</span>, <span id="thread-lena">Lena Bauer</span>, Ruth Mwangi</footer>
-  <uiPreviewCard id="mention-kofi">
+  <ui-preview-card id="mention-kofi">
     <div class="person">
       <span class="avatar" aria-hidden="true">KA</span>
       <span><strong>Kofi Asante</strong><span>Backend engineer · Accra, 08:14</span></span>
     </div>
-  </uiPreviewCard>
-  <uiPreviewCard id="mention-lena">
+  </ui-preview-card>
+  <ui-preview-card id="mention-lena">
     <div class="person">
       <span class="avatar" aria-hidden="true">LB</span>
       <span><strong>Lena Bauer</strong><span>Product designer · Berlin, 09:14</span></span>
     </div>
-  </uiPreviewCard>
+  </ui-preview-card>
 </article>
 
 <style scoped>

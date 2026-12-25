@@ -13,7 +13,7 @@
 </script>
 
 <div class="plans">
-  <uiTable caption="Plans compared">
+  <ui-table caption="Plans compared">
     <thead>
       <tr>
         <th scope="col">Feature</th>
@@ -37,7 +37,7 @@
         </tr>
       }
     </tbody>
-  </uiTable>
+  </ui-table>
 </div>
 
 <style scoped>

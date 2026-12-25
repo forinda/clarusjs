@@ -30,9 +30,9 @@
 </script>
 
 <div class="demo">
-  <uiDialogTrigger target="demo-command">Run an action…</uiDialogTrigger>
+  <ui-dialog-trigger target="demo-command">Run an action…</ui-dialog-trigger>
   {{-- ⌘J here: this site keeps ⌘K for its own search. --}}
-  <uiCommand id="demo-command" label="Run an action" shortcut="j" [commands]="actions" [recent]="['assign']" (select)="run($event)" />
+  <ui-command id="demo-command" label="Run an action" shortcut="j" [commands]="actions" [recent]="['assign']" (select)="run($event)" />
   <div class="panel" [data-theme]="dark ? 'dark' : 'light'">
     <dl>
       <div><dt>Open issues</dt><dd>{{ open }}</dd></div>

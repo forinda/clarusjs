@@ -9,11 +9,11 @@ description: "A number input with − and + buttons, min, max and step, keys to 
 
 <p class="td-lead">A number input with − and + buttons, min, max and step, keys to jump, and an optional formatted reading.</p>
 
-<div class="demo-frame"><numberFieldDemo /></div>
+<div class="demo-frame"><number-field-demo /></div>
 
 ## When to use
 
-<whenToUse name="number-field" />
+<when-to-use name="number-field" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ The part comes from `@clarusjs/ui-primitives`; the look is `number-field.css`, i
 
 ## Keyboard
 
-<keyTable name="number-field" />
+<key-table name="number-field" />
 
 The − and + buttons are left out of the Tab order, as the WAI-ARIA spinbutton pattern does: the keys above do the same from the field.
 
@@ -35,7 +35,7 @@ The − and + buttons are left out of the Tab order, as the WAI-ARIA spinbutton 
 
 Each quantity is kept between 0 and what's in stock (`[min]`, `[max]`); the line totals and the total follow, and an emptied field counts as none.
 
-<div class="demo-frame"><numberFieldCartDemo /></div>
+<div class="demo-frame"><number-field-cart-demo /></div>
 
 <<< ../../registry/number-field-cart-demo.tscl
 
@@ -43,25 +43,25 @@ Each quantity is kept between 0 and what's in stock (`[min]`, `[max]`); the line
 
 From and To bound each other (`[max]` of one is the other's value) and narrow the list; either can be left empty.
 
-<div class="demo-frame"><numberFieldRangeDemo /></div>
+<div class="demo-frame"><number-field-range-demo /></div>
 
 <<< ../../registry/number-field-range-demo.tscl
 
 ## API
 
-<componentApi name="number-field" />
+<component-api name="number-field" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `number-field.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `number-field.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="number-field">
+<source-flavor name="number-field">
 
 <<< ../../registry/number-field.css
 
 <<< ../../registry/number-field.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

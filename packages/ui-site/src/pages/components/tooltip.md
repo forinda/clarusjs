@@ -9,11 +9,11 @@ description: "A short hint on hover and focus."
 
 <p class="td-lead">A short hint on hover and focus.</p>
 
-<div class="demo-frame"><tooltipDemo /></div>
+<div class="demo-frame"><tooltip-demo /></div>
 
 ## When to use
 
-<whenToUse name="tooltip" />
+<when-to-use name="tooltip" />
 
 ## Usage
 
@@ -27,7 +27,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `tooltip.css`, import
 
 Icon buttons named by their `aria-label`, each tooltip adding its shortcut. Inside `data-tooltip-group`, once one tooltip has shown, moving to the next shows it at once.
 
-<div class="demo-frame"><tooltipToolbarDemo /></div>
+<div class="demo-frame"><tooltip-toolbar-demo /></div>
 
 <<< ../../registry/tooltip-toolbar-demo.tscl
 
@@ -35,29 +35,29 @@ Icon buttons named by their `aria-label`, each tooltip adding its shortcut. Insi
 
 Names too long for their space end in an ellipsis; each link's tooltip gives the whole name, on hover and on focus. On a link, `tooltipTrigger()` does what `<tooltip-trigger>` does on a button.
 
-<div class="demo-frame"><tooltipTruncatedDemo /></div>
+<div class="demo-frame"><tooltip-truncated-demo /></div>
 
 <<< ../../registry/tooltip-truncated-demo.tscl
 
 ## API
 
-<componentApi name="tooltip" />
+<component-api name="tooltip" />
 
 ## Keyboard
 
-<keyTable name="tooltip" />
+<key-table name="tooltip" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `tooltip.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `tooltip.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="tooltip">
+<source-flavor name="tooltip">
 
 <<< ../../registry/tooltip.css
 
 <<< ../../registry/tooltip.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

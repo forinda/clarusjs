@@ -2,7 +2,7 @@
 
 <form class="demo" method="post" action="#">
   <p>I agree to the terms of this order.</p>
-  <uiSignaturePad name="signature" label="Your signature" />
+  <ui-signature-pad name="signature" label="Your signature" />
 </form>
 
 <style scoped>

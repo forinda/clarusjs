@@ -12,10 +12,10 @@
   }>(() => ({ backdrop: 'dim' }))
 </script>
 
-<uiDialog [id]="props.id" role="alertdialog" [dismissible]="false" [aria-describedby]="props.id + '-description'" [data-backdrop]="props.backdrop === 'dim' ? false : props.backdrop">
+<ui-dialog [id]="props.id" role="alertdialog" [dismissible]="false" [aria-describedby]="props.id + '-description'" [data-backdrop]="props.backdrop === 'dim' ? false : props.backdrop">
   @slot('title') {
     <slot name="title" />
   }
   <div [id]="props.id + '-description'" data-part="alert-dialog-description"><slot /></div>
   <div data-part="alert-dialog-actions"><slot name="actions" /></div>
-</uiDialog>
+</ui-dialog>

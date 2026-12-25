@@ -8,11 +8,11 @@
 </script>
 
 <div class="demo example">
-  <uiToggleGroup label="View" data-variant="segmented" [(value)]="view">
-    <uiToggleItem value="day">Day</uiToggleItem>
-    <uiToggleItem value="week">Week</uiToggleItem>
-    <uiToggleItem value="month">Month</uiToggleItem>
-  </uiToggleGroup>
+  <ui-toggle-group label="View" data-variant="segmented" [(value)]="view">
+    <ui-toggle-item value="day">Day</ui-toggle-item>
+    <ui-toggle-item value="week">Week</ui-toggle-item>
+    <ui-toggle-item value="month">Month</ui-toggle-item>
+  </ui-toggle-group>
   <output>Showing: {{ view }}</output>
 </div>
 

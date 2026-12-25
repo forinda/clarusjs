@@ -2,7 +2,7 @@
 {{-- A file browser's trail: each folder above links back up, and the current one heads the list of what's in it. --}}
 
 <div class="files">
-  <uiBreadcrumb label="Folder path" [items]="[{ label: 'Documents', href: '#documents' }, { label: 'Finance', href: '#finance' }, { label: '2026' }]" />
+  <ui-breadcrumb label="Folder path" [items]="[{ label: 'Documents', href: '#documents' }, { label: 'Finance', href: '#finance' }, { label: '2026' }]" />
   <ul aria-label="In 2026">
     <li>q1-report.pdf</li>
     <li>q2-report.pdf</li>

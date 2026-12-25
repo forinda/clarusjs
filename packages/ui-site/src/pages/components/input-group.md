@@ -9,11 +9,11 @@ description: "A field with text or icons before and after it."
 
 <p class="td-lead">A field with text or icons before and after it.</p>
 
-<div class="demo-frame"><inputGroupDemo /></div>
+<div class="demo-frame"><input-group-demo /></div>
 
 ## When to use
 
-<whenToUse name="input-group" />
+<when-to-use name="input-group" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "A field with text or icons before and after it."
 
 The currency and period around the field: only the number is typed, and the unit can't be lost. A hint under it says what the price leaves out.
 
-<div class="demo-frame"><inputGroupPriceDemo /></div>
+<div class="demo-frame"><input-group-price-demo /></div>
 
 <<< ../../registry/input-group-price-demo.tscl
 
@@ -33,25 +33,25 @@ The currency and period around the field: only the number is typed, and the unit
 
 The @ and the domain shown, not typed, in the filled look.
 
-<div class="demo-frame"><inputGroupHandleDemo /></div>
+<div class="demo-frame"><input-group-handle-demo /></div>
 
 <<< ../../registry/input-group-handle-demo.tscl
 
 ## API
 
-<componentApi name="input-group" />
+<component-api name="input-group" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `input-group.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="input-group">
+<source-flavor name="input-group">
 
 <<< ../../registry/input-group.tscl
 
 <<< ../../registry/input-group.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

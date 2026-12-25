@@ -3,27 +3,27 @@
 @import uiKbd from './kbd.tscl'
 
 <div class="demo example">
-  <uiInputGroup>
+  <ui-input-group>
     @slot('start') {
       <icon name="lucide:search" />
     }
-    <uiInput aria-label="Search" placeholder="Search…" />
+    <ui-input aria-label="Search" placeholder="Search…" />
     @slot('end') {
-      <uiKbd>⌘K</uiKbd>
+      <ui-kbd>⌘K</ui-kbd>
     }
-  </uiInputGroup>
-  <uiInputGroup>
+  </ui-input-group>
+  <ui-input-group>
     @slot('start') {
       <icon name="lucide:user" />
     }
-    <uiInput aria-label="Username" placeholder="Username" />
-  </uiInputGroup>
-  <uiInputGroup variant="filled">
-    <uiInput aria-label="Amount" inputmode="decimal" placeholder="0.00" />
+    <ui-input aria-label="Username" placeholder="Username" />
+  </ui-input-group>
+  <ui-input-group variant="filled">
+    <ui-input aria-label="Amount" inputmode="decimal" placeholder="0.00" />
     @slot('end') {
       <icon name="lucide:dollar-sign" />
     }
-  </uiInputGroup>
+  </ui-input-group>
 </div>
 
 <style scoped>

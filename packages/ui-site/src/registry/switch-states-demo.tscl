@@ -1,10 +1,10 @@
 @import uiSwitch from './switch.tscl'
 
 <div class="demo example">
-  <uiSwitch label="Off" />
-  <uiSwitch label="On" [checked]="true" />
-  <uiSwitch label="Disabled" disabled />
-  <uiSwitch label="Disabled and on" disabled [checked]="true" />
+  <ui-switch label="Off" />
+  <ui-switch label="On" [checked]="true" />
+  <ui-switch label="Disabled" disabled />
+  <ui-switch label="Disabled and on" disabled [checked]="true" />
 </div>
 
 <style scoped>

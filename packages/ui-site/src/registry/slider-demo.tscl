@@ -2,8 +2,8 @@
 @import uiLabel from './label.tscl'
 
 <div class="demo">
-  <uiLabel control="demo-volume">Volume</uiLabel>
-  <uiSlider id="demo-volume" [value]="30" name="volume" />
+  <ui-label control="demo-volume">Volume</ui-label>
+  <ui-slider id="demo-volume" [value]="30" name="volume" />
 </div>
 
 <style scoped>

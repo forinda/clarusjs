@@ -173,7 +173,7 @@
 <div class="cal" [use]="wire">
   <aside class="cal-side" aria-label="Calendar tools">
     <button type="button" class="cal-new" (click)="create(cursor)"><icon name="lucide:plus" /> New event</button>
-    <uiCalendar id="cal-mini" label="Go to a day" [(value)]="cursor" />
+    <ui-calendar id="cal-mini" label="Go to a day" [(value)]="cursor" />
     <fieldset class="cal-categories">
       <legend>Categories</legend>
       @for (c of CATEGORIES; track c.id) {

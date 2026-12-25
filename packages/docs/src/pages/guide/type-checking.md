@@ -79,7 +79,7 @@ Template expressions and event handlers take TypeScript's assertions, in any com
 
 Try it: the input's handler reads `($event.target as HTMLInputElement).value`, the name is `user!.name` and the list is `rows as Row[]`; the built JavaScript has none of the types.
 
-<div class="demo"><typeDemo /></div>
+<div class="demo"><type-demo /></div>
 
 Two forms are errors, at their place: `<T>x` (next to HTML it reads as a tag: write `x as T`), and a two-way binding to a cast, `[(value)]="form as Form"` (bind the path itself; `[(value)]="form!.name"` writes back to `form.name`). An expression that is valid JavaScript keeps its JavaScript meaning: `a < b > (c)` is two comparisons, not a call with a type argument.
 

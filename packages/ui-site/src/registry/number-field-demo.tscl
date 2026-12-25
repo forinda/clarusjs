@@ -8,8 +8,8 @@
 </script>
 
 <div class="demo">
-  <uiNumberField id="demo-guests" label="Guests" name="guests" placeholder="2" [min]="1" [max]="12" [(value)]="guests" />
-  <uiNumberField id="demo-price" label="Price" placeholder="0.00" [min]="0" [step]="0.5" [format]="{ style: 'currency', currency: 'EUR' }" [locale]="'de-DE'" [(value)]="price" />
+  <ui-number-field id="demo-guests" label="Guests" name="guests" placeholder="2" [min]="1" [max]="12" [(value)]="guests" />
+  <ui-number-field id="demo-price" label="Price" placeholder="0.00" [min]="0" [step]="0.5" [format]="{ style: 'currency', currency: 'EUR' }" [locale]="'de-DE'" [(value)]="price" />
   <p>
     Guests: <span class="out">{{ guests ?? 'none' }}</span>, price: <span class="out">{{ price ?? 'none' }}</span>
   </p>

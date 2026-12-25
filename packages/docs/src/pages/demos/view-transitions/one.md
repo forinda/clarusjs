@@ -9,7 +9,7 @@ head:
 
 <p class="td-lead">This site turns view transitions on. Follow the link below: the page cross-fades, and the card, named the same on both pages, moves and grows into its place on the next one.</p>
 
-<vtCard size="small" />
+<vt-card size="small" />
 
 [Next page: the same card, wide](/demos/view-transitions/two)
 

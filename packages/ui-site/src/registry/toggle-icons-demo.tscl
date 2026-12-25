@@ -4,16 +4,16 @@
 {{-- An icon alone needs a name: aria-label on each item. --}}
 
 <div class="demo example">
-  <uiToggleGroup label="Text style" type="multiple">
-    <uiToggleItem value="bold" aria-label="Bold"><icon name="lucide:bold" /></uiToggleItem>
-    <uiToggleItem value="italic" aria-label="Italic"><icon name="lucide:italic" /></uiToggleItem>
-    <uiToggleItem value="underline" aria-label="Underline"><icon name="lucide:underline" /></uiToggleItem>
-  </uiToggleGroup>
-  <uiToggleGroup label="Alignment" value="left">
-    <uiToggleItem value="left" aria-label="Align left"><icon name="lucide:align-left" /></uiToggleItem>
-    <uiToggleItem value="center" aria-label="Align center"><icon name="lucide:align-center" /></uiToggleItem>
-    <uiToggleItem value="right" aria-label="Align right"><icon name="lucide:align-right" /></uiToggleItem>
-  </uiToggleGroup>
+  <ui-toggle-group label="Text style" type="multiple">
+    <ui-toggle-item value="bold" aria-label="Bold"><icon name="lucide:bold" /></ui-toggle-item>
+    <ui-toggle-item value="italic" aria-label="Italic"><icon name="lucide:italic" /></ui-toggle-item>
+    <ui-toggle-item value="underline" aria-label="Underline"><icon name="lucide:underline" /></ui-toggle-item>
+  </ui-toggle-group>
+  <ui-toggle-group label="Alignment" value="left">
+    <ui-toggle-item value="left" aria-label="Align left"><icon name="lucide:align-left" /></ui-toggle-item>
+    <ui-toggle-item value="center" aria-label="Align center"><icon name="lucide:align-center" /></ui-toggle-item>
+    <ui-toggle-item value="right" aria-label="Align right"><icon name="lucide:align-right" /></ui-toggle-item>
+  </ui-toggle-group>
 </div>
 
 <style scoped>

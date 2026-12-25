@@ -11,19 +11,19 @@ description: "A button that's on or off (aria-pressed), and toggles that belong 
 
 **Styled:** [Toggle and toggle group on ui.clarusjs.com](https://ui.clarusjs.com/components/toggle), ready to copy, in plain CSS or Tailwind.
 
-<partToggle />
+<part-toggle />
 
 ```tscl
 @import uiToggle from '@clarusjs/ui-primitives/toggle.tscl'
 @import uiToggleGroup from '@clarusjs/ui-primitives/toggle-group.tscl'
 @import uiToggleItem from '@clarusjs/ui-primitives/toggle-item.tscl'
 
-<uiToggle [(pressed)]="bold" aria-label="Bold">B</uiToggle>
+<ui-toggle [(pressed)]="bold" aria-label="Bold">B</ui-toggle>
 
-<uiToggleGroup label="Alignment" [(value)]="align">
-  <uiToggleItem value="left">Left</uiToggleItem>
-  <uiToggleItem value="center">Center</uiToggleItem>
-</uiToggleGroup>
+<ui-toggle-group label="Alignment" [(value)]="align">
+  <ui-toggle-item value="left">Left</ui-toggle-item>
+  <ui-toggle-item value="center">Center</ui-toggle-item>
+</ui-toggle-group>
 ```
 
 - **`toggle`**: **`[(pressed)]`** binds it. Give one with only an icon an `aria-label`.

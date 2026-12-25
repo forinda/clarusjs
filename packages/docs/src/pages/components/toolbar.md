@@ -11,18 +11,18 @@ description: "A row of controls that's one Tab stop, arrows between its buttons 
 
 **Styled:** [Toolbar on ui.clarusjs.com](https://ui.clarusjs.com/components/toolbar), ready to copy, in plain CSS or Tailwind.
 
-<partToolbar />
+<part-toolbar />
 
 ```tscl
 @import uiToolbar from '@clarusjs/ui-primitives/toolbar.tscl'
 @import uiToolbarSeparator from '@clarusjs/ui-primitives/toolbar-separator.tscl'
 @import uiToggle from '@clarusjs/ui-primitives/toggle.tscl'
 
-<uiToolbar label="Formatting">
-  <uiToggle aria-label="Bold" [(pressed)]="bold">B</uiToggle>
-  <uiToolbarSeparator />
+<ui-toolbar label="Formatting">
+  <ui-toggle aria-label="Bold" [(pressed)]="bold">B</ui-toggle>
+  <ui-toolbar-separator />
   <button type="button">Undo</button>
-</uiToolbar>
+</ui-toolbar>
 ```
 
 - **`label`** names it; **`orientation`** (`horizontal`, the default, or `vertical`) picks the arrow keys; **`loop`** goes from the last control to the first and back.

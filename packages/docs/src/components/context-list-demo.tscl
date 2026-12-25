@@ -10,12 +10,12 @@
 <div class="api-demo context-list-demo">
   <button type="button" class="context-list-add" (click)="items = [...items, 'Item ' + (items.length + 1)]">Add an item</button>
   <button type="button" class="context-list-more" (click)="more = !more">Toggle Settings</button>
-  <contextListMenu label="File">
+  <context-list-menu label="File">
     @for (it of items; track it) {
-      <contextListItem [name]="it" />
+      <context-list-item [name]="it" />
     }
     @if (more) {
-      <contextListItem name="Settings" />
+      <context-list-item name="Settings" />
     }
-  </contextListMenu>
+  </context-list-menu>
 </div>

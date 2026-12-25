@@ -13,8 +13,8 @@
 </script>
 
 <div class="search" [use]="follow">
-  <uiDialogTrigger target="stop-search">Find a stop</uiDialogTrigger>
-  <uiDialog id="stop-search" data-side="bottom">
+  <ui-dialog-trigger target="stop-search">Find a stop</ui-dialog-trigger>
+  <ui-dialog id="stop-search" data-side="bottom">
     @slot('title') {
       Find a stop
     }
@@ -26,8 +26,8 @@
       }
     </ul>
     <p class="count" role="status">{{ q.trim() ? found.length + (found.length === 1 ? ' stop' : ' stops') : '' }}</p>
-    <uiDialogClose target="stop-search">Close</uiDialogClose>
-  </uiDialog>
+    <ui-dialog-close target="stop-search">Close</ui-dialog-close>
+  </ui-dialog>
 </div>
 
 <style scoped>

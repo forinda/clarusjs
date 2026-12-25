@@ -7,6 +7,6 @@
 </script>
 
 <div class="model-options-demo" id="model-options-demo">
-  <modelOptionsQuantity [(count)]="qty" />
+  <model-options-quantity [(count)]="qty" />
   <p>The parent holds <output class="parent">{{ qty }}</output>.</p>
 </div>

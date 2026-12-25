@@ -1,7 +1,7 @@
 @import uiDatePicker from './date-picker.tscl'
 
 <form class="demo" method="post" action="#">
-  <uiDatePicker id="demo-delivery" label="Delivery date" name="delivery" />
+  <ui-date-picker id="demo-delivery" label="Delivery date" name="delivery" />
 </form>
 
 <style scoped>

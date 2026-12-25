@@ -11,14 +11,14 @@ description: "A date or a time typed in segments, each a spinbutton, in the loca
 
 **Styled:** [Date and time fields on ui.clarusjs.com](https://ui.clarusjs.com/components/date-field), ready to copy, in plain CSS or Tailwind.
 
-<partDateField />
+<part-date-field />
 
 ```tscl
 @import uiDateField from '@clarusjs/ui-primitives/date-field.tscl'
 @import uiTimeField from '@clarusjs/ui-primitives/time-field.tscl'
 
-<uiDateField id="dob" label="Date of birth" name="dob" [(value)]="born" />
-<uiTimeField id="start" label="Starts at" name="start" [(value)]="start" />
+<ui-date-field id="dob" label="Date of birth" name="dob" [(value)]="born" />
+<ui-time-field id="start" label="Starts at" name="start" [(value)]="start" />
 ```
 
 - **`[(value)]`**: `'YYYY-MM-DD'` (`date-field`) or 24-hour `'HH:MM'` (`time-field`; `'HH:MM:SS'` with **`seconds`**) once every segment is filled, `''` until then. **`name`** sends it with a form.

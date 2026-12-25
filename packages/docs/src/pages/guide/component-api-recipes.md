@@ -15,7 +15,7 @@ A badge with a label it can't do without, a count it may show, and a colour most
 
 <<< @/src/components/api-badge.tscl [api-badge.tscl]
 
-<p class="api-row"><apiBadge label="New" /> <apiBadge label="Inbox" [count]="3" /> <apiBadge label="Shipped" tone="success" /> <apiBadge label="Failing" tone="danger" [count]="2" /></p>
+<p class="api-row"><api-badge label="New" /> <api-badge label="Inbox" [count]="3" /> <api-badge label="Shipped" tone="success" /> <api-badge label="Failing" tone="danger" [count]="2" /></p>
 
 - **Why the callback for defaults:** each render gets fresh values (a default list isn't shared between uses), and a default for a required prop, or a misspelt one, is an error.
 - **Why it ships nothing:** its script only declares (types and `defProps()`), so the badge stays static, like one written with `@input`. A `defModel()`, `defEvents()` or any other code makes it an island.
@@ -29,7 +29,7 @@ A field the parent binds with `[(value)]`, that tells the parent whether the add
 
 <<< @/src/components/api-email-demo.tscl [api-email-demo.tscl]
 
-<apiEmailDemo />
+<api-email-demo />
 
 - **`defModel()` names the binding:** `let value = defModel<string>(…)` is what a parent binds as `[(value)]`. Assigning to it in the field (`value = $event.target.value`) updates the parent's `email`.
 - **`defEvents()` lists what it sends:** `emit('invalid', problem)` is type-checked against `{ invalid: string; valid: string }`. A misspelt name or a number instead of a string is an error.
@@ -47,7 +47,7 @@ A section provides two things to everything inside it: its colour scheme, which 
 
 <<< @/src/components/api-greeting.tscl [api-greeting.tscl]
 
-<apiSection theme="dark"><apiThemedNote /><apiGreeting /></apiSection>
+<api-section theme="dark"><api-themed-note /><api-greeting /></api-section>
 
 - **Provided on the server:** both `provide()` calls are in a `<script server>`, so the section is static and nothing of it is sent to the browser. A value written in an island's `<script>` would ship with the island's code, private key or not: a key only decides what may be written into the page's context.
 - **Public or not is the key's choice:** `themeKey` is public, so an island could read it too (its value travels with the island's props). `sessionKey` isn't, so only components without a script read it, and only what they render (the name) is in the page. The token never is.
@@ -62,7 +62,7 @@ A section whose theme a reader can change. The value lives in the provider's sta
 
 <<< @/src/components/api-theme-picker.tscl [api-theme-picker.tscl]
 
-<apiThemeSwitch />
+<api-theme-switch />
 
 - **The provider writes, readers ask:** `provide(themeKey, theme)` hands children a getter, not a copy, so what the island renders reads the theme as it is now. A reader never assigns to a context; it sends an event (`pick`) and the provider sets its state.
 - **Why not a setter in the context:** an island's context is sent in the page as a snapshot, and a function can't be.
@@ -76,11 +76,11 @@ An FAQ that opens the answer someone linked to. The accordion says which item is
 
 <<< @/src/components/api-accordion-item.tscl [api-accordion-item.tscl]
 
-<apiAccordion open="ship">
-  <apiAccordionItem name="cost" title="What does it cost?">Nothing: it's MIT licensed.</apiAccordionItem>
-  <apiAccordionItem name="ship" title="What does a page ship?">Only its islands' JavaScript; this accordion ships none.</apiAccordionItem>
-  <apiAccordionItem name="node" title="Which Node does it need?">Node 22.12 or later.</apiAccordionItem>
-</apiAccordion>
+<api-accordion open="ship">
+  <api-accordion-item name="cost" title="What does it cost?">Nothing: it's MIT licensed.</api-accordion-item>
+  <api-accordion-item name="ship" title="What does a page ship?">Only its islands' JavaScript; this accordion ships none.</api-accordion-item>
+  <api-accordion-item name="node" title="Which Node does it need?">Node 22.12 or later.</api-accordion-item>
+</api-accordion>
 
 - **The server picks, the browser toggles:** `open` decides which `<details>` starts open, in the HTML. Opening and closing after that is the browser's own, so neither component needs a script that runs: both stay static.
 - **Why a private key:** the items have no script that runs, so the value is never written into the page; a public key would only be needed for an island reading it.
@@ -94,7 +94,7 @@ A to-do list: its data typed once in a `.ts` module, state typed where inference
 
 <<< @/src/components/api-todo.tscl [api-todo.tscl]
 
-<apiTodo />
+<api-todo />
 
 - **`state<Todo[]>([])`:** an empty list could hold anything, so it says what. `state(0)` or `state('')` need no type: inference has it.
 - **No `enum`:** an `enum` needs generated code, which a `<script lang="ts">` doesn't support. `FILTERS` (the values, `as const`) and `Filter` (the type, from them) do the same with types only.
@@ -106,7 +106,7 @@ A counter without `lang="ts"`: its inputs are `@input` lines, documented the sam
 
 <<< @/src/components/api-counter-js.tscl [api-counter-js.tscl]
 
-<apiCounterJs [start]="10" [step]="5" />
+<api-counter-js [start]="10" [step]="5" />
 
 - **When to stay in JavaScript:** a component with little logic, or a project that doesn't type-check. Everything above works with directives and JSDoc; `lang="ts"` adds annotations, interfaces and generics in the script.
 - **Variants:** `@typedef` (with `@property`) defines a shape in the script, and `/** @import { Todo } from '../recipe-types.ts' */` brings in a type, as in the [type checking](/guide/type-checking#scripts-without-lang-are-javascript) guide.

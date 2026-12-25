@@ -2,7 +2,7 @@
 @import docsLayout from '~/layouts/docs.tscl'
 @import askBeforeLeaving from '~/components/ask-before-leaving.tscl'
 
-<docsLayout
+<docs-layout
   [title]="'Ask before leaving'"
   [path]="'/reference/navigation'"
   [source]="'/demos/before-navigate'"
@@ -10,6 +10,6 @@
 >
   <cl-head><meta name="robots" content="noindex" /></cl-head>
   <h1>Ask before leaving</h1>
-  <askBeforeLeaving />
+  <ask-before-leaving />
   <p>Try a link: <a href="/guide/holes">Holes</a>, or back to <a href="/reference/navigation#beforenavigate">beforeNavigate</a>.</p>
-</docsLayout>
+</docs-layout>

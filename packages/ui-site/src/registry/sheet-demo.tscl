@@ -10,14 +10,14 @@
 </script>
 
 <div class="demo" [use]="drag">
-  <uiDialogTrigger target="demo-sheet">Open filters</uiDialogTrigger>
-  <uiDialog id="demo-sheet" data-side="right">
+  <ui-dialog-trigger target="demo-sheet">Open filters</ui-dialog-trigger>
+  <ui-dialog id="demo-sheet" data-side="right">
     @slot('title') {
       Filters
     }
     <p>Status, owner and date range.</p>
-    <uiDialogClose target="demo-sheet">Done</uiDialogClose>
-  </uiDialog>
+    <ui-dialog-close target="demo-sheet">Done</ui-dialog-close>
+  </ui-dialog>
 </div>
 
 <style scoped>

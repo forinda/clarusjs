@@ -9,11 +9,11 @@ description: "Swipe gestures: reveal a row's actions, dismiss a toast, drag a sh
 
 <p class="td-lead">Swipe gestures: reveal a row's actions, dismiss a toast, drag a sheet closed; each a shortcut for a button.</p>
 
-<div class="demo-frame"><swipeDemo /></div>
+<div class="demo-frame"><swipe-demo /></div>
 
 ## When to use
 
-<whenToUse name="swipe" />
+<when-to-use name="swipe" />
 
 ## Usage
 
@@ -32,7 +32,7 @@ description: "Swipe gestures: reveal a row's actions, dismiss a toast, drag a sh
 
 Swiped left, a notification offers Dismiss; Tab reaches each Dismiss too, and the row slides aside for it.
 
-<div class="demo-frame"><swipeNotificationsDemo /></div>
+<div class="demo-frame"><swipe-notifications-demo /></div>
 
 <<< ../../registry/swipe-notifications-demo.tscl
 
@@ -40,7 +40,7 @@ Swiped left, a notification offers Dismiss; Tab reaches each Dismiss too, and th
 
 Two actions behind each task: Snooze moves it to tomorrow, Done takes it off.
 
-<div class="demo-frame"><swipeTasksDemo /></div>
+<div class="demo-frame"><swipe-tasks-demo /></div>
 
 <<< ../../registry/swipe-tasks-demo.tscl
 
@@ -57,13 +57,13 @@ Two actions behind each task: Snooze moves it to tomorrow, Done takes it off.
 
 Copy it into `src/components/ui/` as `swipe.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `swipe.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="swipe">
+<source-flavor name="swipe">
 
 <<< ../../registry/swipe.css
 
 <<< ../../registry/swipe.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

@@ -9,11 +9,11 @@ description: "A box with a header, a body and a footer."
 
 <p class="td-lead">A box with a header, a body and a footer.</p>
 
-<div class="demo-frame"><cardDemo /></div>
+<div class="demo-frame"><card-demo /></div>
 
 ## When to use
 
-<whenToUse name="card" />
+<when-to-use name="card" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "A box with a header, a body and a footer."
 
 The footer holds what the card lets you do.
 
-<div class="demo-frame"><cardActionsDemo /></div>
+<div class="demo-frame"><card-actions-demo /></div>
 
 <<< ../../registry/card-actions-demo.tscl
 
@@ -33,25 +33,25 @@ The footer holds what the card lets you do.
 
 A number and its trend: the building block of a dashboard.
 
-<div class="demo-frame"><cardStatDemo /></div>
+<div class="demo-frame"><card-stat-demo /></div>
 
 <<< ../../registry/card-stat-demo.tscl
 
 ## API
 
-<componentApi name="card" />
+<component-api name="card" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `card.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="card">
+<source-flavor name="card">
 
 <<< ../../registry/card.tscl
 
 <<< ../../registry/card.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

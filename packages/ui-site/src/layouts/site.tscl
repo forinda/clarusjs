@@ -19,7 +19,7 @@
 @import toastRegion from '@clarusjs/ui-primitives/toast-region.tscl'
 @import '~/registry/toast.css'
 
-<docsTheme
+<docs-theme
   [config]="theme"
   [title]="props.title"
   [path]="props.path"
@@ -29,8 +29,8 @@
   [headings]="props.headings"
   [app]="props.app"
   [wide]="props.path.startsWith('/components/')"
-  >@slot('header-end') {<themeSheet />}<slot /><toastRegion
-/></docsTheme>
+  >@slot('header-end') {<theme-sheet />}<slot /><toast-region
+/></docs-theme>
 
 <style global>
   /* The frame every demo sits in (#1198): the page's, so the code people copy is the component's usage alone. A demo

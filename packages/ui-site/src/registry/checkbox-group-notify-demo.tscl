@@ -14,13 +14,13 @@
 </script>
 
 <div class="settings">
-  <uiCheckboxGroup name="channel" label="Tell me about replies by" all="Every channel" [allValues]="['email', 'push', 'sms']" [(value)]="channels">
-    <uiCheckboxItem value="email" label="Email" />
-    <uiCheckboxItem value="push" label="Push notification" />
-    <uiCheckboxItem value="sms" label="Text message" />
-  </uiCheckboxGroup>
+  <ui-checkbox-group name="channel" label="Tell me about replies by" all="Every channel" [allValues]="['email', 'push', 'sms']" [(value)]="channels">
+    <ui-checkbox-item value="email" label="Email" />
+    <ui-checkbox-item value="push" label="Push notification" />
+    <ui-checkbox-item value="sms" label="Text message" />
+  </ui-checkbox-group>
   <div class="row">
-    <uiButton [disabled]="!dirty" (click)="saved = channels">Save</uiButton>
+    <ui-button [disabled]="!dirty" (click)="saved = channels">Save</ui-button>
     <span class="out" aria-live="polite">{{ dirty ? 'Not saved' : say(saved) }}</span>
   </div>
 </div>

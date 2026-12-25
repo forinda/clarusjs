@@ -98,7 +98,7 @@
     data-part="date-picker-popover"
     (toggle)="toggled($event)"
   >
-    <uiCalendar
+    <ui-calendar
       [id]="props.id + '-calendar'"
       [label]="props.label"
       [range]="props.range"

@@ -2,12 +2,12 @@
 {{-- A picture; initials; a picture that fails to load (its initials instead); an icon in the fallback slot. --}}
 
 <div class="demo">
-  <uiAvatar src="/logo.svg" alt="clarusjs" />
-  <uiAvatar alt="Ada Lovelace" fallback="AL" />
-  <uiAvatar src="data:image/png;base64,broken" alt="Grace Hopper" fallback="GH" />
-  <uiAvatar alt="Guest">
+  <ui-avatar src="/logo.svg" alt="clarusjs" />
+  <ui-avatar alt="Ada Lovelace" fallback="AL" />
+  <ui-avatar src="data:image/png;base64,broken" alt="Grace Hopper" fallback="GH" />
+  <ui-avatar alt="Guest">
     @slot('fallback') { <icon name="lucide:user" /> }
-  </uiAvatar>
+  </ui-avatar>
 </div>
 
 <style scoped>

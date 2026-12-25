@@ -11,19 +11,19 @@ description: "A native checkbox in its label, bound two ways, with a mixed state
 
 **Styled:** [Checkbox and checkbox group on ui.clarusjs.com](https://ui.clarusjs.com/components/checkbox), ready to copy, in plain CSS or Tailwind.
 
-<partCheckbox />
+<part-checkbox />
 
 ```tscl
 @import uiCheckbox from '@clarusjs/ui-primitives/checkbox.tscl'
 @import uiCheckboxGroup from '@clarusjs/ui-primitives/checkbox-group.tscl'
 @import uiCheckboxItem from '@clarusjs/ui-primitives/checkbox-item.tscl'
 
-<uiCheckbox label="I agree" [(checked)]="agreed" />
+<ui-checkbox label="I agree" [(checked)]="agreed" />
 
-<uiCheckboxGroup name="topping" label="Toppings" all="All toppings" [allValues]="['cheese', 'ham']" [(value)]="toppings">
-  <uiCheckboxItem value="cheese" label="Cheese" />
-  <uiCheckboxItem value="ham" label="Ham" />
-</uiCheckboxGroup>
+<ui-checkbox-group name="topping" label="Toppings" all="All toppings" [allValues]="['cheese', 'ham']" [(value)]="toppings">
+  <ui-checkbox-item value="cheese" label="Cheese" />
+  <ui-checkbox-item value="ham" label="Ham" />
+</ui-checkbox-group>
 ```
 
 - **`checkbox`**: **`label`**, **`[(checked)]`**, **`name`**, **`disabled`**. **`[indeterminate]`** sets the mixed state, which screen readers hear as "mixed"; a click on a mixed box checks it. **`@slot('indicator')`** takes your own check mark.

@@ -15,7 +15,7 @@
 </script>
 
 <div class="filter">
-  <uiSlider id="night-price" label="Price per night" [min]="0" [max]="300" [step]="5" [gap]="20" readout [thumbLabels]="['Lowest', 'Highest']" [format]="{ style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }" [(range)]="price" />
+  <ui-slider id="night-price" label="Price per night" [min]="0" [max]="300" [step]="5" [gap]="20" readout [thumbLabels]="['Lowest', 'Highest']" [format]="{ style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }" [(range)]="price" />
   <p class="out" aria-live="polite">{{ shown.length }} of {{ hotels.length }} hotels</p>
   <ul aria-label="Hotels">
     @for (h of shown; track h.name) {

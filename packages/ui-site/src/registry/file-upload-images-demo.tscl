@@ -2,7 +2,7 @@
 {{-- Images only, up to 5 MB each and 6 in all: anything else is refused, saying why. --}}
 
 <div class="demo example">
-  <uiFileUpload
+  <ui-file-upload
     id="images-photos"
     label="Photos"
     name="photos"

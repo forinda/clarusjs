@@ -9,11 +9,11 @@ description: "A native checkbox with its label."
 
 <p class="td-lead">A native checkbox with its label.</p>
 
-<div class="demo-frame"><checkboxDemo /></div>
+<div class="demo-frame"><checkbox-demo /></div>
 
 ## When to use
 
-<whenToUse name="checkbox" />
+<when-to-use name="checkbox" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "A native checkbox with its label."
 
 Unchecked, checked, and disabled either way.
 
-<div class="demo-frame"><checkboxStatesDemo /></div>
+<div class="demo-frame"><checkbox-states-demo /></div>
 
 <<< ../../registry/checkbox-states-demo.tscl
 
@@ -33,23 +33,23 @@ Unchecked, checked, and disabled either way.
 
 The `indicator` slot takes an icon of yours: the box is drawn plain and the icon sits on it while checked (or mixed). Empty, the browser's own box shows. The wrapper can't pass the slot on yet (forinda/clarusjs#1263), so this uses `checkbox.tscl` from `@clarusjs/ui-primitives`, which the same styles cover.
 
-<div class="demo-frame"><checkboxIconDemo /></div>
+<div class="demo-frame"><checkbox-icon-demo /></div>
 
 <<< ../../registry/checkbox-icon-demo.tscl
 
 ## API
 
-<componentApi name="checkbox" />
+<component-api name="checkbox" />
 
 ## Keyboard
 
-<keyTable name="checkbox" />
+<key-table name="checkbox" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `checkbox.tscl`. Its `<style global>` is the same as `@clarusjs/ui`'s rules for this part, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `checkbox.tw.tscl` copied as `checkbox.tscl` with `checkbox.tw.css` beside it.
 
-<sourceFlavor name="checkbox">
+<source-flavor name="checkbox">
 
 <<< ../../registry/checkbox.tscl
 
@@ -57,7 +57,7 @@ Copy it into `src/components/ui/` as `checkbox.tscl`. Its `<style global>` is th
 
 <<< ../../registry/checkbox.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

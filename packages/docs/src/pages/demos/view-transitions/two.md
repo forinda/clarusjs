@@ -9,7 +9,7 @@ head:
 
 <p class="td-lead">The card is the one from the first page: same name, new place and size. The browser animated between them.</p>
 
-<vtCard size="large" />
+<vt-card size="large" />
 
 [Back to the first page](/demos/view-transitions/one)
 

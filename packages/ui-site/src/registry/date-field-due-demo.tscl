@@ -12,7 +12,7 @@
 </script>
 
 <div class="task">
-  <uiDateField id="task-due" label="Due" name="due" [(value)]="due" />
+  <ui-date-field id="task-due" label="Due" name="due" [(value)]="due" />
   <p class="out" [data-late]="left !== null && left < 0 ? '' : false" aria-live="polite">
     {{ left === null ? 'No due date' : left === 0 ? 'Due today' : left > 0 ? 'Due in ' + days(left) : 'Overdue by ' + days(-left) }}
   </p>

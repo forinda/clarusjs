@@ -9,11 +9,11 @@ description: "A time typed in segments, hour, minute and AM/PM where the locale 
 
 <p class="td-lead">A time typed in segments, hour, minute and AM/PM where the locale uses them, each one a spinbutton.</p>
 
-<div class="demo-frame"><timeFieldDemo /></div>
+<div class="demo-frame"><time-field-demo /></div>
 
 ## When to use
 
-<whenToUse name="time-field" />
+<when-to-use name="time-field" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ Bind `[(value)]`: always 24-hour, `'HH:MM'` (`'HH:MM:SS'` with seconds) once eve
 
 ## Keyboard
 
-<keyTable name="time-field" />
+<key-table name="time-field" />
 
 ## Examples
 
@@ -33,7 +33,7 @@ Bind `[(value)]`: always 24-hour, `'HH:MM'` (`'HH:MM:SS'` with seconds) once eve
 
 Opens and closes, and how long that is; a closing time before the opening one says so instead.
 
-<div class="demo-frame"><timeFieldHoursDemo /></div>
+<div class="demo-frame"><time-field-hours-demo /></div>
 
 <<< ../../registry/time-field-hours-demo.tscl
 
@@ -41,25 +41,25 @@ Opens and closes, and how long that is; a closing time before the opening one sa
 
 A call's start in Nairobi, and the same moment in London and New York. The offsets are January's; a real app would use `Intl.DateTimeFormat` with each time zone.
 
-<div class="demo-frame"><timeFieldZonesDemo /></div>
+<div class="demo-frame"><time-field-zones-demo /></div>
 
 <<< ../../registry/time-field-zones-demo.tscl
 
 ## API
 
-<componentApi name="time-field" />
+<component-api name="time-field" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `time-field.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `time-field.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="time-field">
+<source-flavor name="time-field">
 
 <<< ../../registry/time-field.css
 
 <<< ../../registry/time-field.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

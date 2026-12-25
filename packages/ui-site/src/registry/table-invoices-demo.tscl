@@ -14,7 +14,7 @@
 </script>
 
 <div class="invoices">
-  <uiTable caption="Invoices, March">
+  <ui-table caption="Invoices, March">
     <thead>
       <tr>
         <th scope="col">Invoice</th>
@@ -28,7 +28,7 @@
         <tr>
           <td>{{ i.id }}</td>
           <td>{{ i.client }}</td>
-          <td><uiBadge [variant]="variant[i.status]">{{ i.status }}</uiBadge></td>
+          <td><ui-badge [variant]="variant[i.status]">{{ i.status }}</ui-badge></td>
           <td class="num">{{ eur(i.amount) }}</td>
         </tr>
       }
@@ -39,7 +39,7 @@
         <td class="num">{{ eur(invoices.reduce((s, i) => s + i.amount, 0)) }}</td>
       </tr>
     </tfoot>
-  </uiTable>
+  </ui-table>
 </div>
 
 <style scoped>

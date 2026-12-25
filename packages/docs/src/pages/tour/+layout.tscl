@@ -7,11 +7,11 @@
   }>(() => ({ params: {} }))
 </script>
 
-<docsLayout
+<docs-layout
   [title]="'Client tour, step ' + props.params.step"
   [path]="'/guide/client-routes'"
   [source]="'/tour/[step]'"
   [description]="'A page rendered in the browser by the clarusjs router.'"
 >
   <slot />
-</docsLayout>
+</docs-layout>

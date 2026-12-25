@@ -8,11 +8,11 @@
 </script>
 
 <div class="zoom">
-  <uiButtonGroup label="Zoom">
-    <uiButton variant="outline" aria-label="Zoom out" [disabled]="at === 0" (click)="at = at - 1">−</uiButton>
-    <uiButton variant="outline" [aria-label]="LEVELS[at] + '%, reset zoom'" (click)="at = 2"><output>{{ LEVELS[at] }}%</output></uiButton>
-    <uiButton variant="outline" aria-label="Zoom in" [disabled]="at === LEVELS.length - 1" (click)="at = at + 1">+</uiButton>
-  </uiButtonGroup>
+  <ui-button-group label="Zoom">
+    <ui-button variant="outline" aria-label="Zoom out" [disabled]="at === 0" (click)="at = at - 1">−</ui-button>
+    <ui-button variant="outline" [aria-label]="LEVELS[at] + '%, reset zoom'" (click)="at = 2"><output>{{ LEVELS[at] }}%</output></ui-button>
+    <ui-button variant="outline" aria-label="Zoom in" [disabled]="at === LEVELS.length - 1" (click)="at = at + 1">+</ui-button>
+  </ui-button-group>
   <div class="page" [style.font-size]="LEVELS[at] / 100 + 'em'">Quarterly report</div>
 </div>
 

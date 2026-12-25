@@ -24,13 +24,13 @@
   <ul aria-label="Inbox">
     @for (m of mail; track m.id) {
       <li>
-        <uiContextMenu [id]="'mail-' + m.id" (select)="act(m.id, $event)">
+        <ui-context-menu [id]="'mail-' + m.id" (select)="act(m.id, $event)">
           <div class="row" tabindex="0" [data-unread]="m.read ? false : ''" [aria-label]="m.from + ': ' + m.subject + (m.read ? '' : ', unread')">{{ m.from }}: {{ m.subject }}</div>
-          <uiMenuList>
-            <uiMenuItem value="read">{{ m.read ? 'Mark unread' : 'Mark read' }}</uiMenuItem>
-            <uiMenuItem value="archive">Archive</uiMenuItem>
-          </uiMenuList>
-        </uiContextMenu>
+          <ui-menu-list>
+            <ui-menu-item value="read">{{ m.read ? 'Mark unread' : 'Mark read' }}</ui-menu-item>
+            <ui-menu-item value="archive">Archive</ui-menu-item>
+          </ui-menu-list>
+        </ui-context-menu>
       </li>
     } @empty {
       <li>Inbox zero.</li>

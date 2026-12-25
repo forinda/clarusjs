@@ -27,7 +27,7 @@
   <div data-part="navbar-logo"><slot name="logo" /></div>
   <nav [aria-label]="props.label" data-part="navbar-links"><slot /></nav>
   <div data-part="navbar-actions"><slot name="actions" /></div>
-  <span data-part="navbar-toggle"><uiDialogTrigger [target]="props.menuId">Menu</uiDialogTrigger></span>
+  <span data-part="navbar-toggle"><ui-dialog-trigger [target]="props.menuId">Menu</ui-dialog-trigger></span>
   {{-- The dialog primitive's markup, written here: in an island, a slot can't go inside another component. --}}
   <dialog [id]="props.menuId" [aria-labelledby]="props.menuId + '-title'" closedby="any" data-part="dialog" data-side="right">
     <h2 [id]="props.menuId + '-title'" data-part="title">Menu</h2>

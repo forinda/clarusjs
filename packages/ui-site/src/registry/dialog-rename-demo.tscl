@@ -29,19 +29,19 @@
 
 <div class="demo example" [use]="resets">
   <p>File: <strong>{{ name }}</strong></p>
-  <uiDialogTrigger target="dialog-rename">Rename…</uiDialogTrigger>
-  <uiDialog id="dialog-rename">
+  <ui-dialog-trigger target="dialog-rename">Rename…</ui-dialog-trigger>
+  <ui-dialog id="dialog-rename">
     @slot('title') {
       Rename file
     }
     <form method="dialog" (submit)="rename()">
-      <uiField id="dialog-rename-name" label="Name" placeholder="report.pdf" required autocomplete="off" [(value)]="draft" />
+      <ui-field id="dialog-rename-name" label="Name" placeholder="report.pdf" required autocomplete="off" [(value)]="draft" />
       <div class="actions">
-        <uiDialogClose target="dialog-rename">Cancel</uiDialogClose>
-        <uiButton type="submit">Rename</uiButton>
+        <ui-dialog-close target="dialog-rename">Cancel</ui-dialog-close>
+        <ui-button type="submit">Rename</ui-button>
       </div>
     </form>
-  </uiDialog>
+  </ui-dialog>
   <p class="out" role="status">{{ said }}</p>
 </div>
 

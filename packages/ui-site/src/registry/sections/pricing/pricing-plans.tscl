@@ -1,7 +1,7 @@
 {{--
   Pricing, plans: three plans side by side, the popular one flagged, each listing what it adds to the one before;
   a switch shows yearly prices. A soft light follows the pointer across the grid behind (spotlight): delete the
-  <gridEffect> tag to drop it. Its plans and prices are in data.ts beside it.
+  <grid-effect> tag to drop it. Its plans and prices are in data.ts beside it.
 --}}
 @import uiButton from '~/components/ui/button.tscl'
 @import uiSwitch from '~/components/ui/switch.tscl'
@@ -18,12 +18,12 @@
 </script>
 
 <section class="pricing">
-  <gridBackdrop />
-  <gridEffect effect="spotlight" />
+  <grid-backdrop />
+  <grid-effect effect="spotlight" />
   <header>
     <h2>{{ pricing.title }}</h2>
     <p>{{ pricing.line }}</p>
-    <uiSwitch [label]="pricing.yearly" [(checked)]="yearly" />
+    <ui-switch [label]="pricing.yearly" [(checked)]="yearly" />
   </header>
   <div class="plans">
     @for (plan of plans; track plan.name) {
@@ -42,7 +42,7 @@
             <li>{{ f }}</li>
           }
         </ul>
-        <uiButton block [variant]="plan.popular ? 'default' : 'outline'" [href]="plan.cta.href">{{ plan.cta.label }}</uiButton>
+        <ui-button block [variant]="plan.popular ? 'default' : 'outline'" [href]="plan.cta.href">{{ plan.cta.label }}</ui-button>
       </article>
     }
   </div>

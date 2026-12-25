@@ -26,7 +26,7 @@ Destructuring writes each state it names: `[a, b] = [b, a]` swaps two states, an
 <button type="button" (click)="[left, right] = [right, left]">Swap</button>
 ```
 
-<swapStates />
+<swap-states />
 
 Change state in an event handler, a function or an `effect()`, never in the template: an expression in `{{ }}`, a binding, an `@if` condition or a `@for` list only reads. A write there (`{{ count++ }}`) would run at every render, and in an interactive component, again at every update, so it is a compile error. So is a handler that writes a `@for` row's item or `$index` (`(click)="row = 'x'"`): that changes the row's own copy, not the list, so change the list instead: `rows = rows.map((r, i) => (i === $index ? 'x' : r))`. A callback in the template, such as `[use]="(el) => (box = el)"`, runs later and may write.
 
@@ -46,7 +46,7 @@ In an island's script and its event handlers, change a state's array or object a
 </script>
 ```
 
-<pathWritesDemo />
+<path-writes-demo />
 
 - **Only the path is copied.** `todos[i].done = true` makes a new `todos` and a new `todos[i]`; every other item stays the same object, so a `@for` updates only that row.
 - **Each change gives back what JavaScript would.** `const n = items.push(x)` is the new length, and `form.n++` is the old value.

@@ -23,17 +23,17 @@
   @if (deleted) {
     <div class="gone">report.pdf was deleted. <button type="button" class="undo" (click)="undo()">Undo</button></div>
   } @else {
-    <uiContextMenu id="demo-file" (select)="act($event)">
+    <ui-context-menu id="demo-file" (select)="act($event)">
       <div class="file" tabindex="0" aria-label="report.pdf: right-click, or Shift+F10, for its menu">
         report.pdf
         @if (starred) { <span class="star">★ Starred</span> }
       </div>
-      <uiMenuList>
-        <uiMenuItem value="open">Open</uiMenuItem>
-        <uiMenuItem value="star">{{ starred ? 'Unstar' : 'Star' }}</uiMenuItem>
-        <uiMenuItem value="delete">Delete</uiMenuItem>
-      </uiMenuList>
-    </uiContextMenu>
+      <ui-menu-list>
+        <ui-menu-item value="open">Open</ui-menu-item>
+        <ui-menu-item value="star">{{ starred ? 'Unstar' : 'Star' }}</ui-menu-item>
+        <ui-menu-item value="delete">Delete</ui-menu-item>
+      </ui-menu-list>
+    </ui-context-menu>
   }
   <p role="status" class="out">{{ status }}</p>
 </div>

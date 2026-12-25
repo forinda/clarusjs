@@ -1,11 +1,11 @@
 @import uiButton from './button.tscl'
 
 <div class="demo example">
-  <uiButton>Default</uiButton>
-  <uiButton shape="round">Round</uiButton>
-  <uiButton shape="round" variant="outline">Round outline</uiButton>
-  <uiButton shape="circle" aria-label="Add"><icon name="lucide:plus" /></uiButton>
-  <uiButton shape="circle" variant="outline" aria-label="Like"><icon name="lucide:heart" /></uiButton>
+  <ui-button>Default</ui-button>
+  <ui-button shape="round">Round</ui-button>
+  <ui-button shape="round" variant="outline">Round outline</ui-button>
+  <ui-button shape="circle" aria-label="Add"><icon name="lucide:plus" /></ui-button>
+  <ui-button shape="circle" variant="outline" aria-label="Like"><icon name="lucide:heart" /></ui-button>
 </div>
 
 <style scoped>

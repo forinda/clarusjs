@@ -9,11 +9,11 @@ description: "A native button in seven variants and three sizes, with icons, loa
 
 <p class="td-lead">A native button in seven variants and three sizes, with icons, loading, shapes and full width.</p>
 
-<div class="demo-frame"><buttonDemo /></div>
+<div class="demo-frame"><button-demo /></div>
 
 ## When to use
 
-<whenToUse name="button" />
+<when-to-use name="button" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "A native button in seven variants and three sizes, with icons, loa
 
 Seven looks for seven weights of action: one default (primary) per section, the rest for what follows it.
 
-<div class="demo-frame"><buttonVariantsDemo /></div>
+<div class="demo-frame"><button-variants-demo /></div>
 
 <<< ../../registry/button-variants-demo.tscl
 
@@ -33,7 +33,7 @@ Seven looks for seven weights of action: one default (primary) per section, the 
 
 Small, medium (the default) and large; circle buttons follow the size too.
 
-<div class="demo-frame"><buttonSizesDemo /></div>
+<div class="demo-frame"><button-sizes-demo /></div>
 
 <<< ../../registry/button-sizes-demo.tscl
 
@@ -41,7 +41,7 @@ Small, medium (the default) and large; circle buttons follow the size too.
 
 An icon goes where you put it: before the text, after it, or alone (then give the button an `aria-label`).
 
-<div class="demo-frame"><buttonIconsDemo /></div>
+<div class="demo-frame"><button-icons-demo /></div>
 
 <<< ../../registry/button-icons-demo.tscl
 
@@ -49,7 +49,7 @@ An icon goes where you put it: before the text, after it, or alone (then give th
 
 `loading` shows a spinner, disables the button and sets `aria-busy`, so a second click never sends twice.
 
-<div class="demo-frame"><buttonLoadingDemo /></div>
+<div class="demo-frame"><button-loading-demo /></div>
 
 <<< ../../registry/button-loading-demo.tscl
 
@@ -57,7 +57,7 @@ An icon goes where you put it: before the text, after it, or alone (then give th
 
 `shape="round"` for a pill, `shape="circle"` for an icon alone.
 
-<div class="demo-frame"><buttonShapesDemo /></div>
+<div class="demo-frame"><button-shapes-demo /></div>
 
 <<< ../../registry/button-shapes-demo.tscl
 
@@ -65,7 +65,7 @@ An icon goes where you put it: before the text, after it, or alone (then give th
 
 `block` fills its container: forms, cards and phones.
 
-<div class="demo-frame"><buttonBlockDemo /></div>
+<div class="demo-frame"><button-block-demo /></div>
 
 <<< ../../registry/button-block-demo.tscl
 
@@ -73,7 +73,7 @@ An icon goes where you put it: before the text, after it, or alone (then give th
 
 Every variant, disabled.
 
-<div class="demo-frame"><buttonDisabledDemo /></div>
+<div class="demo-frame"><button-disabled-demo /></div>
 
 <<< ../../registry/button-disabled-demo.tscl
 
@@ -81,29 +81,29 @@ Every variant, disabled.
 
 One primary action, the rest outline; group related ones with Button group.
 
-<div class="demo-frame"><buttonActionsDemo /></div>
+<div class="demo-frame"><button-actions-demo /></div>
 
 <<< ../../registry/button-actions-demo.tscl
 
 ## API
 
-<componentApi name="button" />
+<component-api name="button" />
 
 ## Keyboard
 
-<keyTable name="button" />
+<key-table name="button" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `button.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="button">
+<source-flavor name="button">
 
 <<< ../../registry/button.tscl
 
 <<< ../../registry/button.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

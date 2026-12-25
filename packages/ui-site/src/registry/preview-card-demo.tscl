@@ -5,16 +5,16 @@
 <div class="demo">
   <p>
     Built with
-    <uiPreviewCardTrigger target="demo-repo" href="https://github.com/forinda/clarusjs">clarusjs</uiPreviewCardTrigger>,
+    <ui-preview-card-trigger target="demo-repo" href="https://github.com/forinda/clarusjs">clarusjs</ui-preview-card-trigger>,
     a compiler for templates that ship no JavaScript until they need it.
   </p>
-  <uiPreviewCard id="demo-repo">
+  <ui-preview-card id="demo-repo">
     <div class="card">
       <strong>forinda/clarusjs</strong>
       <span>Server-rendered components with small islands. TypeScript, Vite.</span>
       <a href="https://clarusjs.com">clarusjs.com</a>
     </div>
-  </uiPreviewCard>
+  </ui-preview-card>
 </div>
 
 <style scoped>

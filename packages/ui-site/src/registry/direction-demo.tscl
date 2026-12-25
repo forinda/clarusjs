@@ -9,13 +9,13 @@
   @for (dir of ['ltr', 'rtl']; track dir) {
     <section [dir]="dir" [aria-label]="dir === 'rtl' ? 'Right to left' : 'Left to right'">
       <p class="title">{{ dir === 'rtl' ? 'Right to left' : 'Left to right' }}</p>
-      <uiToggleGroup [label]="'Size ' + dir" value="s">
-        <uiToggleItem value="s">Small</uiToggleItem>
-        <uiToggleItem value="m">Medium</uiToggleItem>
-        <uiToggleItem value="l">Large</uiToggleItem>
-      </uiToggleGroup>
-      <uiSwitch [label]="'Notifications ' + dir" [checked]="true" />
-      <uiDateField [id]="'due-' + dir" [label]="'Due ' + dir" />
+      <ui-toggle-group [label]="'Size ' + dir" value="s">
+        <ui-toggle-item value="s">Small</ui-toggle-item>
+        <ui-toggle-item value="m">Medium</ui-toggle-item>
+        <ui-toggle-item value="l">Large</ui-toggle-item>
+      </ui-toggle-group>
+      <ui-switch [label]="'Notifications ' + dir" [checked]="true" />
+      <ui-date-field [id]="'due-' + dir" [label]="'Due ' + dir" />
     </section>
   }
 </div>

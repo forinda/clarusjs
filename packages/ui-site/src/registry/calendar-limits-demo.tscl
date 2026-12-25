@@ -6,7 +6,7 @@
 
 {{-- Only weekdays from November 9 to 27 (the weekends listed in disabled), and the week starting on Monday. --}}
 <div class="demo example">
-  <uiCalendar
+  <ui-calendar
     id="limits-cal"
     label="Pick a weekday this month"
     min="2026-11-09"

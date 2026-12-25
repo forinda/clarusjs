@@ -13,7 +13,7 @@
 </script>
 
 <div class="demo">
-  <uiSelect id="demo-size" label="Size" [options]="sizes" [(value)]="size" />
+  <ui-select id="demo-size" label="Size" [options]="sizes" [(value)]="size" />
   <p class="out">Fits a chest of {{ chest[size] }}</p>
 </div>
 

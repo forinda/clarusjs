@@ -3,9 +3,9 @@
      leaves the child's paragraph. --}}
 @import scopeChild from './scope-child.tscl'
 
-<scopeChild class="wrapped">
+<scope-child class="wrapped">
   <p class="wrap-note">Passed in by the wrapper: its <code>p</code> rule underlines this one, its own.</p>
-</scopeChild>
+</scope-child>
 <style scoped>
   :scope {
     border-left: 3px dashed var(--accent);

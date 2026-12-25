@@ -12,7 +12,7 @@ layout: "/src/layouts/wide.tscl"
 
 ## Logo cloud
 
-<blockView name="logo-cloud">
+<block-view name="logo-cloud">
 
 <iframe src="/view/logo-cloud" title="Logo cloud, logo cloud preview" loading="lazy" style="height: 320px"></iframe>
 
@@ -26,6 +26,6 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/grid-effect.ts
 
-</blockView>
+</block-view>
 
 <needs name="logo-cloud" />

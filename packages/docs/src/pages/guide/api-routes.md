@@ -122,7 +122,7 @@ const { greeting } = await api('/api/greet', 'POST', { body: { name } })
 
 A refusal throws, with the problem details as its `data`: `e.data.issues[0].message` is the first issue. This site's endpoint `/api/demo-greet` is the example above, with a hand-written schema; send an empty name to see the 400:
 
-<greetDemo />
+<greet-demo />
 
 The visitor's cookies go along with `api()`, so `handle()` has resolved their session. A token for another API stays in the endpoint and never reaches the browser.
 

@@ -11,7 +11,7 @@
   const join = (name: string) => (props.path ? `${props.path}/${name}` : name)
 </script>
 
-<docsLayout
+<docs-layout
   [title]="'Files: /' + props.path"
   [path]="'/guide/routing'"
   [source]="route"
@@ -23,4 +23,4 @@
     @if (props.path) {<li><a class="up" [href]="href(route, { path: props.path.split('/').slice(0, -1).join('/') })">..</a></li>}
     @for (name of props.children; track name) {<li><a [href]="href(route, { path: join(name) })">{{ name }}/</a></li>}
   </ul>
-</docsLayout>
+</docs-layout>

@@ -23,38 +23,38 @@
 
 <div class="parts-demo">
   <div class="row">
-    <uiDialogTrigger target="parts-dialog">Delete file…</uiDialogTrigger>
-    <uiDialog id="parts-dialog">
+    <ui-dialog-trigger target="parts-dialog">Delete file…</ui-dialog-trigger>
+    <ui-dialog id="parts-dialog">
       @slot('title') {
         Delete this file?
       }
       <p>It can't be undone.</p>
-      <uiDialogClose target="parts-dialog">Cancel</uiDialogClose>
-    </uiDialog>
-    <uiPopoverTrigger target="parts-popover">Share</uiPopoverTrigger>
-    <uiPopover id="parts-popover" side="bottom" align="start">
+      <ui-dialog-close target="parts-dialog">Cancel</ui-dialog-close>
+    </ui-dialog>
+    <ui-popover-trigger target="parts-popover">Share</ui-popover-trigger>
+    <ui-popover id="parts-popover" side="bottom" align="start">
       <p>Copy the link, or send it by email.</p>
-    </uiPopover>
+    </ui-popover>
   </div>
   <div class="accordion">
-    <uiAccordionItem group="parts-faq" [open]="true">
+    <ui-accordion-item group="parts-faq" [open]="true">
       @slot('trigger') {
         Does this need JavaScript?
       }
       No: it's a details element.
-    </uiAccordionItem>
-    <uiAccordionItem group="parts-faq">
+    </ui-accordion-item>
+    <ui-accordion-item group="parts-faq">
       @slot('trigger') {
         Can two be open?
       }
       Not in the same group: opening one closes the other.
-    </uiAccordionItem>
+    </ui-accordion-item>
   </div>
-  <uiSwitch label="Wi-Fi" [(checked)]="wifi" />
-  <uiSelect id="parts-size" label="Size" [options]="sizes" [(value)]="size" />
+  <ui-switch label="Wi-Fi" [(checked)]="wifi" />
+  <ui-select id="parts-size" label="Size" [options]="sizes" [(value)]="size" />
   <p class="parts-size">Size: {{ size }}</p>
   <p class="parts-wifi">Wi-Fi is {{ wifi ? 'on' : 'off' }}.</p>
-  <uiField
+  <ui-field
     id="parts-email"
     label="Email"
     type="email"

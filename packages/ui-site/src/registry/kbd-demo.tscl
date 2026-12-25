@@ -1,7 +1,7 @@
 @import uiKbd from './kbd.tscl'
 
 <div class="demo">
-  <p>Search with <uiKbd>Ctrl</uiKbd> <uiKbd>K</uiKbd>.</p>
+  <p>Search with <ui-kbd>Ctrl</ui-kbd> <ui-kbd>K</ui-kbd>.</p>
 </div>
 
 <style scoped>

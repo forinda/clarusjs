@@ -2,7 +2,7 @@
 {{-- An app's top bar: the page you're on is marked, and on a phone the links fold into the menu sheet. --}}
 
 <div class="app">
-  <uiNavbar label="App" menuId="navbar-app-menu">
+  <ui-navbar label="App" menuId="navbar-app-menu">
     @slot('logo') {
       <a href="#" class="brand">Tally</a>
     }
@@ -18,7 +18,7 @@
       <a href="#reports">Reports</a>
       <a href="#account">Your account</a>
     }
-  </uiNavbar>
+  </ui-navbar>
 </div>
 
 <style scoped>

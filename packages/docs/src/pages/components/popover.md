@@ -11,14 +11,14 @@ description: "Content that pops up by its trigger: the popover attribute (light 
 
 **Styled:** [Popover on ui.clarusjs.com](https://ui.clarusjs.com/components/popover), ready to copy, in plain CSS or Tailwind.
 
-<uiGallery part="popover" />
+<ui-gallery part="popover" />
 
 ```tscl
 @import uiPopover from '@clarusjs/ui-primitives/popover.tscl'
 @import uiPopoverTrigger from '@clarusjs/ui-primitives/popover-trigger.tscl'
 
-<uiPopoverTrigger target="share">Share</uiPopoverTrigger>
-<uiPopover id="share" side="bottom" align="start">…</uiPopover>
+<ui-popover-trigger target="share">Share</ui-popover-trigger>
+<ui-popover id="share" side="bottom" align="start">…</ui-popover>
 ```
 
 - **`side`** (`top`, `bottom`, `left`, `right`) and **`align`** (`start`, `center`, `end`): where it goes; it flips when there's no room.

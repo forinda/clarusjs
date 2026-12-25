@@ -11,6 +11,6 @@
 </cl-head>
 
 <div data-ui-preview>
-  <heroGrid />
-  <ctaCentred />
+  <hero-grid />
+  <cta-centred />
 </div>

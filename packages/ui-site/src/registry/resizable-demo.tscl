@@ -1,14 +1,14 @@
 @import uiResizable from './resizable.tscl'
 
 <div class="demo">
-  <uiResizable id="demo-split" label="Resize the sidebar" [size]="30" [min]="20" [max]="60">
+  <ui-resizable id="demo-split" label="Resize the sidebar" [size]="30" [min]="20" [max]="60">
     @slot('start') {
       <div class="resizable-pane">Sidebar</div>
     }
     @slot('end') {
       <div class="resizable-pane">Content</div>
     }
-  </uiResizable>
+  </ui-resizable>
 </div>
 
 <style scoped>

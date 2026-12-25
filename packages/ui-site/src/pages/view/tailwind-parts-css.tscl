@@ -117,47 +117,47 @@
 
 <div data-ui-preview>
   <div data-sample="checkbox">
-    <uiCheckbox label="Terms" /><uiCheckbox label="On" [checked]="true" /><uiCheckbox label="Off" [disabled]="true" />
+    <ui-checkbox label="Terms" /><ui-checkbox label="On" [checked]="true" /><ui-checkbox label="Off" [disabled]="true" />
   </div>
   <div data-sample="switch">
-    <uiSwitch label="Wi-Fi" /><uiSwitch label="On" [checked]="true" /><uiSwitch label="Off" [disabled]="true" />
+    <ui-switch label="Wi-Fi" /><ui-switch label="On" [checked]="true" /><ui-switch label="Off" [disabled]="true" />
   </div>
-  <div data-sample="radio-group"><uiRadioGroup name="size" label="Size" [options]="sizes" value="m" /></div>
+  <div data-sample="radio-group"><ui-radio-group name="size" label="Size" [options]="sizes" value="m" /></div>
   <div data-sample="field">
-    <uiField id="p-email" label="Email" type="email" placeholder="you@example.com" description="We never share it." />
-    <uiField id="p-err" label="Name" placeholder="Ada" required error="Enter your name." [show]="true" />
+    <ui-field id="p-email" label="Email" type="email" placeholder="you@example.com" description="We never share it." />
+    <ui-field id="p-err" label="Name" placeholder="Ada" required error="Enter your name." [show]="true" />
   </div>
-  <div data-sample="select"><uiSelect id="p-size" label="Size" [options]="sizes" value="m" /></div>
+  <div data-sample="select"><ui-select id="p-size" label="Size" [options]="sizes" value="m" /></div>
   <div data-sample="combobox">
-    <uiCombobox [id]="'p-fruit'" [label]="'Fruit'" [options]="fruits" />
-    <uiCombobox [id]="'p-many'" [label]="'Fruits'" [options]="fruits" [multiple]="true" [values]="['apple', 'pear']" />
+    <ui-combobox [id]="'p-fruit'" [label]="'Fruit'" [options]="fruits" />
+    <ui-combobox [id]="'p-many'" [label]="'Fruits'" [options]="fruits" [multiple]="true" [values]="['apple', 'pear']" />
   </div>
-  <div data-sample="chip-input"><uiChipInput id="p-tags" label="Tags" [values]="['css', 'html']" /></div>
-  <div data-sample="form"><uiFormErrors [errors]="[{ path: 'a', message: 'Enter a' }]" /></div>
+  <div data-sample="chip-input"><ui-chip-input id="p-tags" label="Tags" [values]="['css', 'html']" /></div>
+  <div data-sample="form"><ui-form-errors [errors]="[{ path: 'a', message: 'Enter a' }]" /></div>
   <div data-sample="virtual-grid"><div data-part="virtual-grid" role="grid" aria-label="Sample" tabindex="0"><div role="rowgroup" data-part="grid-header"><div role="row"><div role="columnheader" style="width: 96px">A</div></div></div><div role="rowgroup"><div role="row"><div role="gridcell" data-row="0" data-col="0" tabindex="-1" style="width: 96px">1</div></div></div></div></div>
   <div data-sample="tree"><ul data-part="tree" role="tree" aria-label="Sample"><li role="treeitem" aria-expanded="true" aria-level="1" tabindex="0"><span data-part="tree-label">src</span><ul role="group"><li role="treeitem" aria-level="2" aria-selected="true" tabindex="-1"><span data-part="tree-label">app.ts</span></li></ul></li><li role="treeitem" aria-expanded="false" aria-level="1" tabindex="-1"><span data-part="tree-label">lib</span></li></ul></div>
   <div data-sample="virtual-list"><div data-part="virtual-list" role="region" aria-label="Sample" tabindex="0"><ul><li data-index="0" tabindex="-1">One</li><li data-index="1" tabindex="-1">Two</li></ul></div></div>
   <div data-sample="swipe"><div data-swipe="x">Row</div><div data-swipe="y" data-swiping="">Sheet</div></div>
-  <div data-sample="sortable-list"><uiSortableList label="Sample" [value]="['a', 'b']" /></div>
+  <div data-sample="sortable-list"><ui-sortable-list label="Sample" [value]="['a', 'b']" /></div>
   <div data-sample="drag-drop"><ul data-drop="a" data-over="" aria-label="Zone"><li data-drag="x" tabindex="0" data-grabbed="">Grabbed</li><li data-drag="y" tabindex="0" data-drop-before="">Next</li></ul></div>
-  <div data-sample="nav-menu"><uiNavMenu id="p-nav" label="Sample"><li><uiNavMenuTrigger target="p-nav-a">A</uiNavMenuTrigger><uiNavMenuPanel id="p-nav-a"><a href="#a">Link</a></uiNavMenuPanel></li><li><a href="#b">B</a></li></uiNavMenu></div>
-  <div data-sample="menubar"><uiMenubar label="Bar"><uiMenu id="p-mb"><uiMenuTrigger role="menuitem">File</uiMenuTrigger><uiMenuList><uiMenuItem value="a">A</uiMenuItem></uiMenuList></uiMenu></uiMenubar></div>
-  <div data-sample="preview-card"><uiPreviewCardTrigger target="p-card" href="#x">link</uiPreviewCardTrigger><uiPreviewCard id="p-card">Card</uiPreviewCard></div>
-  <div data-sample="autocomplete"><uiAutocomplete id="p-ac" label="City" placeholder="Berlin" value="Ber" /></div>
-  <div data-sample="date-field"><uiDateField id="p-date" label="Date" value="2024-03-09" /><uiDateField id="p-date2" label="Too early" min="2030-01-01" value="2024-01-01" /></div>
-  <div data-sample="time-field"><uiTimeField id="p-time" label="Time" value="14:05" /></div>
-  <div data-sample="toolbar"><uiToolbar label="Tools"><button type="button">Undo</button><uiToolbarSeparator /><a href="#x">Help</a></uiToolbar><uiToolbar label="Side" orientation="vertical"><button type="button">A</button><uiToolbarSeparator orientation="horizontal" /><button type="button">B</button></uiToolbar></div>
-  <div data-sample="fieldset"><uiFieldset id="p-fs" legend="Address" description="Where it goes." [disabled]="true"><div data-invalid=""><input aria-label="Street"></div></uiFieldset></div>
-  <div data-sample="checkbox-group"><uiCheckboxGroup name="p-top" label="Toppings" all="All" [allValues]="['a', 'b']" [value]="['a']"><uiCheckboxItem value="a" label="A" /><uiCheckboxItem value="b" label="B" /><uiCheckboxItem value="c" label="C" [disabled]="true" /></uiCheckboxGroup></div>
-  <div data-sample="listbox"><uiListbox id="p-lb" label="Fruit" [options]="[{ value: 'a', label: 'Apple', group: 'Pome' }, { value: 'b', label: 'Banana', description: 'Yellow' }, { value: 'c', label: 'Cherry', disabled: true }]" /></div>
-  <div data-sample="range-slider"><uiSlider id="p-vol" label="Volume" readout [value]="30" /><uiSlider id="p-price" label="Price" readout [marks]="[0, 50, 100]" [range]="[20, 70]" /><uiSlider id="p-off" label="Off" disabled /></div>
-  <div data-sample="file-upload"><uiFileUpload id="p-file" label="Files" description="Up to 5 MB." /></div>
-  <div data-sample="otp-input"><uiOtpField id="p-otp" label="Code" [length]="4" value="12" /></div>
-  <div data-sample="number-field"><uiNumberField id="p-qty" label="Quantity" [min]="0" [value]="0" [format]="{ style: 'percent' }" /></div>
+  <div data-sample="nav-menu"><ui-nav-menu id="p-nav" label="Sample"><li><ui-nav-menu-trigger target="p-nav-a">A</ui-nav-menu-trigger><ui-nav-menu-panel id="p-nav-a"><a href="#a">Link</a></ui-nav-menu-panel></li><li><a href="#b">B</a></li></ui-nav-menu></div>
+  <div data-sample="menubar"><ui-menubar label="Bar"><ui-menu id="p-mb"><ui-menu-trigger role="menuitem">File</ui-menu-trigger><ui-menu-list><ui-menu-item value="a">A</ui-menu-item></ui-menu-list></ui-menu></ui-menubar></div>
+  <div data-sample="preview-card"><ui-preview-card-trigger target="p-card" href="#x">link</ui-preview-card-trigger><ui-preview-card id="p-card">Card</ui-preview-card></div>
+  <div data-sample="autocomplete"><ui-autocomplete id="p-ac" label="City" placeholder="Berlin" value="Ber" /></div>
+  <div data-sample="date-field"><ui-date-field id="p-date" label="Date" value="2024-03-09" /><ui-date-field id="p-date2" label="Too early" min="2030-01-01" value="2024-01-01" /></div>
+  <div data-sample="time-field"><ui-time-field id="p-time" label="Time" value="14:05" /></div>
+  <div data-sample="toolbar"><ui-toolbar label="Tools"><button type="button">Undo</button><ui-toolbar-separator /><a href="#x">Help</a></ui-toolbar><ui-toolbar label="Side" orientation="vertical"><button type="button">A</button><ui-toolbar-separator orientation="horizontal" /><button type="button">B</button></ui-toolbar></div>
+  <div data-sample="fieldset"><ui-fieldset id="p-fs" legend="Address" description="Where it goes." [disabled]="true"><div data-invalid=""><input aria-label="Street"></div></ui-fieldset></div>
+  <div data-sample="checkbox-group"><ui-checkbox-group name="p-top" label="Toppings" all="All" [allValues]="['a', 'b']" [value]="['a']"><ui-checkbox-item value="a" label="A" /><ui-checkbox-item value="b" label="B" /><ui-checkbox-item value="c" label="C" [disabled]="true" /></ui-checkbox-group></div>
+  <div data-sample="listbox"><ui-listbox id="p-lb" label="Fruit" [options]="[{ value: 'a', label: 'Apple', group: 'Pome' }, { value: 'b', label: 'Banana', description: 'Yellow' }, { value: 'c', label: 'Cherry', disabled: true }]" /></div>
+  <div data-sample="range-slider"><ui-slider id="p-vol" label="Volume" readout [value]="30" /><ui-slider id="p-price" label="Price" readout [marks]="[0, 50, 100]" [range]="[20, 70]" /><ui-slider id="p-off" label="Off" disabled /></div>
+  <div data-sample="file-upload"><ui-file-upload id="p-file" label="Files" description="Up to 5 MB." /></div>
+  <div data-sample="otp-input"><ui-otp-field id="p-otp" label="Code" [length]="4" value="12" /></div>
+  <div data-sample="number-field"><ui-number-field id="p-qty" label="Quantity" [min]="0" [value]="0" [format]="{ style: 'percent' }" /></div>
   <div data-sample="editor">
-    <editorField attach="interaction" [id]="'p-editor'" [maxLength]="20" [format]="'html'" [value]="'<p>Over the twenty-character limit</p>'" />
-    <editorToolbar [field]="'p-editor'"><editorTool command="bold" label="Bold">B</editorTool><editorTool command="italic" label="Italic">I</editorTool></editorToolbar>
-    <editorCount [field]="'p-editor'" /><editorFiles /><editorSend [field]="'p-editor'" />
+    <editor-field attach="interaction" [id]="'p-editor'" [maxLength]="20" [format]="'html'" [value]="'<p>Over the twenty-character limit</p>'" />
+    <editor-toolbar [field]="'p-editor'"><editor-tool command="bold" label="Bold">B</editor-tool><editor-tool command="italic" label="Italic">I</editor-tool></editor-toolbar>
+    <editor-count [field]="'p-editor'" /><editor-files /><editor-send [field]="'p-editor'" />
     {{-- What the field becomes once its editor runs: the editable (empty, then with marks and a mention), and an open list. --}}
     <div data-part="editor"><div role="textbox" data-empty data-placeholder="Reply…"><p></p></div></div>
     <div data-part="editor"><div role="textbox"><p>Hi <span data-mention="u1">@Mara</span>, <code>npm</code> <a href="/components">link</a></p><pre><code>let a = 1</code></pre></div></div>
@@ -166,63 +166,63 @@
     <ul data-part="suggestions" role="listbox" aria-label="People"><li data-part="suggestion" role="option" aria-selected="true">Mara</li><li data-part="suggestion" role="option" aria-selected="false">Marcus</li></ul>
   </div>
   <div data-sample="toggle">
-    <uiToggleGroup label="View" data-variant="segmented" value="week"><uiToggleItem value="day">Day</uiToggleItem><uiToggleItem value="week">Week</uiToggleItem></uiToggleGroup>
-    <uiToggle aria-label="Bold"><b>B</b></uiToggle>
-    <uiToggleGroup label="Alignment" value="left">
-      <uiToggleItem value="left">Left</uiToggleItem>
-      <uiToggleItem value="right">Right</uiToggleItem>
-    </uiToggleGroup>
+    <ui-toggle-group label="View" data-variant="segmented" value="week"><ui-toggle-item value="day">Day</ui-toggle-item><ui-toggle-item value="week">Week</ui-toggle-item></ui-toggle-group>
+    <ui-toggle aria-label="Bold"><b>B</b></ui-toggle>
+    <ui-toggle-group label="Alignment" value="left">
+      <ui-toggle-item value="left">Left</ui-toggle-item>
+      <ui-toggle-item value="right">Right</ui-toggle-item>
+    </ui-toggle-group>
   </div>
   {{-- Overlays: closed in the markup; the test opens every dialog and popover before measuring. --}}
   <div data-sample="dialog">
-    <uiDialog id="p-dialog">
+    <ui-dialog id="p-dialog">
       @slot('title') {
         Delete this file?
       }
       <p>It can't be undone.</p>
-      <uiDialogClose target="p-dialog">Cancel</uiDialogClose>
-    </uiDialog>
+      <ui-dialog-close target="p-dialog">Cancel</ui-dialog-close>
+    </ui-dialog>
   </div>
   <div data-sample="sheet">
-    <uiDialog id="p-sheet" data-side="right">
+    <ui-dialog id="p-sheet" data-side="right">
       @slot('title') {
         Filters
       }
       <p>Status, owner and date range.</p>
-    </uiDialog>
-    <uiDialog id="p-sheet-bottom" data-side="bottom">
+    </ui-dialog>
+    <ui-dialog id="p-sheet-bottom" data-side="bottom">
       @slot('title') {
         Share
       }
-    </uiDialog>
+    </ui-dialog>
   </div>
   <div data-sample="alert-dialog">
-    <uiAlertDialog id="p-alert">
+    <ui-alert-dialog id="p-alert">
       @slot('title') {
         Delete this project?
       }
       Its files and history go with it.
       @slot('actions') {
-        <uiDialogClose target="p-alert">Cancel</uiDialogClose>
+        <ui-dialog-close target="p-alert">Cancel</ui-dialog-close>
       }
-    </uiAlertDialog>
+    </ui-alert-dialog>
   </div>
   <div data-sample="popover">
-    <uiPopover id="p-pop" side="bottom" align="start"><p>Copy the link.</p></uiPopover>
+    <ui-popover id="p-pop" side="bottom" align="start"><p>Copy the link.</p></ui-popover>
   </div>
-  <div data-sample="tooltip"><uiTooltip id="p-tip" side="bottom">Copies the address</uiTooltip></div>
+  <div data-sample="tooltip"><ui-tooltip id="p-tip" side="bottom">Copies the address</ui-tooltip></div>
   <div data-sample="menu">
-    <uiMenu id="p-menu">
-      <uiMenuTrigger>File</uiMenuTrigger>
-      <uiMenuList>
-        <uiMenuItem value="new">New</uiMenuItem>
-        <uiMenuItem value="save" [disabled]="true" shortcut="⌘S">Save</uiMenuItem>
-        <uiMenuSeparator />
-        <uiMenuCheckboxItem [checked]="true">Sidebar</uiMenuCheckboxItem>
-        <uiMenuGroup id="p-menu-sort" label="Sort"><uiMenuRadioGroup value="a"><uiMenuRadioItem value="a">A</uiMenuRadioItem><uiMenuRadioItem value="b">B</uiMenuRadioItem></uiMenuRadioGroup></uiMenuGroup>
-        <uiMenuSub id="p-menu-sub"><uiMenuSubTrigger>More</uiMenuSubTrigger><uiMenuList><uiMenuItem value="x">X</uiMenuItem></uiMenuList></uiMenuSub>
-      </uiMenuList>
-    </uiMenu>
+    <ui-menu id="p-menu">
+      <ui-menu-trigger>File</ui-menu-trigger>
+      <ui-menu-list>
+        <ui-menu-item value="new">New</ui-menu-item>
+        <ui-menu-item value="save" [disabled]="true" shortcut="⌘S">Save</ui-menu-item>
+        <ui-menu-separator />
+        <ui-menu-checkbox-item [checked]="true">Sidebar</ui-menu-checkbox-item>
+        <ui-menu-group id="p-menu-sort" label="Sort"><ui-menu-radio-group value="a"><ui-menu-radio-item value="a">A</ui-menu-radio-item><ui-menu-radio-item value="b">B</ui-menu-radio-item></ui-menu-radio-group></ui-menu-group>
+        <ui-menu-sub id="p-menu-sub"><ui-menu-sub-trigger>More</ui-menu-sub-trigger><ui-menu-list><ui-menu-item value="x">X</ui-menu-item></ui-menu-list></ui-menu-sub>
+      </ui-menu-list>
+    </ui-menu>
   </div>
   <div data-sample="toast">
     {{-- A toast as the region's script builds it (static: the test page runs no scripts). --}}
@@ -241,28 +241,28 @@
     </section>
   </div>
   <div data-sample="accordion">
-    <uiAccordion group="p-faq" [open]="true">
+    <ui-accordion group="p-faq" [open]="true">
       @slot('trigger') {
         Does it need JavaScript?
       }
       No: it's a details element.
-    </uiAccordion>
-    <uiAccordion group="p-faq">
+    </ui-accordion>
+    <ui-accordion group="p-faq">
       @slot('trigger') {
         Can two be open?
       }
       Not in the same group.
-    </uiAccordion>
+    </ui-accordion>
   </div>
   <div data-sample="tabs">
-    <uiTabs id="p-tabs" label="Package manager" value="npm">
-      <uiTabList>
-        <uiTab value="npm">npm</uiTab>
-        <uiTab value="pnpm">pnpm</uiTab>
-      </uiTabList>
-      <uiTabPanel value="npm">npm i clarusjs</uiTabPanel>
-      <uiTabPanel value="pnpm">pnpm add clarusjs</uiTabPanel>
-    </uiTabs>
+    <ui-tabs id="p-tabs" label="Package manager" value="npm">
+      <ui-tab-list>
+        <ui-tab value="npm">npm</ui-tab>
+        <ui-tab value="pnpm">pnpm</ui-tab>
+      </ui-tab-list>
+      <ui-tab-panel value="npm">npm i clarusjs</ui-tab-panel>
+      <ui-tab-panel value="pnpm">pnpm add clarusjs</ui-tab-panel>
+    </ui-tabs>
   </div>
   <div data-sample="typography">
     <article data-part="prose">
@@ -312,10 +312,10 @@
     </article>
   </div>
   <div data-sample="sidebar">
-    <uiSidebar id="p-nav" label="Project">
+    <ui-sidebar id="p-nav" label="Project">
       <a href="#p-overview" aria-current="page">Overview</a>
       <a href="#p-issues">Issues</a>
-    </uiSidebar>
-    <uiSidebarTrigger target="p-nav">Menu</uiSidebarTrigger>
+    </ui-sidebar>
+    <ui-sidebar-trigger target="p-nav">Menu</ui-sidebar-trigger>
   </div>
 </div>

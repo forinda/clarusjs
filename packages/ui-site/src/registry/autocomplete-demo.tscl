@@ -8,8 +8,8 @@
 </script>
 
 <div class="demo">
-  <uiAutocomplete id="demo-city" label="City" name="city" placeholder="Berlin" [suggestions]="cities" [(value)]="city" />
-  <uiAutocomplete id="demo-from" label="From (completes in place)" placeholder="Nairobi" [inline]="true" [suggestions]="cities" [(value)]="from" />
+  <ui-autocomplete id="demo-city" label="City" name="city" placeholder="Berlin" [suggestions]="cities" [(value)]="city" />
+  <ui-autocomplete id="demo-from" label="From (completes in place)" placeholder="Nairobi" [inline]="true" [suggestions]="cities" [(value)]="from" />
   <p>
     City: <span class="out">{{ city || 'none' }}</span>, from: <span class="out">{{ from || 'none' }}</span>
   </p>

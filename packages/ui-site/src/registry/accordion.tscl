@@ -12,7 +12,7 @@
   }>(() => ({ group: '', open: false, disabled: false }))
 </script>
 
-<uiAccordionItem [group]="props.group" [open]="props.open" [disabled]="props.disabled">
+<ui-accordion-item [group]="props.group" [open]="props.open" [disabled]="props.disabled">
   @slot('trigger') {
     <slot name="trigger" />
   }
@@ -20,7 +20,7 @@
     <slot name="icon" />
   }
   <slot />
-</uiAccordionItem>
+</ui-accordion-item>
 
 <style global>
   /* The same rules as @clarusjs/ui's ui.css, for this part: change them here to change its look. */

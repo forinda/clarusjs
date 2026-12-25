@@ -16,25 +16,25 @@
 </script>
 
 <div class="format">
-  <uiMenubar label="Text">
-    <uiMenu id="fmt-format">
-      <uiMenuTrigger role="menuitem">Format</uiMenuTrigger>
-      <uiMenuList>
-        <uiMenuCheckboxItem shortcut="⌘B" [(checked)]="bold">Bold</uiMenuCheckboxItem>
-        <uiMenuCheckboxItem shortcut="⌘I" [(checked)]="italic">Italic</uiMenuCheckboxItem>
-      </uiMenuList>
-    </uiMenu>
-    <uiMenu id="fmt-align">
-      <uiMenuTrigger role="menuitem">Align</uiMenuTrigger>
-      <uiMenuList>
-        <uiMenuRadioGroup label="Alignment" [(value)]="align">
-          <uiMenuRadioItem value="start">Left</uiMenuRadioItem>
-          <uiMenuRadioItem value="center">Centre</uiMenuRadioItem>
-          <uiMenuRadioItem value="end">Right</uiMenuRadioItem>
-        </uiMenuRadioGroup>
-      </uiMenuList>
-    </uiMenu>
-  </uiMenubar>
+  <ui-menubar label="Text">
+    <ui-menu id="fmt-format">
+      <ui-menu-trigger role="menuitem">Format</ui-menu-trigger>
+      <ui-menu-list>
+        <ui-menu-checkbox-item shortcut="⌘B" [(checked)]="bold">Bold</ui-menu-checkbox-item>
+        <ui-menu-checkbox-item shortcut="⌘I" [(checked)]="italic">Italic</ui-menu-checkbox-item>
+      </ui-menu-list>
+    </ui-menu>
+    <ui-menu id="fmt-align">
+      <ui-menu-trigger role="menuitem">Align</ui-menu-trigger>
+      <ui-menu-list>
+        <ui-menu-radio-group label="Alignment" [(value)]="align">
+          <ui-menu-radio-item value="start">Left</ui-menu-radio-item>
+          <ui-menu-radio-item value="center">Centre</ui-menu-radio-item>
+          <ui-menu-radio-item value="end">Right</ui-menu-radio-item>
+        </ui-menu-radio-group>
+      </ui-menu-list>
+    </ui-menu>
+  </ui-menubar>
   <p class="text" [style]="'text-align: ' + align + '; font-weight: ' + (bold ? 700 : 400) + '; font-style: ' + (italic ? 'italic' : 'normal')">
     The ferry left at dawn.
   </p>

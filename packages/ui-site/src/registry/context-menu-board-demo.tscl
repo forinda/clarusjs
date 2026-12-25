@@ -14,7 +14,7 @@
 </script>
 
 <div class="board-wrap">
-  <uiContextMenu id="board" (select)="act($event)">
+  <ui-context-menu id="board" (select)="act($event)">
     <div class="board" tabindex="0" aria-label="Board: right-click, or Shift+F10, for its menu">
       @for (n of notes; track n) {
         <span class="note" [style]="'background: ' + colours[$index % 3]">{{ n }}</span>
@@ -22,11 +22,11 @@
         <span class="hint">Right-click to add a note.</span>
       }
     </div>
-    <uiMenuList>
-      <uiMenuItem value="add">Add a note</uiMenuItem>
-      <uiMenuItem value="clear" [disabled]="!notes.length">Clear the board</uiMenuItem>
-    </uiMenuList>
-  </uiContextMenu>
+    <ui-menu-list>
+      <ui-menu-item value="add">Add a note</ui-menu-item>
+      <ui-menu-item value="clear" [disabled]="!notes.length">Clear the board</ui-menu-item>
+    </ui-menu-list>
+  </ui-context-menu>
   <p class="out" aria-live="polite">{{ notes.length }} {{ notes.length === 1 ? 'note' : 'notes' }}</p>
 </div>
 

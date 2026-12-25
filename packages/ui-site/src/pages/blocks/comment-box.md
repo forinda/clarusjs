@@ -8,7 +8,7 @@ layout: "/src/layouts/wide.tscl"
 
 # Comment box
 
-<blockView name="comment-box">
+<block-view name="comment-box">
 
 <iframe src="/view/comment-box" title="Comment box preview" loading="lazy" style="height: 600px"></iframe>
 
@@ -16,7 +16,7 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../registry/editor.css
 
-</blockView>
+</block-view>
 
 ## Use it
 

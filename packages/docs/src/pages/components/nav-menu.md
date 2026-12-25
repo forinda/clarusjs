@@ -11,20 +11,20 @@ description: "Site navigation with dropdown panels: links stay links, triggers o
 
 **Styled:** [Navigation menu on ui.clarusjs.com](https://ui.clarusjs.com/components/nav-menu), ready to copy, in plain CSS or Tailwind.
 
-<partNavMenu />
+<part-nav-menu />
 
 ```tscl
 @import uiNavMenu from '@clarusjs/ui-primitives/nav-menu.tscl'
 @import uiNavMenuTrigger from '@clarusjs/ui-primitives/nav-menu-trigger.tscl'
 @import uiNavMenuPanel from '@clarusjs/ui-primitives/nav-menu-panel.tscl'
 
-<uiNavMenu id="main" label="Main">
+<ui-nav-menu id="main" label="Main">
   <li>
-    <uiNavMenuTrigger target="products">Products</uiNavMenuTrigger>
-    <uiNavMenuPanel id="products">…links…</uiNavMenuPanel>
+    <ui-nav-menu-trigger target="products">Products</ui-nav-menu-trigger>
+    <ui-nav-menu-panel id="products">…links…</ui-nav-menu-panel>
   </li>
   <li><a href="/pricing">Pricing</a></li>
-</uiNavMenu>
+</ui-nav-menu>
 ```
 
 - **`nav-menu`**: **`id`** (the bar the panels are anchored to), **`label`** (each navigation on a page needs its own), **`openDelay`** and **`closeDelay`** in ms for hover.

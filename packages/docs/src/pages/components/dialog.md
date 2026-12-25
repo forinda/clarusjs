@@ -11,19 +11,19 @@ description: "A modal on the native <dialog>, opened and closed by command invok
 
 **Styled:** [Dialog on ui.clarusjs.com](https://ui.clarusjs.com/components/dialog), ready to copy, in plain CSS or Tailwind.
 
-<uiGallery part="dialog" />
+<ui-gallery part="dialog" />
 
 ```tscl
 @import uiDialog from '@clarusjs/ui-primitives/dialog.tscl'
 @import uiDialogTrigger from '@clarusjs/ui-primitives/dialog-trigger.tscl'
 @import uiDialogClose from '@clarusjs/ui-primitives/dialog-close.tscl'
 
-<uiDialogTrigger target="confirm">Delete file…</uiDialogTrigger>
-<uiDialog id="confirm">
+<ui-dialog-trigger target="confirm">Delete file…</ui-dialog-trigger>
+<ui-dialog id="confirm">
   @slot('title') { Delete this file? }
   <p>It can't be undone.</p>
-  <uiDialogClose target="confirm">Cancel</uiDialogClose>
-</uiDialog>
+  <ui-dialog-close target="confirm">Cancel</ui-dialog-close>
+</ui-dialog>
 ```
 
 - **`dismissible`** (default `true`): a click outside closes it too (`closedby="any"`); `false` keeps it to Escape and its own buttons.

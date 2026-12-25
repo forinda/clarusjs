@@ -9,11 +9,11 @@ description: "A native progress bar; without a value, it shows work in progress.
 
 <p class="td-lead">A native progress bar; without a value, it shows work in progress.</p>
 
-<div class="demo-frame"><progressDemo /></div>
+<div class="demo-frame"><progress-demo /></div>
 
 ## When to use
 
-<whenToUse name="progress" />
+<when-to-use name="progress" />
 
 ## Usage
 
@@ -21,19 +21,19 @@ description: "A native progress bar; without a value, it shows work in progress.
 
 ## API
 
-<componentApi name="progress" />
+<component-api name="progress" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `progress.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="progress">
+<source-flavor name="progress">
 
 <<< ../../registry/progress.tscl
 
 <<< ../../registry/progress.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

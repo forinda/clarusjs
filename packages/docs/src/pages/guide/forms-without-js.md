@@ -37,7 +37,7 @@ Give each form where it posts and how. A field bound with `[(value)]` or `[(chec
 
 This order form names nothing itself: its fields post as `customer.name`, `rows.0.qty` and `rows.1.qty`, and `/api/demo-order` answers with the body it got, nested. Turn JavaScript off to see the same.
 
-<orderFormDemo />
+<order-form-demo />
 
 - **Before the island attaches** and without JavaScript, the browser checks `required`, `type` and the other constraints itself, then posts.
 - **With the engine,** a submit is checked first. Without a `submit` option, a valid form then posts the usual way, to its `action`: the same request as without JavaScript. With `submit`, the engine calls your function instead, and `action` is where the form posts while there's no JavaScript.

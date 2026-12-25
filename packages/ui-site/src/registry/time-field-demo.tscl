@@ -7,8 +7,8 @@
 </script>
 
 <div class="demo">
-  <uiTimeField id="demo-opens" label="Opens at" name="opens" [(value)]="opens" />
-  <uiTimeField id="demo-alarm" label="Alarm (24-hour, with seconds)" locale="en-GB" [seconds]="true" [(value)]="alarm" />
+  <ui-time-field id="demo-opens" label="Opens at" name="opens" [(value)]="opens" />
+  <ui-time-field id="demo-alarm" label="Alarm (24-hour, with seconds)" locale="en-GB" [seconds]="true" [(value)]="alarm" />
   <p>
     Opens: <span class="out">{{ opens || 'none' }}</span>, alarm: <span class="out">{{ alarm || 'none' }}</span>
   </p>

@@ -47,7 +47,7 @@
     preview = false
   }
   const empty = (value) => !value || JSON.stringify(value) === '{"type":"doc","content":[{"type":"paragraph"}]}'
-  // The extensions this block's text uses, by name: what <editorField> mounts here (its codeBlocks and mentions on, a
+  // The extensions this block's text uses, by name: what <editor-field> mounts here (its codeBlocks and mentions on, a
   // placeholder of its own), and what the server's validate(body, extensions) checks a post with. A field of other
   // extensions is editorField() from @clarusjs/editor on a textarea (the guide's "Your own field").
   const extensions = ({ base, bold, italic, code, link, codeBlock, mention, markdownShortcuts, history }) =>
@@ -73,14 +73,14 @@
       <button type="button" [aria-pressed]="String(preview)" (click)="preview = true">Preview</button>
     </div>
     <div class="write" [hidden]="preview">
-      <editorToolbar [field]="props.id">
-        <editorTool command="bold" label="Bold"><b>B</b></editorTool>
-        <editorTool command="italic" label="Italic"><i>I</i></editorTool>
-        <editorTool command="code" label="Code">&lt;/&gt;</editorTool>
-        <editorTool command="link" label="Link">🔗</editorTool>
-        <editorTool command="codeBlock" label="Code block">{ }</editorTool>
-      </editorToolbar>
-      <editorField
+      <editor-toolbar [field]="props.id">
+        <editor-tool command="bold" label="Bold"><b>B</b></editor-tool>
+        <editor-tool command="italic" label="Italic"><i>I</i></editor-tool>
+        <editor-tool command="code" label="Code">&lt;/&gt;</editor-tool>
+        <editor-tool command="link" label="Link">🔗</editor-tool>
+        <editor-tool command="codeBlock" label="Code block">{ }</editor-tool>
+      </editor-toolbar>
+      <editor-field
         attach="interaction"
         [id]="props.id"
         [label]="'Comment'"
@@ -90,7 +90,7 @@
         [(value)]="draft"
         (send)="post($event.value)"
       />
-      <editorSuggestions [field]="props.id" char="@" (search)="$event.respond(find($event.query))" />
+      <editor-suggestions [field]="props.id" char="@" (search)="$event.respond(find($event.query))" />
     </div>
     @if (preview) {
       <div class="preview" aria-label="Preview">
@@ -104,7 +104,7 @@
     <div class="actions">
       <span class="hint">Markdown works: **bold**, `code`. Ctrl+Enter to comment.</span>
       <button type="button" class="cancel" (click)="cancel()">Cancel</button>
-      <editorSend [field]="props.id" label="Comment" />
+      <editor-send [field]="props.id" label="Comment" />
     </div>
   </form>
 </section>

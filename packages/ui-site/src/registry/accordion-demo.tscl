@@ -1,18 +1,18 @@
 @import uiAccordion from './accordion.tscl'
 
 <div class="demo">
-  <uiAccordion group="faq" [open]="true">
+  <ui-accordion group="faq" [open]="true">
     @slot('trigger') {
       Does it need JavaScript?
     }
     No: it's a details element.
-  </uiAccordion>
-  <uiAccordion group="faq">
+  </ui-accordion>
+  <ui-accordion group="faq">
     @slot('trigger') {
       Can two be open?
     }
     Not in the same group: opening one closes the other.
-  </uiAccordion>
+  </ui-accordion>
 </div>
 
 <style scoped>

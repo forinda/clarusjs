@@ -9,11 +9,11 @@ description: "A dialog with a search field over grouped commands: ⌘K opens it,
 
 <p class="td-lead">A dialog with a search field over grouped commands: ⌘K opens it, typing filters, Enter runs one.</p>
 
-<div class="demo-frame"><commandDemo /></div>
+<div class="demo-frame"><command-demo /></div>
 
 ## When to use
 
-<whenToUse name="command" />
+<when-to-use name="command" />
 
 ## Usage
 
@@ -27,23 +27,23 @@ The demo's commands change the panel under the trigger. `commands` can change to
 
 ### Jump to a page
 
-<div class="demo-frame"><commandPagesDemo /></div>
+<div class="demo-frame"><command-pages-demo /></div>
 
 <<< ../../registry/command-pages-demo.tscl
 
 ## Keyboard
 
-<keyTable name="command" />
+<key-table name="command" />
 
 ## API
 
-<componentApi name="command" />
+<component-api name="command" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `command.tscl`, with Dialog's and Listbox's CSS imported once. Or the Tailwind version (switch below): the same look in Tailwind utilities, `command.tw.tscl` copied as `command.tscl` with `command.tw.css` beside it.
 
-<sourceFlavor name="command">
+<source-flavor name="command">
 
 <<< ../../registry/command.tscl
 
@@ -51,7 +51,7 @@ Copy it into `src/components/ui/` as `command.tscl`, with Dialog's and Listbox's
 
 <<< ../../registry/command.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

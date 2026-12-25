@@ -9,11 +9,11 @@ description: "A spreadsheet of 10,000 rows and 26 columns that renders only the 
 
 <p class="td-lead">A spreadsheet of 10,000 rows and 26 columns that renders only the cells in view, moved through with the keyboard like a grid.</p>
 
-<div class="demo-frame"><virtualGridDemo /></div>
+<div class="demo-frame"><virtual-grid-demo /></div>
 
 ## When to use
 
-<whenToUse name="virtual-grid" />
+<when-to-use name="virtual-grid" />
 
 ## Usage
 
@@ -32,7 +32,7 @@ description: "A spreadsheet of 10,000 rows and 26 columns that renders only the 
 
 3,000 products in eight warehouses: the header stays as you scroll down.
 
-<div class="demo-frame"><virtualGridStockDemo /></div>
+<div class="demo-frame"><virtual-grid-stock-demo /></div>
 
 <<< ../../registry/virtual-grid-stock-demo.tscl
 
@@ -40,7 +40,7 @@ description: "A spreadsheet of 10,000 rows and 26 columns that renders only the 
 
 A year of daily rates, one row a day: arrows and Ctrl+End move through all of it.
 
-<div class="demo-frame"><virtualGridRatesDemo /></div>
+<div class="demo-frame"><virtual-grid-rates-demo /></div>
 
 <<< ../../registry/virtual-grid-rates-demo.tscl
 
@@ -58,19 +58,19 @@ A year of daily rates, one row a day: arrows and Ctrl+End move through all of it
 
 ## Keyboard
 
-<keyTable name="virtual-grid" />
+<key-table name="virtual-grid" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `virtual-grid.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `virtual-grid.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="virtual-grid">
+<source-flavor name="virtual-grid">
 
 <<< ../../registry/virtual-grid.css
 
 <<< ../../registry/virtual-grid.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

@@ -6,7 +6,7 @@
   }>()
 </script>
 
-<docsLayout
+<docs-layout
   [title]="'A slow report'"
   [path]="'/reference/server'"
   [source]="'/demos/slow-report'"
@@ -20,4 +20,4 @@
     started. See which steps ran for this visit at <a [href]="'/api/demo-report-run?run=' + encodeURIComponent(props.run)">/api/demo-report-run</a>
     (open this page with <code>?run=</code> and a name of your own). Back to <a href="/reference/server#endpoints">the server reference</a>.
   </p>
-</docsLayout>
+</docs-layout>

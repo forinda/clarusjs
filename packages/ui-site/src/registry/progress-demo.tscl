@@ -1,8 +1,8 @@
 @import uiProgress from './progress.tscl'
 
 <div class="demo">
-  <uiProgress [value]="40" label="Upload" />
-  <uiProgress label="Loading" />
+  <ui-progress [value]="40" label="Upload" />
+  <ui-progress label="Loading" />
 </div>
 
 <style scoped>

@@ -9,14 +9,14 @@
 </script>
 
 <div class="demo">
-  <uiToolbar label="Formatting">
-    <uiToggle aria-label="Bold" [(pressed)]="bold"><b>B</b></uiToggle>
-    <uiToggle aria-label="Italic" [(pressed)]="italic"><i>I</i></uiToggle>
-    <uiToolbarSeparator />
+  <ui-toolbar label="Formatting">
+    <ui-toggle aria-label="Bold" [(pressed)]="bold"><b>B</b></ui-toggle>
+    <ui-toggle aria-label="Italic" [(pressed)]="italic"><i>I</i></ui-toggle>
+    <ui-toolbar-separator />
     <button type="button" (click)="bold = false; italic = false">Clear formatting</button>
-    <uiToolbarSeparator />
+    <ui-toolbar-separator />
     <a href="#help">Help</a>
-  </uiToolbar>
+  </ui-toolbar>
   <p class="sample" [data-bold]="bold" [data-italic]="italic">The quick brown fox jumps over the lazy dog.</p>
 </div>
 

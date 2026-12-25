@@ -7,8 +7,8 @@
 </script>
 
 <form class="demo" method="get" action="#">
-  <uiSlider id="demo-volume" label="Volume" name="volume" readout [(value)]="volume" />
-  <uiSlider
+  <ui-slider id="demo-volume" label="Volume" name="volume" readout [(value)]="volume" />
+  <ui-slider
     id="demo-price"
     label="Price"
     name="price"

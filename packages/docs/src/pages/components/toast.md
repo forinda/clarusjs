@@ -11,7 +11,7 @@ description: "Short messages from anywhere with toast('Saved'), shown by one reg
 
 **Styled:** [Toast on ui.clarusjs.com](https://ui.clarusjs.com/components/toast), ready to copy, in plain CSS or Tailwind.
 
-<partToast />
+<part-toast />
 
 ```tscl
 @import uiToastRegion from '@clarusjs/ui-primitives/toast-region.tscl'
@@ -23,7 +23,7 @@ description: "Short messages from anywhere with toast('Saved'), shown by one reg
 </script>
 
 <button type="button" (click)="save()">Save</button>
-<uiToastRegion />
+<ui-toast-region />
 ```
 
 - **`toast(message, options?)`** shows a message and returns its id, for `dismissToast(id)`. Options: **`type`** (`'success'`, `'error'`, `'info'`, `'warning'`), **`duration`** in ms (5000; `Infinity` until dismissed), **`action`** `{ label, onClick }` (a toast with one stays until dismissed) and **`icon`**.

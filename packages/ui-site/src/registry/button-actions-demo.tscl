@@ -2,13 +2,13 @@
 @import uiButtonGroup from './button-group.tscl'
 
 <div class="demo example">
-  <uiButton>Publish</uiButton>
-  <uiButton variant="outline">Save draft</uiButton>
-  <uiButtonGroup label="More actions">
-    <uiButton variant="outline">Duplicate</uiButton>
-    <uiButton variant="outline">Archive</uiButton>
-    <uiButton variant="outline" aria-label="Delete"><icon name="lucide:trash-2" /></uiButton>
-  </uiButtonGroup>
+  <ui-button>Publish</ui-button>
+  <ui-button variant="outline">Save draft</ui-button>
+  <ui-button-group label="More actions">
+    <ui-button variant="outline">Duplicate</ui-button>
+    <ui-button variant="outline">Archive</ui-button>
+    <ui-button variant="outline" aria-label="Delete"><icon name="lucide:trash-2" /></ui-button>
+  </ui-button-group>
 </div>
 
 <style scoped>

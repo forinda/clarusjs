@@ -9,11 +9,11 @@ description: "A menu of actions: arrow keys, typeahead, Escape."
 
 <p class="td-lead">A menu of actions: arrow keys, typeahead, Escape.</p>
 
-<div class="demo-frame"><menuDemo /></div>
+<div class="demo-frame"><menu-demo /></div>
 
 ## When to use
 
-<whenToUse name="menu" />
+<when-to-use name="menu" />
 
 ## Usage
 
@@ -27,7 +27,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `menu.css`, imported 
 
 A menu per row, its `id` made from the row's, so each trigger and list is named apart. The trigger is an icon, so it carries an `aria-label` naming its row. What's chosen goes to `act()`: Duplicate puts a copy below the row, Star marks it (the item reads Unstar once it's starred), Delete takes it out. A copy's menu works as the others do: the list renders it in the browser, its parts reading the menu they're in.
 
-<div class="demo-frame"><menuRowsDemo /></div>
+<div class="demo-frame"><menu-rows-demo /></div>
 
 <<< ../../registry/menu-rows-demo.tscl
 
@@ -35,7 +35,7 @@ A menu per row, its `id` made from the row's, so each trigger and list is named 
 
 The menu behind an avatar in an app's header. The trigger shows the person's name beside the avatar, so it's named by what it shows. Profile and Settings show their page; Sign out swaps the menu for a Sign in button, and focus moves to it.
 
-<div class="demo-frame"><menuAccountDemo /></div>
+<div class="demo-frame"><menu-account-demo /></div>
 
 <<< ../../registry/menu-account-demo.tscl
 
@@ -45,29 +45,29 @@ An app's View menu. `menu-checkbox-item` is on or off (`[(checked)]`); `menu-rad
 
 Every item has an `icon` slot before its text and a `shortcut`; the check, the dot and the submenu's chevron are drawn by `menu.css` until you fill their slots (`indicator`, `chevron`) with an icon of yours, as Zoom does here.
 
-<div class="demo-frame"><menuAppDemo /></div>
+<div class="demo-frame"><menu-app-demo /></div>
 
 <<< ../../registry/menu-app-demo.tscl
 
 ## API
 
-<componentApi name="menu" />
+<component-api name="menu" />
 
 ## Keyboard
 
-<keyTable name="menu" />
+<key-table name="menu" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `menu.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `menu.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="menu">
+<source-flavor name="menu">
 
 <<< ../../registry/menu.css
 
 <<< ../../registry/menu.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

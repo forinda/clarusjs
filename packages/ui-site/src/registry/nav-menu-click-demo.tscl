@@ -4,26 +4,26 @@
 @import uiNavMenuPanel from '@clarusjs/ui-primitives/nav-menu-panel.tscl'
 
 <div class="demo">
-  <uiNavMenu id="demo-nav-click" label="Click only" openOn="click">
+  <ui-nav-menu id="demo-nav-click" label="Click only" openOn="click">
     <li>
-      <uiNavMenuTrigger target="demo-nav-click-docs">Docs</uiNavMenuTrigger>
-      <uiNavMenuPanel id="demo-nav-click-docs">
+      <ui-nav-menu-trigger target="demo-nav-click-docs">Docs</ui-nav-menu-trigger>
+      <ui-nav-menu-panel id="demo-nav-click-docs">
         <ul class="links">
           <li><a href="#start">Getting started</a></li>
           <li><a href="#reference">Reference</a></li>
         </ul>
-      </uiNavMenuPanel>
+      </ui-nav-menu-panel>
     </li>
     <li>
-      <uiNavMenuTrigger target="demo-nav-click-community">Community</uiNavMenuTrigger>
-      <uiNavMenuPanel id="demo-nav-click-community">
+      <ui-nav-menu-trigger target="demo-nav-click-community">Community</ui-nav-menu-trigger>
+      <ui-nav-menu-panel id="demo-nav-click-community">
         <ul class="links">
           <li><a href="#forum">Forum</a></li>
           <li><a href="#events">Events</a></li>
         </ul>
-      </uiNavMenuPanel>
+      </ui-nav-menu-panel>
     </li>
-  </uiNavMenu>
+  </ui-nav-menu>
 </div>
 
 <style scoped>

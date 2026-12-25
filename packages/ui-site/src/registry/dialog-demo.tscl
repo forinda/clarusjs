@@ -4,14 +4,14 @@
 @import uiDialogClose from '@clarusjs/ui-primitives/dialog-close.tscl'
 
 <div class="demo">
-  <uiDialogTrigger target="demo-dialog">Delete file…</uiDialogTrigger>
-  <uiDialog id="demo-dialog">
+  <ui-dialog-trigger target="demo-dialog">Delete file…</ui-dialog-trigger>
+  <ui-dialog id="demo-dialog">
     @slot('title') {
       Delete this file?
     }
     <p>It can't be undone.</p>
-    <uiDialogClose target="demo-dialog">Cancel</uiDialogClose>
-  </uiDialog>
+    <ui-dialog-close target="demo-dialog">Cancel</ui-dialog-close>
+  </ui-dialog>
 </div>
 
 <style scoped>

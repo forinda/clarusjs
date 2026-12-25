@@ -35,12 +35,12 @@
 <div class="demo">
   <div class="palette">
     <input id="demo-cmd-q" class="search" type="search" aria-label="Search commands" placeholder="Search commands…" autocomplete="off" [(value)]="q" />
-    <uiListbox id="demo-cmd" label="Commands" input="demo-cmd-q" [query]="q" [options]="commands" empty="No command matches" (select)="run($event.value)" />
+    <ui-listbox id="demo-cmd" label="Commands" input="demo-cmd-q" [query]="q" [options]="commands" empty="No command matches" (select)="run($event.value)" />
     <p class="out" role="status" [data-theme]="dark ? 'dark' : 'light'">{{ said }}</p>
   </div>
   <div>
     <p>Toppings</p>
-    <uiListbox id="demo-toppings" label="Toppings" multiple [options]="toppings" [(values)]="picked" />
+    <ui-listbox id="demo-toppings" label="Toppings" multiple [options]="toppings" [(values)]="picked" />
     <p class="out">Pizza{{ picked.length ? ' with ' + picked.map((t) => toppings.find((o) => o.value === t)!.label.toLowerCase()).join(', ') : '' }}: ${{ total }}</p>
   </div>
 </div>

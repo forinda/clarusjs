@@ -9,11 +9,11 @@ description: "Photos or cards in columns at their own heights, as many columns a
 
 <p class="td-lead">Photos or cards in columns at their own heights, as many columns as fit. CSS only.</p>
 
-<div class="demo-frame"><masonryDemo /></div>
+<div class="demo-frame"><masonry-demo /></div>
 
 ## When to use
 
-<whenToUse name="masonry" />
+<when-to-use name="masonry" />
 
 ## Usage
 
@@ -29,25 +29,25 @@ For a gallery, give each `<img>` its `width` and `height` (the browser keeps the
 
 Any content: text cards of different lengths.
 
-<div class="demo-frame"><masonryCardsDemo /></div>
+<div class="demo-frame"><masonry-cards-demo /></div>
 
 <<< ../../registry/masonry-cards-demo.tscl
 
 ## API
 
-<componentApi name="masonry" />
+<component-api name="masonry" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `masonry.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="masonry">
+<source-flavor name="masonry">
 
 <<< ../../registry/masonry.tscl
 
 <<< ../../registry/masonry.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

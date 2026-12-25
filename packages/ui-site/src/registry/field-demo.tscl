@@ -7,7 +7,7 @@
 </script>
 
 <form class="demo" novalidate (submit)="$event.preventDefault(); tried = true">
-  <uiField
+  <ui-field
     id="demo-email"
     label="Email"
     type="email"
@@ -17,7 +17,7 @@
     [show]="tried"
     [(value)]="email"
   />
-  <uiButton type="submit">Sign up</uiButton>
+  <ui-button type="submit">Sign up</ui-button>
 </form>
 
 <style scoped>

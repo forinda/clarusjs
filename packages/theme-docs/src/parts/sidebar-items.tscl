@@ -37,7 +37,7 @@
               <path d="m9 6 6 6-6 6"></path>
             </svg>
           </summary>
-          <sidebarItems [items]="entry.items" [path]="props.path" />
+          <sidebar-items [items]="entry.items" [path]="props.path" />
         </details>
       } @else {
         <a

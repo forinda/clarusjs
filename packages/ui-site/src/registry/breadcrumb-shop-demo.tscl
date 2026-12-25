@@ -3,7 +3,7 @@
      product itself, is the current page (aria-current), not a link. --}}
 
 <div class="product">
-  <uiBreadcrumb label="Shop categories" [items]="[{ label: 'Shop', href: '#shop' }, { label: 'Bikes', href: '#bikes' }, { label: 'Gravel', href: '#gravel' }, { label: 'Ridge 2' }]" />
+  <ui-breadcrumb label="Shop categories" [items]="[{ label: 'Shop', href: '#shop' }, { label: 'Bikes', href: '#bikes' }, { label: 'Gravel', href: '#gravel' }, { label: 'Ridge 2' }]" />
   <h4>Ridge 2</h4>
   <p>A gravel bike for long days on mixed roads. €1,150.</p>
 </div>

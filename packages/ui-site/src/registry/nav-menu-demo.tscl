@@ -4,28 +4,28 @@
 @import uiNavMenuPanel from '@clarusjs/ui-primitives/nav-menu-panel.tscl'
 
 <div class="demo">
-  <uiNavMenu id="demo-nav" label="Example site">
+  <ui-nav-menu id="demo-nav" label="Example site">
     <li>
-      <uiNavMenuTrigger target="demo-nav-products">Products</uiNavMenuTrigger>
-      <uiNavMenuPanel id="demo-nav-products">
+      <ui-nav-menu-trigger target="demo-nav-products">Products</ui-nav-menu-trigger>
+      <ui-nav-menu-panel id="demo-nav-products">
         <ul class="links">
           <li><a href="#analytics">Analytics: see what visitors do</a></li>
           <li><a href="#forms">Forms: collect answers</a></li>
           <li><a href="#hosting">Hosting: ship the site</a></li>
         </ul>
-      </uiNavMenuPanel>
+      </ui-nav-menu-panel>
     </li>
     <li>
-      <uiNavMenuTrigger target="demo-nav-learn">Learn</uiNavMenuTrigger>
-      <uiNavMenuPanel id="demo-nav-learn">
+      <ui-nav-menu-trigger target="demo-nav-learn">Learn</ui-nav-menu-trigger>
+      <ui-nav-menu-panel id="demo-nav-learn">
         <ul class="links">
           <li><a href="#guides">Guides</a></li>
           <li><a href="#blog">Blog</a></li>
         </ul>
-      </uiNavMenuPanel>
+      </ui-nav-menu-panel>
     </li>
     <li><a href="#pricing">Pricing</a></li>
-  </uiNavMenu>
+  </ui-nav-menu>
 </div>
 
 <style scoped>

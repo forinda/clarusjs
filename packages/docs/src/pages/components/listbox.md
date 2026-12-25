@@ -11,13 +11,13 @@ description: "A list of options on its own: one pick or several, in groups, filt
 
 **Styled:** [Listbox on ui.clarusjs.com](https://ui.clarusjs.com/components/listbox), ready to copy, in plain CSS or Tailwind.
 
-<partListbox />
+<part-listbox />
 
 ```tscl
 @import uiListbox from '@clarusjs/ui-primitives/listbox.tscl'
 
 <input id="cmd-q" aria-label="Search commands" [(value)]="q" />
-<uiListbox id="cmd" label="Commands" input="cmd-q" [query]="q" [options]="commands" (select)="run($event.value)" />
+<ui-listbox id="cmd" label="Commands" input="cmd-q" [query]="q" [options]="commands" (select)="run($event.value)" />
 ```
 
 - **`options`**: `{ value, label, description?, disabled?, group? }[]`; options with a `group` sit under its label.

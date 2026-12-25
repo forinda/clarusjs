@@ -10,9 +10,9 @@
 </script>
 
 <div class="part-demo" data-gallery="fieldset">
-  <uiCheckbox label="Ship to my billing address" [(checked)]="same" />
-  <uiFieldset id="demo-ship" legend="Shipping address" description="Where the parcel goes." [disabled]="same">
-    <uiField id="demo-street" label="Street" [(value)]="street" />
-    <uiField id="demo-city" label="City" [(value)]="city" />
-  </uiFieldset>
+  <ui-checkbox label="Ship to my billing address" [(checked)]="same" />
+  <ui-fieldset id="demo-ship" legend="Shipping address" description="Where the parcel goes." [disabled]="same">
+    <ui-field id="demo-street" label="Street" [(value)]="street" />
+    <ui-field id="demo-city" label="City" [(value)]="city" />
+  </ui-fieldset>
 </div>

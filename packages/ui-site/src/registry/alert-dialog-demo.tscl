@@ -4,17 +4,17 @@
 @import uiDialogClose from '@clarusjs/ui-primitives/dialog-close.tscl'
 
 <div class="demo">
-  <uiDialogTrigger target="demo-delete">Delete project…</uiDialogTrigger>
-  <uiAlertDialog id="demo-delete">
+  <ui-dialog-trigger target="demo-delete">Delete project…</ui-dialog-trigger>
+  <ui-alert-dialog id="demo-delete">
     @slot('title') {
       Delete this project?
     }
     Its files and history go with it. This can't be undone.
     @slot('actions') {
-      <uiDialogClose target="demo-delete">Cancel</uiDialogClose>
-      <uiDialogClose target="demo-delete">Delete</uiDialogClose>
+      <ui-dialog-close target="demo-delete">Cancel</ui-dialog-close>
+      <ui-dialog-close target="demo-delete">Delete</ui-dialog-close>
     }
-  </uiAlertDialog>
+  </ui-alert-dialog>
 </div>
 
 <style scoped>

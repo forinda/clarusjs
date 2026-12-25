@@ -9,11 +9,11 @@ description: "Where a page sits in the site, as links back up."
 
 <p class="td-lead">Where a page sits in the site, as links back up.</p>
 
-<div class="demo-frame"><breadcrumbDemo /></div>
+<div class="demo-frame"><breadcrumb-demo /></div>
 
 ## When to use
 
-<whenToUse name="breadcrumb" />
+<when-to-use name="breadcrumb" />
 
 ## Usage
 
@@ -25,7 +25,7 @@ description: "Where a page sits in the site, as links back up."
 
 A file browser's trail: each folder above links back up, and the current one heads the list of what's in it. `label` names this trail apart from others on the page.
 
-<div class="demo-frame"><breadcrumbFilesDemo /></div>
+<div class="demo-frame"><breadcrumb-files-demo /></div>
 
 <<< ../../registry/breadcrumb-files-demo.tscl
 
@@ -33,25 +33,25 @@ A file browser's trail: each folder above links back up, and the current one hea
 
 Where a product sits in the shop. Its last item, the product itself, is the current page (`aria-current`), not a link.
 
-<div class="demo-frame"><breadcrumbShopDemo /></div>
+<div class="demo-frame"><breadcrumb-shop-demo /></div>
 
 <<< ../../registry/breadcrumb-shop-demo.tscl
 
 ## API
 
-<componentApi name="breadcrumb" />
+<component-api name="breadcrumb" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `breadcrumb.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="breadcrumb">
+<source-flavor name="breadcrumb">
 
 <<< ../../registry/breadcrumb.tscl
 
 <<< ../../registry/breadcrumb.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

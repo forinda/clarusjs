@@ -11,12 +11,12 @@ description: "A labelled text input with a description and an error, wired by id
 
 **Styled:** [Field on ui.clarusjs.com](https://ui.clarusjs.com/components/field), ready to copy, in plain CSS or Tailwind.
 
-<uiGallery part="field" />
+<ui-gallery part="field" />
 
 ```tscl
 @import uiField from '@clarusjs/ui-primitives/field.tscl'
 
-<uiField id="name" label="Name" description="As on the invoice." [error]="errors.name" [(value)]="form.name" />
+<ui-field id="name" label="Name" description="As on the invoice." [error]="errors.name" [(value)]="form.name" />
 ```
 
 - **`error`** shows once the field has been left, or with **`[show]`** (after a submit). **`type`**, **`placeholder`**, **`required`**, **`name`**.

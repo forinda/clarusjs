@@ -9,11 +9,11 @@ description: "What to show when there is nothing yet, with a way to start."
 
 <p class="td-lead">What to show when there is nothing yet, with a way to start.</p>
 
-<div class="demo-frame"><emptyDemo /></div>
+<div class="demo-frame"><empty-demo /></div>
 
 ## When to use
 
-<whenToUse name="empty" />
+<when-to-use name="empty" />
 
 ## Usage
 
@@ -21,19 +21,19 @@ description: "What to show when there is nothing yet, with a way to start."
 
 ## API
 
-<componentApi name="empty" />
+<component-api name="empty" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `empty.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="empty">
+<source-flavor name="empty">
 
 <<< ../../registry/empty.tscl
 
 <<< ../../registry/empty.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

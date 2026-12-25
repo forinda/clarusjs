@@ -2,19 +2,19 @@
 @import uiButton from './button.tscl'
 
 <div class="demo example">
-  <uiAlert variant="success">
+  <ui-alert variant="success">
     @slot('title') {
       <icon name="lucide:circle-check" /> Payment received
     }
     We've emailed your receipt.
-  </uiAlert>
-  <uiAlert variant="destructive">
+  </ui-alert>
+  <ui-alert variant="destructive">
     @slot('title') {
       <icon name="lucide:triangle-alert" /> Card declined
     }
     Try another card, or contact your bank.
-    <div class="actions"><uiButton size="sm" variant="outline">Update card</uiButton></div>
-  </uiAlert>
+    <div class="actions"><ui-button size="sm" variant="outline">Update card</ui-button></div>
+  </ui-alert>
 </div>
 
 <style scoped>

@@ -9,11 +9,11 @@
 </script>
 
 <div class="part-demo" data-gallery="toggle">
-  <uiToggle [(pressed)]="bold" aria-label="Bold"><strong>B</strong></uiToggle>
-  <uiToggleGroup label="Alignment" [(value)]="align">
-    <uiToggleItem value="left">Left</uiToggleItem>
-    <uiToggleItem value="center">Center</uiToggleItem>
-    <uiToggleItem value="right">Right</uiToggleItem>
-  </uiToggleGroup>
+  <ui-toggle [(pressed)]="bold" aria-label="Bold"><strong>B</strong></ui-toggle>
+  <ui-toggle-group label="Alignment" [(value)]="align">
+    <ui-toggle-item value="left">Left</ui-toggle-item>
+    <ui-toggle-item value="center">Center</ui-toggle-item>
+    <ui-toggle-item value="right">Right</ui-toggle-item>
+  </ui-toggle-group>
   <p class="part-out">Bold {{ bold ? 'on' : 'off' }}, aligned {{ align }}.</p>
 </div>

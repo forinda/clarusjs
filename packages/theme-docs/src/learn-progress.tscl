@@ -8,4 +8,4 @@
   }>()
 </script>
 
-<progressBoard [lessons]="lessonsOf(props.config)" [labels]="labelsOf(props.config)" />
+<progress-board [lessons]="lessonsOf(props.config)" [labels]="labelsOf(props.config)" />

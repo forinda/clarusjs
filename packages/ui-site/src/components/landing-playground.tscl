@@ -74,7 +74,7 @@
     <div class="landing-radius">
       <span id="landing-radius-label">Radius</span>
       {{-- Its value isn't bound: a bound value renders the slider again on every input, which ends the drag. --}}
-      <uiSlider aria-label="Radius" [min]="0" [max]="20" [value]="8" (input)="setRadius($event)" />
+      <ui-slider aria-label="Radius" [min]="0" [max]="20" [value]="8" (input)="setRadius($event)" />
       <span class="landing-value">{{ radius }}px</span>
     </div>
     <div class="landing-group" role="group" aria-label="Density">
@@ -86,22 +86,22 @@
     </div>
   </div>
   <div class="landing-canvas" [style]="tokens()">
-    <uiCard>
+    <ui-card>
       @slot('header') {
         <h3 class="landing-card-title">Create an account</h3>
       }
       <div class="landing-form">
-        <uiLabel control="landing-email">Email</uiLabel>
-        <uiInput id="landing-email" type="email" placeholder="you@example.com" />
-        <uiSwitch label="Send me the newsletter" />
-        <uiButton>Create account</uiButton>
+        <ui-label control="landing-email">Email</ui-label>
+        <ui-input id="landing-email" type="email" placeholder="you@example.com" />
+        <ui-switch label="Send me the newsletter" />
+        <ui-button>Create account</ui-button>
       </div>
-    </uiCard>
-    <uiCard>
+    </ui-card>
+    <ui-card>
       @slot('header') {
         <h3 class="landing-card-title">Visitors</h3>
       }
-      <uiChart
+      <ui-chart
         label="Visitors this week"
         [height]="140"
         [labels]="['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']"
@@ -110,32 +110,32 @@
           { name: 'Mobile', values: [80, 200, 120, 190, 130, 140, 110] },
         ]"
       />
-    </uiCard>
-    <uiCard>
+    </ui-card>
+    <ui-card>
       @slot('header') {
         <h3 class="landing-card-title">Release 0.2</h3>
       }
       <div class="landing-stack">
         <div class="landing-row">
-          <uiBadge>New</uiBadge>
-          <uiBadge variant="secondary">Docs</uiBadge>
-          <uiBadge variant="success">Shipped</uiBadge>
-          <uiBadge variant="outline">v0.2.0</uiBadge>
+          <ui-badge>New</ui-badge>
+          <ui-badge variant="secondary">Docs</ui-badge>
+          <ui-badge variant="success">Shipped</ui-badge>
+          <ui-badge variant="outline">v0.2.0</ui-badge>
         </div>
-        <uiProgress [value]="72" label="Release progress" />
-        <uiAlert>
+        <ui-progress [value]="72" label="Release progress" />
+        <ui-alert>
           @slot('title') {
             Heads up
           }
           Tokens restyle every component at once.
-        </uiAlert>
+        </ui-alert>
         <div class="landing-row">
-          <uiButton variant="outline">Preview</uiButton>
-          <uiButton variant="secondary">Draft</uiButton>
-          <uiButton variant="ghost">Cancel</uiButton>
+          <ui-button variant="outline">Preview</ui-button>
+          <ui-button variant="secondary">Draft</ui-button>
+          <ui-button variant="ghost">Cancel</ui-button>
         </div>
       </div>
-    </uiCard>
+    </ui-card>
   </div>
 </section>
 

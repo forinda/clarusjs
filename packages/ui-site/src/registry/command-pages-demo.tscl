@@ -15,8 +15,8 @@
 </script>
 
 <div class="demo example">
-  <uiDialogTrigger target="pages-command">Jump to a page…</uiDialogTrigger>
-  <uiCommand id="pages-command" label="Jump to a page" placeholder="Search pages…" shortcut="" [commands]="pages" (select)="went = $event" />
+  <ui-dialog-trigger target="pages-command">Jump to a page…</ui-dialog-trigger>
+  <ui-command id="pages-command" label="Jump to a page" placeholder="Search pages…" shortcut="" [commands]="pages" (select)="went = $event" />
   <p>Would go to: <span class="out">{{ went || 'nowhere yet' }}</span></p>
 </div>
 

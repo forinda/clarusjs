@@ -18,16 +18,16 @@
 </script>
 
 <div class="demo example">
-  <uiPopoverTrigger target="popover-share">Share</uiPopoverTrigger>
-  <uiPopover id="popover-share" side="bottom" align="start">
+  <ui-popover-trigger target="popover-share">Share</ui-popover-trigger>
+  <ui-popover id="popover-share" side="bottom" align="start">
     <label for="popover-share-link">Anyone with the link can view</label>
     <input id="popover-share-link" placeholder="https://…" readonly [value]="link" (focus)="$event.target.select()" />
     <div class="actions">
-      <uiButton (click)="copy()">Copy link</uiButton>
-      <uiButton variant="outline" [href]="'mailto:?subject=Q3%20report&body=' + encodeURIComponent(link)">Email it</uiButton>
+      <ui-button (click)="copy()">Copy link</ui-button>
+      <ui-button variant="outline" [href]="'mailto:?subject=Q3%20report&body=' + encodeURIComponent(link)">Email it</ui-button>
     </div>
     <p class="out" role="status">{{ said }}</p>
-  </uiPopover>
+  </ui-popover>
 </div>
 
 <style scoped>

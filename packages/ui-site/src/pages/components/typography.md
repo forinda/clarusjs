@@ -9,11 +9,11 @@ description: "Plain HTML, Markdown's or a CMS's, set from the theme: headings, l
 
 <p class="td-lead">Plain HTML, Markdown's or a CMS's, set from the theme: headings, lists, quotes, code and tables. CSS only.</p>
 
-<div class="demo-frame"><typographyDemo /></div>
+<div class="demo-frame"><typography-demo /></div>
 
 ## When to use
 
-<whenToUse name="typography" />
+<when-to-use name="typography" />
 
 ## Usage
 
@@ -25,13 +25,13 @@ Import `typography.css` once and put the HTML in an element with `data-part="pro
 
 Copy it into `src/components/ui/` as `typography.css`. Or the Tailwind version (switch below): the same look in Tailwind utilities, `typography.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="typography">
+<source-flavor name="typography">
 
 <<< ../../registry/typography.css
 
 <<< ../../registry/typography.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

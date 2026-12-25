@@ -20,9 +20,9 @@
 
 <form class="part-demo" data-gallery="form-errors" novalidate (submit)="submit($event)">
   @if (errors.length) {
-    <uiFormErrors [errors]="errors" [ids]="{ name: 'demo-fe-name', email: 'demo-fe-email' }" />
+    <ui-form-errors [errors]="errors" [ids]="{ name: 'demo-fe-name', email: 'demo-fe-email' }" />
   }
-  <uiField id="demo-fe-name" label="Name" [(value)]="name" />
-  <uiField id="demo-fe-email" label="Email" type="email" [(value)]="email" />
+  <ui-field id="demo-fe-name" label="Name" [(value)]="name" />
+  <ui-field id="demo-fe-email" label="Email" type="email" [(value)]="email" />
   <button type="submit">Sign up</button>
 </form>

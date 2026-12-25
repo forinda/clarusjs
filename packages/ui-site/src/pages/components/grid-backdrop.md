@@ -9,11 +9,11 @@ description: "Ruled lines behind a section, fading at the edges; no JavaScript."
 
 <p class="td-lead">Ruled lines behind a section, fading at the edges; no JavaScript.</p>
 
-<div class="demo-frame"><gridBackdropDemo /></div>
+<div class="demo-frame"><grid-backdrop-demo /></div>
 
 ## When to use
 
-<whenToUse name="grid-backdrop" />
+<when-to-use name="grid-backdrop" />
 
 ## Usage
 
@@ -21,7 +21,7 @@ description: "Ruled lines behind a section, fading at the edges; no JavaScript."
 
 ## API
 
-<componentApi name="grid-backdrop" />
+<component-api name="grid-backdrop" />
 
 ## Source
 

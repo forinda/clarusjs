@@ -10,21 +10,21 @@
 </script>
 
 <div class="part-demo" data-gallery="menubar">
-  <uiMenubar label="Editor">
-    <uiMenu id="demo-mb-file" (select)="last = 'File: ' + $event">
-      <uiMenuTrigger role="menuitem">File</uiMenuTrigger>
-      <uiMenuList>
-        <uiMenuItem value="new">New</uiMenuItem>
-        <uiMenuItem value="open">Open…</uiMenuItem>
-      </uiMenuList>
-    </uiMenu>
-    <uiMenu id="demo-mb-edit" (select)="last = 'Edit: ' + $event">
-      <uiMenuTrigger role="menuitem">Edit</uiMenuTrigger>
-      <uiMenuList>
-        <uiMenuItem value="undo">Undo</uiMenuItem>
-        <uiMenuItem value="redo">Redo</uiMenuItem>
-      </uiMenuList>
-    </uiMenu>
-  </uiMenubar>
+  <ui-menubar label="Editor">
+    <ui-menu id="demo-mb-file" (select)="last = 'File: ' + $event">
+      <ui-menu-trigger role="menuitem">File</ui-menu-trigger>
+      <ui-menu-list>
+        <ui-menu-item value="new">New</ui-menu-item>
+        <ui-menu-item value="open">Open…</ui-menu-item>
+      </ui-menu-list>
+    </ui-menu>
+    <ui-menu id="demo-mb-edit" (select)="last = 'Edit: ' + $event">
+      <ui-menu-trigger role="menuitem">Edit</ui-menu-trigger>
+      <ui-menu-list>
+        <ui-menu-item value="undo">Undo</ui-menu-item>
+        <ui-menu-item value="redo">Redo</ui-menu-item>
+      </ui-menu-list>
+    </ui-menu>
+  </ui-menubar>
   <p class="part-out">Last: {{ last }}</p>
 </div>

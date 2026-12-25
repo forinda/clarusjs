@@ -4,17 +4,17 @@
 @import uiToggleItem from '@clarusjs/ui-primitives/toggle-item.tscl'
 
 <div class="demo">
-  <uiToggle aria-label="Bold"><b>B</b></uiToggle>
-  <uiToggleGroup label="Alignment" value="left">
-    <uiToggleItem value="left">Left</uiToggleItem>
-    <uiToggleItem value="center">Center</uiToggleItem>
-    <uiToggleItem value="right">Right</uiToggleItem>
-  </uiToggleGroup>
-  <uiToggleGroup label="Format" type="multiple">
-    <uiToggleItem value="bold">Bold</uiToggleItem>
-    <uiToggleItem value="italic">Italic</uiToggleItem>
-    <uiToggleItem value="underline">Underline</uiToggleItem>
-  </uiToggleGroup>
+  <ui-toggle aria-label="Bold"><b>B</b></ui-toggle>
+  <ui-toggle-group label="Alignment" value="left">
+    <ui-toggle-item value="left">Left</ui-toggle-item>
+    <ui-toggle-item value="center">Center</ui-toggle-item>
+    <ui-toggle-item value="right">Right</ui-toggle-item>
+  </ui-toggle-group>
+  <ui-toggle-group label="Format" type="multiple">
+    <ui-toggle-item value="bold">Bold</ui-toggle-item>
+    <ui-toggle-item value="italic">Italic</ui-toggle-item>
+    <ui-toggle-item value="underline">Underline</ui-toggle-item>
+  </ui-toggle-group>
 </div>
 
 <style scoped>

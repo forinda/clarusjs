@@ -109,8 +109,8 @@ export const cart = state({ lines: [{ name: 'Tea', qty: 1 }, { name: 'Milk', qty
 <button type="button" (click)="qty++">One more tea ({{ qty }})</button>
 ```
 
-<lensStepperDemo />
-<lensTotalDemo />
+<lens-stepper-demo />
+<lens-total-demo />
 
 The second island reads the whole cart, so it follows the stepper. In an island's own script, change the island's own state's parts directly instead (`cart.lines[0].qty++` on a `state()`): the compiler writes the copy, and `lens()` of the island's own state, or of its `shared()` name for a store, is a compile error. In a `.ts` module, `lens()` is how to write one part without spelling out the copy.
 

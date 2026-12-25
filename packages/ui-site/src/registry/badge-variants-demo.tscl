@@ -1,13 +1,13 @@
 @import uiBadge from './badge.tscl'
 
 <div class="demo example">
-  <uiBadge>Default</uiBadge>
-  <uiBadge variant="secondary">Secondary</uiBadge>
-  <uiBadge variant="outline">Outline</uiBadge>
-  <uiBadge variant="success">Success</uiBadge>
-  <uiBadge variant="warning">Warning</uiBadge>
-  <uiBadge variant="info">Info</uiBadge>
-  <uiBadge variant="destructive">Destructive</uiBadge>
+  <ui-badge>Default</ui-badge>
+  <ui-badge variant="secondary">Secondary</ui-badge>
+  <ui-badge variant="outline">Outline</ui-badge>
+  <ui-badge variant="success">Success</ui-badge>
+  <ui-badge variant="warning">Warning</ui-badge>
+  <ui-badge variant="info">Info</ui-badge>
+  <ui-badge variant="destructive">Destructive</ui-badge>
 </div>
 
 <style scoped>

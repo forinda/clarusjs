@@ -12,7 +12,7 @@ layout: "/src/layouts/wide.tscl"
 
 ## Stats
 
-<blockView name="stats">
+<block-view name="stats">
 
 <iframe src="/view/stats" title="Stats, stats preview" loading="lazy" style="height: 340px"></iframe>
 
@@ -26,6 +26,6 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/grid-effect.ts
 
-</blockView>
+</block-view>
 
 <needs name="stats" />

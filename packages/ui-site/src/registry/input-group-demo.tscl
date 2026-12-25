@@ -3,15 +3,15 @@
 
 <div class="demo">
   <label for="demo-site">Website</label>
-  <uiInputGroup>
+  <ui-input-group>
     @slot('start') {
       https://
     }
-    <uiInput id="demo-site" placeholder="example" />
+    <ui-input id="demo-site" placeholder="example" />
     @slot('end') {
       .com
     }
-  </uiInputGroup>
+  </ui-input-group>
 </div>
 
 <style scoped>

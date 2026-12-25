@@ -1,19 +1,19 @@
 {{-- Call to action, centred: one line of headline, a line under it and two buttons, on grid lines that bow toward the
-     pointer (lean). Delete the <gridEffect> tag for no JavaScript. Its words and links are in data.ts beside it. --}}
+     pointer (lean). Delete the <grid-effect> tag for no JavaScript. Its words and links are in data.ts beside it. --}}
 @import uiButton from '~/components/ui/button.tscl'
 @import gridBackdrop from '~/components/ui/grid-backdrop.tscl'
 @import gridEffect from '~/components/ui/grid-effect.tscl'
 @import { cta } from './data.ts'
 
 <section class="cta">
-  <gridBackdrop corners />
-  <gridEffect effect="lean" />
+  <grid-backdrop corners />
+  <grid-effect effect="lean" />
   <div class="content">
     <h2>{{ cta.title }}</h2>
     <p>{{ cta.line }}</p>
     <div class="actions">
-      <uiButton size="lg" [href]="cta.primary.href">{{ cta.primary.label }}</uiButton>
-      <uiButton size="lg" variant="outline" [href]="cta.secondary.href">{{ cta.secondary.label }}</uiButton>
+      <ui-button size="lg" [href]="cta.primary.href">{{ cta.primary.label }}</ui-button>
+      <ui-button size="lg" variant="outline" [href]="cta.secondary.href">{{ cta.secondary.label }}</ui-button>
     </div>
   </div>
 </section>

@@ -24,21 +24,21 @@
 </script>
 
 <div class="combobox-demo" id="combobox-demo">
-  <uiCombobox
+  <ui-combobox
     [id]="'demo-country'"
     [label]="'Country'"
     [options]="countries"
     [placeholder]="'Search countries…'"
     [(value)]="picked.country"
   />
-  <uiCombobox
+  <ui-combobox
     [id]="'demo-languages'"
     [label]="'Languages'"
     [options]="languages"
     [multiple]="true"
     [(values)]="picked.languages"
   />
-  <uiCombobox
+  <ui-combobox
     [id]="'demo-city'"
     [label]="'City'"
     [src]="'/api/demo-cities'"

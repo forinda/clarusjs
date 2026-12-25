@@ -3,12 +3,12 @@
 {{-- A count says what it counts in the button's name, for screen readers; past 99 it shows 99+. --}}
 
 <div class="demo example">
-  <uiButton variant="outline">Inbox <uiBadge>12</uiBadge></uiButton>
-  <uiButton variant="outline" aria-label="Notifications, 3 unread"
-    ><icon name="lucide:bell" /> <uiBadge variant="destructive">3</uiBadge></uiButton
+  <ui-button variant="outline">Inbox <ui-badge>12</ui-badge></ui-button>
+  <ui-button variant="outline" aria-label="Notifications, 3 unread"
+    ><icon name="lucide:bell" /> <ui-badge variant="destructive">3</ui-badge></ui-button
   >
-  <uiButton variant="outline" aria-label="Messages, more than 99 unread"
-    ><icon name="lucide:mail" /> <uiBadge variant="destructive">99+</uiBadge></uiButton
+  <ui-button variant="outline" aria-label="Messages, more than 99 unread"
+    ><icon name="lucide:mail" /> <ui-badge variant="destructive">99+</ui-badge></ui-button
   >
 </div>
 

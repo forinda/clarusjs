@@ -9,11 +9,11 @@ description: "A button that opens a calendar to pick a date or a range; the date
 
 <p class="td-lead">A button that opens a calendar to pick a date or a range; the date goes to its form.</p>
 
-<div class="demo-frame"><datePickerDemo /></div>
+<div class="demo-frame"><date-picker-demo /></div>
 
 ## When to use
 
-<whenToUse name="date-picker" />
+<when-to-use name="date-picker" />
 
 ## Usage
 
@@ -27,29 +27,29 @@ The button names the field and shows the date; it opens the [Calendar](/componen
 
 `[range]="true"`: two picks, then it closes. The form gets `name` and `name-end`; bind them with `[(value)]` and `[(end)]`.
 
-<div class="demo-frame"><datePickerRangeDemo /></div>
+<div class="demo-frame"><date-picker-range-demo /></div>
 
 <<< ../../registry/date-picker-range-demo.tscl
 
 ## API
 
-<componentApi name="date-picker" />
+<component-api name="date-picker" />
 
 ## Keyboard
 
-<keyTable name="date-picker" />
+<key-table name="date-picker" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `date-picker.tscl`, beside the calendar: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="date-picker">
+<source-flavor name="date-picker">
 
 <<< ../../registry/date-picker.tscl
 
 <<< ../../registry/date-picker.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

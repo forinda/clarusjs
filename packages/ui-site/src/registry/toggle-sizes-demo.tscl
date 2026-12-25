@@ -5,20 +5,20 @@
 
 <div class="demo example">
   <div data-size="sm">
-    <uiToggleGroup label="View, small" value="list">
-      <uiToggleItem value="list">List</uiToggleItem>
-      <uiToggleItem value="grid">Grid</uiToggleItem>
-    </uiToggleGroup>
+    <ui-toggle-group label="View, small" value="list">
+      <ui-toggle-item value="list">List</ui-toggle-item>
+      <ui-toggle-item value="grid">Grid</ui-toggle-item>
+    </ui-toggle-group>
   </div>
-  <uiToggleGroup label="View" value="list">
-    <uiToggleItem value="list">List</uiToggleItem>
-    <uiToggleItem value="grid">Grid</uiToggleItem>
-  </uiToggleGroup>
+  <ui-toggle-group label="View" value="list">
+    <ui-toggle-item value="list">List</ui-toggle-item>
+    <ui-toggle-item value="grid">Grid</ui-toggle-item>
+  </ui-toggle-group>
   <div data-size="lg">
-    <uiToggleGroup label="View, large" value="list">
-      <uiToggleItem value="list">List</uiToggleItem>
-      <uiToggleItem value="grid">Grid</uiToggleItem>
-    </uiToggleGroup>
+    <ui-toggle-group label="View, large" value="list">
+      <ui-toggle-item value="list">List</ui-toggle-item>
+      <ui-toggle-item value="grid">Grid</ui-toggle-item>
+    </ui-toggle-group>
   </div>
 </div>
 

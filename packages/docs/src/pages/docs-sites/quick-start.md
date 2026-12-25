@@ -64,7 +64,7 @@ Your layout wraps the theme's, passing it your settings and each page's title, d
   }>(() => ({ path: '/', description: '', headings: [], frontmatter: {} }))
 </script>
 
-<docsTheme [config]="config" [title]="props.title" [path]="props.path" [description]="props.description" [headings]="props.headings" [frontmatter]="props.frontmatter"><slot /></docsTheme>
+<docs-theme [config]="config" [title]="props.title" [path]="props.path" [description]="props.description" [headings]="props.headings" [frontmatter]="props.frontmatter"><slot /></docs-theme>
 ```
 
 ## 4. The settings

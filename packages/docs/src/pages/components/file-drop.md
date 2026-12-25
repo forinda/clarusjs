@@ -11,12 +11,12 @@ description: "A real file input behind its label, the drop zone: it picks and se
 
 **Styled:** [File drop on ui.clarusjs.com](https://ui.clarusjs.com/components/file-upload), ready to copy, in plain CSS or Tailwind.
 
-<partFileDrop />
+<part-file-drop />
 
 ```tscl
 @import uiFileDrop from '@clarusjs/ui-primitives/file-drop.tscl'
 
-<uiFileDrop id="docs" name="docs" accept="image/*,.pdf" [maxSize]="5_000_000" [maxFiles]="3" [(files)]="files" (reject)="show($event)" />
+<ui-file-drop id="docs" name="docs" accept="image/*,.pdf" [maxSize]="5_000_000" [maxFiles]="3" [(files)]="files" (reject)="show($event)" />
 ```
 
 - **`[(files)]`** binds the list; the input always holds exactly the listed files, so a form sends what's shown. **`name`** is the form field.

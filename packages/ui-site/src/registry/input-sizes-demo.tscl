@@ -15,19 +15,19 @@
      controls line up. --}}
 <div class="demo example size-rows">
   <div class="row" data-size="sm">
-    <uiInput aria-label="Small search" placeholder="Search" />
-    <uiSelect id="size-demo-sm" label="Small status" [options]="options" value="all" />
-    <uiButton size="sm">Small</uiButton>
+    <ui-input aria-label="Small search" placeholder="Search" />
+    <ui-select id="size-demo-sm" label="Small status" [options]="options" value="all" />
+    <ui-button size="sm">Small</ui-button>
   </div>
   <div class="row" data-size="md">
-    <uiInput aria-label="Medium search" placeholder="Search" />
-    <uiSelect id="size-demo-md" label="Medium status" [options]="options" value="all" />
-    <uiButton size="md">Medium</uiButton>
+    <ui-input aria-label="Medium search" placeholder="Search" />
+    <ui-select id="size-demo-md" label="Medium status" [options]="options" value="all" />
+    <ui-button size="md">Medium</ui-button>
   </div>
   <div class="row" data-size="lg">
-    <uiInput aria-label="Large search" placeholder="Search" />
-    <uiSelect id="size-demo-lg" label="Large status" [options]="options" value="all" />
-    <uiButton size="lg">Large</uiButton>
+    <ui-input aria-label="Large search" placeholder="Search" />
+    <ui-select id="size-demo-lg" label="Large status" [options]="options" value="all" />
+    <ui-button size="lg">Large</ui-button>
   </div>
 </div>
 

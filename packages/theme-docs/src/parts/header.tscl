@@ -44,7 +44,7 @@
       </svg>
     </button>
     <nav id="site-menu" class="td-site-menu" [aria-label]="say(props.config, 'sections')" data-wide="(width >= 700px)" popover>
-      <drawerModal [labels]="labelsOf(props.config)" />
+      <drawer-modal [labels]="labelsOf(props.config)" />
       <div class="td-sidebar-head">
         <span [lang]="en(props.config, 'menu')">{{ say(props.config, 'menu') }}</span>
         <button type="button" popovertarget="site-menu" popovertargetaction="hide" [aria-label]="say(props.config, 'closeMenu')" [lang]="en(props.config, 'closeMenu')">
@@ -66,11 +66,11 @@
   <nav class="td-top-nav" [aria-label]="say(props.config, 'main')">@for (e of topNav(props.config.sections); track e.sections[0]!.key) {@if (e.menu) {<span class="td-top-menu"><button type="button" [popovertarget]="'top-menu-' + e.sections[0]!.key" [style.anchor-name]="'--top-menu-' + e.sections[0]!.key" [data-current]="e.sections.some((s) => sectionKey(props.config.sections, props.path) === s.key) ? '' : false">{{ e.menu }}</button><span popover [id]="'top-menu-' + e.sections[0]!.key" [style.position-anchor]="'--top-menu-' + e.sections[0]!.key">@for (s of e.sections; track s.key) {<a [href]="s.href" [aria-current]="sectionKey(props.config.sections, props.path) === s.key ? 'true' : false">{{ s.title }}</a>}</span></span>} @else {<a [href]="e.sections[0]!.href" [aria-current]="sectionKey(props.config.sections, props.path) === e.sections[0]!.key ? 'true' : false">{{ e.sections[0]!.title }}</a>}}@for (l of props.config.links ?? []; track l.href) {<a class="top-link" [href]="l.href">{{ l.label }}<span aria-hidden="true"> ↗</span></a>}</nav>
   <div class="td-header-end">
     {{-- On Learn pages: the XP chip, and the sidebar's lessons marked done, current or locked. --}}
-    @if (props.config.learn && sectionKey(props.config.sections, props.path) === props.config.learn.section) {<learnStatus [lessons]="lessonsOf(props.config).map((l) => l.href)" [progress]="props.config.learn.progress" />}
+    @if (props.config.learn && sectionKey(props.config.sections, props.path) === props.config.learn.section) {<learn-status [lessons]="lessonsOf(props.config).map((l) => l.href)" [progress]="props.config.learn.progress" />}
     {{-- Kept across fragment navigations, like the theme toggle: its shortcut listener is added once. --}}
     {{-- The version menu, then search: in the header on every page, where readers look for them. --}}
-    @if (props.config.versions) {<versionMenu [labels]="labelsOf(props.config)" [versions]="props.config.versions" [path]="props.path" [header]="true" />}
-    @if (props.config.search) {<span class="td-persist" data-cl-persist="search"><siteSearch [labels]="labelsOf(props.config)" /></span>}
+    @if (props.config.versions) {<version-menu [labels]="labelsOf(props.config)" [versions]="props.config.versions" [path]="props.path" [header]="true" />}
+    @if (props.config.search) {<span class="td-persist" data-cl-persist="search"><site-search [labels]="labelsOf(props.config)" /></span>}
     @if ((props.config.social ?? []).length) {
       <span class="td-social">
         @for (link of props.config.social ?? []; track link.href) {
@@ -90,7 +90,7 @@
     {{-- What a site adds (slot "end"; the layout's "header-end"), kept across fragment navigations too. --}}
     <span class="td-persist" data-cl-persist="header-end"><slot name="end"></slot></span>
     {{-- Kept across fragment navigations: the same element, with its state. --}}
-    <span class="td-persist" data-cl-persist="theme"><themeToggle [labels]="labelsOf(props.config)" /></span>
-    @if (props.config.viewTransitions) {<span class="td-persist" data-cl-persist="view-transitions"><pageTransitions /></span>}
+    <span class="td-persist" data-cl-persist="theme"><theme-toggle [labels]="labelsOf(props.config)" /></span>
+    @if (props.config.viewTransitions) {<span class="td-persist" data-cl-persist="view-transitions"><page-transitions /></span>}
   </div>
 </header>

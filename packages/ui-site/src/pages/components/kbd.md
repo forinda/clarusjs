@@ -9,11 +9,11 @@ description: "A key to press, as in Ctrl K."
 
 <p class="td-lead">A key to press, as in Ctrl K.</p>
 
-<div class="demo-frame"><kbdDemo /></div>
+<div class="demo-frame"><kbd-demo /></div>
 
 ## When to use
 
-<whenToUse name="kbd" />
+<when-to-use name="kbd" />
 
 ## Usage
 
@@ -21,19 +21,19 @@ description: "A key to press, as in Ctrl K."
 
 ## API
 
-<componentApi name="kbd" />
+<component-api name="kbd" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `kbd.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="kbd">
+<source-flavor name="kbd">
 
 <<< ../../registry/kbd.tscl
 
 <<< ../../registry/kbd.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

@@ -28,7 +28,7 @@
 
 <html [lang]="props.config.lang ?? 'en'">
   <head>
-    <pageHead [config]="props.config" [title]="props.title" [description]="props.description" [url]="props.path" />
+    <page-head [config]="props.config" [title]="props.title" [description]="props.description" [url]="props.path" />
   </head>
   <body class="td-lesson-page" [data-code-groups]="props.config.codeGroups" [data-section]="sectionKey(props.config.sections, props.path) || undefined" [style]="sectionAccent(props.config.sections, props.path)">
     <a class="td-skip-link" href="#content" [lang]="en(props.config, 'skipToContent')">{{ say(props.config, 'skipToContent') }}</a>
@@ -63,14 +63,14 @@
           </li>
         }
       </ol>
-      @if (props.config.learn) {<learnStatus [lessons]="lessonsOf(props.config).map((l) => l.href)" [progress]="props.config.learn.progress" />}
+      @if (props.config.learn) {<learn-status [lessons]="lessonsOf(props.config).map((l) => l.href)" [progress]="props.config.learn.progress" />}
       <slot name="header-end"></slot>
     </header>
     <div class="td-lesson-body">
       {{-- The path (#371): a lesson of config.learn's section, from 1024px. --}}
       @if (props.config.learn && lessonsOf(props.config).some((l) => l.href === props.path)) {
         <aside class="td-lesson-path">
-          <learnPath
+          <learn-path
             [lessons]="lessonsOf(props.config)"
             [path]="props.path"
             [eyebrow]="props.config.sections.find((s) => s.key === props.config.learn?.section)?.title"
@@ -88,7 +88,7 @@
       <main class="td-lesson" id="content" tabindex="-1"><slot /></main>
     </div>
     <div class="td-lesson-bar" role="region" [aria-label]="say(props.config, 'lessonActions')" [lang]="en(props.config, 'lessonActions')" hidden>
-      <lessonBar
+      <lesson-bar
         [lesson]="props.path"
         [labels]="labelsOf(props.config)"
         [prev]="lessonOf(props.config, props.path).prev"

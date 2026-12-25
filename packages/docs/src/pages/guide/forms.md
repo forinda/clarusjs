@@ -103,7 +103,7 @@ A text field that filters a list as you type, for one pick or several. It's a pa
 <combobox [id]="'city'" [label]="'City'" [src]="'/api/cities'" [(value)]="form.city" />
 ```
 
-<comboboxDemo />
+<combobox-demo />
 
 - **Keyboard:** ↑ and ↓ move through the options, Home and End jump, Enter picks, Esc closes, and Backspace in an empty search removes the last pick.
 - **Accessible:** the input is a `role="combobox"` that points to its `role="listbox"`; the highlighted option is its `aria-activedescendant`, picked ones are `aria-selected`, and "No match" is announced.
@@ -132,7 +132,7 @@ Take the starting value from the state (`const initial = form`), not from the ob
 
 Try it: fill in the form, then reset it.
 
-<signupForm />
+<signup-form />
 
 ## Large forms
 
@@ -174,4 +174,4 @@ A copy per keystroke is cheap: only the changed path is new, and the rest is sha
 
 Try it: add lines, change quantities, remove one, send, reset.
 
-<orderForm />
+<order-form />

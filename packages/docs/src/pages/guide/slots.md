@@ -53,11 +53,11 @@ A component can hand data to the content filling a slot. A list renders its rows
 </ul>
 
 {{-- a page --}}
-<itemList [items]="steps">
+<item-list [items]="steps">
   @slot('row', { item, index }) {
     <strong>{{ index + 1 }}.</strong> {{ item.label }}
   }
-</itemList>
+</item-list>
 ```
 
 - **The component passes values** with bindings on `<slot>`: `[item]="item"`, `[label]="'Total'"`. The slot's own content is still the fallback, shown when nothing fills it, and it can use the same values.
@@ -65,13 +65,13 @@ A component can hand data to the content filling a slot. A list renders its rows
 - **The default slot** passes data the same way: `<slot [item]="item" />`, filled by `@slot('default', { item }) { … }`.
 - **A fill that takes nothing** works as before, even on a slot that passes data.
 
-<slotsDemo />
+<slots-demo />
 
 `clarusjs check` checks the values where the component passes them, and since 0.17.0 types the names a fill receives by them: `item.nmae` in the fill above is an error, and so is a name the slot doesn't pass, unless it has a default (`note = ''`).
 
 Inside an [island](/guide/islands), a fill that receives data shows it: the island renders the component again, fill included, when what they read changes. Handlers and bindings in such a fill (`(click)`, `[(value)]`, `[use]`) aren't supported yet, and the compiler says so at their place: put them outside the `@slot`, or render that component outside the island.
 
-<slotsIslandDemo />
+<slots-island-demo />
 
 ## Slots in an island
 
@@ -114,7 +114,7 @@ Each is an error that names the place.
 </section>
 ```
 
-<slotsFilledDemo />
+<slots-filled-demo />
 
 The content is fixed for a render, so `$slots` is too. In an island, an `@if` that reads only `$slots` is chosen on the server and never re-rendered: it may hold a `<slot />`, and the browser wires only the branch that was rendered. An `@if` that also reads state is an ordinary block, where a `<slot />` is still an error.
 

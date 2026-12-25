@@ -1,12 +1,12 @@
 @import uiCollapsible from './collapsible.tscl'
 
 <div class="demo">
-  <uiCollapsible>
+  <ui-collapsible>
     @slot('trigger') {
       Show advanced settings
     }
     <p>Cache size, retries, and timeouts.</p>
-  </uiCollapsible>
+  </ui-collapsible>
 </div>
 
 <style scoped>

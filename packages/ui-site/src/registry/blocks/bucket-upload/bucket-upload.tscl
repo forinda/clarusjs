@@ -52,33 +52,33 @@
 </cl-head>
 
 <main class="bucket-upload" aria-labelledby="bucket-upload-title">
-  <uiCard>
+  <ui-card>
     @slot('header') {
       <h1 id="bucket-upload-title" class="bucket-upload-title">Upload files</h1>
       <p class="bucket-upload-lead">They go straight to storage, each with its own progress.</p>
     }
-    <uiFileUpload id="bucket-upload-files" label="Files" description="Any file, up to 50 MB each." [maxSize]="50 * 1024 * 1024" (change)="added($event)" />
+    <ui-file-upload id="bucket-upload-files" label="Files" description="Any file, up to 50 MB each." [maxSize]="50 * 1024 * 1024" (change)="added($event)" />
     @if (rows.length) {
       <ul class="bucket-upload-list" aria-label="Uploads">
         @for (row of rows; track row.id) {
           <li class="bucket-upload-row" [data-status]="row.status">
             <span class="bucket-upload-name">{{ row.file.name }}</span>
             <span class="bucket-upload-size">{{ units(row.file.size) }}</span>
-            <uiProgress [value]="Math.round(row.done * 100)" [label]="'Uploading ' + row.file.name" />
+            <ui-progress [value]="Math.round(row.done * 100)" [label]="'Uploading ' + row.file.name" />
             <span class="bucket-upload-status" role="status">
               {{ row.status === 'done' ? 'Uploaded' : row.status === 'failed' ? row.error : Math.round(row.done * 100) + '%' }}
             </span>
             @if (row.status === 'sending') {
-              <uiButton variant="ghost" size="sm" [aria-label]="'Cancel ' + row.file.name" (click)="cancel(row.id)">Cancel</uiButton>
+              <ui-button variant="ghost" size="sm" [aria-label]="'Cancel ' + row.file.name" (click)="cancel(row.id)">Cancel</ui-button>
             } @else if (row.status === 'failed') {
-              <uiButton variant="outline" size="sm" [aria-label]="'Retry ' + row.file.name" (click)="retry(row.id)">Retry</uiButton>
+              <ui-button variant="outline" size="sm" [aria-label]="'Retry ' + row.file.name" (click)="retry(row.id)">Retry</ui-button>
             }
           </li>
         }
       </ul>
-      <uiButton variant="ghost" size="sm" (click)="clear()">Clear finished</uiButton>
+      <ui-button variant="ghost" size="sm" (click)="clear()">Clear finished</ui-button>
     }
-  </uiCard>
+  </ui-card>
 </main>
 
 <style scoped>

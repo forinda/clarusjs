@@ -10,11 +10,11 @@
   }>(() => ({ path: '/', description: 'Styled clarusjs components to copy into your project.', headings: [] }))
 </script>
 
-<siteLayout [title]="props.title" [path]="props.path" [description]="props.description" [headings]="props.headings" [app]="true">
+<site-layout [title]="props.title" [path]="props.path" [description]="props.description" [headings]="props.headings" [app]="true">
   <div class="wide-page">
     <div class="wide-inner"><slot /></div>
   </div>
-</siteLayout>
+</site-layout>
 
 <style scoped>
   /* An app page gets no padding or scrolling from the theme: this brings its own. */

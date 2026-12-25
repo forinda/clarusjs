@@ -1,16 +1,16 @@
 @import uiButton from './button.tscl'
 
 <div class="demo example">
-  <uiButton size="sm">Small</uiButton>
-  <uiButton>Medium</uiButton>
-  <uiButton size="lg">Large</uiButton>
-  <uiButton size="sm" shape="circle" variant="outline" aria-label="Search, small"
+  <ui-button size="sm">Small</ui-button>
+  <ui-button>Medium</ui-button>
+  <ui-button size="lg">Large</ui-button>
+  <ui-button size="sm" shape="circle" variant="outline" aria-label="Search, small"
     ><icon name="lucide:search"
-  /></uiButton>
-  <uiButton shape="circle" variant="outline" aria-label="Search"><icon name="lucide:search" /></uiButton>
-  <uiButton size="lg" shape="circle" variant="outline" aria-label="Search, large"
+  /></ui-button>
+  <ui-button shape="circle" variant="outline" aria-label="Search"><icon name="lucide:search" /></ui-button>
+  <ui-button size="lg" shape="circle" variant="outline" aria-label="Search, large"
     ><icon name="lucide:search"
-  /></uiButton>
+  /></ui-button>
 </div>
 
 <style scoped>

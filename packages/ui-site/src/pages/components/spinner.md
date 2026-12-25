@@ -9,11 +9,11 @@ description: "A turning mark that tells screen readers it is loading."
 
 <p class="td-lead">A turning mark that tells screen readers it is loading.</p>
 
-<div class="demo-frame"><spinnerDemo /></div>
+<div class="demo-frame"><spinner-demo /></div>
 
 ## When to use
 
-<whenToUse name="spinner" />
+<when-to-use name="spinner" />
 
 ## Usage
 
@@ -21,19 +21,19 @@ description: "A turning mark that tells screen readers it is loading."
 
 ## API
 
-<componentApi name="spinner" />
+<component-api name="spinner" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `spinner.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="spinner">
+<source-flavor name="spinner">
 
 <<< ../../registry/spinner.tscl
 
 <<< ../../registry/spinner.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

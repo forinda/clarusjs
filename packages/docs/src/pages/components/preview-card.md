@@ -11,14 +11,14 @@ description: "A card that opens while a link is hovered or focused, anchored to 
 
 **Styled:** [Preview card on ui.clarusjs.com](https://ui.clarusjs.com/components/preview-card), ready to copy, in plain CSS or Tailwind.
 
-<partPreviewCard />
+<part-preview-card />
 
 ```tscl
 @import uiPreviewCard from '@clarusjs/ui-primitives/preview-card.tscl'
 @import uiPreviewCardTrigger from '@clarusjs/ui-primitives/preview-card-trigger.tscl'
 
-<uiPreviewCardTrigger target="repo-card" href="https://github.com/forinda/clarusjs">clarusjs</uiPreviewCardTrigger>
-<uiPreviewCard id="repo-card">…</uiPreviewCard>
+<ui-preview-card-trigger target="repo-card" href="https://github.com/forinda/clarusjs">clarusjs</ui-preview-card-trigger>
+<ui-preview-card id="repo-card">…</ui-preview-card>
 ```
 
 - **`preview-card`**: **`id`**, and **`side`** (`top`, `bottom`, `left`, `right`), the side it opens on.

@@ -63,7 +63,7 @@ test('copied files import only ui-primitives, clarusjs, their own files and thos
 })
 
 test('the section versions the spec lists, each with its grid effect where it has one', () => {
-  const effect = (name: string) => /<gridEffect effect="(\w+)"/.exec(source(sections.find((e) => e.name === name)!.files[0]!))?.[1] ?? 'none'
+  const effect = (name: string) => /<grid-effect effect="(\w+)"/.exec(source(sections.find((e) => e.name === name)!.files[0]!))?.[1] ?? 'none'
   const want: Record<string, string> = {
     'hero-centred': 'none', 'hero-split': 'none', 'hero-grid': 'lean',
     'header-menus': 'none', 'header-centred': 'none',
@@ -94,7 +94,7 @@ test('every section kind with versions has src/pages/blocks/marketing/<kind>.md 
     if (!versions.length) continue
     const md = readFileSync(resolve(pages, 'blocks', 'marketing', `${kind}.md`), 'utf8')
     for (const e of versions) {
-      const view = new RegExp(`<blockView name="${e.name}">([\\s\\S]*?)</blockView>`).exec(md)?.[1]
+      const view = new RegExp(`<block-view name="${e.name}">([\\s\\S]*?)</block-view>`).exec(md)?.[1]
       expect(view, e.name).toBeDefined()
       expect(view, e.name).toContain(`<iframe src="/view/${e.name}"`)
       expect([...view!.matchAll(/^<<< \.\.\/\.\.\/\.\.\/registry\/(\S+)/gm)].map((m) => m[1]), e.name).toEqual(codeFiles(e).map((f) => f.file))
@@ -554,7 +554,7 @@ test('every component sits in one of the groups (PrimeVue\'s), and its page\'s f
 test('file upload: without JavaScript, ui-primitives\' file-drop (a real file input in its labelled drop zone, tested there), no message', async () => {
   const html = await render('file-upload.tscl', { id: 'docs', label: 'Attachments', name: 'attachments', accept: 'image/*,.pdf', multiple: true })
   expect(html).toBe('<div data-part="file-upload"><file-drop></file-drop></div>')
-  expect(source('file-upload.tscl')).toMatch(/<uiFileDrop\s+\[id\]="props.id"\s+\[label\]="props.label"[\s\S]*\[accept\]="props.accept"[\s\S]*@slot\('remove'\)/)
+  expect(source('file-upload.tscl')).toMatch(/<ui-file-drop\s+\[id\]="props.id"\s+\[label\]="props.label"[\s\S]*\[accept\]="props.accept"[\s\S]*@slot\('remove'\)/)
 })
 
 test('tailwind: each component\'s Tailwind twin (<name>.tw.tscl) takes the same inputs, models and events, has no <style>, and its page shows it under the CSS / Tailwind switch', () => {
@@ -575,7 +575,7 @@ test('tailwind: each component\'s Tailwind twin (<name>.tw.tscl) takes the same 
     } else expect(tw, e.name).toEqual([first.replace(/\.css$/, '.tw.css')])
     const md = readFileSync(page(e.name), 'utf8')
     const blocks = [first, ...tw].map((f) => `<<< \\.\\./\\.\\./registry/${f.replace(/\./g, '\\.')}`).join('\\s*')
-    expect(md, e.name).toMatch(new RegExp(`<sourceFlavor name="${e.name}">\\s*${blocks}\\s*</sourceFlavor>`))
+    expect(md, e.name).toMatch(new RegExp(`<source-flavor name="${e.name}">\\s*${blocks}\\s*</source-flavor>`))
   }
 })
 
@@ -591,7 +591,7 @@ test('every component page with inputs, models or events has an API section, gen
   for (const e of components) {
     const tscl = [...e.files.filter((f) => f.endsWith('.tscl')), ...e.parts.filter((f) => f.endsWith('.tscl'))]
     if (!tscl.length) continue
-    expect(readFileSync(page(e.name), 'utf8'), e.name).toMatch(new RegExp(`^## API\\n\\n<componentApi name="${e.name}" />$`, 'm'))
+    expect(readFileSync(page(e.name), 'utf8'), e.name).toMatch(new RegExp(`^## API\\n\\n<component-api name="${e.name}" />$`, 'm'))
   }
 })
 

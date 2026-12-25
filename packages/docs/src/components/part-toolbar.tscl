@@ -10,11 +10,11 @@
 </script>
 
 <div class="part-demo" data-gallery="toolbar">
-  <uiToolbar label="Formatting">
-    <uiToggle [(pressed)]="bold" aria-label="Bold"><strong>B</strong></uiToggle>
-    <uiToggle [(pressed)]="italic" aria-label="Italic"><em>I</em></uiToggle>
-    <uiToolbarSeparator />
+  <ui-toolbar label="Formatting">
+    <ui-toggle [(pressed)]="bold" aria-label="Bold"><strong>B</strong></ui-toggle>
+    <ui-toggle [(pressed)]="italic" aria-label="Italic"><em>I</em></ui-toggle>
+    <ui-toolbar-separator />
     <button type="button" (click)="undos++">Undo</button>
-  </uiToolbar>
+  </ui-toolbar>
   <p class="part-out">Bold {{ bold ? 'on' : 'off' }}, italic {{ italic ? 'on' : 'off' }}, {{ undos }} undone.</p>
 </div>

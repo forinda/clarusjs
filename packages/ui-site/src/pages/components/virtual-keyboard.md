@@ -9,11 +9,11 @@ description: "Keep sheets, dialogs, toasts and the field being typed in above th
 
 <p class="td-lead">Keep sheets, dialogs, toasts and the field being typed in above the on-screen keyboard on phones.</p>
 
-<div class="demo-frame"><virtualKeyboardDemo /></div>
+<div class="demo-frame"><virtual-keyboard-demo /></div>
 
 ## When to use
 
-<whenToUse name="virtual-keyboard" />
+<when-to-use name="virtual-keyboard" />
 
 ## Usage
 
@@ -40,7 +40,7 @@ Call it once per page: in a layout's island, or as `[use]` on any element, as th
 
 A review written in a bottom sheet: on a phone, Post stays above the keyboard, so it can be pressed without closing it.
 
-<div class="demo-frame"><virtualKeyboardReviewDemo /></div>
+<div class="demo-frame"><virtual-keyboard-review-demo /></div>
 
 <<< ../../registry/virtual-keyboard-review-demo.tscl
 
@@ -48,7 +48,7 @@ A review written in a bottom sheet: on a phone, Post stays above the keyboard, s
 
 Search in a bottom sheet: the results under the field stay above the keyboard as you type.
 
-<div class="demo-frame"><virtualKeyboardSearchDemo /></div>
+<div class="demo-frame"><virtual-keyboard-search-demo /></div>
 
 <<< ../../registry/virtual-keyboard-search-demo.tscl
 

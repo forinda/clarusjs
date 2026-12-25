@@ -92,29 +92,29 @@
 </cl-head>
 
 <main class="media-library" aria-labelledby="media-library-title">
-  <uiCard>
+  <ui-card>
     @slot('header') {
       <h1 id="media-library-title" class="media-library-title" tabindex="-1">Media</h1>
       <p class="media-library-lead">Images and documents for your site.</p>
     }
-    <uiFileUpload id="media-library-files" label="Add files" description="Images and PDFs, up to 10 MB each." accept="image/*,.pdf" [maxSize]="10 * 1024 * 1024" (change)="added($event)" />
+    <ui-file-upload id="media-library-files" label="Add files" description="Images and PDFs, up to 10 MB each." accept="image/*,.pdf" [maxSize]="10 * 1024 * 1024" (change)="added($event)" />
     <p class="media-library-said" role="status">{{ said }}</p>
     @if (first.error) {
-      <p class="media-library-error" role="alert">The files didn't load. <uiButton variant="link" (click)="first.refetch()">Try again</uiButton></p>
+      <p class="media-library-error" role="alert">The files didn't load. <ui-button variant="link" (click)="first.refetch()">Try again</ui-button></p>
     } @else if (first.loading && !files.length) {
       <p class="media-library-loading">Loading files…</p>
     } @else if (!files.length && !sending.length) {
-      <uiEmpty>
+      <ui-empty>
         @slot('title') { No files yet }
         Drop images or PDFs above to add them.
-      </uiEmpty>
+      </ui-empty>
     } @else {
       <ul class="media-library-grid" aria-label="Files">
         @for (item of sending; track item.id) {
           <li class="media-library-tile" data-status="sending">
             <span class="media-library-preview" aria-hidden="true">{{ ext(item.file.name) }}</span>
             <span class="media-library-name">{{ item.file.name }}</span>
-            <uiProgress [value]="Math.round(item.done * 100)" [label]="'Uploading ' + item.file.name" />
+            <ui-progress [value]="Math.round(item.done * 100)" [label]="'Uploading ' + item.file.name" />
           </li>
         }
         @for (item of files; track item.key) {
@@ -127,25 +127,25 @@
             <span class="media-library-name">{{ item.name }}</span>
             <span class="media-library-size">{{ units(item.size) }}</span>
             <span class="media-library-actions">
-              <uiButton variant="ghost" size="sm" [aria-label]="'Copy link to ' + item.name" (click)="copy(item)">Copy link</uiButton>
+              <ui-button variant="ghost" size="sm" [aria-label]="'Copy link to ' + item.name" (click)="copy(item)">Copy link</ui-button>
               <button type="button" class="media-library-delete" commandfor="media-library-delete" command="show-modal" aria-haspopup="dialog" [aria-label]="'Delete ' + item.name" (click)="pending = item">Delete</button>
             </span>
           </li>
         }
       </ul>
       @if (cursor) {
-        <uiButton variant="outline" [loading]="more" (click)="loadMore()">Load more</uiButton>
+        <ui-button variant="outline" [loading]="more" (click)="loadMore()">Load more</ui-button>
       }
     }
-  </uiCard>
-  <uiAlertDialog id="media-library-delete">
+  </ui-card>
+  <ui-alert-dialog id="media-library-delete">
     @slot('title') { Delete {{ pending ? pending.name : 'this file' }}? }
     Pages that show it will show a broken image. This can't be undone.
     @slot('actions') {
-      <uiDialogClose target="media-library-delete">Keep it</uiDialogClose>
-      <uiButton variant="destructive" (click)="confirmDelete()">Delete</uiButton>
+      <ui-dialog-close target="media-library-delete">Keep it</ui-dialog-close>
+      <ui-button variant="destructive" (click)="confirmDelete()">Delete</ui-button>
     }
-  </uiAlertDialog>
+  </ui-alert-dialog>
 </main>
 
 <style scoped>

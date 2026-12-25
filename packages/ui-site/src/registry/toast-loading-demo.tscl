@@ -19,8 +19,8 @@
 </script>
 
 <div class="demo">
-  <uiButton (click)="exportContacts()">Export contacts</uiButton>
-  <uiButton variant="outline" (click)="sync()">Sync</uiButton>
+  <ui-button (click)="exportContacts()">Export contacts</ui-button>
+  <ui-button variant="outline" (click)="sync()">Sync</ui-button>
 </div>
 
 <style scoped>

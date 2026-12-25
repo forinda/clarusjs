@@ -20,17 +20,17 @@
 </script>
 
 <div class="demo example">
-  <uiInputGroup>
+  <ui-input-group>
     @slot('start') {
       <icon name="lucide:filter" />
     }
-    <uiInput id="clear-demo-query" aria-label="Filter" placeholder="Filter…" (input)="typed($event)" />
+    <ui-input id="clear-demo-query" aria-label="Filter" placeholder="Filter…" (input)="typed($event)" />
     @slot('end') {
       <button type="button" id="clear-demo-button" class="clear" aria-label="Clear" hidden (click)="clear()">
         <icon name="lucide:x" />
       </button>
     }
-  </uiInputGroup>
+  </ui-input-group>
 </div>
 
 <style scoped>

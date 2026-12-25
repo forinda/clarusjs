@@ -17,8 +17,8 @@
 
 <form class="search" role="search" (submit)="search($event)">
   <div class="row">
-    <uiAutocomplete id="docs-search" label="Search the docs" placeholder="Signals" [suggestions]="pages" [(value)]="query" />
-    <uiButton type="submit">Search</uiButton>
+    <ui-autocomplete id="docs-search" label="Search the docs" placeholder="Signals" [suggestions]="pages" [(value)]="query" />
+    <ui-button type="submit">Search</ui-button>
   </div>
   @if (searched !== null) {
     <p class="out" aria-live="polite">{{ results.length ? results.length + (results.length === 1 ? ' page' : ' pages') + ' for “' + searched + '”' : 'No pages for “' + searched + '”' }}</p>

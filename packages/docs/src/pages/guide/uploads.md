@@ -40,7 +40,7 @@ export const POST = defineHandler({ body, bodyLimit: MAX + 64 * 1024 }, async ({
 
 Try it: the demo below sends a file to an endpoint like this one, which checks the type and size and answers the key it would store it under. The progress comes from the browser.
 
-<uploadDemo />
+<upload-demo />
 
 ## Showing progress
 

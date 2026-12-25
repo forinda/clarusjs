@@ -1,7 +1,7 @@
 @import gridBackdrop from './grid-backdrop.tscl'
 
 <div class="demo">
-  <gridBackdrop corners />
+  <grid-backdrop corners />
   <p>Ruled lines behind the content, fading at the edges.</p>
 </div>
 

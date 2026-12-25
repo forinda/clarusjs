@@ -11,11 +11,11 @@
 </script>
 
 <form class="release" method="post" action="#" (submit.prevent)="void 0">
-  <editorToolbar [field]="'release-note'">
-    <editorTool command="bold" label="Bold"><b>B</b></editorTool>
-    <editorTool command="code" label="Code">&lt;/&gt;</editorTool>
-  </editorToolbar>
-  <editorField
+  <editor-toolbar [field]="'release-note'">
+    <editor-tool command="bold" label="Bold"><b>B</b></editor-tool>
+    <editor-tool command="code" label="Code">&lt;/&gt;</editor-tool>
+  </editor-toolbar>
+  <editor-field
     attach="interaction"
     [id]="'release-note'"
     [label]="'Release note for 2.4'"
@@ -25,8 +25,8 @@
     (send)="published = published + 1"
   />
   <div class="actions">
-    <editorCount [field]="'release-note'" />
-    <editorSend [field]="'release-note'" label="Publish" />
+    <editor-count [field]="'release-note'" />
+    <editor-send [field]="'release-note'" label="Publish" />
   </div>
   <p class="out" role="status">{{ published ? `Published to the changelog (${published}).` : '' }}</p>
 </form>

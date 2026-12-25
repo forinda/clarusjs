@@ -50,7 +50,7 @@ export const config: ThemeConfig = {
 ```tscl [src/pages/learn/progress.tscl]
 @import learnProgress from '@clarusjs/theme-docs/learn-progress.tscl'
 …
-<learnProgress [config]="config" />
+<learn-progress [config]="config" />
 ```
 
 - **Kept in the browser only:** steps seen, lessons finished and the first answer to each quiz go in one `localStorage` key (`clarusjs-learn`, versioned). Nothing is sent anywhere; there are no accounts.
@@ -68,7 +68,7 @@ From 1024px wide, a lesson shows a step in one of four ways. Set one for the who
 learn: { section: 'learn', progress: '/learn/progress', layout: 'stacked' }, // 'split' is the default
 ```
 
-<lessonLayouts />
+<lesson-layouts />
 
 - **Pick `'split'` when steps are "read this, then type that":** short text about one block of code, its result beside it. The reader keeps the explanation in view while copying, without scrolling back. This site's [Learn](/learn/first-page) lessons are split.
 - **Pick `'stacked'` when the text walks through the code:** several blocks per step with a paragraph between each, prose that refers to "the line above", or wide code (tables, long commands) that would wrap in half the width.
@@ -93,5 +93,5 @@ On this site, [Templates](/learn/templates) is `split-reverse` and [Pages and da
 `@clarusjs/content` passes a page's frontmatter to its layout as `frontmatter`. If your site wraps the theme's lesson layout in its own (as this site's `src/layouts/lesson.tscl` does), declare it and pass it on:
 
 ```tscl
-<lessonTheme [config]="theme" [title]="props.title" [path]="props.path" [frontmatter]="props.frontmatter"><slot /></lessonTheme>
+<lesson-theme [config]="theme" [title]="props.title" [path]="props.path" [frontmatter]="props.frontmatter"><slot /></lesson-theme>
 ```

@@ -1,4 +1,4 @@
-// A component loader (#97): runs on the server for every page that uses <latestRelease />, at the same time as the
+// A component loader (#97): runs on the server for every page that uses <latest-release />, at the same time as the
 // other component loaders of that page, before it renders. This one reads the changelog at build time.
 import { releases } from '~/releases.ts'
 

@@ -2,9 +2,9 @@
 
 <div class="demo" aria-busy="true">
   <p class="sr">Loading the profile</p>
-  <uiSkeleton width="48px" height="48px" />
-  <uiSkeleton width="60%" />
-  <uiSkeleton width="40%" />
+  <ui-skeleton width="48px" height="48px" />
+  <ui-skeleton width="60%" />
+  <ui-skeleton width="40%" />
 </div>
 
 <style scoped>

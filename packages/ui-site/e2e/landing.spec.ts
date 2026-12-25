@@ -58,7 +58,7 @@ test('/: the playground follows the dark scheme', async ({ browser }) => {
 test('/: code beside the component it renders', async ({ page }) => {
   await page.goto('/')
   const pair = page.locator('.landing-pair').first()
-  await expect(pair.locator('pre')).toContainText('<uiButton')
+  await expect(pair.locator('pre')).toContainText('<ui-button')
   await expect(pair.locator('.landing-result [data-part="button"]').first()).toBeVisible()
 })
 

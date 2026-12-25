@@ -5,13 +5,13 @@
      brings the chapters back. --}}
 
 <div class="reader">
-  <uiSidebar id="book-nav" label="Chapters" [collapsed]="true">
+  <ui-sidebar id="book-nav" label="Chapters" [collapsed]="true">
     <a href="#book-1" aria-current="page">1. The ferry</a>
     <a href="#book-2">2. The island</a>
     <a href="#book-3">3. The storm</a>
-  </uiSidebar>
+  </ui-sidebar>
   <article class="main">
-    <uiSidebarTrigger target="book-nav">Chapters</uiSidebarTrigger>
+    <ui-sidebar-trigger target="book-nav">Chapters</ui-sidebar-trigger>
     <h4 id="book-1">1. The ferry</h4>
     <p>The ferry left at dawn. By the time the mist lifted, the island was a green line on the water.</p>
   </article>

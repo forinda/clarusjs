@@ -6,7 +6,7 @@
 </script>
 
 <div class="demo">
-  <uiChipInput id="demo-tags" label="Tags" placeholder="Add a tag…" name="tag" [(values)]="tags" />
+  <ui-chip-input id="demo-tags" label="Tags" placeholder="Add a tag…" name="tag" [(values)]="tags" />
   <p>
     Tags: <span class="out">{{ tags.join(', ') }}</span>
   </p>

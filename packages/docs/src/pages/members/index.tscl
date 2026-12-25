@@ -6,7 +6,7 @@
   }>()
 </script>
 
-<docsLayout
+<docs-layout
   [title]="'Members'"
   [path]="'/guide/auth'"
   [source]="'/members'"
@@ -19,4 +19,4 @@
     Every page under <code>src/pages/members/</code> is protected by one file, <code>+guard.ts</code>. Back to the
     <a href="/guide/auth#guarding-a-folder">Auth guide</a>.
   </p>
-</docsLayout>
+</docs-layout>

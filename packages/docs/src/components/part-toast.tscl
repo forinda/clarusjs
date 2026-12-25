@@ -16,5 +16,5 @@
     <button type="button" (click)="archived()">Archive</button>
   </p>
   <p class="part-out">Undone {{ undone }} {{ undone === 1 ? 'time' : 'times' }}.</p>
-  <uiToastRegion label="Demo notifications" />
+  <ui-toast-region label="Demo notifications" />
 </div>

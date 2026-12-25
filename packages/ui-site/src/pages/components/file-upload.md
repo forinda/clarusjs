@@ -9,11 +9,11 @@ description: "Pick or drop files: a list with image previews and remove buttons,
 
 <p class="td-lead">Pick or drop files: a list with image previews and remove buttons, checked by type, size and count.</p>
 
-<div class="demo-frame"><fileUploadDemo /></div>
+<div class="demo-frame"><file-upload-demo /></div>
 
 ## When to use
 
-<whenToUse name="file-upload" />
+<when-to-use name="file-upload" />
 
 ## Usage
 
@@ -27,7 +27,7 @@ It's `file-drop` from `@clarusjs/ui-primitives` with this look and its messages.
 
 `accept="image/*"`, `maxSize` (bytes) and `maxFiles`: a file that doesn't fit is refused, and an alert says why (the part's `(reject)` gives each refused file with its reason, `'type'`, `'size'` or `'count'`; the words are this component's).
 
-<div class="demo-frame"><fileUploadImagesDemo /></div>
+<div class="demo-frame"><file-upload-images-demo /></div>
 
 <<< ../../registry/file-upload-images-demo.tscl
 
@@ -35,23 +35,23 @@ It's `file-drop` from `@clarusjs/ui-primitives` with this look and its messages.
 
 `[multiple]="false"`: a new pick replaces the last.
 
-<div class="demo-frame"><fileUploadSingleDemo /></div>
+<div class="demo-frame"><file-upload-single-demo /></div>
 
 <<< ../../registry/file-upload-single-demo.tscl
 
 ## API
 
-<componentApi name="file-upload" />
+<component-api name="file-upload" />
 
 ## Keyboard
 
-<keyTable name="file-upload" />
+<key-table name="file-upload" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `file-upload.tscl`.
 
-<sourceFlavor name="file-upload">
+<source-flavor name="file-upload">
 
 <<< ../../registry/file-upload.tscl
 
@@ -59,7 +59,7 @@ Copy it into `src/components/ui/` as `file-upload.tscl`.
 
 <<< ../../registry/file-upload.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

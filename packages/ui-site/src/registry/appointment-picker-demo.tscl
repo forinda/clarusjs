@@ -1,6 +1,6 @@
 @import uiAppointmentPicker from './appointment-picker.tscl'
 
 <form class="demo" method="post" action="#">
-  <uiAppointmentPicker id="demo-appointment" label="Appointment" />
+  <ui-appointment-picker id="demo-appointment" label="Appointment" />
 </form>
 

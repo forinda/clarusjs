@@ -27,7 +27,7 @@ pnpm add -D @clarusjs/theme-docs
   }>(() => ({ path: '/', description: '', headings: [], frontmatter: {} }))
 </script>
 
-<docsTheme [config]="config" [title]="props.title" [path]="props.path" [description]="props.description" [headings]="props.headings" [frontmatter]="props.frontmatter"><slot /></docsTheme>
+<docs-theme [config]="config" [title]="props.title" [path]="props.path" [description]="props.description" [headings]="props.headings" [frontmatter]="props.frontmatter"><slot /></docs-theme>
 ```
 
 A Markdown page passes its layout `headings`, for On this page, and its `frontmatter`, where `toc`, `prev`, `next`, `editLink` or `lastUpdated: false` leaves that part out of the page and `wide: true` widens it.

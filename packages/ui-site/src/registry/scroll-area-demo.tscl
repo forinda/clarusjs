@@ -5,12 +5,12 @@
 </script>
 
 <div class="demo">
-  <uiScrollArea label="Tags" class="scroll-tags">
+  <ui-scroll-area label="Tags" class="scroll-tags">
     <p class="scroll-head">Tags</p>
     @for (tag of tags; track tag) {
       <p>{{ tag }}</p>
     }
-  </uiScrollArea>
+  </ui-scroll-area>
 </div>
 
 

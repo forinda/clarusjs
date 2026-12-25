@@ -5,10 +5,10 @@
 <div class="part-demo" data-gallery="preview-card">
   <p>
     Built with
-    <uiPreviewCardTrigger target="demo-repo-card" href="https://github.com/forinda/clarusjs">clarusjs</uiPreviewCardTrigger>.
+    <ui-preview-card-trigger target="demo-repo-card" href="https://github.com/forinda/clarusjs">clarusjs</ui-preview-card-trigger>.
   </p>
-  <uiPreviewCard id="demo-repo-card">
+  <ui-preview-card id="demo-repo-card">
     <strong>forinda/clarusjs</strong>
     <p>Components compiled to server HTML and small islands.</p>
-  </uiPreviewCard>
+  </ui-preview-card>
 </div>

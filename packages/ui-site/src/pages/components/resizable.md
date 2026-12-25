@@ -9,11 +9,11 @@ description: "Two panels and a handle between them, dragged with a pointer or mo
 
 <p class="td-lead">Two panels and a handle between them, dragged with a pointer or moved with the keyboard.</p>
 
-<div class="demo-frame"><resizableDemo /></div>
+<div class="demo-frame"><resizable-demo /></div>
 
 ## When to use
 
-<whenToUse name="resizable" />
+<when-to-use name="resizable" />
 
 ## Usage
 
@@ -27,29 +27,29 @@ Fill the `start` and `end` slots. `size` is the first panel's share in percent (
 
 `orientation="vertical"` stacks the panels; Up and Down move the handle.
 
-<div class="demo-frame"><resizableVerticalDemo /></div>
+<div class="demo-frame"><resizable-vertical-demo /></div>
 
 <<< ../../registry/resizable-vertical-demo.tscl
 
 ## API
 
-<componentApi name="resizable" />
+<component-api name="resizable" />
 
 ## Keyboard
 
-<keyTable name="resizable" />
+<key-table name="resizable" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `resizable.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="resizable">
+<source-flavor name="resizable">
 
 <<< ../../registry/resizable.tscl
 
 <<< ../../registry/resizable.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

@@ -38,61 +38,61 @@
     <div class="head">
       <h2 id="pv-overview">Overview</h2>
       <div class="actions">
-        <uiMenu id="pv-actions">
-          <uiMenuTrigger>Actions</uiMenuTrigger>
-          <uiMenuList>
-            <uiMenuItem value="archive">Archive</uiMenuItem>
-            <uiMenuItem value="export">Export</uiMenuItem>
-            <uiMenuItem value="delete" [disabled]="true">Delete</uiMenuItem>
-          </uiMenuList>
-        </uiMenu>
-        <uiDialogTrigger target="pv-invite">Invite people</uiDialogTrigger>
-        <uiDialog id="pv-invite">
+        <ui-menu id="pv-actions">
+          <ui-menu-trigger>Actions</ui-menu-trigger>
+          <ui-menu-list>
+            <ui-menu-item value="archive">Archive</ui-menu-item>
+            <ui-menu-item value="export">Export</ui-menu-item>
+            <ui-menu-item value="delete" [disabled]="true">Delete</ui-menu-item>
+          </ui-menu-list>
+        </ui-menu>
+        <ui-dialog-trigger target="pv-invite">Invite people</ui-dialog-trigger>
+        <ui-dialog id="pv-invite">
           @slot('title') {
             Invite people
           }
-          <uiLabel control="pv-email">Email</uiLabel>
-          <uiInput id="pv-email" type="email" placeholder="ada@example.com" />
-          <uiDialogClose target="pv-invite">Cancel</uiDialogClose>
-        </uiDialog>
+          <ui-label control="pv-email">Email</ui-label>
+          <ui-input id="pv-email" type="email" placeholder="ada@example.com" />
+          <ui-dialog-close target="pv-invite">Cancel</ui-dialog-close>
+        </ui-dialog>
       </div>
     </div>
     <div class="stats">
-      <uiCard>
+      <ui-card>
         @slot('header') {
           <p>Revenue</p>
         }
         <p class="big">$12,480</p>
-        <uiBadge variant="success">+12%</uiBadge>
-      </uiCard>
-      <uiCard>
+        <ui-badge variant="success">+12%</ui-badge>
+      </ui-card>
+      <ui-card>
         @slot('header') {
           <p>Customers</p>
         }
         <p class="big">1,234</p>
-        <uiBadge variant="secondary">this month</uiBadge>
-      </uiCard>
-      <uiCard>
+        <ui-badge variant="secondary">this month</ui-badge>
+      </ui-card>
+      <ui-card>
         @slot('header') {
           <p>Refunds</p>
         }
         <p class="big">8</p>
-        <uiBadge variant="warning">2 open</uiBadge>
-      </uiCard>
+        <ui-badge variant="warning">2 open</ui-badge>
+      </ui-card>
     </div>
-    <uiAlert variant="destructive">
+    <ui-alert variant="destructive">
       @slot('title') {
         Payment failed
       }
       The card ending 4242 was declined.
-    </uiAlert>
-    <uiTabs id="pv-tabs" label="Sections" value="team">
-      <uiTabList>
-        <uiTab value="team">Team</uiTab>
-        <uiTab value="settings">Settings</uiTab>
-      </uiTabList>
-      <uiTabPanel value="team">
-        <uiTable caption="Team members">
+    </ui-alert>
+    <ui-tabs id="pv-tabs" label="Sections" value="team">
+      <ui-tab-list>
+        <ui-tab value="team">Team</ui-tab>
+        <ui-tab value="settings">Settings</ui-tab>
+      </ui-tab-list>
+      <ui-tab-panel value="team">
+        <ui-table caption="Team members">
           <thead>
             <tr>
               <th scope="col">Name</th>
@@ -104,21 +104,21 @@
             <tr>
               <td>Ada Lovelace</td>
               <td>Owner</td>
-              <td><uiBadge>Active</uiBadge></td>
+              <td><ui-badge>Active</ui-badge></td>
             </tr>
             <tr>
               <td>Grace Hopper</td>
               <td>Admin</td>
-              <td><uiBadge variant="outline">Invited</uiBadge></td>
+              <td><ui-badge variant="outline">Invited</ui-badge></td>
             </tr>
           </tbody>
-        </uiTable>
-      </uiTabPanel>
-      <uiTabPanel value="settings">
+        </ui-table>
+      </ui-tab-panel>
+      <ui-tab-panel value="settings">
         <form class="form" id="pv-settings">
-          <uiLabel control="pv-name">Workspace name</uiLabel>
-          <uiInput id="pv-name" value="Acme" />
-          <uiSelect
+          <ui-label control="pv-name">Workspace name</ui-label>
+          <ui-input id="pv-name" value="Acme" />
+          <ui-select
             id="pv-plan"
             label="Plan"
             [options]="[
@@ -127,16 +127,16 @@
             ]"
             value="pro"
           />
-          <uiSwitch label="Email me a weekly summary" />
-          <p class="hint">Save with <uiKbd>Ctrl</uiKbd> <uiKbd>S</uiKbd></p>
+          <ui-switch label="Email me a weekly summary" />
+          <p class="hint">Save with <ui-kbd>Ctrl</ui-kbd> <ui-kbd>S</ui-kbd></p>
           <div class="buttons">
-            <uiButton variant="ghost">Cancel</uiButton>
-            <uiButton variant="secondary">Preview</uiButton>
-            <uiButton type="submit">Save</uiButton>
+            <ui-button variant="ghost">Cancel</ui-button>
+            <ui-button variant="secondary">Preview</ui-button>
+            <ui-button type="submit">Save</ui-button>
           </div>
         </form>
-      </uiTabPanel>
-    </uiTabs>
+      </ui-tab-panel>
+    </ui-tabs>
   </div>
 </div>
 

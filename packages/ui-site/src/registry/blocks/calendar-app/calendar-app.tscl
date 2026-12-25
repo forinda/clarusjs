@@ -11,5 +11,5 @@
 </cl-head>
 
 <main aria-label="Calendar">
-  <calendarBoard />
+  <calendar-board />
 </main>

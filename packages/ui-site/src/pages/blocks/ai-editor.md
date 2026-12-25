@@ -8,7 +8,7 @@ layout: "/src/layouts/wide.tscl"
 
 # AI editor
 
-<blockView name="ai-editor">
+<block-view name="ai-editor">
 
 <iframe src="/view/ai-editor" title="AI editor preview" loading="lazy" style="height: 620px"></iframe>
 
@@ -16,7 +16,7 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../registry/editor.css
 
-</blockView>
+</block-view>
 
 ## Use it
 

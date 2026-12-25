@@ -105,7 +105,7 @@ const f = form(signup, { schema: z.object({ name: z.string().min(2), email: z.st
 
 **Without `submit`:** a valid form is sent as usual, to its `action`. Leave the field empty and press Search: the engine shows the error. Type something: the page loads with `?q=` in its address.
 
-<nativeSearch />
+<native-search />
 
 ## Attributes
 

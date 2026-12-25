@@ -9,11 +9,11 @@ description: "A modal dialog on native <dialog>: focus kept in it, Escape and a 
 
 <p class="td-lead">A modal dialog on native <code>&lt;dialog&gt;</code>: focus kept in it, Escape and a click outside close it.</p>
 
-<div class="demo-frame"><dialogDemo /></div>
+<div class="demo-frame"><dialog-demo /></div>
 
 ## When to use
 
-<whenToUse name="dialog" />
+<when-to-use name="dialog" />
 
 ## Usage
 
@@ -27,7 +27,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `dialog.css`, importe
 
 `data-backdrop` on the dialog: `light`, `dark`, `blur` or `none` (the default dims the page by 45%). Set `--ui-backdrop-opacity` and `--ui-backdrop-blur` on `:root` for a site-wide default.
 
-<div class="demo-frame"><dialogBackdropDemo /></div>
+<div class="demo-frame"><dialog-backdrop-demo /></div>
 
 <<< ../../registry/dialog-backdrop-demo.tscl
 
@@ -35,7 +35,7 @@ The parts come from `@clarusjs/ui-primitives`; the look is `dialog.css`, importe
 
 A form in the dialog with `method="dialog"`: sending it closes the dialog, so Rename needs no code to close it. Cancel, Escape and a click outside close it too, and the field starts from the file's name the next time it opens.
 
-<div class="demo-frame"><dialogRenameDemo /></div>
+<div class="demo-frame"><dialog-rename-demo /></div>
 
 <<< ../../registry/dialog-rename-demo.tscl
 
@@ -43,29 +43,29 @@ A form in the dialog with `method="dialog"`: sending it closes the dialog, so Re
 
 The address is checked when the form is sent. Until it's one not invited yet, `preventDefault()` keeps the dialog open, the error shows and focus goes back to the field.
 
-<div class="demo-frame"><dialogInviteDemo /></div>
+<div class="demo-frame"><dialog-invite-demo /></div>
 
 <<< ../../registry/dialog-invite-demo.tscl
 
 ## API
 
-<componentApi name="dialog" />
+<component-api name="dialog" />
 
 ## Keyboard
 
-<keyTable name="dialog" />
+<key-table name="dialog" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `dialog.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `dialog.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="dialog">
+<source-flavor name="dialog">
 
 <<< ../../registry/dialog.css
 
 <<< ../../registry/dialog.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

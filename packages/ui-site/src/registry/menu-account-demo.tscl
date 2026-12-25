@@ -23,24 +23,24 @@
   <header>
     <strong>Acme</strong>
     @if (signedIn) {
-      <uiMenu id="account" (select)="go($event)">
-        <uiMenuTrigger><span class="avatar" aria-hidden="true">AL</span> Ada Lovelace</uiMenuTrigger>
-        <uiMenuList>
-          <uiMenuItem value="Profile">
+      <ui-menu id="account" (select)="go($event)">
+        <ui-menu-trigger><span class="avatar" aria-hidden="true">AL</span> Ada Lovelace</ui-menu-trigger>
+        <ui-menu-list>
+          <ui-menu-item value="Profile">
             @slot('icon') { <icon name="lucide:user" /> }
             Profile
-          </uiMenuItem>
-          <uiMenuItem value="Settings">
+          </ui-menu-item>
+          <ui-menu-item value="Settings">
             @slot('icon') { <icon name="lucide:settings" /> }
             Settings
-          </uiMenuItem>
-          <uiMenuSeparator />
-          <uiMenuItem value="sign-out">
+          </ui-menu-item>
+          <ui-menu-separator />
+          <ui-menu-item value="sign-out">
             @slot('icon') { <icon name="lucide:log-out" /> }
             Sign out
-          </uiMenuItem>
-        </uiMenuList>
-      </uiMenu>
+          </ui-menu-item>
+        </ui-menu-list>
+      </ui-menu>
     } @else {
       <button type="button" class="sign-in" (click)="signIn()">Sign in</button>
     }

@@ -60,8 +60,8 @@ A label, a hint or an ARIA relation points at another element by its id: `<label
 The same field twice, each label tied to its own input and each hint read out with it:
 
 <div class="id-demo">
-  <idField label="Name" hint="As on your passport." />
-  <idField label="Email" hint="We send the receipt here." />
+  <id-field label="Name" hint="As on your passport." />
+  <id-field label="Email" hint="We send the receipt here." />
 </div>
 
 - **On the server** each request counts from 0 after a prefix made from the page's URL (`cl-1x2y3z-0`, `cl-1x2y3z-1`…), so a page renders the same ids, and a prerendered page is the same on every build, as long as its render order and its `useId()` calls stay the same (a component shown on one request and not the next shifts the ids after it). Requests never share the count, and each page has its own prefix. The prefix is a 53-bit hash of the URL, so two pages can still share ids, though only rarely: about 1 in 180 million for a 10,000-page site.
@@ -73,7 +73,7 @@ The same field twice, each label tied to its own input and each hint read out wi
 
 The button below names the panel it opens with `aria-controls`; the island keeps the server's id:
 
-<idDisclosure />
+<id-disclosure />
 
 ```tscl
 <script lang="ts">

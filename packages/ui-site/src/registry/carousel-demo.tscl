@@ -9,14 +9,14 @@
 </script>
 
 <div class="demo">
-  <uiCarousel id="quotes" label="What people say" [count]="quotes.length">
+  <ui-carousel id="quotes" label="What people say" [count]="quotes.length">
     @for (q of quotes; track q.who) {
       <div class="slide">
         <blockquote>{{ q.text }}</blockquote>
         <p>{{ q.who }}</p>
       </div>
     }
-  </uiCarousel>
+  </ui-carousel>
 </div>
 
 <style scoped>

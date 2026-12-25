@@ -81,7 +81,7 @@
 <div class="demo" [use]="wire">
   <div class="people-bar">
     <div class="people-search">
-      <uiInput type="search" aria-label="Search people" placeholder="Search people" (input)="search($event)" />
+      <ui-input type="search" aria-label="Search people" placeholder="Search people" (input)="search($event)" />
     </div>
     <div class="people-teams" role="group" aria-label="Team">
       @for (t of TEAMS; track t) {
@@ -91,7 +91,7 @@
       }
     </div>
   </div>
-  <uiTable label="People">
+  <ui-table label="People">
     <thead>
       <tr>
         @for (c of COLUMNS; track c.id) {
@@ -132,10 +132,10 @@
         </tr>
       }
     </tbody>
-  </uiTable>
+  </ui-table>
   <div class="people-pages">
     <p data-part="data-table-range">{{ view().from }}–{{ view().to }} of {{ view().total }}</p>
-    <uiButton
+    <ui-button
       variant="outline"
       size="sm"
       aria-label="Previous page"
@@ -143,8 +143,8 @@
       (click)="go(view().page - 1)"
     >
       <icon name="lucide:chevron-left" />
-    </uiButton>
-    <uiButton
+    </ui-button>
+    <ui-button
       variant="outline"
       size="sm"
       aria-label="Next page"
@@ -152,7 +152,7 @@
       (click)="go(view().page + 1)"
     >
       <icon name="lucide:chevron-right" />
-    </uiButton>
+    </ui-button>
   </div>
   <p class="people-url">
     URL: <code>{{ serializeTable(table()) ? '?' + serializeTable(table()) : 'no query (the defaults)' }}</code>

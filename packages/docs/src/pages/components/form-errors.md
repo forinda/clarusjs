@@ -9,13 +9,13 @@ description: "The summary after a failed submit: an alert of links, each focusin
 
 <p class="td-lead">The summary a form shows above it after a failed submit. It's an alert, so a screen reader reads it as it appears, and each message is a link that focuses its field.</p>
 
-<partFormErrors />
+<part-form-errors />
 
 ```tscl
 @import uiFormErrors from '@clarusjs/ui-primitives/form-errors.tscl'
 
 @if (tried) {
-  <uiFormErrors [errors]="f.errors" [ids]="{ email: 'signup-email' }" />
+  <ui-form-errors [errors]="f.errors" [ids]="{ email: 'signup-email' }" />
 }
 ```
 

@@ -11,7 +11,7 @@
   <div class="landing-cta">
     <a class="landing-primary" href="/components">Browse components</a>
     <a href="/blocks">See blocks</a>
-    <uiDialogTrigger target="theme-sheet">Customize the theme</uiDialogTrigger>
+    <ui-dialog-trigger target="theme-sheet">Customize the theme</ui-dialog-trigger>
   </div>
   <ul class="landing-tokens" aria-label="Some of the tokens">
     <li><code>--ui-accent</code></li>

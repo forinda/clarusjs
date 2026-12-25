@@ -11,14 +11,14 @@ description: "On or off: a native checkbox in its label (role='switch' for the s
 
 **Styled:** [Switch and checkbox on ui.clarusjs.com](https://ui.clarusjs.com/components/switch), ready to copy, in plain CSS or Tailwind.
 
-<uiGallery part="switch" />
+<ui-gallery part="switch" />
 
 ```tscl
 @import uiSwitch from '@clarusjs/ui-primitives/switch.tscl'
 @import uiCheckbox from '@clarusjs/ui-primitives/checkbox.tscl'
 
-<uiSwitch label="Notifications" [(checked)]="settings.notify" />
-<uiCheckbox label="I agree to the terms" [(checked)]="agreed" />
+<ui-switch label="Notifications" [(checked)]="settings.notify" />
+<ui-checkbox label="I agree to the terms" [(checked)]="agreed" />
 ```
 
 - **`name`** submits it with its form; **`disabled`**.

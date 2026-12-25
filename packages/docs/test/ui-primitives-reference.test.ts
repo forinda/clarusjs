@@ -15,7 +15,7 @@ test('every ui-primitives part starts with a header comment saying what it is', 
 })
 
 test('the reference page renders an entry for every part, with its slots, data-parts and API', async () => {
-  expect(readFileSync(resolve(import.meta.dirname, '../src/pages/reference/ui-primitives.md'), 'utf8')).toContain('<partsReference />')
+  expect(readFileSync(resolve(import.meta.dirname, '../src/pages/reference/ui-primitives.md'), 'utf8')).toContain('<parts-reference />')
   const source = readFileSync(resolve(import.meta.dirname, '../src/components/parts-reference.tscl'), 'utf8')
   const code = compile(source, { file: 'parts-reference.tscl', target: 'server' }).code
   mkdirSync(resolve(import.meta.dirname, '.tmp'), { recursive: true })

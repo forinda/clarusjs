@@ -1,5 +1,5 @@
 // What each component page says beyond its API (#1194, #1195): what it's for, when to pick something else, and the
-// keys it answers to. Merged into the registry's entries (registry.ts), rendered by <whenToUse> and <keyTable>. Each
+// keys it answers to. Merged into the registry's entries (registry.ts), rendered by <when-to-use> and <key-table>. Each
 // keyboard model is taken from the part's code (@clarusjs/ui-primitives, src/registry/); arrows flip right to left.
 
 /** A page's guidance: 3-5 use cases, alternatives (when, and the entry to pick), and its keys ([] for none of its own). */

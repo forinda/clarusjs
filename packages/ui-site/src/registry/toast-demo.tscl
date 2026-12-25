@@ -1,7 +1,7 @@
 {{-- Toasts of each kind. Your own look: give the region templates (one root element each: it becomes the toast),
      and it copies them for each toast.
 
-     <toastRegion>
+     <toast-region>
        @slot('toast') {
          <div class="my-toast">
            <span data-part="toast-icon"></span>
@@ -11,7 +11,7 @@
          </div>
        }
        @slot('error') { … the same parts, another look for errors … }
-     </toastRegion>
+     </toast-region>
 --}}
 @import './toast.css'
 @import uiButton from './button.tscl'
@@ -37,20 +37,20 @@
 </script>
 
 <div class="demo">
-  <uiButton (click)="save()">Save</uiButton>
-  <uiButton variant="outline" (click)="fail()">Fail</uiButton>
-  <uiButton variant="outline" (click)="note()">Info</uiButton>
-  <uiButton variant="outline" (click)="warn()">Warn</uiButton>
-  <uiButton variant="outline" (click)="long()">Long</uiButton>
-  <uiButton variant="outline" (click)="remove()">Delete project</uiButton>
+  <ui-button (click)="save()">Save</ui-button>
+  <ui-button variant="outline" (click)="fail()">Fail</ui-button>
+  <ui-button variant="outline" (click)="note()">Info</ui-button>
+  <ui-button variant="outline" (click)="warn()">Warn</ui-button>
+  <ui-button variant="outline" (click)="long()">Long</ui-button>
+  <ui-button variant="outline" (click)="remove()">Delete project</ui-button>
   {{-- From a dialog: the toast shows above it, and its Undo works while the dialog stays open. --}}
-  <uiDialogTrigger target="toast-dialog">In a dialog…</uiDialogTrigger>
-  <uiDialog id="toast-dialog">
+  <ui-dialog-trigger target="toast-dialog">In a dialog…</ui-dialog-trigger>
+  <ui-dialog id="toast-dialog">
     @slot('title') {
       Project settings
     }
-    <uiButton variant="outline" (click)="remove()">Delete project</uiButton>
-  </uiDialog>
+    <ui-button variant="outline" (click)="remove()">Delete project</ui-button>
+  </ui-dialog>
   <p>
     Deleted: <span class="out">{{ removed }}</span>
   </p>

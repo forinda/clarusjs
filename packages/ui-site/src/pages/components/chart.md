@@ -9,11 +9,11 @@ description: "An area, line or bar chart drawn as SVG on the server, coloured by
 
 <p class="td-lead">An area, line or bar chart drawn as SVG on the server, coloured by the chart tokens.</p>
 
-<div class="demo-frame"><chartDemo /></div>
+<div class="demo-frame"><chart-demo /></div>
 
 ## When to use
 
-<whenToUse name="chart" />
+<when-to-use name="chart" />
 
 ## Usage
 
@@ -21,19 +21,19 @@ description: "An area, line or bar chart drawn as SVG on the server, coloured by
 
 ## API
 
-<componentApi name="chart" />
+<component-api name="chart" />
 
 ## Source
 
 Copy both files into `src/components/ui/`: `chart.tscl`, and `chart-geometry.ts` beside it (the maths: scale, paths, bars). It ships no JavaScript. Pass `label` (what the chart shows, for screen readers), `labels` (the x axis), `series` (`{ name, values }`, values below 0 drawn at 0), `type` (`area`, `line` or `bar`) and `height`.
 
-<sourceFlavor name="chart">
+<source-flavor name="chart">
 
 <<< ../../registry/chart.tscl
 
 <<< ../../registry/chart.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 <<< ../../registry/chart-geometry.ts
 

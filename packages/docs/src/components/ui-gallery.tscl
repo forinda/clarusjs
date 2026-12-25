@@ -44,36 +44,36 @@
 
 <div class="ui-gallery" [data-gallery]="props.part">
   @if (props.part === 'dialog') {
-    <uiDialogTrigger target="gallery-dialog">Delete file…</uiDialogTrigger>
-    <uiDialog id="gallery-dialog">
+    <ui-dialog-trigger target="gallery-dialog">Delete file…</ui-dialog-trigger>
+    <ui-dialog id="gallery-dialog">
       @slot('title') {
         Delete this file?
       }
       <p>It can't be undone.</p>
-      <uiDialogClose target="gallery-dialog">Cancel</uiDialogClose>
-    </uiDialog>
+      <ui-dialog-close target="gallery-dialog">Cancel</ui-dialog-close>
+    </ui-dialog>
   } @else if (props.part === 'popover') {
-    <uiPopoverTrigger target="gallery-popover">Share</uiPopoverTrigger>
-    <uiPopover id="gallery-popover" side="bottom" align="start">Copy the link, or send it by email.</uiPopover>
+    <ui-popover-trigger target="gallery-popover">Share</ui-popover-trigger>
+    <ui-popover id="gallery-popover" side="bottom" align="start">Copy the link, or send it by email.</ui-popover>
   } @else if (props.part === 'accordion') {
-    <uiAccordionItem group="gallery-faq" [open]="true">
+    <ui-accordion-item group="gallery-faq" [open]="true">
       @slot('trigger') {
         Is it free?
       }
       Yes, MIT licensed.
-    </uiAccordionItem>
-    <uiAccordionItem group="gallery-faq">
+    </ui-accordion-item>
+    <ui-accordion-item group="gallery-faq">
       @slot('trigger') {
         Does it need JavaScript?
       }
       No: it's a details element.
-    </uiAccordionItem>
+    </ui-accordion-item>
   } @else if (props.part === 'switch') {
-    <uiSwitch label="Notifications" [(checked)]="on" />
-    <uiCheckbox label="I agree to the terms" [(checked)]="agreed" />
+    <ui-switch label="Notifications" [(checked)]="on" />
+    <ui-checkbox label="I agree to the terms" [(checked)]="agreed" />
     <p class="gallery-out">Notifications {{ on ? 'on' : 'off' }}, terms {{ agreed ? 'agreed' : 'not agreed' }}.</p>
   } @else if (props.part === 'field') {
-    <uiField
+    <ui-field
       id="gallery-name"
       label="Name"
       description="As it should appear on the invoice."
@@ -81,31 +81,31 @@
       [(value)]="name"
     />
   } @else if (props.part === 'select') {
-    <uiSelect id="gallery-size" label="Size" [options]="sizes" [(value)]="size" />
+    <ui-select id="gallery-size" label="Size" [options]="sizes" [(value)]="size" />
     <p class="gallery-out">Size: {{ size }}</p>
   } @else if (props.part === 'menu') {
-    <uiMenu id="gallery-menu" (select)="picked = $event">
-      <uiMenuTrigger>Actions</uiMenuTrigger>
-      <uiMenuList>
-        <uiMenuItem value="copy">Copy</uiMenuItem>
-        <uiMenuItem value="rename">Rename</uiMenuItem>
-        <uiMenuItem value="archive" [disabled]="true">Archive</uiMenuItem>
-        <uiMenuItem value="delete">Delete</uiMenuItem>
-      </uiMenuList>
-    </uiMenu>
+    <ui-menu id="gallery-menu" (select)="picked = $event">
+      <ui-menu-trigger>Actions</ui-menu-trigger>
+      <ui-menu-list>
+        <ui-menu-item value="copy">Copy</ui-menu-item>
+        <ui-menu-item value="rename">Rename</ui-menu-item>
+        <ui-menu-item value="archive" [disabled]="true">Archive</ui-menu-item>
+        <ui-menu-item value="delete">Delete</ui-menu-item>
+      </ui-menu-list>
+    </ui-menu>
     <p class="gallery-out">Picked: {{ picked }}</p>
   } @else if (props.part === 'tooltip') {
-    <uiTooltipTrigger target="gallery-tip">Copy link</uiTooltipTrigger>
-    <uiTooltip id="gallery-tip">Copies the page's address</uiTooltip>
+    <ui-tooltip-trigger target="gallery-tip">Copy link</ui-tooltip-trigger>
+    <ui-tooltip id="gallery-tip">Copies the page's address</ui-tooltip>
   } @else if (props.part === 'radio') {
-    <uiRadioGroup name="gallery-size" label="Size" [(value)]="size">
-      <uiRadio value="s" label="Small" />
-      <uiRadio value="m" label="Medium" />
-      <uiRadio value="l" label="Large" />
-    </uiRadioGroup>
+    <ui-radio-group name="gallery-size" label="Size" [(value)]="size">
+      <ui-radio value="s" label="Small" />
+      <ui-radio value="m" label="Medium" />
+      <ui-radio value="l" label="Large" />
+    </ui-radio-group>
     <p class="gallery-out">Size: {{ size }}</p>
   } @else {
-    <uiCombobox [id]="'gallery-fruit'" [label]="'Fruit'" [options]="fruits" [(value)]="fruit" />
+    <ui-combobox [id]="'gallery-fruit'" [label]="'Fruit'" [options]="fruits" [(value)]="fruit" />
     <p class="gallery-out">Fruit: {{ fruit || 'none' }}</p>
   }
 </div>

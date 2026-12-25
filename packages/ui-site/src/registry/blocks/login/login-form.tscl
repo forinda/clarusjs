@@ -37,7 +37,7 @@
 </script>
 
 <form class="login-form" novalidate [engine]="f">
-  <uiField
+  <ui-field
     id="login-email"
     label="Email"
     type="email"
@@ -47,7 +47,7 @@
     [required]="true"
     [(value)]="login.email"
   />
-  <uiField
+  <ui-field
     id="login-password"
     label="Password"
     type="password"
@@ -58,5 +58,5 @@
     [(value)]="login.password"
   />
   <a class="login-forgot" href="#">Forgot password?</a>
-  <uiButton type="submit" [disabled]="f.submitting">{{ f.submitting ? 'Signing in…' : 'Sign in' }}</uiButton>
+  <ui-button type="submit" [disabled]="f.submitting">{{ f.submitting ? 'Signing in…' : 'Sign in' }}</ui-button>
 </form>

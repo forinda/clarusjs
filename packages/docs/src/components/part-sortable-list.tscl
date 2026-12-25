@@ -7,6 +7,6 @@
 </script>
 
 <div class="part-demo" data-gallery="sortable-list">
-  <uiSortableList label="Priorities" [labels]="names" [(value)]="order" />
+  <ui-sortable-list label="Priorities" [labels]="names" [(value)]="order" />
   <p class="part-out">Order: {{ order.join(', ') }}</p>
 </div>

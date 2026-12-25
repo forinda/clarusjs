@@ -11,7 +11,7 @@
 </script>
 
 <div class="revenue">
-  <uiChartInteractive
+  <ui-chart-interactive
     label="Revenue by month, in thousands of shillings"
     type="bar"
     [labels]="labels"

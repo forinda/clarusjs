@@ -9,11 +9,11 @@ description: "A form on clarusjs/forms: errors on their fields and in a summary,
 
 <p class="td-lead">A form on clarusjs/forms: errors on their fields and in a summary, a pending submit, server errors placed on fields, reset.</p>
 
-<div class="demo-frame"><formDemo /></div>
+<div class="demo-frame"><form-demo /></div>
 
 ## When to use
 
-<whenToUse name="form" />
+<when-to-use name="form" />
 
 ## Usage
 
@@ -35,7 +35,7 @@ The engine is `form()` from `clarusjs/forms`, on the `<form>` with `[engine]`. I
 
 The password's rule is said before it's broken; on submit, the errors are listed and each lands on its field.
 
-<div class="demo-frame"><formSignupDemo /></div>
+<div class="demo-frame"><form-signup-demo /></div>
 
 <<< ../../registry/form-signup-demo.tscl
 
@@ -43,25 +43,25 @@ The password's rule is said before it's broken; on submit, the errors are listed
 
 Three fields, the message in a textarea, and what happens next said once it's sent.
 
-<div class="demo-frame"><formContactDemo /></div>
+<div class="demo-frame"><form-contact-demo /></div>
 
 <<< ../../registry/form-contact-demo.tscl
 
 ## API
 
-<componentApi name="form" />
+<component-api name="form" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `form.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `form.tw.css`, imported where Tailwind runs.
 
-<sourceFlavor name="form">
+<source-flavor name="form">
 
 <<< ../../registry/form.css
 
 <<< ../../registry/form.tw.css
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

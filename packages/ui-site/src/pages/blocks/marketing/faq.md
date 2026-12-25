@@ -12,7 +12,7 @@ layout: "/src/layouts/wide.tscl"
 
 ## Accordion
 
-<blockView name="faq-accordion">
+<block-view name="faq-accordion">
 
 <iframe src="/view/faq-accordion" title="FAQ, accordion preview" loading="lazy" style="height: 560px"></iframe>
 
@@ -28,13 +28,13 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/grid-effect.ts
 
-</blockView>
+</block-view>
 
 <needs name="faq-accordion" />
 
 ## Columns
 
-<blockView name="faq-columns">
+<block-view name="faq-columns">
 
 <iframe src="/view/faq-columns" title="FAQ, columns preview" loading="lazy" style="height: 640px"></iframe>
 
@@ -48,6 +48,6 @@ layout: "/src/layouts/wide.tscl"
 
 <<< ../../../registry/grid-effect.ts
 
-</blockView>
+</block-view>
 
 <needs name="faq-columns" />

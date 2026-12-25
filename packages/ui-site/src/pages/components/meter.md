@@ -9,11 +9,11 @@ description: "A native meter for a value in a known range."
 
 <p class="td-lead">A native meter for a value in a known range.</p>
 
-<div class="demo-frame"><meterDemo /></div>
+<div class="demo-frame"><meter-demo /></div>
 
 ## When to use
 
-<whenToUse name="meter" />
+<when-to-use name="meter" />
 
 ## Usage
 
@@ -21,19 +21,19 @@ description: "A native meter for a value in a known range."
 
 ## API
 
-<componentApi name="meter" />
+<component-api name="meter" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `meter.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="meter">
+<source-flavor name="meter">
 
 <<< ../../registry/meter.tscl
 
 <<< ../../registry/meter.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

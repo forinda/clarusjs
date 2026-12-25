@@ -3,9 +3,9 @@ title: "clarusjs ui"
 description: "Accessible, server-rendered components for clarusjs: copy a file, own it, and theme it with --ui- tokens."
 ---
 
-<landingHero />
+<landing-hero />
 
-<landingPlayground />
+<landing-playground />
 
 ## Copy it, use it
 
@@ -15,16 +15,16 @@ description: "Accessible, server-rendered components for clarusjs: copy a file, 
 @import uiButton from '~/components/ui/button.tscl'
 @import uiBadge from '~/components/ui/badge.tscl'
 
-<uiButton>Save</uiButton>
-<uiButton variant="outline">Preview</uiButton>
-<uiBadge variant="success">Live</uiBadge>
+<ui-button>Save</ui-button>
+<ui-button variant="outline">Preview</ui-button>
+<ui-badge variant="success">Live</ui-badge>
 ```
 
-<div class="landing-result"><buttonDemo /></div>
+<div class="landing-result"><button-demo /></div>
 
 </div>
 
-<landingFeatures />
+<landing-features />
 
 ## Start
 

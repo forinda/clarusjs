@@ -2,7 +2,7 @@
 @import uiButton from './button.tscl'
 
 <div class="demo">
-  <uiEmpty>
+  <ui-empty>
     @slot('icon') {
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M3 7h18M3 12h18M3 17h10" />
@@ -13,9 +13,9 @@
     }
     Create a project to start tracking work.
     @slot('action') {
-      <uiButton>New project</uiButton>
+      <ui-button>New project</ui-button>
     }
-  </uiEmpty>
+  </ui-empty>
 </div>
 
 <style scoped>

@@ -26,7 +26,7 @@ Three things describe the current page, and each has a store an island reads wit
 - **Both follow every move**: links, Back and Forward, `navigate()`, `setSearch()`, and the page's own `history.pushState()` and `history.replaceState()`, in browsers with or without the Navigation API.
 - **Both are `null` on the server**, which renders the page before any visitor's URL exists for a prerendered page. Write templates so `null` renders a sensible default (as above), or pass what the server knows as a prop.
 - **The hash never reaches the server.** A tab picked from `here?.hash` renders the default on the server; when the island attaches, its text, `@if` branches and child components show the hash's tab, children's attributes included (`aria-selected`, `class`). Two limits: `tabindex` and `open` stay as the server wrote them, since a behaviour may have set them first, and an attribute the browser's render leaves out is kept, not removed. So give a child's attribute a value in every case (`aria-current="false"`, not `null`) when the hash can change it.
-- **Route params** (`/blog/[slug]`) belong to the page: its `load()` gets `params` and returns them as inputs (see [Routing](/guide/routing#loading-data)). Pass the ones an island needs as props: `<likeButton [slug]="slug" />`.
+- **Route params** (`/blog/[slug]`) belong to the page: its `load()` gets `params` and returns them as inputs (see [Routing](/guide/routing#loading-data)). Pass the ones an island needs as props: `<like-button [slug]="slug" />`.
 
 ## Moving
 
@@ -75,7 +75,7 @@ setSearch({ page: 3 }, { replace: false }) // a page is worth a Back step
 
 Try it: search, filter, then reload or copy the address.
 
-<queryDemo />
+<query-demo />
 
 ## The hash {since=0.32.0}
 
@@ -145,7 +145,7 @@ import { beforeNavigate } from 'clarusjs/navigation'
 beforeNavigate((to, nav) => { if (unsaved) nav.cancel() })
 ```
 
-<leaveGuard />
+<leave-guard />
 
 - **While it loads**: `abort()` stops the navigation in progress, like the browser's stop button. Its requests are cancelled, and page and URL stay as they were.
 - **Your own work, when the page moves on**: each transition carries `signal`, which aborts when a newer navigation takes over. Hand it to anything you start for it, so stale work stops:
@@ -213,7 +213,7 @@ afterSwap(() => document.querySelector('h1')?.focus())  // the new page is in, i
 
 They run in order and may return a promise: the page change waits for it. `t.signal` aborts when a newer navigation takes over. A hook that throws makes the page load normally. While a link or `navigate()` loads, the address bar keeps the current URL (in browsers that support it; elsewhere it changes at once).
 
-<swapDemo />
+<swap-demo />
 
 ### View transitions
 

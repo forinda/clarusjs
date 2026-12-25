@@ -12,7 +12,7 @@
 <ol class="thread" aria-label="Comments">
   @for (c of comments; track c.name) {
     <li class="comment">
-      <uiAvatar [src]="c.src ?? ''" [alt]="c.name" [fallback]="c.initials" />
+      <ui-avatar [src]="c.src ?? ''" [alt]="c.name" [fallback]="c.initials" />
       <div>
         <p class="meta"><strong>{{ c.name }}</strong> <span>{{ c.when }}</span></p>
         <p class="text">{{ c.text }}</p>

@@ -1,7 +1,7 @@
 {{--
   Pricing, comparison: a table with a column per plan (its name, price and a button) and a row per feature, grouped,
   with a check where it's included. A soft light follows the pointer across the grid behind (spotlight): delete the
-  <gridEffect> tag for no JavaScript. Its plans and rows are in data.ts beside it.
+  <grid-effect> tag for no JavaScript. Its plans and rows are in data.ts beside it.
 --}}
 @import uiButton from '~/components/ui/button.tscl'
 @import gridBackdrop from '~/components/ui/grid-backdrop.tscl'
@@ -9,8 +9,8 @@
 @import { comparison, plans, pricing } from './data.ts'
 
 <section class="compare">
-  <gridBackdrop />
-  <gridEffect effect="spotlight" />
+  <grid-backdrop />
+  <grid-effect effect="spotlight" />
   <h2>{{ pricing.title }}</h2>
   <div class="scroll">
     <table>
@@ -22,7 +22,7 @@
             <th scope="col">
               <span class="name">{{ plan.name }}</span>
               <span class="price">{{ plan.monthly === null ? 'Custom' : '$' + plan.monthly + ' a month' }}</span>
-              <uiButton size="sm" [variant]="plan.popular ? 'default' : 'outline'" [href]="plan.cta.href">{{ plan.cta.label }}</uiButton>
+              <ui-button size="sm" [variant]="plan.popular ? 'default' : 'outline'" [href]="plan.cta.href">{{ plan.cta.label }}</ui-button>
             </th>
           }
         </tr>

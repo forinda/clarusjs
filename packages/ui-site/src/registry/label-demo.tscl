@@ -2,9 +2,9 @@
 @import uiInput from './input.tscl'
 
 <div class="demo">
-  <uiLabel control="demo-name">Name</uiLabel>
-  <uiInput id="demo-name" placeholder="Ada Lovelace" />
-  <uiLabel><input type="checkbox" /> Remember me</uiLabel>
+  <ui-label control="demo-name">Name</ui-label>
+  <ui-input id="demo-name" placeholder="Ada Lovelace" />
+  <ui-label><input type="checkbox" /> Remember me</ui-label>
 </div>
 
 <style scoped>

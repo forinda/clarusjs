@@ -28,7 +28,7 @@
 
 <div class="block-filter" [use]="wire">
   <div class="block-filter-bar">
-    <uiInput
+    <ui-input
       type="search"
       aria-label="Search blocks"
       placeholder="Search blocks"

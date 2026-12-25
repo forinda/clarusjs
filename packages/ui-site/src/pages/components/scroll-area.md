@@ -9,11 +9,11 @@ description: "A box that scrolls, with thin themed scrollbars and shadows at an 
 
 <p class="td-lead">A box that scrolls, with thin themed scrollbars and shadows at an edge with more to see. CSS only.</p>
 
-<div class="demo-frame"><scrollAreaDemo /></div>
+<div class="demo-frame"><scroll-area-demo /></div>
 
 ## When to use
 
-<whenToUse name="scroll-area" />
+<when-to-use name="scroll-area" />
 
 ## Usage
 
@@ -27,25 +27,25 @@ Give it a height (or, horizontal, a width) with `class` or `style`. It's a regio
 
 `orientation="horizontal"`: a row wider than its box scrolls sideways (`both` scrolls either way).
 
-<div class="demo-frame"><scrollAreaHorizontalDemo /></div>
+<div class="demo-frame"><scroll-area-horizontal-demo /></div>
 
 <<< ../../registry/scroll-area-horizontal-demo.tscl
 
 ## API
 
-<componentApi name="scroll-area" />
+<component-api name="scroll-area" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `scroll-area.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="scroll-area">
+<source-flavor name="scroll-area">
 
 <<< ../../registry/scroll-area.tscl
 
 <<< ../../registry/scroll-area.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

@@ -11,7 +11,7 @@
 </script>
 
 <div class="gallery">
-  <uiCarousel id="gallery" label="Desk organiser photos" [count]="photos.length">
+  <ui-carousel id="gallery" label="Desk organiser photos" [count]="photos.length">
     @for (p of photos; track p.id) {
       <div class="slide">
         <figure>
@@ -20,7 +20,7 @@
         </figure>
       </div>
     }
-  </uiCarousel>
+  </ui-carousel>
 </div>
 
 <style scoped>

@@ -5,7 +5,7 @@
 @import todoList from '~/components/todo.tscl'
 @import todoSummary from '~/components/todo-summary.tscl'
 
-<docsLayout [title]="'Clear, compiled views'">
+<docs-layout [title]="'Clear, compiled views'">
   {{-- The hero (#1204): the pitch, and beside it a console with the page's one island next to its source. --}}
   <section class="hero">
     {{-- Rockets (#1375): line drawings that rise at their own speeds as the page scrolls. Decoration only. --}}
@@ -26,7 +26,7 @@
         <a class="button" href="/guide/getting-started">Get started</a>
         <a class="button ghost" href="https://github.com/forinda/clarusjs">GitHub</a>
       </p>
-      <div class="td-sample install"><code tabindex="0" verbatim>pnpm add clarusjs && pnpm add -D vite</code><copyButton attach="interaction" [label]="'install'" /></div>
+      <div class="td-sample install"><code tabindex="0" verbatim>pnpm add clarusjs && pnpm add -D vite</code><copy-button attach="interaction" [label]="'install'" /></div>
     </div>
     <div class="hero-console">
       <p class="console-bar"><span>src/components/counter.tscl</span><span>island</span></p>
@@ -40,15 +40,15 @@
 </script>
 
 <button (click)="add()">Clicked {{ count }} times (double: {{ double }})</button></code></pre>
-        <copyButton attach="interaction" [label]="'counter.tscl'" />
+        <copy-button attach="interaction" [label]="'counter.tscl'" />
       </div>
       <div class="console-out">
         <p>
           This page is static HTML. The button is the one component with a <code>&lt;script&gt;</code>, so it is the
           only thing that ships JavaScript. Click it.
         </p>
-        <div class="demo"><clickCounter [start]="0" /></div>
-        <whatShips attach="interaction" />
+        <div class="demo"><click-counter [start]="0" /></div>
+        <what-ships attach="interaction" />
       </div>
     </div>
   </section>
@@ -74,8 +74,8 @@
           <code>@for</code> renders the list on the server; in the browser, rows are added and removed by key
           without touching the others.
         </p>
-        <todoSummary />
-        <todoList />
+        <todo-summary />
+        <todo-list />
         <a class="bento-link" href="/guide/lists">Lists and keys →</a>
       </article>
 
@@ -225,7 +225,7 @@ const { user } = await api('/api/users/[id]', 'PATCH', { params: { id: '7' }, bo
       </a>
     </div>
   </section>
-</docsLayout>
+</docs-layout>
 <style scoped>
   /* Home: a bento grid (#372), as on tailwindcss.com and nextjs.org. Six columns from 960px, two from 640px, then one. */
   .bento-section h2,

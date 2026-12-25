@@ -9,11 +9,11 @@ description: "Links to the pages of a long list, shortened with ellipses."
 
 <p class="td-lead">Links to the pages of a long list, shortened with ellipses.</p>
 
-<div class="demo-frame"><paginationDemo /></div>
+<div class="demo-frame"><pagination-demo /></div>
 
 ## When to use
 
-<whenToUse name="pagination" />
+<when-to-use name="pagination" />
 
 ## Usage
 
@@ -27,7 +27,7 @@ Plain links, no JavaScript: `href` is a pattern with `{page}` (`/posts?page={pag
 
 What's shown, of how many, above the list, and the pages under it. On a site each link asks the server for its page (`?page=3`).
 
-<div class="demo-frame"><paginationResultsDemo /></div>
+<div class="demo-frame"><pagination-results-demo /></div>
 
 <<< ../../registry/pagination-results-demo.tscl
 
@@ -35,25 +35,25 @@ What's shown, of how many, above the list, and the pages under it. On a site eac
 
 The table's pages, with a `label` naming them, so a page with two lists has two navigations a screen reader tells apart.
 
-<div class="demo-frame"><paginationOrdersDemo /></div>
+<div class="demo-frame"><pagination-orders-demo /></div>
 
 <<< ../../registry/pagination-orders-demo.tscl
 
 ## API
 
-<componentApi name="pagination" />
+<component-api name="pagination" />
 
 ## Source
 
 Copy it into `src/components/ui/` as `pagination.tscl`: in plain CSS, or in Tailwind classes (switch below; the Tailwind version needs `tailwind.css`).
 
-<sourceFlavor name="pagination">
+<source-flavor name="pagination">
 
 <<< ../../registry/pagination.tscl
 
 <<< ../../registry/pagination.tw.tscl
 
-</sourceFlavor>
+</source-flavor>
 
 ## Styling
 

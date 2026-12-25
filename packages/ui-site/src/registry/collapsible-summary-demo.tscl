@@ -3,7 +3,7 @@
 
 <div class="summary">
   <div class="card">
-    <uiCollapsible>
+    <ui-collapsible>
       @slot('trigger') {
         Order summary <span class="total">€61.00</span>
       }
@@ -12,7 +12,7 @@
         <li><span>T-shirt</span><span>€25.00</span></li>
         <li><span>Delivery</span><span>€12.00</span></li>
       </ul>
-    </uiCollapsible>
+    </ui-collapsible>
   </div>
 </div>
 

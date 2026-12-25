@@ -11,12 +11,12 @@ description: "A one-time code, a box per digit, on one native input: SMS autofil
 
 **Styled:** [OTP field on ui.clarusjs.com](https://ui.clarusjs.com/components/otp-input), ready to copy, in plain CSS or Tailwind.
 
-<partOtpField />
+<part-otp-field />
 
 ```tscl
 @import uiOtpField from '@clarusjs/ui-primitives/otp-field.tscl'
 
-<uiOtpField id="code" label="Verification code" name="code" [(value)]="code" (complete)="verify($event)" />
+<ui-otp-field id="code" label="Verification code" name="code" [(value)]="code" (complete)="verify($event)" />
 ```
 
 - **`[(value)]`** binds the code; **`name`** sends it with a form. **`length`** is the number of digits (6).

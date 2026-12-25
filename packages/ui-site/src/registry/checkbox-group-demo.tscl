@@ -7,12 +7,12 @@
 </script>
 
 <div class="demo">
-  <uiCheckboxGroup name="topping" label="Toppings" all="All toppings" [allValues]="['cheese', 'ham', 'olive']" [(value)]="toppings">
-    <uiCheckboxItem value="cheese" label="Cheese" />
-    <uiCheckboxItem value="ham" label="Ham" />
-    <uiCheckboxItem value="olive" label="Olives" />
-    <uiCheckboxItem value="anchovy" label="Anchovies (sold out)" [disabled]="true" />
-  </uiCheckboxGroup>
+  <ui-checkbox-group name="topping" label="Toppings" all="All toppings" [allValues]="['cheese', 'ham', 'olive']" [(value)]="toppings">
+    <ui-checkbox-item value="cheese" label="Cheese" />
+    <ui-checkbox-item value="ham" label="Ham" />
+    <ui-checkbox-item value="olive" label="Olives" />
+    <ui-checkbox-item value="anchovy" label="Anchovies (sold out)" [disabled]="true" />
+  </ui-checkbox-group>
   <p>
     Toppings: <span class="out">{{ toppings.length ? toppings.join(', ') : 'none' }}</span>
   </p>

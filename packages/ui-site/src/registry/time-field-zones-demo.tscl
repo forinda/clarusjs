@@ -17,7 +17,7 @@
 </script>
 
 <div class="zones">
-  <uiTimeField id="call-start" label="Call starts (Nairobi)" name="start" locale="en-GB" [(value)]="start" />
+  <ui-time-field id="call-start" label="Call starts (Nairobi)" name="start" locale="en-GB" [(value)]="start" />
   <ul aria-label="Elsewhere">
     @for (z of zones; track z.city) {
       <li>{{ z.city }}: <span class="out">{{ start ? at(start, z.offset) : '–' }}</span></li>

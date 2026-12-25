@@ -9,12 +9,12 @@
 
 <div class="frame">
   <section class="empty" aria-labelledby="grid-empty-title">
-    <gridBackdrop />
-    <gridEffect effect="trail" />
+    <grid-backdrop />
+    <grid-effect effect="trail" />
     <div class="content">
       <h3 id="grid-empty-title">No deployments yet</h3>
       <p>Connect a repository and every push to main goes live here.</p>
-      <uiButton variant="outline" [disabled]="deploying" (click)="deploying = true">{{ deploying ? 'Connecting…' : 'Connect a repository' }}</uiButton>
+      <ui-button variant="outline" [disabled]="deploying" (click)="deploying = true">{{ deploying ? 'Connecting…' : 'Connect a repository' }}</ui-button>
     </div>
   </section>
 </div>

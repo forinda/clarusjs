@@ -10,14 +10,14 @@
 </script>
 
 <div class="onboarding">
-  <uiCarousel id="onboarding" label="Getting started" [count]="tips.length">
+  <ui-carousel id="onboarding" label="Getting started" [count]="tips.length">
     @for (t of tips; track t.id) {
       <div class="tip">
         <h3>{{ t.title }}</h3>
         <p>{{ t.text }}</p>
       </div>
     }
-  </uiCarousel>
+  </ui-carousel>
 </div>
 
 <style scoped>
