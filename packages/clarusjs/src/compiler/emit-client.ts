@@ -43,6 +43,8 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
     all.some((n) => n.kind === 'for' && !n.transition && n.block >= 0) && 'forBlock as __cl_for',
     all.some((n) => (n.kind === 'for' && n.block >= 0 && rowNames(n, ir.events).some((x) => x !== '$count')) || n.kind === 'let') && 'derived as __cl_derived',
     hasRegions && 'region as __cl_region',
+    ir.imports.some((i) => i.lazy && all.some((n) => n.kind === 'component' && n.name === i.name)) && 'lazy as __cl_lazy',
+    all.some((n) => n.kind === 'if' && n.block >= 0 && n.branches.some((b) => lazyIn(ir, b.nodes).length)) && 'lazyBranch as __cl_lazyBranch',
     placed(all) && 'contextAt as __cl_cxAt',
     all.some((n) => n.kind === 'component' && (n.children.length > 0 || n.fills.some((f) => !f.params))) && 'untrack as __cl_untrack',
     all.some((n) => n.kind === 'component' && !!n.models?.length) && 'model as __cl_model',
@@ -79,7 +81,10 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   // functions through the plugin's ?render query.
   const usedComponents = new Set(all.flatMap((n) => (n.kind === 'component' ? [n.name] : [])))
   for (const imp of ir.imports) {
-    if (usedComponents.has(imp.name)) out += `import { render as ${renderName(imp.name)} } from '${imp.from}?render'\n`
+    if (!usedComponents.has(imp.name)) continue
+    // #1315: a ?lazy child arrives by import() when a branch first needs it (runtime/lazy.ts)
+    if (imp.lazy) out += `const ${renderName(imp.name)} = __cl_lazy(() => import('${imp.from}?render')${imp.lazy === 'idle' ? ', true' : ''})\n`
+    else out += `import { render as ${renderName(imp.name)} } from '${imp.from}?render'\n`
   }
   for (const d of ir.dataImports) { const clause = valueClause(d.clause); if (clause) out += `import ${clause} from '${d.from}'\n` }
   if (all.some((n) => n.kind === 'connect')) out += `import { connect as __cl_connect } from 'clarusjs/forms'\n`
@@ -203,6 +208,12 @@ function rewriter(signals: Signals): Rewriter {
  * wire themselves. `ctx` names the island (top level) or the row range the scope's markers are looked up in.
  */
 // caps: for a component's content, the variable each nested component's fill captured its context in (#1783).
+/** The render names of the ?lazy children in `nodes` (#1315). */
+function lazyIn(ir: ComponentIR, nodes: IRNode[]): string[] {
+  const lazy = new Set(ir.imports.filter((i) => i.lazy).map((i) => i.name))
+  return [...new Set(walk(nodes).flatMap((x) => (x.kind === 'component' && lazy.has(x.name) ? [renderName(x.name)] : [])))]
+}
+
 function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ctx: string, outer: Signals, depth: number, caps?: Map<IRNode, string>): string[] {
   // A value read once (a `let`) is a derived signal here, and what's inside it is wired in this scope.
   const lets: Extract<IRNode, { kind: 'let' }>[] = []
@@ -210,6 +221,12 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
   const nodes = flat(scoped)
   const signals: Signals = lets.length ? new Map([...outer, ...lets.map((l) => [l.name, 'derived'] as const)]) : outer
   const rw = rewriter(signals)
+  // #1315: an @if with a ?lazy child in a branch switches to it once the child is in (runtime/lazy.ts lazyBranch)
+  const which = (n: Extract<IRNode, { kind: 'if' }>) => {
+    const deps = n.branches.map((b) => lazyIn(ir, b.nodes))
+    if (!deps.some((d) => d.length)) return `() => ${whichExpr(n, rw)}`
+    return `__cl_lazyBranch(() => ${whichExpr(n, rw)}, [${deps.map((d) => (d.length ? `[${d.join(', ')}]` : '0')).join(', ')}]${n.placeholder ? `, ${n.branches.length}` : ''})`
+  }
   const lines: string[] = lets.map((l) => `const ${l.name} = __cl_derived(() => ${wrapExpr(rw.expr(l.expr))})`)
   const holes = nodes.filter((n) => n.kind === 'hole' && n.reactive) as Extract<IRNode, { kind: 'hole' }>[]
   if (holes.length) lines.push(`const __cl_h = __cl_holes(${ctx})`)
@@ -269,12 +286,13 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
       }).join(' else '))
     }
     if (n.kind === 'if' && n.block >= 0) {
-      const branches = n.branches.map((b, i) =>
+      const all = n.placeholder ? [...n.branches, { cond: null, nodes: n.placeholder }] : n.branches
+      const branches = all.map((b, i) =>
         `    { html: ${atPlace(b.nodes, '', htmlExpr(b.nodes, rw))}, wire: ${fn('', wiring(ir, b.nodes, `${n.block}.${i}`, ctx, signals, depth))} },`)
       if (n.transition) {
         const arg = (x: string | null, none: string) => (x === null ? none : wrapExpr(rw.expr(x)))
-        lines.push(`__cl_tb(${ctx}, ${n.block}, () => ${whichExpr(n, rw)}, [\n${branches.join('\n')}\n  ], ${arg(n.transition.name, '"cl"')}, ${arg(n.transition.options, 'undefined')})`)
-      } else lines.push(`__cl_block(${ctx}, ${n.block}, () => ${whichExpr(n, rw)}, [\n${branches.join('\n')}\n  ])`)
+        lines.push(`__cl_tb(${ctx}, ${n.block}, ${which(n)}, [\n${branches.join('\n')}\n  ], ${arg(n.transition.name, '"cl"')}, ${arg(n.transition.options, 'undefined')})`)
+      } else lines.push(`__cl_block(${ctx}, ${n.block}, ${which(n)}, [\n${branches.join('\n')}\n  ])`)
     }
     if (n.kind === 'await' && n.block >= 0) {
       // The promise's state (0 pending, 1 then, 2 catch) drives an ordinary block; @then / @catch get the value.

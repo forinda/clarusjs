@@ -3,7 +3,7 @@
 // class, __cl_classValue([...]) in the order written, toggles last: the existing attribute path then escapes it, merges
 // the scope class (markRoots, which runs after) and updates it in islands. An element with only class="…", or only a
 // bound [class] (attrValue normalizes an object or an array there), is untouched.
-import { awaitLists, type Attr, type TemplateNode } from './parse.ts'
+import { awaitLists, ifBranches, type Attr, type TemplateNode } from './parse.ts'
 import { styleValue } from '../runtime/attrs.ts'
 
 /** A [...]="attrs" spread's expression (#405), if the element has one. */
@@ -68,7 +68,7 @@ export function foldClass(nodes: TemplateNode[], components: Set<string>): void 
         }
       }
       foldClass(node.children, components)
-    } else if (node.type === 'if') for (const b of node.branches) foldClass(b.children, components)
+    } else if (node.type === 'if') for (const b of ifBranches(node)) foldClass(b.children, components)
     else if (node.type === 'for') {
       foldClass(node.children, components)
       if (node.empty) foldClass(node.empty, components)

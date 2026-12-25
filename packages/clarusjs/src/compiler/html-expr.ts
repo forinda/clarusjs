@@ -183,7 +183,7 @@ export function tagArg(n: Extract<IRNode, { kind: 'attr' }>): string {
 export function walk(nodes: IRNode[]): IRNode[] {
   return nodes.flatMap((n) => [
     n,
-    ...(n.kind === 'if' ? n.branches.flatMap((b) => walk(b.nodes))
+    ...(n.kind === 'if' ? [...n.branches.flatMap((b) => walk(b.nodes)), ...walk(n.placeholder ?? [])]
       : n.kind === 'await' ? [...walk(n.pending), ...walk(n.then?.nodes ?? []), ...walk(n.catch?.nodes ?? [])]
       : n.kind === 'for' ? [...walk(n.nodes), ...walk(n.empty ?? [])]
       : n.kind === 'component' ? [...walk(n.children), ...n.fills.flatMap((f) => walk(f.nodes))]

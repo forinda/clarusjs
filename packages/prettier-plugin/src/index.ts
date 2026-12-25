@@ -228,7 +228,7 @@ function prepare(source: string, parsed: ParsedFile): { head: string; text: stri
       const close = i + 1
       let next = close
       while (next < source.length && /\s/.test(source[next]!)) next++
-      if (!/^@(else|empty|then|catch)(?![\w$-])/.test(source.slice(next, next + 7))) return close
+      if (!/^@(else|empty|then|catch|placeholder)(?![\w$-])/.test(source.slice(next, next + 12))) return close
       if (next !== close + 1 || source[close] !== ' ') edits.push({ start: close, end: next, text: ' ' })
       i = next
     }

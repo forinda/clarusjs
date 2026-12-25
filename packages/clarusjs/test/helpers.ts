@@ -19,7 +19,8 @@ export async function importCode(code: string, name: string, deps: Record<string
   const id = `${name}-${process.pid}-${counter++}`
   // Deps may import each other (a component that renders another): every specifier is rewritten in each.
   const files = Object.fromEntries(Object.keys(deps).map((path) => [path, `${id}-dep-${counter++}.mjs`]))
-  const relink = (text: string) => Object.entries(files).reduce((t, [path, file]) => t.split(`from '${path}'`).join(`from './${file}'`), text) // only module specifiers
+  // only module specifiers: static, and dynamic (a lazy child's import(), #1315)
+  const relink = (text: string) => Object.entries(files).reduce((t, [path, file]) => t.split(`from '${path}'`).join(`from './${file}'`).split(`import('${path}')`).join(`import('./${file}')`), text)
   for (const [path, depCode] of Object.entries(deps)) writeFileSync(TMP + files[path], relink(depCode))
   code = relink(code)
   writeFileSync(`${TMP}${id}.mjs`, code)

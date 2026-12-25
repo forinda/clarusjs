@@ -1,0 +1,10 @@
+<script lang="ts">
+  import HeroSection from './hero-section.tscl?lazy'
+  import QuoteBlock from './quote-block.tscl?lazy&prefetch=idle'
+  let kind = state('hero')
+  let n = state(1)
+</script>
+<section>
+  @if (kind === 'hero') { <hero-section [v]="n" /> } @else if (kind === 'quote') { <quote-block /> } @else { <p>none</p> } @placeholder { <p class="wait">Loading…</p> }
+  <button type="button" (click)="kind = kind === 'hero' ? 'quote' : 'hero'">switch</button>
+</section>

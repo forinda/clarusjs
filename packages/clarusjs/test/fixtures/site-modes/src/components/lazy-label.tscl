@@ -1,0 +1,4 @@
+<script lang="ts">
+  const { v = 0 } = defProps<{ v?: number }>()
+</script>
+<p class="lazy-label">label LAZYMARK {{ v }}</p>

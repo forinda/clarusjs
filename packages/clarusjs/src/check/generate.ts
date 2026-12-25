@@ -13,7 +13,7 @@ import { closest, modifierError, splitEvent } from '../compiler/events.ts'
 import { outerIndexIn } from '../compiler/loops.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { propKey } from '../compiler/shared.ts'
-import { FOR_IMPLICIT, parse, type Attr, type ParsedFile, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
+import { FOR_IMPLICIT, ifBranches, parse, type Attr, type ParsedFile, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
 import { checkScript, formName, handlerAwaits, importedAs, runtimeBindings, scriptDeclarations, handlerFunction, guardCallees, type GuardCall, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
 
 /**
@@ -484,7 +484,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
       if (n.type === 'element') {
         if (n.tag === 'slot') { const a = n.attrs.find((x) => x.kind === 'static' && x.name === 'name'); names.add(a && a.kind === 'static' && typeof a.value === 'string' ? a.value : 'default') }
         find(n.children)
-      } else if (n.type === 'if') n.branches.forEach((b) => find(b.children))
+      } else if (n.type === 'if') ifBranches(n).forEach((b) => find(b.children))
       else if (n.type === 'for') { find(n.children); find(n.empty ?? []) }
       else if (n.type === 'await') { find(n.pending); find(n.then?.children ?? []); find(n.catch?.children ?? []) }
       else if (n.type === 'fill') find(n.children)
@@ -683,6 +683,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
           guards.pop()
           emit('  }\n')
         })
+        // #1315: @placeholder, checked as a block of its own
+        if (node.placeholder) { emit('  {\n'); node.placeholder.children.forEach(visit); emit('  }\n') }
         return
       case 'await': {
         transitionCall(node.transition)

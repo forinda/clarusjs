@@ -281,6 +281,7 @@ export type ImportDecl = {
     name: string;
     from: string;
     start: number;
+    lazy?: 'load' | 'idle';
 };
 
 // InputDecl (not exported here, reached from the exports above)
@@ -513,6 +514,10 @@ export type TemplateNode = {
     }[];
     start: number;
     transition?: Transition;
+    placeholder?: {
+        start: number;
+        children: TemplateNode[];
+    };
 } | {
     type: 'await';
     expr: string;

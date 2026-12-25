@@ -1,0 +1,12 @@
+<script lang="ts">
+  import LazyChart from './lazy-chart.tscl?lazy'
+  let tab = state<'table' | 'chart'>('table')
+  const points = [3, 8, 5, 12, 7]
+</script>
+<div class="lazy-demo">
+  <div role="group" aria-label="View">
+    <button type="button" [aria-pressed]="tab === 'table'" (click)="tab = 'table'">Table</button>
+    <button type="button" [aria-pressed]="tab === 'chart'" (click)="tab = 'chart'">Chart</button>
+  </div>
+  @if (tab === 'chart') { <lazy-chart [points]="points" /> } @else { <p class="lazy-table">{{ points.join(', ') }}</p> } @placeholder { <p class="lazy-wait" role="status">Loading the chart…</p> }
+</div>

@@ -1,0 +1,4 @@
+<script lang="ts">
+  const { points = [] } = defProps<{ points?: number[] }>()
+</script>
+<p class="lazy-chart">Chart of {{ points.length }} points, highest {{ Math.max(...points) }}</p>

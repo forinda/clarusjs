@@ -46,6 +46,7 @@ export type TemplateNode =
       start: number
       /** `@transition (name, options) { @if … }` around it: the argument expressions as written (null: none). */
       transition?: Transition
+      placeholder?: { start: number; children: TemplateNode[] }
     }
   // @await (promise) { pending } @then (value) { … } @catch (error) { … } (#430)
   | { type: 'await'; expr: string; exprStart: number; pending: TemplateNode[]; then: AwaitBranch | null; catch: AwaitBranch | null; start: number; transition?: Transition }
@@ -75,7 +76,11 @@ export type DataImport = { clause: string; from: string; start: number; clauseSt
  * @stability experimental
  * @see https://clarusjs.com/reference/compiler#parse
  */
-export type ImportDecl = { name: string; from: string; start: number }
+export type ImportDecl = { name: string; from: string; start: number; /** `?lazy` (#1315) */ lazy?: 'load' | 'idle' }
+// An @if's branches, and its @placeholder (#1315) as one more: for walks over what a template holds.
+/** @internal */
+export const ifBranches = (n: Extract<TemplateNode, { type: 'if' }>): { cond: string | null; children: TemplateNode[] }[] =>
+  n.placeholder ? [...n.branches, { cond: null, children: n.placeholder.children }] : n.branches
 /**
  * An `@event` declaration (#442): the event's name and the type of the value it sends, with their offsets.
  * @stability experimental
@@ -242,17 +247,23 @@ export function parse(source: string, file: string): ParsedFile {
   }
   const component = (name: string, from: string, start: number) => {
     if (out.imports.some((imp) => imp.name === name)) fail(`${name} is imported twice: keep one import of it`, start)
-    out.imports.push({ name, from, start })
+    // #1315: ./x.tscl?lazy (or ?lazy&prefetch=idle) is the same component, loaded in islands when first needed
+    const q = /\?(.*)$/.exec(from)?.[1]
+    if (q === undefined) return void out.imports.push({ name, from, start })
+    if (q !== 'lazy' && q !== 'lazy&prefetch=idle') fail(`a component import takes ?lazy or ?lazy&prefetch=idle, not ?${q}`, start)
+    out.imports.push({ name, from: from.slice(0, from.indexOf('?')), start, lazy: q === 'lazy' ? 'load' : 'idle' })
   }
+  // a component: no query, or ?lazy (#1315); any other query (?raw, ?url) stays a script import
+  const isComponent = (from: string) => /\.tscl(\?lazy\b.*)?$/.test(from)
   // #1765: import Card from './card.tscl' in a script is the component, as @import Card is: it moves from the script
   // (blanked, positions kept) to the imports. A .tscl module has no default export, so the script never had a value.
   const scriptComponents = (s: Script): Script => {
-    if (!/\.tscl['"]/.test(s.code)) return s
+    if (!/\.tscl(\?[^'"]*)?['"]/.test(s.code)) return s
     let body: { type: string; start: number; end: number; specifiers?: { type: string; local: { name: string } }[]; source?: { value: unknown } }[]
     try { body = acornParse(s.code, { ecmaVersion: 'latest', sourceType: 'module' }).body as never } catch { return s } // the compiler reports it
     for (const stmt of body) {
       const from = String(stmt.source?.value)
-      if (stmt.type !== 'ImportDeclaration' || stmt.specifiers!.length !== 1 || stmt.specifiers![0]!.type !== 'ImportDefaultSpecifier' || !from.endsWith('.tscl')) continue
+      if (stmt.type !== 'ImportDeclaration' || stmt.specifiers!.length !== 1 || stmt.specifiers![0]!.type !== 'ImportDefaultSpecifier' || !isComponent(from)) continue
       component(stmt.specifiers![0]!.local.name, from, s.start + stmt.start)
       const blank = (t: string) => t.slice(0, stmt.start) + t.slice(stmt.start, stmt.end).replace(/[^\n]/g, ' ') + t.slice(stmt.end)
       s = { ...s, code: blank(s.code), ...(s.ts !== undefined ? { ts: blank(s.ts) } : {}) }
@@ -277,7 +288,7 @@ export function parse(source: string, file: string): ParsedFile {
       out.dataImports.push({ clause: m[1]!, from: m[3]!, start: i, clauseStart: lineStart + (m as RegExpExecArray).indices![1]![0] })
     } else if ((m = line.match(IMPORT_RE))) {
       // A default import of a .tscl file is a component; of anything else, data.
-      if (m[3]!.endsWith('.tscl')) component(m[1]!, m[3]!, i)
+      if (isComponent(m[3]!)) component(m[1]!, m[3]!, i)
       else out.dataImports.push({ clause: m[1]!, from: m[3]!, start: i, clauseStart: lineStart + line.indexOf(m[1]!, 7) })
     }
     else if ((m = CSS_IMPORT_RE.exec(line))) {
@@ -653,7 +664,13 @@ export function parse(source: string, file: string): ParsedFile {
       if (/^if[\s(]/.test(source.slice(i, i + 3))) { i += 2; next = condition('@else if') }
       else next = { cond: null, condStart: i }
     }
-    return { type: 'if', branches, start }
+    // #1315: @placeholder { … } after the chain: shown in an island while a branch's lazy children load
+    const save = i
+    while (/\s/.test(source[i] ?? '')) i++
+    if (!/^@placeholder\s*\{/.test(source.slice(i, i + 40))) return (i = save), { type: 'if', branches, start }
+    const at = i
+    i = source.indexOf('{', i) + 1
+    return { type: 'if', branches, start, placeholder: { start: at, children: children({ tag: '@placeholder', start: at, block: true }) } }
   }
 
   // Split at top-level ';' (outside strings and brackets).
@@ -790,6 +807,8 @@ export function parse(source: string, file: string): ParsedFile {
         flush(); nodes.push(transitionBlock()); textStart = i
       } else if (source[i] === '@' && /^@await[\s(]/.test(source.slice(i, i + 7))) {
         flush(); nodes.push(awaitBlock()); textStart = i
+      } else if (source[i] === '@' && /^@placeholder\s*\{/.test(source.slice(i, i + 40)) && strayAfterBlock()) {
+        fail('@placeholder follows an @if (its last branch): it shows while a branch\'s lazy children load', i)
       } else if (source[i] === '@' && /^@(then|catch)[\s(]/.test(source.slice(i, i + 7))) {
         fail(`${/^@\w+/.exec(source.slice(i))![0]} without @await before it`, i)
       } else if (source[i] === '@' && /^@(else|empty)[\s({]/.test(source.slice(i, i + 7)) && strayAfterBlock()) {

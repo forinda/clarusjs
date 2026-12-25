@@ -8,7 +8,7 @@ import { ELEMENT_ATTRS, knownElement } from './element-attrs.ts'
 import { deprecatedFactory } from './factories.ts'
 import { closest } from './events.ts'
 import { stripTemplate } from './strip-types.ts'
-import { awaitLists, fragmentRoot, parse, rootNodes, type Attr, type TemplateNode } from './parse.ts'
+import { awaitLists, fragmentRoot, ifBranches, parse, rootNodes, type Attr, type TemplateNode } from './parse.ts'
 
 export { ClarusError } from './errors.ts'
 export { parse } from './parse.ts'
@@ -262,7 +262,7 @@ const UNMARKED = new Set(['slot', 'cl-head', 'script', 'style', 'html', 'title',
 function markSlotContent(nodes: TemplateNode[], cls: string, components: Set<string>): void {
   for (const node of nodes) {
     if (node.type === 'fill') markSlotContent(node.children, cls, components)
-    else if (node.type === 'if') for (const b of node.branches) markSlotContent(b.children, cls, components)
+    else if (node.type === 'if') for (const b of ifBranches(node)) markSlotContent(b.children, cls, components)
     else if (node.type === 'for') {
       markSlotContent(node.children, cls, components)
       if (node.empty) markSlotContent(node.empty, cls, components)
@@ -456,7 +456,7 @@ function fallOnto(parsed: ReturnType<typeof parse>, root: El, island: boolean): 
 function markPassed(nodes: TemplateNode[], cls: string, components: Set<string>): void {
   for (const node of nodes) {
     if (node.type === 'element' && components.has(node.tag)) markSlotContent(node.children, cls, components)
-    else if (node.type === 'if') for (const b of node.branches) markPassed(b.children, cls, components)
+    else if (node.type === 'if') for (const b of ifBranches(node)) markPassed(b.children, cls, components)
     else if (node.type === 'for') {
       markPassed(node.children, cls, components)
       if (node.empty) markPassed(node.empty, cls, components)
@@ -490,7 +490,7 @@ function markRoots(nodes: TemplateNode[], cls: string, components: Set<string>, 
       else node.attrs.push({ kind: 'static', name: 'class', value: `${cls}-r`, start: node.start })
       rootComponent = true
     } else if (node.type === 'if') {
-      for (const b of node.branches) rootComponent = markRoots(b.children, cls, components, scoped) || rootComponent
+      for (const b of ifBranches(node)) rootComponent = markRoots(b.children, cls, components, scoped) || rootComponent
     } else if (node.type === 'for') {
       rootComponent = markRoots(node.children, cls, components, scoped) || rootComponent
       if (node.empty) rootComponent = markRoots(node.empty, cls, components, scoped) || rootComponent
@@ -541,7 +541,7 @@ function markPageHead(nodes: TemplateNode[]): void {
       if (node.tag === 'cl-head' && !node.attrs.some((a) => a.name === 'data-cl-page')) node.attrs.push({ kind: 'static', name: 'data-cl-page', value: true, start: node.start })
       markPageHead(node.children)
     } else if ('children' in node && Array.isArray(node.children)) markPageHead(node.children as TemplateNode[])
-    if (node.type === 'if') for (const b of node.branches) markPageHead(b.children)
+    if (node.type === 'if') for (const b of ifBranches(node)) markPageHead(b.children)
     if (node.type === 'for' && node.empty) markPageHead(node.empty)
     if (node.type === 'await') for (const kids of awaitLists(node)) markPageHead(kids)
   }

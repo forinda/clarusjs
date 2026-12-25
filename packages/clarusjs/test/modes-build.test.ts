@@ -241,6 +241,21 @@ test('#906: a server route\'s fragment lists its islands\' imports as the preren
   expect(await (await handler.fetch(new Request('http://x/account/tally'))).text()).not.toContain('modulepreload')
 })
 
+// #1315: a child imported with ?lazy is its own chunk, import()ed by the island's: never in the island's chunk.
+test('#1315: a ?lazy child is a chunk of its own, loaded by import() from its island\'s', async () => {
+  const html = readFileSync(resolve(root, 'dist/client/lazy/index.html'), 'utf8')
+  const src = /<cl-island c="lazy-pick" src="\/([^"]+)"/.exec(html)![1]!
+  const island = readFileSync(resolve(root, 'dist/client', src), 'utf8')
+  expect(island).not.toContain('LAZYMARK')
+  const { readdirSync } = await import('node:fs')
+  const own = (readdirSync(resolve(root, 'dist/client/assets'), { recursive: true }) as string[])
+    .filter((f) => f.endsWith('.js') && readFileSync(resolve(root, 'dist/client/assets', f), 'utf8').includes('LAZYMARK'))
+  expect(own).toHaveLength(1)
+  expect(island).toContain(posix.basename(own[0]!)) // named by the island's chunk, loaded when the branch needs it
+  expect(island).toMatch(/import\(/)
+  expect(html).not.toContain('wait') // the server renders the branch it picks, never the placeholder
+})
+
 test('#307: collapseWhitespace: false keeps template text as written at build', () => {
   const html = readFileSync(resolve(root, 'dist/client/spacing/index.html'), 'utf8')
   expect(html).toContain('<p>\n        Indented    text\n    </p>')

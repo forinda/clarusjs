@@ -39,7 +39,7 @@ export type IRNode =
   // @if / @else. block = -1 outside islands (plain server-side choice); inside an island, the block's marker index.
   // fixed: in an island, an @if that reads only $slots (fixed for a render): chosen on the server, no markers; the
   // browser wires the branch it was given (`fixed` is its events' scope prefix, `s<n>`).
-  | { kind: 'if'; branches: { cond: string | null; nodes: IRNode[] }[]; block: number; transition?: { name: string | null; options: string | null }; fixed?: string }
+  | { kind: 'if'; branches: { cond: string | null; nodes: IRNode[] }[]; block: number; /** #1315: shown in the browser while a branch's lazy children load */ placeholder?: IRNode[]; transition?: { name: string | null; options: string | null }; fixed?: string }
   // @await (#430): `block` shares @if's markers (<!--[bN:K-->, K = 0 pending, 1 then, 2 catch); -1 outside islands.
   | { kind: 'await'; expr: string; pending: IRNode[]; then: { name: string; nodes: IRNode[] } | null; catch: { name: string; nodes: IRNode[] } | null; block: number; transition?: { name: string | null; options: string | null } }
   // @for / @empty. block = -1 outside islands; inside an island, the list's marker index. `item` and `$index` are in
@@ -489,10 +489,15 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   let parentTag: string | undefined
   let inSvg = false
   let viaBlock: { kind: string; start: number } | undefined
+  // The innermost @for row or @await branch, where a ?lazy child can't go yet (#1315): rows and resolved branches render
+  // synchronously in the browser
+  let rendersNow: string | null = null
   const inBlock = <T>(kind: string, start: number, fn: () => T): T => {
     const outer = viaBlock
+    const was = rendersNow
     viaBlock ??= { kind, start }
-    try { return fn() } finally { viaBlock = outer }
+    if (kind !== 'if') rendersNow = kind
+    try { return fn() } finally { viaBlock = outer; rendersNow = was }
   }
 
   // A whitespace run (not \u00a0) becomes one character, \n if it had one.
@@ -530,11 +535,26 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         b.children.forEach((child) => visit(child, rawText))
         return { cond: b.cond === null ? null : rowReadsFor(b.cond), nodes: branchNodes }
       })
-      const branches = fixed ? lower() : inBlock('if', node.start, lower)
+      // #1315: @placeholder is a branch only the browser renders, while a branch's lazy children load
+      let placeholder: IRNode[] | undefined
+      const lowerAll = () => {
+        const b = lower()
+        if (node.placeholder) {
+          const lazy = new Set(parsed.imports.filter((x) => x.lazy).map((x) => x.name))
+          const holds = (nodes: TemplateNode[]): boolean => nodes.some((c) => (c.type === 'element' && lazy.has(c.tag)) || ('children' in c && Array.isArray(c.children) && holds(c.children as TemplateNode[])) || (c.type === 'if' && c.branches.some((x) => holds(x.children))))
+          if (!stateful || !node.branches.some((x) => holds(x.children))) fail('@placeholder shows in an island while a branch\'s lazy children load: this @if has none (import one with ?lazy)', node.placeholder.start)
+          placeholder = []
+          out = placeholder
+          scopeKey = `${block}.${node.branches.length}`
+          node.placeholder.children.forEach((child) => visit(child, rawText))
+        }
+        return b
+      }
+      const branches = fixed ? lower() : inBlock('if', node.start, lowerAll)
       out = parent
       scopeKey = parentScope
       realScope = parentReal
-      out.push({ kind: 'if', branches, block, ...(tr ? { transition: { name: tr.name, options: tr.options } } : {}), ...(fixed ? { fixed } : {}) })
+      out.push({ kind: 'if', branches, block, ...(placeholder ? { placeholder } : {}), ...(tr ? { transition: { name: tr.name, options: tr.options } } : {}), ...(fixed ? { fixed } : {}) })
       return
     }
     if (node.type === 'await') {
@@ -768,6 +788,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const children = rest.every((c) => c.type === 'text' && !c.value.trim()) ? [] : lowerList(rest)
       if (children.length && fills.some((f) => f.name === 'default')) fail('the default slot is filled twice: by @slot(\'default\') and by content outside any @slot', node.start)
       scopeKey = parentScope
+      if (stateful && rendersNow && parsed.imports.some((x) => x.lazy && x.name === node.tag)) fail(`${node.tag} is imported with ?lazy, which in an island goes in an @if branch or outside blocks: an @${rendersNow === 'for' ? 'for row' : 'await branch'} renders at once. Import it without ?lazy`, node.start)
       out.push({ kind: 'component', name: node.tag, props, ...(models.length ? { models } : {}), ...(listens.length ? { listens } : {}), children, fills, region, ...(attach ? { attach } : {}), ...(paths.length ? { paths } : {}), ...(cls ? { class: cls } : {}), ...(passClass ? { passClass } : {}), ...(marks.length ? { marks } : {}), ...(given ? { given } : {}) })
       return
     }
