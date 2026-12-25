@@ -291,7 +291,8 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
   // fields' errors don't count (the browser leaves its controls out of validation and of the posted data too).
   const all = () => [...roots.keys()].flatMap((root) => [...root.querySelectorAll<HTMLElement>('[data-cl-step][id]')])
   const steps = () => all().filter((s) => !(s as HTMLFieldSetElement).disabled)
-  function showStep(id: string, push: boolean, focus?: unknown): void {
+  // push: a history entry for the step; 2 replaces the current one (#1842)
+  function showStep(id: string, push: boolean | 2, focus?: unknown): void {
     // Another step: a step check still running is about a move that is no longer happening.
     if (run) { run.abort(); run = undefined; checking.set(false) }
     if (!steps().some((s) => s.id === id)) return // a skipped one never opens (go(), focus(): #1777 review)
@@ -302,7 +303,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     }
     // A history entry, no jump. Where history can't be written (a sandboxed srcdoc frame: an opaque origin), the step
     // still moves, without the hash.
-    if (push && location.hash !== `#${id}`) try { history.pushState(null, '', `#${id}`) } catch {}
+    if (push && location.hash !== `#${id}`) try { history[push === 2 ? 'replaceState' : 'pushState'](null, '', `#${id}`) } catch {}
     refresh()
     if (!focus) return
     const step = steps().find((s) => s.id === id)
@@ -672,7 +673,14 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
         const list = steps()
         if (list.length) {
           root.setAttribute('data-cl-steps', '')
-          showStep(hashStep() || now() || list[0]!.id, false)
+          const opened = hashStep()
+          showStep(opened || now() || list[0]!.id, false)
+          // #1842: a reload or a link on a later step, with an earlier one not valid (its values were lost): that one
+          // opens instead, the hash replaced so Back doesn't lead past it. Unless the visitor moved on meanwhile.
+          if (opened) settle().then(() => {
+            const s = steps(), bad = s.find((x) => fields().some((f) => x.contains(f.el) && errorsNow[f.path]))
+            if (now() === opened && bad && s.indexOf(bad) < s.findIndex((x) => x.id === opened)) showStep(bad.id, 2)
+          })
         }
         refresh()
         check()

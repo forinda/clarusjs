@@ -61,7 +61,7 @@ Without JavaScript, nothing sets `data-cl-steps`, and the form is one long form 
 - **`f.next()`** checks the current step only. With an error it stays, shows the step's errors and focuses the first; otherwise it moves on.
 - **`f.back()`** goes to the previous step without checking: going back to change something never stops you.
 - **`f.go(id)`** goes to a step by its `id`, unchecked, for a step list or a review's Edit links.
-- **The URL hash** follows the step (`#plan`), so the browser's Back and Forward move between steps, and a reload stays on the one you were on. Another hash on the page, like a heading's, leaves the form alone.
+- **The URL hash** follows the step (`#plan`), so the browser's Back and Forward move between steps, and a reload stays on the one you were on. Values the page doesn't keep are lost on a reload, though: when a step before the one in the hash isn't valid (as after a reload, or a link to `#plan` in a new tab), the form opens that step instead and replaces the hash {since=0.41.0}. Another hash on the page, like a heading's, leaves the form alone.
 
 ### A step list
 

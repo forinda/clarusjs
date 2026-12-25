@@ -2458,6 +2458,20 @@ test('multistep forms: steps as islands of their own, one form through a store; 
   await expect(tickets.getByRole('status')).toHaveText('Booked: 1 workshop ticket for Grace Hopper.') // one state, written by both islands
 })
 
+test('#1842: a link to a later step, with the earlier one empty, opens the earlier step and replaces the hash', async ({ page }) => {
+  const demo = await stepsDemo(page, '/guide/multistep-forms#signup-confirm')
+  await expect(demo.locator('#signup-details')).toBeVisible()
+  await expect(demo.locator('#signup-confirm')).toBeHidden()
+  await expect(page).toHaveURL(/#signup-details$/)
+  await expect(demo.locator('#signup-details [aria-invalid="true"]')).toHaveCount(0) // nothing typed: no errors shown yet
+  await demo.getByLabel('Name', { exact: true }).fill('Ada')
+  await demo.getByLabel('Email', { exact: true }).fill('ada@example.com')
+  await demo.getByRole('button', { name: 'Next' }).first().click()
+  await expect(page).toHaveURL(/#signup-account$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/#signup-details$/) // the later step's entry was replaced, not kept behind it
+})
+
 test('multistep forms (#858): Enter in a field of the first step means Next: no later step is checked or sent', async ({ page }) => {
   const demo = await stepsDemo(page, '/guide/multistep-forms')
   await demo.getByLabel('Name', { exact: true }).fill('Ada')
