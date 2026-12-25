@@ -2,7 +2,7 @@
 title: "Offline and installable"
 group: "Build & deploy"
 order: 6
-description: "A service worker written in the build, after prerender: pages and their fragments open offline, personal pages are never kept, and a manifest makes the site installable."
+description: "A service worker written in the build, after prerender: pages and fragments open offline, personal pages are never kept, a manifest makes it installable."
 ---
 
 # Offline and installable
