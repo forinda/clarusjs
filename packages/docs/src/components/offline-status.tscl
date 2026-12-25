@@ -1,0 +1,26 @@
+{{-- The Offline guide's demo (#921): registers the service worker for /demos/offline/ (written by src/offline.ts in the
+     build), and says once these pages are saved for offline. Without service workers it says so. --}}
+
+<script>
+  import { browser } from 'clarusjs/runtime'
+  import { withBase } from 'clarusjs/navigation'
+  let status = state('Saving these pages for offline…')
+  if (browser) {
+    if (!('serviceWorker' in navigator)) status = 'This browser has no service workers: these pages need the network.'
+    else
+      navigator.serviceWorker
+        .register(withBase('/demos/offline/sw.js'), { scope: withBase('/demos/offline/') })
+        .then(() => navigator.serviceWorker.ready)
+        .then(() => (status = 'Saved: these pages now open offline.'))
+        .catch(() => (status = 'Not saved: these pages need the network.'))
+  }
+</script>
+
+<p class="offline-status" role="status">{{ status }}</p>
+<style scoped>
+  .offline-status {
+    padding: 10px 14px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+  }
+</style>

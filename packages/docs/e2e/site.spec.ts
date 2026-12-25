@@ -5537,6 +5537,25 @@ test('#1616 storage: the endpoint signs, the browser PUTs straight to the (simul
   expect((await page.request.put(signed.href, { data: 'x', headers: { 'content-type': 'text/plain' } })).status()).toBe(403)
 })
 
+test('#921 offline: the demo service worker saves its pages; offline, a link swaps in the next one, its island works, a reload opens it', async ({ page, context }) => {
+  await page.goto('/demos/offline/one')
+  await expect(page.getByRole('status')).toHaveText('Saved: these pages now open offline.')
+  expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  await context.setOffline(true)
+  await page.getByRole('link', { name: /^Next page/ }).click()
+  await expect(page).toHaveURL(/\/demos\/offline\/two$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Offline demo, page two')
+  await page.getByRole('button', { name: 'Clicked 0 times' }).click()
+  await expect(page.getByRole('button', { name: 'Clicked 1 time' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Offline demo, page two')
+  // the rest of the site has no worker: offline, its pages aren't there
+  await expect(page.goto('/guide/offline')).rejects.toThrow()
+  await context.setOffline(false)
+  await page.goto('/guide/offline')
+  expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull()
+})
+
 test('#1620 route folders: a page from src/more-pages, with an island, at /demos/folder, an endpoint from src/endpoints at /api', async ({ page, request }) => {
   await page.goto('/demos/folder')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('A page from another folder')
