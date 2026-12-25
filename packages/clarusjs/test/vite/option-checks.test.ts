@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { expect, test } from 'vitest'
-import { appRoutes, exportProblems, optionWarnings } from '../../src/vite/option-checks.ts'
+import { appRoutes, exportProblems, folderLayoutWarnings, optionWarnings } from '../../src/vite/option-checks.ts'
 import { PAGES } from '../../src/server/folders.ts'
 
 function project(files: Record<string, string>): string {
@@ -72,3 +72,24 @@ test('vite build fails on an export nothing reads, and warns about a routes patt
     .rejects.toThrow('clarusjs: src/pages/admin/+guard.ts: exports Guard, not guard')
   expect((await build({}, { '/*': 'static', '/acount/*': 'server' })).join('\n')).toContain("clarusjs: vite.config.ts: routes: '/acount/*' matches no page or endpoint")
 }, 120_000)
+
+test('#1820: a page folder without a root +layout.tscl, beside one with it, is a warning on that folder; a config layout for every page, or no root layout anywhere, says nothing', () => {
+  const folders = [{ dir: 'src/pages', prefix: '' }, { dir: 'src/more', prefix: '' }, { dir: 'src/blog', prefix: '/blog' }, { dir: 'src/api', prefix: '/api', api: true as const }]
+  const app = project({
+    'src/pages/+layout.tscl': '<div><header>HEADER</header><slot /></div>',
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'src/more/extra.tscl': '<h1>Extra</h1>',
+    'src/blog/+layout.tscl': '<article><slot /></article>',
+    'src/blog/index.tscl': '<h1>Blog</h1>',
+    'src/api/items.ts': "export const GET = () => new Response('[]')\n",
+  })
+  expect(folderLayoutWarnings(app, folders, [])).toEqual([
+    { file: 'src/more', severity: 'warning', message: expect.stringMatching(/^src\/more has no \+layout\.tscl, unlike src\/pages: its pages aren't wrapped by src\/pages\/\+layout\.tscl \(layouts go by folder, guards by URL\)/) },
+  ])
+  expect(folderLayoutWarnings(app, folders, [{ layout: '/src/layouts/site.tscl' }])).toEqual([]) // wraps every page
+  expect(folderLayoutWarnings(app, folders, [{ layout: '/src/layouts/site.tscl', include: ['/blog/*'] }])).toHaveLength(1) // not every page
+  const bare = project({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/more/extra.tscl': '<h1>Extra</h1>' })
+  expect(folderLayoutWarnings(bare, folders, [])).toEqual([])
+  const empty = project({ 'src/pages/+layout.tscl': '<slot />', 'src/pages/index.tscl': '<h1>Home</h1>' }) // src/more has no pages
+  expect(folderLayoutWarnings(empty, folders, [])).toEqual([])
+})

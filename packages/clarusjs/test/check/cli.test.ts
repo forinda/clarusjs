@@ -1392,3 +1392,14 @@ test('#1819: an option or export with no effect where it\'s written is reported 
   ])
   expect(result.exitCode).toBe(1)
 })
+
+test('#1820: check warns about a page folder that misses the root layout another folder has', () => {
+  const root = project({
+    'src/pages/+layout.tscl': '<div><header>HEADER</header><slot /></div>\n',
+    'src/pages/index.tscl': '<h1>Home</h1>\n',
+    'src/more/extra.tscl': '<h1>Extra</h1>\n',
+  })
+  const result = check({ root, typescript, folders: [{ dir: 'src/pages', prefix: '' }, { dir: 'src/more', prefix: '' }] })
+  expect(result.diagnostics.filter((d) => d.code === 'no-effect')).toEqual([expect.objectContaining({ file: 'src/more', severity: 'warning', message: expect.stringContaining('src/more has no +layout.tscl') })])
+  expect(result.exitCode).toBe(0)
+})
