@@ -128,16 +128,28 @@ test('online: a tab in the background recovers too (no focus needed to come back
   expect(r.value).toBe(7)
 })
 
-test('online: off by default; dispose removes the listener', async () => {
-  const f = vi.fn(() => Promise.resolve(1))
-  resource(f)
-  const dispose = scope(() => { resource(f, { refetch: { online: true } }) })
+test('online: on by default (#923·7), online: false turns it off; dispose removes the listener', async () => {
+  const on = vi.fn(() => Promise.resolve(1))
+  const off = vi.fn(() => Promise.resolve(1))
+  const dispose = scope(() => { resource(on); resource(off, { refetch: { online: false } }) })
   await vi.advanceTimersByTimeAsync(0)
-  expect(f).toHaveBeenCalledTimes(2)
+  window.dispatchEvent(new Event('online'))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(on).toHaveBeenCalledTimes(2)
+  expect(off).toHaveBeenCalledTimes(1)
   dispose()
   window.dispatchEvent(new Event('online'))
   await vi.advanceTimersByTimeAsync(0)
-  expect(f).toHaveBeenCalledTimes(2)
+  expect(on).toHaveBeenCalledTimes(2)
+})
+
+test('online: a resource that has not run yet (onStart: false) is not started by the connection coming back', async () => {
+  const f = vi.fn(() => Promise.resolve(1))
+  const dispose = scope(() => { resource(f, { refetch: { onStart: false } }) })
+  window.dispatchEvent(new Event('online'))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(f).toHaveBeenCalledTimes(0)
+  dispose()
 })
 
 test('dispose removes the interval and the visibility listener', async () => {

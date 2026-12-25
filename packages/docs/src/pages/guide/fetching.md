@@ -96,7 +96,7 @@ const feed = resource(load, {
 })
 ```
 
-With `refetch: { online: true }` it also runs again when the connection comes back, so a resource that failed offline ("Failed to fetch") recovers by itself.
+It also runs again when the connection comes back (`refetch: { online: false }` turns that off), so a resource that failed offline ("Failed to fetch") recovers by itself.
 
 `refetch()` runs it now, for a Refresh button or after you've saved something. In code that needs the data itself, `await items.ready()` waits for the first answer (in a handler or an async function; a script's top level can't `await`). `mutate(value)` shows a value right away (an optimistic update); the next run replaces it.
 
