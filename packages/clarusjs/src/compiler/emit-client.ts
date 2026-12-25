@@ -95,6 +95,8 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   out += `  const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";\n`
   // The passed attributes its root's own bindings would overwrite (#830 P3): the server ships them for this.
   if (ir.passedBound) out += `  let __cl_attrs = __cl_props.__cl_attrs ?? {};\n`
+  // ponytail: defAttrs() (#825 P5) is the attributes passed at attach; an update of them from a parent re-render isn't followed
+  if (ir.attrs) out += `  const ${ir.attrs} = __cl_props.__cl_attrs ?? {};\n`
   // ponytail: the data-cl- marks written on this island's tag reach a component root on the server only (the browser
   // doesn't have them when it re-renders it); upgrade path: ship them with __cl_attrs.
   if (all.some((n) => n.kind === 'component' && n.marks?.some((m) => m.expr.includes('__cl_opts')))) out += `  const __cl_opts = undefined;\n`

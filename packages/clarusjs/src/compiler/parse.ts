@@ -124,6 +124,8 @@ export type ParsedFile = {
   layoutStart?: number
   /** `@extends button`: the native element this component stands for; it takes all of that element's attributes. */
   extends?: { tag: string; start: number }
+  /** `const attrs = defAttrs<'tag'>()` (#825 P5): the variable the passed attributes are, placed by `[...]`; `tag` decides which names pass. */
+  attrs?: { name: string; nameStart: number; start: number; tag?: string; tagStart?: number }
   nodes: TemplateNode[]
 }
 
@@ -209,6 +211,7 @@ export function parse(source: string, file: string): ParsedFile {
     for (const e of made.events) out.events.push({ ...e, start: start + e.start, nameStart: start + e.nameStart, typeStart: start + e.typeStart })
     if (made.props) out.props = { ...made.props, nameStart: start + made.props.nameStart }
     if (made.emitStart !== undefined) out.emitStart = start + made.emitStart
+    if (made.attrs) out.attrs = { ...made.attrs, nameStart: start + made.attrs.nameStart, start: start + made.attrs.start, ...(made.attrs.tagStart !== undefined ? { tagStart: start + made.attrs.tagStart } : {}) }
   }
   const old = (made: ReturnType<typeof factories>, start: number) => (made.old.length ? { oldFactories: made.old.map((o) => ({ name: o.name, start: start + o.start })) } : {})
   const blanked = (code: string, made: ReturnType<typeof factories>) => {
@@ -220,7 +223,7 @@ export function parse(source: string, file: string): ParsedFile {
     if (!lang) {
       // JavaScript (#734): the factories typed with JSDoc; a script without them is as it was
       // (only whether a name is there: the reader decides from the syntax, comments and all)
-      if (!/\b(defProps|defModel|defEvents|defContext|props|model|events|context)\b/.test(code)) return { code, start }
+      if (!/\b(defProps|defModel|defEvents|defContext|defAttrs|props|model|events|context)\b/.test(code)) return { code, start }
       try {
         const made = factories(code, code, { js: true })
         if (!made.blank.length) return { code, start }

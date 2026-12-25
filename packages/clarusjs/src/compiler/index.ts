@@ -288,6 +288,9 @@ const ID_LISTS = ['aria-describedby', 'aria-labelledby', 'aria-controls', 'aria-
  */
 function checkExtends(parsed: ReturnType<typeof parse>, file: string, source: string): void {
   const ext = parsed.extends
+  const da = parsed.attrs
+  if (da && ext) throw new ClarusError('@extends puts the attributes on the root, defAttrs() where you place them: use one', file, source, ext.start)
+  if (da?.tag && !knownElement(da.tag)) throw new ClarusError(`defAttrs<'${da.tag}'>(): clarusjs knows the attributes of ${Object.keys(ELEMENT_ATTRS).join(', ')}`, file, source, da.tagStart ?? da.start)
   if (!ext) return
   const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
   if (!knownElement(ext.tag)) fail(`@extends ${ext.tag}: clarusjs knows the attributes of ${Object.keys(ELEMENT_ATTRS).join(', ')}`, ext.start)
@@ -356,6 +359,8 @@ function unwrapFragments(parsed: ReturnType<typeof parse>, file: string, source:
  * ponytail: nothing falls through with several top-level elements, or text or blocks beside one; Vue warns there.
  */
 function fallThrough(parsed: ReturnType<typeof parse>, island: boolean): void {
+  // defAttrs() (#825 P5): the component places them itself ([...]="attrs"); an island ships them all for the browser
+  if (parsed.attrs) return void (island && shipping.set(parsed, '*'))
   // The root oneRoot accepts (#810): past what renders no box (unless that's all there is: a lone hidden input is the
   // root); an @if chain, with or without @else
   const meaningfulOf = (nodes: typeof parsed.nodes) => { const r = roots(nodes); return (r.length ? r : rootNodes(nodes)).filter((n) => !(n.type === 'element' && UNMARKED.has(n.tag))) }

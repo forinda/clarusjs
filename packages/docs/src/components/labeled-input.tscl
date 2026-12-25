@@ -1,0 +1,14 @@
+<script lang="ts">
+  const { label = '', hint = '' } = defProps<{ label?: string; hint?: string }>()
+  const attrs = defAttrs<'input'>()
+</script>
+<div class="labeled-input">
+  <label for="li-field">{{ label }}</label>
+  <input id="li-field" [...]="attrs" aria-describedby="li-hint" />
+  <small id="li-hint">{{ hint }}</small>
+</div>
+
+<style scoped>
+  :scope { display: grid; gap: 0.25rem; max-width: 22rem; }
+  small { color: var(--td-muted, #666); }
+</style>

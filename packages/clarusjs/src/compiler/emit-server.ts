@@ -51,7 +51,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
     used.includes('__cl_join(') && 'join as __cl_join',
     script.includes('__cl_snapshot(') && 'snapshot as __cl_snapshot',
     used.includes('__cl_sync(') && 'sync as __cl_sync',
-    used.includes('__cl_attrs') && 'passed as __cl_passed',
+    (used.includes('__cl_attrs') || !!ir.attrs) && 'passed as __cl_passed',
     ir.passedBound && 'shipAttrs as __cl_shipAttrs',
     used.includes('d: __cl_d') && 'depth as __cl_depth',
   ].filter(Boolean).join(', ')
@@ -93,7 +93,8 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   // An island's data-cl-persist goes on its <cl-island> instead (#783): a swap keeps the island whole, wiring and all.
   const notPassed = [...ir.inputs.map((i) => i.name), ...(ir.stateful ? ['data-cl-persist'] : [])]
   // The data-cl- attributes authors write (TAG_MARKS in ir.ts), written on this component's tag, come in the options (__cl_opts.marks), never from props.
-  if (used.includes('__cl_attrs')) pre += `  const __cl_attrs = { ...__cl_passed(__cl_props, ${JSON.stringify(notPassed)}${ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''}), ...__cl_opts?.marks };\n`
+  if (used.includes('__cl_attrs') || ir.attrs) pre += `  const __cl_attrs = { ...__cl_passed(__cl_props, ${JSON.stringify(notPassed)}${ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''}), ...__cl_opts?.marks };\n`
+  if (ir.attrs) pre += `  const ${ir.attrs} = __cl_attrs;\n` // defAttrs() (#825 P5)
   pre += contextLines(ir, '__cl_opts?.cx')
   // $slots: which of its slots were given content, fixed for this render. An island sends it with its state.
   if (ir.slots) pre += `  const $slots = { ${ir.slots.map((n) => `${JSON.stringify(n)}: !!__cl_slots?.[${JSON.stringify(n)}]`).join(', ')} };\n`

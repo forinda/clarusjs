@@ -77,6 +77,7 @@ const FACTORY_DOCS: [string, string][] = [
   ['defProps', 'The component\'s inputs, typed by `T`: `const { size = \'md\' } = defProps<{ size?: \'sm\' | \'md\' }>()`. Compiled away; since 0.25.0 (`props()` before). @see https://clarusjs.com/reference/runtime#defprops '],
   ['defModel', 'A two-way value the parent binds with `[(value)]`; written back when assigned: `let value = defModel<string>()`. Since 0.25.0 (`model()` before). @see https://clarusjs.com/reference/runtime#defmodel '],
   ['defEvents', 'The events this component sends, typed by `T`: `const emit = defEvents<{ pick: string }>()`, then `emit(\'pick\', id)`. Since 0.25.0 (`events()` before). @see https://clarusjs.com/reference/runtime#defevents '],
+  ['defAttrs', 'The attributes a parent passes, placed where you spread them: `const attrs = defAttrs<\'input\'>()`, then `<input [...]="attrs" />`. The tag decides which names pass, and types them on the parent; the root no longer takes them. Since 0.41.0. @see https://clarusjs.com/guide/components#placing-passed-attributes-defattrs'],
   ['defContext', 'A value a component around this one provides, read through its key: `const tabs = defContext(tabsKey)`. Since 0.25.0 (`context()` before). @see https://clarusjs.com/reference/runtime#defcontext '],
 ]
 
@@ -331,10 +332,12 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // A <fragment> root renders no element, so nothing: each attribute or DOM event on its tag is reported.
   const fragment = fragmentRoot(parsed.nodes)
   // @extends tag: that element's attributes too, typed (a declared input of the same name wins).
-  const ext = parsed.extends && knownElement(parsed.extends.tag) ? extendedAttrs(parsed.extends.tag) : null
+  // defAttrs<'tag'>() (#825 P5) the same, where the component places them
+  const extTag = parsed.extends?.tag ?? parsed.attrs?.tag
+  const ext = extTag && knownElement(extTag) ? extendedAttrs(extTag) : null
   const own = ext ? ` & Omit<{ ${Object.entries(ext).map(([k, t]) => `${JSON.stringify(k)}?: ${t}`).join('; ')} }, keyof Inputs>` : ''
   // A declared input wins over a passed attribute of the same name (#870: an `id: number` input met `id?: string`).
-  emit(`export type Attrs = ${fragment ? '{ __cl_fragment_root_takes_no_attributes?: never }' : `Omit<__cl_Passed, keyof Inputs>${own}`}\n`)
+  emit(`export type Attrs = ${fragment && !parsed.attrs ? '{ __cl_fragment_root_takes_no_attributes?: never }' : `Omit<__cl_Passed, keyof Inputs>${own}`}\n`)
   // #1737: the root element's own event map (a <video>'s enterpictureinpicture), as an element's events are typed (#832 P10)
   const top = rootNodes(parsed.nodes)
   const rootTag = top.length === 1 && top[0]!.type === 'element' ? top[0]!.tag.toLowerCase() : ''
@@ -451,6 +454,12 @@ export function generateTs(source: string, file: string, options: { loader?: str
     emit('  const ')
     copy(parsed.props.name, parsed.props.nameStart) // hovers where it's declared, const props = defProps<T>()
     emit(`: __cl_Readonly<Omit<Pick<Inputs, ${keys}>, ${d}> & Required<Pick<Inputs, ${d}>>> = __cl_props as any;\n  __cl_use(${parsed.props.name});\n`)
+  }
+  if (parsed.attrs) {
+    // defAttrs() (#825 P5): what the parent passed, as its tag types it
+    emit('  const ')
+    copy(parsed.attrs.name, parsed.attrs.nameStart)
+    emit(`: Readonly<Record<string, any>> = __cl_props as any;\n  __cl_use(${parsed.attrs.name});\n`)
   }
   // @context (#465): typed like an input, read from the components around this one.
   // An island reads context only through a public key (its value is written into the page): a type error at the key.

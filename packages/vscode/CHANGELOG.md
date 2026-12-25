@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `defAttrs<'input'>()` in a component's script: hover, and the parent's attributes typed by the tag (#825).
 - `[class]`, `class="a {{ x }}"`, `[class.x]`, `[style]` and `[style.x]` on a component tag are no longer errors: the bundled compiler folds them into the component's class and style, and they're type-checked as on an element (#825).
 - `@placeholder { … }` after an `@if` is highlighted and completed as a block keyword, and the bundled compiler knows `?lazy` component imports (#1315).
 - A model's field bound two ways on a component's tag (`<name-field [(value)]="value.city" />`) is no longer reported as read-only, as on an `<input>`: the write goes to the parent. A read-only input bound that way is still an error (#1826).

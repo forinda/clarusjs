@@ -1,0 +1,8 @@
+<script lang="ts">
+  const { label = '' } = defProps<{ label?: string }>()
+  const attrs = defAttrs<'input'>()
+</script>
+<div class="field">
+  <label for="f">{{ label }}</label>
+  <input id="f" [...]="attrs" />
+</div>

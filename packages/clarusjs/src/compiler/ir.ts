@@ -56,6 +56,8 @@ export type ComponentIR = {
   props?: { name: string; keys: string[] }
   /** `@extends tag`: the attribute names passed through to the root besides the usual ones. */
   extends?: string[]
+  /** `const attrs = defAttrs()` (#825 P5): the variable the passed attributes are. */
+  attrs?: string
   /** @internal The passed attributes an island ships for its root's own bindings (#830 P3), see ParsedFile. */
   passedBound?: string[] | '*'
   imports: ImportDecl[]
@@ -240,7 +242,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // A hole is reactive if it reads anything the script declares: a signal directly, or a function/value that may read one.
   // text()'s effect tracks the real dependencies, so over-marking only costs a pair of comment markers.
   // defProps<T>()'s object too: its statement is spaces in the script, and reading it reads inputs
-  const scriptScope = parsed.script ? new Set([...signals.keys(), ...scriptNames(parsed.script.code), ...(parsed.props ? [parsed.props.name] : [])]) : new Set<string>()
+  const scriptScope = parsed.script ? new Set([...signals.keys(), ...scriptNames(parsed.script.code), ...(parsed.props ? [parsed.props.name] : []), ...(parsed.attrs ? [parsed.attrs.name] : [])]) : new Set<string>()
   // An island's inputs are read-only signals its parent updates in place: what reads them is reactive, and writing
   // to one is an error (to change a value locally, copy it into state()).
   // By local: a prop the script also names is __cl_p_name (propLocal)
@@ -1148,7 +1150,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     name: file.split('/').pop()!.replace(/\.tscl$/, ''),
     inputs: parsed.inputs,
     ...(parsed.props ? { props: parsed.props } : {}),
-    ...(parsed.extends ? { extends: Object.keys(extendedAttrs(parsed.extends.tag)) } : {}),
+    ...(parsed.extends ? { extends: Object.keys(extendedAttrs(parsed.extends.tag)) } : parsed.attrs?.tag ? { extends: Object.keys(extendedAttrs(parsed.attrs.tag)) } : {}),
+    ...(parsed.attrs ? { attrs: parsed.attrs.name } : {}),
     ...(options.passedBound ? { passedBound: options.passedBound } : {}),
     imports: parsed.imports,
     script: parsed.script ? split.body : undefined,

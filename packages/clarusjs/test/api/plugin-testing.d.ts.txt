@@ -308,6 +308,13 @@ export type ParsedFile = {
         tag: string;
         start: number;
     };
+    attrs?: {
+        name: string;
+        nameStart: number;
+        start: number;
+        tag?: string;
+        tagStart?: number;
+    };
     nodes: TemplateNode[];
 };
 

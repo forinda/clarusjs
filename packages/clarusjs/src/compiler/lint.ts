@@ -661,7 +661,7 @@ export const lintRules: LintRuleDef[] = [
       const script = parsed.script
       if (!script?.factories?.length) return
       const source = script.ts ?? script.code
-      const called = new Set(script.factories.map(([s, e]) => /=\s*(defProps|defModel|defEvents|defContext|props|model|events|context)\s*[<(]/.exec(source.slice(s, e))?.[1]).filter(Boolean))
+      const called = new Set(script.factories.map(([s, e]) => /=\s*(defProps|defModel|defEvents|defContext|defAttrs|props|model|events|context)\s*[<(]/.exec(source.slice(s, e))?.[1]).filter(Boolean))
       let declared: ReturnType<typeof scriptDeclarations>
       try { declared = scriptDeclarations(script.code) } catch { return } // the compiler reports it
       const KIND = { import: 'an import', function: 'a function', class: 'a class', variable: 'a variable' }

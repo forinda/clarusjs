@@ -147,6 +147,33 @@ A fragment takes no attributes.
 - **Elements:** `button`, `input`, `textarea`, `select`, `option`, `a`, `img`, `form`, `label`, `details`, `dialog`, plus the attributes every element takes (`title`, `autofocus`, `popover`…).
 - **The rules above still hold:** the passed attribute wins over the root's own (`type` here, since 0.38; not on a root with a two-way binding such as `[(value)]`, which is compiled for its own `type`), and a declared input is never an attribute.
 
+### Placing passed attributes: `defAttrs()` {since=0.41.0}
+
+A component whose root isn't where the attributes belong (a field wrapped in a `<div>` with its label) takes them with `defAttrs()` and puts them where it wants. Its root no longer takes them; a passed `class` still merges with the root's.
+
+```tscl
+{{-- components/labeled-input.tscl --}}
+<script lang="ts">
+  const { label = '', hint = '' } = defProps<{ label?: string; hint?: string }>()
+  const attrs = defAttrs<'input'>()
+</script>
+<div class="labeled-input">
+  <label for="li-field">{{ label }}</label>
+  <input id="li-field" [...]="attrs" aria-describedby="li-hint" />
+  <small id="li-hint">{{ hint }}</small>
+</div>
+
+{{-- a page --}}
+<labeled-input label="Email" hint="We never share it." type="email" autocomplete="email" required />
+```
+
+<div class="demo" id="def-attrs-demo"><labeled-input label="Email" hint="We never share it." type="email" autocomplete="email" placeholder="you@example.com" required /></div>
+
+- **The tag decides which names pass:** `defAttrs<'input'>()` takes every attribute an `<input>` takes, as `@extends` does, plus `id`, `role`, `data-*` and `aria-*`; `clarusjs check` types them on the parent's tag. `defAttrs()` without a tag takes only those usual names.
+- **Where you spread them,** the element's own attributes win, as with any `[...]`: the `id` written on the `<input>` above stays.
+- **One per component,** and not with `@extends`, which puts them on the root.
+- **In an island,** the attributes passed when it attaches reach the elements it renders in the browser too.
+
 ## Importing data
 
 Import values a template needs with `@import { … } from '…'`, or `@import data from './data.json'`. In a server-rendered component without a script the import only runs on the server, so it can even read files at build time. In an interactive component, or a page on a client route (rendered in the browser), it is sent to the browser with the component's code: there, read files in `load()` and return only public data.
