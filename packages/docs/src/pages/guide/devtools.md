@@ -66,22 +66,26 @@ The tree is read from the page's own HTML. So a component whose root element is 
 
 ## Routes: every page and endpoint
 
-The Routes tab lists every page and endpoint. For each, it shows the render mode ([Rendering modes](/guide/rendering-modes)), the layouts and guards that apply, the loaders, the islands it may ship, and where each part runs. The list updates when you add or remove a page.
+The Routes tab lists every page and endpoint. **All**, **Pages** and **Endpoints** above the list show one kind, each with its count, and the search looks within the kind you chose. For each route, it shows the render mode ([Rendering modes](/guide/rendering-modes)), the layouts and guards that apply, the loaders, the islands it may ship, and where each part runs. The list updates when you add or remove a page.
 
 To open a route, pick a path in **Path** and press **Go**. A route with params lists the paths from its `entries()`, and you can type any other one.
 
 ### Run a request
 
-Select an endpoint to send it a request from the panel. Choose the method, then fill in the params, query, headers and a JSON body. They start out filled from the endpoint's `defineHandler()` schemas ([API routes](/guide/api-routes)).
+Select an endpoint to send it a request from the panel. Choose the method, then fill in the params, query, headers and a body. They start out filled from the endpoint's `defineHandler()` schemas ([API routes](/guide/api-routes)).
+
+The body is **JSON** or a **Form**. An endpoint whose handler takes [files](/reference/server#files) opens on the form, with a file picker for each file field and its schema's other fields as text. Any endpoint can be sent a form, and you can add or remove fields. It goes as `multipart/form-data`: the browser writes the content type. Text fields are kept with the request; files are picked again after a reload.
+
+**Stacked** puts the answer under the request, and **Side by side** next to it once the panel is wide enough for both.
 
 The answer shows:
 
 - the status and the time it took;
 - who answered (`handle()`, a guard or the endpoint) and each step's time;
-- the response headers and body;
+- the response headers and body: **Raw** shows the text, and **Preview** shows it by its type (JSON as a tree to fold, HTML rendered with its scripts off, images, audio and video played, and other files by type and size, with **Download**);
 - for a 400 from a schema, each issue by its path.
 
-The last request you sent is kept for each endpoint and method, so it's there when you come back. **Copy as fetch** copies it as a `fetch()` call to paste into code or the browser's console.
+The last request you sent is kept for each endpoint and method, so it's there when you come back. **Copy as fetch** copies it as a `fetch()` call to paste into code or the browser's console (a form as the `FormData` it builds), and the **curl** tab as a command.
 
 ## Requests: what the dev server did
 
