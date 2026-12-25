@@ -934,7 +934,7 @@ test('TypeScript 7.1 with contentMappers in the tsconfig: check runs without the
     'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true }, contentMappers: [{ package: 'clarusjs', extensions: ['.tscl'] }] }),
     'src/pages/index.tscl': `@input n: number\n${template}\n`,
   })
-  const beta = resolve(import.meta.dirname, '../../node_modules/typescript-beta')
+  const beta = resolve(import.meta.dirname, '../../node_modules/typescript')
   expect(check({ root: files('<p>{{ n }}</p>'), typescript: beta })).toMatchObject({ diagnostics: [], exitCode: 0 })
   expect(check({ root: files('<p>{{ n.nope }}</p>'), typescript: beta }).diagnostics.map((d) => `${d.line}:${d.column} ${d.code}`)).toEqual(['2:9 TS2339'])
 })

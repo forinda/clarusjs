@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
 const pkg = resolve(import.meta.dirname, '../..')
-const tsc = resolve(pkg, 'node_modules/typescript-beta/bin/tsc')
+const tsc = resolve(pkg, 'node_modules/typescript/bin/tsc')
 const cli = resolve(pkg, 'src/cli/index.ts')
 
 const files = {

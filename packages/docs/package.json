@@ -51,7 +51,7 @@
     "happy-dom": "^21.0.4",
     "mermaid": "13.0.0",
     "prettier": "3.10.3",
-    "typescript": "7.1.0-beta",
+    "typescript": "7.1.2",
     "typescript6": "npm:typescript@6.0.3",
     "vite": "^8.4.6",
     "vitest": "^5.1.2",
