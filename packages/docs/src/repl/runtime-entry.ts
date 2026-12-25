@@ -4,11 +4,13 @@
 import * as runtime from 'clarusjs/runtime'
 import * as server from 'clarusjs/runtime/server'
 import * as forms from 'clarusjs/forms'
+// The steps part registers with the engine above; compiled output imports it with a form that has steps
+import 'clarusjs/forms/steps'
 import * as fetching from 'clarusjs/fetch'
 
 type Message = { id: number; server: string; client: string | null; css?: string; styles?: string; editor?: string }
 
-;(globalThis as { __cl_repl?: object }).__cl_repl = { 'clarusjs/runtime': runtime, 'clarusjs/runtime/server': server, 'clarusjs/forms': forms, 'clarusjs/fetch': fetching }
+;(globalThis as { __cl_repl?: object }).__cl_repl = { 'clarusjs/runtime': runtime, 'clarusjs/runtime/server': server, 'clarusjs/forms': forms, 'clarusjs/forms/steps': {}, 'clarusjs/fetch': fetching }
 
 let current = 0 // the run's id, for errors thrown later (an event handler, a timer)
 // Where a console line came from: the component's script runs once to render (as on the server) and again to attach.

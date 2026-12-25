@@ -9,7 +9,7 @@ type Node = { type: string; start: number; end: number; [key: string]: any }
 
 /** Modules the editor bundle carries (bundle.ts): the frame loads it only for code that imports one of them. */
 export const EDITOR_MODULES = ['@clarusjs/editor', '@clarusjs/editor/pm', 'prosemirror-commands', 'prosemirror-inputrules', 'prosemirror-state', 'prosemirror-model']
-const RUNTIME = new Set(['clarusjs/runtime', 'clarusjs/runtime/server', 'clarusjs/forms', 'clarusjs/fetch', ...EDITOR_MODULES])
+const RUNTIME = new Set(['clarusjs/runtime', 'clarusjs/runtime/server', 'clarusjs/forms', 'clarusjs/forms/steps', 'clarusjs/fetch', ...EDITOR_MODULES])
 const LOOPS = new Set(['ForStatement', 'ForInStatement', 'ForOfStatement', 'WhileStatement', 'DoWhileStatement'])
 const LIMIT_MS = 1000
 
