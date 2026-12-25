@@ -286,3 +286,16 @@ test('#914·9: definition lists, a term then lines starting ": "', () => {
   const out = page('Island\n: A component that runs in the browser.\n\nPage\n: A route.\n: Or a Markdown file.\n')
   expect(out).toContain('<dl>\n<dt>Island</dt>\n<dd>A component that runs in the browser.</dd>\n<dt>Page</dt>\n<dd>A route.</dd>\n<dd>Or a Markdown file.</dd>\n</dl>')
 })
+
+test('#914·9: footnotes: numbered references, the notes at the end with named links back; titles localize them', () => {
+  const out = page('A note[^1] and another[^n].\n\nAgain[^1].\n\n[^1]: The note.\n[^n]: Named, *with* markup.\n')
+  expect(out).toContain('A note<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup>')
+  expect(out).toContain('Again<sup class="footnote-ref"><a href="#fn1" id="fnref1:1">[1]</a></sup>') // a repeat keeps its number
+  expect(out).toContain('<section class="footnotes" aria-label="Footnotes">')
+  expect(out).toContain('<p>The note. <a href="#fnref1" class="footnote-backref" aria-label="Back to reference 1">↩︎</a> <a href="#fnref1:1" class="footnote-backref" aria-label="Back to reference 1 (2)">↩︎</a></p>')
+  expect(() => compile(out, { file: 'pages/x.tscl', target: 'server' })).not.toThrow()
+  const fr = markdown({ layout: '/src/layouts/docs.tscl', titles: { footnotes: 'Notes', footnoteBack: 'Retour à la référence' } })
+  const local = fr.toTscl('Une note[^1].\n\n[^1]: La note.\n', '/app/src/pages/x.md', { route: '/x', root: '/a', addDependency: () => {} })
+  expect(local).toContain('aria-label="Notes"')
+  expect(local).toContain('aria-label="Retour à la référence 1"')
+})

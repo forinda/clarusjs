@@ -6,6 +6,7 @@ import { deflateRawSync } from 'node:zlib'
 import MarkdownIt from 'markdown-it'
 import mark from 'markdown-it-mark'
 import deflist from 'markdown-it-deflist'
+import footnote from 'markdown-it-footnote'
 import { parse as parseYaml } from 'yaml'
 import type { LanguageRegistration } from 'shiki/core'
 import type { Source } from 'clarusjs/vite'
@@ -31,7 +32,7 @@ export type MarkdownOptions = {
    * `title` slot. Without it they are plain HTML: `<div class="custom-block tip">`.
    */
   container?: { tag: string; from: string }
-  /** Block titles, to localize them: { tip: 'Astuce', note: 'Remarque', … }. */
+  /** Block titles, and the footnotes' names (footnotes, footnoteBack), to localize them: { tip: 'Astuce', note: 'Remarque', … }. */
   titles?: Partial<Record<string, string>>
   /**
    * Put your copy component in every code block: `<tag attach="interaction" />` (it finds the code itself). With
@@ -165,7 +166,7 @@ function validateFrontmatter(data: Record<string, unknown>, schema: MarkdownOpti
 }
 
 const TYPES = ['tip', 'info', 'warning', 'danger', 'details', 'code-group', 'quiz'] as const
-const TITLES: Record<string, string> = { tip: 'Tip', info: 'Info', warning: 'Warning', danger: 'Danger', details: 'Details', note: 'Note', important: 'Important', caution: 'Caution' }
+const TITLES: Record<string, string> = { footnotes: 'Footnotes', footnoteBack: 'Back to reference', tip: 'Tip', info: 'Info', warning: 'Warning', danger: 'Danger', details: 'Details', note: 'Note', important: 'Important', caution: 'Caution' }
 // GitHub alerts → container type (the alert's name stays its title).
 const ALERTS: Record<string, string> = { note: 'info', tip: 'tip', important: 'info', warning: 'warning', caution: 'danger' }
 /** Text safe inside generated .tscl markup: HTML escaped, and nothing a template would read ({ } @). */
@@ -217,8 +218,18 @@ const HEADING_WRAP = '<div class="heading-wrap">'
 
 function renderer(options: MarkdownOptions): Md {
   const md = new MarkdownIt({ html: true, linkify: true })
-  md.use(mark).use(deflist) // ==text==, definition lists (#914)
   const titles = { ...TITLES, ...options.titles }
+  md.use(mark).use(deflist).use(footnote) // ==text==, definition lists, footnotes (#914)
+  // Footnotes as on GitHub: a reference repeated keeps its number ([1], not [1:1]), and the section and the ↩︎ links
+  // back have names a screen reader reads (titles.footnotes, titles.footnoteBack).
+  md.renderer.rules.footnote_caption = (tokens, i) => `[${(tokens[i]!.meta as { id: number }).id + 1}]`
+  md.renderer.rules.footnote_block_open = () => `<hr class="footnotes-sep">\n<section class="footnotes" aria-label="${escapeHtml(titles.footnotes!)}">\n<ol class="footnotes-list">\n`
+  md.renderer.rules.footnote_anchor = (tokens, i, opts, env, self) => {
+    const { id, subId } = tokens[i]!.meta as { id: number; subId: number }
+    const name = `${titles.footnoteBack} ${id + 1}${subId > 0 ? ` (${subId + 1})` : ''}`
+    const ref = self.rules.footnote_anchor_name!(tokens, i, opts, env, self) + (subId > 0 ? `:${subId}` : '')
+    return ` <a href="#fnref${ref}" class="footnote-backref" aria-label="${escapeHtml(name)}">\u21a9\uFE0E</a>`
+  }
 
   // ::: type [title] … ::: (a longer fence, such as ::::, nests around a shorter one).
   md.block.ruler.before('fence', 'cl_container', (state, startLine, endLine, silent) => {

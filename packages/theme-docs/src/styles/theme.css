@@ -230,6 +230,10 @@ li { margin-bottom: 6px; }
 dl { margin: 0 0 16px; }
 dt { font-weight: var(--ui-weight-semibold, 600); }
 dd { margin: 2px 0 10px 1.5em; }
+/* Footnotes (#914): set apart under a rule, a size down */
+.footnotes-sep { border: 0; border-top: 1px solid var(--td-rule); margin: 32px 0 16px; }
+.footnotes { font-size: 0.9em; }
+.footnote-backref { text-decoration: none; }
 /* ==text== (#914): a tint of the accent, readable in both themes, rather than the browser's yellow */
 mark { background: color-mix(in srgb, var(--td-accent) 22%, transparent); color: inherit; padding: 0 0.15em; border-radius: var(--ui-radius-sm, 4px); }
 

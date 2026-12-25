@@ -63,3 +63,6 @@ Besides GitHub's tables, alerts and autolinks:
   Island
   : A component that runs in the browser.
   ```
+- **Footnotes** {since=0.17.0}. `[^1]` in the text, and `[^1]: …` anywhere on the page for the note[^notes]. The notes are listed at the end of the page, each with a link back to where it was referenced. Name the list and those links in another language with `markdown({ titles: { footnotes, footnoteBack } })`.
+
+[^notes]: Like this one. A note's label can be a word as well as a number; the notes are numbered in the order they're first referenced.

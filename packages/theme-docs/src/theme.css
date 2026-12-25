@@ -698,6 +698,17 @@
   dd {
     margin: 2px 0 10px 1.5em;
   }
+  .footnotes-sep {
+    border: 0;
+    border-top: 1px solid var(--td-rule);
+    margin: 32px 0 16px;
+  }
+  .footnotes {
+    font-size: 0.9em;
+  }
+  .footnote-backref {
+    text-decoration: none;
+  }
   mark {
     background: var(--td-accent);
     @supports (color: color-mix(in lab, red, red)) {

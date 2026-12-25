@@ -61,7 +61,6 @@
   },
   "devDependencies": {
     "@types/markdown-it": "^14.2.0",
-    "@types/markdown-it-footnote": "^3.0.4",
     "@types/node": "^26.6.12",
     "clarusjs": "workspace:^",
     "typescript": "^7.1.2",

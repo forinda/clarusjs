@@ -9,3 +9,9 @@ declare module 'markdown-it-deflist' {
   const deflist: PluginSimple
   export default deflist
 }
+// @types/markdown-it-footnote lags @types/markdown-it 14.2 (attribute values as numbers), so this one is declared too.
+declare module 'markdown-it-footnote' {
+  import type { PluginSimple } from 'markdown-it'
+  const footnote: PluginSimple
+  export default footnote
+}
