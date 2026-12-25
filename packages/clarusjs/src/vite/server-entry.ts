@@ -228,6 +228,8 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     // The api.bodyLimit option (#1619): BODY_LIMIT wins at run time.
     `  bodyLimit: ${JSON.stringify(options.api?.bodyLimit)},\n` +
     `  fragments: ${options.fragments === true},\n` +
+    // Each island chunk's imports (#906), listed in fragments so the navigator loads them with the island
+    (options.fragments === true && urls ? `  preloads: ${JSON.stringify(Object.fromEntries([...urls].filter(([k]) => k.endsWith('#imports')).map(([k, v]) => [k.slice(0, -8), v.split('\n')])))},\n` : '') +
     // The dev server shows a failing page's error itself; builds and production answer with the 500 page.
     `  dev: ${command === 'serve'},\n` +
     (provides.length ? `  providers: { server: ${providers('server')}, request: ${providers('request')} },\n` : '') +

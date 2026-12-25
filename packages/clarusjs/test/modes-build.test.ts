@@ -227,6 +227,20 @@ test('#906: a fragment with islands lists their chunks\' imports as modulepreloa
   expect(readFileSync(resolve(root, 'dist/client/tally/index.html'), 'utf8')).not.toContain('modulepreload')
 })
 
+// #906: a server route's fragment, rendered per request, lists the same imports: the built handler has each island
+// chunk's imports from the client build.
+test('#906: a server route\'s fragment lists its islands\' imports as the prerendered ones do', async () => {
+  const { default: handler } = await import(`${pathToFileURL(resolve(root, 'dist/server/index.mjs')).href}?t=${Date.now()}`)
+  const served = await (await handler.fetch(new Request('http://x/account/tally/index.frag.html'))).text()
+  const links = (html: string) => [...html.matchAll(/<link rel="modulepreload" href="[^"]+">/g)].map((m) => m[0])
+  const built = links(readFileSync(resolve(root, 'dist/client/tally/index.frag.html'), 'utf8'))
+  expect(built.length).toBeGreaterThan(0)
+  expect(links(served)).toEqual(built)
+  expect(served.indexOf('rel="modulepreload"')).toBeGreaterThan(served.indexOf('name="cl-build"'))
+  // a full page carries none: the browser finds its imports itself
+  expect(await (await handler.fetch(new Request('http://x/account/tally'))).text()).not.toContain('modulepreload')
+})
+
 test('#307: collapseWhitespace: false keeps template text as written at build', () => {
   const html = readFileSync(resolve(root, 'dist/client/spacing/index.html'), 'utf8')
   expect(html).toContain('<p>\n        Indented    text\n    </p>')

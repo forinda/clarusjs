@@ -283,6 +283,15 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // its CSS by both keys too, as server-entry.ts looks the chunk up
       if (sheets.length) for (const k of [key, real(resolve(root, file!)) + `?${query}`]) built.set(`${k}#css`, sheets.map((f) => base + f).join('\n'))
     }
+    // What each entry chunk imports, and those theirs (#906): a fragment lists them for the islands it holds
+    const importsOf = (key: string, into: string[] = []): string[] => {
+      for (const k of manifest[key]?.imports ?? []) if (manifest[k] && !into.includes(base + manifest[k].file)) into.push(base + manifest[k].file), importsOf(k, into)
+      return into
+    }
+    for (const [key, chunk] of Object.entries(manifest)) {
+      const deps = chunk.isEntry ? importsOf(key).filter((u) => u !== base + chunk.file) : []
+      if (deps.length) built.set(`${base + chunk.file}#imports`, deps.join('\n'))
+    }
     return built
   }
   let devServer: ViteDevServer | undefined

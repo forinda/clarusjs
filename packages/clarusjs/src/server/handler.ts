@@ -577,6 +577,8 @@ export function createHandler(
     bodyLimit?: number
     /** URL of the fragment navigation script (with fragments on, every static and server page loads it). */
     navUrl?: string
+    /** Each island chunk's URL → the URLs it imports, from the client build (#906): a fragment lists them as modulepreload links. */
+    preloads?: Record<string, string[]>
     /** The build's id (a hash of the client entries' URLs), written into pages and fragments with fragments on (#923). */
     build?: string
     /** URL of the stylesheet with every component's <style>, linked from every page. */
@@ -728,6 +730,13 @@ export function createHandler(
   const loaderUrl = options.loaderUrl ?? '/cl-loader.js'
   // A fragment from another deploy than the page's is refused by the navigator, which then loads the page (#923).
   const buildMeta = options.build && options.fragments ? `<meta name="cl-build" content="${escape(options.build)}">` : ''
+  // #906: what the fragment's islands that attach at once import, so the navigator loads it with them (navigate.ts
+  // preload()) rather than one level per round trip. Its page needs none: the browser reads the imports as it parses.
+  const preloadLinks = (visible: string) => {
+    const srcs = [...visible.matchAll(/<cl-island\b([^>]*)>/g)].filter((m) => !/\sa="/.test(m[1]!)).map((m) => /\ssrc="([^"]+)"/.exec(m[1]!)?.[1] ?? '')
+    const deps = [...new Set(srcs.flatMap((src) => options.preloads?.[src] ?? []))].filter((d) => !srcs.includes(d))
+    return deps.map((d) => `<link rel="modulepreload" href="${escape(d)}">`).join('')
+  }
 
   function match(pathname: string): { route: Route; params: Params } | null {
     for (const route of routes) {
@@ -1281,7 +1290,7 @@ export function createHandler(
       if (wantsFrag) {
         // The page's stylesheet links go right after its title, so fragment navigation can load any that are missing;
         // then its keyed head tags (#849 P8), which it swaps in for the old page's.
-        const fragment = toFragment(html).replace(/^(<title\b[^>]*>[\s\S]*?<\/title\s*>)/i, (t) => t + pageLinks(found.route) + buildMeta + fragmentTags(html, mask))
+        const fragment = toFragment(html).replace(/^(<title\b[^>]*>[\s\S]*?<\/title\s*>)/i, (t) => t + pageLinks(found.route) + buildMeta + preloadLinks(mask(html)) + fragmentTags(html, mask))
         return new Response(head ? null : fragment, { status, headers: { 'content-type': 'text/html; charset=utf-8' } })
       }
       const visible = mask(html)
