@@ -16,9 +16,13 @@ Vite runs it (`vite`, `vite build`).
   endpoint under its folder (outer folders first). Return a `Response` (`redirect('/sign-in')`, or
   `error(403)` for the site's `403.tscl` at 403, from `clarusjs/server`) to answer instead; return nothing to go on. The routes it guards must be `'server'` (in
   `vite.config.ts`, `routes: { '/members/*': 'server' }`): a page built once can't be guarded per visitor.
-- `src/pages/api/items.ts`: an endpoint, at its file's route. It exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE`:
-  `export const POST: RequestHandler = async ({ request, locals }) => Response.json(await save(await request.json()))`.
-  Islands call it with `fetch('/api/items')`; secrets and tokens stay there.
+- `src/pages/api/items.ts`: an endpoint, at its file's route: `GET`, `POST`, `PUT`, `PATCH`, `DELETE` exports, each a
+  `defineHandler()` from `clarusjs/server`. Its schemas (Zod, Valibot: any Standard Schema) check `params`, `query` and
+  `body` before it runs (a refusal answers 400 with the issues), and what it returns is sent as JSON. Secrets stay here.
+  For uploads, `files: { field({ filename, type, stream }) { … } }` streams each file to its handler as it arrives;
+  `bodyLimit` (1 MB by default) raises the cap. `fail(400, { errors: { field: 'message' } })` answers with field errors.
+  A page's own form POST goes in its `.load.ts`, as `export const POST = defineHandler(…)`.
+  `export const POST = defineHandler({ body: z.object({ title: z.string() }) }, ({ body }) => ({ item: save(body) }))`
 - `src/components/`, `src/layouts/`: components. `x.load.ts` next to a component loads its own data the same way.
 - `src/stores/`: state shared between islands (`.ts` modules exporting `state()` values).
 - How each route renders is set in `vite.config.ts`: `clarusjs({ routes: { '/account/*': 'server' } })`. Routes are
@@ -119,6 +123,16 @@ or `@catch` when it settles, and starts again when what the promise reads change
 
 For data the page needs when it loads, use `load()` on the server instead.
 
+### Calling the server
+
+Islands call endpoints with `clarusjs/fetch`, never a hand-written `fetch()`:
+
+- `api('/api/items', 'POST', { body })` calls one by its route, typed from its schemas (a wrong route, method or body is
+  a type error). A refusal throws a `ResponseError` whose `data` holds the issues.
+- `action((input, { signal }) => api(…))` gives a call its state for the template: `run()`, `pending`, `error`,
+  `result`; a second click while one runs shares it. `resource()` is the same for data read on load, cached by key.
+- `upload(url, { body: file, onProgress })` sends a file with its progress.
+
 ### Forms
 
 `form()` from `clarusjs/forms` checks a form: the browser's constraints (`required`, `type="email"`…) and a schema
@@ -127,15 +141,21 @@ For data the page needs when it loads, use `load()` on the server instead.
 ```tscl
 <script lang="ts">
   import { form } from 'clarusjs/forms'
+  import { api, type ResponseError } from 'clarusjs/fetch'
   let signup = state({ email: '' })
   let failed = state('')
   const f = form(signup, {
     submit: async (values) => {
       failed = ''
-      // A failed request (a 503) resolves; no network rejects. Say either apart from the fields: a field error would
-      // block sending the same values again. Return { errors } only for what the server rejected (a taken email).
-      const r = await fetch('/api/signup', { method: 'POST', body: JSON.stringify(values) }).catch(() => null)
-      if (!r?.ok) failed = "Couldn't sign up. Try again."
+      try {
+        await api('/api/signup', 'POST', { body: values })
+      } catch (e) {
+        // The endpoint's fail(409, { errors: { email: 'Taken' } }) goes next to its field. A failed request (a 503, no
+        // network) goes above the form: a field error would block sending the same values again.
+        const errors = ((e as ResponseError).data as { errors?: Record<string, string> } | undefined)?.errors
+        if (errors) return { errors }
+        failed = "Couldn't sign up. Try again."
+      }
     },
   })
 </script>
@@ -153,6 +173,13 @@ For data the page needs when it loads, use `load()` on the server instead.
 Put the message after the `<label>`, not inside it, or it becomes part of the field's name. Without a `submit`
 option, a valid form is sent as usual, to its `action`. Steps (`[data-cl-step][id]` sections, `f.next()`) make a
 multistep form.
+
+### Before building a widget
+
+`@clarusjs/ui-primitives` has accessible dialogs, menus, comboboxes, tabs, toasts, date fields, sortable and virtual
+lists and table helpers, keyboard and focus included: look there before building one. Environment variables: server
+code reads `process.env`, the browser only `import.meta.env.VITE_*`; declare them in the plugin's `env` option (or a
+`defineEnv()` contract from `clarusjs/env`) so a missing one fails the build.
 
 ### Styles
 
