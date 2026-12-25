@@ -16,9 +16,12 @@ const safeJson = (json: string) => json.replace(/</g, '\\u003c')
 
 type PageModule = { render(props?: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> } }): string | Promise<string> }
 
-/** Each render's component loader data (#97), read by loaded() (runtime/server.ts) across awaits (#430). */
-const loadedStore = new AsyncLocalStorage<Map<string, object>>()
-;(globalThis as { __clLoadedStore?: AsyncLocalStorage<Map<string, object>> }).__clLoadedStore = loadedStore
+/**
+ * Each render's component loader data (#97), read by loaded() (runtime/server.ts) across awaits (#430). One per process,
+ * as the stores below: a built server bundles this module, and an app's own import of clarusjs/server loads a second
+ * copy from node_modules, which must not take loaded()'s store away from the renders (#1816).
+ */
+const loadedStore = ((globalThis as { __clLoadedStore?: AsyncLocalStorage<Map<string, object>> }).__clLoadedStore ??= new AsyncLocalStorage())
 /** Each request's site base, for h() (server/views.ts): per handler, across awaits. */
 const viewBase = ((globalThis as { __clViewBase?: AsyncLocalStorage<string> }).__clViewBase ??= new AsyncLocalStorage<string>())
 /**
