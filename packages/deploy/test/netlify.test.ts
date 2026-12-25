@@ -196,12 +196,18 @@ test('a server-rendered 404 page: _redirects rules on a server route\'s path nev
     'src/pages/index.tscl': '<h1>Home</h1>',
     'src/pages/404.tscl': '<h1>Lost</h1>',
     'src/pages/hello.tscl': '<h1>Hello {{ "server" }}</h1>',
-    'public/_redirects': '/hello /us 302 Country=us\n/gone /  301\n',
+    'src/pages/posts/[slug].tscl': '@input slug: string\n<h1>Post {{ slug }}</h1>',
+    'src/pages/posts/[slug].load.ts': 'export const load = ({ params }) => ({ slug: params.slug })',
+    // Splats and placeholders are patterns: one that can match a server route's path keeps the function there
+    'public/_redirects': [
+      '/hello /us 302 Country=us', '/posts/* /us 302 Country=us', '/posts/:id/edit /e 302', '/:any /fr 302 Language=fr', '/* /x 302 Role=admin',
+      '/gone /  301', '/old/* /new/:splat 301', '/hello/:x /h 301',
+    ].join('\n'),
   }, 'clarus-netlify-404-cond-')
   await (await createBuilder({ root: app, configFile: false, customLogger: quiet, plugins: [
-    clarusjs({ routes: { '/*': 'static', '/404': 'server', '/hello': 'server' } }),
+    clarusjs({ routes: { '/*': 'static', '/404': 'server', '/hello': 'server', '/posts/*': 'server' } }),
     netlify(),
   ] })).buildApp()
   const fn = await import(`${pathToFileURL(resolve(app, '.netlify/v1/functions/clarusjs-server.mjs')).href}?t=${Date.now()}`)
-  expect(fn.config.excludedPath).toEqual(['/gone'])
+  expect(fn.config.excludedPath).toEqual(['/posts/:id/edit', '/gone', '/old/*', '/hello/:x']) // /posts/[slug] is one segment deep
 }, 120_000)

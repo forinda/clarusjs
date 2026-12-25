@@ -182,12 +182,27 @@ function writeNetlifyFunction(root: string, serverEntry: string, serverRoutes: A
  * ponytail: under a base, the rewrite mapping it onto the files is a _redirects rule a catch-all would shadow, so no
  * catch-all there: unknown paths under a base still get Netlify's 404. Upgrade: map the base in the function.
  */
+/**
+ * Whether a _redirects path (`/old`, `/blog/:id`, `/docs/*`: a pattern) can match a path the route serves: compared
+ * segment by segment, a placeholder or a route's param matches any one segment, a splat or a catch-all any rest. A
+ * fragment's index.frag.html is a segment past the page's.
+ */
+function overlaps(from: string, route: AdapterRoute): boolean {
+  const r = from.split('/').filter(Boolean)
+  const s = route.segments.filter((seg) => seg.text !== '')
+  const match = (i: number, j: number): boolean => {
+    if (r[i] === '*' || (j < s.length && s[j]!.param?.rest)) return true
+    if (i === r.length || j === s.length) return i === r.length ? j === s.length : j === s.length && i === r.length - 1 && r[i] === 'index.frag.html'
+    return (r[i]!.startsWith(':') || !!s[j]!.param || r[i] === s[j]!.text) && match(i + 1, j + 1)
+  }
+  return match(0, 0)
+}
+
 function netlifyConfig(serverRoutes: AdapterRoute[], fragments: boolean, prefix: string, redirects: string[]): { path: string[]; excludedPath?: string[]; preferStatic: true } {
   const path = serverRoutes.flatMap((r) => netlifyPaths(r, fragments).flatMap((p) => prefix && p === '/' ? [literal(prefix), `${literal(prefix)}/`] : literal(prefix) + p))
   if (prefix || !serverRoutes.some((r) => r.path === '/404')) return { path, preferStatic: true }
   // A redirect's path is left out of the function, so its _redirects rule answers, unless a server route serves it:
   // the function always ran first there, and a conditional rule (Country=us) only covers some of its requests.
-  const served = path.map((p) => new URLPattern({ pathname: p }))
-  const excluded = redirects.filter((from) => !served.some((p) => p.test({ pathname: from })))
+  const excluded = redirects.filter((from) => !serverRoutes.some((r) => overlaps(from, r)))
   return { path: [...path, '/*'], ...(excluded.length ? { excludedPath: excluded } : {}), preferStatic: true }
 }
