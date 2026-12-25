@@ -5,6 +5,7 @@ import { pagesIn, pagesNav } from '@clarusjs/theme-docs/nav.ts'
 import { readPages } from '@clarusjs/theme-docs/vite.js'
 import { sidebar } from '../src/sidebar.ts'
 import AxeBuilder from '@axe-core/playwright'
+import { axe, sitemapPaths } from './helpers.ts'
 
 // The site's sidebar, built the way themeDocs() and nav.ts build it, from the pages as read before the run started
 // (pages.setup.ts, #1672: hmr.spec edits a page meanwhile); read here when run without the setup.
@@ -22,17 +23,6 @@ const pages = [{ path: '/', title: 'clarusjs' }, ...items(sections)]
 const guides = docs.filter((d) => d.path !== '/repl')
 // axe reads computed colours: let animations (a lesson step fading in) finish first, or it sees them mid-fade. Only
 // ones that end: a loop (the home's rockets bobbing) or a scroll-driven one never does.
-const axe = async (page: Page) => {
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.timeline instanceof DocumentTimeline && a.effect?.getComputedTiming().iterations !== Infinity)
-        .map((a) => a.finished),
-    ),
-  )
-  return new AxeBuilder({ page })
-}
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** Collect console errors and script requests while visiting a page. */
@@ -3291,45 +3281,6 @@ test('#372: the home is a bento grid: live islands in cards, columns on desktop,
   expect(new Set(lefts).size).toBe(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
-
-// Every page, as a phone (light) and a desktop (dark) see it: no WCAG 2.2 AA or best-practice violation axe finds.
-// (A full audit found the phone search button unnamed, small lesson segments, unfocusable scrolling tables and low
-// contrast in dark mode, each only in one of these two.)
-// In slices that run in parallel: all the pages in one test took 2–3.5 minutes and timed out under load. The page list
-// comes from the built sitemap, so it is read when a test runs (the build comes after the tests are listed).
-const AXE_SLICES = 8
-const sitemapPaths = () => [...readFileSync(new URL('../dist/client/sitemap.xml', import.meta.url), 'utf8').matchAll(/<loc>https?:\/\/[^/<]+(\/[^<]*)<\/loc>/g)].map((m) => m[1]!)
-// Slice i of n: every n-th page from the i-th, so slow pages (the long guides sit together) spread across the slices.
-const axeSlice = (paths: string[], i: number) => paths.filter((_, n) => n % AXE_SLICES === i)
-
-test('a11y: the axe slices together cover every page in the sitemap, once', () => {
-  const paths = sitemapPaths()
-  expect(paths.length).toBeGreaterThan(50)
-  expect(Array.from({ length: AXE_SLICES }, (_, i) => axeSlice(paths, i)).flat().sort()).toEqual([...paths].sort())
-})
-
-for (const [label, viewport, colorScheme] of [['phone, light', { width: 390, height: 800 }, 'light'], ['desktop, dark', { width: 1280, height: 900 }, 'dark']] as const) {
-  for (let slice = 0; slice < AXE_SLICES; slice++) {
-    test(`a11y: every page passes axe (${label}) [${slice + 1}/${AXE_SLICES}]`, async ({ browser }) => {
-      test.setTimeout(120_000)
-      const paths = axeSlice(sitemapPaths(), slice)
-      expect(paths.length).toBeGreaterThan(0)
-      const context = await browser.newContext({ viewport, colorScheme, reducedMotion: 'reduce' })
-      const page = await context.newPage()
-      const failures: string[] = []
-      for (const path of paths) {
-        await page.goto(path)
-        // No transitions: the reduced-motion rule makes every change a 0.01ms one, so a button leaving [disabled] when
-        // its data arrives keeps its disabled colours for a frame, and axe measuring that frame fails contrast.
-        await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important }' })
-        const { violations } = await (await axe(page)).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
-        for (const v of violations) failures.push(`${path} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
-      }
-      await context.close()
-      expect(failures).toEqual([])
-    })
-  }
-}
 
 test('icons: <icon> is inline SVG, 1em high, hidden from screen readers, with no script for it', async ({ page }) => {
   const scripts: string[] = []

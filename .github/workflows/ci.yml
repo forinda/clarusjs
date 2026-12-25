@@ -125,12 +125,15 @@ jobs:
           REQUIRE_RUNTIMES: '1'
 
   docs:
-    # Two shards (#891 P4), each building the site for its half of the tests; the checks and the base suite run once.
-    name: Docs site (build + browser tests, ${{ matrix.shard }}/2)
+    # Four jobs (#891 P4), each building the site: the page-wide axe tests (@axe, about 45 s each, e2e/a11y.spec.ts)
+    # in two shards of their own, and the rest in two. Playwright shards in test order, not by time, so with one
+    # split the axe tests all landed in one half (10 min, against 3). The checks and the base suite run once.
+    name: Docs site (build + browser tests, ${{ matrix.part }} ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
+        part: [rest, axe]
         shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
@@ -140,17 +143,17 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - if: matrix.shard == 1
+      - if: matrix.part == 'rest' && matrix.shard == 1
         run: pnpm docs:check
       - run: pnpm --filter @clarusjs/docs exec playwright install --with-deps chromium
-      - run: pnpm --filter @clarusjs/docs test:e2e --shard=${{ matrix.shard }}/2
+      - run: pnpm --filter @clarusjs/docs test:e2e ${{ matrix.part == 'axe' && '--grep @axe' || '--grep-invert @axe' }} --shard=${{ matrix.shard }}/2
       # the same site under a base (/clarusjs/, as on GitHub Pages): every link, file and script stays under it
-      - if: matrix.shard == 1
+      - if: matrix.part == 'rest' && matrix.shard == 1
         run: pnpm --filter @clarusjs/docs test:e2e:base
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-${{ matrix.shard }}
+          name: playwright-report-${{ matrix.part }}-${{ matrix.shard }}
           path: packages/docs/test-results
 
   devtools:
