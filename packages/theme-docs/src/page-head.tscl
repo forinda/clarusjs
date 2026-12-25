@@ -32,6 +32,10 @@
   <meta name="description" content="{{ props.description }}" />
 }
 <title>{{ props.title }}</title>
+{{-- A docs page is an article, as its TechArticle says; the framework's default, website, stays on the home page (#852). --}}
+@if (props.url !== '/') {
+  <meta property="og:type" content="article" />
+}
 @if (props.config.siteUrl) {
   <script type="application/ld+json">
     {{ { '@context': 'https://schema.org', '@type': 'TechArticle', headline: props.title, description: props.description, url: `${props.config.siteUrl}${props.url === '/' ? '' : props.url}` } }}

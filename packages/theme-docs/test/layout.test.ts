@@ -76,6 +76,14 @@ test('#852: <meta charset> is the first thing in <head>, before the theme\'s inl
   }
 })
 
+test('#852·3: a page or lesson is an article to social cards (og:type), as its TechArticle says; the home page stays a website', () => {
+  for (const page of ['guide/start', 'learn/one']) {
+    const built = readFileSync(resolve(root, `dist/client/${page}/index.html`), 'utf8')
+    expect(built.match(/<meta property="og:type" content="[^"]*">/g), page).toEqual(['<meta property="og:type" content="article">'])
+  }
+  expect(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')).not.toContain('content="article"')
+})
+
 test('header: brand, section links with the current one marked, social icon links, ⋯ menu, ☰ for the drawer', () => {
   expect(html).toMatch(/<a class="td-brand" href="\/"><span>acme<span class="td-js">\.dev<\/span><\/span><\/a>/)
   expect(html).toContain('<a href="/guide/start" aria-current="true">Guide</a>')
