@@ -161,3 +161,30 @@ test('forceRedirects: the redirects option\'s lines get 301!, under a base too; 
   await (await createBuilder({ root: dir, configFile: false, customLogger: quiet, plugins: [clarusjs({ redirects: { '/old': '/new' } }), netlify()] })).buildApp()
   expect(readFileSync(resolve(dir, 'dist/client/_redirects'), 'utf8')).toContain('/old /new 301\n')
 }, 120_000)
+
+test('a server-rendered 404 page answers unknown paths: the function at /*, static files first, _redirects kept', async () => {
+  const app = site({
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'src/pages/about.tscl': '<h1>About</h1>',
+    'src/pages/404.tscl': '<h1>Lost: {{ "server" }}</h1>',
+    // A static route: only its entries are pages, so the function never renders another (a draft entries() left out)
+    'src/pages/posts/[slug].tscl': '@input slug: string\n<h1>Post {{ slug }}</h1>',
+    'src/pages/posts/[slug].load.ts': "export const entries = () => { globalThis.__clEntriesRan = (globalThis.__clEntriesRan ?? 0) + 1; return [{ slug: 'hello' }] }\nexport const load = ({ params }) => ({ slug: params.slug })",
+  }, 'clarus-netlify-404-')
+  await (await createBuilder({ root: app, configFile: false, customLogger: quiet, plugins: [
+    clarusjs({ routes: { '/*': 'static', '/404': 'server' }, redirects: { '/old': '/about' } }),
+    netlify(),
+  ] })).buildApp()
+  const fn = await import(`${pathToFileURL(resolve(app, '.netlify/v1/functions/clarusjs-server.mjs')).href}?t=${Date.now()}`)
+  expect(fn.config.path).toContain('/*')
+  expect(fn.config.preferStatic).toBe(true) // /about is still the file
+  expect(fn.config.excludedPath).toEqual(['/old']) // its _redirects rule still answers
+  const res = await fn.default(new Request('https://site.example/nope'))
+  expect(res.status).toBe(404)
+  expect(unscoped(await res.text())).toContain('<h1>Lost: server</h1>')
+  delete (globalThis as { __clEntriesRan?: number }).__clEntriesRan // the build's prerender ran it
+  const draft = await fn.default(new Request('https://site.example/posts/draft'))
+  expect(draft.status).toBe(404)
+  expect((globalThis as { __clEntriesRan?: number }).__clEntriesRan, 'a static route\'s entries() ran at request time').toBeUndefined()
+  expect(await draft.text()).not.toContain('Post draft')
+}, 120_000)

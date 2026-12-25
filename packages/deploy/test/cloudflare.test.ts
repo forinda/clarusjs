@@ -198,3 +198,39 @@ test('#1613: an endpoint gets the Worker\'s env and ctx as platform: a var and a
   const got = await mf.dispatchFetch('http://x.test/api/bucket/note.txt')
   expect(await got.json()).toEqual({ text: 'hello r2', greeting: 'from-cloudflare', waits: 'function' })
 })
+
+test('a server-rendered 404 page answers unknown paths: every path reaches the worker (not the hashed assets), files first', async () => {
+  const app = site({
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'src/pages/about.tscl': '<h1>About</h1>',
+    'src/pages/404.tscl': '<h1>Lost: {{ "server" }}</h1>',
+    // A static route: only its entries are pages, so the function never renders another (a draft entries() left out)
+    'src/pages/posts/[slug].tscl': '@input slug: string\n<h1>Post {{ slug }}</h1>',
+    'src/pages/posts/[slug].load.ts': "export const entries = () => { globalThis.__clEntriesRan = (globalThis.__clEntriesRan ?? 0) + 1; return [{ slug: 'hello' }] }\nexport const load = ({ params }) => ({ slug: params.slug })",
+    'src/components/clicker.tscl': '<script>let n = state(0)</script><button type="button" (click)="n++">{{ n }}</button>',
+  })
+  await (await createBuilder({ root: app, configFile: false, customLogger: quiet, plugins: [cloudflare(), clarusjs({ routes: { '/*': 'static', '/404': 'server' } })] })).buildApp()
+  const out = resolve(app, 'dist/client')
+  expect(existsSync(resolve(out, '404.html'))).toBe(false)
+  expect(JSON.parse(readFileSync(resolve(out, '_routes.json'), 'utf8'))).toEqual({ version: 1, include: ['/*'], exclude: existsSync(resolve(out, 'assets')) ? ['/assets/*'] : [] })
+  const files = (request: { url: string }) => {
+    const path = decodeURIComponent(new URL(request.url).pathname)
+    for (const file of [path, `${path.replace(/\/?$/, '/')}index.html`]) {
+      const at = resolve(out, `.${file}`)
+      if (existsSync(at) && statSync(at).isFile()) return new MfResponse(readFileSync(at), { headers: { 'content-type': 'text/html' } })
+    }
+    return new MfResponse('Not Found', { status: 404 })
+  }
+  const lost = worker(out, { env: { ASSETS: { type: 'fetcher', handler: files } } })
+  try {
+    const missing = await lost.dispatchFetch('https://site.example/nope')
+    expect(missing.status).toBe(404)
+    expect(unscoped(await missing.text())).toContain('<h1>Lost: server</h1>')
+    expect(unscoped(await (await lost.dispatchFetch('https://site.example/about')).text())).toContain('<h1>About</h1>')
+    const draft = await lost.dispatchFetch('https://site.example/posts/draft')
+    expect(draft.status).toBe(404)
+    expect(await draft.text()).not.toContain('Post draft')
+  } finally {
+    await lost.dispose()
+  }
+}, 120_000)
