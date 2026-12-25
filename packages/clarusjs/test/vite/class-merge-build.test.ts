@@ -31,3 +31,11 @@ test('#825 P6: the built page\'s classes go through the classMerge module; the b
   const js = readdirSync(resolve(root, 'dist/client'), { recursive: true }).map(String).filter((f) => f.endsWith('.js'))
   for (const f of js) expect(readFileSync(resolve(root, 'dist/client', f), 'utf8'), f).not.toContain('merged-by-app')
 }, 120_000)
+
+test('#825 P6: a classMerge module with no default function fails the build, rather than merging nothing', async () => {
+  const root = site({
+    'src/class-merge.ts': 'export const merge = (own: string, passed: string) => `${own} ${passed}`\n',
+    'src/pages/index.tscl': '<main>x</main>\n',
+  })
+  await expect(build(root, { classMerge: 'src/class-merge.ts' })).rejects.toThrow("classMerge: src/class-merge.ts has no default export (a function (own, passed) => string)")
+}, 120_000)
