@@ -42,8 +42,10 @@ export function configurePreview(server: PreviewServer): () => void {
       try {
         const entry = resolve(server.config.root, SERVER_OUT, 'index.mjs')
         if (!existsSync(entry)) return next()
-        const app = (await import(pathToFileURL(entry).href)) as { default: { fetch(r: Request, platform: object): Promise<Response>; isServerPath(p: string): boolean; bodyLimit?: number; routeBodyLimit?(p: string, m: string): Promise<number | undefined> } }
-        if (!app.default.isServerPath((req.url ?? '/').split('?')[0]!)) return next()
+        const app = (await import(pathToFileURL(entry).href)) as { default: { fetch(r: Request, platform: object): Promise<Response>; isServerPath(p: string): boolean; serverRoutes?: string[]; bodyLimit?: number; routeBodyLimit?(p: string, m: string): Promise<number | undefined> } }
+        // a 404 page rendered per request has no 404.html: what no file answered is the handler's, which renders it (#1821)
+        const notFound = !!app.default.serverRoutes?.includes('/404') && !existsSync(resolve(outDir, '404.html'))
+        if (!app.default.isServerPath((req.url ?? '/').split('?')[0]!) && !notFound) return next()
         // The build's limit (api.bodyLimit, BODY_LIMIT winning) (#1619)
         const most = (await app.default.routeBodyLimit?.(requestUrl(req), req.method ?? 'GET')) ?? bodyLimit(undefined, app.default.bodyLimit)
         const no = refused(req, most)

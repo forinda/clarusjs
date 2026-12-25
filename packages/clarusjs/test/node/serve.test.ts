@@ -539,6 +539,23 @@ test('a refused request (body declared over the limit, TRACE) is answered with p
   try { await check(pv.resolvedUrls!.local[0]!.replace(/\/$/, '')) } finally { await pv.close() }
 }, 120_000)
 
+// #1821: with every route 'server', the 404 page is one too, so there's no 404.html: an unknown path is the handler's
+// to answer, with the site's 404 page, in clarusjs serve and vite preview alike.
+test('a server-rendered 404 page answers unknown paths, from serve() and vite preview', async () => {
+  const root = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/404.tscl': '<h1>Nothing here</h1>' })
+  await build(root, { routes: { '/*': 'server' } })
+  const check = async (origin: string) => {
+    const res = await fetch(`${origin}/nowhere`)
+    expect(res.status).toBe(404)
+    expect(await res.text()).toContain('Nothing here')
+    expect((await fetch(`${origin}/nowhere`, { method: 'HEAD' })).status).toBe(404)
+  }
+  const server = await serve({ root, port: 0, host: '127.0.0.1' })
+  try { await check(`http://127.0.0.1:${(server.address() as AddressInfo).port}`) } finally { await new Promise((done) => server.close(done)) }
+  const pv = await preview({ root, configFile: false, logLevel: 'silent', preview: { port: 0, host: '127.0.0.1' }, plugins: [clarusjs({ routes: { '/*': 'server' } })] })
+  try { await check(pv.resolvedUrls!.local[0]!.replace(/\/$/, '')) } finally { await pv.close() }
+}, 120_000)
+
 // #869·8: replicas built separately (different mtimes) agree on a file's ETag, and If-None-Match takes a list.
 describe('#869: serve() ETags from the content', () => {
   const dist = () => {

@@ -23,7 +23,7 @@ const TYPES: Record<string, string> = {
 // Files and folders the build leaves for hosts, not visitors (compared in lower case: some file systems ignore case).
 const HIDDEN = new Set(['_headers', '_redirects', '_routes.json', '.assetsignore', '_worker.js'])
 
-type App = { fetch(request: Request, platform?: NodePlatform): Promise<Response>; isServerPath(pathname: string): boolean; base?: string; site?: string; bodyLimit?: number; routeBodyLimit?(url: string, method: string): Promise<number | undefined> }
+type App = { fetch(request: Request, platform?: NodePlatform): Promise<Response>; isServerPath(pathname: string): boolean; serverRoutes?: string[]; base?: string; site?: string; bodyLimit?: number; routeBodyLimit?(url: string, method: string): Promise<number | undefined> }
 
 /** @stability stable @see https://clarusjs.com/guide/deploy#node */
 export type ServeOptions = {
@@ -251,7 +251,10 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     const readable = req.method === 'GET' || req.method === 'HEAD'
     const file = inBase !== undefined && readable && options.static !== false ? fileFor(inBase) : undefined
     if (file) return sendFile(req, res, file, pathname)
-    if (app && inBase !== undefined && app.isServerPath(inBase)) {
+    // A 404 page rendered per request has no 404.html: what nothing else answers is the handler's, which renders it
+    // (#1821). Not as a middleware: there the host's own routes come next.
+    const handlerNotFound = () => (!next || options.notFound) && !!app?.serverRoutes?.includes('/404') && !fileFor('/404.html')
+    if (app && inBase !== undefined && (app.isServerPath(inBase) || handlerNotFound())) {
       if (unknownHost) return forbidden()
       try {
         // The handler's routes are base-free, as in vite preview: the same path (still %-escaped), without the base.
