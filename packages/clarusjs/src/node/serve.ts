@@ -254,7 +254,8 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     // A 404 page rendered per request has no 404.html: what nothing else answers is the handler's, which renders it
     // (#1821). Not as a middleware: there the host's own routes come next.
     const handlerNotFound = () => (!next || options.notFound) && !!app?.serverRoutes?.includes('/404') && !fileFor('/404.html')
-    if (app && inBase !== undefined && (app.isServerPath(inBase) || handlerNotFound())) {
+    const owned = app && inBase !== undefined && app.isServerPath(inBase)
+    if (app && inBase !== undefined && (owned || handlerNotFound())) {
       if (unknownHost) return forbidden()
       try {
         // The handler's routes are base-free, as in vite preview: the same path (still %-escaped), without the base.
@@ -263,7 +264,8 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
         const most = (await app.routeBodyLimit?.(requestUrl(req, origin), req.method ?? 'GET')) ?? limit
         const no = refused(req, most)
         if (no) return sendRefusal(res, no)
-        const response = await app.fetch(toRequest(req, { origin, limit: most, res }), { req, res })
+        // not a route's path: the 404 page itself, without matching a route (a static one's entries() mustn't run)
+        const response = await app.fetch(toRequest(req, { origin, limit: most, res }), owned ? { req, res } : { req, res, [Symbol.for('clarusjs.not-found')]: true })
         withRules(res, pathname)
         return await sendResponse(res, response)
       } catch (err) {
