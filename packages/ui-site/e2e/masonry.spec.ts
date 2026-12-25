@@ -1,6 +1,5 @@
 // Masonry: items in columns at their own heights (CSS multi-column: no JavaScript), as many columns as fit.
 import { expect, test } from '@playwright/test'
-import { axeViolations, modes, pageIn } from './helpers.ts'
 
 const columnsOf = (items: import('@playwright/test').Locator) =>
   items.evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().left))).size)
@@ -41,11 +40,3 @@ test('the introduction shows it among its tiles', async ({ page }) => {
   await page.goto('/components')
   await expect(page.locator('[data-showcase] a[href="/components/masonry"]')).toBeVisible()
 })
-
-for (const mode of modes) {
-  test(`/components/masonry passes axe (${mode.label})`, async ({ browser }) => {
-    const page = await pageIn(browser, mode)
-    await page.goto('/components/masonry')
-    expect(await axeViolations(page)).toEqual([])
-  })
-}

@@ -1,6 +1,5 @@
 // The chart (no JavaScript) and the interactive chart (range switch, tooltip by pointer and keys).
 import { expect, test } from '@playwright/test'
-import { axeViolations, modes, pageIn } from './helpers.ts'
 
 test('/components/chart: an area chart and a bar chart, named images, coloured by the chart tokens', async ({ page }) => {
   await page.goto('/components/chart')
@@ -69,12 +68,3 @@ test('chart-interactive: the tooltip follows the pointer', async ({ page }) => {
   await page.mouse.move(box.x + 2, box.y + box.height / 2)
   await expect(tip.locator('strong')).not.toHaveText(last!)
 })
-
-for (const mode of modes) for (const name of ['chart', 'chart-interactive']) {
-  test(`/components/${name} has no accessibility violations (${mode.label})`, async ({ browser }) => {
-    const page = await pageIn(browser, mode)
-    await page.goto(`/components/${name}`)
-    expect(await axeViolations(page)).toEqual([])
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  })
-}

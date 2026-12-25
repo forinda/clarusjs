@@ -1,6 +1,5 @@
 // Typography: one stylesheet that styles plain HTML (Markdown's, a CMS's) inside data-part="prose". No JavaScript.
 import { expect, test } from '@playwright/test'
-import { axeViolations, modes, pageIn } from './helpers.ts'
 
 const css = (l: import('@playwright/test').Locator, prop: string) =>
   l.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop)
@@ -32,11 +31,3 @@ test('spacing: the first child has no top margin, and blocks are spaced apart', 
   expect(await px(prose.locator('> :first-child'), 'margin-top')).toBe(0)
   expect(await px(prose.locator('> p').first(), 'margin-bottom')).toBeGreaterThan(0)
 })
-
-for (const mode of modes) {
-  test(`/components/typography passes axe (${mode.label})`, async ({ browser }) => {
-    const page = await pageIn(browser, mode)
-    await page.goto('/components/typography')
-    expect(await axeViolations(page)).toEqual([])
-  })
-}

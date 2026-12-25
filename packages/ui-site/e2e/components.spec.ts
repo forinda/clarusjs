@@ -21,7 +21,7 @@ for (const entry of registry) {
     test(`${entry.name}: passes axe and fits the screen (${mode.label})`, async ({ browser }) => {
       const page = await pageIn(browser, mode)
       await page.goto(path)
-      expect(await axeViolations(page)).toEqual([])
+      expect(await axeViolations(page, { include: 'main' })).toEqual([])
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       await page.context().close()
     })

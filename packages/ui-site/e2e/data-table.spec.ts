@@ -1,6 +1,5 @@
 // Data table: data-table.ts's helpers behind a table; its state lives in the URL, so a link brings it back.
 import { expect, test } from '@playwright/test'
-import { axeViolations, modes, pageIn } from './helpers.ts'
 
 async function open(page: import('@playwright/test').Page, query = '') {
   await page.goto('/components/data-table' + query)
@@ -48,14 +47,6 @@ test('pages of 5, with where you are; a link with the state in it opens on that 
   await expect(demo.getByRole('button', { name: /^Sales \d+$/ })).toHaveAttribute('aria-pressed', 'true')
   await expect(demo.locator('th:has(#people-sort-joined)')).toHaveAttribute('aria-sort', 'descending')
 })
-
-for (const mode of modes) {
-  test(`/components/data-table passes axe (${mode.label})`, async ({ browser }) => {
-    const page = await pageIn(browser, mode)
-    await page.goto('/components/data-table')
-    expect(await axeViolations(page)).toEqual([])
-  })
-}
 
 test('selection: Shift-click selects a range; the header checkbox goes indeterminate, then selects or clears them all', async ({
   page,
