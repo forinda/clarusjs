@@ -458,7 +458,7 @@ test('#40: a page links the stylesheets it imports, processed and hashed by Vite
 // 5 KB (batch 31, pre-approved, 2026-12-16): events(), ndjson() and upload() (#1612) take the whole module to 5,041 B,
 // 945 B past 4 KB. Each is its own export: an island importing one pays 361 B (ndjson), 469 B (events) or 523 B
 // (upload) on top of request()'s 771 B, and one importing none pays nothing.
-test('size budget: clarusjs/fetch stays within 5 KB + 480 B gzip on its own, and a site without it ships none of it', async () => {
+test('size budget: clarusjs/fetch stays within 5 KB + 544 B gzip on its own, and a site without it ships none of it', async () => {
   const { build: viteBuild } = await import('vite')
   const out = (await viteBuild({
     configFile: false, logLevel: 'silent',
@@ -466,7 +466,7 @@ test('size budget: clarusjs/fetch stays within 5 KB + 480 B gzip on its own, and
   })) as { output: { type: string; code?: string }[] }[]
   const code = out[0]!.output.find((o) => o.type === 'chunk')!.code!
   const size = gzipSync(code, { level: 9 }).length
-  expect(size, `clarusjs/fetch: ${size} B gzip`).toBeLessThanOrEqual(5 * KB + 480) // 5,600 B (was 5,416): batch 77, structural sharing of cached answers (#838·5), measured at 5,597 B
+  expect(size, `clarusjs/fetch: ${size} B gzip`).toBeLessThanOrEqual(5 * KB + 544) // 5,664 B (was 5,600): batch 77, action() concurrency 'queue' (#838), measured at 5,659 B
   // The fixture site doesn't fetch: none of it is in its assets.
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   for (const f of assets) for (const marker of ['batch: no answer for', 'onStart']) expect(readFileSync(resolve(client, 'assets', f), 'utf8'), `${f}: ${marker}`).not.toContain(marker)
