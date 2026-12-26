@@ -67,3 +67,24 @@ test('cookie: restored from document.cookie, written as an encoded cookie on cha
 test('a key that is not a cookie name is refused', () => {
   expect(() => persist(state(1), 'a b', { storage: 'cookie' })).toThrow(/cookie name/)
 })
+
+test('review: a cookie of another version is expired, not only ignored', () => {
+  document.cookie = `p-cv=${encodeURIComponent('[1,"dark"]')}; path=/`
+  expect(persist(state('light'), 'p-cv', { storage: 'cookie', version: 2 }).get()).toBe('light')
+  expect(document.cookie).not.toContain(encodeURIComponent('[1,"dark"]')) // expired (happy-dom keeps an empty p-cv=; browsers drop it)
+})
+
+test("review: another tab's change is applied, not written back (its removal stays removed); later changes here are written", async () => {
+  const s = persist(state('light'), 'p-echo')
+  window.dispatchEvent(new StorageEvent('storage', { key: 'p-echo', newValue: '[0,"dark"]', storageArea: localStorage }))
+  await flush()
+  expect(s.get()).toBe('dark')
+  expect(localStorage.getItem('p-echo')).toBeNull() // the other tab wrote it there; this one doesn't write it again
+  window.dispatchEvent(new StorageEvent('storage', { key: 'p-echo', newValue: null, storageArea: localStorage }))
+  await flush()
+  expect(s.get()).toBe('light')
+  expect(localStorage.getItem('p-echo')).toBeNull() // removed stays removed
+  s.set('sepia')
+  await flush()
+  expect(localStorage.getItem('p-echo')).toBe('[0,"sepia"]')
+})

@@ -70,18 +70,19 @@ export function persist<T>(store: Signal<T>, key: string, options: PersistOption
   const raw = load()
   const found = read(raw, version)
   if (found) store.set(found.v as T)
-  else if (raw != null) try { area?.removeItem(key) } catch {} // another version's: dropped
-  let first = true
+  else if (raw != null) try { jar ? (document.cookie = `${key}=; path=/; max-age=0`) : area?.removeItem(key) } catch {} // another version's: dropped
+  let first = true // restored or initial: nothing new to write
+  let quiet = false // another tab's change, applied: already in storage (or removed from it)
   effect(() => {
     const text = JSON.stringify([version, store.get()])
-    if (first) return void (first = false) // restored or initial: nothing new to write
+    if (first || quiet) return void (first = false)
     try {
       if (!jar) area?.setItem(key, text)
       else document.cookie = `${key}=${encodeURIComponent(text)}; path=/; max-age=${options.maxAge ?? 31_536_000}; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`
     } catch {}
   })
   if (area) addEventListener('storage', (e) => {
-    if (e.key === key && e.storageArea === area) store.set((read(e.newValue, version) ?? { v: initial }).v as T)
+    if (e.key === key && e.storageArea === area) try { quiet = true; store.set((read(e.newValue, version) ?? { v: initial }).v as T) } finally { quiet = false }
   })
   return store
 }
