@@ -185,7 +185,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
         if (Object.values(headers).some((set) => Object.keys(set).some((n) => /^content-security-policy/i.test(n)))) throw new Error('clarusjs: csp and a Content-Security-Policy in headers: set one of them')
         headers['/*'] = { ...headers['/*'], [name]: value }
       }
-      writeHeaders(out, headers, basePath(builder.config.base).replace(/\/$/, ''), builder.config.build.assetsDir)
+      writeHeaders(out, headers, basePath(builder.config.base).replace(/\/$/, ''), builder.config.build.assetsDir, keep('_headers'))
     }
     // #1023. ponytail: same-origin, unencoded paths
     for (const path of fonts) {

@@ -52,10 +52,14 @@ export function headerConflicts(headers: HeaderRules, assetsDir: string): string
   return out
 }
 
-/** The default headers, then the site's, as _headers lines under the base prefix ('' or '/docs'), after public/'s. */
-export function writeHeaders(out: string, headers: HeaderRules, prefix: string, assetsDir: string): void {
+/**
+ * The default headers, then the site's, as _headers lines under the base prefix ('' or '/docs'), after public/'s.
+ * `mine`: the _headers already in `out` is this build's (public's, or one a plugin wrote); else it's the last build's in
+ * a kept output folder (build.emptyOutDir: false), written over, never added to (#1857 review).
+ */
+export function writeHeaders(out: string, headers: HeaderRules, prefix: string, assetsDir: string, mine = true): void {
   checkHeaders(headers)
-  const own = existsSync(resolve(out, '_headers')) ? readFileSync(resolve(out, '_headers'), 'utf8').replace(/\n?$/, '\n') : ''
+  const own = mine && existsSync(resolve(out, '_headers')) ? readFileSync(resolve(out, '_headers'), 'utf8').replace(/\n?$/, '\n') : ''
   const text = (rules: HeaderRules) => Object.entries(rules).map(([pattern, set]) => `${prefix}${pattern}\n${Object.entries(set).map(([k, v]) => `  ${k}: ${v}\n`).join('')}`).join('')
   const site = text(headers)
   writeFileSync(resolve(out, '_headers'), own + text(defaultHeaders(assetsDir)) + site + copyRules(own + site))
