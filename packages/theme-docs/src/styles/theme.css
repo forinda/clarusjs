@@ -554,6 +554,8 @@ details.custom-block[open] > summary { margin-bottom: 8px; }
 .code-group > .code-block { order: 1; width: 100%; display: none; margin: 0; }
 .code-group > input:checked + label + .code-block { display: grid; }
 .code-group > .code-block::before { border-top-left-radius: 0; }
+/* code-tabs' root: a box of no size, out of the group's layout, that attach="visible" can see (#1849) */
+.td-code-tabs { position: absolute; }
 /* ::: code-group :scroll (or codeGroups: 'scroll' in the theme config, unless the group says :wrap): the tabs on one row
    that scrolls sideways, the code staying in place. A grid of --tabs pairs: each radio in a zero-width column before its
    label, so focusing it (arrow keys) scrolls its tab into view; the code spans the row below at the group's own width

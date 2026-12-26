@@ -1828,6 +1828,9 @@
   .code-group > .code-block::before {
     border-top-left-radius: 0;
   }
+  .td-code-tabs {
+    position: absolute;
+  }
   :is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap)) {
     display: grid;
     grid-template-columns: repeat(var(--tabs, 1), 0 max-content);

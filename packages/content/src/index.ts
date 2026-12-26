@@ -59,8 +59,9 @@ export type MarkdownOptions = {
   /**
    * Synced tabs: `::: code-group sdk` names a group, and groups with the same name switch together (tabs matched by
    * their label). Your component goes in each named group, `<tag />`, and does the syncing in the browser; theme-docs
-   * ships one: `{ tag: 'codeTabs', from: '@clarusjs/theme-docs/code-tabs.tscl' }`. Without JavaScript, or without this
-   * option, each group works on its own.
+   * ships one: `{ tag: 'codeTabs', from: '@clarusjs/theme-docs/code-tabs.tscl' }`. Every unnamed group gets it too, as
+   * `<tag attach="visible" />` (no `data-sync` on its group): theme-docs' makes a group whose tabs scroll take the mouse
+   * wheel. Without JavaScript, or without this option, each group works on its own.
    */
   codeGroups?: { tag: string; from: string }
   /**
@@ -418,6 +419,8 @@ function renderer(options: MarkdownOptions): Md {
   // ::: code-group: radio inputs and labels, each followed by its block. CSS shows the checked one's block, so the
   // tabs work without JavaScript.
   // ::: code-group NAME: data-sync="NAME", and the codeGroups component, which switches groups of a name together.
+  // Every other group gets the component too, attached once in view (#1849): one that scrolls (the site's CSS says, so
+  // only the browser knows) takes the mouse wheel over its tabs and brings a picked tab to the middle.
   md.renderer.rules.cl_group_open = (tokens, i, _o, env) => {
     const e = env as { groups: number; group?: { id: number; n: number; sync?: string } }
     const { name: sync, tabs } = tokens[i]!.meta as { name?: string; tabs?: string } // name: written, never a default title
@@ -436,8 +439,8 @@ function renderer(options: MarkdownOptions): Md {
   md.renderer.rules.cl_group_close = (_t, _i, _o, env) => {
     const e = env as { tags: string[]; group?: { sync?: string } }
     let out = ''
-    if (e.group?.sync && options.codeGroups) {
-      e.tags.push(`<${options.codeGroups.tag} />`)
+    if (e.group && options.codeGroups) {
+      e.tags.push(`<${options.codeGroups.tag}${e.group.sync ? '' : ' attach="visible"'} />`)
       out = `<!--cl-tag-${e.tags.length - 1}-->`
     }
     delete e.group
@@ -771,7 +774,7 @@ export default function markdown(options: MarkdownOptions = {}): Source & Clarus
       if (options.quiz && /^\s*:{3,}\s*quiz\b/m.test(body) && !imports.some((line) => new RegExp(`^@import\\s+${options.quiz!.tag}\\s+from`).test(line))) {
         imports.unshift(`@import ${options.quiz.tag} from '${options.quiz.from}'`)
       }
-      if (options.codeGroups && /^\s*:{3,}\s*code-group[^\S\n]+\S/m.test(body) && !imports.some((line) => new RegExp(`^@import\\s+${options.codeGroups!.tag}\\s+from`).test(line))) {
+      if (options.codeGroups && /^\s*:{3,}\s*code-group(?![\w-])/m.test(body) && !imports.some((line) => new RegExp(`^@import\\s+${options.codeGroups!.tag}\\s+from`).test(line))) {
         imports.unshift(`@import ${options.codeGroups.tag} from '${options.codeGroups.from}'`)
       }
       if (options.mermaid && /^\s*(`{3,}|~{3,})\s*mermaid\b/m.test(body) && !imports.some((line) => new RegExp(`^@import\\s+${options.mermaid!.tag}\\s+from`).test(line))) {

@@ -4858,7 +4858,8 @@ test('synced code tabs: picking a language switches every group of that name, ke
   await expect(groups).toHaveCount(2)
   const shown = (n: number) => groups.nth(n).locator('input:checked + label')
   await expect(shown(0)).toHaveText('TypeScript')
-  await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
+  // a named group's code-tabs attaches at once (unnamed groups' attach when in view, #1849)
+  await expect(groups.first().locator('> cl-island')).toHaveAttribute('data-cl-ready', '')
   // the second group: its tab stays where it was on screen while the first changes too
   const python = groups.nth(1).getByText('Python', { exact: true })
   await python.scrollIntoViewIfNeeded()
@@ -4874,7 +4875,7 @@ test('synced code tabs: picking a language switches every group of that name, ke
   await expect(shown(1)).toHaveText('Go')
   // remembered on the next visit
   await page.reload()
-  await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
+  await expect(page.locator('cl-island[c*="code-tabs"]:not([a])').first()).toHaveAttribute('data-cl-ready', '')
   await expect(shown(0)).toHaveText('Go')
   await expect(shown(1)).toHaveText('Go')
   // Ruby is only in the second group: the first keeps its tab
@@ -4894,7 +4895,7 @@ test('review (#660): a tab picked before the tabs island loads is kept (and reme
   const groups = page.locator('.heading-wrap:has(> #synced-tabs) ~ .code-group[data-sync="sdk"]')
   await groups.nth(0).getByText('Python', { exact: true }).click() // works without JavaScript: the island isn't there yet
   release()
-  await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
+  await expect(page.locator('cl-island[c*="code-tabs"]:not([a])').first()).toHaveAttribute('data-cl-ready', '')
   await expect(groups.nth(0).locator('input:checked + label')).toHaveText('Python')
   await expect(groups.nth(1).locator('input:checked + label')).toHaveText('Python')
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('clarusjs-tabs') ?? '{}').sdk)).toBe('Python')
@@ -4996,12 +4997,12 @@ test('tabs and diagram variants (#696): package-manager groups switch together a
   await page.goto('/docs-sites/code-blocks')
   const pm = page.locator('.code-group[data-sync="pm"]')
   await expect(pm).toHaveCount(2)
-  await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
+  await expect(page.locator('cl-island[c*="code-tabs"]:not([a])').first()).toHaveAttribute('data-cl-ready', '')
   await pm.nth(0).locator('label', { hasText: /^npm$/ }).click()
   await expect(pm.nth(1).locator('input:checked + label')).toHaveText('npm')
   await expect(pm.nth(1).locator('.code-block:visible')).toContainText('npm install --save-dev @acme/cli')
   await page.reload()
-  await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
+  await expect(page.locator('cl-island[c*="code-tabs"]:not([a])').first()).toHaveAttribute('data-cl-ready', '')
   await expect(pm.nth(0).locator('input:checked + label')).toHaveText('npm')
   // the source shown for the recipe is text, not a group
   await expect(page.locator('.code-block').filter({ hasText: '::: code-group pm' })).toHaveCount(1)
@@ -5108,6 +5109,37 @@ test('code groups: :scroll keeps many tabs on one row that scrolls, the code sta
   expect(await group.evaluate((g) => g.scrollLeft)).toBeGreaterThan(0)
   expect(Math.abs((await at()) - start)).toBeLessThan(2)
   await expect(group.locator('> .code-block:visible')).toContainText('server.zig')
+})
+
+test('#1849: a :scroll group takes the mouse wheel over its tabs, until its row ends, and brings a picked tab to the middle', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/docs-sites/code-blocks#many-tabs-one-row')
+  const group = page.locator('.code-group.scroll').first()
+  await expect(group.locator('> cl-island')).toHaveAttribute('data-cl-ready', '') // the code-tabs island, attached once in view
+  const labels = group.locator('> label')
+  const row = (await labels.first().boundingBox())!
+  const scrolled = () => group.evaluate((g) => g.scrollLeft)
+  const pageY = () => page.evaluate(() => scrollY)
+  // the wheel over the tabs scrolls them, not the page
+  await page.mouse.move(row.x + 20, row.y + row.height / 2)
+  const y = await pageY()
+  await page.mouse.wheel(0, 120)
+  await expect.poll(scrolled).toBeGreaterThan(0)
+  expect(await pageY()).toBe(y)
+  // at the row's end, the page scrolls on
+  for (let i = 0; i < 20; i++) await page.mouse.wheel(0, 200)
+  await expect.poll(() => group.evaluate((g) => g.scrollWidth - g.clientWidth - g.scrollLeft)).toBeLessThan(1)
+  await page.mouse.wheel(0, 200)
+  await expect.poll(pageY).toBeGreaterThan(y)
+  // a picked tab comes to the middle of the row (here the third, half hidden at the start)
+  await group.evaluate((g) => { g.scrollLeft = 0 })
+  await page.evaluate(() => scrollTo(0, 0))
+  await group.scrollIntoViewIfNeeded()
+  await labels.nth(2).click()
+  await expect.poll(async () => {
+    const [g, l] = [(await group.boundingBox())!, (await labels.nth(2).boundingBox())!]
+    return Math.abs(l.x + l.width / 2 - (g.x + g.width / 2))
+  }).toBeLessThan(2)
 })
 
 test('code groups: :scroll shows an arrow at each end with tabs past it, which scrolls the row without picking a tab', async ({ page }) => {
@@ -5912,12 +5944,12 @@ test('endpoint examples show both forms, defineHandler() and RequestHandler, and
     }
   }
   await page.goto('/guide/api-routes')
-  await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
+  await expect(page.locator('cl-island[c*="code-tabs"]:not([a])').first()).toHaveAttribute('data-cl-ready', '')
   const first = page.locator('.code-group[data-sync="handler"]').first()
   await first.locator('label', { hasText: 'RequestHandler' }).click()
   const picked = page.locator('.code-group[data-sync="handler"] input:checked + label')
   await expect(picked).toHaveText(Array(await page.locator('.code-group[data-sync="handler"]').count()).fill('RequestHandler'))
   await page.goto('/guide/streaming')
-  await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
+  await expect(page.locator('cl-island[c*="code-tabs"]:not([a])').first()).toHaveAttribute('data-cl-ready', '')
   await expect(picked).toHaveText(Array(await page.locator('.code-group[data-sync="handler"]').count()).fill('RequestHandler')) // remembered
 })
