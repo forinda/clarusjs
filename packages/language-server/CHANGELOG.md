@@ -1,5 +1,11 @@
 # @clarusjs/language-server
 
+## 0.11.0
+
+### Minor Changes
+
+- [#1843](https://github.com/forinda/clarusjs/pull/1843) [`92a2659`](https://github.com/forinda/clarusjs/commit/92a26591fae8cfc1e31a6589b65dcdf6f8a83785) Thanks [@forinda](https://github.com/forinda)! - `@placeholder { … }` after an `@if` ([#1315](https://github.com/forinda/clarusjs/issues/1315)): the language server completes it and reads it as a block's follower, and Prettier keeps it on the `@if`'s line as it does `@else`.
+
 ## 0.10.0
 
 ### Minor Changes

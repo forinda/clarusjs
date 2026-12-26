@@ -1,6 +1,6 @@
 {
   "name": "@clarusjs/create-plugin",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Scaffold a clarusjs plugin: pnpm create @clarusjs/plugin my-plugin. The package it writes passes checkPlugin() from the start.",
   "type": "module",
   "license": "MIT",
