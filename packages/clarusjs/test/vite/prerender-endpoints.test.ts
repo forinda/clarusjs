@@ -84,4 +84,7 @@ test('#1846 review: the root route, a literal %, a page sharing the path (it win
   expect(existsSync(resolve(root, 'dist/client/about'))).toBe(true)
   expect(readFileSync(resolve(root, 'dist/client/100%.txt'), 'utf8')).toBe('all of it')
   expect([...readFileSync(resolve(root, 'dist/client/blob.bin'))]).toEqual([0xff, 0x00, 0x80, 0xc3])
+  // the page answers /about: the endpoint under it is no server route, so an adapter serves the page's file
+  const { default: handler } = await import(`${pathToFileURL(resolve(root, 'dist/server/index.mjs')).href}?t=${Date.now()}`)
+  expect(handler.serverRoutes).not.toContain('/about')
 }, 120_000)

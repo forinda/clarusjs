@@ -922,7 +922,7 @@ export function createHandler(
       return limitOf(endpointSchemas(handlerFor(mod, method))?.bodyLimit) ?? fileLimit(mod) ?? folderLimit(found.route.file)
     },
     /** Routes rendered per request ('server' mode), as their files name them. */
-    serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...routes.filter(guardedData).map((r) => `${r.path.replace(/\/$/, '')}/${DATA}`), ...endpointRoutes.filter((r) => !options.helpers?.includes(`/${r.file}`) && !built(r)).map((r) => r.path)].sort(),
+    serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...routes.filter(guardedData).map((r) => `${r.path.replace(/\/$/, '')}/${DATA}`), ...endpointRoutes.filter((r) => !options.helpers?.includes(`/${r.file}`) && !options.prerendered?.includes(`/${r.file}`)).map((r) => r.path)].sort(),
     /** The routes of prerendered endpoints (#872): the build writes each one's body at its path, as it is. */
     prerendered: endpointRoutes.filter(built).map((r) => r.path),
     /** Whether a URL path belongs to a server route (what a host must send to this handler instead of a file). */
