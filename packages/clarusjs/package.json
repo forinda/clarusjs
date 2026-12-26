@@ -49,6 +49,7 @@
     "./forms/steps": "./src/forms/steps.ts",
     "./forms/testing": "./src/forms/testing.ts",
     "./fetch": "./src/fetch/index.ts",
+    "./fetch/cache": "./src/fetch/cache.ts",
     "./runtime/server": "./src/runtime/server.ts",
     "./server": "./src/server/handler.ts",
     "./vite": "./src/vite/plugin.ts",
@@ -139,6 +140,10 @@
       "./fetch": {
         "types": "./dist/fetch/index.d.ts",
         "default": "./dist/fetch/index.js"
+      },
+      "./fetch/cache": {
+        "types": "./dist/fetch/cache.d.ts",
+        "default": "./dist/fetch/cache.js"
       },
       "./runtime/server": {
         "types": "./dist/runtime/server.d.ts",

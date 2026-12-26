@@ -472,6 +472,16 @@ test('size budget: clarusjs/fetch stays within 5 KB + 296 B gzip on its own, and
   for (const f of assets) for (const marker of ['batch: no answer for', 'onStart']) expect(readFileSync(resolve(client, 'assets', f), 'utf8'), `${f}: ${marker}`).not.toContain(marker)
 }, 60_000)
 
+test('size budget: clarusjs/fetch/cache adds at most 512 B gzip over clarusjs/fetch (#838)', async () => {
+  const { build: viteBuild } = await import('vite')
+  const out = (await viteBuild({
+    configFile: false, logLevel: 'silent',
+    build: { write: false, minify: true, lib: { entry: resolve(import.meta.dirname, '../src/fetch/cache.ts'), formats: ['es'], fileName: 'cache' }, rollupOptions: { external: [/\/fetch\/index\.ts$/, /\/runtime\//] } },
+  })) as { output: { type: string; code?: string }[] }[]
+  const size = gzipSync(out[0]!.output.find((o) => o.type === 'chunk')!.code!, { level: 9 }).length
+  expect(size, `clarusjs/fetch/cache: ${size} B gzip`).toBeLessThanOrEqual(512) // 509 B: query() and setIn() (batch 77)
+}, 60_000)
+
 test('size budget: an island importing resource and json from clarusjs/fetch pays at most 3 KB + 72 B gzip for them', async () => {
   const { build: viteBuild } = await import('vite')
   const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-fetch-'))

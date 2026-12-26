@@ -213,6 +213,60 @@ effect(() => {
 })
 ```
 
+## query() {since=0.42.0}
+
+```ts
+import { query } from 'clarusjs/fetch/cache'
+query<A extends unknown[], T>(name: string, fetcher: (...args: [...A, { signal: AbortSignal }]) => T | Promise<T>, options?): Query<A, T>
+```
+
+Defines a query once: a name and a fetcher of some arguments, with the options (`stale`, `keep`, `retry`, `refetch`, `timeout`, callbacks) its resources share. Its keys are `[name, ...arguments]`. It comes from its own module, `clarusjs/fetch/cache`, so a page that doesn't use it pays nothing for it.
+
+| Method | What it does |
+|---|---|
+| `resource(args, options?)` | A resource for the arguments `args()` gives, as `resource()` with `key`. `null`, `undefined` or `false`: no arguments yet, no request. `options` add to or override the query's. |
+| `prefetch(...args)` | `prefetch()` of these arguments. |
+| `setData(args, value)` | `setData()` of these arguments, typed by the fetcher's answer. |
+| `invalidate(...args)` | `invalidate()` of every key that starts with these arguments; none: every answer of the query. |
+
+### Usage
+
+**One definition, used by every island:**
+
+```ts
+// src/queries.ts
+import { json } from 'clarusjs/fetch'
+import { query } from 'clarusjs/fetch/cache'
+export const user = query('user', (id: number, { signal }) => json<User>(`/api/users/${id}`, { signal }), { stale: 30_000 })
+```
+
+```tscl
+<script lang="ts">
+  import { user } from '../queries.ts'
+  const { id } = defProps<{ id: number }>()
+  const u = user.resource(() => [id])
+  async function rename(name: string) {
+    user.setData([id], (u) => ({ ...u!, name }))
+    await fetch(`/api/users/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) })
+    user.invalidate(id)
+  }
+</script>
+```
+
+## setIn() {since=0.42.0}
+
+```ts
+import { setIn } from 'clarusjs/fetch/cache'
+setIn(key: unknown[], path: PropertyKey[], value: unknown | ((current) => unknown)): void
+```
+
+Changes one place in a cached answer: `path` from the top (keys and array indexes), and the new value or a function of the value there. Only the objects along the path are copied; everything else keeps its identity, so only the rows and holes reading that place update. A missing step is created (an array for a number step, else an object). Every step is a key of the data: `'__proto__'` is a property like any other, never the object's prototype.
+
+```ts
+setIn(['records', { page }], ['rows', i, 'name'], 'Ada')
+setIn(['user', 7], ['tags'], (tags: string[]) => [...tags, 'new'])
+```
+
 ## batch()
 
 ```ts
