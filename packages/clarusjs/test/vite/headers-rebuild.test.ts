@@ -34,3 +34,15 @@ test('a _headers another Vite plugin emits is kept, its rules first', async () =
   expect(text.startsWith('/about\n  X-Mine: 1\n')).toBe(true)
   expect(text).toContain('/about.html\n  X-Mine: 1\n')
 }, 120_000)
+
+test('a rebuild on the same builder (vite build --watch) keeps public/_headers\' rules: Vite copies the public folder once', async () => {
+  const root = site()
+  mkdirSync(resolve(root, 'public'))
+  writeFileSync(resolve(root, 'public/_headers'), '/about\n  X-Public: 1\n')
+  const builder = await createBuilder({ root, configFile: false, logLevel: 'silent', build: { emptyOutDir: false }, plugins: [clarusjs()] })
+  await builder.buildApp()
+  const first = readFileSync(resolve(root, 'dist/client/_headers'), 'utf8')
+  expect(first).toContain('X-Public: 1')
+  await builder.buildApp()
+  expect(readFileSync(resolve(root, 'dist/client/_headers'), 'utf8')).toBe(first)
+}, 120_000)

@@ -2,7 +2,7 @@
 // needs beside its pages: the route manifest, 404.html and 500.html, _headers and redirects, the link check, sitemap.xml
 // and robots.txt, precompressed copies, and the deploy adapter's output.
 import { endpointEntries, fromBuild, toOpenApi } from './endpoint-manifest.ts'
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
 import type { ViteBuilder } from 'vite'
 import { rootLinks, routeFromFile, routeRegex } from '../server/handler.ts'
@@ -50,9 +50,13 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     checkRouteClash(builder.config.root, files)
     checkRedirects(options.redirects ?? {}, files.pages(builder.config.root).map((f) => routeFromFile(`/${relative(builder.config.root, f).split(sep).join('/')}`, files.folders)))
     // The last build's _headers (a kept output folder, build.emptyOutDir: false) goes first: the one there once the client
-    // build has run is this build's own (public's, another plugin's), and the site's rules are added to it (#1857 review)
-    if (options.headers !== false) rmSync(resolve(builder.config.root, CLIENT_OUT, '_headers'), { force: true })
+    // build has run is this build's own (public's, another plugin's), and the site's rules are added to it (#1857 review).
+    // Vite copies the public folder once per builder (a watch rebuild doesn't): public's comes back here.
+    const headersFile = resolve(builder.config.root, CLIENT_OUT, '_headers')
+    const publicHeaders = client.config.build.copyPublicDir && client.config.publicDir ? resolve(client.config.publicDir, '_headers') : ''
+    if (options.headers !== false) rmSync(headersFile, { force: true })
     await builder.build(client)
+    if (options.headers !== false && publicHeaders && existsSync(publicHeaders) && !existsSync(headersFile)) copyFileSync(publicHeaders, headersFile)
     const clientMs = lap()
     await builder.build(ssr)
     const serverMs = lap()
