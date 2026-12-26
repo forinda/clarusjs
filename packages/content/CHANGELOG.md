@@ -1,5 +1,18 @@
 # @clarusjs/content
 
+## 0.18.0
+
+### Minor Changes
+
+- [#1850](https://github.com/forinda/clarusjs/pull/1850) [`42e73e1`](https://github.com/forinda/clarusjs/commit/42e73e12d1af7febc995c9d47f9c78a63a0237a4) Thanks [@forinda](https://github.com/forinda)! - With `codeGroups: { tag, from }`, every code group gets your component, not only named ones: an unnamed group gets `<tag attach="visible" />` (its group has no `data-sync`). theme-docs' `code-tabs.tscl` uses it to make a group whose tabs scroll take the mouse wheel and bring a picked tab to the middle ([#1849](https://github.com/forinda/clarusjs/issues/1849)). A component that only syncs named groups should do nothing in a group without `data-sync`, as theme-docs' does.
+
+- [#1850](https://github.com/forinda/clarusjs/pull/1850) [`01e0a56`](https://github.com/forinda/clarusjs/commit/01e0a56e92a0c5493649ce7715b6c27524e16470) Thanks [@forinda](https://github.com/forinda)! - `markdown({ titleSlot: 'title' })`: a page that starts with its `<h1>` puts it in the layout's slot of that name (`@slot('title') {…}`), so the layout can place things between the title and the rest of the page in reading order. Every layout a Markdown page uses must then render that slot, or the title is lost; a page without a layout keeps its h1 in place.
+
+### Patch Changes
+
+- Updated dependencies [[`7733376`](https://github.com/forinda/clarusjs/commit/7733376fe1f5b60238d07fbcdb2999e69024a9ca), [`e377a0e`](https://github.com/forinda/clarusjs/commit/e377a0ef96d3e64dcf3e3cf7acab38503c39393b), [`76ec95c`](https://github.com/forinda/clarusjs/commit/76ec95ccf8b0a0656f3cfb90a6ab363b6cece469), [`0ade6a9`](https://github.com/forinda/clarusjs/commit/0ade6a9a0481c4eaa1d1f12fd4fd0d00de5bce03), [`98d605c`](https://github.com/forinda/clarusjs/commit/98d605c8789ff6f52930aa3468a51253edbcf977), [`a151c22`](https://github.com/forinda/clarusjs/commit/a151c228d5da3c7a5f50710f36b325b12b70dfdc), [`d61392d`](https://github.com/forinda/clarusjs/commit/d61392d6a2986deca0a6a015289d9e10a42d5131), [`9c1870e`](https://github.com/forinda/clarusjs/commit/9c1870e7de1cc480ede90724f4bd724cca461f87), [`47b5dfa`](https://github.com/forinda/clarusjs/commit/47b5dfae4a3b9c7d6a70bb49578a430f6a498ae0)]:
+  - clarusjs@0.42.0
+
 ## 0.17.0
 
 ### Minor Changes

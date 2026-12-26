@@ -1,5 +1,24 @@
 # @clarusjs/theme-docs
 
+## 0.18.0
+
+### Minor Changes
+
+- [#1850](https://github.com/forinda/clarusjs/pull/1850) [`a2812be`](https://github.com/forinda/clarusjs/commit/a2812be36f6d4ba178e31aaa96976c2adfc4f081) Thanks [@forinda](https://github.com/forinda)! - A `:scroll` code group can be scrolled with a plain mouse ([#1849](https://github.com/forinda/clarusjs/issues/1849)):
+  - The wheel over its tabs scrolls the row, and the page scrolls on once the row ends. Ctrl, Shift and sideways gestures stay the browser's.
+  - A picked tab comes to the middle of the row, so every tab can be reached by clicking alone (instantly with `prefers-reduced-motion`).
+  - An arrow at each end of the tab row, shown while tabs go on past that end, scrolls the row a page at a time without picking a tab. It is CSS (`::scroll-button`), in browsers that have scroll buttons.
+
+  `code-tabs.tscl` does the first two, in every group: `@clarusjs/content` now puts it in unnamed groups too. Its root is now an empty box of no size (`.td-code-tabs`) instead of a hidden span.
+
+- [#1850](https://github.com/forinda/clarusjs/pull/1850) [`01e0a56`](https://github.com/forinda/clarusjs/commit/01e0a56e92a0c5493649ce7715b6c27524e16470) Thanks [@forinda](https://github.com/forinda)! - The docs and lesson layouts have a `title` slot. With `markdown({ titleSlot: 'title' })`, a page's `<h1>` comes before the phone's inline "On this page" box, for screen readers too, rather than after it ([#916](https://github.com/forinda/clarusjs/issues/916)). Pass the slot on from your own layout: `@slot('title') {<slot name="title"></slot>}`.
+
+### Patch Changes
+
+- [#1850](https://github.com/forinda/clarusjs/pull/1850) [`9947832`](https://github.com/forinda/clarusjs/commit/9947832dcc5e96f71e348e44a843a4dea7344e01) Thanks [@forinda](https://github.com/forinda)! - Formulas from Temml line up: the theme aligns the cells Temml marks (`tml-right`, `tml-left`), so the `=` signs of `aligned` and the columns of arrays line up instead of being centred ([#1852](https://github.com/forinda/clarusjs/issues/1852)).
+- Updated dependencies [[`7733376`](https://github.com/forinda/clarusjs/commit/7733376fe1f5b60238d07fbcdb2999e69024a9ca), [`e377a0e`](https://github.com/forinda/clarusjs/commit/e377a0ef96d3e64dcf3e3cf7acab38503c39393b), [`76ec95c`](https://github.com/forinda/clarusjs/commit/76ec95ccf8b0a0656f3cfb90a6ab363b6cece469), [`0ade6a9`](https://github.com/forinda/clarusjs/commit/0ade6a9a0481c4eaa1d1f12fd4fd0d00de5bce03), [`98d605c`](https://github.com/forinda/clarusjs/commit/98d605c8789ff6f52930aa3468a51253edbcf977), [`a151c22`](https://github.com/forinda/clarusjs/commit/a151c228d5da3c7a5f50710f36b325b12b70dfdc), [`d61392d`](https://github.com/forinda/clarusjs/commit/d61392d6a2986deca0a6a015289d9e10a42d5131), [`9c1870e`](https://github.com/forinda/clarusjs/commit/9c1870e7de1cc480ede90724f4bd724cca461f87), [`47b5dfa`](https://github.com/forinda/clarusjs/commit/47b5dfae4a3b9c7d6a70bb49578a430f6a498ae0)]:
+  - clarusjs@0.42.0
+
 ## 0.17.2
 
 ### Patch Changes
