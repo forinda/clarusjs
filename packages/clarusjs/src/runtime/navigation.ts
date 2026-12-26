@@ -363,10 +363,17 @@ if (browser) {
     if (step == 'guarding') for (const r of await Promise.all(guards)) t.signal.aborted || answer(r, stop, t.type == 'replace' || location.href != t.from.href)
     // perPage() stores start again once the old page is out, before the new one's islands attach: the navigator's
     // attach (navigated) comes right after the swap; another (a row's, a leaving island's) passes through.
+    // ponytail: the client router renders the next page before this, from the stores' current values, so an island
+    // there that attaches later (attach="interaction") shows the old value until it attaches. Rendering it from the
+    // initial values needs the router to render with per-page values swapped in.
     const g = globalThis as { __clAttach?: (root: unknown, navigated?: unknown) => unknown }
     const attach = g.__clAttach
     if (step == 'swapping' && pages[0] && attach) g.__clAttach = (root, navigated) => {
-      if (navigated) g.__clAttach = attach, batch(() => { for (const s of pages) s.set(s.initial) })
+      if (navigated) {
+        g.__clAttach = attach
+        attach(document.createDocumentFragment()) // the old page's islands stop first (the loader's sweep): none sees it
+        try { batch(() => { for (const s of pages) s.set(s.initial) }) } catch (x) { reportError(x) } // the page goes on
+      }
       return attach(root, navigated)
     }
     const hooks = step == 'swapping' ? before : step == 'swapped' ? after : []
