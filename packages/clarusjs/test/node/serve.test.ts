@@ -104,6 +104,12 @@ describe('serve(): a built site', () => {
     expect((await raw('/x/..%2fapi/ping')).status).toBe(400)
   })
 
+  test('SEO: every build writes a page as <path>.html too, with no host plugin: static hosts serve /guide/intro, not a redirect to /guide/intro/', () => {
+    const client = resolve(root, 'dist/client')
+    expect(readFileSync(resolve(client, 'guide/intro.html'), 'utf8')).toBe(readFileSync(resolve(client, 'guide/intro/index.html'), 'utf8'))
+    expect(readdirSync(client)).not.toContain('.html') // the root has no copy
+  })
+
   test('SEO: a page or server route asked for with a trailing slash is a 301 to its one URL, without it, query kept', async () => {
     for (const [path, to] of [['/guide/intro/', '/guide/intro'], ['/time/?a=1', '/time?a=1'], ['/api/ping/', '/api/ping']]) {
       const res = await fetch(url(path!), { redirect: 'manual' })
@@ -206,6 +212,11 @@ test('SEO: vite preview answers a page asked for with a trailing slash with a 30
     expect(res.headers.get('location')).toBe('/docs/guide/intro?q=1')
     expect((await at('/docs/guide/intro')).status).toBe(200)
     expect((await at('/docs/')).status).toBe(200) // the base's root keeps its slash
+    // Security: a path that isn't already canonical (//, \\, dot segments) is never redirected: //x would be another host
+    for (const p of ['/docs//guide/intro/']) {
+      const r = await at(p)
+      expect(r.headers.get('location'), p).toBeNull()
+    }
   } finally {
     await server.close()
   }
