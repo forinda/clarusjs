@@ -6,6 +6,6 @@ One URL per page, for search engines. `clarusjs serve` and `vite preview` used t
 
 Every build now writes each page as `<path>.html` too, beside `<path>/index.html`, with or without a host plugin. A static host that serves a folder's `index.html` at `/path/` and redirects `/path` to it (Netlify, Cloudflare Pages, GitHub Pages) then serves `/path` itself and redirects `/path/` there, matching the canonical link. A plugin's `writeFlatPages()` in the pages step asks for what every build already does.
 
-A page's `<path>.html` copy is never served as a page of its own: `clarusjs serve` and `vite preview` answer it with a 301 to `<path>`. That way a host's guard on `/path` and the page's `_headers` rules always see the one path.
+A page's `<path>.html` copy is never served as a page of its own: `clarusjs serve` and `vite preview` answer it with a 301 to `<path>`. That way a host's guard on `/path` and the page's `_headers` rules always see the one path. A `public/<path>.html` of your own beside a page is left as it is and served as it is.
 
-A page's own file asked for by name (`/guide/index.html`, and its `.br` and `.gz` copies) also gets a 301 to the page (`/guide`), so a guard on exactly `/guide` sees it.
+A page's own file asked for by name (`/guide/index.html`, and its `.br` and `.gz` copies) also gets a 301 to the page (`/guide`), so a guard on exactly `/guide` sees it. `vite preview` answers these forms as `clarusjs serve` does.

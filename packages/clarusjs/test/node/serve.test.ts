@@ -235,8 +235,37 @@ test('SEO: vite preview answers a page asked for with a trailing slash with a 30
       const r = await at(p)
       expect(r.headers.get('location'), p).toBeNull()
     }
+    // #1857 review: the page's own index.html (the root's too) and the copies' precompressed files, as serve answers them;
+    // an escaped suffix is never cut in half (/guide%2f would go to /guide%2)
+    for (const [p, to] of [['/docs/guide/intro/index.html', '/docs/guide/intro'], ['/docs/index.html', '/docs/'], ['/docs/guide/intro.html.br', '/docs/guide/intro']]) {
+      const r = await at(p)
+      expect([r.status, r.headers.get('location')], p).toEqual([301, to])
+    }
+    for (const p of ['/docs/guide/intro%2f', '/docs/guide/intro%2ehtml']) expect((await at(p)).headers.get('location'), p).toBeNull()
   } finally {
     await server.close()
+  }
+}, 120_000)
+
+test('#1857 review: a public <path>.html of its own beside a page is served as it is, by serve and preview; an escaped suffix is never cut', async () => {
+  const root = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/guide.tscl': '<h1>Guide page</h1>', 'public/guide.html': '<p>my own file</p>' })
+  await build(root, {})
+  const server = await serve({ root, port: 0, host: '127.0.0.1' })
+  const { port } = server.address() as AddressInfo
+  const at = (p: string) => fetch(`http://127.0.0.1:${port}${p}`, { redirect: 'manual' })
+  try {
+    const own = await at('/guide.html')
+    expect([own.status, await own.text()]).toEqual([200, '<p>my own file</p>'])
+    for (const p of ['/guide%2f', '/guide%2ehtml']) expect((await at(p)).headers.get('location'), p).toBeNull()
+  } finally {
+    await new Promise((done) => server.close(done))
+  }
+  const pv = await preview({ root, configFile: false, logLevel: 'silent', preview: { port: 0, host: '127.0.0.1' }, plugins: [clarusjs()] })
+  try {
+    const own = await fetch(new URL('/guide.html', pv.resolvedUrls!.local[0]!).href, { redirect: 'manual' })
+    expect([own.status, await own.text()]).toEqual([200, '<p>my own file</p>'])
+  } finally {
+    await pv.close()
   }
 }, 120_000)
 

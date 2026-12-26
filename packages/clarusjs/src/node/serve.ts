@@ -8,6 +8,7 @@ import { extname, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { basePath } from '../server/head.ts'
 import { canonical, headersFor, readHeaders } from '../vite/headers.ts'
+import { alias, aliasTarget, isCopy, type Alias } from '../vite/one-url.ts'
 import { acceptsEncoding, bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from '../vite/node.ts'
 export { sendResponse, toRequest, type ToRequestOptions } from '../vite/node.ts'
 
@@ -135,6 +136,12 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     }
     return undefined
   }
+  // Whether a <path>.html is the build's copy of its page, once per file: the files don't change while serving
+  const copies = new Map<string, boolean>()
+  const copyOf = (copy: string, pageFile: string) => {
+    if (!copies.has(copy)) copies.set(copy, isCopy(fileFor(copy), pageFile))
+    return copies.get(copy)!
+  }
   const withRules = (res: ServerResponse, pathname: string) => {
     for (const [name, value] of headersFor(rules, pathname)) if (!res.hasHeader(name)) res.setHeader(name, value)
   }
@@ -249,20 +256,20 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     const inBaseEncoded = encoded === base.slice(0, -1) ? '/' : encoded.startsWith(base) ? '/' + encoded.slice(base.length) : undefined
     const inBase = inBaseEncoded === undefined ? undefined : decodeURIComponent(inBaseEncoded)
     const readable = req.method === 'GET' || req.method === 'HEAD'
-    // One URL per page (SEO): a page's or server route's path with a trailing slash is a 301 to it without, as the
-    // canonical, the sitemap and every link write it. Not the base's root; not a path nothing here answers (a host's).
-    const bare = inBase !== undefined && inBase !== '/' && inBase.endsWith('/') ? inBase.slice(0, -1) : undefined
-    // A page's <path>.html copy, written for static hosts: a 301 to the page, never served here, so a host's guard on
-    // the page's path and its _headers rules see the one path (they'd miss /admin.html)
-    // (its precompressed .br / .gz copies too, asked for by name), and the page's own <path>/index.html likewise: a
-    // guard on exactly /admin would miss /admin/index.html. The root's goes to the base's root, slash kept.
-    const named = inBase === undefined ? undefined : /(?:\/index|[^/])(\.html(?:\.br|\.gz)?)$/i.exec(inBase)
-    const cut = named ? (/^\/index/i.test(named[0]) ? named[0].length : named[1]!.length) : 0
-    const page = cut ? inBase!.slice(0, -cut) : ''
-    const copy = cut && options.static !== false && fileFor(`${page}/index.html`) ? cut : 0
-    if (readable && (copy || (bare && ((options.static !== false && fileFor(bare)) || app?.isServerPath(bare))))) {
+    // One URL per page (SEO): the other forms of a page's URL are a 301 to it (one-url.ts): its path with a trailing
+    // slash (a server route's too), its <path>.html copy written for static hosts and its own <path>/index.html (their
+    // .br / .gz asked for by name), so a host's guard on the page's path and its _headers rules see the one path. Not the
+    // base's root; not a path nothing here answers (a host's); not a public <path>.html of its own (#1857 review).
+    const a = inBase === undefined ? undefined : alias(inBase)
+    const to = a && readable ? aliasTarget(encoded, inBase!, a) : undefined
+    const isPage = (a: Alias) => {
+      if (inBase!.endsWith('/')) return (options.static !== false && !!fileFor(a.page)) || !!app?.isServerPath(a.page)
+      const pageFile = options.static !== false ? fileFor(`${a.page}/index.html`) : undefined
+      return !!pageFile && (!a.copy || copyOf(a.copy, pageFile))
+    }
+    if (to !== undefined && isPage(a!)) {
       res.statusCode = 301
-      res.setHeader('location', encoded.slice(0, -(copy || 1)) + (copy && !page ? '/' : '') + (query === undefined ? '' : `?${query}`))
+      res.setHeader('location', to + (query === undefined ? '' : `?${query}`))
       return void res.end()
     }
     const file = inBase !== undefined && readable && options.static !== false ? fileFor(inBase) : undefined

@@ -6,6 +6,7 @@ import { resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { PreviewServer } from 'vite'
 import { canonical, headersFor, readHeaders } from './headers.ts'
+import { alias, aliasTarget, isCopy } from './one-url.ts'
 import { acceptsEncoding, bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from './node.ts'
 import { SERVER_OUT } from './shared.ts'
 
@@ -29,14 +30,19 @@ export function configurePreview(server: PreviewServer): () => void {
     // One URL per page (SEO), as `clarusjs serve` answers: a built page's path with a trailing slash is a 301 to it without.
     // ponytail: built pages only; a server route's slash form is answered as it is (serve redirects it too).
     const read = req.method === 'GET' || req.method === 'HEAD'
-    // A page's <path>.html copy (written for static hosts) too: a 301 to the page, so its _headers rules apply.
-    // Only a path already in its one form (no //, \, dot segments): //x/ would redirect to //x, another host.
-    const cut = inBase === undefined || inBase === '/' ? 0 : inBase.endsWith('/') ? 1 : /[^/]\.html$/.test(inBase) ? 5 : 0
-    const page = cut && resolve(outDir, `.${inBase!.slice(0, -cut)}/index.html`)
-    if (read && page && canonical(url) === url && !/\/\/|\\/.test(url) && page.startsWith(outDir + sep) && existsSync(page)) {
+    // The other forms of a page's URL too (one-url.ts), as serve answers them: its <path>.html copy (written for static
+    // hosts), its own <path>/index.html, their .br / .gz; a 301 to the page, so its _headers rules apply. Not a public
+    // <path>.html of its own (#1857 review). Only a path already in its one form (no //, \, dot segments): //x/ would
+    // redirect to //x, another host.
+    const a = read && inBase !== undefined && canonical(url) === url && !/\/\/|\\/.test(url) ? alias(inBase) : undefined
+    const sent = (req.url ?? '/').split('?')[0]!
+    const to = a && aliasTarget(sent, inBase!, a)
+    const page = a && resolve(outDir, `.${a.page}/index.html`)
+    const copy = a?.copy && resolve(outDir, `.${a.copy}`)
+    if (to !== undefined && page && page.startsWith(outDir + sep) && existsSync(page) && (!copy || isCopy(existsSync(copy) ? copy : undefined, page))) {
       const query = (req.url ?? '').split(/\?(.*)/s)[1]
       res.statusCode = 301
-      res.setHeader('location', (req.url ?? '/').split('?')[0]!.slice(0, -cut) + (query === undefined ? '' : `?${query}`))
+      res.setHeader('location', to + (query === undefined ? '' : `?${query}`))
       return res.end()
     }
     if (inBase !== undefined) {
