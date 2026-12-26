@@ -1859,15 +1859,12 @@
     position: sticky;
     left: 0;
   }
-  /* Arrows over the tab row's ends, where tabs go on past it: the browser draws them, scrolls the row a page at a time,
-     and disables each at its end (hidden then). Right to left, the sides swap (the glyphs mirror by themselves). As tall as the tabs, whose row the arrows anchor to. For the pointer:
-     the arrow keys already move between tabs. Browsers without scroll buttons keep the scrollbar alone. */
   :is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap)) {
     anchor-scope: --td-tab;
   }
   :is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap))::scroll-button(*) {
     position: absolute;
-    position-anchor: auto; /* the group itself: its sides place the arrows */
+    position-anchor: auto;
     top: anchor(--td-tab top);
     bottom: anchor(--td-tab bottom);
     width: 2rem;
