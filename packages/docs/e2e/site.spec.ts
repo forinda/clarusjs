@@ -5110,6 +5110,32 @@ test('code groups: :scroll keeps many tabs on one row that scrolls, the code sta
   await expect(group.locator('> .code-block:visible')).toContainText('server.zig')
 })
 
+test('code groups: :scroll shows an arrow at each end with tabs past it, which scrolls the row without picking a tab', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/docs-sites/code-blocks#many-tabs-one-row')
+  const group = page.locator('.code-group.scroll').first()
+  await group.scrollIntoViewIfNeeded()
+  const picked = () => group.locator('> input:checked').getAttribute('id')
+  const first = await picked()
+  const box = (await group.boundingBox())!
+  const row = (await group.locator('> label').first().boundingBox())!
+  const y = row.y + row.height / 2
+  const scrolled = () => group.evaluate((g) => g.scrollLeft)
+  // at the start: no arrow back (the first tab is under the pointer), an arrow on, over the row's end
+  await page.mouse.click(box.x + box.width - 6, y)
+  await expect.poll(scrolled).toBeGreaterThan(0)
+  expect(await picked()).toBe(first)
+  // on to the end: the arrow on goes, the arrow back is there
+  for (let i = 0; i < 10 && (await group.evaluate((g) => g.scrollLeft < g.scrollWidth - g.clientWidth - 1)); i++) {
+    await page.mouse.click(box.x + box.width - 6, y)
+    await page.waitForTimeout(400)
+  }
+  const end = await scrolled()
+  await page.mouse.click(box.x + 6, y)
+  await expect.poll(scrolled).toBeLessThan(end)
+  expect(await picked()).toBe(first)
+})
+
 test('Docs sites: sections that moved to pages of their own forward their old #anchors', async ({ page }) => {
   // An old link to a section that moved to a page of its own (the 301 keeps the #anchor) goes on to that page
   await page.goto('/docs-sites/markdown-pages#head-tags')

@@ -212,7 +212,7 @@ const std = @import("std");
 ```
 :::
 
-With a name too, in either order: `::: code-group sdk :scroll`. The arrow keys move between tabs and bring the picked one into view. To make every group on the site scroll, set it in the theme: `codeGroups: 'scroll'` (see [the docs theme](/docs-sites/docs-theme)); a group's own `:wrap` still wins.
+With a name too, in either order: `::: code-group sdk :scroll`. The arrow keys move between tabs and bring the picked one into view. With a pointer, an arrow at each end of the row, shown while tabs go on past it, scrolls the row a page at a time (in browsers with CSS scroll buttons; the others keep the scrollbar alone). To make every group on the site scroll, set it in the theme: `codeGroups: 'scroll'` (see [the docs theme](/docs-sites/docs-theme)); a group's own `:wrap` still wins.
 
 #### Package-manager tabs across the site
 
