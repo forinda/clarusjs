@@ -178,7 +178,7 @@ The flip clock above works the same way, one row per digit.
 
 ## No island: what the browser opens and scrolls
 
-Some things open and close with no script at all: a popover (`popovertarget`), a `<details>`, a `<dialog>`. CSS alone animates them both ways, so the component stays stateless and ships nothing. `@transition` is only for what an island's `@if` or `@for` removes.
+Some things open and close with no script at all: a popover (`popovertarget`), a `<details>`, a `<dialog>`. CSS alone animates them both ways, so the component stays stateless and ships nothing. `@transition` is only for what an island's `@if`, `@for` or `@await` removes.
 
 A popover fades and rises in, and fades out the same way. `allow-discrete` lets `display` and `overlay` wait for the animation, so it isn't hidden before it ends; a `<dialog>` takes the same rules, with `[open]` for `:popover-open`:
 
@@ -189,13 +189,16 @@ A popover fades and rises in, and fades out the same way. `allow-discrete` lets 
 </div>
 
 <style scoped>
-  .tip {
-    opacity: 0;
-    translate: 0 0.5rem;
-    transition: opacity 0.2s, translate 0.2s, display 0.2s allow-discrete, overlay 0.2s allow-discrete;
+  /* only where popovers work: elsewhere the tip shows in place, rather than hidden for good */
+  @supports selector(:popover-open) {
+    .tip {
+      opacity: 0;
+      translate: 0 0.5rem;
+      transition: opacity 0.2s, translate 0.2s, display 0.2s allow-discrete, overlay 0.2s allow-discrete;
+    }
+    .tip:popover-open { opacity: 1; translate: none; }
+    @starting-style { .tip:popover-open { opacity: 0; translate: 0 0.5rem; } }
   }
-  .tip:popover-open { opacity: 1; translate: none; }
-  @starting-style { .tip:popover-open { opacity: 0; translate: 0 0.5rem; } }
 </style>
 ```
 
@@ -216,10 +219,10 @@ Give the content a box of its own with `display: flow-root` when it starts or en
 Scrolling drives an animation with `animation-timeline`, here a bar across the top that fills as the page is read, and sections that fade in as they enter the viewport:
 
 ```css
-.progress { position: fixed; inset: 0 0 auto; block-size: 3px; background: currentColor; transform-origin: left; animation: fill linear both; animation-timeline: scroll(root); }
+.progress { position: fixed; inset: 0 0 auto; block-size: 3px; background: currentColor; transform-origin: left; animation: fill 1ms linear both; animation-timeline: scroll(root); }
 @keyframes fill { from { scale: 0 1; } }
 
-section { animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
+section { animation: reveal 1ms linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
 @keyframes reveal { from { opacity: 0; translate: 0 1rem; } }
 ```
 
