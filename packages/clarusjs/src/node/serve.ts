@@ -301,7 +301,7 @@ export async function serve(options: ServeOptions = {}): Promise<Server> {
   // connectionsCheckingInterval: 5 s, so a request is cut off within 35 s, not 60.
   const raw = process.env.REQUEST_TIMEOUT
   const requestTimeout = raw === undefined ? 30_000 : Number(raw)
-  if (!Number.isInteger(requestTimeout) || requestTimeout < 0) throw new Error(`REQUEST_TIMEOUT: a whole number of milliseconds (0: none), not ${JSON.stringify(raw)}`)
+  if (raw?.trim() === '' || !Number.isInteger(requestTimeout) || requestTimeout < 0) throw new Error(`REQUEST_TIMEOUT: a whole number of milliseconds (0: none), not ${JSON.stringify(raw)}`)
   const server = createServer({ requestTimeout, connectionsCheckingInterval: 5_000 }, (req, res) => void listener(req, res))
   const port = options.port ?? Number(process.env.PORT ?? 3000)
   const host = options.host ?? process.env.HOST ?? '0.0.0.0'

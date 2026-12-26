@@ -640,6 +640,9 @@ test('#896: serve() gives a request 30 s to arrive whole (Node: 300 s), and retu
   } finally {
     await new Promise((done) => longer.close(done))
   }
+  // blank is not 0 (Number('') is): it stops the start, as any value that isn't a number
+  vi.stubEnv('REQUEST_TIMEOUT', ' ')
+  await expect(serve({ root, port: 0, host: '127.0.0.1' })).rejects.toThrow('REQUEST_TIMEOUT: a whole number of milliseconds (0: none), not " "')
   vi.stubEnv('REQUEST_TIMEOUT', 'soon')
   await expect(serve({ root, port: 0, host: '127.0.0.1' })).rejects.toThrow('REQUEST_TIMEOUT: a whole number of milliseconds (0: none), not "soon"')
   vi.unstubAllEnvs()
