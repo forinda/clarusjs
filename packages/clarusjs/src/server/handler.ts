@@ -1,6 +1,6 @@
 import { modeFor, type ModeTable } from './modes.ts'
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { toBrowser, type Table } from '../runtime/server.ts'
+import { refIn, toBrowser, type Table } from '../runtime/server.ts'
 import { checkData, checkPage } from './data-check.ts'
 import { maskRaw, swapRegion } from './swap.ts'
 import './data-check.ts'
@@ -1489,7 +1489,7 @@ export function createHandler(
 function withData(html: string, data: Table, sent?: Set<object>): string {
   if (!data.t.length && !sent?.size && !data.c.length) return html
   // Data an island was given is its one copy in the table: a seed or a store holding it refers to it
-  const ref = (o: object) => data.refs.get(o)
+  const ref = refIn(data) // while unchanged since
   // sent stores by key, as the request left them (#836 P2); two stores with one key would be sent as one
   const named = new Map<string, object>()
   for (const x of sent ?? []) {
