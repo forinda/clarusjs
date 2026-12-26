@@ -39,7 +39,13 @@ export function configurePreview(server: PreviewServer): () => void {
     const to = a && aliasTarget(sent, inBase!, a)
     const page = a && resolve(outDir, `.${a.page}/index.html`)
     const copy = a?.copy && resolve(outDir, `.${a.copy}`)
-    if (to !== undefined && page && page.startsWith(outDir + sep) && existsSync(page) && (!copy || isCopy(existsSync(copy) ? copy : undefined, page))) {
+    if (a && page && page.startsWith(outDir + sep) && existsSync(page) && (!copy || isCopy(existsSync(copy) ? copy : undefined, page))) {
+      // escaped (/guide/index%2ehtml): no clean redirect to make, and served it would miss the page's rules
+      if (to === undefined) {
+        res.statusCode = 400
+        res.setHeader('content-type', 'text/plain; charset=utf-8')
+        return res.end('Bad Request: an escaped form of a page\'s URL')
+      }
       const query = (req.url ?? '').split(/\?(.*)/s)[1]
       res.statusCode = 301
       res.setHeader('location', to + (query === undefined ? '' : `?${query}`))

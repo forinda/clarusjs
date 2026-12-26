@@ -267,7 +267,9 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
       const pageFile = options.static !== false ? fileFor(`${a.page}/index.html`) : undefined
       return !!pageFile && (!a.copy || copyOf(a.copy, pageFile))
     }
-    if (to !== undefined && isPage(a!)) {
+    if (a && readable && isPage(a)) {
+      // escaped (/guide/index%2ehtml): no clean redirect to make, and served it would miss the page's rules
+      if (to === undefined) return bad()
       res.statusCode = 301
       res.setHeader('location', to + (query === undefined ? '' : `?${query}`))
       return void res.end()

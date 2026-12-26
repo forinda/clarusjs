@@ -241,14 +241,17 @@ test('SEO: vite preview answers a page asked for with a trailing slash with a 30
       const r = await at(p)
       expect([r.status, r.headers.get('location')], p).toEqual([301, to])
     }
-    for (const p of ['/docs/guide/intro%2f', '/docs/guide/intro%2ehtml']) expect((await at(p)).headers.get('location'), p).toBeNull()
+    for (const p of ['/docs/guide/intro%2f', '/docs/guide/intro%2ehtml', '/docs/guide/intro/index%2ehtml']) {
+      const r = await at(p)
+      expect([r.status, r.headers.get('location')], p).toEqual([400, null])
+    }
   } finally {
     await server.close()
   }
 }, 120_000)
 
 test('#1857 review: a public <path>.html of its own beside a page is served as it is, by serve and preview; an escaped suffix is never cut', async () => {
-  const root = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/guide.tscl': '<h1>Guide page</h1>', 'public/guide.html': '<p>my own file</p>' })
+  const root = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/guide.tscl': '<h1>Guide page</h1>', 'src/pages/about.tscl': '<h1>About</h1>', 'public/guide.html': '<p>my own file</p>' })
   await build(root, {})
   const server = await serve({ root, port: 0, host: '127.0.0.1' })
   const { port } = server.address() as AddressInfo
@@ -256,7 +259,11 @@ test('#1857 review: a public <path>.html of its own beside a page is served as i
   try {
     const own = await at('/guide.html')
     expect([own.status, await own.text()]).toEqual([200, '<p>my own file</p>'])
-    for (const p of ['/guide%2f', '/guide%2ehtml']) expect((await at(p)).headers.get('location'), p).toBeNull()
+    // an escaped form of a page's URL: no redirect to make, and never the page served outside its rules (400)
+    for (const p of ['/guide%2f', '/about/index%2ehtml', '/about/%69ndex.html', '/about%2ehtml']) {
+      const r = await at(p)
+      expect([r.status, r.headers.get('location')], p).toEqual([400, null])
+    }
   } finally {
     await new Promise((done) => server.close(done))
   }
