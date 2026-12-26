@@ -88,3 +88,12 @@ test('#1846 review: the root route, a literal %, a page sharing the path (it win
   const { default: handler } = await import(`${pathToFileURL(resolve(root, 'dist/server/index.mjs')).href}?t=${Date.now()}`)
   expect(handler.serverRoutes).not.toContain('/about')
 }, 120_000)
+
+test('#1846 review: a page whose entries() give an endpoint\'s path stops the build, rather than one overwriting the other', async () => {
+  const root = site({
+    'src/pages/[slug].tscl': '<h1>Page</h1>',
+    'src/pages/[slug].load.ts': "export const entries = () => [{ slug: 'feed' }, { slug: 'about' }]\n",
+    'src/pages/feed.ts': "export const prerender = true\nexport const GET = () => new Response('endpoint')\n",
+  })
+  await expect(build(root)).rejects.toThrow('src/pages/feed.ts: /feed is also a page (src/pages/[slug].tscl), which answers it: rename one, or drop its prerender')
+}, 120_000)

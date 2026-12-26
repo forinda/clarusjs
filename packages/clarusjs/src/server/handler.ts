@@ -955,11 +955,13 @@ export function createHandler(
     /** Every concrete path to prerender: static routes as they are, dynamic ones from their entries(). */
     async paths() {
       const out: string[] = []
+      const pageOf = new Map<string, string>()
       for (const route of routes) {
         const mode = modeFor(route.path, modes)
         if (mode === 'server') continue
         const add = (path: string) => {
           out.push(path)
+          pageOf.set(path, route.file)
           // A client page's data, fetched by the router: written next to its shell.
           if (mode === 'client') { if (!guardedData(route)) out.push(path === '/' ? `/${DATA}` : `${path}/${DATA}`) }
           // A static page's fragment, for fragment navigation.
@@ -994,6 +996,9 @@ export function createHandler(
         // Its file is public: a guard above it would never run (#872 review).
         const guard = guardFiles(route.file, folders).flat().map((name) => `/${name}`).find((name) => guards[name])
         if (guard) throw new Error(`${guard.slice(1)}: a guard runs per request, and ${route.path} is prerendered (a public file): drop its prerender, or move it out of the guarded folder`)
+        // a dynamic page's entries() can give its path too (#1846 review): the page answers it, so one file would be lost
+        const page = pageOf.get(route.path)
+        if (page) throw new Error(`${route.file}: ${route.path} is also a page (${page}), which answers it: rename one, or drop its prerender`)
         out.push(route.path)
       }
       return out.sort()
