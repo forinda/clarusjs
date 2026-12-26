@@ -47,6 +47,7 @@ test('#872: an endpoint that keeps fetching itself is stopped, not run until mem
 })
 
 // Security review of #872 P5.
+let notFoundRuns = 0
 const r2 = createHandler(
   {
     '/src/pages/account.tscl': async () => page,
@@ -59,7 +60,7 @@ const r2 = createHandler(
       '/src/pages/account.load.ts': async () => ({ load: (async ({ fetch }: any) => ({ saved: (await fetch('/api/notes', { method: 'POST', body: 'x' })).status })) as never }),
       '/src/pages/about.load.ts': async () => ({ load: (async ({ fetch }: any) => ({ me: await (await fetch('/api/me')).json() })) as never }),
       // a 404 page whose load() asks for a path that isn't there: its own 404 page again
-      '/src/pages/404.load.ts': async () => ({ load: (async ({ fetch }: any) => ({ again: (await fetch('/still-missing')).status })) as never }),
+      '/src/pages/404.load.ts': async () => ({ load: (async ({ fetch }: any) => ({ run: ++notFoundRuns, again: (await fetch('/still-missing')).status })) as never }),
     },
     endpoints: {
       '/src/pages/api/me.ts': async () => ({ GET: ({ cookies }: any) => Response.json({ session: cookies.get('session') ?? null }) }),
@@ -71,6 +72,8 @@ const r2 = createHandler(
 test('#872 review: a 404 page whose load() fetches a missing path stops, ten deep, rather than looping', async () => {
   const r = await Promise.race([r2.fetch(new Request('https://x.test/missing')), new Promise<'hung'>((done) => setTimeout(() => done('hung'), 5000))])
   expect(r).not.toBe('hung')
+  // the boundary, not only an end: the outer request's 404 and ten inner ones, the depth carried through each
+  expect(notFoundRuns).toBe(11)
 }, 10_000)
 
 test('#872 review: a request another site sent can\'t launder a write: the inner fetch keeps its Origin and Sec-Fetch-Site', async () => {
