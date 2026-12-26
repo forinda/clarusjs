@@ -12,7 +12,7 @@ export type Query<P, T> = {
 };
 
 // setIn
-export declare function setIn(key: CacheKey, path: readonly PropertyKey[], value: unknown): void;
+export declare function setIn(key: CacheKey, path: readonly (string | number)[], value: unknown): void;
 
 // CacheKey (not exported here, reached from the exports above)
 export type CacheKey = keyof Keys extends never ? unknown[] : CacheKeyFrom<Keys>;
