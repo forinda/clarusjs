@@ -1,0 +1,19 @@
+{{-- Two counters (guide/stores): a store kept for the document, and a perPage() one that starts again on each page. --}}
+<script lang="ts">
+  import { keptCount, pageCount } from '../stores/page-count.ts'
+  let kept = shared(keptCount)
+  let page = shared(pageCount)
+</script>
+
+<div class="page-store-demo">
+  <p><button type="button" (click)="kept++">Count</button> <output data-store="kept">Kept for the document: {{ kept }}</output></p>
+  <p><button type="button" (click)="page++">Count</button> <output data-store="page">This page only: {{ page }}</output></p>
+</div>
+
+<style>
+  .page-store-demo p {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+  }
+</style>

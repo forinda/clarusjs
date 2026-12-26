@@ -87,6 +87,22 @@ export const sidebar = persist(state({ open: true }), 'sidebar', { storage: 'coo
 
 Every option is in the [clarusjs/persist reference](/reference/persist).
 
+## One page at a time {since=0.42.0}
+
+A store lives as long as the document: with [fragment navigation](/guide/fragment-navigation) or the [client router](/guide/client-routes), a value set on one page is still there on the next. For state that belongs to a page (a filter, a selection, a wizard's step), wrap the store in `perPage()` from `clarusjs/navigation`: it goes back to its initial value each time another page is shown.
+
+```ts
+// stores/filter.ts
+import { state } from 'clarusjs/runtime'
+import { perPage } from 'clarusjs/navigation'
+
+export const filter = perPage(state<'all' | 'open' | 'done'>('all'))
+```
+
+Count on both, go to another page, and come back: the first counter's store lives as long as the document; the second's starts again on each page.
+
+<page-store-demo />
+
 ## One part of a store {since=0.26.0}
 
 `lens(store, ...path)` is a signal for one part of a store. What reads it runs only when that part changes, and writing it sets a copy of the store's value along the path, so everything else keeps its identity. Give an island a local name for it with `shared()`, as for the store itself:

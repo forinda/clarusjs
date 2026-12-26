@@ -2,7 +2,7 @@
 // Navigations go through the Navigation API, so the page's navigator (fragments or the client router) takes them
 // over exactly like a link click; without it they are normal page loads. Island scripts also run on the server,
 // where this does nothing.
-import { effect, onDispose, state, type Signal } from './signals.ts'
+import { batch, effect, onDispose, state, type Signal } from './signals.ts'
 import { underBase } from './attrs.ts'
 import { fillRoute, sitePrefix } from './route-path.ts'
 export { sitePrefix }
@@ -344,6 +344,7 @@ export function onNavigateError(fn: (to: URL, error: unknown) => void): void {
 export const navigating: Signal<Transition | null> = state(null)
 const before: ((t: Transition) => unknown)[] = []
 const after: ((t: Transition) => unknown)[] = []
+const pages: Signal<unknown>[] = [] // perPage() stores
 // The current navigation's async beforeNavigate answers, awaited at its guarding step (#1544).
 let guards: unknown[] = []
 // The page's navigator (the router or fragments, a separate script) reports each step here and waits for it.
@@ -360,6 +361,14 @@ if (browser) {
     // false stops it (held URL: page and URL stay); a URL supersedes it, replacing its entry once its URL is in. Not
     // once a newer navigation (or the visitor's stop) took over meanwhile.
     if (step == 'guarding') for (const r of await Promise.all(guards)) t.signal.aborted || answer(r, stop, t.type == 'replace' || location.href != t.from.href)
+    // perPage() stores start again once the old page is out, before the new one's islands attach: the navigator's
+    // attach (navigated) comes right after the swap; another (a row's, a leaving island's) passes through.
+    const g = globalThis as { __clAttach?: (root: unknown, navigated?: unknown) => unknown }
+    const attach = g.__clAttach
+    if (step == 'swapping' && pages[0] && attach) g.__clAttach = (root, navigated) => {
+      if (navigated) g.__clAttach = attach, batch(() => { for (const s of pages) s.set(s.initial) })
+      return attach(root, navigated)
+    }
     const hooks = step == 'swapping' ? before : step == 'swapped' ? after : []
     // Each hook is awaited in turn; one whose island was released meanwhile (by an earlier hook) is skipped.
     for (const hook of [...hooks]) if (hooks.includes(hook)) await hook(t)
@@ -430,6 +439,24 @@ export function beforeSwap(fn: (t: Transition) => unknown): void {
  */
 export function afterSwap(fn: (t: Transition) => unknown): void {
   inBetween(after, fn)
+}
+
+/**
+ * A store that starts again on each page: back to its initial value when the client router or fragment navigation
+ * shows another page (a filter, a selection, a wizard's step), as a full page load would. It resets after the old
+ * page goes and before the new page's islands attach, so neither shows the other's value. Returns the store.
+ * @example
+ * ```ts
+ * // stores/filter.ts
+ * import { perPage } from 'clarusjs/navigation'
+ * export const filter = perPage(state<'all' | 'open' | 'done'>('all'))
+ * ```
+ * @stability experimental
+ * @see https://clarusjs.com/reference/navigation#perpage
+ */
+export function perPage<T>(store: Signal<T>): Signal<T> {
+  pages.push(store as Signal<unknown>)
+  return store
 }
 
 /**

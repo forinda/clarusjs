@@ -531,3 +531,25 @@ test('#1228 review: setHash(\'\') removes the hash in the history entry, with no
   expect(history.length).toBe(length + 1)
   vi.unstubAllGlobals()
 })
+
+// #836 P5: a page-scoped store starts again on each page: reset after the old page goes, before the new one's islands
+// attach (so neither page shows the other's value). An attach that isn't the navigation's doesn't reset it.
+test('perPage(store): reset to its initial value when the navigator attaches the next page, not before', async () => {
+  const g = globalThis as { __clAttach?: (root: ParentNode, navigated?: 1) => unknown }
+  const seen: unknown[] = []
+  const { perPage } = await import('../../src/runtime/navigation.ts')
+  const { state } = await import('../../src/runtime/signals.ts')
+  const filter = perPage(state('all'))
+  g.__clAttach = () => seen.push(filter.get())
+  filter.set('done')
+  await step()('swapping', { phase: 'loading' })
+  expect(filter.get()).toBe('done') // the old page is still showing
+  g.__clAttach(document.body) // a row's or a leaving island's attach
+  expect(seen).toEqual(['done'])
+  g.__clAttach(document.body, 1) // the navigator's, the new page in
+  expect(seen).toEqual(['done', 'all'])
+  filter.set('open')
+  g.__clAttach(document.body, 1) // no navigation: nothing resets
+  expect(filter.get()).toBe('open')
+  delete g.__clAttach
+})
