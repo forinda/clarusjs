@@ -16,7 +16,7 @@ export type Action<I, R> = {
 // ActionOptions
 export type ActionOptions<I, R> = {
     timeout?: number;
-    concurrency?: 'join' | 'latest';
+    concurrency?: 'join' | 'latest' | 'queue';
     invalidates?: KeyPrefix[] | ((input: I) => KeyPrefix[]);
     optimistic?: {
         key: CacheKey | ((input: I) => CacheKey);

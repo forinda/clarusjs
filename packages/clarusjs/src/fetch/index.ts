@@ -344,8 +344,9 @@ export type ActionOptions<I, R> = {
   /** Fail a call after this many ms, with a `TimeoutError`. */
   timeout?: number
   /** A call while one runs: `'join'` (default) shares the one in flight with an equal input (no double submit), and runs
-   * one with another input alongside it; `'latest'` cancels the calls in flight. */
-  concurrency?: 'join' | 'latest'
+   * one with another input alongside it; `'latest'` cancels the calls in flight; `'queue'` runs each call after the ones
+   * before it have settled, in call order (saves that must reach the server in order). */
+  concurrency?: 'join' | 'latest' | 'queue'
   /** The cache keys the call changes (`[['posts'], ['post', id]]`, or a function of its input): invalidated when it
    * succeeds, before `onSuccess`, as `invalidate()` of each. */
   invalidates?: KeyPrefix[] | ((input: I) => KeyPrefix[])
@@ -367,7 +368,7 @@ const aborted = (signal: AbortSignal) => new Promise<never>((_, reject) => signa
  * in flight are cancelled when the island goes away. On the server nothing runs.
  *
  * @param fn Gets the input and `{ signal }` (pass it on to `request()`); returns the answer or a promise of it.
- * @param options `timeout`, `concurrency` (`'join'` or `'latest'`), `onSuccess` / `onError` / `onSettled`, `meta`.
+ * @param options `timeout`, `concurrency` (`'join'`, `'latest'` or `'queue'`), `onSuccess` / `onError` / `onSettled`, `meta`.
  * @example
  * ```ts
  * const remove = action((id: number, { signal }) => request(`/api/posts/${id}`, { method: 'DELETE', signal }), {
@@ -388,10 +389,13 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
   // The calls in flight now: one an abort listener starts runs (and keeps pending), not cancelled in turn forever.
   const abort = () => { const all = [...calls.values()]; calls.clear(); for (const { c } of all) c.abort(); pending.set(calls.size > 0) }
   if (browser) onDispose(abort)
+  let tail: Promise<unknown> = Promise.resolve() // with 'queue': the last call, settled or not
   const runAsync = (input: I): Promise<R> => {
     if (!browser) return Promise.resolve(undefined as R)
     let h: unknown = input
     try { h = hash(input, 1) } catch {} // by value, as data (NaN isn't null, nor a Date its string); a cycle joins only the same object
+    let prev: Promise<unknown> | undefined
+    if (options.concurrency === 'queue') prev = tail, h = {} // after the call before it; each call its own, never joined
     if (options.concurrency === 'latest') abort()
     else if (calls.has(h)) { const r = calls.get(h)!; return r.p ?? Promise.resolve().then(() => r.p!) } // joined while fn starts: p is set by then
     const c = new AbortController()
@@ -415,7 +419,10 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
     const mine = () => calls.get(h) === rec // not cancelled, nor replaced
     const end = (set: () => void) => { calls.delete(h); group(() => { set(); pending.set(calls.size > 0) }) }
     // The abort listener first: a function that cancels its own call (disposing its island) loses to the cancel.
-    const p = (rec.p = Promise.race([aborted(signal), (async () => fn(input, { signal }))()]).then(
+    const p = (rec.p = Promise.race([aborted(signal), (async () => {
+      if (prev) await prev, signal.throwIfAborted() // its turn; cancelled while it waited: never starts
+      return fn(input, { signal })
+    })()]).then(
       (v) => {
         // What it changed is stale even if a newer call replaced this one (#1105); a throw is reported, as a callback's
         const keys = options.invalidates
@@ -431,6 +438,7 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
         throw err
       },
     ))
+    if (prev) tail = p.catch(() => {})
     // Subscribers run once the call is whole (p set): one that throws leaves a call the same input can join.
     group(() => { error.set(undefined); if (mine()) pending.set(true) }) // cancelled already: stays idle
     return p

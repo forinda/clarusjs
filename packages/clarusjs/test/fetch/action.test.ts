@@ -268,3 +268,39 @@ test('#1105 review: an invalidates that throws is reported; the call still succe
   expect(onSuccess).toHaveBeenCalledTimes(1)
   vi.unstubAllGlobals()
 })
+
+test("#838: concurrency 'queue' runs calls one after another, in call order, equal inputs too; a cancel empties the queue", async () => {
+  const started: number[] = []
+  const gates = new Map<number, ReturnType<typeof deferred<number>>>()
+  const save = action((n: number) => { started.push(n); const d = deferred<number>(); gates.set(n, d); return d.promise }, { concurrency: 'queue' })
+  const a = save.runAsync(1)
+  const b = save.runAsync(2)
+  const c = save.run(2)
+  await flush()
+  expect(started).toEqual([1]) // the next waits for the one before it
+  expect(save.pending).toBe(true)
+  gates.get(1)!.reject(new Error('no'))
+  await expect(a).rejects.toThrow('no')
+  await flush()
+  expect(started).toEqual([1, 2]) // a failure doesn't stop the queue
+  gates.get(2)!.resolve(20)
+  expect(await b).toBe(20)
+  await flush()
+  expect(started).toEqual([1, 2, 2]) // an equal input is queued, not joined
+  save.abort()
+  expect(await c).toBeUndefined()
+  expect(save.pending).toBe(false)
+  // cancelled before their turn (each waits for the one before it, if only a tick): never start
+  const d1 = save.run(3)
+  const d2 = save.run(4)
+  save.abort()
+  expect(await d1).toBeUndefined()
+  expect(await d2).toBeUndefined()
+  await flush()
+  expect(started).toEqual([1, 2, 2])
+  // the queue goes on after a cancel
+  const e = save.runAsync(5)
+  await flush()
+  gates.get(5)!.resolve(50)
+  expect(await e).toBe(50)
+})
