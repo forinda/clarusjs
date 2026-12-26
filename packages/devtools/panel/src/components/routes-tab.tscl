@@ -136,7 +136,7 @@
       <fieldset class="dt-kinds">
         <legend class="dt-visually-hidden">Show</legend>
         @for (k of KINDS; track k.value) {
-          <label class="dt-kind"><input type="radio" name="route-kind" [value]="k.value" [checked]="kind === k.value" (change)="kind = k.value" />{{ k.label }} ({{ counts[k.value] }})</label>
+          <label class="dt-kind"><input type="radio" name="route-kind" [value]="k.value" [aria-label]="k.label + ' (' + counts[k.value] + ')'" [checked]="kind === k.value" (change)="kind = k.value" />{{ k.label }}<span class="dt-n" aria-hidden="true">{{ counts[k.value] }}</span></label>
         }
       </fieldset>
       <input type="search" class="dt-input dt-search" aria-label="Search routes" placeholder="Search routes, modes, methods or files…" [value]="query" (input)="query = $event.target.value" />
