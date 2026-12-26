@@ -87,14 +87,16 @@ const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
 }
 ;(globalThis as { __clScope?: object }).__clScope ??= {
   // A request's first read takes its own copy, so changing it in place (cart.get().push(x)) stays in that request.
+  // A store persist() keeps in a cookie (#836 P4) starts from the request's cookie, when it holds what persist() wrote.
   get: (s: object, shared: unknown) => {
     const own = stores.getStore()
     if (!own) return shared
-    if (!own.has(s)) own.set(s, copy(shared))
+    if (!own.has(s)) own.set(s, copy(((s as Seeded).__cl_seed?.(own.get(COOKIE) as string | null) ?? { v: shared }).v))
     return own.get(s)
   },
   set: (s: object, v: unknown) => !!stores.getStore()?.set(s, v),
   busy: () => !!stores.getStore(),
+  cookie: () => stores.getStore()?.get(COOKIE) as string | null | undefined, // the request's Cookie header, for persist()
   // useId(): the next id of the space it's made in: a persisted element's or the swap region's (#1570), else the
   // page's (see handler.fetch). Each space counts from 0 in the request's store map, under its prefix.
   id: () => {
@@ -119,6 +121,9 @@ const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
 }
 // The request's useId() prefix, in its store map: a string, so another copy of this module reads it too.
 const PREFIX = 'cl:prefix' as unknown as object
+// The request's Cookie header, for stores persisted in a cookie (runtime/persist.ts sets __cl_seed on them).
+const COOKIE = 'cl:cookie' as unknown as object
+type Seeded = { __cl_seed?: (cookie: string | null) => { v: unknown } | undefined }
 // The id space useId() is in (#1570): its prefix, across awaits.
 const spaces = ((globalThis as { __clIdSpaces?: AsyncLocalStorage<string | undefined> }).__clIdSpaces ??= new AsyncLocalStorage<string | undefined>())
 /**
@@ -1436,7 +1441,7 @@ export function createHandler(
   const trace = options.trace
   const heardBy = options.hooks?.handleTrace
   handler.fetch = async (request, platform) => {
-    const store = new Map<object, unknown>([[PREFIX, idPrefix(request.url)]])
+    const store = new Map<object, unknown>([[PREFIX, idPrefix(request.url)], [COOKIE, request.headers.get('cookie')]])
     const steps: TraceStep[] = []
     if (trace || heardBy) store.set(TRACE, steps)
     const t = performance.now()

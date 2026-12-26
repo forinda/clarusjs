@@ -1,0 +1,16 @@
+{{-- A server page with a store persist() keeps in a cookie (guide/stores, #836 P4): the count is in the HTML. --}}
+@import docsLayout from '~/layouts/docs.tscl'
+@import persistDemo from '~/components/persist-demo.tscl'
+
+<docs-layout
+  [title]="'A store kept in a cookie'"
+  [path]="'/guide/stores'"
+  [source]="'/demos/persist'"
+  [description]="'A counter kept in a cookie by persist(): the server renders the saved count.'"
+>
+  <cl-head><meta name="robots" content="noindex" /></cl-head>
+  <h1>A store kept in a cookie</h1>
+  <p class="td-lead">Count, then reload: the server reads the cookie and renders the saved count, before any JavaScript runs.</p>
+  <persist-demo />
+  <p>Back to <a href="/guide/stores#keeping-a-store-across-page-loads">Keeping a store across page loads</a>.</p>
+</docs-layout>

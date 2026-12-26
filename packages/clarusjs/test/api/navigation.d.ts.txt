@@ -53,6 +53,9 @@ export declare function navigationState<T = unknown>(): T | undefined;
 // onNavigateError
 export declare function onNavigateError(fn: (to: URL, error: unknown) => void): void;
 
+// perPage
+export declare function perPage<T>(store: Signal<T>): Signal<T>;
+
 // RouteName
 export type RouteName = [
     keyof Routes

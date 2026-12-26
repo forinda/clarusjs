@@ -531,3 +531,34 @@ test('#1228 review: setHash(\'\') removes the hash in the history entry, with no
   expect(history.length).toBe(length + 1)
   vi.unstubAllGlobals()
 })
+
+// #836 P5: a page-scoped store starts again on each page: reset after the old page goes, before the new one's islands
+// attach (so neither page shows the other's value). An attach that isn't the navigation's doesn't reset it.
+test('perPage(store): reset to its initial value when the navigator attaches the next page, not before', async () => {
+  const g = globalThis as { __clAttach?: (root: ParentNode, navigated?: 1) => unknown }
+  const seen: [string, unknown][] = []
+  const { perPage } = await import('../../src/runtime/navigation.ts')
+  const { state, effect } = await import('../../src/runtime/signals.ts')
+  const filter = perPage(state('all'))
+  g.__clAttach = (root) => seen.push([root instanceof DocumentFragment ? 'sweep' : 'attach', filter.get()])
+  filter.set('done')
+  await step()('swapping', { phase: 'loading' })
+  expect(filter.get()).toBe('done') // the old page is still showing
+  g.__clAttach(document.body) // a row's or a leaving island's attach
+  expect(seen).toEqual([['attach', 'done']])
+  g.__clAttach(document.body, 1) // the navigator's, the new page in: the old islands are swept first, then the reset
+  expect(seen).toEqual([['attach', 'done'], ['sweep', 'done'], ['attach', 'all']])
+  filter.set('open')
+  g.__clAttach(document.body, 1) // no navigation: nothing resets
+  expect(filter.get()).toBe('open')
+  // review: a subscriber that throws on the reset is reported; the new page still attaches
+  const errors: unknown[] = []
+  vi.stubGlobal('reportError', (e: unknown) => void errors.push(e))
+  const stop = effect(() => { if (filter.get() === 'all') throw new Error('old element gone') })
+  try {
+    await step()('swapping', { phase: 'loading' })
+    g.__clAttach(document.body, 1)
+    expect(seen.at(-1)).toEqual(['attach', 'all'])
+    expect(errors).toHaveLength(1)
+  } finally { stop(); delete g.__clAttach }
+})

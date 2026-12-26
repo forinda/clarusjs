@@ -344,8 +344,9 @@ export type ActionOptions<I, R> = {
   /** Fail a call after this many ms, with a `TimeoutError`. */
   timeout?: number
   /** A call while one runs: `'join'` (default) shares the one in flight with an equal input (no double submit), and runs
-   * one with another input alongside it; `'latest'` cancels the calls in flight. */
-  concurrency?: 'join' | 'latest'
+   * one with another input alongside it; `'latest'` cancels the calls in flight; `'queue'` runs each call after the ones
+   * before it have settled, in call order (saves that must reach the server in order). */
+  concurrency?: 'join' | 'latest' | 'queue'
   /** The cache keys the call changes (`[['posts'], ['post', id]]`, or a function of its input): invalidated when it
    * succeeds, before `onSuccess`, as `invalidate()` of each. */
   invalidates?: KeyPrefix[] | ((input: I) => KeyPrefix[])
@@ -367,7 +368,7 @@ const aborted = (signal: AbortSignal) => new Promise<never>((_, reject) => signa
  * in flight are cancelled when the island goes away. On the server nothing runs.
  *
  * @param fn Gets the input and `{ signal }` (pass it on to `request()`); returns the answer or a promise of it.
- * @param options `timeout`, `concurrency` (`'join'` or `'latest'`), `onSuccess` / `onError` / `onSettled`, `meta`.
+ * @param options `timeout`, `concurrency` (`'join'`, `'latest'` or `'queue'`), `onSuccess` / `onError` / `onSettled`, `meta`.
  * @example
  * ```ts
  * const remove = action((id: number, { signal }) => request(`/api/posts/${id}`, { method: 'DELETE', signal }), {
@@ -388,10 +389,16 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
   // The calls in flight now: one an abort listener starts runs (and keeps pending), not cancelled in turn forever.
   const abort = () => { const all = [...calls.values()]; calls.clear(); for (const { c } of all) c.abort(); pending.set(calls.size > 0) }
   if (browser) onDispose(abort)
+  let tail: Promise<unknown> = Promise.resolve() // with 'queue': the last call, settled or not
   const runAsync = (input: I): Promise<R> => {
     if (!browser) return Promise.resolve(undefined as R)
     let h: unknown = input
     try { h = hash(input, 1) } catch {} // by value, as data (NaN isn't null, nor a Date its string); a cycle joins only the same object
+    let prev: Promise<unknown> | undefined
+    let turn = () => {}
+    // After the call before it; each call its own, never joined. Its place is taken now, before an optimistic edit's
+    // subscribers run: a call one of them makes waits for this one.
+    if (options.concurrency === 'queue') prev = tail, tail = new Promise<void>((r) => (turn = r)), h = {}
     if (options.concurrency === 'latest') abort()
     else if (calls.has(h)) { const r = calls.get(h)!; return r.p ?? Promise.resolve().then(() => r.p!) } // joined while fn starts: p is set by then
     const c = new AbortController()
@@ -415,7 +422,10 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
     const mine = () => calls.get(h) === rec // not cancelled, nor replaced
     const end = (set: () => void) => { calls.delete(h); group(() => { set(); pending.set(calls.size > 0) }) }
     // The abort listener first: a function that cancels its own call (disposing its island) loses to the cancel.
-    const p = (rec.p = Promise.race([aborted(signal), (async () => fn(input, { signal }))()]).then(
+    const p = (rec.p = Promise.race([aborted(signal), (async () => {
+      if (prev) await prev, signal.throwIfAborted(), error.set(undefined) // its turn (cancelled meanwhile: never starts), a fresh error
+      return fn(input, { signal })
+    })()]).then(
       (v) => {
         // What it changed is stale even if a newer call replaced this one (#1105); a throw is reported, as a callback's
         const keys = options.invalidates
@@ -431,6 +441,7 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
         throw err
       },
     ))
+    if (prev) p.then(turn, turn)
     // Subscribers run once the call is whole (p set): one that throws leaves a call the same input can join.
     group(() => { error.set(undefined); if (mine()) pending.set(true) }) // cancelled already: stays idle
     return p
@@ -490,9 +501,33 @@ const release = (e: Entry, leaving?: User) => {
   clearTimeout(e.drop)
   e.drop = setTimeout(() => { if (!e.users.size) cache.delete(hash(e.key)) }, e.keep ?? KEEP)
 }
+// Structural sharing (#838·5): the parts of `b` equal to `a`'s are `a`'s own objects, and all of it equal is `a`, so a
+// refetch or setData changes only the rows and holes whose data changed. Plain objects and arrays only: anything else
+// (a Date, a Map, a class) is taken as given.
+// Ordinary arrays and objects only: an Array subclass keeps its class
+const plain = (v: unknown): v is Record<string, unknown> => !!v && [Array.prototype, Object.prototype].includes(Object.getPrototypeOf(v))
+const share = (a: unknown, b: unknown): unknown => {
+  if (Object.is(a, b)) return a
+  if (!plain(a) || !plain(b) || Array.isArray(a) !== Array.isArray(b)) return b
+  // Arrays: the same length too (Object.keys skips holes), and a copy as long as `b`, holes kept
+  let kept = Object.keys(a).length === Object.keys(b).length && a.length === b.length
+  let reused = false // some of `a` is in it (kept whole, or in part): else `b` itself, as given, is the answer
+  const out: Record<string, unknown> = Array.isArray(b) ? Array(b.length) as never : {}
+  // Own keys only, each written as data: a "__proto__" key (JSON.parse makes one) never becomes the copy's prototype
+  for (const k of Object.keys(b)) {
+    const own = Object.hasOwn(a, k)
+    const v = share(own ? a[k] : undefined, b[k])
+    Object.defineProperty(out, k, { value: v, enumerable: true, writable: true, configurable: true })
+    kept &&= own && Object.is(v, a[k])
+    reused ||= !Object.is(v, b[k])
+  }
+  return kept ? a : reused ? out : b
+}
 /** Store an answer if it's still the entry's newest (no later request, invalidate or setData), and show it. */
 const store = (e: Entry, v: unknown, seq: number) => {
   if (seq !== e.seq) return
+  // ponytail: a cycle in the answer overflows the stack and is taken as given; a seen-set when cycles are common
+  if (e.has) try { v = share(e.value, v) } catch {}
   Object.assign(e, { value: v, has: true, at: Date.now(), invalid: false })
   for (const u of e.users) u.push(v, seq)
 }

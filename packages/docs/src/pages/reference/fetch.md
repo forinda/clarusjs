@@ -213,6 +213,64 @@ effect(() => {
 })
 ```
 
+## query() {since=0.42.0}
+
+```ts
+import { query } from 'clarusjs/fetch/cache'
+query<P, T>(name: string, fetcher: (params: P, ctx: { signal: AbortSignal }) => T | Promise<T>, options?): Query<P, T>
+```
+
+Defines a query once: a name and a fetcher of its params (one value: an id, an object of filters), with the options (`stale`, `keep`, `retry`, `refetch`, `timeout`, callbacks) its resources share. Its keys are `[name, params]`, so object params in any property order are one key. A query without params (`(_: void, ctx) => …`) has the key `[name]`. It comes from its own module, `clarusjs/fetch/cache`, so a page that doesn't use it pays nothing for it.
+
+| Method | What it does |
+|---|---|
+| `resource(params, options?)` | A resource for the params `params()` gives, as `resource()` with `key`. `null` or `false`: no params yet, no request. `options` add to or override the query's. |
+| `prefetch(params)` | `prefetch()` of these params. |
+| `setData(params, value)` | `setData()` of these params, typed by the fetcher's answer. |
+| `invalidate(params?)` | `invalidate()` of these params' answer; with none, of every answer of the query. |
+
+### Usage
+
+**One definition, used by every island:**
+
+```ts
+// src/queries.ts
+import { json } from 'clarusjs/fetch'
+import { query } from 'clarusjs/fetch/cache'
+export const user = query('user', (id: number, { signal }) => json<User>(`/api/users/${id}`, { signal }), { stale: 30_000 })
+```
+
+```tscl
+<script lang="ts">
+  import { request } from 'clarusjs/fetch'
+  import { user } from '../queries.ts'
+  const { id } = defProps<{ id: number }>()
+  const u = user.resource(() => id)
+  async function rename(name: string) {
+    user.setData(id, (u) => ({ ...u!, name }))
+    try {
+      await request(`/api/users/${id}`, { method: 'PATCH', body: { name } })
+    } finally {
+      user.invalidate(id) // the server's version wins, also if the request failed
+    }
+  }
+</script>
+```
+
+## setIn() {since=0.42.0}
+
+```ts
+import { setIn } from 'clarusjs/fetch/cache'
+setIn(key: unknown[], path: PropertyKey[], value: unknown | ((current) => unknown)): void
+```
+
+Changes one place in a cached answer: `path` from the top (keys and array indexes), and the new value or a function of the value there. Only the objects along the path are copied; everything else keeps its identity, so only the rows and holes reading that place update. A missing step is created (an array for a number step, else an object). Every step is a key of the data: `'__proto__'` is a property like any other, never the object's prototype.
+
+```ts
+setIn(['records', { page }], ['rows', i, 'name'], 'Ada')
+setIn(['user', 7], ['tags'], (tags: string[]) => [...tags, 'new'])
+```
+
 ## batch()
 
 ```ts
@@ -267,7 +325,7 @@ A one-off async call from the browser (save, delete, like), with its state for t
   - **`timeout`** (ms): fail a call that takes longer, with a `TimeoutError` (an error).
   - **`invalidates`** {since=0.32.0}: the cache keys a call changes, `[['posts'], ['post', id]]`, or a function of its input, `(id) => [['posts'], ['post', id]]`. When the call succeeds they're [invalidated](#invalidate) (by prefix, as `invalidate()`), before `onSuccess`; a failed call invalidates nothing.
   - **`optimistic`** {since=0.38.0}: `{ key, update }`, an optimistic edit. `update(current, input)` changes the cached entry at `key` (a [cache key](#caching), or a function of the input) as the call starts, as [`setData()`](#setdata) does. Once the last edit of that key settles, the key is [invalidated](#invalidate) and fetched again, so the server's answer wins; when every edit since its last confirmed value failed, that value comes back instead, with no request. A failure never undoes another edit of the key still in flight. A call that joins one in flight (an equal input) edits nothing again.
-  - **`concurrency`**: what a call while one runs does. `'join'` (default): a call with an equal input (compared as JSON, like keys) shares the one in flight (no double submit); a call with another input runs alongside it. `'latest'`: it cancels the calls in flight and runs.
+  - **`concurrency`**: what a call while one runs does. `'join'` (default): a call with an equal input (compared as JSON, like keys) shares the one in flight (no double submit); a call with another input runs alongside it. `'latest'`: it cancels the calls in flight and runs. `'queue'` {since=0.42.0}: it runs once the calls before it have settled, in call order, equal inputs too (saves that must reach the server in order); a failure doesn't stop the queue, and `abort()` cancels the running call and every queued one, which then never start.
   - **`onSuccess(result, input)`**, **`onError(error, input)`**, **`onSettled(result, error, input)`**, **`meta`**: as for [`resource()`](#resource), once per call. A cancelled call calls none.
 
 ### Returns
@@ -457,6 +515,7 @@ Types these entry points export for your own code to use, beside the ones above.
 | Type | From | What it is |
 |---|---|---|
 | `ActionOptions` | `clarusjs/fetch` | `action()`'s options: `timeout`, `concurrency`, and the callbacks and `meta` a resource takes. |
+| `Query` | `clarusjs/fetch/cache` | What `query()` returns: `resource()`, `prefetch()`, `setData()` and `invalidate()` by its params. |
 | `ApiInput` | `clarusjs/fetch` | What `api()` sends: `params` (the route's), `query` and `body`, typed by the endpoint's schemas when it's a `defineHandler()`; values a schema coerces (`z.coerce.number()`) take strings, numbers or booleans. |
 | `ApiOutput` | `clarusjs/fetch` | What `api()` resolves to: a `defineHandler()`'s data as JSON gives it back (`undefined` for nothing, and for HEAD); `unknown` for a plain handler or one that returns only a `Response`. These types come from the endpoint registry the plugin generates in a project; without it (`api()` outside one) `ApiOutput` is `any`. |
 | `Batch` | `clarusjs/fetch` | Keys asked of one endpoint at the same moment, answered by one request: what `batch()` gives. |

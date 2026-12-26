@@ -59,37 +59,49 @@ Every island that imports a store shares its one value: a cart button in the hea
 
 The `cart-count` island above shows the new length at once. Islands share a store within one page; a full page load starts it again from its initial value.
 
-## Keeping a store across page loads
+## Keeping a store across page loads {since=0.42.0}
 
-To remember a store between visits, save it in `localStorage` from the store's module, in the browser only, and follow the `storage` event, so a change in another tab shows here too:
+To remember a store between visits, wrap it in `persist()` from `clarusjs/persist`, where the store is made. The saved value comes back when the module loads, each change is written, and with `localStorage` a change in another tab shows here too:
 
 ```ts
 // stores/cart.ts
-import { browser, effect, state } from 'clarusjs/runtime'
+import { state } from 'clarusjs/runtime'
+import { persist } from 'clarusjs/persist'
 
 export type Item = { id: string; name: string }
-export const cart = state<Item[]>([])
-
-if (browser) {
-  const key = 'cart'
-  try {
-    const saved = localStorage.getItem(key)
-    if (saved) cart.set(JSON.parse(saved))
-  } catch {} // storage blocked, or not JSON: start empty
-  effect(() => {
-    try { localStorage.setItem(key, JSON.stringify(cart.get())) } catch {}
-  })
-  // Another tab wrote it (the event never fires in the tab that wrote).
-  addEventListener('storage', (event) => {
-    if (event.key === key && event.newValue) cart.set(JSON.parse(event.newValue))
-  })
-}
+export const cart = persist(state<Item[]>([]), 'cart')
 ```
 
-- **The server renders the initial value.** It has no `localStorage`, so the page's HTML shows an empty cart, and the saved one appears when the islands attach.
-- **Check what you read.** `localStorage` holds whatever was written there last, by an older version of your site too: validate it before setting the store, as you would data from a request.
-- **Only text.** `localStorage` keeps strings, so the value goes through JSON: a `Date` comes back as a string, and a `Map` or `Set` as `{}`.
+For a value the page's first paint depends on (a theme, a collapsed sidebar), keep it in a cookie. The browser sends it with each request, so the server renders the saved value and nothing flashes:
+
+```ts
+export const sidebar = persist(state({ open: true }), 'sidebar', { storage: 'cookie' })
+```
+
+[A counter kept in a cookie](/demos/persist) shows it: count, then reload the page. The number is in the server's HTML, before any JavaScript runs. (Reading the cookie needs a page the server renders for each request; a prerendered page has no request to read, and renders the initial value.)
+
+- **The server sees only cookies.** With `localStorage` (the default) or `storage: 'session'`, the page's HTML shows the initial value, and the saved one appears when the islands attach.
+- **Change the shape, raise the version.** `persist(store, key, { version: 2 })` drops a value saved by another version, so an old shape never reaches new code.
+- **Only JSON.** A `Date` comes back as a string, and a `Map` or `Set` as `{}`. Treat what comes back as you would data from a request.
 - **Other ways to share across tabs:** a `BroadcastChannel`, as the [session store](/guide/auth#a-session-store) does, sends a value without saving it.
+
+Every option is in the [clarusjs/persist reference](/reference/persist).
+
+## One page at a time {since=0.42.0}
+
+A store lives as long as the document: with [fragment navigation](/guide/fragment-navigation) or the [client router](/guide/client-routes), a value set on one page is still there on the next. For state that belongs to a page (a filter, a selection, a wizard's step), wrap the store in `perPage()` from `clarusjs/navigation`: it goes back to its initial value each time another page is shown.
+
+```ts
+// stores/filter.ts
+import { state } from 'clarusjs/runtime'
+import { perPage } from 'clarusjs/navigation'
+
+export const filter = perPage(state<'all' | 'open' | 'done'>('all'))
+```
+
+Count on both, go to another page, and come back: the first counter's store lives as long as the document; the second's starts again on each page.
+
+<page-store-demo />
 
 ## One part of a store {since=0.26.0}
 

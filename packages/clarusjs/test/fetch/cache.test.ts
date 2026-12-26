@@ -547,3 +547,77 @@ test('#1748: invalidate() during a prefetch (no controller of its own) still mak
   expect(f).toHaveBeenCalledTimes(1)
   expect(r.value).toBe('fresh')
 })
+
+// #838·5: a refetch or setData keeps what didn't change, so rows and holes that read unchanged data don't update
+test('structural sharing: an answer equal in part keeps the unchanged parts of the cached value, the same objects', async () => {
+  const name = uniq()
+  let answer: { rows: { id: number; name: string }[]; total: number } = { rows: [{ id: 1, name: 'a' }, { id: 2, name: 'b' }], total: 2 }
+  const r = resource(() => Promise.resolve(structuredClone(answer)), { key: () => [name] })
+  await flush()
+  const first = r.value!
+  answer = { rows: [{ id: 1, name: 'a' }, { id: 2, name: 'B' }], total: 2 }
+  await r.refetch()
+  const next = r.value!
+  expect(next).not.toBe(first)
+  expect(next.rows[0]).toBe(first.rows[0]) // unchanged row: the same object
+  expect(next.rows[1]).not.toBe(first.rows[1])
+  expect(next.rows[1]!.name).toBe('B')
+  // an equal answer: the very same value
+  await r.refetch()
+  expect(r.value).toBe(next)
+  // setData too, and what isn't plain data (a Date, a Map, a class) is taken as given
+  const when = new Date(0)
+  setData([name], { ...next, when })
+  expect(r.value!.rows).toBe(next.rows)
+  expect((r.value as unknown as { when: Date }).when).toBe(when)
+})
+
+test('review: structural sharing writes a "__proto__" key of the answer as data, never as the copy\'s prototype', async () => {
+  const name = uniq()
+  let answer = '{"rows":[{"id":1}],"n":1}'
+  const r = resource(() => Promise.resolve(JSON.parse(answer)), { key: () => [name] })
+  await flush()
+  answer = '{"rows":[{"id":1}],"n":2,"__proto__":{"polluted":1}}'
+  await r.refetch()
+  const v = r.value as Record<string, unknown>
+  expect(v.polluted).toBeUndefined()
+  expect(Object.getPrototypeOf(v)).toBe(Object.prototype)
+  expect(Object.hasOwn(v, '__proto__')).toBe(true) // kept, as data
+  expect(v.n).toBe(2)
+  // an inherited name is never read off the cached value
+  answer = '{"rows":[{"id":1}],"n":2,"toString":1}'
+  await r.refetch()
+  expect((r.value as Record<string, unknown>).toString).toBe(1)
+})
+
+test('review: structural sharing keeps the new answer\'s array length (holes too), needs own keys, and survives cycles', async () => {
+  const name = uniq()
+  const r = resource<unknown>(() => new Promise<never>(() => {}), { key: () => [name] })
+  setData([name], [])
+  setData([name], Array(3))
+  expect((r.value as unknown[]).length).toBe(3)
+  setData([name], [{ id: 1 }])
+  const row = (r.value as { id: number }[])[0]
+  const holes = [{ id: 1 }] as ({ id: number } | undefined)[]
+  holes.length = 3
+  setData([name], holes)
+  expect((r.value as unknown[]).length).toBe(3)
+  expect((r.value as unknown[])[0]).toBe(row)
+  setData([name], { a: 1, b: undefined })
+  setData([name], { a: 1, c: undefined })
+  expect(Object.keys(r.value as object)).toEqual(['a', 'c'])
+  const a: Record<string, unknown> = {}; a.self = a
+  const b: Record<string, unknown> = {}; b.self = b
+  setData([name], a)
+  setData([name], b)
+  expect(r.value).toBe(b)
+})
+
+test('review: an Array subclass is taken as given, its class kept', async () => {
+  class Rows<T> extends Array<T> { first() { return this[0] } }
+  const name = uniq()
+  const r = resource<unknown>(() => new Promise<never>(() => {}), { key: () => [name] })
+  setData([name], Rows.of({ id: 1 }, { id: 2 }))
+  setData([name], Rows.of({ id: 1 }, { id: 3 }))
+  expect(r.value).toBeInstanceOf(Rows)
+})

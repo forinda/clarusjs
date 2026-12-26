@@ -224,6 +224,24 @@ Runs after a navigation within the page has finished: the new page is in, and it
 afterNavigate((to) => analytics.page(to.pathname))
 ```
 
+## perPage() {since=0.42.0}
+
+```ts
+perPage<T>(store: Signal<T>): Signal<T>
+```
+
+Makes a store start again on each page: when the client router or fragment navigation shows another page, the store goes back to its initial value, as it would on a full page load. It resets once the old page is out and before the new page's islands attach, so neither page shows the other's value. Returns the store. A `#hash` link on the same page and `setHash()` don't reset it: the page stays. `setSearch()` does: it navigates to the page with its new query, which swaps the page in again. With the client router, the next page is rendered before the reset: an island on it that attaches later (`attach="interaction"`, `"visible"`, `"idle"`) shows the store's previous value until it attaches.
+
+```ts
+// stores/filter.ts
+import { state } from 'clarusjs/runtime'
+import { perPage } from 'clarusjs/navigation'
+
+export const filter = perPage(state<'all' | 'open' | 'done'>('all'))
+```
+
+Without it, a store lives as long as the document: across every page the navigator shows, until a full load. See [Shared stores](/guide/stores#one-page-at-a-time).
+
 ## onNavigateError()
 
 ```ts

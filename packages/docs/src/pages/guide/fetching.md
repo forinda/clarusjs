@@ -189,7 +189,11 @@ A non-2xx answer still throws with `status` and `data` (the server's error body)
 ```
 
 - **`run(input)` never rejects.** A failure lands in `error`, `onError` and `configure()`'s handler, so a click can't leave an unhandled error. **`runAsync(input)`** rejects, for `try`/`catch` or `await`ing one action after another.
-- **A second call with the same input while one runs joins it**: one request, the same answer, no double submit. A call with another input (the next row's delete) runs alongside it. With `concurrency: 'latest'`, a call cancels the ones in flight instead (a search as you type).
+- **A second call with the same input while one runs joins it**: one request, the same answer, no double submit. A call with another input (the next row's delete) runs alongside it. With `concurrency: 'latest'`, a call cancels the ones in flight instead (a search as you type). With `concurrency: 'queue'`, each call waits for the ones before it (edits to one document, saved in order).
+
+Here three saves go out one after another, each put into a cached draft defined once with [`query()`](/reference/fetch#query) and changed in place with [`setIn()`](/reference/fetch#setin). Click them quickly: they arrive in order. Make one fail and the next ones still go; Cancel stops the one running and the ones waiting.
+
+<queue-demo />
 - **`abort()`, `timeout`, the callbacks and `meta`** work as they do for a resource. Created in an island, a call in flight is cancelled when the island goes away.
 - **Optimistic updates:** change what's shown first (`setData()` or a resource's `mutate()`), and put it back in `onError`.
 
@@ -261,6 +265,7 @@ Give a resource a `key`, and its answers are cached by it: a key seen before com
 - **`invalidate(prefix)`** matches keys element by element: `invalidate(['records'])` matches `['records', { page: 2 }]`, not `['recordsArchive']`.
 - **After signing out with `fetch()`,** call `invalidate()` with no prefix: the cache lives as long as the page, so without it the answers fetched for the old session stay in use. A full page load (`location.assign('/')`) starts the cache empty.
 - **`setData(key, fn)`** changes a cached answer right away (an optimistic edit); **`prefetch(key, fetcher)`** fetches one ahead.
+- **Only what changed changes** {since=0.42.0}. A new answer for a key keeps the parts equal to the cached one as the same objects: a refetch that changes one row of a list gives a list whose other rows are the objects you already had, so `@for` rows and holes that read them don't update, and an answer equal to the cached one keeps it whole. Plain objects and arrays are compared; a `Date`, a `Map` or a class instance is taken as given.
 - **Memory.** An answer nothing shows is dropped after 5 minutes (`keep`). The cache lives in the page: it survives [fragment navigation](./fragment-navigation.md), not a full reload. Without the [client router](/guide/client-routes) or `fragments: true`, a link to another page, `navigate()` and [`setSearch()`](/guide/navigation#query-strings) all load a new document (a link to a `#section` of the same page doesn't), so a filter or page number kept in the query starts the cache empty each time.
 
 ### Typed keys {since=0.32.0}

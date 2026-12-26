@@ -458,7 +458,7 @@ test('#40: a page links the stylesheets it imports, processed and hashed by Vite
 // 5 KB (batch 31, pre-approved, 2026-12-16): events(), ndjson() and upload() (#1612) take the whole module to 5,041 B,
 // 945 B past 4 KB. Each is its own export: an island importing one pays 361 B (ndjson), 469 B (events) or 523 B
 // (upload) on top of request()'s 771 B, and one importing none pays nothing.
-test('size budget: clarusjs/fetch stays within 5 KB + 296 B gzip on its own, and a site without it ships none of it', async () => {
+test('size budget: clarusjs/fetch stays within 5 KB + 576 B gzip on its own, and a site without it ships none of it', async () => {
   const { build: viteBuild } = await import('vite')
   const out = (await viteBuild({
     configFile: false, logLevel: 'silent',
@@ -466,13 +466,23 @@ test('size budget: clarusjs/fetch stays within 5 KB + 296 B gzip on its own, and
   })) as { output: { type: string; code?: string }[] }[]
   const code = out[0]!.output.find((o) => o.type === 'chunk')!.code!
   const size = gzipSync(code, { level: 9 }).length
-  expect(size, `clarusjs/fetch: ${size} B gzip`).toBeLessThanOrEqual(5 * KB + 296) // 5,416 B (was 5,408): batch 68, refetch online on by default (#923·7), measured at 5,410 B
+  expect(size, `clarusjs/fetch: ${size} B gzip`).toBeLessThanOrEqual(5 * KB + 576) // 5,696 B (was 5,664): batch 77 review (#1855), structural sharing's array length, own keys, cycles and Array subclasses, and the queue's place, measured at 5,695 B. Before: 5,664 B (was 5,600): action() concurrency 'queue' (#838), 5,659 B
   // The fixture site doesn't fetch: none of it is in its assets.
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   for (const f of assets) for (const marker of ['batch: no answer for', 'onStart']) expect(readFileSync(resolve(client, 'assets', f), 'utf8'), `${f}: ${marker}`).not.toContain(marker)
 }, 60_000)
 
-test('size budget: an island importing resource and json from clarusjs/fetch pays at most 3 KB + 72 B gzip for them', async () => {
+test('size budget: clarusjs/fetch/cache adds at most 512 B gzip over clarusjs/fetch (#838)', async () => {
+  const { build: viteBuild } = await import('vite')
+  const out = (await viteBuild({
+    configFile: false, logLevel: 'silent',
+    build: { write: false, minify: true, lib: { entry: resolve(import.meta.dirname, '../src/fetch/cache.ts'), formats: ['es'], fileName: 'cache' }, rollupOptions: { external: [/\/fetch\/index\.ts$/, /\/runtime\//] } },
+  })) as { output: { type: string; code?: string }[] }[]
+  const size = gzipSync(out[0]!.output.find((o) => o.type === 'chunk')!.code!, { level: 9 }).length
+  expect(size, `clarusjs/fetch/cache: ${size} B gzip`).toBeLessThanOrEqual(512) // 509 B: query() and setIn() (batch 77)
+}, 60_000)
+
+test('size budget: an island importing resource and json from clarusjs/fetch pays at most 3 KB + 320 B gzip for them', async () => {
   const { build: viteBuild } = await import('vite')
   const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-fetch-'))
   const entry = resolve(dir, 'island.js')
@@ -482,7 +492,7 @@ test('size budget: an island importing resource and json from clarusjs/fetch pay
     build: { write: false, minify: true, lib: { entry, formats: ['es'], fileName: 'island' }, rollupOptions: { external: [/\/runtime\//] } },
   })) as { output: { type: string; code?: string }[] }[]
   const size = gzipSync(out[0]!.output.find((o) => o.type === 'chunk')!.code!, { level: 9 }).length
-  expect(size, `resource + json: ${size} B gzip`).toBeLessThanOrEqual(3 * KB + 72) // 3,144 B (was 3,119): batch 64, refetch: { online } (#923·7), measured at 3,141 B
+  expect(size, `resource + json: ${size} B gzip`).toBeLessThanOrEqual(3 * KB + 320) // 3,392 B (was 3,360): batch 77 review (#1855), the same sharing fixes, measured at 3,386 B. Before: 3,360 B (was 3,144): structural sharing of cached answers (#838·5), 3,356 B
 }, 60_000)
 
 // 2,432 B (was 1,920): @transition for @for (rows entering and leaving, and sliding into place: FLIP) takes
@@ -504,6 +514,11 @@ async function moduleSize(file: string): Promise<number> {
   })) as { output: { type: string; code?: string }[] }[]
   return gzipSync(out[0]!.output.find((o) => o.type === 'chunk')!.code!, { level: 9 }).length
 }
+
+test('size budget: clarusjs/persist stays within 1,000 B gzip on its own (#836 P4)', async () => {
+  const size = await moduleSize('persist.ts')
+  expect(size, `clarusjs/persist: ${size} B gzip`).toBeLessThanOrEqual(1000) // 1,000 B (was 960): batch 77 review (#1855), expiring another version's cookie, another tab's changes and clear() not written back, measured at 997 B
+}, 60_000)
 
 // 2,976 B (was 2,960): batch 60 second review (approved by the maintainer, 2026-12-24), an onEnterCancelled that throws is reported and what cancels it still goes (#912): 2,967 B.
 // 2,960 B (was 2,896): batch 60 (approved by the maintainer, 2026-12-24), rows a virtual list recycles come and go at once under data-cl-still (#912 P6): 2,948 B.
