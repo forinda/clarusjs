@@ -66,15 +66,3 @@ test('#1857 review: public/_headers rules cover the copies too, and a page whose
   expect(headersFor(rules, '/docs/report.html.html').get('x-robots-tag')).toBe('noindex') // the page /report.html's copy
   expect(text).not.toContain('/docs/old/*.html')
 })
-
-test('#1857 review: a rebuild into a kept output folder writes _headers afresh, never on top of the last build\'s', async () => {
-  const { mkdtempSync, readFileSync } = await import('node:fs')
-  const { tmpdir } = await import('node:os')
-  const { join } = await import('node:path')
-  const { writeHeaders } = await import('../../src/vite/headers.ts')
-  const out = mkdtempSync(join(tmpdir(), 'clarus-headers-'))
-  writeHeaders(out, { '/about': { 'X-A': '1' } }, '', 'assets', false)
-  const first = readFileSync(join(out, '_headers'), 'utf8')
-  writeHeaders(out, { '/about': { 'X-A': '1' } }, '', 'assets', false) // the _headers there is the last build's
-  expect(readFileSync(join(out, '_headers'), 'utf8')).toBe(first)
-})

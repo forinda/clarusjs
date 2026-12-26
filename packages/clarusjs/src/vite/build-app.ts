@@ -49,6 +49,9 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     }
     checkRouteClash(builder.config.root, files)
     checkRedirects(options.redirects ?? {}, files.pages(builder.config.root).map((f) => routeFromFile(`/${relative(builder.config.root, f).split(sep).join('/')}`, files.folders)))
+    // The last build's _headers (a kept output folder, build.emptyOutDir: false) goes first: the one there once the client
+    // build has run is this build's own (public's, another plugin's), and the site's rules are added to it (#1857 review)
+    if (options.headers !== false) rmSync(resolve(builder.config.root, CLIENT_OUT, '_headers'), { force: true })
     await builder.build(client)
     const clientMs = lap()
     await builder.build(ssr)
@@ -185,7 +188,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
         if (Object.values(headers).some((set) => Object.keys(set).some((n) => /^content-security-policy/i.test(n)))) throw new Error('clarusjs: csp and a Content-Security-Policy in headers: set one of them')
         headers['/*'] = { ...headers['/*'], [name]: value }
       }
-      writeHeaders(out, headers, basePath(builder.config.base).replace(/\/$/, ''), builder.config.build.assetsDir, keep('_headers'))
+      writeHeaders(out, headers, basePath(builder.config.base).replace(/\/$/, ''), builder.config.build.assetsDir)
     }
     // #1023. ponytail: same-origin, unencoded paths
     for (const path of fonts) {
