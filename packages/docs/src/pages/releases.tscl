@@ -12,6 +12,8 @@
   @if (changelogUpdated) {
     <cl-head><meta name="sitemap:lastmod" [content]="changelogUpdated" /></cl-head>
   }
+  {{-- The same releases as a feed, prerendered from src/pages/releases.xml.ts. --}}
+  <cl-head><link rel="alternate" type="application/rss+xml" title="clarusjs releases" href="/releases.xml" /></cl-head>
   <h1>Release notes</h1>
   <p class="td-lead">
     Every release of the <code>clarusjs</code> package, newest first. Each page is generated from the changelog when
