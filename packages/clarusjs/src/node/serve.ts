@@ -249,6 +249,14 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     const inBaseEncoded = encoded === base.slice(0, -1) ? '/' : encoded.startsWith(base) ? '/' + encoded.slice(base.length) : undefined
     const inBase = inBaseEncoded === undefined ? undefined : decodeURIComponent(inBaseEncoded)
     const readable = req.method === 'GET' || req.method === 'HEAD'
+    // One URL per page (SEO): a page's or server route's path with a trailing slash is a 301 to it without, as the
+    // canonical, the sitemap and every link write it. Not the base's root; not a path nothing here answers (a host's).
+    const bare = inBase !== undefined && inBase !== '/' && inBase.endsWith('/') ? inBase.slice(0, -1) : undefined
+    if (readable && bare && ((options.static !== false && fileFor(bare)) || app?.isServerPath(bare))) {
+      res.statusCode = 301
+      res.setHeader('location', encoded.slice(0, -1) + (query === undefined ? '' : `?${query}`))
+      return void res.end()
+    }
     const file = inBase !== undefined && readable && options.static !== false ? fileFor(inBase) : undefined
     if (file) return sendFile(req, res, file, pathname)
     // A 404 page rendered per request has no 404.html: what nothing else answers is the handler's, which renders it

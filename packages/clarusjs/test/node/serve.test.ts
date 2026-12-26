@@ -28,6 +28,7 @@ const pages = {
   'src/pages/time.tscl': '<h1>Rendered per request</h1>',
   'src/pages/api/ping.ts': "export function GET() { return Response.json({ pong: true }, { headers: { 'x-from': 'endpoint' } }) }",
   'src/pages/404.tscl': '<h1>Nothing here</h1>',
+  'src/pages/guide/intro.tscl': '<h1>Intro</h1>',
   'public/notes.txt': 'plain text',
 }
 
@@ -103,6 +104,19 @@ describe('serve(): a built site', () => {
     expect((await raw('/x/..%2fapi/ping')).status).toBe(400)
   })
 
+  test('SEO: a page or server route asked for with a trailing slash is a 301 to its one URL, without it, query kept', async () => {
+    for (const [path, to] of [['/guide/intro/', '/guide/intro'], ['/time/?a=1', '/time?a=1'], ['/api/ping/', '/api/ping']]) {
+      const res = await fetch(url(path!), { redirect: 'manual' })
+      expect(res.status, path).toBe(301)
+      expect(res.headers.get('location'), path).toBe(to)
+    }
+    expect((await fetch(url('/guide/intro'), { redirect: 'manual' })).status).toBe(200)
+    expect((await fetch(url('/'), { redirect: 'manual' })).status).toBe(200) // the root keeps its slash
+    expect((await fetch(url('/nothing/'), { redirect: 'manual' })).status).toBe(404) // not ours: not redirected
+    // A write keeps its method and body: not redirected
+    expect((await fetch(url('/api/ping/'), { method: 'POST', redirect: 'manual' })).status).not.toBe(301)
+  })
+
   test('server routes and endpoints go to the built handler, with the configured headers', async () => {
     const page = await fetch(url('/time'))
     expect(page.status).toBe(200)
@@ -176,6 +190,22 @@ test('vite preview sends the _headers headers too', async () => {
     const res = await fetch(server.resolvedUrls!.local[0]!)
     expect(res.headers.get('x-frame-options')).toBe('DENY')
     expect(res.headers.get('x-content-type-options')).toBe('nosniff')
+  } finally {
+    await server.close()
+  }
+}, 120_000)
+
+test('SEO: vite preview answers a page asked for with a trailing slash with a 301 to it without, as serve does', async () => {
+  const root = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/guide/intro.tscl': '<h1>Intro</h1>' })
+  await build(root, {}, '/docs/')
+  const server = await preview({ root, base: '/docs/', configFile: false, logLevel: 'silent', preview: { port: 0, host: '127.0.0.1' }, plugins: [clarusjs()] })
+  try {
+    const at = (p: string) => fetch(new URL(p, server.resolvedUrls!.local[0]!).href, { redirect: 'manual' })
+    const res = await at('/docs/guide/intro/?q=1')
+    expect(res.status).toBe(301)
+    expect(res.headers.get('location')).toBe('/docs/guide/intro?q=1')
+    expect((await at('/docs/guide/intro')).status).toBe(200)
+    expect((await at('/docs/')).status).toBe(200) // the base's root keeps its slash
   } finally {
     await server.close()
   }
