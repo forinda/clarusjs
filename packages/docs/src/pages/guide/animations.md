@@ -184,12 +184,14 @@ A popover fades and rises in, and fades out the same way. `allow-discrete` lets 
 
 ```html
 <div>
-  <button popovertarget="tip">Help</button>
+  <button popovertarget="tip" class="help">Help</button>
   <div popover id="tip" class="tip">Saved drafts stay for 30 days.</div>
 </div>
 
 <style scoped>
-  /* only where popovers work: elsewhere the tip shows in place, rather than hidden for good */
+  /* only where popovers work: elsewhere the tip shows in place, rather than hidden for good, and the button, which
+     would do nothing, isn't shown */
+  @supports not selector(:popover-open) { .help { display: none; } }
   @supports selector(:popover-open) {
     .tip {
       --rise: 0.5rem;
