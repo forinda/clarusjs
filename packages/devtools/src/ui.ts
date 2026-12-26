@@ -3,7 +3,7 @@
 // here goes through the app's runtime. The panel reaches the page through window.__clarusjsDevtools (bridge.ts).
 import { EVENTS, type Bridge } from './bridge.ts'
 import { readHead } from './head-report.ts'
-import { flatten } from './inspect.ts'
+import { flatten, show } from './inspect.ts'
 import { call } from './rpc.ts'
 import { buildTree, type TreeNode } from './tree.ts'
 
@@ -168,7 +168,10 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
       nearest = tree.nearest
       const now = chosen && nearest(chosen)
       return {
-        nodes: flat.map(({ node: { kind, name, file, island }, depth }, id) => ({ id, depth, kind, name, file, island })),
+        nodes: flat.map(({ node: { kind, name, file, island }, depth }, id) => ({
+          id, depth, kind, name, file,
+          island: island && { attach: island.attach, status: island.status, props: show(island.props) ?? '—', state: show(island.state) ?? '—', live: show(island.live) ?? '—' },
+        })),
         chosen: now ? nodes.indexOf(now) : -1,
         path: location.pathname,
       }

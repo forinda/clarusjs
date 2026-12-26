@@ -1,8 +1,8 @@
 // How the panel shows the tree (#1652, #1653): names, badges, values as text, and the tree as rows.
-import type { TreeNode } from './tree.ts'
+import type { IslandInfo, TreeNode } from './tree.ts'
 
 /** What naming a node needs: a page node (bridge.ts) or a tree node. */
-type Named = Pick<TreeNode, 'file' | 'island'>
+type Named = Pick<TreeNode, 'file'> & { island?: Pick<IslandInfo, 'attach' | 'status'> }
 
 export const UNKNOWN = "a component the dev server doesn't know"
 export const nameOf = (n: Named): string => n.file?.split('/').pop() ?? 'unknown component'

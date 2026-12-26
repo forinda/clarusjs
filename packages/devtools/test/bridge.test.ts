@@ -21,6 +21,12 @@ test("the page's answers are plain data: they survive structuredClone (what post
   const head = await dt.head()
   expect(head?.search.title).toBe('Home')
   expect(structuredClone(head)).toEqual(head)
+  // #1857 review: live state holding a function, and Map/Set props, cross as text read in the page's own window
+  const island = document.querySelector('cl-island')! as Element & { __cl_hot?: () => Record<string, unknown> }
+  island.__cl_hot = () => ({ onPick: () => 1, picked: new Map([['a', 1]]) })
+  const live = await dt.page()
+  expect(() => structuredClone(live)).not.toThrow()
+  expect(live.nodes[1]!.island!.live).toBe('{"picked":{"a":1}}')
   // the selection is named by id, and kept on the page
   dt.choose(1)
   expect((await dt.page()).chosen).toBe(1)

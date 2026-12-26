@@ -2,13 +2,19 @@
 // bridge itself is plain data and promises, so the same panel can run elsewhere. The page side is ui.ts; the panel side
 // is panel/src/components.
 import type { HeadReport } from './head-report.ts'
-import type { TreeNode } from './tree.ts'
+import type { IslandInfo, TreeNode } from './tree.ts'
 
 /**
  * One component or island of the page, as the panel sees it: plain data, no elements, so the panel can sit in another
  * window (a browser extension's) and get it through messages.
  */
-export type PageNode = Pick<TreeNode, 'kind' | 'name' | 'file' | 'island'> & { id: number; depth: number }
+export type PageNode = Pick<TreeNode, 'kind' | 'name' | 'file'> & {
+  id: number
+  depth: number
+  /** Its props, server state and live state as text (inspect.ts's show()), read in the page's own window: a function in
+   * live state, or a Map, crosses as text (#1857 review). */
+  island?: Omit<IslandInfo, 'props' | 'state' | 'live'> & { props: string; state: string; live: string }
+}
 
 /**
  * `window.__clarusjsDevtools` in the page: everything the panel asks of it. Plain data in and out, and the page's
