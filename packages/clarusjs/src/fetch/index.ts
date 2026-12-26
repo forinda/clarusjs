@@ -500,8 +500,10 @@ const share = (a: unknown, b: unknown): unknown => {
   let kept = Object.keys(a).length === Object.keys(b).length
   let reused = false // some of `a` is in it (kept whole, or in part): else `b` itself, as given, is the answer
   const out: Record<string, unknown> = Array.isArray(b) ? [] as never : {}
-  for (const k in b) {
-    const v = (out[k] = share(a[k], b[k]))
+  // Own keys only, each written as data: a "__proto__" key (JSON.parse makes one) never becomes the copy's prototype
+  for (const k of Object.keys(b)) {
+    const v = share(Object.hasOwn(a, k) ? a[k] : undefined, b[k])
+    Object.defineProperty(out, k, { value: v, enumerable: true, writable: true, configurable: true })
     kept &&= Object.is(v, a[k])
     reused ||= !Object.is(v, b[k])
   }

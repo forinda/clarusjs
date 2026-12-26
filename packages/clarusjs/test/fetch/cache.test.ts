@@ -571,3 +571,21 @@ test('structural sharing: an answer equal in part keeps the unchanged parts of t
   expect(r.value!.rows).toBe(next.rows)
   expect((r.value as unknown as { when: Date }).when).toBe(when)
 })
+
+test('review: structural sharing writes a "__proto__" key of the answer as data, never as the copy\'s prototype', async () => {
+  const name = uniq()
+  let answer = '{"rows":[{"id":1}],"n":1}'
+  const r = resource(() => Promise.resolve(JSON.parse(answer)), { key: () => [name] })
+  await flush()
+  answer = '{"rows":[{"id":1}],"n":2,"__proto__":{"polluted":1}}'
+  await r.refetch()
+  const v = r.value as Record<string, unknown>
+  expect(v.polluted).toBeUndefined()
+  expect(Object.getPrototypeOf(v)).toBe(Object.prototype)
+  expect(Object.hasOwn(v, '__proto__')).toBe(true) // kept, as data
+  expect(v.n).toBe(2)
+  // an inherited name is never read off the cached value
+  answer = '{"rows":[{"id":1}],"n":2,"toString":1}'
+  await r.refetch()
+  expect((r.value as Record<string, unknown>).toString).toBe(1)
+})
