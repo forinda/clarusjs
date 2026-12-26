@@ -71,6 +71,8 @@ beforeAll(async () => {
   root = site({
     'src/pages/index.tscl': '<h1>Home</h1>',
     'src/pages/about.tscl': '<h1>About</h1>',
+    'src/pages/guide.tscl': '<h1>Guide</h1>',
+    'public/guide.html': '<p>my own file</p>',
     'src/pages/404.tscl': '<h1>Nothing here</h1>',
     'src/pages/account/[id].tscl': '@input id: string\n@input agent: string\n<h1>Account {{ id }}</h1>\n<p>{{ agent }}</p>',
     'src/pages/account/[id].load.ts': "export function load({ params, request }) { return { id: params.id, agent: request.headers.get('user-agent') } }",
@@ -95,6 +97,8 @@ test('the output: config.json version 3, static files, and one self-contained No
   expect(existsSync(resolve(output, 'static/_headers'))).toBe(false) // turned into routes
   // A page's <path>.html copy (for other static hosts) isn't uploaded: served at /about.html it would miss /about's rules
   expect(existsSync(resolve(output, 'static/about.html'))).toBe(false)
+  // #1857 review: a public <path>.html of its own beside a page is uploaded as it is
+  expect(readFileSync(resolve(output, 'static/guide.html'), 'utf8')).toBe('<p>my own file</p>')
   expect(existsSync(resolve(output, 'static/about/index.html'))).toBe(true)
   expect(existsSync(resolve(output, 'static/.vite'))).toBe(false) // the build's manifest isn't part of the site
   const func = resolve(output, 'functions/clarusjs-server.func')
