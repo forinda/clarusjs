@@ -198,6 +198,11 @@ export type CookieOptions = {
   partitioned?: boolean
   /** Which cookies the browser keeps longest when it has too many for the site (Chromium). */
   priority?: 'low' | 'medium' | 'high'
+  /**
+   * Signed with COOKIE_SECRET (#896·3): the value stays readable, with an HMAC after it, so a changed value, or one
+   * moved from another cookie, is caught. Read it back with `get(name, { signed: true })`.
+   */
+  signed?: boolean
 }
 
 /**
@@ -213,11 +218,12 @@ export type CookieOptions = {
  * @see https://clarusjs.com/reference/server#cookies
  */
 export type Cookies = {
-  get(name: string): string | undefined
+  /** Its value. With `{ signed: true }`, only if its signature verifies against COOKIE_SECRET (undefined otherwise). */
+  get(name: string, options?: { signed?: boolean }): string | undefined
   getAll(): Record<string, string>
   set(name: string, value: string, options?: CookieOptions): void
   /** Removes it. Pass the attributes it was set with (a partitioned one needs `partitioned`); set() in this request gave them already. */
-  delete(name: string, options?: Omit<CookieOptions, 'maxAge' | 'expires'>): void
+  delete(name: string, options?: Omit<CookieOptions, 'maxAge' | 'expires' | 'signed'>): void
 }
 
 /**
@@ -1016,6 +1022,8 @@ export function createHandler(
   async function answerRequest(request: Request, platform: Platform | undefined, jar: ReturnType<typeof cookieJar>, locals: Locals): Promise<Response> {
     {
       if (platform) platforms.set(request, platform)
+      // Signed cookies checked before anything reads them (#896·3)
+      await jar.ready
       // Whether the answer depends on the visitor: then it is private, no-store unless it sets its own Cache-Control.
       const visitor = { only: false }
       // resolve(): this request's answer, made once however often handle() asks (and used when it returns nothing).
@@ -1033,7 +1041,7 @@ export function createHandler(
         } catch (err) {
           await report(err, request, locals)
           if (options.dev) throw err
-          return jar.apply(failure(`src/server.ts: handle() failed: ${(err as Error)?.message ?? err}`, err))
+          return await jar.apply(failure(`src/server.ts: handle() failed: ${(err as Error)?.message ?? err}`, err))
         }
         // A Response of handle()'s own (a copy of the resolved one included) may be the visitor's: private. The
         // resolved Response itself is as private as the answer was.
@@ -1043,11 +1051,11 @@ export function createHandler(
           if (options.dev && early !== answered) builtOnceWarning(request.url, 'answers')
           if (g.__clPrerender && early !== answered) g.__clAnswered = ['handle() in src/server.ts', routeOf(request.url).path]
           // resolve()'s own answer has had its error() turned into a page already (or left plain): not again.
-          const response = jar.apply(early === answered ? early : await errorAnswer(early, request, jar.cookies, locals, visitor))
+          const response = await jar.apply(early === answered ? early : await errorAnswer(early, request, jar.cookies, locals, visitor))
           return privately(response, early !== answered || visitor.only || response.headers.has('set-cookie'))
         }
       }
-      const response = jar.apply(await resolve())
+      const response = await jar.apply(await resolve())
       return privately(response, visitor.only || response.headers.has('set-cookie'))
     }
   }
@@ -1554,8 +1562,25 @@ function privately(response: Response, personal: boolean): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
+// #896·3: signed cookies. COOKIE_SECRET holds secrets separated by commas: the first signs, every one verifies, so a
+// new one goes first and an old one is dropped once its cookies have expired. HMAC-SHA256 over name=value: a value
+// moved to another cookie doesn't verify. Read per request (cheap), so a changed variable needs no restart.
+const secrets = (): string[] | string => {
+  const raw = globalThis.process?.env?.COOKIE_SECRET
+  if (!raw) return "COOKIE_SECRET isn't set"
+  const list = raw.split(',').map((x) => x.trim())
+  return list.some((x) => x.length < 32) ? 'COOKIE_SECRET: each secret needs at least 32 characters (comma-separated, the first signs)' : list
+}
+const keys = new Map<string, Promise<CryptoKey>>()
+const keyOf = (secret: string) => {
+  let key = keys.get(secret)
+  if (!key) keys.set(secret, (key = crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify'])))
+  return key
+}
+const signed = (name: string, value: string) => new TextEncoder().encode(`${name}=${value}`)
+
 /** The request's cookies, and `apply(response)`: the response with a Set-Cookie for each cookie set or deleted. */
-function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(response: Response): Response } {
+function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: Promise<void>; apply(response: Response): Promise<Response> } {
   const incoming = new Map<string, string>()
   for (const part of (request.headers.get('cookie') ?? '').split(';')) {
     const at = part.indexOf('=')
@@ -1567,9 +1592,30 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(re
     if (!incoming.has(name)) incoming.set(name, value)
   }
   const current = new Map(incoming)
-  const out = new Map<string, string>() // name (and path, domain) → Set-Cookie value
+  // Signed cookies whose signature verifies (value.signature, the signature 43 base64url characters), checked before
+  // handle() runs (ready), then this request's own signed writes.
+  const verified = new Map<string, string>()
+  const ready = (async () => {
+    const list = secrets()
+    if (typeof list === 'string') return
+    for (const [name, value] of incoming) {
+      const dot = value.length - 44
+      if (dot < 0 || value[dot] !== '.' || !/^[\w-]{43}$/.test(value.slice(dot + 1))) continue
+      const mac = Uint8Array.from(atob(value.slice(dot + 1).replace(/-/g, '+').replace(/_/g, '/') + '='), (c) => c.charCodeAt(0))
+      for (const secret of list) {
+        // verify() compares in constant time
+        if (await crypto.subtle.verify('HMAC', await keyOf(secret), mac, signed(name, value.slice(0, dot)))) { verified.set(name, value.slice(0, dot)); break }
+      }
+    }
+  })()
+  const sure = (what: string) => {
+    const list = secrets()
+    if (typeof list === 'string') throw new Error(list.startsWith('COOKIE_SECRET:') ? list : `${what}, but ${list}`)
+    return list
+  }
+  const out = new Map<string, string | Promise<string>>() // name (and path, domain) → Set-Cookie value (a signed one once signed)
   const given = new Map<string, CookieOptions>() // the same key → the options set() gave it, for a delete() after it
-  const write = (name: string, value: string, o: CookieOptions) => {
+  const write = (name: string, value: string | Promise<string>, o: CookieOptions) => {
     if (!TOKEN.test(name)) throw new Error(`cookies.set: ${JSON.stringify(name)} isn't a valid cookie name`)
     const path = o.path ?? '/'
     // Browsers drop a __Secure- cookie without Secure, and a __Host- one that also has a Path other than / or a
@@ -1581,7 +1627,7 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(re
     if (host && (path !== '/' || o.domain !== undefined)) throw new Error(`cookies.set: ${name} must have path '/' and no domain (its __Host- prefix says so)`)
     // An attribute value ends at ';': one with ;, a comma, whitespace or a control character would add attributes.
     for (const [key, v] of [['path', path], ['domain', o.domain]] as const) if (v !== undefined && /[;,\s\x00-\x1f\x7f]/.test(v)) throw new Error(`cookies.set: ${key} ${JSON.stringify(v)} has a character a cookie attribute can't hold`)
-    let header = `${name}=${encodeURIComponent(value)}; Path=${path}`
+    let header = `; Path=${path}`
     if (o.domain) header += `; Domain=${o.domain}`
     if (o.maxAge !== undefined) header += `; Max-Age=${Math.floor(o.maxAge)}`
     if (o.expires) header += `; Expires=${o.expires.toUTCString()}`
@@ -1592,15 +1638,27 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(re
     if (o.secure ?? (prefixed || o.partitioned || !dev)) header += '; Secure'
     if (o.partitioned) header += '; Partitioned'
     if (o.priority) header += `; Priority=${({ low: 'Low', medium: 'Medium', high: 'High' } as const)[o.priority]}`
-    out.set(`${name};${path};${o.domain ?? ''}`, header)
+    out.set(`${name};${path};${o.domain ?? ''}`, typeof value === 'string' ? `${name}=${encodeURIComponent(value)}${header}` : value.then((v) => `${name}=${encodeURIComponent(v)}${header}`))
     given.set(`${name};${path};${o.domain ?? ''}`, { ...o }) // a copy: the caller may change theirs
   }
   return {
     cookies: {
-      get: (name) => current.get(name),
+      get(name, options) {
+        if (!options?.signed) return current.get(name)
+        sure(`cookies.get: ${name} is read signed`)
+        return verified.get(name)
+      },
       getAll: () => Object.fromEntries(current),
-      set(name, value, options = {}) {
-        write(name, value, options)
+      set(name, value, { signed: sign, ...options } = {}) {
+        if (sign) {
+          const secret = sure(`cookies.set: ${name} is signed`)[0]!
+          const mac = keyOf(secret).then((key) => crypto.subtle.sign('HMAC', key, signed(name, value)))
+          write(name, mac.then((m) => `${value}.${btoa(String.fromCharCode(...new Uint8Array(m))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`), options)
+          verified.set(name, value)
+        } else {
+          write(name, value, options)
+          verified.delete(name)
+        }
         current.set(name, value)
       },
       delete(name, options = {}) {
@@ -1608,14 +1666,16 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(re
         // those set() gave it in this request, then these.
         const key = `${name};${options.path ?? '/'};${options.domain ?? ''}`
         write(name, '', { ...given.get(key), ...options, maxAge: undefined, expires: undefined })
-        out.set(key, out.get(key)! + '; Max-Age=0')
+        out.set(key, (out.get(key) as string) + '; Max-Age=0') // write() gave a string: '' isn't signed
         current.delete(name)
+        verified.delete(name)
       },
     },
-    apply(response) {
+    ready,
+    async apply(response) {
       if (!out.size) return response
       const headers = new Headers(response.headers) // a redirect's headers are immutable: copy them
-      for (const header of out.values()) headers.append('set-cookie', header)
+      for (const header of out.values()) headers.append('set-cookie', await header)
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
     },
   }

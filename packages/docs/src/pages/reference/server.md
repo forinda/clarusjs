@@ -111,17 +111,17 @@ declare module 'clarusjs/server' {
 ## cookies
 
 ```ts
-cookies.get(name: string): string | undefined
+cookies.get(name: string, options?: { signed?: boolean }): string | undefined
 cookies.getAll(): Record<string, string>
 cookies.set(name: string, value: string, options?: CookieOptions): void
-cookies.delete(name: string, options?: Omit<CookieOptions, 'maxAge' | 'expires'>): void
+cookies.delete(name: string, options?: Omit<CookieOptions, 'maxAge' | 'expires' | 'signed'>): void
 ```
 
 The request's cookies, read from its `Cookie` header. What `set()` and `delete()` change is sent on the answer as `Set-Cookie`, whatever the answer is: the page, its data or fragment, or a `redirect()`. `get()` sees this request's own changes.
 
 ### Options
 
-`CookieOptions`: `path`, `domain`, `maxAge` (seconds), `expires`, `httpOnly`, `secure`, `sameSite` (`'lax'`, `'strict'` or `'none'`), `partitioned` and `priority`.
+`CookieOptions`: `path`, `domain`, `maxAge` (seconds), `expires`, `httpOnly`, `secure`, `sameSite` (`'lax'`, `'strict'` or `'none'`), `partitioned`, `priority` and `signed`.
 
 `delete()` takes the same options but `maxAge` and `expires`: a browser removes a cookie only for a removal with the attributes it was set with. A cookie `set()` earlier in the same request, with the same name, `path` and `domain`, is removed with the attributes `set()` gave it; those you pass to `delete()` win.
 
@@ -129,6 +129,21 @@ The request's cookies, read from its `Cookie` header. What `set()` and `delete()
 
 - `partitioned: true` adds `Partitioned` (CHIPS): the browser keeps the cookie per top-level site, for a page embedded in other sites (with `sameSite: 'none'`). It is always `secure`, in the dev server too; `secure: false` with it is an error. Delete it with `partitioned: true` as well.
 - `priority: 'low' | 'medium' | 'high'` adds `Priority`: which cookies Chromium keeps longest when a site has too many.
+
+### Signed {since=0.41.0}
+
+```ts
+cookies.set('session', user.id, { signed: true })
+const id = cookies.get('session', { signed: true }) // undefined if it was changed, or never signed
+```
+
+`signed: true` writes the value with an HMAC-SHA256 signature after it (`value.signature`), keyed by the [`COOKIE_SECRET`](/guide/environment-variables) environment variable. `get(name, { signed: true })` gives the value back only if the signature verifies: a value the visitor changed, one copied from another cookie (the signature covers the name too) or one signed with a secret no longer listed is `undefined`.
+
+- **The value is readable,** only not changeable: don't sign what the visitor mustn't see. Keep a session's data on the server and sign its id.
+- **It doesn't expire by itself:** `maxAge` tells the browser when to drop it, but a visitor who kept an old signed value can send it again, and it still verifies. When that matters (a session ended on the server), check the id against your store, or put an expiry time in the value.
+- **Rotation:** `COOKIE_SECRET` takes several secrets separated by commas. The first signs, and every one verifies. Put a new secret first, and drop the old one once the cookies it signed have expired.
+- **Each secret has at least 32 characters** (`openssl rand -base64 32` makes one). Reading or setting a signed cookie without `COOKIE_SECRET`, or with a shorter secret, is an error naming the variable; a site that never signs doesn't need it.
+- Signatures are checked once per request, before `handle()` runs, with Web Crypto (`crypto.subtle`), on every host.
 
 ### Caveats
 
