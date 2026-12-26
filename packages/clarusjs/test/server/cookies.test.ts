@@ -48,6 +48,37 @@ describe('cookies', () => {
     expect(r.headers.getSetCookie()).toContain('old=; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=0')
   })
 
+  test('#896: partitioned adds Partitioned (and Secure, even in dev: browsers drop one without it); priority adds Priority', async () => {
+    const h = make(({ cookies }) => {
+      cookies.set('embed', '1', { partitioned: true, sameSite: 'none' })
+      cookies.set('cart', '2', { priority: 'high' })
+      return {}
+    }, undefined, 'server', true)
+    expect((await get(h, 'http://localhost:5173/account')).headers.getSetCookie()).toEqual([
+      'embed=1; Path=/; HttpOnly; SameSite=None; Secure; Partitioned',
+      'cart=2; Path=/; HttpOnly; SameSite=Lax; Priority=High',
+    ])
+  })
+
+  test('#896: a partitioned cookie that isn\'t secure is refused, where the mistake is', async () => {
+    const h = make(({ cookies }) => { cookies.set('embed', '1', { partitioned: true, secure: false }); return {} })
+    expect((await get(h)).status).toBe(500)
+  })
+
+  test('#896: delete() takes the attributes a cookie was set with (a partitioned one is only removed by a Partitioned removal)', async () => {
+    const h = make(({ cookies }) => { cookies.delete('embed', { partitioned: true, sameSite: 'none' }); return {} })
+    expect((await get(h, undefined, { cookie: 'embed=1' })).headers.get('set-cookie')).toBe('embed=; Path=/; HttpOnly; SameSite=None; Secure; Partitioned; Max-Age=0')
+  })
+
+  test('#896: delete() after set() in the same request removes it with the attributes set() gave it', async () => {
+    const h = make(({ cookies }) => {
+      cookies.set('pref', 'x', { path: '/account', httpOnly: false, sameSite: 'strict', partitioned: true, maxAge: 60 })
+      cookies.delete('pref', { path: '/account' })
+      return {}
+    })
+    expect((await get(h)).headers.getSetCookie()).toEqual(['pref=; Path=/account; SameSite=Strict; Secure; Partitioned; Max-Age=0'])
+  })
+
   test('a name that isn\'t a cookie token is refused', async () => {
     const h = make(({ cookies }) => { cookies.set('bad name', 'x'); return {} })
     expect((await get(h)).status).toBe(500)
@@ -155,4 +186,16 @@ describe('static routes', () => {
     expect(await h.readsCookies('/a')).toBe(true)
     expect(await h.readsCookies('/b')).toBe(false)
   })
+})
+
+test('#1846 review: delete() uses the attributes set() wrote, not an options object changed since', async () => {
+  const h = make(({ cookies }) => {
+    const o: { path: string; httpOnly?: boolean } = { path: '/account' }
+    cookies.set('x', 'v', o)
+    o.path = '/other'
+    o.httpOnly = false
+    cookies.delete('x', { path: '/account' })
+    return {}
+  })
+  expect((await get(h)).headers.getSetCookie()).toEqual(['x=; Path=/account; HttpOnly; SameSite=Lax; Secure; Max-Age=0'])
 })

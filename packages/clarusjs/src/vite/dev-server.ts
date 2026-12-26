@@ -200,6 +200,14 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
   }
   for (const event of ['add', 'unlink', 'change'] as const) server.watcher.on(event, pagesChanged)
   server.httpServer?.once('close', () => clearTimeout(typesTimer))
+  // #889 P10: the server entry (and the runtime it imports) loaded as soon as the server listens, so the first page a
+  // person opens after "ready" doesn't wait for that compile (the docs site: 4.2 s to 0.4 s). Only imported, never
+  // rendered: no load() runs before a request. A failure here is the request's to report, so it's left to it.
+  server.httpServer?.once('listening', () => {
+    const env = server.environments.ssr
+    // Not its pages: they stay lazy, compiled when first asked for (a big Markdown site's would all compile at once).
+    if (isRunnableDevEnvironment(env)) env.runner.import(ENTRY).catch(() => {})
+  })
   return () => {
     server.middlewares.use(async (req, res, next) => {
       try {

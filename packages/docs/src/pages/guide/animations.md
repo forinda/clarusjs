@@ -17,6 +17,7 @@ Three things here are called a transition. They animate different things:
 |---|---|---|---|
 | [CSS transitions with `@starting-style`](#entering-starting-style) | an element appearing (`@if`, `@for`, or on page load) | any page, no JavaScript | CSS: `transition` and `@starting-style` |
 | [`@transition`](#transition) | an island's `@if` branches entering and leaving, and `@for` rows entering, leaving and moving into place | in an island; loads `clarusjs/motion` (2.6 KB) | a block in the template, plus Vue's classes in CSS |
+| [CSS alone](#no-island-what-the-browser-opens-and-scrolls) | a popover, `<details>` or `<dialog>` opening and closing, and animations driven by scrolling | any page, no JavaScript | CSS: `allow-discrete`, `interpolate-size`, `animation-timeline` |
 | [View transitions](#page-changes-view-transitions) | the whole page changing on navigation, from the old page to the new | the browser's View Transition API, turned on once with `viewTransitions()` | CSS: `::view-transition-*` |
 
 Use `@starting-style` when only entering needs to animate, and `@transition` when leaving does too. View transitions are separate: they animate one page becoming the next, not an element inside a page. Both can run together.
@@ -174,6 +175,70 @@ To animate one value each time it changes (a count, a slide's title), make it a 
 The flip clock above works the same way, one row per digit.
 
 `@transition` needs an island (a `<script>` or a `@model` input), and wraps one `@if`, one `@for` or one `@await`. The transition code (2.9 KB gzip) loads only in islands that use it. A transition ends when the element's finite animations do, its descendants' included: an infinite one, such as a spinner inside the branch, is not waited for.
+
+## No island: what the browser opens and scrolls
+
+Some things open and close with no script at all: a popover (`popovertarget`), a `<details>`, a `<dialog>`. CSS alone animates them both ways, so the component stays stateless and ships nothing. `@transition` is only for what an island's `@if`, `@for` or `@await` removes.
+
+A popover fades and rises in, and fades out the same way. `allow-discrete` lets `display` and `overlay` wait for the animation, so it isn't hidden before it ends; a `<dialog>` takes the same rules, with `[open]` for `:popover-open`:
+
+```html
+<div>
+  <button popovertarget="tip" class="help">Help</button>
+  <div popover id="tip" class="tip">Saved drafts stay for 30 days.</div>
+</div>
+
+<style scoped>
+  /* only where popovers work: elsewhere the tip shows in place, rather than hidden for good, and the button, which
+     would do nothing, isn't shown */
+  @supports not selector(:popover-open) { .help { display: none; } }
+  @supports selector(:popover-open) {
+    .tip {
+      --rise: 0.5rem;
+      opacity: 0;
+      translate: 0 var(--rise);
+      transition: opacity 0.2s, translate 0.2s, display 0.2s allow-discrete, overlay 0.2s allow-discrete;
+    }
+    .tip:popover-open { opacity: 1; translate: none; }
+    @starting-style { .tip:popover-open { opacity: 0; translate: 0 var(--rise); } }
+  }
+  /* reduced motion: the fade stays, the rise goes */
+  @media (prefers-reduced-motion: reduce) { .tip { --rise: 0; } }
+</style>
+```
+
+A `<details>` opens to its content's height. `interpolate-size` lets `block-size` tween to and from `auto`, and `::details-content` is the part that opens:
+
+```css
+details { interpolate-size: allow-keywords; }
+details::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition: block-size 0.2s, content-visibility 0.2s allow-discrete;
+}
+details[open]::details-content { block-size: auto; }
+```
+
+Give the content a box of its own with `display: flow-root` when it starts or ends with a margin (a paragraph's): otherwise the margin isn't part of the height that tweens, and the item jumps by it when the animation ends.
+
+Scrolling drives an animation with `animation-timeline`, here a bar across the top that fills as the page is read, and sections that fade in as they enter the viewport:
+
+```css
+/* only where scroll timelines work: elsewhere the animation would end at once, the bar full at the top of the page */
+.progress { display: none; }
+@supports (animation-timeline: scroll()) {
+  .progress { display: block; position: fixed; inset: 0 0 auto; block-size: 3px; background: currentColor; transform-origin: left; animation: fill 1ms linear both; animation-timeline: scroll(root); }
+}
+@keyframes fill { from { scale: 0 1; } }
+
+section { --rise: 1rem; animation: reveal 1ms linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
+@keyframes reveal { from { opacity: 0; translate: 0 var(--rise); } }
+
+/* reduced motion: sections still fade in, without moving; the bar follows the reader's own scrolling, so it stays */
+@media (prefers-reduced-motion: reduce) { section { --rise: 0; } }
+```
+
+In browsers without these, the sections show at once in their final style, and the bar isn't shown. Keyframes win over a plain declaration, so the reduced-motion rule changes the distance they use (`--rise`) rather than setting `translate` itself.
 
 ## Page changes: view transitions
 

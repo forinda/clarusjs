@@ -296,7 +296,13 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
  */
 export async function serve(options: ServeOptions = {}): Promise<Server> {
   const listener = await createListener(options.root, options)
-  const server = createServer((req, res) => void listener(req, res))
+  // A request has 30 s to arrive whole (Node's default is 300 s): a slow client can't hold a connection for 5 minutes
+  // (#896). REQUEST_TIMEOUT changes it (for uploads on slow links), as does the server this returns. Node checks every
+  // connectionsCheckingInterval: 5 s, so a request is cut off within 35 s, not 60.
+  const raw = process.env.REQUEST_TIMEOUT
+  const requestTimeout = raw === undefined ? 30_000 : Number(raw)
+  if (raw?.trim() === '' || !Number.isInteger(requestTimeout) || requestTimeout < 0) throw new Error(`REQUEST_TIMEOUT: a whole number of milliseconds (0: none), not ${JSON.stringify(raw)}`)
+  const server = createServer({ requestTimeout, connectionsCheckingInterval: 5_000 }, (req, res) => void listener(req, res))
   const port = options.port ?? Number(process.env.PORT ?? 3000)
   const host = options.host ?? process.env.HOST ?? '0.0.0.0'
   await new Promise<void>((done, fail) => server.once('error', fail).listen(port, host, done))

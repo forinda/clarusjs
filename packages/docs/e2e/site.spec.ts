@@ -489,6 +489,25 @@ test('this site, explained: the table is generated from the manifest at build ti
   await expect(rows.filter({ has: page.locator('a[href="/guide/explained"]') })).toContainText('copy (interaction)')
 })
 
+test('#872: the release feed is a prerendered endpoint: a file in the build, linked from the release notes', async ({ page, request }) => {
+  const { existsSync, readFileSync } = await import('node:fs')
+  const changelog = readFileSync(new URL('../../clarusjs/CHANGELOG.md', import.meta.url), 'utf8')
+  const newest = /^## (.+)$/m.exec(changelog)![1]!.trim()
+  // written by the build at its own path, and no server route
+  const file = new URL('../dist/client/releases.xml', import.meta.url)
+  expect(existsSync(file)).toBe(true)
+  const manifest = JSON.parse(readFileSync(new URL('../dist/clarusjs-manifest.json', import.meta.url), 'utf8'))
+  expect(JSON.stringify(manifest)).not.toContain('releases.xml')
+  const feed = await request.get('/releases.xml')
+  expect(feed.status()).toBe(200)
+  expect(feed.headers()['content-type']).toContain('xml')
+  const text = await feed.text()
+  expect(text).toContain(`<link>https://clarusjs.com/releases/${newest}</link>`)
+  expect(text).toBe(readFileSync(file, 'utf8'))
+  await page.goto('/releases')
+  await expect(page.locator('head link[rel="alternate"][type="application/rss+xml"]')).toHaveAttribute('href', /\/releases\.xml$/)
+})
+
 test('release notes: one prerendered page per version in the changelog (a dynamic route)', async ({ page }) => {
   const { readFileSync } = await import('node:fs')
   const changelog = readFileSync(new URL('../../clarusjs/CHANGELOG.md', import.meta.url), 'utf8')

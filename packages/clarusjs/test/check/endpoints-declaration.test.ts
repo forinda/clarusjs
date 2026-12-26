@@ -31,3 +31,20 @@ test('endpointsDeclaration: each endpoint route → its methods as typeof import
   expect(out).not.toContain('helpers')
   expect(out).toMatch(/export \{\}\n$/)
 })
+
+test('#896: fallback is an endpoint\'s handler; api() types it for every method the module doesn\'t export', () => {
+  expect(exportedMethods('export const fallback = () => new Response(); export const GET = () => new Response()')).toEqual(['fallback', 'GET'])
+  const out = endpointsDeclaration([{ file: 'src/pages/api/proxy.ts', methods: ['GET', 'fallback'] }])
+  const line = out.split('\n').find((l) => l.includes('"/api/proxy"'))!
+  expect(line).toContain('GET: typeof import("../src/pages/api/proxy.ts").GET')
+  expect(line).toContain('PUT: typeof import("../src/pages/api/proxy.ts").fallback')
+  expect(line).toContain('OPTIONS: typeof import("../src/pages/api/proxy.ts").fallback')
+  expect(line).not.toContain('HEAD') // HEAD is GET's
+  expect(line).not.toContain('fallback:')
+})
+
+test('#1846 review: an endpoint whose methods come through export * gets fallback\'s typing too', () => {
+  const out = endpointsDeclaration([{ file: 'src/pages/api/proxy.ts', methods: null }])
+  expect(out).toContain('"/api/proxy": __ClHandled<typeof import("../src/pages/api/proxy.ts")>')
+  expect(out).toMatch(/^type __ClHandled<T> = /m)
+})

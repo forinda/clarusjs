@@ -103,14 +103,18 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
           : 'status ' + status))
         process.exit(1)
       }
-      const file = resolve(outDir, routeToFile(route))
+      // A prerendered endpoint (#872) is written at its own path, as it is: /llms.txt is llms.txt.
+      const raw = (handler.prerendered ?? []).includes(route)
+      // decoded as a page's path is ('100%' is a name, not an escape); / is index.html
+      const rawPath = route === '/' ? 'index.html' : route.slice(1).split('/').map((seg) => { try { return decodeURIComponent(seg) } catch { return seg } }).join('/')
+      const file = resolve(outDir, raw ? rawPath : routeToFile(route))
       // Whatever a route decodes to, its page must land inside the output folder.
       if (!file.startsWith(resolve(outDir) + sep)) {
         process.stderr.write('prerender ' + route + ': outside the output folder')
         process.exit(1)
       }
       mkdirSync(dirname(file), { recursive: true })
-      writeFileSync(file, await response.text())
+      writeFileSync(file, raw ? new Uint8Array(await response.arrayBuffer()) : await response.text()) // an endpoint's bytes as they are
       // Progress, then the result, on their own pipe (fd 3): stdout and stderr are the app's, for its logs (#1525).
       writeSync(3, JSON.stringify([++written, routes.length, route]) + '\\n')
       if (globalThis.__clManifestRead) readers.push(route)
@@ -118,7 +122,8 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
     }
     const server = []
     for (const route of handler.serverRoutes ?? []) server.push({ route, loader: await handler.hasLoader(route), cookies: await handler.readsCookies?.(route) ?? false })
-    writeSync(3, JSON.stringify({ routes, readers, loaded, server }) + '\\n')
+    // Pages only: a prerendered endpoint's file is no page for the manifest, the link check or the sitemap.
+    writeSync(3, JSON.stringify({ routes: routes.filter((r) => !(handler.prerendered ?? []).includes(r)), readers, loaded, server }) + '\\n')
   `
   const args = ['--input-type=module', '-e', script, serverEntry, outDir, ...(only ? [JSON.stringify(only)] : [])]
   const env = { ...process.env, CLARUS_MANIFEST: manifestFile }

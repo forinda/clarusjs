@@ -14,6 +14,8 @@ export type CookieOptions = {
     httpOnly?: boolean;
     secure?: boolean;
     sameSite?: 'lax' | 'strict' | 'none';
+    partitioned?: boolean;
+    priority?: 'low' | 'medium' | 'high';
 };
 
 // Cookies
@@ -21,7 +23,7 @@ export type Cookies = {
     get(name: string): string | undefined;
     getAll(): Record<string, string>;
     set(name: string, value: string, options?: CookieOptions): void;
-    delete(name: string, options?: Pick<CookieOptions, 'path' | 'domain'>): void;
+    delete(name: string, options?: Omit<CookieOptions, 'maxAge' | 'expires'>): void;
 };
 
 // defineHandler
@@ -162,6 +164,7 @@ export type LoadContext = {
     url: URL;
     status(code: number): void;
     platform?: Platform;
+    fetch: typeof fetch;
     posted?: Posted;
 };
 

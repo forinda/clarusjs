@@ -12,10 +12,10 @@ description: "Server code: load()'s context (cookies, locals), handle(), handleE
 ## LoadContext
 
 ```ts
-type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform; posted?: Posted }
+type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform; fetch: typeof fetch; posted?: Posted }
 ```
 
-What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, `url` {since=0.25.0}, `status()` {since=0.28.0}, [`platform`](#platform) {since=0.29.0} and `posted` {since=0.38.0}: on a server page whose form post failed, what was sent and the errors (see [fail()](#fail)).
+What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, `url` {since=0.25.0}, `status()` {since=0.28.0}, [`platform`](#platform) {since=0.29.0}, [`fetch`](#fetch) {since=0.41.0} and `posted` {since=0.38.0}: on a server page whose form post failed, what was sent and the errors (see [fail()](#fail)).
 
 `url` is the page's URL, with its query. When [fragment navigation](/guide/fragment-navigation) or the [client router](/guide/client-routes) fetches the page as `/index.frag.html` or `/__data.json`, `url` (and `request.url`) are still the page's, so `url.pathname` is the same either way. A route built once (static, or a client route's data) can read `url.pathname` but not its query: it is built without one, for everyone, so reading `url.search` or `url.searchParams` there is an error naming the route, as cookies and headers are. Make the route `'server'` to read the query.
 
@@ -34,6 +34,24 @@ export function load({ params, cookies, locals }: LoadContext) {
   return { id: params.id, user: locals.user, theme: cookies.get('theme') ?? 'light' }
 }
 ```
+
+### fetch() {since=0.41.0}
+
+```ts
+// src/pages/account.load.ts (a server route)
+export async function load({ fetch }: LoadContext) {
+  const orders = await (await fetch('/api/orders')).json()
+  return { orders }
+}
+```
+
+`fetch` on a `load()`, guard or endpoint context answers this site's own URLs in process, with no HTTP: the request runs through `handle()`, the guards and the endpoint as a visitor's would, with the visitor's `Cookie` and `Authorization` headers. A relative URL is this site's. Any other origin goes to the global `fetch`. When the request it runs for came from this site, a write through it passes the cross-site check, since it comes from the site itself. When that request came from another site, the inner request carries that request's `Origin` and `Referer` and is marked cross-site, so it can't be used to launder a write. So a loader or a tool can reuse an endpoint without repeating its checks or bypassing them.
+
+- **`Set-Cookie` stays on the inner answer:** a cookie the endpoint sets doesn't reach the visitor. Set it on the outer `cookies` too, if it should.
+- **A page built once fetches without credentials:** on a static page, `fetch` sends no `Cookie` or `Authorization`, in `vite dev` too, as at build time.
+- **As fetch does:** `credentials: 'omit'` sends none of the visitor's; redirects are followed (`redirect: 'manual'` returns them, `'error'` rejects), and one to another origin goes there without the visitor's credentials; an aborted `signal` rejects at once.
+- **Ten requests deep, it fails:** an endpoint that fetches itself is stopped, rather than looping.
+- **Build a URL from input with care:** `` fetch(`/api/${input}`) `` with a visitor's input can name any of the site's routes, with that visitor's cookies, as a write from the site itself.
 
 ### status()
 
@@ -96,14 +114,21 @@ declare module 'clarusjs/server' {
 cookies.get(name: string): string | undefined
 cookies.getAll(): Record<string, string>
 cookies.set(name: string, value: string, options?: CookieOptions): void
-cookies.delete(name: string, options?: { path?: string; domain?: string }): void
+cookies.delete(name: string, options?: Omit<CookieOptions, 'maxAge' | 'expires'>): void
 ```
 
 The request's cookies, read from its `Cookie` header. What `set()` and `delete()` change is sent on the answer as `Set-Cookie`, whatever the answer is: the page, its data or fragment, or a `redirect()`. `get()` sees this request's own changes.
 
 ### Options
 
-`CookieOptions`: `path`, `domain`, `maxAge` (seconds), `expires`, `httpOnly`, `secure`, `sameSite` (`'lax'`, `'strict'` or `'none'`).
+`CookieOptions`: `path`, `domain`, `maxAge` (seconds), `expires`, `httpOnly`, `secure`, `sameSite` (`'lax'`, `'strict'` or `'none'`), `partitioned` and `priority`.
+
+`delete()` takes the same options but `maxAge` and `expires`: a browser removes a cookie only for a removal with the attributes it was set with. A cookie `set()` earlier in the same request, with the same name, `path` and `domain`, is removed with the attributes `set()` gave it; those you pass to `delete()` win.
+
+### Partitioned and priority {since=0.41.0}
+
+- `partitioned: true` adds `Partitioned` (CHIPS): the browser keeps the cookie per top-level site, for a page embedded in other sites (with `sameSite: 'none'`). It is always `secure`, in the dev server too; `secure: false` with it is an error. Delete it with `partitioned: true` as well.
+- `priority: 'low' | 'medium' | 'high'` adds `Priority`: which cookies Chromium keeps longest when a site has too many.
 
 ### Caveats
 
@@ -281,15 +306,42 @@ To have the params, query and body checked and typed by a schema first, wrap the
 
 ### Caveats
 
-- **Endpoints are server routes:** they need a server deploy (an adapter, or `dist/server/index.mjs` in your own server). They are never prerendered.
-- **Writes from other sites are refused:** a `POST`, `PUT`, `PATCH` or `DELETE` whose `Origin` is neither the request's own nor your `site.url` gets a 403, as does one the browser marks cross-site (`Sec-Fetch-Site`). This blocks cross-site request forgery. Without an `Origin`, the `Referer`'s origin is checked instead. A request with neither, from a server or a script, is allowed when it carries no `Cookie`: then it isn't a browser acting for a visitor. With a `Cookie` and neither header, it's refused. Behind a proxy that ends HTTPS, set the [site's address](/guide/deploy#node), or the request's own origin is `http://…` and every browser's write is refused. In tests, send `Origin` with a request that carries a `Cookie`, as a browser does (see [Testing](/guide/testing#test-pages-and-endpoints)). Other origins of yours that write here (an app on another subdomain) go in the plugin's [`csrf.trustedOrigins`](/reference/vite-plugin#csrf). An endpoint that takes writes from anywhere, such as a webhook (which checks its own signature), exports `csrf = false`:
+- **Endpoints are server routes:** they need a server deploy (an adapter, or `dist/server/index.mjs` in your own server), unless they are [prerendered](#prerender).
+- **Writes from other sites are refused:** a request with any method but `GET`, `HEAD` and `OPTIONS` (`POST`, `PUT`, `PATCH`, `DELETE`, and any other a `fallback` takes) whose `Origin` is neither the request's own nor your `site.url` gets a 403, as does one the browser marks cross-site (`Sec-Fetch-Site`). This blocks cross-site request forgery. Without an `Origin`, the `Referer`'s origin is checked instead. A request with neither, from a server or a script, is allowed when it carries no `Cookie`: then it isn't a browser acting for a visitor. With a `Cookie` and neither header, it's refused. Behind a proxy that ends HTTPS, set the [site's address](/guide/deploy#node), or the request's own origin is `http://…` and every browser's write is refused. In tests, send `Origin` with a request that carries a `Cookie`, as a browser does (see [Testing](/guide/testing#test-pages-and-endpoints)). Other origins of yours that write here (an app on another subdomain) go in the plugin's [`csrf.trustedOrigins`](/reference/vite-plugin#csrf). An endpoint that takes writes from anywhere, such as a webhook (which checks its own signature), exports `csrf = false`:
 
 ```ts
 // src/pages/api/webhooks/payments.ts
 export const csrf = false
 export const POST: RequestHandler = async ({ request }) => { /* verify the signature first */ }
 ```
-- **Methods:** `HEAD` uses `GET`'s handler without the body. Any other method a file doesn't export gets 405, with an `Allow` header listing those it does.
+- **Methods:** `HEAD` uses `GET`'s handler without the body. Any other method a file doesn't export gets 405, with an `Allow` header listing those it does, unless it exports `fallback` (below).
+
+### prerender {since=0.41.0}
+
+```ts
+// src/pages/llms.txt.ts
+export const prerender = true
+export const GET = () => new Response(`# My site\n\n- [Guide](/guide): how it works\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } })
+```
+
+With `export const prerender = true`, `vite build` calls the endpoint's `GET` once and writes its body into `dist/client` at the route's own path: `src/pages/llms.txt.ts` becomes `llms.txt`, and `src/pages/api/registry.json.ts` becomes `api/registry.json`. A static host serves that file, so the endpoint is no longer a server route. Use it for text made from the site's content: `llms.txt`, a feed, registry JSON.
+
+- **Name the file with its extension** (`feed.xml.ts`): a static host picks the content type by the file's name, not by the `Content-Type` the endpoint set.
+- **Only routes without params**, and only `GET`: a prerendered endpoint with a `[param]` or without a `GET` fails the build, naming its file. So does one under a `+guard.ts`, since its file is public and the guard would never run. It answers `200`, or the build fails, as for a page.
+- **In `vite dev`** it runs per request, as any endpoint does.
+
+### fallback {since=0.41.0}
+
+```ts
+// src/pages/api/items.ts
+import type { RequestHandler } from 'clarusjs/server'
+
+export const GET: RequestHandler = () => Response.json(list())
+export const fallback: RequestHandler = ({ request }) => Response.json({ title: `${request.method} isn't supported yet` }, { status: 501 })
+```
+
+`fallback` answers every method the file doesn't export, instead of 405: an answer of your own, a proxy, or an endpoint that takes any method. `HEAD` still goes to `GET` first when there is one. A request through it with any method but `GET`, `HEAD` and `OPTIONS` is a write, and is checked for another site. `api()` types each method the file doesn't export as `fallback`'s handler. OpenAPI lists only the methods the file exports, with a note on the path.
+
 - **Private by default with credentials:** when the request carries a `Cookie` or `Authorization` header and the Response sets no `Cache-Control`, it gets `Cache-Control: private, no-store`, so a shared cache never serves it to someone else. Set `Cache-Control` yourself to cache it.
 - **`request.signal` aborts when the visitor goes away** before the answer is sent (on `clarusjs serve`, the dev server and `vite preview`; on Cloudflare with the `enable_request_signal` flag, see [Deploying](/guide/deploy#cloudflare)). Pass it to slow work you start, `fetch(url, { signal: request.signal })` or a model SDK's call, so it stops too. A page stops on its own between its steps: once the visitor has gone, its guards, `load()`, component loaders and render that haven't started yet never do. Try it: [a slow report](/demos/slow-report?run=mine) has a guard that waits a second; leave before it answers and [its record](/api/demo-report-run?run=mine) shows the guard but no `load()`. Do costly work in a `POST`, which the cross-site check covers, not a `GET` any page can trigger.
 - **A page wins a shared path,** and a `.ts` file that exports no method isn't an endpoint (it's a 404).

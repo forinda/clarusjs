@@ -3,7 +3,8 @@
 
 import { TS } from '../compiler/strip-types.ts'
 
-const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
+// fallback (#896): the handler for every method the module doesn't export
+const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'fallback']
 type Pattern = { type: string; name?: string; properties?: { type: string; value?: Pattern; argument?: Pattern }[]; elements?: (Pattern | null)[]; argument?: Pattern; left?: Pattern }
 type Export = { type: string; exportKind?: string; declaration?: { id?: { name: string }; declarations?: { id: Pattern }[] } | null; specifiers?: { exportKind?: string; exported: { name?: string; value?: string } }[] }
 
@@ -19,6 +20,14 @@ export function importsFrom(source: string, from: string): boolean {
 /** The HTTP methods a module exports a handler for, in source order; null when it doesn't parse or has export *. */
 export function exportedMethods(source: string): string[] | null {
   return exportedNames(source)?.filter((x) => METHODS.includes(x)) ?? null
+}
+
+/** Whether an endpoint module says `export const prerender = true` (#872): its GET is written into the build. */
+export function prerenderedEndpoint(source: string): boolean {
+  let body: Export[]
+  try { body = (TS.parse(source, { ecmaVersion: 'latest', sourceType: 'module' } as never) as unknown as { body: Export[] }).body } catch { return false }
+  return body.some((n) => n.type === 'ExportNamedDeclaration' && (n.declaration?.declarations as { id: Pattern; init?: { type: string; value?: unknown } | null }[] | undefined)
+    ?.some((d) => d.id.type === 'Identifier' && d.id.name === 'prerender' && d.init?.type === 'Literal' && d.init.value === true))
 }
 
 /** The value names a module exports, in source order; null when it doesn't parse or has export * (#1819). */
