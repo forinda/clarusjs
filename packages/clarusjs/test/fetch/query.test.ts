@@ -80,3 +80,23 @@ test('setIn(): a "__proto__" step is a key of the data, never a prototype', asyn
   expect(Object.getPrototypeOf(v)).toBe(Object.prototype)
   expect(Object.hasOwn(v, '__proto__')).toBe(true)
 })
+
+test('review: a retry asks for the params its request started with, never the ones read later', async () => {
+  const asked: number[] = []
+  const id = state(1)
+  let fail = true
+  const user = query('q-retry', (n: number) => { asked.push(n); if (fail) { fail = false; id.set(2); return Promise.reject(new Error('503')) } return Promise.resolve(`u${n}`) }, { retry: { count: 1, delay: () => 0 } })
+  const r = user.resource(() => id.get()) // starts 1's request
+  const held = user.resource(() => 1) // keeps it going when r moves to 2
+  for (let i = 0; i < 6; i++) await flush()
+  expect(held.value).toBe('u1') // the retry of 1's request asked for 1, not 2
+  expect(r.value).toBe('u2')
+  expect(asked.filter((n) => n === 1).length).toBeGreaterThanOrEqual(2)
+})
+
+test('review: setIn() changes an array\'s length like any key', async () => {
+  setData(['q-len'] as never, { rows: [1, 2] })
+  setIn(['q-len'] as never, ['rows', 'length'], 0)
+  const v = await new Promise<any>((done) => { const r = query('q-len', () => undefined as any).resource(() => undefined as never); setTimeout(() => done(r.value)) })
+  expect(v.rows).toEqual([])
+})

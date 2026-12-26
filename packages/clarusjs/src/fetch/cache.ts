@@ -55,13 +55,15 @@ export function query<P, T>(
 }
 
 /** A copy of `value` with `path` set to `next` (a function: of the value there), copied only along the path. */
-const at = (value: unknown, [step, ...rest]: readonly PropertyKey[], next: unknown): unknown => {
+const at = (value: unknown, [step, ...rest]: readonly (string | number)[], next: unknown): unknown => {
   if (step === undefined) return typeof next === 'function' ? next(value) : next
   const from = (value ?? (typeof step === 'number' ? [] : {})) as Record<PropertyKey, unknown>
-  const copy = Array.isArray(from) ? [...from] : { ...from }
-  // Own data only: a "__proto__" step is a key of the data, as JSON has it, never the object's prototype
-  const inner = Object.hasOwn(from, step) ? from[step] : undefined
-  Object.defineProperty(copy, step, { value: at(inner, rest, next), enumerable: true, writable: true, configurable: true })
+  // Own data only: a "__proto__" step is a key of the data, as JSON has it, never the object's prototype (a spread and a
+  // computed key both define, never set). An array's steps are assigned: its length too; "__proto__" is no index of one.
+  const v = at(Object.hasOwn(from, step) ? from[step] : undefined, rest, next)
+  if (!Array.isArray(from)) return { ...from, [step]: v }
+  const copy = [...from] as unknown as Record<string | number, unknown>
+  if (step !== '__proto__') copy[step] = v
   return copy
 }
 
@@ -76,6 +78,6 @@ const at = (value: unknown, [step, ...rest]: readonly PropertyKey[], next: unkno
  * @stability experimental
  * @see https://clarusjs.com/reference/fetch#setin
  */
-export function setIn(key: CacheKey, path: readonly PropertyKey[], value: unknown): void {
+export function setIn(key: CacheKey, path: readonly (string | number)[], value: unknown): void {
   setData(key, (prev: unknown) => at(prev, path, value))
 }
