@@ -660,13 +660,14 @@ test('#896: serve() gives a request 30 s to arrive whole (Node: 300 s), and retu
   const one = await serve({ root, port: 0, host: '127.0.0.1' })
   const { connect } = await import('node:net')
   const port = (one.address() as { port: number }).port
-  const open = () => new Promise<import('node:net').Socket>((done) => { const s = connect(port, '127.0.0.1', () => done(s)) })
+  // closed or reset (Windows resets it): either way the server didn't take it; an error must not go uncaught
+  const open = () => new Promise<import('node:net').Socket>((done) => { const s = connect(port, '127.0.0.1', () => done(s)); s.on('error', () => {}) })
   try {
     const first = await open()
     await new Promise((done) => setTimeout(done, 50))
     const second = await open()
-    const closed = new Promise<boolean>((done) => { second.on('close', () => done(true)); setTimeout(() => done(false), 2000) })
-    second.write('GET / HTTP/1.1\r\nHost: localhost\r\n\r\n')
+    const closed = new Promise<boolean>((done) => { if (second.destroyed) done(true); second.on('close', () => done(true)); setTimeout(() => done(false), 2000) })
+    if (!second.destroyed) second.write('GET / HTTP/1.1\r\nHost: localhost\r\n\r\n')
     expect(await closed).toBe(true)
     let answer = ''
     first.on('data', (d) => { answer += d })
