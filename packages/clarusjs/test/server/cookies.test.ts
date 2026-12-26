@@ -237,6 +237,26 @@ describe('signed cookies', () => {
     } finally { vi.unstubAllEnvs() }
   })
 
+  test('a value that can\'t be encoded fails in set(), signed as unsigned, and a replaced write leaves no rejection behind', async () => {
+    vi.stubEnv('COOKIE_SECRET', A)
+    const unhandled: unknown[] = []
+    const seen = (e: unknown) => unhandled.push(e)
+    process.on('unhandledRejection', seen)
+    try {
+      const h = make(({ cookies }) => {
+        let threw = ''
+        try { cookies.set('session', '\uD800', { signed: true }) } catch (e) { threw = (e as Error).name }
+        cookies.set('session', 'ok', { signed: true })
+        return { threw }
+      })
+      const r = await get(h)
+      expect(await body(r)).toEqual({ threw: 'URIError' })
+      expect(r.headers.get('set-cookie')).toMatch(/^session=ok\.[\w-]{43}; Path=\//)
+      await new Promise((done) => setTimeout(done, 20))
+      expect(unhandled).toEqual([])
+    } finally { process.off('unhandledRejection', seen); vi.unstubAllEnvs() }
+  })
+
   test('signed without COOKIE_SECRET, or with one under 32 characters, is an error naming it', async () => {
     const use = make(({ cookies }) => { cookies.set('session', 'v', { signed: true }); return {} }, undefined, 'server', true)
     vi.stubEnv('COOKIE_SECRET', '')

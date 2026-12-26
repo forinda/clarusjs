@@ -1615,7 +1615,8 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: P
   }
   const out = new Map<string, string | Promise<string>>() // name (and path, domain) → Set-Cookie value (a signed one once signed)
   const given = new Map<string, CookieOptions>() // the same key → the options set() gave it, for a delete() after it
-  const write = (name: string, value: string | Promise<string>, o: CookieOptions) => {
+  // a signed value: its signature to come (base64url, nothing to encode), after the value encoded here
+  const write = (name: string, value: string, o: CookieOptions, mac?: Promise<string>) => {
     if (!TOKEN.test(name)) throw new Error(`cookies.set: ${JSON.stringify(name)} isn't a valid cookie name`)
     const path = o.path ?? '/'
     // Browsers drop a __Secure- cookie without Secure, and a __Host- one that also has a Path other than / or a
@@ -1638,7 +1639,11 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: P
     if (o.secure ?? (prefixed || o.partitioned || !dev)) header += '; Secure'
     if (o.partitioned) header += '; Partitioned'
     if (o.priority) header += `; Priority=${({ low: 'Low', medium: 'Medium', high: 'High' } as const)[o.priority]}`
-    out.set(`${name};${path};${o.domain ?? ''}`, typeof value === 'string' ? `${name}=${encodeURIComponent(value)}${header}` : value.then((v) => `${name}=${encodeURIComponent(v)}${header}`))
+    // encoded now, signed or not: a value that can't be (a lone surrogate) throws in set(), not in a promise
+    const encoded = `${name}=${encodeURIComponent(value)}`
+    const signedHeader = mac?.then((m) => `${encoded}.${m}${header}`)
+    signedHeader?.catch(() => {}) // a write replaced before apply() is never awaited: no unhandled rejection
+    out.set(`${name};${path};${o.domain ?? ''}`, signedHeader ?? encoded + header)
     given.set(`${name};${path};${o.domain ?? ''}`, { ...o }) // a copy: the caller may change theirs
   }
   return {
@@ -1653,7 +1658,7 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: P
         if (sign) {
           const secret = sure(`cookies.set: ${name} is signed`)[0]!
           const mac = keyOf(secret).then((key) => crypto.subtle.sign('HMAC', key, signed(name, value)))
-          write(name, mac.then((m) => `${value}.${btoa(String.fromCharCode(...new Uint8Array(m))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`), options)
+          write(name, value, options, mac.then((m) => btoa(String.fromCharCode(...new Uint8Array(m))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')))
           verified.set(name, value)
         } else {
           write(name, value, options)
