@@ -3,6 +3,14 @@
    for text. Self-hosted (Fontsource, pinned); the site's tokens below win over the look's. */
 @import '@clarusjs/theme-docs/looks/bridge.css';
 @import '@fontsource-variable/jetbrains-mono/index.css';
+/* A maths font for the formulas (#1852): brackets that stretch and roots that draw on a device without one. Declared on
+   every page, fetched only by one with a formula (about 270 KB). Our own @font-face, not the package's CSS: 5.3.1's
+   unicode-range leaves out the root sign (U+221A), which the font has. */
+@font-face {
+  font-family: 'Noto Sans Math';
+  src: url('@fontsource/noto-sans-math/files/noto-sans-math-latin-400-normal.woff2') format('woff2');
+  font-display: swap;
+}
 @import '@fontsource-variable/ibm-plex-sans/index.css';
 :root {
   --heading-font: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -362,3 +370,5 @@ a.repl-share { display: inline-flex; align-items: center; text-decoration: none;
 :where(.part-demo > *) {
   max-width: 100%;
 }
+
+math { font-family: 'Noto Sans Math', math; }

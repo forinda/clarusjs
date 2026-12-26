@@ -167,9 +167,12 @@ test('::: code-group NAME: a named group is marked to sync (data-sync), and with
   expect(plain).toContain('<div class="code-group" style="--tabs: 1"><input type="radio" name="cl-group-1"') // unnamed: as before
   const synced = md(src, { codeGroups: { tag: 'codeTabs', from: '@clarusjs/theme-docs/code-tabs.tscl' } })
   expect(synced.split('\n')[0]).toBe("@import codeTabs from '@clarusjs/theme-docs/code-tabs.tscl'")
-  expect(synced.match(/<codeTabs \/>/g)).toHaveLength(1) // in the named group only
+  expect(synced.match(/<codeTabs \/>/g)).toHaveLength(1) // the named group's, attached at once (it syncs)
   expect(synced).toMatch(/<div class="code-group" style="--tabs: 2" data-sync="sdk">[\s\S]*<codeTabs \/><\/div>/)
-  expect(md('::: code-group\n```sh [a]\nx\n```\n:::\n', { codeGroups: { tag: 'codeTabs', from: '/x.tscl' } })).not.toContain('@import codeTabs')
+  // #1849: an unnamed group gets it too, attached once in view: a group that scrolls takes the wheel and centres the
+  // picked tab (whether a group scrolls is the site's CSS, known only in the browser)
+  expect(synced).toMatch(/<div class="code-group" style="--tabs: 1">[\s\S]*<codeTabs attach="visible" \/><\/div>/)
+  expect(md('::: code-group\n```sh [a]\nx\n```\n:::\n', { codeGroups: { tag: 'codeTabs', from: '/x.tscl' } }).split('\n')[0]).toBe("@import codeTabs from '/x.tscl'")
   expect(md('::: code-group a"b\n```sh [a]\nx\n```\n:::\n')).toContain('data-sync="a&quot;b"')
 })
 
@@ -181,7 +184,7 @@ test('review (#660): only a written name syncs a code group, not a default title
   const opts = { titles: { 'code-group': 'Examples' }, codeGroups: { tag: 'codeTabs', from: '/x.tscl' } }
   const unnamed = md('::: code-group\n```sh [a]\nx\n```\n:::\n', opts)
   expect(unnamed).not.toContain('data-sync')
-  expect(unnamed).not.toContain('codeTabs')
+  expect(unnamed).toContain('<codeTabs attach="visible" />') // no sync, but the scrolling help (#1849)
   const nbsp = md('::: code-group sdk\n```sh [a]\nx\n```\n:::\n', opts)
   expect(nbsp).toContain('data-sync="sdk"')
   expect(nbsp.split('\n')[0]).toBe("@import codeTabs from '/x.tscl'")

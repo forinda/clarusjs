@@ -16,5 +16,4 @@
 @import '~/styles/docs.css'
 
 <lesson-theme [config]="theme" [title]="props.title" [path]="props.path" [description]="props.description" [headings]="props.headings" [frontmatter]="props.frontmatter"
-  ><slot
-/></lesson-theme>
+  ><slot />@slot('title') {<slot name="title"></slot>}</lesson-theme>

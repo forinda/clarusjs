@@ -85,7 +85,7 @@
           />
         </aside>
       }
-      <main class="td-lesson" id="content" tabindex="-1"><slot /></main>
+      <main class="td-lesson" id="content" tabindex="-1"><slot name="title"></slot><slot /></main>
     </div>
     <div class="td-lesson-bar" role="region" [aria-label]="say(props.config, 'lessonActions')" [lang]="en(props.config, 'lessonActions')" hidden>
       <lesson-bar

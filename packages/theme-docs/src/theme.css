@@ -1828,6 +1828,15 @@
   .code-group > .code-block::before {
     border-top-left-radius: 0;
   }
+  math .tml-right {
+    text-align: right;
+  }
+  math .tml-left {
+    text-align: left;
+  }
+  .td-code-tabs {
+    position: absolute;
+  }
   :is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap)) {
     display: grid;
     grid-template-columns: repeat(var(--tabs, 1), 0 max-content);
@@ -1845,6 +1854,7 @@
     scroll-margin-inline-end: 16rem;
   }
   :is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap)) > label {
+    anchor-name: --td-tab;
     grid-row: 1;
     white-space: nowrap;
     max-width: 16rem;
@@ -1857,6 +1867,50 @@
     width: 100cqi;
     position: sticky;
     left: 0;
+  }
+  :is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap)) {
+    anchor-scope: --td-tab;
+  }
+  :is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap))::scroll-button(*) {
+    position: absolute;
+    position-anchor: auto;
+    top: anchor(--td-tab top);
+    bottom: anchor(--td-tab bottom);
+    width: 2rem;
+    border: 0;
+    color: var(--td-muted);
+    font: 600 var(--text-md) var(--mono);
+    cursor: pointer;
+  }
+  :is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap))::scroll-button(*):hover {
+    color: var(--td-accent);
+  }
+  :is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap))::scroll-button(*):disabled {
+    display: none;
+  }
+  :is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap))::scroll-button(inline-start) {
+    content: '‹' / 'Scroll the tabs back';
+    left: anchor(left);
+    text-align: left;
+    background: linear-gradient(to right, var(--td-bg) 60%, transparent);
+  }
+  :is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap))::scroll-button(inline-end) {
+    content: '›' / 'Scroll the tabs on';
+    right: anchor(right);
+    text-align: right;
+    background: linear-gradient(to left, var(--td-bg) 60%, transparent);
+  }
+  :is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap)):dir(rtl)::scroll-button(inline-start) {
+    left: auto;
+    right: anchor(right);
+    text-align: right;
+    background: linear-gradient(to left, var(--td-bg) 60%, transparent);
+  }
+  :is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap)):dir(rtl)::scroll-button(inline-end) {
+    right: auto;
+    left: anchor(left);
+    text-align: left;
+    background: linear-gradient(to right, var(--td-bg) 60%, transparent);
   }
   :is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap)) > .code-block.td-full {
     position: fixed;

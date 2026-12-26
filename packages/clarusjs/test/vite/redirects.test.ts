@@ -26,6 +26,7 @@ test('vite build: each redirect gets a page that sends visitors on, and a _redir
   const old = read('old/index.html')
   expect(unscoped(old)).toContain('<meta http-equiv="refresh" content="0; url=/new">')
   expect(unscoped(old)).toContain('<link rel="canonical" href="/new">')
+  expect(old).toMatch(/^<!doctype html><html lang="en">/) // #852·9: the page's words are English
   expect(unscoped(old)).toContain('<meta name="robots" content="noindex">')
   expect(unscoped(old)).toContain('<a href="/new">/new</a>')
   expect(read('docs/index.html')).toContain('url=https://example.com/docs?a=1&amp;b=2')

@@ -33,10 +33,10 @@ Wrap the theme's layout in your own, with your settings:
   }>()
 </script>
 
-<docs-theme [config]="config" [title]="title" [path]="path" [description]="description" [headings]="headings"><slot /></docs-theme>
+<docs-theme [config]="config" [title]="title" [path]="path" [description]="description" [headings]="headings"><slot />@slot('title') {<slot name="title"></slot>}</docs-theme>
 ```
 
-With [Markdown pages](/docs-sites/markdown-pages), point `layout` at this file: each page's title, description and headings are passed along.
+With [Markdown pages](/docs-sites/markdown-pages), point `layout` at this file: each page's title, description and headings are passed along. Add `titleSlot: 'title'` to `markdown()` {since=0.18.0}: each page's `<h1>` then goes in the layout's `title` slot, which your layout passes on as above, so on a phone "On this page" comes after the title for screen readers too, not between the crumb and the title. Every layout your Markdown pages use must pass the slot on, or their title is lost.
 
 ## Settings
 

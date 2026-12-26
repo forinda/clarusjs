@@ -41,6 +41,7 @@
     "@codemirror/lint": "^6.9.8",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
+    "@fontsource/noto-sans-math": "5.3.1",
     "@iconify-json/lucide": "^1.2.168",
     "@lezer/highlight": "^1.2.5",
     "@playwright/test": "1.66.1",

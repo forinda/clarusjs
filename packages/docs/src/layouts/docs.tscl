@@ -31,6 +31,8 @@
   [frontmatter]="props.frontmatter"
 >
   <slot />
+  {{-- Markdown pages' h1 (titleSlot), passed on to the theme's slot of that name (#916·9) --}}
+  @slot('title') {<slot name="title"></slot>}
   {{-- This site's own touches, through the theme's slots (#373). --}}
   @slot('sidebar-bottom') {<drawer-footer [config]="theme" />}
 </docs-theme>

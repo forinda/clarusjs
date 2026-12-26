@@ -9,4 +9,6 @@
 
 <style scoped>
   .featured { background: rgb(255, 248, 220); }
+  /* The card sets its own border (:scope): to change it, a rule more specific than .featured (the nearer scope wins a tie) */
+  .class-forms-demo .featured { border-color: goldenrod; }
 </style>
