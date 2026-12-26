@@ -324,3 +324,25 @@ test('use: markdown-it plugins run after the built-in ones, with their options; 
   expect(out).toContain('<mark class="loud">it</mark>')
   expect(() => compile(out, { file: 'pages/m.tscl', target: 'server' })).not.toThrow()
 })
+
+// #1848 review: a plugin's own inline tokens (math) count as text where the page reads its headings and quiz choices
+test('use: a plugin\'s inline tokens are text for the title, the heading anchors and quiz choices', () => {
+  const tex = (m: any) => {
+    m.inline.ruler.before('escape', 'tex', (state: any, silent: boolean) => {
+      if (state.src[state.pos] !== '$') return false
+      const end = state.src.indexOf('$', state.pos + 1)
+      if (end < 0) return false
+      if (!silent) state.push('math_inline', 'math', 0).content = state.src.slice(state.pos + 1, end)
+      state.pos = end + 1
+      return true
+    })
+    m.renderer.rules.math_inline = (tokens: any, i: number) => `<math><mi>${tokens[i].content}</mi></math>`
+  }
+  const page = (code: string) => markdown({ layout: '/src/layouts/docs.tscl', use: [tex], quizzes: 'everywhere' }).toTscl(code, '/app/src/pages/m.md', { route: '/m', root: '/a', addDependency: () => {} })
+  const out = page('# Powers of $x^2$\n\n## Sums $a+b$\n')
+  expect(out).toContain("title: 'Powers of x^2'")
+  expect(out).toContain('aria-label="Permalink to Sums a+b"')
+  const quiz = page('::: quiz Which is bigger for x > 1?\n- [ ] $x$\n- [x] $x^2$\n:::\n')
+  expect(quiz).toContain('x^2')
+  expect(quiz).not.toMatch(/value="0"[^>]*>\s*<\/label>/)
+})
