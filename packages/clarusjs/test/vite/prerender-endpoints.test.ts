@@ -18,7 +18,7 @@ function site(files: Record<string, string>) {
   return root
 }
 const quiet = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
-const build = async (root: string) => (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs()] })).buildApp()
+const build = async (root: string, options: Parameters<typeof clarusjs>[0] = {}) => (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs(options)] })).buildApp()
 
 test('prerenderedEndpoint: `export const prerender = true`, read from the source', () => {
   expect(prerenderedEndpoint('export const prerender = true\nexport const GET = () => new Response()')).toBe(true)
@@ -96,4 +96,12 @@ test('#1846 review: a page whose entries() give an endpoint\'s path stops the bu
     'src/pages/feed.ts': "export const prerender = true\nexport const GET = () => new Response('endpoint')\n",
   })
   await expect(build(root)).rejects.toThrow('src/pages/feed.ts: /feed is also a page (src/pages/[slug].tscl), which answers it: rename one, or drop its prerender')
+}, 120_000)
+
+test('#1846 review: a server page whose path pattern covers an endpoint\'s stops the build too, as requests reach the page', async () => {
+  const root = site({
+    'src/pages/[slug].tscl': '<h1>Page</h1>',
+    'src/pages/feed.ts': "export const prerender = true\nexport const GET = () => new Response('endpoint')\n",
+  })
+  await expect(build(root, { routes: { '/[slug]': 'server' } })).rejects.toThrow('src/pages/feed.ts: /feed is also a page (src/pages/[slug].tscl), which answers it: rename one, or drop its prerender')
 }, 120_000)
