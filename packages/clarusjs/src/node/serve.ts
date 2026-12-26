@@ -252,9 +252,12 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     // One URL per page (SEO): a page's or server route's path with a trailing slash is a 301 to it without, as the
     // canonical, the sitemap and every link write it. Not the base's root; not a path nothing here answers (a host's).
     const bare = inBase !== undefined && inBase !== '/' && inBase.endsWith('/') ? inBase.slice(0, -1) : undefined
-    if (readable && bare && ((options.static !== false && fileFor(bare)) || app?.isServerPath(bare))) {
+    // A page's <path>.html copy, written for static hosts: a 301 to the page, never served here, so a host's guard on
+    // the page's path and its _headers rules see the one path (they'd miss /admin.html)
+    const copy = inBase !== undefined && /[^/]\.html$/.test(inBase) && options.static !== false && fileFor(`${inBase.slice(0, -5)}/index.html`) ? inBase.slice(0, -5) : undefined
+    if (readable && (copy || (bare && ((options.static !== false && fileFor(bare)) || app?.isServerPath(bare))))) {
       res.statusCode = 301
-      res.setHeader('location', encoded.slice(0, -1) + (query === undefined ? '' : `?${query}`))
+      res.setHeader('location', encoded.slice(0, copy ? -5 : -1) + (query === undefined ? '' : `?${query}`))
       return void res.end()
     }
     const file = inBase !== undefined && readable && options.static !== false ? fileFor(inBase) : undefined

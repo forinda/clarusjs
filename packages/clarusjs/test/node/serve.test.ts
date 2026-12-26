@@ -117,6 +117,10 @@ describe('serve(): a built site', () => {
       expect(res.headers.get('location'), path).toBe(to)
     }
     expect((await fetch(url('/guide/intro'), { redirect: 'manual' })).status).toBe(200)
+    // Security: a page's <path>.html copy (for static hosts) is a 301 to the page, never served: a host's guard on
+    // /guide and the page's _headers rules see the one path, and search engines one URL
+    const copy = await fetch(url('/guide/intro.html?x=1'), { redirect: 'manual' })
+    expect([copy.status, copy.headers.get('location')]).toEqual([301, '/guide/intro?x=1'])
     expect((await fetch(url('/'), { redirect: 'manual' })).status).toBe(200) // the root keeps its slash
     expect((await fetch(url('/nothing/'), { redirect: 'manual' })).status).toBe(404) // not ours: not redirected
     // A write keeps its method and body: not redirected
@@ -213,6 +217,8 @@ test('SEO: vite preview answers a page asked for with a trailing slash with a 30
     expect((await at('/docs/guide/intro')).status).toBe(200)
     expect((await at('/docs/')).status).toBe(200) // the base's root keeps its slash
     // Security: a path that isn't already canonical (//, \\, dot segments) is never redirected: //x would be another host
+    const copy = await at('/docs/guide/intro.html')
+    expect([copy.status, copy.headers.get('location')]).toEqual([301, '/docs/guide/intro'])
     for (const p of ['/docs//guide/intro/']) {
       const r = await at(p)
       expect(r.headers.get('location'), p).toBeNull()
