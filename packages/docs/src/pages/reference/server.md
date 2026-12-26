@@ -122,7 +122,7 @@ The request's cookies, read from its `Cookie` header. What `set()` and `delete()
 
 `CookieOptions`: `path`, `domain`, `maxAge` (seconds), `expires`, `httpOnly`, `secure`, `sameSite` (`'lax'`, `'strict'` or `'none'`), `partitioned` and `priority`.
 
-`delete()` takes the same options but `maxAge` and `expires`: a browser removes a cookie only for a removal with the attributes it was set with. A cookie `set()` earlier in the same request is removed with the ones `set()` gave it.
+`delete()` takes the same options but `maxAge` and `expires`: a browser removes a cookie only for a removal with the attributes it was set with. A cookie `set()` earlier in the same request, with the same name, `path` and `domain`, is removed with the attributes `set()` gave it; those you pass to `delete()` win.
 
 ### Partitioned and priority {since=0.41.0}
 

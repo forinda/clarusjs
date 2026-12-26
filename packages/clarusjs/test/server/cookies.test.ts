@@ -187,3 +187,15 @@ describe('static routes', () => {
     expect(await h.readsCookies('/b')).toBe(false)
   })
 })
+
+test('#1846 review: delete() uses the attributes set() wrote, not an options object changed since', async () => {
+  const h = make(({ cookies }) => {
+    const o: { path: string; httpOnly?: boolean } = { path: '/account' }
+    cookies.set('x', 'v', o)
+    o.path = '/other'
+    o.httpOnly = false
+    cookies.delete('x', { path: '/account' })
+    return {}
+  })
+  expect((await get(h)).headers.getSetCookie()).toEqual(['x=; Path=/account; HttpOnly; SameSite=Lax; Secure; Max-Age=0'])
+})

@@ -1560,7 +1560,7 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(re
     if (o.partitioned) header += '; Partitioned'
     if (o.priority) header += `; Priority=${({ low: 'Low', medium: 'Medium', high: 'High' } as const)[o.priority]}`
     out.set(`${name};${path};${o.domain ?? ''}`, header)
-    given.set(`${name};${path};${o.domain ?? ''}`, o)
+    given.set(`${name};${path};${o.domain ?? ''}`, { ...o }) // a copy: the caller may change theirs
   }
   return {
     cookies: {
