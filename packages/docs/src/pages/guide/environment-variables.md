@@ -102,5 +102,6 @@ On Node (`clarusjs serve`, and `createListener()`, the dev server and `vite prev
 | `ALLOWED_HOSTS` | without an origin, the `Host` names served besides `localhost` and IP addresses: `a.com,.b.com` or `*` (`--allowed-hosts` wins) |
 | `BODY_LIMIT` {since=0.25.0} | the most a request body may hold, in bytes (default 1 MB, `1048576`). A larger declared body is answered `413`. It wins over the plugin's [`api.bodyLimit`](/reference/vite-plugin#apibodylimit). Anything but a positive whole number (`0`, `1.5MB`) stops the server at startup with an error naming it |
 | `REQUEST_TIMEOUT` {since=0.41.0} | for `clarusjs serve` and `serve()`, the milliseconds a request has to arrive whole (default `30000`; `0`: no limit). Raise it for big uploads over slow links. Anything but a whole number of 0 or more stops the server at start. |
+| `MAX_CONNECTIONS` {since=0.41.0} | for `clarusjs serve` and `serve()`, the most connections open at once; Node closes the ones past it (default: no limit). Anything but a whole number of 1 or more stops the server at start. |
 
 See [Deploying on Node](/guide/deploy#node).

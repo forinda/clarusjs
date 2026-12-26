@@ -646,4 +646,18 @@ test('#896: serve() gives a request 30 s to arrive whole (Node: 300 s), and retu
   vi.stubEnv('REQUEST_TIMEOUT', 'soon')
   await expect(serve({ root, port: 0, host: '127.0.0.1' })).rejects.toThrow('REQUEST_TIMEOUT: a whole number of milliseconds (0: none), not "soon"')
   vi.unstubAllEnvs()
+  // #896·14: MAX_CONNECTIONS caps open connections (Node closes the ones past it); none by default
+  expect(server.maxConnections ?? Infinity).toBe(Infinity)
+  vi.stubEnv('MAX_CONNECTIONS', '500')
+  const capped = await serve({ root, port: 0, host: '127.0.0.1' })
+  try {
+    expect(capped.maxConnections).toBe(500)
+  } finally {
+    await new Promise((done) => capped.close(done))
+  }
+  for (const bad of ['0', '', 'many', '1.5']) {
+    vi.stubEnv('MAX_CONNECTIONS', bad)
+    await expect(serve({ root, port: 0, host: '127.0.0.1' })).rejects.toThrow(`MAX_CONNECTIONS: a whole number of connections, 1 or more, not ${JSON.stringify(bad)}`)
+  }
+  vi.unstubAllEnvs()
 }, 120_000)
