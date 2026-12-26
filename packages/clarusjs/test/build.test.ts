@@ -229,9 +229,9 @@ const runtimeFiles = () => (readdirSync(resolve(client, 'assets'), { recursive: 
 // that goes moves it to the next focusable element instead of <body>: 6,848 B (main 6,748 B).
 // 5 KB + 1760 B (was + 1736): batch 53, #909 item 5 again (approved by the maintainer, 2026-12-23): focus moves in a task
 // of its own, and only if nothing took it meanwhile (moved during a keydown, it took the key's click): 6,877 B.
-const RUNTIME_BUDGET = 5 * KB + 1952 // 7,072 B (was + 1760): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: measures 7,065 B, the loader reading the page data block (table, sent stores, seeds), the ref tag and keyed stores
+const RUNTIME_BUDGET = 5 * KB + 2024 // 7,144 B (was + 1952), batch 78b (#1856 review fixes), approved by the maintainer, 2026-12-26: measures 7,135 B, each island keeping its page's table, a fragment's data before its modules, seeds timed on arrival. Before: 7,072 B (was + 1760): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: measures 7,065 B, the loader reading the page data block (table, sent stores, seeds), the ref tag and keyed stores
 const runtimeSize = () => runtimeFiles().reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-test('size budget: the browser runtime every island shares stays within 5 KB + 1952 B gzip', () => {
+test('size budget: the browser runtime every island shares stays within 5 KB + 2024 B gzip', () => {
   const files = runtimeFiles()
   const total = runtimeSize()
   expect(total, `runtime: ${files.join(', ')} = ${total} B gzip`).toBeLessThanOrEqual(RUNTIME_BUDGET)
