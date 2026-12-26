@@ -16,6 +16,10 @@ export const defaultHeaders = (assetsDir: string): HeaderRules => ({
   '/*': { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' },
   // Vite's hashed files: a new build gives them new names, so they never change.
   [`/${assetsDir}/*`]: { 'Cache-Control': 'public, max-age=31536000, immutable' },
+  // A page's fragment (fragment navigation) and its data (client routes) hold the page's content at another URL:
+  // never indexed apart from the page (not blocked in robots.txt, so a crawler still renders the page's links)
+  '/*index.frag.html': { 'X-Robots-Tag': 'noindex' },
+  '/*__data.json': { 'X-Robots-Tag': 'noindex' },
 })
 
 export function checkHeaders(headers: HeaderRules): void {

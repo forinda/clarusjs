@@ -188,6 +188,8 @@ test('vite build writes _headers (after public/_headers, base-prefixed); headers
     '/old/*\n  X-Robots-Tag: noindex\n' +
     '/docs/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n' +
     '/docs/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n' +
+    '/docs/*index.frag.html\n  X-Robots-Tag: noindex\n' +
+    '/docs/*__data.json\n  X-Robots-Tag: noindex\n' +
     '/docs/blog/:slug\n  X-Frame-Options: SAMEORIGIN\n',
   )
   const none = site({ 'src/pages/index.tscl': '<h1>Home</h1>' })
@@ -232,6 +234,12 @@ test('SEO: vite preview answers a page asked for with a trailing slash with a 30
     await server.close()
   }
 }, 120_000)
+
+test('SEO: a fragment and a client route\'s data file are noindex at every depth; the page is not', () => {
+  const parsed = parseHeaders('/*index.frag.html\n  X-Robots-Tag: noindex\n/*__data.json\n  X-Robots-Tag: noindex\n')
+  for (const p of ['/index.frag.html', '/guide/x/index.frag.html', '/__data.json', '/a/b/__data.json']) expect(headersFor(parsed, p).get('x-robots-tag'), p).toBe('noindex')
+  for (const p of ['/', '/guide/x', '/guide/x/index.html']) expect(headersFor(parsed, p).get('x-robots-tag'), p).toBeUndefined()
+})
 
 test('header rules ignore case, as the file systems that serve /ADMIN/x as admin/x do', () => {
   const rules = parseHeaders('/admin/*\n  X-Robots-Tag: noindex\n')
