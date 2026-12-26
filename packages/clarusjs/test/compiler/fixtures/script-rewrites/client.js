@@ -1,6 +1,6 @@
 import { state, holes as __cl_holes, text as __cl_text, on as __cl_on } from 'clarusjs/runtime'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const first = state(__cl_state && "first" in __cl_state ? __cl_state.first : 'Ada')
   const last = state(__cl_state && "last" in __cl_state ? __cl_state.last : 'Lovelace')
@@ -36,3 +36,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
   __cl_on(__cl_root, 0, "click", ($event) => { reset() });
   __cl_on(__cl_root, 1, "click", ($event) => { clicks.set(((__cl_v) => (total.set(__cl_v), __cl_v))(0)) });
 }
+export { __cl_attach as attach }

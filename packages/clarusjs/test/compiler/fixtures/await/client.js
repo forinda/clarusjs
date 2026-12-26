@@ -1,6 +1,6 @@
 import { state, holes as __cl_holes, text as __cl_text, on as __cl_on, block as __cl_block, awaited as __cl_awaited, escape as __cl_escape, attrHtml as __cl_attrHtml, blockHtml as __cl_blockHtml } from 'clarusjs/runtime'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const user = state(__cl_state && "user" in __cl_state ? __cl_state.user : 1)
   const posts = (id) => fetch(`https://jsonplaceholder.typicode.com/posts?userId=${id}`).then((r) => r.json())
@@ -17,3 +17,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     { html: () => ((error) => "\n    <p role=\"alert\">" + __cl_escape(error.message) + "</p>\n  ")(__cl_a0.v()), wire: () => {} },
   ]);
 }
+export { __cl_attach as attach }

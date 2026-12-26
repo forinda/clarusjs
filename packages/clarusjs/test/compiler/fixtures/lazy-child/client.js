@@ -2,7 +2,7 @@ import { state, on as __cl_on, block as __cl_block, region as __cl_region, lazy 
 const __cl_render_HeroSection = __cl_lazy(() => import('./hero-section.tscl?render'))
 const __cl_render_QuoteBlock = __cl_lazy(() => import('./quote-block.tscl?render'), true)
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const __cl_cx = __cl_props.__cl_cx;
   const __cl_own = __cl_cx;
@@ -19,3 +19,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     { html: () => " <p class=\"wait\">Loading…</p> ", wire: () => {} },
   ]);
 }
+export { __cl_attach as attach }

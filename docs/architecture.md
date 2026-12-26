@@ -169,7 +169,7 @@ Server output (readable, roughly what you'll see in `dist/`):
 ```js
 import { escape as __cl_escape, island as __cl_island } from 'clarusjs/runtime/server'
 
-export function render(__cl_props = {}, __cl_slots, __cl_opts) {
+function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
   for (const __cl_k in __cl_slots) if (![].includes(__cl_k)) throw new Error(/* "<counter> has no <slot />…" */)
   const { start = 0 } = __cl_props
   let count = (start)
@@ -177,6 +177,7 @@ export function render(__cl_props = {}, __cl_slots, __cl_opts) {
   function add() { count++ }
   return __cl_island("counter", "/src/components/counter.tscl?import", { start }, "<button data-cl-e=\"0\">Clicked " + "<!--[0-->" + __cl_escape(count) + "<!--]-->" + " times (double: " + "<!--[1-->" + __cl_escape(double) + "<!--]-->" + ")</button>", { count }, __cl_opts?.attach)
 }
+export { __cl_render as render } // its own name inside: a script may import a render of its own (#1861)
 ```
 
 Client output:
@@ -184,7 +185,7 @@ Client output:
 ```js
 import { state, derived, holes as __cl_holes, text as __cl_text, on as __cl_on } from 'clarusjs/runtime'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const { start = 0 } = __cl_props
   const count = state(__cl_state && "count" in __cl_state ? __cl_state.count : start)
   const double = derived(() => count.get() * 2)
@@ -195,6 +196,7 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
   __cl_text(__cl_h[1], () => double.get())
   __cl_on(__cl_root, 0, "click", ($event) => { add() }) // delegated, matched by data-cl-e="0"
 }
+export { __cl_attach as attach }
 ```
 
 `count++` became `count.set(count.get() + 1)`. That rewrite is the only

@@ -65,6 +65,6 @@ test('#1263, vite dev: the page names the fill\'s ?fill= URL, and the dev server
     expect(html).toContain('f="{&quot;option&quot;:&quot;/src/pages/index.tscl?fill=0&amp;import&quot;}"')
     const mod = await server.transformRequest('/src/pages/index.tscl?fill=0&import')
     expect(mod?.code).toContain('FILL-MARK')
-    expect(mod?.code).toContain('export function render(')
+    expect(mod?.code).toContain('export { __cl_render as render }')
   } finally { await server.close() }
 }, 120_000)

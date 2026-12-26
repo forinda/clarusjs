@@ -90,7 +90,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   }
   for (const d of ir.dataImports) { const clause = valueClause(d.clause); if (clause) out += `import ${clause} from '${d.from}'\n` }
   // #1263: row templates: the fills load with the island (the loader waits for ready()), rows render through them
-  if (ir.rowSlots) out += `import { loadFills as __cl_loadFills, rowSlot as __cl_rowSlot } from 'clarusjs/runtime'\nexport const ready = __cl_loadFills\n`
+  if (ir.rowSlots) out += `import { loadFills as __cl_loadFills, rowSlot as __cl_rowSlot } from 'clarusjs/runtime'\nexport { __cl_loadFills as ready }\n`
   if (all.some((n) => n.kind === 'connect')) {
     out += `import { connect as __cl_connect } from 'clarusjs/forms'\n`
     // The steps code with the island, when its template has steps; steps from elsewhere, the engine loads (forms/steps.ts).
@@ -98,7 +98,8 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
     if (JSON.stringify(ir.nodes).includes('data-cl-step')) out += `import 'clarusjs/forms/steps'\n`
   }
   for (const line of ir.scriptImports) out += `${line}\n`
-  out += `\nexport function attach(__cl_root, __cl_props = {}, __cl_state) {\n`
+  // Declared under an internal name and exported as attach (#1861): the script's imports sit beside it
+  out += `\nfunction __cl_attach(__cl_root, __cl_props = {}, __cl_state) {\n`
   out += `  const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";\n`
   // The passed attributes its root's own bindings would overwrite (#830 P3): the server ships them for this.
   if (ir.passedBound) out += `  let __cl_attrs = __cl_props.__cl_attrs ?? {};\n`
@@ -145,7 +146,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   // The passed attributes too (#830 P3): the loader has set the new ones on the root; the bindings write them from now.
   const passed = ir.passedBound ? '    __cl_attrs = __cl_p.__cl_attrs ?? {};\n' : ''
   if (inputs.length || passed) out += `  return (__cl_p) => __cl_batch(() => {\n${passed}${inputs.map((i) => `    ${propLocal(ir, i.name)}.${i.model ? 'own' : 'set'}(${value(i, '__cl_p')});\n`).join('')}  });\n`
-  out += '}\n'
+  out += '}\nexport { __cl_attach as attach }\n'
   // Accepts its own updates: the new version swaps the island in place, keeping its state (one line, dev only).
   if (hot) out += `\nif (import.meta.hot) { import.meta.hot.accept(); if (import.meta.hot.data.cl) __cl_swap(import.meta.url); import.meta.hot.data.cl = 1 }\n`
   // #1299: a change in place to a state, compiled to a copy along its path (in the script or a handler).

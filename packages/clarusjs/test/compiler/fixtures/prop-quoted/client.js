@@ -1,6 +1,6 @@
 import { state, holes as __cl_holes, text as __cl_text, on as __cl_on, attr as __cl_attr, batch as __cl_batch } from 'clarusjs/runtime'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const __cl_p0 = state(__cl_props["data-x"]);
   const __cl_p1 = state(__cl_props["aria-note"] === undefined ? ('none') : __cl_props["aria-note"]);
@@ -21,3 +21,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     label.set(__cl_p.label);
   });
 }
+export { __cl_attach as attach }

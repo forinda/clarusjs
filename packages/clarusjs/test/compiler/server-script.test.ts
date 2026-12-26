@@ -20,7 +20,7 @@ test('its names reach the template; the component stays static (no island, nothi
 
 test('top-level await: render is async and resolves to the HTML with the awaited data', async () => {
   const src = "<script server>\n  const posts = await Promise.resolve([{ id: 1, title: 'Hello' }])\n</script>\n<div>@for (p of posts; track p.id) {<h2>{{ p.title }}</h2>}</div>\n"
-  expect(server(src)).toContain('export async function render(')
+  expect(server(src)).toContain('async function __cl_render(')
   const { render } = await load(src)
   const out = render({})
   expect(out).toBeInstanceOf(Promise)

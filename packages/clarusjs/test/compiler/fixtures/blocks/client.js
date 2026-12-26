@@ -1,6 +1,6 @@
 import { state, holes as __cl_holes, text as __cl_text, on as __cl_on, attr as __cl_attr, block as __cl_block, forBlock as __cl_for, derived as __cl_derived, batch as __cl_batch, escape as __cl_escape, attrHtml as __cl_attrHtml, blockHtml as __cl_blockHtml, forHtml as __cl_forHtml } from 'clarusjs/runtime'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const title = state(__cl_props.title === undefined ? ('Items') : __cl_props.title);
   const items = state(__cl_state && "items" in __cl_state ? __cl_state.items : [{ id: 1, name: 'a' }])
@@ -31,3 +31,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     title.set(__cl_p.title === undefined ? ('Items') : __cl_p.title);
   });
 }
+export { __cl_attach as attach }

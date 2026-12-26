@@ -1,7 +1,7 @@
 import { write as __cl_write } from 'clarusjs/runtime'
 import { state, holes as __cl_holes, text as __cl_text, on as __cl_on, attr as __cl_attr, block as __cl_block, forBlock as __cl_for, escape as __cl_escape, attrHtml as __cl_attrHtml, blockHtml as __cl_blockHtml, forHtml as __cl_forHtml, classValue as __cl_classValue } from 'clarusjs/runtime'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const rows = state(__cl_state && "rows" in __cl_state ? __cl_state.rows : [{ id: 1, name: 'a', done: false }])
 
@@ -23,3 +23,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     },
   }, null);
 }
+export { __cl_attach as attach }

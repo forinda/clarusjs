@@ -1,7 +1,7 @@
 import { write as __cl_write } from 'clarusjs/runtime'
 import { state, holes as __cl_holes, text as __cl_text, on as __cl_on, attr as __cl_attr, derived as __cl_derived } from 'clarusjs/runtime'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const form = state(__cl_state && "form" in __cl_state ? __cl_state.form : { name: '', plan: 'free', agree: false, size: 1 })
 
@@ -21,3 +21,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
   __cl_on(__cl_root, 2, "change", ($event) => { void ((__cl_a0) => __cl_write(form, [], (__cl_o) => __cl_o.plan = __cl_a0))(($event.target.multiple ? Array.from($event.target.selectedOptions, (__cl_o) => __cl_o.value) : $event.target.value)) });
   __cl_on(__cl_root, 3, "change", ($event) => { __cl_write(form, [], (__cl_o) => __cl_o.agree = $event.target.checked) });
 }
+export { __cl_attach as attach }

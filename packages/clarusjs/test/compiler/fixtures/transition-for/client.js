@@ -1,7 +1,7 @@
 import { state, holes as __cl_holes, text as __cl_text, on as __cl_on, escape as __cl_escape, attrHtml as __cl_attrHtml, forHtml as __cl_forHtml } from 'clarusjs/runtime'
 import { transitionFor as __cl_tf } from 'clarusjs/motion'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const items = state(__cl_state && "items" in __cl_state ? __cl_state.items : [{ id: 1, text: 'One' }, { id: 2, text: 'Two' }])
   const next = state(__cl_state && "next" in __cl_state ? __cl_state.next : 3)
@@ -23,3 +23,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     wire: (__cl_c1) => {},
   }, 'fade', ({ duration: 150 }));
 }
+export { __cl_attach as attach }

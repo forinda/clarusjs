@@ -27,7 +27,7 @@ const src = `<script lang="ts">
 test('!, as and satisfies compile to JavaScript in every expression position, and run', async () => {
   const server = compile(src, { file: 'ts.tscl', target: 'server', clientUrl: '/ts.js' }).code
   const client = compile(src, { file: 'ts.tscl', target: 'client' }).code
-  for (const code of [server, client]) expect(code).not.toMatch(/ as (?!__cl_)|satisfies|!\.|HTMLInputElement|Item\[\]/)
+  for (const code of [server, client]) expect(code).not.toMatch(/ as (?!__cl_|render \}|attach \})|satisfies|!\.|HTMLInputElement|Item\[\]/)
   const mod = await importCode(server, 'tmpl-ts')
   const html = await mod.render({ user: { name: 'Ada' }, items: [{ name: 'a' }] })
   expect(html).toContain('Ada')

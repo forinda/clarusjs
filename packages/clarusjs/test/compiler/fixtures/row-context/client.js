@@ -2,7 +2,7 @@ import { state, on as __cl_on, block as __cl_block, forBlock as __cl_for, region
 import { render as __cl_render_uiMenu } from './menu.tscl?render'
 import { render as __cl_render_uiItem } from './item.tscl?render'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const __cl_cx = __cl_props.__cl_cx;
   const __cl_own = __cl_cx;
@@ -23,3 +23,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
   ]);
     }, __cl_cx);
 }
+export { __cl_attach as attach }

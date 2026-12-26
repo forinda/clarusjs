@@ -1,6 +1,6 @@
 import { state, on as __cl_on, attr as __cl_attr, forBlock as __cl_for, emit as __cl_emit, declare as __cl_declare, batch as __cl_batch, escape as __cl_escape, attrHtml as __cl_attrHtml, forHtml as __cl_forHtml, classValue as __cl_classValue } from 'clarusjs/runtime'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   __cl_declare(__cl_root, ["rate"]);
   const emit = (name, value, info) => __cl_emit(__cl_root, name, value, info);
@@ -25,3 +25,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     max.set(__cl_p.max === undefined ? (5) : __cl_p.max);
   });
 }
+export { __cl_attach as attach }

@@ -1,8 +1,8 @@
 import { state, on as __cl_on, attr as __cl_attr, forBlock as __cl_for, contextAt as __cl_cxAt, batch as __cl_batch, escape as __cl_escape, attrHtml as __cl_attrHtml, forHtml as __cl_forHtml } from 'clarusjs/runtime'
 import { loadFills as __cl_loadFills, rowSlot as __cl_rowSlot } from 'clarusjs/runtime'
-export const ready = __cl_loadFills
+export { __cl_loadFills as ready }
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const __cl_cx = __cl_props.__cl_cx;
   const __cl_own = __cl_cx;
@@ -29,3 +29,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     people.set(__cl_p.people);
   });
 }
+export { __cl_attach as attach }

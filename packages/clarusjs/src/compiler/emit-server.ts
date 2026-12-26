@@ -76,7 +76,9 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   const props = `{ ${[...ir.inputs.map((i) => (i.options ? `${propKey(i.name)}: __cl_raw_${propLocal(ir, i.name)}` : propLocal(ir, i.name) === i.name ? i.name : `${propKey(i.name)}: ${propLocal(ir, i.name)}`)), ...cx, '...(__cl_opts?.class && { __cl_class: __cl_opts.class })', ...(ir.passedBound ? [`...__cl_shipAttrs(__cl_attrs, ${JSON.stringify(ir.passedBound)})`] : [])].join(', ')} }`
 
   // A <script server> that awaits makes render async (#430): its parents join what it returns.
-  const head = `\nexport ${ir.server?.awaits ? 'async ' : ''}function render(__cl_props = {}, __cl_slots, __cl_opts) {\n`
+  // Declared under an internal name and exported as render (#1861): the script's imports sit beside it, and one may be
+  // called render.
+  const head = `\n${ir.server?.awaits ? 'async ' : ''}function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {\n`
   let checks = unknownSlotCheck(ir)
   if (!ir.stateful) {
     // A script that only declares (no state, no browser work) still leaves the component stateless: say so, not "no script".
@@ -112,7 +114,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   out += ir.stateful
     ? `  return __cl_island(${JSON.stringify(ir.name)}, ${JSON.stringify(clientUrl)}, ${props}, ${html}, ${stateArg(ir)}, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"]${ir.rowSlots ? `, __cl_rowFills(__cl_slots, ${JSON.stringify(ir.rowSlots)})` : ''});\n`
     : `  return ${html};\n`
-  out += '}\n'
+  out += '}\nexport { __cl_render as render }\n'
   // Set up where a fill renders, inside the layouts around it: once per context they provide there (#850 P2).
   if (fills) {
     // A fill that only forwards one of this layout's slots, with no fallback, is absent unless that slot was given, so
@@ -120,7 +122,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
     const blank = (x: IRNode) => x.kind === 'static' && !x.html.trim()
     const forwards = (nodes: IRNode[]) => { const real = nodes.filter((x) => !blank(x)); return real.length === 1 && real[0]!.kind === 'slot' && real[0]!.fallback.every(blank) ? real[0]!.name : undefined }
     const lazy = given.map((n) => { const k = n.props.find((p) => p.name === 'for')!.expr; return `${k}: { ${n.fills.map((f) => { const fn = `(_, __cl_cx) => __cl_setUp(__cl_cx)[${k}][${JSON.stringify(f.name)}]?.(_, __cl_cx) ?? ""`; const fw = forwards(f.nodes); return `${JSON.stringify(f.name)}: ${fw === undefined ? fn : `__cl_slots?.[${JSON.stringify(fw)}] ? ${fn} : undefined`}` }).join(', ')} }` })
-    out += `\nexport function fills(__cl_props = {}, __cl_slots, __cl_opts) {\n  const __cl_set = new Map();\n  const __cl_setUp = (__cl_cx) => __cl_set.get(__cl_cx) ?? __cl_set.set(__cl_cx, ((__cl_opts) => {\n${pre}  return ${fills};\n  })({ ...__cl_opts, cx: __cl_cx })).get(__cl_cx);\n  return { ${lazy.join(', ')} };\n}\n`
+    out += `\nfunction __cl_fills(__cl_props = {}, __cl_slots, __cl_opts) {\n  const __cl_set = new Map();\n  const __cl_setUp = (__cl_cx) => __cl_set.get(__cl_cx) ?? __cl_set.set(__cl_cx, ((__cl_opts) => {\n${pre}  return ${fills};\n  })({ ...__cl_opts, cx: __cl_cx })).get(__cl_cx);\n  return { ${lazy.join(', ')} };\n}\nexport { __cl_fills as fills }\n`
   }
   return out
 }

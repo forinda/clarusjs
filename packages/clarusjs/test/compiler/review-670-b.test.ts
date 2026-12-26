@@ -109,6 +109,6 @@ test('review (#670): a factory default written in TypeScript (1 as number) compi
 
 test('review (#670): an imports-only script with template event handlers is an island; a doc comment alone is no code', () => {
   const client = (src: string) => compile(src, { file: 'a.tscl', target: 'client' }).code
-  expect(client("<script lang=\"ts\">\n  import { handle } from './h.ts'\n</script>\n<button (click)=\"handle()\">x</button>\n")).toContain('export function attach')
+  expect(client("<script lang=\"ts\">\n  import { handle } from './h.ts'\n</script>\n<button (click)=\"handle()\">x</button>\n")).toContain('export { __cl_attach as attach }')
   expect(client("<script lang=\"ts\">\n  /** Item documentation */\n  interface Item { id: number }\n  const props = defProps<{ item: Item }>()\n</script>\n<p>{{ props.item.id }}</p>\n").trim()).toBe('export {}')
 })

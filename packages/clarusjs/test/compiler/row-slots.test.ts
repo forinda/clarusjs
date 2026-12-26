@@ -21,7 +21,7 @@ test('#1263: a fill\'s browser module reads what its slot passes, and the compon
   expect(code).toContain("from './nice-badge.tscl?render'")
   expect(code).not.toContain('pick-list')
   expect(code).not.toContain("'Pick'")
-  expect(code).toContain('export function render(')
+  expect(code).toContain('export { __cl_render as render }')
   let message = ''
   try { fill(page('{{ label }} {{ option }}')) } catch (e) { message = (e as Error).message }
   expect(message).toBe("page.tscl:7:3 this fill renders rows in the browser (an island's row template), where the page's 'label' doesn't exist: pass it through the slot, <slot name=\"option\" [label]=\"…\">, or render it outside the fill")
