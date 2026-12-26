@@ -37,6 +37,10 @@ export const routeBadge = (r: DevRoute): string => r.kind === 'endpoint'
 
 const EACH = 'on the server, for each request'
 /** Where each part of a route runs, as lines (guide/rendering-modes, guide/auth: guards). */
+/** Routes for reading, by path: numbers compared as numbers (page-4 before page-39), case ignored. The dev server
+ * answers in the order it matches them, which reads as random in a long list. */
+export const byPath = (a: string, b: string): number => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' })
+
 export function runsOf(r: DevRoute): string[] {
   if (r.kind === 'endpoint') return [`runs ${EACH}`]
   // A client route's data is written at build, unless guards cover it: then it's answered per request, after them.
