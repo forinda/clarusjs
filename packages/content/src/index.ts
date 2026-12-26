@@ -119,7 +119,11 @@ export type MarkdownOptions = {
   use?: (MarkdownItPlugin | [MarkdownItPlugin, ...unknown[]])[]
 }
 
-/** A markdown-it plugin: `(md, ...options) => void`, as `md.use()` calls it (`any`: markdown-it's own types aren't a dependency of this package). */
+/**
+ * A markdown-it plugin: `(md, ...options) => void`, as `md.use()` calls it (`any`: markdown-it's own types aren't a
+ * dependency of this package).
+ * @see https://clarusjs.com/docs-sites/markdown-pages#plugins-of-your-own
+ */
 export type MarkdownItPlugin = (md: any, ...options: any[]) => void
 
 /**

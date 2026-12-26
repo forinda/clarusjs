@@ -100,13 +100,16 @@ import type { RequestHandler } from './$types'
 
 export const GET: RequestHandler = ({ params }) => Response.json({ id: params.id }) // params.slug: an error
 ```
-```ts [load()]
+:::
+
+A page's `load()` takes `LoadContext` the same way:
+
+```ts
 // src/pages/notes/[id].load.ts
 import type { LoadContext } from './$types'
 
 export const load = ({ params }: LoadContext) => ({ id: params.id }) // params.slug: an error
 ```
-:::
 
 - **One route in the folder:** `Params`, `Context`, `RequestHandler` and `LoadContext` are its. **Several** (`index.tscl` and `[item].ts`): name the one by its file, `Params<'[item]'>`, `LoadContext<'index'>`.
 - **Without `./$types`,** `LoadContext`, `GuardContext` and `RequestHandler` from `clarusjs/server` take the params as a type argument: `GuardContext<{ id: string }>`.
