@@ -834,14 +834,17 @@ export function createHandler(
     const cache = credentials ? fetchers : anonymous
     let own = cache.get(outer)
     if (own) return own
-    own = (input, init) => {
+    // async: a URL that can't be a Request rejects, as fetch does. Redirects as fetch takes them (follow, manual,
+    // error), twenty at most; another origin's location goes to the global fetch, with none of the visitor's credentials.
+    const go = async (input: RequestInfo | URL, init: RequestInit | undefined, hops: number): Promise<Response> => {
       const inner = new Request(input instanceof Request ? input : new URL(input, outer.url), init)
       const origin = new URL(outer.url).origin
       if (new URL(inner.url).origin !== origin) return globalThis.fetch(inner)
+      inner.signal.throwIfAborted()
       const depth = (depths.get(outer) ?? 0) + 1
-      if (depth > 10) return Promise.reject(new Error(`fetch(${new URL(inner.url).pathname}): ten requests deep in this server's own fetches, a loop`))
+      if (depth > 10) throw new Error(`fetch(${new URL(inner.url).pathname}): ten requests deep in this server's own fetches, a loop`)
       const headers = new Headers(inner.headers)
-      if (credentials) for (const name of ['cookie', 'authorization']) if (!headers.has(name) && outer.headers.has(name)) headers.set(name, outer.headers.get(name)!)
+      if (credentials && inner.credentials !== 'omit') for (const name of ['cookie', 'authorization']) if (!headers.has(name) && outer.headers.has(name)) headers.set(name, outer.headers.get(name)!)
       if (fromSite(outer)) {
         if (!headers.has('origin')) headers.set('origin', origin)
         headers.delete('sec-fetch-site')
@@ -858,8 +861,25 @@ export function createHandler(
       depths.set(request, depth)
       // the visitor's platform, but not an adapter's "only the 404 page" mark: the inner request is a request of its own
       const platform = platforms.get(outer) as (Platform & Record<symbol, unknown>) | undefined
-      return handler.fetch(request, platform?.[NOT_FOUND] ? Object.create(platform, { [NOT_FOUND]: { value: false } }) : platform)
+      const answer = handler.fetch(request, platform?.[NOT_FOUND] ? Object.create(platform, { [NOT_FOUND]: { value: false } }) : platform)
+      // an abort rejects at once, even if the endpoint goes on; an answer that comes after it is cancelled
+      const response = await new Promise<Response>((done, fail) => {
+        const stop = () => fail(inner.signal.reason)
+        inner.signal.addEventListener('abort', stop, { once: true })
+        answer.then((r) => { inner.signal.removeEventListener('abort', stop); if (inner.signal.aborted) r.body?.cancel().catch(() => {}); done(r) }, (e) => { inner.signal.removeEventListener('abort', stop); fail(e) })
+      })
+      const to = response.headers.get('location')
+      if (!to || ![301, 302, 303, 307, 308].includes(response.status) || inner.redirect === 'manual') return response
+      response.body?.cancel().catch(() => {})
+      if (inner.redirect === 'error' || hops >= 20) throw new TypeError(`fetch(${new URL(inner.url).pathname}): ${inner.redirect === 'error' ? 'redirected' : 'too many redirects'}`)
+      // 303, and 301 or 302 after a POST, go on as a GET; 307 and 308 keep the method, and so need no body
+      const get = response.status === 303 ? inner.method !== 'HEAD' : response.status < 303 && inner.method === 'POST'
+      if (!get && inner.body) throw new TypeError(`fetch(${new URL(inner.url).pathname}): a ${response.status} would send the body again`)
+      const next = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
+      if (get) for (const name of ['content-type', 'content-length']) next.delete(name)
+      return go(new URL(to, inner.url), { method: get ? 'GET' : inner.method, headers: next, redirect: inner.redirect, credentials: inner.credentials, signal: inner.signal }, hops + 1)
     }
+    own = (input, init) => go(input, init, 0)
     cache.set(outer, own)
     return own
   }

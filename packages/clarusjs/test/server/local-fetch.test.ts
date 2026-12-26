@@ -103,3 +103,62 @@ test('#872 review: a sibling subdomain\'s request (same-site) with Basic auth ca
   const r = await r2.fetch(new Request('https://x.test/account', { headers: { authorization: 'Basic YTpi', 'sec-fetch-site': 'same-site' } }))
   expect(await body(r)).toEqual({ saved: 403 })
 })
+
+// #1846 review: the context's fetch keeps fetch's contract.
+let runs = 0
+const r3 = createHandler({}, {
+  endpoints: {
+    '/src/pages/api/me.ts': async () => ({ GET: ({ cookies }: any) => Response.json({ session: cookies.get('session') ?? null }) }),
+    '/src/pages/api/old.ts': async () => ({ GET: () => new Response(null, { status: 302, headers: { location: '/api/me' } }) }),
+    '/src/pages/api/round.ts': async () => ({ GET: () => new Response(null, { status: 302, headers: { location: '/api/round' } }) }),
+    '/src/pages/api/slow.ts': async () => ({ GET: () => new Promise<Response>(() => {}) }),
+    '/src/pages/api/chain.ts': async () => ({ GET: ({ fetch, url }: any) => {
+      runs++
+      const n = Number(url.searchParams.get('n'))
+      return n === 0 ? new Response('end') : fetch(`/api/chain?n=${n - 1}`)
+    } }),
+    '/src/pages/api/probe.ts': async () => ({ GET: async ({ fetch, url }: any) => {
+      const run = async (f: () => Promise<Response>) => { try { const r = await f(); return { status: r.status, body: await r.text() } } catch (e) { return { rejected: (e as Error).name } } }
+      const c = new AbortController()
+      const cases: Record<string, () => Promise<Response>> = {
+        bad: () => { try { return fetch('http://[') } catch { return Promise.resolve(new Response('threw at once')) } },
+        omit: () => fetch('/api/me', { credentials: 'omit' }),
+        follow: () => fetch('/api/old'),
+        manual: () => fetch('/api/old', { redirect: 'manual' }),
+        error: () => fetch('/api/old', { redirect: 'error' }),
+        loop: () => fetch('/api/round'),
+        abort: () => { const p = fetch('/api/slow', { signal: c.signal }); c.abort(); return p },
+      }
+      return Response.json(await run(cases[url.searchParams.get('case')!]!))
+    } }),
+  },
+})
+const probe = async (name: string) => (await r3.fetch(new Request(`https://x.test/api/probe?case=${name}`, { headers: { cookie: 'session=7', 'sec-fetch-site': 'same-origin' } }))).json()
+
+test('#1846 review: a URL that can\'t be a Request rejects, as fetch does, rather than throwing at once', async () => {
+  expect(await probe('bad')).toEqual({ rejected: 'TypeError' })
+})
+
+test('#1846 review: credentials: \'omit\' sends none of the visitor\'s', async () => {
+  expect(await probe('omit')).toEqual({ status: 200, body: '{"session":null}' })
+})
+
+test('#1846 review: redirects follow by default; manual returns the redirect; error rejects; a redirect loop rejects', async () => {
+  expect(await probe('follow')).toEqual({ status: 200, body: '{"session":"7"}' })
+  expect(await probe('manual')).toMatchObject({ status: 302 })
+  expect(await probe('error')).toEqual({ rejected: 'TypeError' })
+  expect(await probe('loop')).toEqual({ rejected: 'TypeError' })
+})
+
+test('#1846 review: an aborted signal rejects at once, even if the endpoint never answers', async () => {
+  expect(await probe('abort')).toEqual({ rejected: 'AbortError' })
+})
+
+test('#1846 review: ten fetches deep is allowed; the eleventh fails', async () => {
+  runs = 0
+  expect(await (await r3.fetch(new Request('https://x.test/api/chain?n=10'))).text()).toBe('end')
+  expect(runs).toBe(11)
+  runs = 0
+  expect((await r3.fetch(new Request('https://x.test/api/chain?n=11'))).status).toBe(500)
+  expect(runs).toBe(11) // the eleventh fetch never ran its endpoint
+})
