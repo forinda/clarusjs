@@ -11,7 +11,7 @@
     "clarusjs": "workspace:*"
   },
   "devDependencies": {
-    "@fastify/middie": "9.4.0",
+    "@fastify/middie": "10.0.0",
     "@hono/node-server": "2.1.13",
     "@types/express": "5.0.6",
     "@types/koa": "3.0.6",
