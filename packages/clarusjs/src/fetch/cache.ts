@@ -43,12 +43,11 @@ export function query<P, T>(
   options: Omit<ResourceOptions<T>, 'key' | 'initial'> = {},
 ): Query<P, T> {
   const key = (p: P) => (p === undefined ? [name] : [name, p]) as CacheKey
-  const none = (p: P | null | false): p is null | false => p === null || p === false
   return {
-    resource: (params, own = {}) => resource(({ signal }) => {
-      const p = params()
-      return none(p) ? undefined : fetcher(p, { signal })
-    }, { ...options, ...own, key: () => (none(params()) ? null : key(params() as P)) }),
+    // No params: a falsy key, so the resource is not ready and its fetcher never runs
+    resource: (params, own = {}) => resource(({ signal }) => fetcher(params() as P, { signal }), {
+      ...options, ...own, key: () => { const p = params(); return p !== null && p !== false && key(p) },
+    }),
     prefetch: (p) => prefetch(key(p), ({ signal }) => fetcher(p, { signal })),
     setData: (p, value) => setData(key(p), value),
     invalidate: (p) => invalidate(key(p as P) as KeyPrefix), // no params: [name], every answer of the query
