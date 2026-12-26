@@ -211,7 +211,7 @@ const read = (n: Node, v?: unknown) => { if (current && current.f < 3) { (n.s ||
 // On the server, each request's own store values (server/handler.ts sets it); in the browser, nothing.
 // A browser build drops this (Vite sets import.meta.env.SSR to false there); anywhere else it is on.
 const server = (import.meta as { env?: { SSR?: boolean } }).env?.SSR !== false
-const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown; set(s: object, v: unknown): boolean; busy(): boolean; id(): string } }
+const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown; set(s: object, v: unknown): boolean; busy(): boolean; id(): string }; __clSent?: Record<string, unknown> }
 
 /**
  * Resolves once the writes made so far are on the page: an event's update is applied after all its handlers
@@ -303,8 +303,9 @@ const freeze = <T>(v: T, seen = new Set<object>()): T => {
  * @stability stable
  * @see https://clarusjs.com/reference/runtime#state
  */
-export function state<T>(initial: T): Signal<T> {
+export function state<T>(initial: T, options?: { key?: string }): Signal<T> {
   if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) freeze(initial)
+  const key = options?.key, sent = g.__clSent // the page's sent stores, in the browser (runtime/loader.ts)
   // A store (made outside any request: a module's top level) is scoped per request on the server; state made while
   // answering one (a component's) is that request's own already, and keeps its identity.
   const scope = server && !g.__clScope?.busy() ? g.__clScope : undefined
@@ -312,7 +313,7 @@ export function state<T>(initial: T): Signal<T> {
   // v is its value, s what reads it
   const s: Signal<T> & Node = {
     s: undefined,
-    v: initial,
+    v: key && sent && key in sent ? sent[key] as T : initial, // #836 P2: a keyed store starts from the page's value
     initial, // what the server renders for a shared store: never a value another request set
     get() {
       read(s, s.v)
@@ -328,6 +329,11 @@ export function state<T>(initial: T): Signal<T> {
       batch(() => s.s?.forEach((x) => x.d.has(s) && mark(x, 1)))
     },
   } as Signal<T> & Node
+  if (server && key) {
+    // #836 P2: sent, so rendered with the request's value (shared() renders `initial`), and written to the page's data
+    // block (server/handler.ts) when the request sets it. Outside a request, the author's.
+    Object.defineProperties(s, { key: { value: key }, initial: { get: () => s.get(), configurable: true } })
+  }
   return s
 }
 

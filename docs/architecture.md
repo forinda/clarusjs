@@ -382,6 +382,55 @@ islands that arrive later (fragment navigation).
 Props are serialized with an XSS-safe serializer. Functions and class
 instances as island props are a **compile error**.
 
+### Page data (#837 P1, #836 P2, #838 P4)
+
+A server-rendered page (a fragment too) may end with one data block, written only when it has something in it:
+
+```html
+<script type="application/json" id="cl-data">{"t":[[{"id":1,"name":"Ada"},…]],"s":{"cart":[…]},"c":[[["user",7],{"id":7,…}]],"at":1767052800000}</script>
+```
+
+It carries, in the serializer's tagged JSON (`runtime/serialize.ts`, the format of `p` and `s`):
+
+| Field | What |
+|---|---|
+| `t` | **the table**: values the page's islands share. A prop or state value refers to entry `N` with the tag `{"$cl":"r","v":N}`, anywhere a value can be (a prop, a row, a `Map` value); an entry may refer to an earlier one |
+| `s` | **stores** sent to the browser, by key: `state(v, { key: 'cart' })`, as the request left them |
+| `c` | **cache seeds**: `[key, value]` pairs given by `seed(query, params, value)` (`clarusjs/fetch/cache`) in `load()` or `<script server>` |
+| `at` | the render time (ms since the epoch), the seeds' age |
+
+**Hoisting.** The server collects every island's `p` and `s` values while it renders, then writes the page. An object
+or array goes to the table when the page reaches it twice (two islands, an outer and an inner island, a prop and the
+`state()` made from it: the same object, by identity, at any depth), or when it is a prop's or a state value's whole
+value and its JSON is over 1 KB (written once in JSON, not escaped into an attribute). Everything else stays inline,
+as before: a page whose islands get small, unshared props has no block, and an attribute that holds no reference is
+read exactly as before. Cycles are still refused, with their path. Islands rendered in the browser (client routes,
+an island's re-rendered child) and renders outside a request (no `__clScope`) write everything inline.
+
+**Reading.** The loader reads the block before it imports any island module (so a store module finds its value as
+it loads). A reference is decoded on each use, into a fresh copy: two islands given one object get equal values, not
+the same object, as they did with two inline copies, so one island changing its copy in place never changes
+another's. Comparisons of sent props (`__clUpdate`, a `@model` input following its prop) compare what the references
+point to, not the reference text: a table index means nothing outside its page.
+
+**Fragments.** A fragment's block sits at the end of its `data-cl-swap` region (else at the end of the fragment), so
+it travels with the content it describes. When the navigator swaps it in, its table replaces the page's: the
+islands still on the page are either kept across the swap (already attached; their new props, from the fragment, are
+read at once) or new (and read the new table). Its stores are ignored once the browser has the store (the browser's
+value wins; the first page's block seeds it); its seeds apply as on a first load.
+
+**Stores.** `state(initial, { key })` marks a store as sent: its key is its name in `s`, unique across the app (two
+stores with one key, both set in one request, fail its render, naming the key). On the server, `shared(store)` renders the request's value of a
+keyed store (an unkeyed one still renders its initial value), and the request's value, when it changed, is written to
+`s`. In the browser, `state()` starts a keyed store from the page's value when the block has one; `initial` stays the
+author's (`perPage()` resets to it). An unkeyed store is never sent: it renders its initial value, and a server
+write to it stays in that request, as before. What is sent to a visitor's page is marked, as a public context key is.
+
+**Seeds.** `seed(query, params, value)` puts `value` in the request's seeds under the query's key for `params`. In
+the browser, an entry is set from a seed when it has none or its own is older than `at`, so data the server rendered
+now beats an older answer in the tab's cache, and a `resource()` on that key starts from it with no request. `stale`
+counts from `at`.
+
 ### Client routes
 
 A route in `'client'` mode is answered with a shell; the router renders the
@@ -580,6 +629,7 @@ safe in every mode, and clarusjs never needs a "server-only" annotation.
 | Shared client state | a `.ts` module exporting `state()` values, imported by islands | the browser tab |
 | Request data | loader return → `@input` | one request (server) |
 | Server-to-client hand-off | island props, serialized into `p` | the HTML |
+| Sent stores | `state(v, { key })`: the request's value, in the page's data block (§5, Page data) | the HTML, then the tab |
 
 Shared state is plain module state, no store library:
 

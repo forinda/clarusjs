@@ -1,0 +1,13 @@
+{{-- The page data demo's card (guide/stores): a sent store and a seeded query, right from the first HTML. --}}
+<script lang="ts">
+  import { team } from '../queries/team.ts'
+  import { signedIn } from '../stores/signed-in.ts'
+  let user = shared(signedIn)
+  const t = team.resource(() => 1)
+</script>
+
+<section class="demo-panel team-card">
+  <p data-part="user">Signed in as {{ user ?? 'nobody' }}</p>
+  <p data-part="team">{{ t.value?.name ?? 'Loading…' }}</p>
+  <button type="button" (click)="team.invalidate(1)">Refresh</button>
+</section>

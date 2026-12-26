@@ -2,7 +2,7 @@
 // and replays what the visitor did before that. Browser only.
 
 import { keepSlots, owner } from './dom.ts'
-import { parse } from './serialize.ts'
+import { decode, parse, table } from './serialize.ts'
 import { scope } from './signals.ts'
 
 type IslandModule = { attach(root: Element, props: Record<string, unknown>, state?: Record<string, unknown>): void | ((props: Record<string, unknown>) => void); ready?(root: Element, load: Load): Promise<void> }
@@ -165,12 +165,31 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
   replay(recorded) // attached, or failed to: either way, what was held back happens now (#923)
 }
 
+// #837 P1: the page data block island props refer to. Only the server's (a script, the last one: it comes after the
+// content, so an element of the page's own with its id can't stand in for it). A page without one has no table; a
+// fragment's (`keep`, for the islands kept across its swap) only when it has one. One that isn't JSON is reported.
+// Its sent stores (#836 P2: a store made from now on starts from the page's value) and cache seeds (#838 P4, with the
+// render time `at`: clarusjs/fetch applies them on its next look-up) are decoded once the table is in.
+let block: Element | undefined
+const data = (doc: Document, keep?: 1) => {
+  const b = [...doc.querySelectorAll('script#cl-data')].pop()
+  if (b == block || (keep && !b)) return
+  block = b
+  let x: { t?: unknown[]; s?: unknown; c?: unknown } = {}
+  try { if (b) x = JSON.parse(b.textContent!) } catch (e) { reportError(e) }
+  const { t = [], ...rest } = x
+  table(t)
+  const r = decode(rest) as typeof x
+  Object.assign(globalThis, { __clSent: r.s, __clSeeds: r.c && r })
+}
+
 /**
  * Attach every island under `root` that isn't attached yet. Resolves once the islands that attach right away
  * (the default, attach="load") are done; idle, visible and interaction islands attach later on their own.
  */
 export async function attachAll(root: ParentNode = document, load: Load = lastLoad): Promise<void> {
   lastLoad = load
+  data(document)
   // Islands a navigation swap (or a re-render) took out of the document stop running: their effects and listeners
   // are released. Islands kept across a swap stay connected, so they keep running.
   // One whose cleanup throws doesn't stop the sweep: its error is reported (#1512 review).
@@ -235,6 +254,7 @@ function arrive(root: ParentNode, kept: 1 | Map<Element, unknown>): void {
   if (el.getAttribute('c') !== next.getAttribute('c') || el.getAttribute('src') !== next.getAttribute('src')) return false
   // Not attached yet but on its way: it takes the new props and attaches with them (#524).
   if (!attached.has(el) && !loading.has(el)) return false
+  data(next.ownerDocument, 1) // a fragment's: its references are to its own table
   const p = next.getAttribute('p') ?? '{}'
   el.setAttribute('p', p)
   // Its paths for the forms engine (data-cl-path-<model>) move with it: a row removed above shifts the indexes.

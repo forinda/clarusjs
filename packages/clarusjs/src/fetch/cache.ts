@@ -19,6 +19,8 @@ export type Query<P, T> = {
   setData(params: P, value: T | ((prev: T | undefined) => T)): void
   /** Mark stale the answer for these params, or with none every answer of this query, as `invalidate()`. */
   invalidate(params?: P): void
+  /** The cache key of these params' answer: `[name, params]`, or `[name]` without params. */
+  key(params: P): CacheKey
 }
 
 /**
@@ -52,7 +54,33 @@ export function query<P, T>(
     prefetch: (p) => prefetch(key(p), ({ signal }) => fetcher(p, { signal })),
     setData: (p, value) => setData(key(p), value),
     invalidate: (p) => invalidate(key(p as P) as KeyPrefix), // no params: [name], every answer of the query
+    key,
   }
+}
+
+/**
+ * On the server (`load()`, `<script server>`): send `value` to the browser as the cached answer of `query` for
+ * `params`, in the page's data block. A resource of that query and those params starts from it with no request, and
+ * it replaces an answer the tab cached before the page was rendered. Elsewhere (the browser, outside a page render)
+ * it does nothing.
+ * @example
+ * ```ts
+ * import { json } from 'clarusjs/fetch'
+ * import { query, seed } from 'clarusjs/fetch/cache'
+ * type User = { id: number; name: string }
+ * const user = query('user', (id: number, { signal }) => json<User>(`/api/users/${id}`, { signal }))
+ * // src/pages/users/[id].load.ts: the user the page renders, sent for the browser's cache too
+ * export async function load({ params }: { params: { id: string } }) {
+ *   const u: User = { id: Number(params.id), name: 'Ada' } // from your database
+ *   seed(user, u.id, u)
+ *   return { user: u }
+ * }
+ * ```
+ * @stability experimental
+ * @see https://clarusjs.com/reference/fetch#seed
+ */
+export function seed<P, T>(query: Query<P, T>, params: P, value: T): void {
+  ;(globalThis as { __clScope?: { seed?(key: unknown[], value: unknown): void } }).__clScope?.seed?.(query.key(params) as unknown[], value)
 }
 
 /** A copy of `value` with `path` set to `next` (a function: of the value there), copied only along the path. */

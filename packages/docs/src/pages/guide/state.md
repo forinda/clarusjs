@@ -77,6 +77,8 @@ No clone is needed: writing the state never reaches the parent's object, because
 
 An island's state is rendered on the server first. Its values travel with the HTML, so the browser picks up exactly where the server left off: an initial value like `Date.now()` isn't computed a second time. Values can be plain JSON, `Date`, `Map`, `Set`, `BigInt` and `undefined`; functions and class instances can't be sent.
 
+Since 0.42, large data is sent once per page. A prop or state value over 1 KB of JSON goes into the page's data block, a `<script type="application/json" id="cl-data">` at the end of the page (of its swap region, with [fragment navigation](/guide/fragment-navigation)), and every island given the same object refers to it there: two islands showing the same rows, an island inside another passing its rows on, a prop and the `state()` made from it. In the browser each island still gets its own copy, so changing one never changes another's. Small props stay on the island, as before.
+
 The script itself runs in both places. Top-level code that changes state (`count++`, `items = [...items, extra]`) runs on the server, and again in the browser, which then goes back to the server's final values. A write therefore applies once, and derived values follow it on both sides. A write that depends on `browser` (or `typeof window`) is the browser's own and stays: `if (browser) canSpeak = 'speechSynthesis' in window`. Other top-level side effects, such as a `fetch` or a `console.log`, do run twice; put browser-only work under `if (browser)` or in an event handler. An `effect()` runs on the server too, once, while the page renders: guard browser-only work inside it with `if (browser)`.
 
 ::: warning Island props and state are public

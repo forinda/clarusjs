@@ -130,3 +130,46 @@ test('#834: an island removed while its chunk loads is not attached, and attache
   expect(attach).toHaveBeenCalledTimes(1)
   expect(island.hasAttribute('data-cl-ready')).toBe(true)
 })
+
+test('#837 P1: islands read references from the page data block; a block that arrives later (a fragment) replaces the table', async () => {
+  const ref = '{&quot;rows&quot;:{&quot;$cl&quot;:&quot;r&quot;,&quot;v&quot;:0}}'
+  document.body.innerHTML = `<cl-island c="a" src="/a.js" p="${ref}" s="${ref}"></cl-island><script type="application/json" id="cl-data">{"t":[[1,2,3]]}</script>`
+  const attach = vi.fn()
+  await attachAll(document, async () => ({ attach }))
+  expect(attach).toHaveBeenLastCalledWith(document.querySelector('cl-island'), { rows: [1, 2, 3] }, { rows: [1, 2, 3] })
+  // the next page: its region, with its own block
+  document.body.innerHTML = `<main><cl-island c="b" src="/b.js" p="${ref}"></cl-island><script type="application/json" id="cl-data">{"t":[["x"]]}</script></main>`
+  await attachAll(document, async () => ({ attach }))
+  expect(attach).toHaveBeenLastCalledWith(document.querySelector('cl-island'), { rows: ['x'] }, undefined)
+})
+
+test('review: only the page data script is read (not another element with its id, nor one that is not JSON), and a page without one has no table', async () => {
+  const ref = '{&quot;rows&quot;:{&quot;$cl&quot;:&quot;r&quot;,&quot;v&quot;:0}}'
+  const attach = vi.fn()
+  const errors: unknown[] = []
+  vi.stubGlobal('reportError', (e: unknown) => void errors.push(e))
+  try {
+    document.body.innerHTML = `<div id="cl-data">{"t":[["clobbered"]]}</div><cl-island c="a" src="/a.js" p="${ref}"></cl-island><script type="application/json" id="cl-data">{"t":[["real"]]}</script>`
+    await attachAll(document, async () => ({ attach }))
+    expect(attach).toHaveBeenLastCalledWith(document.querySelector('cl-island'), { rows: ['real'] }, undefined)
+    document.body.innerHTML = `<cl-island c="b" src="/b.js" p="${ref}"></cl-island><script type="application/json" id="cl-data">{nope</script>`
+    await attachAll(document, async () => ({ attach })) // a broken block doesn't stop the others attaching
+    expect(errors).toHaveLength(1) // reported
+    document.body.innerHTML = `<cl-island c="c" src="/c.js" p="${ref}"></cl-island>`
+    await attachAll(document, async () => ({ attach }))
+    expect(attach).toHaveBeenLastCalledWith(document.querySelector('cl-island'), { rows: undefined }, undefined) // no block: no table
+  } finally { vi.unstubAllGlobals() }
+})
+
+test("#836 P2: the page's sent stores are decoded for state() before islands load", async () => {
+  document.body.innerHTML = `<cl-island c="a" src="/a.js" p="{}"></cl-island><script type="application/json" id="cl-data">{"t":[],"s":{"cart":["tea"],"at":{"$cl":"d","v":"2026-01-02T00:00:00.000Z"}}}</script>`
+  let seen: unknown
+  await attachAll(document, async () => { seen = (globalThis as { __clSent?: unknown }).__clSent; return { attach() {} } })
+  expect(seen).toEqual({ cart: ['tea'], at: new Date('2026-01-02') })
+})
+
+test("#838 P4: the page's cache seeds are decoded for clarusjs/fetch, with the render time", async () => {
+  document.body.innerHTML = `<script type="application/json" id="cl-data">{"t":[],"c":[[["user",7],{"id":7}]],"at":5}</script>`
+  await attachAll(document, async () => ({ attach() {} }))
+  expect((globalThis as { __clSeeds?: unknown }).__clSeeds).toEqual({ at: 5, c: [[['user', 7], { id: 7 }]] })
+})

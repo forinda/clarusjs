@@ -18,6 +18,16 @@ export function stringify(value: unknown): string {
   return JSON.stringify(encode(value, '', new Set()))
 }
 
+let refOf: ((value: object) => number | undefined) | undefined
+/**
+ * #837 P1: stringify(), with a reference, `{"$cl":"r","v":N}`, wherever `ref` names an entry of the page table for a
+ * value (the server's page data, server/page-data.ts). @internal
+ */
+export function encodeWith(value: unknown, ref: (value: object) => number | undefined, path = ''): string {
+  refOf = ref
+  try { return JSON.stringify(encode(value, path, new Set())) } finally { refOf = undefined }
+}
+
 function encode(value: unknown, path: string, seen: Set<object>): unknown {
   const at = (key: string | number) => (path ? `${path}.${key}` : String(key))
   const fail = (what: string): never => {
@@ -36,6 +46,9 @@ function encode(value: unknown, path: string, seen: Set<object>): unknown {
       return fail(`it is a ${typeof value}`)
     case 'object': {
       if (value === null) return null
+      // server only (page data): a browser build drops it
+      const r = (import.meta as Env).env?.SSR === false ? undefined : refOf?.(value)
+      if (r !== undefined) return { [TAG]: 'r', v: r }
       // Server only (#837·2; outside Vite too, where env is undefined): a browser build (SSR false) drops both, so
       // toBrowser() needs no walk of its own. h() output is HTML for server-rendered pages, not data.
       if ((import.meta as Env).env?.SSR !== false) {
@@ -78,12 +91,17 @@ function encode(value: unknown, path: string, seen: Set<object>): unknown {
   }
 }
 
+let entries: unknown[] = []
+/** #837 P1: the page table references read (the page data block's `t`, as JSON: decoded on each use). @internal */
+export const table = (t: unknown[]): void => void (entries = t)
+
 /** The inverse of stringify(). @internal */
 export function parse(text: string): unknown {
   return decode(JSON.parse(text))
 }
 
-function decode(value: unknown): unknown {
+/** @internal */
+export function decode(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(decode)
   if (value === null || typeof value !== 'object') return value
   if (TAG in value) {
@@ -96,6 +114,7 @@ function decode(value: unknown): unknown {
       case 'm': return new Map((v as [unknown, unknown][]).map(([k, x]) => [decode(k), decode(x)]))
       case 's': return new Set((v as unknown[]).map(decode))
       case 'o': return decodeObject(v as Record<string, unknown>)
+      case 'r': return decode(entries[v as number]) // a fresh copy for each use
     }
   }
   return decodeObject(value as Record<string, unknown>)

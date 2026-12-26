@@ -1,6 +1,6 @@
 // Server-side helpers used by compiled render() functions. Runs at build time or per request, never in the browser.
 import { attrHtml, escape, HTML } from './html.ts'
-import { deepest, stringify } from './serialize.ts'
+import { deepest, encodeWith, stringify } from './serialize.ts'
 
 export { escape, json, blockHtml, forHtml, regionHtml, spreadHtml, passedHtml } from './html.ts'
 export { classValue, styleValue, styleWithout, passed, shipAttrs, baseUrl, baseAttrs } from './attrs.ts'
@@ -35,7 +35,7 @@ export function island(name: string, src: string, props: Record<string, unknown>
 export function island(name: string, src: string, props: Record<string, unknown>, html: string | Promise<string>, state?: Record<string, unknown>, attach?: string, paths?: Record<string, unknown>, persist?: unknown, fills?: Record<string, string>): string | Promise<string> {
   // Slot content that awaits (#430) makes the island's HTML a promise: wrap it once it's there.
   if (html instanceof Promise) return html.then((h) => island(name, src, props, h, state, attach, paths, persist, fills))
-  const s = state === undefined ? '' : ` s="${escape(toBrowser(state))}"`
+  const s = state === undefined ? '' : ` s="${escape(send(state))}"`
   const a = attach && attach !== 'load' ? ` a="${escape(attach)}"` : '' // when to attach: see runtime/loader.ts
   // A component bound two ways carries each binding's path for the forms engine (clarusjs/forms), given by its parent.
   const d = Object.entries(paths ?? {}).map(([model, path]) => ` data-cl-path-${escape(model)}="${escape(String(path))}"`).join('')
@@ -43,7 +43,7 @@ export function island(name: string, src: string, props: Record<string, unknown>
   const k = persist == null || persist === false ? '' : ` data-cl-persist="${escape(String(persist))}"`
   // #1263: the fills of its row templates, by slot name: their browser modules render the rows it adds
   const f = fills ? ` f="${escape(toBrowser(fills))}"` : ''
-  const out = `<cl-island c="${escape(name)}" src="${escape(src)}" p="${escape(toBrowser(props))}"${s}${a}${f}${d}${k}>${html}</cl-island>`
+  const out = `<cl-island c="${escape(name)}" src="${escape(src)}" p="${escape(send(props))}"${s}${a}${f}${d}${k}>${html}</cl-island>`
   // #837·2, development only: a page carries props and state as HTML, parsed before the island attaches. Measured as
   // the island's tags (p, s and a few attributes), so a production build's output stays as it was.
   if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV && out.length - html.length > BIG && !big.has(name)) {
@@ -53,6 +53,26 @@ export function island(name: string, src: string, props: Record<string, unknown>
   return out
 }
 
+/** #837 P1: a page render's table (server/handler.ts): its entries' JSON, and the values they hold. @internal */
+export type Table = { t: string[]; refs: Map<object, number>; c: [unknown[], unknown][] }
+const LARGE = 1024
+/**
+ * An island's props or state for the browser (#837 P1). In a page render with a table, a prop's or state's value whose
+ * JSON is over 1 KB goes into the table once, and every value already there, anywhere in the data, is a reference
+ * to it: two islands, an outer and an inner one, a prop and the state made from it, share one copy.
+ * ponytail: only whole prop and state values become entries; a part of one (rows[3]) given to another island is a copy.
+ */
+function send(value: Record<string, unknown>): string {
+  // a browser render (a client route, a re-rendered child) has no table: the rest is dropped from browser builds
+  if ((import.meta as { env?: { SSR?: boolean } }).env?.SSR === false) return toBrowser(value)
+  const t = (globalThis as { __clScope?: { data?(): Table | undefined } }).__clScope?.data?.()
+  if (!t) return toBrowser(value)
+  for (const [k, v] of Object.entries(value)) if (v && typeof v === 'object' && !t.refs.has(v)) {
+    const text = toBrowser(v, k, undefined, (o) => (o === v ? undefined : t.refs.get(o)))
+    if (text.length > LARGE) t.refs.set(v, t.t.push(text) - 1)
+  }
+  return toBrowser(value, '', undefined, (o) => t.refs.get(o))
+}
 type Spaces = { space?<T>(key: string | null, html: () => T): T }
 /** #1570: `html` with useId() ids from a data-cl-persist element's own space, by its key (see server/handler.ts). @internal */
 export function persistIds<T>(key: unknown, html: () => T): T {
@@ -160,7 +180,7 @@ export const attr = attrHtml
  * (#837·2) that is stringify()'s one walk, and data nested deep enough to overflow the stack is a RangeError naming where.
  * @internal clarusjs's own server code calls this; apps don't.
  */
-export function toBrowser(value: unknown, path = '', seen = new Set<object>()): string {
+export function toBrowser(value: unknown, path = '', seen = new Set<object>(), ref?: (value: object) => number | undefined): string {
   // A browser build (SSR false: an island re-rendering a child, the docs playground, DOM tests) walks for h() output
   // itself, as before #837·2, and the rest goes; stringify() refuses it on the server.
   if ((import.meta as { env?: { SSR?: boolean } }).env?.SSR === false) {
@@ -172,7 +192,7 @@ export function toBrowser(value: unknown, path = '', seen = new Set<object>()): 
     return path ? '' : stringify(value)
   }
   try {
-    return stringify(value)
+    return ref ? encodeWith(value, ref, path) : stringify(value)
   } catch (err) {
     if (!(err instanceof RangeError)) throw err
     const at = deepest.length > 100 ? `${deepest.slice(0, 100)}...` : deepest || 'the value'

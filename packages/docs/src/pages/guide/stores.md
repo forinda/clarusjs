@@ -59,6 +59,34 @@ Every island that imports a store shares its one value: a cart button in the hea
 
 The `cart-count` island above shows the new length at once. Islands share a store within one page; a full page load starts it again from its initial value.
 
+## Sending a store to the browser {since=0.42.0}
+
+The server renders a store from its initial value, so a store that holds something the server knows (who is signed in, how many items are in a cart, the visitor's locale) shows the initial value first, and the real one only once an island attaches and asks for it. To send the server's value instead, give the store a key:
+
+```ts
+// stores/signed-in.ts
+import { state } from 'clarusjs/runtime'
+export const signedIn = state<string | null>(null, { key: 'signed-in' })
+```
+
+```ts
+// pages/account.load.ts
+import { signedIn } from '../stores/signed-in.ts'
+export function load({ locals }: { locals: { user?: { name: string } } }) {
+  signedIn.set(locals.user?.name ?? null) // this request's value
+  return {}
+}
+```
+
+A keyed store's value set in a `load()`, a `<script server>` or a component's loader is that request's own, as for any store. With a key, `shared(signedIn)` renders it, and the page sends it in its data block (a `<script type="application/json" id="cl-data">`). In the browser the store starts from it, so the HTML is right from the first byte and stays right when islands attach. `initial` stays the value you wrote, and [`perPage()`](#one-page-at-a-time) resets to it.
+
+- **Keys are names in the page:** each sent store needs its own. Two stores with one key, both set in one request, fail its render, naming the key.
+- **Only what you set is sent:** a keyed store the request never set isn't in the block, and starts from its initial value.
+- **The browser's value wins after the first page:** with fragment navigation, a store the browser already has keeps its own value when the next page arrives.
+- **Sent means public:** the value is in the page's HTML. Send only what the page may show. A store without a key is never sent.
+
+<a href="/demos/page-data">See it on a server page</a>: a sent store, a seeded query and data two islands share.
+
 ## Keeping a store across page loads {since=0.42.0}
 
 To remember a store between visits, wrap it in `persist()` from `clarusjs/persist`, where the store is made. The saved value comes back when the module loads, each change is written, and with `localStorage` a change in another tab shows here too:
