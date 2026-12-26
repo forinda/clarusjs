@@ -8,35 +8,37 @@ const POSITION = 'clarusjs-devtools:position'
 // #1722: the window's place and size, and its text size (S by default)
 const WINDOW = 'clarusjs-devtools:window'
 const SCALE = 'clarusjs-devtools:scale'
-const SCALES = { s: ['Small', '13px'], m: ['Medium', '16px'], l: ['Large', '18px'] } as const
+// The panel's root font size: its text, icons and controls are in rem, so all of them follow it; the title bar too.
+const SCALES = { s: ['Small', '14px'], m: ['Medium', '15px'], l: ['Large', '16px'] } as const
 type Scale = keyof typeof SCALES
 const CSS = `
-:host { all: initial; font: 13px/1.4 system-ui, sans-serif; color: #1c1c1e; }
+:host { all: initial; font: 14px/1.4 system-ui, sans-serif; color: #1c1c1e; --accent: #0b6e70; }
 * { box-sizing: border-box; }
-:focus-visible { outline: 2px solid #2f6fed; outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .toggle { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; width: 40px; height: 40px; border-radius: 50%;
   border: 1px solid #c7c7cc; background: #fff; color: inherit; display: grid; place-items: center; padding: 0; cursor: pointer; --logo-knock: #fff;
   touch-action: none; box-shadow: 0 2px 8px #0003; }
 /* #1722: a floating window, moved by its title bar and resized from its corner (both kept), over the page. */
 aside { position: fixed; z-index: 2147483646; display: flex; flex-direction: column; overflow: hidden; resize: both;
-  width: 480px; height: 600px; min-width: min(320px, 100vw); min-height: min(240px, 100vh); max-width: 100vw; max-height: 100vh;
+  font-size: var(--scale, 14px); width: 760px; height: 560px; min-width: min(320px, 100vw); min-height: min(240px, 100vh); max-width: 100vw; max-height: 100vh;
   background: Canvas; color: CanvasText; color-scheme: light dark; border: 1px solid #8886; border-radius: 10px; box-shadow: 0 12px 40px #0004; }
 aside[hidden], [hidden] { display: none; }
-.bar { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; cursor: move; user-select: none; touch-action: none;
-  border-bottom: 1px solid #8884; font: 600 12px system-ui, sans-serif; }
+/* In em: it follows the size setting, as the panel does. */
+.bar { display: flex; align-items: center; gap: 0.5em; min-height: 2.25em; padding: 0.15em 0.35em 0.15em 0.75em; cursor: move; user-select: none; touch-action: none;
+  border-bottom: 1px solid #8884; font: 600 0.8125em system-ui, sans-serif; }
 .bar .title { flex: 1; }
 .bar fieldset { display: flex; border: 0; margin: 0; padding: 0; gap: 2px; }
 .bar label { cursor: pointer; }
 .bar input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.bar label span { display: inline-block; min-width: 22px; padding: 1px 4px; border-radius: 4px; text-align: center; font-weight: 500; }
-.bar input:checked + span { background: #2f6fed; color: #fff; }
-.bar input:focus-visible + span { outline: 2px solid #2f6fed; outline-offset: 1px; }
-.bar button { border: 0; background: none; color: inherit; cursor: pointer; font: 16px/1 system-ui; padding: 2px 6px; border-radius: 4px; }
+.bar label span { display: inline-grid; place-items: center; min-width: max(24px, 2em); min-height: max(24px, 2em); border-radius: 0.35em; font-weight: 500; }
+.bar input:checked + span { background: var(--accent); color: #fff; }
+.bar input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.bar button { display: grid; place-items: center; min-width: max(24px, 2em); min-height: max(24px, 2em); border: 0; background: none; color: inherit; cursor: pointer; font: 1.25em/1 system-ui; padding: 0; border-radius: 0.3em; }
 .bar button:hover, .bar label:hover input:not(:checked) + span { background: #8883; }
 iframe { border: 0; width: 100%; flex: 1; display: block; }
 /* While dragged or resized, the panel's iframe doesn't take the pointer. */
 aside.moving iframe { pointer-events: none; }
-.outline { position: fixed; z-index: 2147483645; pointer-events: none; border: 2px solid #2f6fed; background: #2f6fed1a; border-radius: 2px; }
+.outline { position: fixed; z-index: 2147483645; pointer-events: none; border: 2px solid var(--accent); background: #0b6e701a; border-radius: 2px; }
 .label { position: fixed; z-index: 2147483647; pointer-events: none; background: #1c1c1e; color: #fff; padding: 2px 6px; border-radius: 4px; font: 12px ui-monospace, monospace; }
 @media (prefers-reduced-motion: no-preference) { .outline { transition: all 80ms ease-out; } }
 `
@@ -240,6 +242,7 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
   const readScale = (): Scale => { try { const v = localStorage.getItem(SCALE); return v === 'm' || v === 'l' ? v : 's' } catch { return 's' } }
   const applyScale = (scale: Scale) => {
     for (const input of drawer.querySelectorAll<HTMLInputElement>('input[name="scale"]')) input.checked = input.value === scale
+    drawer.style.setProperty('--scale', SCALES[scale][1])
     const doc = drawer.querySelector('iframe')?.contentDocument
     if (doc) doc.documentElement.style.fontSize = SCALES[scale][1]
   }

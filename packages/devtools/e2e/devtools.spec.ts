@@ -483,15 +483,25 @@ test('#1722: the panel floats: dragged by its title bar, kept where it was put, 
   await page.mouse.up()
   const moved = (await win.boundingBox())!
   expect(moved.x).toBeLessThan(box.x - 200)
-  // the text's size: S by default (13px), L on choice, kept
+  // the size: S by default (14px), L on choice, kept. Icons, controls and the title bar follow it, not only text.
   const size = (px: string) => expect.poll(() => panel.locator('html').evaluate((el) => getComputedStyle(el).fontSize)).toBe(px)
-  await size('13px')
+  const icon = () => panel.getByRole('tab', { name: 'Routes' }).locator('svg').evaluate((el) => el.getBoundingClientRect().width)
+  const tab = () => panel.getByRole('tab', { name: 'Routes' }).evaluate((el) => el.getBoundingClientRect().height)
+  const close = () => win.getByRole('button', { name: 'Close the devtools' }).evaluate((el) => el.getBoundingClientRect().height)
+  await size('14px')
   await expect(win.getByRole('radio', { name: 'Small' })).toBeChecked()
+  const small = { icon: await icon(), tab: await tab(), close: await close() }
+  expect(small.icon).toBeLessThanOrEqual(16) // small icons, not 19px at every size
+  expect(small.tab).toBeGreaterThanOrEqual(24) // still a target (WCAG 2.5.8)
+  expect(small.close).toBeGreaterThanOrEqual(24)
   await win.getByRole('radio', { name: 'Large' }).check()
-  await size('18px')
+  await size('16px')
+  expect(await icon()).toBeGreaterThan(small.icon)
+  expect(await tab()).toBeGreaterThan(small.tab)
+  expect(await close()).toBeGreaterThan(small.close)
   await page.reload()
   await page.getByRole('button', { name: 'clarusjs devtools' }).click()
-  await size('18px')
+  await size('16px')
   box = (await win.boundingBox())!
   expect(Math.abs(box.x - moved.x)).toBeLessThan(2)
   await win.getByRole('button', { name: 'Close the devtools' }).click()
