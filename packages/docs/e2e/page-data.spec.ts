@@ -28,7 +28,7 @@ test('#836 P2, #838 P4: the sent store and the seeded query show from the first 
   expect(asked).toHaveLength(1)
 })
 
-test('#836 P2: with JavaScript off, the server rendered the sent store and the seeded answer', async ({ browser }) => {
+test('#836 P2: with JavaScript off, the server rendered the sent store', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
   await page.goto('/demos/page-data')
