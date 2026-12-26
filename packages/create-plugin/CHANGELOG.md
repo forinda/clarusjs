@@ -1,5 +1,11 @@
 # @clarusjs/create-plugin
 
+## 0.2.1
+
+### Patch Changes
+
+- [#1836](https://github.com/forinda/clarusjs/pull/1836) [`4d8de24`](https://github.com/forinda/clarusjs/commit/4d8de24888bb471678730bac46315ae2cae4c7e0) Thanks [@forinda](https://github.com/forinda)! - A new plugin starts on TypeScript `^7.1.2` (was `^7.0.2`).
+
 ## 0.2.0
 
 ### Minor Changes

@@ -1,5 +1,24 @@
 # @clarusjs/ui
 
+## 0.10.0
+
+### Minor Changes
+
+- [#1837](https://github.com/forinda/clarusjs/pull/1837) [`7e69bb8`](https://github.com/forinda/clarusjs/commit/7e69bb8a1cf20f5d945ce061962a652581986a89) Thanks [@forinda](https://github.com/forinda)! - Motion in `ui.css` runs on the compositor ([#911](https://github.com/forinda/clarusjs/issues/911), [#910](https://github.com/forinda/clarusjs/issues/910)):
+
+  - The tabs and navigation-menu indicators are 1px bars scaled to the tab's or trigger's width, so they slide and grow with `transform` instead of animating `width`. The primitives set a unitless `--ui-tab-scale` and `--ui-nav-indicator-scale` next to the px `--ui-tab-w` and `--ui-nav-indicator-width`, which stay.
+  - The switch thumb travels by `translate` instead of animating `inset-inline-start`.
+
+  **Behaviour change:** under `prefers-reduced-motion: reduce`, parts keep their opacity and colour fades, shortened to `--ui-duration-fast`. Movement (transforms, translate, scale, sizes) still happens at once. Before, every transition was turned off.
+
+### Patch Changes
+
+- [#1846](https://github.com/forinda/clarusjs/pull/1846) [`32b7143`](https://github.com/forinda/clarusjs/commit/32b7143f1603b86966be23d105fd113a10ad40a7) Thanks [@forinda](https://github.com/forinda)! - An accordion panel is a flow-root, so its content's margins stay inside it: in an exclusive group, the swap (one item closing as another opens) no longer ends with a jump by that margin.
+
+- [#1837](https://github.com/forinda/clarusjs/pull/1837) [`8dc6e40`](https://github.com/forinda/clarusjs/commit/8dc6e40b4ba62445de5a8384109cb9fdb0d29db5) Thanks [@forinda](https://github.com/forinda)! - Right-to-left rules (a menu's submenu arrow, the tree's disclosure arrows, the sidebar's current-page bar) now apply in a built site. `:dir(rtl)` was rewritten by Vite 8's CSS minifier (Lightning CSS) into a `:lang()` list that a `dir="rtl"` attribute never matches. The rules now go by the `dir` attribute, still at zero weight.
+- Updated dependencies [[`7e69bb8`](https://github.com/forinda/clarusjs/commit/7e69bb8a1cf20f5d945ce061962a652581986a89)]:
+  - @clarusjs/ui-primitives@0.11.0
+
 ## 0.9.1
 
 ### Patch Changes
