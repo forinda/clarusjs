@@ -72,7 +72,7 @@ function forceRedirects(client: string, prefix: string): void {
     if (prefix && from !== prefix && !from.startsWith(`${prefix}/`)) return false
     const path = from.slice(prefix.length).replace(/^\/+|\/+$/g, '').split('/').map((seg) => { try { return decodeURIComponent(seg) } catch { return seg } }).join('/')
     const page = resolve(client, path, 'index.html')
-    return page.startsWith(resolve(client) + sep) && existsSync(page) && readFileSync(page, 'utf8').startsWith('<!doctype html><html><head><meta charset="utf-8"><title>Moved</title>')
+    return page.startsWith(resolve(client) + sep) && existsSync(page) && /^<!doctype html><html(?: lang="en")?><head><meta charset="utf-8"><title>Moved<\/title>/.test(readFileSync(page, 'utf8')) // with lang="en" (newer clarusjs) or without
   }
   writeFileSync(file, readFileSync(file, 'utf8').replace(/^(\S+) (\S+) 301$/gm, (line, from) => (forwards(from) ? `${line}!` : line)))
 }
