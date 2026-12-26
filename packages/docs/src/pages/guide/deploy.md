@@ -101,7 +101,7 @@ Caddy serves the folder the same way, and gets the site its HTTPS certificate on
 example.com {
   root * /srv/my-site/dist/client
   @slash path_regexp slash ^(/.+)/$
-  redir @slash {re.slash.1} permanent
+  redir @slash {re.slash.1}{?query} permanent
   try_files {path} {path}.html {path}/index.html
   header /assets/* Cache-Control "public, max-age=31536000, immutable"
   file_server {
