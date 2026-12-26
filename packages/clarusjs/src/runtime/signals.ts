@@ -313,7 +313,7 @@ export function state<T>(initial: T, options?: { key?: string }): Signal<T> {
   // v is its value, s what reads it
   const s: Signal<T> & Node = {
     s: undefined,
-    v: key && sent && key in sent ? sent[key] as T : initial, // #836 P2: a keyed store starts from the page's value
+    v: key && sent && Object.hasOwn(sent, key) ? sent[key] as T : initial, // #836 P2: a keyed store starts from the page's value
     initial, // what the server renders for a shared store: never a value another request set
     get() {
       read(s, s.v)

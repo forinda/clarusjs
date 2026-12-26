@@ -69,3 +69,25 @@ test('review: the block goes inside the region when the region is the last eleme
   const [page, frag] = await Promise.all(['/', '/index.frag.html'].map(async (p) => (await h.fetch(new Request(`https://x.test${p}`))).text()))
   for (const html of [page!, frag!]) expect(html).toMatch(/<\/script><\/main>/)
 })
+
+test('review: an object changed after one island was given it is a new entry for the next; the first keeps what it got', async () => {
+  const list = Array.from({ length: 40 }, (_, i) => ({ id: i, name: `Changing row ${i}` }))
+  const h = createHandler({
+    '/src/pages/changed.tscl': async () => ({
+      render: () => {
+        const first = island('a', '/a.js', { list }, '')
+        list.push({ id: 40, name: 'Added later' })
+        const store = { picked: list }
+        return `<main>${first}${island('b', '/b.js', { list }, '')}${island('c', '/c.js', store, '')}</main>`
+      },
+    }),
+  }, { modes: { '/changed': 'server' } })
+  const html = await (await h.fetch(new Request('https://x.test/changed'))).text()
+  const data = JSON.parse(block(html)!) as { t: unknown[] }
+  table(data.t)
+  expect((parse(attr(html, 'a', 'p')) as { list: unknown[] }).list).toHaveLength(40)
+  expect((parse(attr(html, 'b', 'p')) as { list: unknown[] }).list).toHaveLength(41)
+  expect((parse(attr(html, 'c', 'p')) as { picked: unknown[] }).picked).toHaveLength(41)
+  expect(data.t).toHaveLength(2)
+  table([])
+})

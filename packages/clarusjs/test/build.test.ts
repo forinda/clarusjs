@@ -229,9 +229,9 @@ const runtimeFiles = () => (readdirSync(resolve(client, 'assets'), { recursive: 
 // that goes moves it to the next focusable element instead of <body>: 6,848 B (main 6,748 B).
 // 5 KB + 1760 B (was + 1736): batch 53, #909 item 5 again (approved by the maintainer, 2026-12-23): focus moves in a task
 // of its own, and only if nothing took it meanwhile (moved during a keydown, it took the key's click): 6,877 B.
-const RUNTIME_BUDGET = 5 * KB + 1952 // 7,072 B (was + 1760): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: measures 7,065 B, the loader reading the page data block (table, sent stores, seeds), the ref tag and keyed stores
+const RUNTIME_BUDGET = 5 * KB + 2024 // 7,144 B (was + 1952), batch 78b (#1856 review fixes), approved by the maintainer, 2026-12-26: measures 7,135 B, each island keeping its page's table, a fragment's data before its modules, seeds timed on arrival. Before: 7,072 B (was + 1760): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: measures 7,065 B, the loader reading the page data block (table, sent stores, seeds), the ref tag and keyed stores
 const runtimeSize = () => runtimeFiles().reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-test('size budget: the browser runtime every island shares stays within 5 KB + 1952 B gzip', () => {
+test('size budget: the browser runtime every island shares stays within 5 KB + 2024 B gzip', () => {
   const files = runtimeFiles()
   const total = runtimeSize()
   expect(total, `runtime: ${files.join(', ')} = ${total} B gzip`).toBeLessThanOrEqual(RUNTIME_BUDGET)
@@ -273,10 +273,10 @@ test('#885: the browser runtime reports an effect error after the first through 
 // 9,088 B (8 KB + 896, was + 880): batch 15 (one raise for the batch, approved with test/budgets-batch-15): a state written back before its readers look runs nothing (#885 C8), with its #1318 review fixes: 9,074 B.
 // 9,112 B (8 KB + 920, was + 896): #1346 review (approved by the maintainer, 2026-12-12), the island release above: 9,109 B.
 // 9,144 B (8 KB + 952, was + 920): #1346 review, second round (approved by the maintainer, 2026-12-12): 9,137 B.
-test('size budget: all the JavaScript the fixture site ships stays within 9,920 B gzip', () => {
+test('size budget: all the JavaScript the fixture site ships stays within 9,992 B gzip', () => {
   const files = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-  expect(total, `${total} B gzip`).toBeLessThanOrEqual(8 * KB + 1728) // 9,920 B (was + 1528): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: measures 9,909 B. Before: batch 53, #909 item 5 again (approved by the maintainer, 2026-12-23): 9,719 B (was + 1504). Before: batch 53, #909 item 5 (approved by the maintainer, 2026-12-23): the runtime's focus fix, 9,690 B (was + 1408). #1711 review, second round (approved by the maintainer, 2026-12-19): 9,579 B (was + 1378). Before: #1711 review (approved by the maintainer, 2026-12-19), the runtime's review fixes: 9,553 B (was + 1338). batch 41 (approved by the maintainer, 2026-12-19): .stop on an event that doesn't bubble (#832·8), .passive (#832·10), reload once on a chunk a deploy removed (#923): 9,491 B (was + 1168). #1664 review (approved by the maintainer, 2026-12-17): 9,351 B (was + 1152). batch 33, #1455 (approved by the maintainer, 2026-12-17): 9,336 B (was + 1136). #1590 second review, an inner effect's own update when its parent throws: 9,322 B (was + 1128). batch 27, #1559 and its #1590 review fix (approved by the maintainer, 2026-12-17 2026-12-16): 9,313 B (9,306 before the fix); was + 1096, before that + 952: batch 22 (stability), approved by the maintainer, 2026-12-15 (9,235 B); + 48 more for the #1512 review fixes (9,282 B)
+  expect(total, `${total} B gzip`).toBeLessThanOrEqual(8 * KB + 1800) // 9,992 B (was + 1728), batch 78b (#1856 review fixes), approved by the maintainer, 2026-12-26: measures 9,982 B. Before: 9,920 B (was + 1528): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: measures 9,909 B. Before: batch 53, #909 item 5 again (approved by the maintainer, 2026-12-23): 9,719 B (was + 1504). Before: batch 53, #909 item 5 (approved by the maintainer, 2026-12-23): the runtime's focus fix, 9,690 B (was + 1408). #1711 review, second round (approved by the maintainer, 2026-12-19): 9,579 B (was + 1378). Before: #1711 review (approved by the maintainer, 2026-12-19), the runtime's review fixes: 9,553 B (was + 1338). batch 41 (approved by the maintainer, 2026-12-19): .stop on an event that doesn't bubble (#832·8), .passive (#832·10), reload once on a chunk a deploy removed (#923): 9,491 B (was + 1168). #1664 review (approved by the maintainer, 2026-12-17): 9,351 B (was + 1152). batch 33, #1455 (approved by the maintainer, 2026-12-17): 9,336 B (was + 1136). #1590 second review, an inner effect's own update when its parent throws: 9,322 B (was + 1128). batch 27, #1559 and its #1590 review fix (approved by the maintainer, 2026-12-17 2026-12-16): 9,313 B (9,306 before the fix); was + 1096, before that + 952: batch 22 (stability), approved by the maintainer, 2026-12-15 (9,235 B); + 48 more for the #1512 review fixes (9,282 B)
 })
 
 // 7,792 B (7.5 KB + 112, was + 48): #864, as at '/' above (contextAt() for rows and branches that render
@@ -313,7 +313,7 @@ test('size budget: all the JavaScript the fixture site ships stays within 9,920 
 // the runtime's budget): 9,388 B before, 9,399 B after.
 // 9,424 B (8.5 KB + 720, was + 696): #1346 review (approved by the maintainer, 2026-12-12), the island release: 9,422 B.
 // 9,456 B (8.5 KB + 752, was + 720): #1346 review, second round (approved by the maintainer, 2026-12-12): 9,453 B.
-test('size budget: the fixture site under a base (/docs/) stays within 10,240 B gzip', async () => {
+test('size budget: the fixture site under a base (/docs/) stays within 10,312 B gzip', async () => {
   const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-site-base-'))
   cpSync(resolve(root, 'src'), resolve(dir, 'src'), { recursive: true })
   cpSync(resolve(root, 'public'), resolve(dir, 'public'), { recursive: true })
@@ -324,7 +324,7 @@ test('size budget: the fixture site under a base (/docs/) stays within 10,240 B 
   const files = (readdirSync(assets, { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(assets, f)), 0)
   expect(readFileSync(resolve(dir, 'dist/client/index.html'), 'utf8')).toContain('/docs/assets/') // built under the base
-  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(8.5 * KB + 1536) // 10,240 B (was + 1336): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: measures 10,231 B. Before: batch 53, #909 item 5 again (approved by the maintainer, 2026-12-23): 10,032 B (was + 1312). Before: batch 53, #909 item 5 (approved by the maintainer, 2026-12-23): 10,005 B (was + 1200). #1711 review, second round (approved by the maintainer, 2026-12-19): 9,892 B (was + 1176). Before: #1711 review (approved by the maintainer, 2026-12-19), the runtime's review fixes: 9,866 B (was + 1136). batch 41 (approved by the maintainer, 2026-12-19): .stop on an event that doesn't bubble (#832·8), .passive (#832·10), reload once on a chunk a deploy removed (#923): 9,806 B (was + 968). #1664 review (approved by the maintainer, 2026-12-17): 9,665 B (was + 952). batch 33, #1455 (approved by the maintainer, 2026-12-17): 9,649 B (was + 936). #1590 second review, an inner effect's own update when its parent throws: 9,636 B (was + 928). batch 27, #1559 and its #1590 review fix (approved by the maintainer, 2026-12-17 2026-12-16): 9,629 B (9,618 before the fix); was + 896, before that + 752: batch 22 (stability), approved by the maintainer, 2026-12-15 (9,548 B); + 48 more for the #1512 review fixes (9,597 B)
+  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(8.5 * KB + 1608) // 10,312 B (was + 1536), batch 78b (#1856 review fixes), approved by the maintainer, 2026-12-26: measures 10,302 B. Before: 10,240 B (was + 1336): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: measures 10,231 B. Before: batch 53, #909 item 5 again (approved by the maintainer, 2026-12-23): 10,032 B (was + 1312). Before: batch 53, #909 item 5 (approved by the maintainer, 2026-12-23): 10,005 B (was + 1200). #1711 review, second round (approved by the maintainer, 2026-12-19): 9,892 B (was + 1176). Before: #1711 review (approved by the maintainer, 2026-12-19), the runtime's review fixes: 9,866 B (was + 1136). batch 41 (approved by the maintainer, 2026-12-19): .stop on an event that doesn't bubble (#832·8), .passive (#832·10), reload once on a chunk a deploy removed (#923): 9,806 B (was + 968). #1664 review (approved by the maintainer, 2026-12-17): 9,665 B (was + 952). batch 33, #1455 (approved by the maintainer, 2026-12-17): 9,649 B (was + 936). #1590 second review, an inner effect's own update when its parent throws: 9,636 B (was + 928). batch 27, #1559 and its #1590 review fix (approved by the maintainer, 2026-12-17 2026-12-16): 9,629 B (9,618 before the fix); was + 896, before that + 752: batch 22 (stability), approved by the maintainer, 2026-12-15 (9,548 B); + 48 more for the #1512 review fixes (9,597 B)
 }, 120_000)
 
 test('no compiler or command-line code reaches the browser', () => {
@@ -458,7 +458,7 @@ test('#40: a page links the stylesheets it imports, processed and hashed by Vite
 // 5 KB (batch 31, pre-approved, 2026-12-16): events(), ndjson() and upload() (#1612) take the whole module to 5,041 B,
 // 945 B past 4 KB. Each is its own export: an island importing one pays 361 B (ndjson), 469 B (events) or 523 B
 // (upload) on top of request()'s 771 B, and one importing none pays nothing.
-test('size budget: clarusjs/fetch stays within 5 KB + 648 B gzip on its own, and a site without it ships none of it', async () => {
+test('size budget: clarusjs/fetch stays within 5 KB + 664 B gzip on its own, and a site without it ships none of it', async () => {
   const { build: viteBuild } = await import('vite')
   const out = (await viteBuild({
     configFile: false, logLevel: 'silent',
@@ -466,7 +466,7 @@ test('size budget: clarusjs/fetch stays within 5 KB + 648 B gzip on its own, and
   })) as { output: { type: string; code?: string }[] }[]
   const code = out[0]!.output.find((o) => o.type === 'chunk')!.code!
   const size = gzipSync(code, { level: 9 }).length
-  expect(size, `clarusjs/fetch: ${size} B gzip`).toBeLessThanOrEqual(5 * KB + 648) // 5,768 B (was 5,696): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: applying the page's cache seeds, measures 5,764 B. Before: 5,696 B (was 5,664): batch 77 review (#1855), structural sharing's array length, own keys, cycles and Array subclasses, and the queue's place, measured at 5,695 B. Before: 5,664 B (was 5,600): action() concurrency 'queue' (#838), 5,659 B
+  expect(size, `clarusjs/fetch: ${size} B gzip`).toBeLessThanOrEqual(5 * KB + 664) // 5,784 B (was 5,768), batch 78b (#1856 review fixes), approved by the maintainer, 2026-12-26: measures 5,779 B, page seeds applied before invalidate(). Before: 5,768 B (was 5,696): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: applying the page's cache seeds, measures 5,764 B. Before: 5,696 B (was 5,664): batch 77 review (#1855), structural sharing's array length, own keys, cycles and Array subclasses, and the queue's place, measured at 5,695 B. Before: 5,664 B (was 5,600): action() concurrency 'queue' (#838), 5,659 B
   // The fixture site doesn't fetch: none of it is in its assets.
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   for (const f of assets) for (const marker of ['batch: no answer for', 'onStart']) expect(readFileSync(resolve(client, 'assets', f), 'utf8'), `${f}: ${marker}`).not.toContain(marker)
@@ -482,7 +482,7 @@ test('size budget: clarusjs/fetch/cache adds at most 544 B gzip over clarusjs/fe
   expect(size, `clarusjs/fetch/cache: ${size} B gzip`).toBeLessThanOrEqual(544) // 544 B (was 512): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: seed() and key(), measures 541 B. Before: 509 B, query() and setIn() (batch 77)
 }, 60_000)
 
-test('size budget: an island importing resource and json from clarusjs/fetch pays at most 3 KB + 392 B gzip for them', async () => {
+test('size budget: an island importing resource and json from clarusjs/fetch pays at most 3 KB + 400 B gzip for them', async () => {
   const { build: viteBuild } = await import('vite')
   const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-fetch-'))
   const entry = resolve(dir, 'island.js')
@@ -492,7 +492,7 @@ test('size budget: an island importing resource and json from clarusjs/fetch pay
     build: { write: false, minify: true, lib: { entry, formats: ['es'], fileName: 'island' }, rollupOptions: { external: [/\/runtime\//] } },
   })) as { output: { type: string; code?: string }[] }[]
   const size = gzipSync(out[0]!.output.find((o) => o.type === 'chunk')!.code!, { level: 9 }).length
-  expect(size, `resource + json: ${size} B gzip`).toBeLessThanOrEqual(3 * KB + 392) // 3,464 B (was 3,392): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: the cache seeds, measures 3,458 B. Before: 3,392 B (was 3,360): batch 77 review (#1855), the same sharing fixes, measured at 3,386 B. Before: 3,360 B (was 3,144): structural sharing of cached answers (#838·5), 3,356 B
+  expect(size, `resource + json: ${size} B gzip`).toBeLessThanOrEqual(3 * KB + 400) // 3,472 B (was 3,464), batch 78b (#1856 review fixes), approved by the maintainer, 2026-12-26: measures 3,468 B. Before: 3,464 B (was 3,392): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: the cache seeds, measures 3,458 B. Before: 3,392 B (was 3,360): batch 77 review (#1855), the same sharing fixes, measured at 3,386 B. Before: 3,360 B (was 3,144): structural sharing of cached answers (#838·5), 3,356 B
 }, 60_000)
 
 // 2,432 B (was 1,920): @transition for @for (rows entering and leaving, and sliding into place: FLIP) takes
