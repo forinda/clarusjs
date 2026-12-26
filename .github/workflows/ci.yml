@@ -15,6 +15,23 @@ permissions:
   contents: read
 
 jobs:
+  # Every installed package's registry signature and provenance attestation checks out (#897·6). npm reads one
+  # package's tree, and pnpm installs each workspace's own dependencies beside it: so every workspace, the root too.
+  # About 4.5 minutes (each workspace's tree, mostly the same packages): its own job, so it runs beside the tests
+  # rather than before them in the longest job.
+  signatures:
+    name: Registry signatures
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r --include-workspace-root exec npm audit signatures
+
   check:
     name: Typecheck, test, build
     runs-on: ubuntu-latest
@@ -30,11 +47,6 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Every installed package's registry signature and provenance attestation checks out (#897·6). npm reads one
-      # package's tree, and pnpm installs each workspace's own dependencies beside it: so every workspace, the root too.
-      # About 3 minutes (each workspace's tree, mostly the same packages): once, not per Node version.
-      - run: pnpm -r --include-workspace-root exec npm audit signatures
-        if: matrix.node == 24
       - run: pnpm typecheck
       - run: pnpm test
       # The published packages and the examples (#891 P9): the two sites build in their own jobs, and nothing here reads
