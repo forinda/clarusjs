@@ -3997,10 +3997,12 @@ test('#456 folder layouts: the tour pages are wrapped in tour/+layout.tscl, on t
   expect((await page.request.get('/tour/+layout')).status()).toBe(404) // + files are never routes
 })
 
-test('#457 folder guards: /members sends signed-out visitors to sign in, and lets signed-in ones through', async ({ page, context, baseURL }) => {
+test('#457 folder guards: /members sends signed-out visitors to sign in, and lets signed-in ones through', async ({ page, baseURL }) => {
   await page.goto('/members')
   await expect(page).toHaveURL(/\/guide\/auth\?next=%2Fmembers#islands-and-endpoints$/) // the guard's redirect
-  await context.addCookies([{ name: 'demo-user', value: 'Ada', url: baseURL! }]) // what the demo's sign-in sets
+  // signed in through the demo's endpoint: its cookie is signed (#896·3), so one set by hand wouldn't do
+  const signIn = await page.request.post('/api/demo-session', { data: { name: 'Ada' }, headers: { origin: new URL(baseURL!).origin } })
+  expect(signIn.status()).toBe(200)
   await page.goto('/members')
   await expect(page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible()
   await expect(page.getByText('Hello, Ada.')).toBeVisible() // load() ran after the guard, reading locals.user
