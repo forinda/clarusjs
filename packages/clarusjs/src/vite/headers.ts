@@ -55,16 +55,29 @@ export function headerConflicts(headers: HeaderRules, assetsDir: string): string
 /** The default headers, then the site's, as _headers lines under the base prefix ('' or '/docs'), after public/'s. */
 export function writeHeaders(out: string, headers: HeaderRules, prefix: string, assetsDir: string): void {
   checkHeaders(headers)
-  // Every build writes a page's <path>.html copy, which a static host may serve as it is: a rule for a page's exact
-  // path, one ending in a literal segment ('/admin', '/admin/', '/docs/v1.2'), covers its copy too. A rule ending in a
-  // wildcard ('/admin/*') or a placeholder ('/blog/:slug', a whole segment: 'hello.html' too) covers the copies already.
-  // One for a file ('/feed.xml.html') matches nothing: harmless.
-  const copies = Object.entries(headers).map(([pattern, set]) => [pattern.replace(/\/$/, ''), set] as const)
-    .filter(([pattern]) => /\/[^/*:][^/*]*$/.test(pattern) && !pattern.endsWith('.html')).map(([pattern, set]) => [`${pattern}.html`, set] as const)
-  const rules = [...Object.entries(defaultHeaders(assetsDir)), ...Object.entries(headers), ...copies]
-  const lines = rules.map(([pattern, set]) => `${prefix}${pattern}\n${Object.entries(set).map(([k, v]) => `  ${k}: ${v}\n`).join('')}`)
-  const file = resolve(out, '_headers')
-  writeFileSync(file, (existsSync(file) ? readFileSync(file, 'utf8').replace(/\n?$/, '\n') : '') + lines.join(''))
+  const own = existsSync(resolve(out, '_headers')) ? readFileSync(resolve(out, '_headers'), 'utf8').replace(/\n?$/, '\n') : ''
+  const text = (rules: HeaderRules) => Object.entries(rules).map(([pattern, set]) => `${prefix}${pattern}\n${Object.entries(set).map(([k, v]) => `  ${k}: ${v}\n`).join('')}`).join('')
+  const site = text(headers)
+  writeFileSync(resolve(out, '_headers'), own + text(defaultHeaders(assetsDir)) + site + copyRules(own + site))
+}
+
+/**
+ * Every build writes a page's <path>.html copy, which a static host may serve as it is: a rule for a page's exact path,
+ * one ending in a literal segment ('/admin', '/admin/', '/docs/v1.2', a page '/report.html'), covers its copy too, from
+ * the headers option and public/_headers alike (#1857 review). A rule ending in a wildcard ('/admin/*') or a
+ * placeholder ('/blog/:slug', a whole segment: 'hello.html' too) covers the copies already. One for a file
+ * ('/feed.xml.html') matches nothing: harmless. @internal
+ */
+export function copyRules(text: string): string {
+  let out = '', copying = false
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim() || line.trim().startsWith('#')) continue
+    if (/^\s/.test(line)) { if (copying) out += `${line}\n`; continue }
+    const pattern = line.trim().replace(/(.)\/$/, '$1')
+    copying = /\/[^/*:][^/*]*$/.test(pattern)
+    if (copying) out += `${pattern}.html\n`
+  }
+  return out
 }
 
 export type ParsedRule = { regex: RegExp; headers: [string, string][] }
