@@ -1282,6 +1282,8 @@ export function createHandler(
       if (request.signal.aborted) return gone()
       // ctx.status() (#1531): the status the page's own HTML is served with.
       let status = 200
+      // #837 P1, #838 P4, #836 P2: the page's data block, filled by its loaders (seeds) and its render (shared island data)
+      const shared: Table = { t: [], refs: new Map(), c: [] }
       let props: object = found.route.path === '/500' ? { status: 500, ...found.params } : found.params
       const dataFile = found.route.file.replace(/\.[^./]+$/, '.load.ts')
       let mod: DataModule | undefined
@@ -1324,7 +1326,7 @@ export function createHandler(
           const key = mode === 'client' && g.__clPrerender ? `${found.route.path}\0${JSON.stringify(found.params)}` : undefined
           const shell = key === undefined ? undefined : wantsData ? shellLoads.get(key) : shellLoads.set(key, { p: (async () => run())() }).get(key)
           if (key !== undefined && wantsData) shellLoads.delete(key)
-          loaded = await timed('load', dataFile, () => shell?.p ?? run())
+          loaded = await timed('load', dataFile, () => shell?.p ?? pageData.run(shared, run))
           // The shell notes whether its load() read the manifest (readManifest()); the data request that takes it
           // says so again, as prerender resets that per route: the second pass then writes both again.
           if (shell) shell.read = g.__clManifestRead ||= shell.read
@@ -1363,7 +1365,7 @@ export function createHandler(
             const mod = await options.componentData?.[file]?.()
             let value: unknown
             try {
-              value = request.signal.aborted ? {} : await mod?.load?.(context) // gone: answered below
+              value = request.signal.aborted ? {} : await pageData.run(shared, () => mod?.load?.(context)) // gone: answered below
             } catch (err) {
               throw Object.assign(new Error(`${name}: load() failed: ${(err as Error)?.message ?? err}`), { cause: err })
             }
@@ -1378,7 +1380,6 @@ export function createHandler(
         if (request.signal.aborted) return gone()
       }
       let html = ''
-      const shared: Table = { t: [], refs: new Map(), c: [] }
       // ponytail: a guarded client route's shell has the site's head only (its page needs its data to render); a
       // per-page title there needs a load()-free head export.
       if (!publicShell) try {

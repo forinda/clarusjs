@@ -32,3 +32,18 @@ test('#838 P4: private-looking keys in a seed are warned about, as in island pro
     expect(warn.mock.calls.map((c) => String(c[0])).some((m) => m.includes('apiKey looks private'))).toBe(true)
   } finally { warn.mockRestore() }
 })
+
+test("#838 P4, #836 P2: a page's load() and its components' loaders can seed and set sent stores too", async () => {
+  const { state } = await import('../../src/runtime/signals.ts')
+  const who = state<string | null>(null, { key: 'seed-load-who' })
+  const h = createHandler({
+    '/src/pages/loaded.tscl': async () => ({ render: () => '<main></main>' }),
+  }, {
+    modes: { '/loaded': 'server' },
+    data: { '/src/pages/loaded.load.ts': async () => ({ load: () => { seed(user, 3, { id: 3 }); who.set('Ada'); return {} } }) },
+  } as never)
+  const html = await (await h.fetch(new Request('https://x.test/loaded'))).text()
+  const data = JSON.parse(block(html)!) as { c: unknown; s: unknown }
+  expect(parse(JSON.stringify(data.c))).toEqual([[['seed-srv-user', 3], { id: 3 }]])
+  expect(data.s).toEqual({ 'seed-load-who': 'Ada' })
+})
