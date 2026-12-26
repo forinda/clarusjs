@@ -1,0 +1,24 @@
+{{-- A server page whose islands get their data through the page data block (guide/stores, #836 P2, #837 P1, #838 P4). --}}
+@import docsLayout from '~/layouts/docs.tscl'
+@import teamCard from '~/components/team-card.tscl'
+@import teamMembers from '~/components/team-members.tscl'
+@import teamCount from '~/components/team-count.tscl'
+<script lang="ts">
+  import type { Member } from '../../demo-team.ts'
+  const { members } = defProps<{ members?: Member[] }>(() => ({ members: [] }))
+</script>
+
+<docs-layout
+  [title]="'Page data'"
+  [path]="'/guide/stores'"
+  [source]="'/demos/page-data'"
+  [description]="'A sent store, a seeded query and data two islands share, in one block of page data.'"
+>
+  <cl-head><meta name="robots" content="noindex" /></cl-head>
+  <h1>Page data</h1>
+  <p class="td-lead">The server set who is signed in, answered the team query and gave two islands the same members. All of it is in the HTML, once.</p>
+  <team-card />
+  <team-count [members]="members" />
+  <team-members [members]="members" />
+  <p>Back to <a href="/guide/stores#sending-a-store-to-the-browser">Sending a store to the browser</a>.</p>
+</docs-layout>

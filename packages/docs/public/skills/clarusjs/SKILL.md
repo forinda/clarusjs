@@ -98,6 +98,9 @@ the template with `{{ }}`. It's server only: not in island scripts, not in an is
   `derived(() => …)` computes from it. `shared(store)` gives a local name to a store's state.
 - A store kept across page loads: `persist(state('light'), 'theme', { storage: 'cookie' })` from `clarusjs/persist`
   (a cookie lets the server render it). A store for one page only: `perPage(state(…))` from `clarusjs/navigation`.
+- A store the server sets for the page: `state(null, { key: 'user' })`; the request's value is rendered and sent in
+  the page's data block. A query's answer for the browser's cache: `seed(query, params, value)` from `clarusjs/fetch/cache`,
+  in `load()`.
 - Change a state's arrays and objects in place in a script or handler (`items.push(item)`, `form.name = name`,
   `todos[i].done = true`): the compiler writes the copy. In a `.ts` module, assign a new value with `set()`.
 - `attach="visible"` (or `idle`, `interaction`) on an island's tag loads its JavaScript later.

@@ -228,6 +228,7 @@ Defines a query once: a name and a fetcher of its params (one value: an id, an o
 | `prefetch(params)` | `prefetch()` of these params. |
 | `setData(params, value)` | `setData()` of these params, typed by the fetcher's answer. |
 | `invalidate(params?)` | `invalidate()` of these params' answer; with none, of every answer of the query. |
+| `key(params)` {since=0.42.0} | The cache key of these params' answer: `[name, params]`, or `[name]` without params. |
 
 ### Usage
 
@@ -261,7 +262,7 @@ export const user = query('user', (id: number, { signal }) => json<User>(`/api/u
 
 ```ts
 import { setIn } from 'clarusjs/fetch/cache'
-setIn(key: unknown[], path: PropertyKey[], value: unknown | ((current) => unknown)): void
+setIn(key: unknown[], path: (string | number)[], value: unknown | ((current) => unknown)): void
 ```
 
 Changes one place in a cached answer: `path` from the top (keys and array indexes), and the new value or a function of the value there. Only the objects along the path are copied; everything else keeps its identity, so only the rows and holes reading that place update. A missing step is created (an array for a number step, else an object). Every step is a key of the data: `'__proto__'` is a property like any other, never the object's prototype.
@@ -270,6 +271,30 @@ Changes one place in a cached answer: `path` from the top (keys and array indexe
 setIn(['records', { page }], ['rows', i, 'name'], 'Ada')
 setIn(['user', 7], ['tags'], (tags: string[]) => [...tags, 'new'])
 ```
+
+## seed() {since=0.42.0}
+
+```ts
+import { seed } from 'clarusjs/fetch/cache'
+seed<P, T>(query: Query<P, T>, params: P, value: T): void
+```
+
+On the server, in a `load()`, a component's loader or a `<script server>`: sends `value` to the browser as `query`'s cached answer for `params`, in the page's data block with the time the page was rendered. A resource of that query and those params starts from it with no request. It replaces an answer the tab cached before the page was rendered (from an earlier visit), and not one cached after. `stale` counts from the render. In the browser, and outside a page render, it does nothing.
+
+```ts
+// src/pages/users/[id].load.ts
+import { seed } from 'clarusjs/fetch/cache'
+import { user } from '../../queries.ts'
+
+export async function load({ params }: { params: { id: string } }) {
+  const u = await db.users.find(Number(params.id))
+  seed(user, u.id, u) // the island's user.resource(() => id) needs no request
+  return { id: u.id }
+}
+```
+
+- **A resource renders on the server before it's answered:** its loading state is in the HTML, and the seeded answer shows once the island attaches, with no request. To have the answer in the HTML too, pass it as a prop as well: the page sends one copy.
+- **Seeds are public:** they are in the page's HTML. Private-looking keys (`password`, `apiKey`…) are warned about, as in island props.
 
 ## batch()
 

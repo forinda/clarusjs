@@ -1,0 +1,13 @@
+{{-- The page data demo's list (guide/stores): its members prop is the page's one copy, shared with <team-count>. --}}
+<script lang="ts">
+  import type { Member } from '../demo-team.ts'
+  const { members } = defProps<{ members: Member[] }>()
+  let role = state('')
+</script>
+
+<section class="demo-panel">
+  <label>Role <select [(value)]="role"><option value="">All</option><option>Design</option><option>Engineering</option><option>Support</option><option>Research</option></select></label>
+  <ul data-part="members">
+    @for (m of members.filter((m) => !role || m.role === role); track m.id) { <li>{{ m.name }}, {{ m.role }}</li> }
+  </ul>
+</section>

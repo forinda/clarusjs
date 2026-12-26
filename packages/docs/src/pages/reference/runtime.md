@@ -18,7 +18,7 @@ In an island's `<script>`, `state`, `derived`, `shared` and `effect` need no imp
 ## state()
 
 ```ts
-state<T>(initial: T): Signal<T>
+state<T>(initial: T, options?: { key?: string }): Signal<T>
 ```
 
 A reactive value. The template, effects and derived values that read it update when it changes.
@@ -26,6 +26,7 @@ A reactive value. The template, effects and derived values that read it update w
 ### Parameters
 
 - **`initial`**: the starting value. It's also what the server renders.
+- **`options.key`** {since=0.42.0}: sends a store to the browser under this name. On the server, `shared()` renders the request's value, and a value the request set goes into the page's data block; in the browser, the store starts from it. See [Sending a store to the browser](/guide/stores#sending-a-store-to-the-browser).
 
 ### Returns
 
@@ -35,7 +36,7 @@ A `Signal<T>`: `get()`, `set(value)`, and `initial`.
 
 - **Setting the same value** (by `Object.is`) does nothing.
 - **Objects and arrays aren't deep-reactive.** Replace them (`items = [...items, x]`); don't mutate them in place.
-- **A module-level `state()` is a store,** shared by every island that uses it through `shared()`. On the server, each request renders its `initial`.
+- **A module-level `state()` is a store,** shared by every island that uses it through `shared()`. On the server, each request renders its `initial`; with a `key`, the request's value.
 
 ### Usage
 

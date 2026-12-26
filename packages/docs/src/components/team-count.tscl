@@ -1,0 +1,11 @@
+{{-- The page data demo's count (guide/stores): the same members as <team-members>, not a second copy. --}}
+<script lang="ts">
+  import type { Member } from '../demo-team.ts'
+  const { members } = defProps<{ members: Member[] }>()
+  let open = state(false)
+</script>
+
+<p class="demo-panel">
+  <button type="button" [aria-expanded]="open" (click)="open = !open">{{ members.length }} members</button>
+  @if (open) { <span data-part="roles"> · {{ new Set(members.map((m) => m.role)).size }} roles</span> }
+</p>
