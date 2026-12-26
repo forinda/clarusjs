@@ -32,7 +32,7 @@ export default defineConfig({ plugins: [clarusjs(), clarusjsDevtools()] })
 ```
 
 Run `vite dev`. Each page gets a small button with the clarusjs logo in its corner (drag it anywhere; it stays there).
-Click it, or press **Alt+Shift+D**, to open the panel in a window over the page: move it by its title bar, resize it from its corner, and set its text size with **S**, **M** or **L**.
+Click it, or press **Alt+Shift+D**, to open the panel in a window over the page: move it by its title bar, stretch it from any edge or corner, and set its text size with **S**, **M** or **L**.
 
 ## Page
 
