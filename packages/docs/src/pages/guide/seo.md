@@ -34,6 +34,17 @@ clarusjs({ site: { url: 'https://acme.example', name: 'Acme', image: '/og.png' }
 
 Every page then gets a canonical link and social cards: Open Graph and Twitter tags made from its title, its description, its URL and an image. The image is the page's own `og:image`, or `site.image`. Images are made absolute, and a relative card image without `site` fails the build, so a card never breaks silently. See [the site option](/reference/vite-plugin#site).
 
+### One URL per page {since=0.42.0}
+
+A page's URL has no trailing slash: `/guide/stores`, never `/guide/stores/`. The canonical link, the sitemap and the links in pages all use that form. If a host answered the other form too, or redirected the page to it, search engines would see two URLs and pick one themselves. Every build keeps it to one:
+
+- **Each page is also written as `<path>.html`,** next to `<path>/index.html`. Netlify, Cloudflare Pages and GitHub Pages then serve `/guide/stores` itself and redirect `/guide/stores/` to it, with no host plugin.
+- **[`clarusjs serve`](/guide/deploy#node) and `vite preview` redirect** (301) the slash form, a page's `<path>.html` copy and its own `index.html` to the page. Server routes keep their method: a write isn't redirected.
+- **On [Vercel](/guide/deploy#vercel)**, the slash form is a 308 to the page.
+- **A page's fragment and a client route's data** (`index.frag.html`, `__data.json`) are sent with `X-Robots-Tag: noindex`, so they're never indexed apart from the page. robots.txt doesn't block them, so crawlers still follow the page's links.
+
+The site's root keeps its slash (`/`, or `/docs/` under a base). Write internal links without the slash, as the build does. A site that used to answer the slash form should resubmit its sitemap in Google Search Console after deploying, so the old URLs are dropped.
+
 ## Sitemap and robots.txt
 
 With `site.url` set, `vite build` writes `sitemap.xml` and `robots.txt` on its own. `robots.txt` allows every crawler and points at the sitemap, unless `public/robots.txt` exists. The sitemap lists every static page, under the site URL and the base.
@@ -139,6 +150,7 @@ The builders are plain functions that run where the page renders. They add nothi
 ## Checklist
 
 - `site.url` is set: canonical URLs, social cards, the sitemap and `robots.txt` follow.
+- Pages answer at one URL, without a trailing slash (see [One URL per page](#one-url-per-page)).
 - Every page has its own `<title>` and description.
 - Pages that shouldn't be found have `noindex`.
 - Moved pages have [redirects](/guide/routing#redirects), so old links and rankings carry over.

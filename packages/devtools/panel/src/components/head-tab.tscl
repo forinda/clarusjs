@@ -6,15 +6,15 @@
 <script lang="ts">
   import { browser } from 'clarusjs/runtime'
   import { bridge, EVENTS } from '#devtools/bridge.ts'
-  import { readHead, type HeadReport } from '#devtools/head-report.ts'
+  import type { HeadReport } from '#devtools/head-report.ts'
 
   let report = state<HeadReport | null>(null)
   // An og:image on another origin loads only when asked: page metadata shouldn't pick where the panel sends requests.
   let shown = state('')
-  const read = () => { try { report = readHead(parent.document, parent.location.href) } catch { report = null } }
+  const read = () => void bridge()?.head().then((r) => { report = r }, () => { report = null })
   if (browser && bridge()) {
     read()
-    parent.addEventListener(EVENTS.changed, read)
+    bridge()!.on(EVENTS.changed, read)
   }
 </script>
 

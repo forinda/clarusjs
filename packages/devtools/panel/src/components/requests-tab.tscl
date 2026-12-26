@@ -4,6 +4,7 @@
 --}}
 <script lang="ts">
   import { browser } from 'clarusjs/runtime'
+  import { rovingFocus } from '@clarusjs/ui-primitives/roving-focus.js'
   import { bridge, EVENTS } from '#devtools/bridge.ts'
   import { visible } from '#devtools/inspect.ts'
   import { statusTone } from '#devtools/runner.ts'
@@ -43,6 +44,21 @@
     selected = -1
   }
 
+  // A row chosen from the list: in a narrow panel the request takes the list's place, so focus goes to its heading;
+  // back returns to the same row
+  function choose(key: number) {
+    selected = key
+    requestAnimationFrame(() => {
+      const back = document.querySelector<HTMLElement>('.requests-tab .dt-back')
+      if (back && getComputedStyle(back).display !== 'none') document.querySelector<HTMLElement>('.requests-tab .dt-card-head h2')?.focus()
+    })
+  }
+  function back() {
+    const key = selected
+    selected = -1
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.requests-tab .dt-row[data-key="${key}"]`)?.focus())
+  }
+
   function open(file: string) {
     bridge()?.openInEditor(file)
   }
@@ -51,7 +67,7 @@
     const dt = bridge()
     if (!dt) alone = true
     else {
-      parent.addEventListener(EVENTS.trace, (e) => add([(e as CustomEvent<Trace>).detail]))
+      dt.on(EVENTS.trace, (trace) => add([trace as Trace]))
       dt.call<Trace[]>('traces').then((all) => add(all), () => {})
     }
   }
@@ -65,25 +81,30 @@
     <input type="search" class="dt-input dt-search dt-grow" aria-label="Search requests" placeholder="Search paths, statuses or files…" [value]="query" (input)="query = $event.target.value" />
     <button type="button" class="dt-btn" (click)="clear()">Clear</button>
   </div>
+  <div class="dt-md" [data-open]="chosen ? '' : null">
+  <div class="dt-md-list">
   @if (!rows.length && !alone) {
     <p class="dt-empty">No requests yet: load a page or call an endpoint.</p>
   } @else if (!shownRows.length && !alone) {
     <p class="dt-empty">No request matches "{{ query }}"</p>
   }
-  <ul class="dt-rows" aria-label="Requests" [hidden]="!shownRows.length">
+  <ul class="dt-rows" aria-label="Requests" [use]="(el) => rovingFocus(el, { items: '.dt-row', orientation: 'vertical', loop: false })" [hidden]="!shownRows.length">
     @for (row of shownRows; track row.key) {
       <li>
-        <button type="button" class="dt-row dt-request" [aria-current]="row.key === selected ? 'true' : null" (click)="selected = row.key">
+        <button type="button" class="dt-row dt-request" [data-key]="row.key" [aria-current]="row.key === selected ? 'true' : null" (click)="choose(row.key)">
           <span class="dt-request-line"><span class="dt-badge" [data-tone]="row.tone">{{ row.status }}</span> <span class="dt-mono dt-grow">{{ row.label }}</span> <span class="dt-hint">{{ row.ms }}</span></span>
           <span class="dt-hint dt-mono">{{ row.by }}</span>
         </button>
       </li>
     }
   </ul>
+  </div>
+  <div class="dt-md-detail">
   @if (chosen) {
     <section class="dt-card" aria-label="Selected request">
       <div class="dt-card-head">
-        <h2>{{ chosen.label }}</h2>
+        <button type="button" class="dt-btn dt-back" aria-label="Back to requests" (click)="back()">← Requests</button>
+        <h2 tabindex="-1">{{ chosen.label }}</h2>
         <span class="dt-badge" [data-tone]="chosen.tone">{{ chosen.status }}</span>
       </div>
       <div class="dt-card-body">
@@ -106,5 +127,9 @@
         </div>
       </div>
     </section>
+  } @else if (rows.length) {
+    <p class="dt-hint">Select a request to see its steps.</p>
   }
+  </div>
+  </div>
 </section>

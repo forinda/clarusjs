@@ -46,7 +46,11 @@ function writeVercelOutput({ root, client, server: { dir: server }, serverRoutes
   rmSync(output, { recursive: true, force: true })
   // Static files, under the base. Not the host files (they become routes) or precompressed copies (Vercel compresses).
   const hostFiles = new Set(['_headers', '_redirects'])
-  cpSync(client, resolve(output, 'static', `.${prefix}`), { recursive: true, filter: (src) => !hostFiles.has(src.slice(client.length + 1)) && !/\.(br|gz)$/.test(src) })
+  // Nor a page's <path>.html copy (for hosts without clean URLs): overrides serve each page at its path, and the copy,
+  // answered at /path.html, would miss that path's header rules.
+  // (404.html and 500.html at the root are the build's own error pages: a page's copy never replaces a file.)
+  const copy = (src: string) => src.endsWith('.html') && !['404.html', '500.html'].includes(src.slice(client.length + 1)) && existsSync(`${src.slice(0, -5)}/index.html`)
+  cpSync(client, resolve(output, 'static', `.${prefix}`), { recursive: true, filter: (src) => !hostFiles.has(src.slice(client.length + 1)) && !/\.(br|gz)$/.test(src) && !copy(src) })
   // Clean URLs: a page's index.html answers at its path without the slash (the slash form is rewritten to it).
   const overrides: Record<string, { path: string }> = {}
   for (const file of readdirSync(client, { recursive: true }).map(String).map((f) => f.split('\\').join('/'))) {
@@ -62,8 +66,12 @@ function writeVercelOutput({ root, client, server: { dir: server }, serverRoutes
       .map((line) => line.trim().split(/\s+/))
       .filter((parts) => parts.length >= 2 && parts[0]!.startsWith('/'))
       .map(([from, to, status]) => ({ src: `^${escape(from!.replace(/\/$/, '') || '/')}/?$`, status: Number(status ?? 301), headers: { Location: to } })),
-    // The slash form rewritten to the page's path; continue, so the filesystem and the server routes still see it.
-    { src: '^/(.+)/$', dest: '/$1', continue: true },
+    // One URL per page (SEO): the slash form is a 308 (a write keeps its method and body) to the path without, as the
+    // canonical, the sitemap and links write it. The base's root keeps its slash: rewritten to its page.
+    // ponytail: Vercel keeps the query on a redirect route; a path outside the base is left to the 404.
+    ...(prefix ? [{ src: `^${escape(prefix)}/$`, dest: prefix, continue: true }] : []),
+    // Each segment non-empty, no backslash: //evil.example/ would redirect to //evil.example, another host.
+    { src: `^${escape(prefix)}((?:/[^/\\\\]+)+)/$`, status: 308, headers: { Location: `${prefix}$1` } },
     { handle: 'filesystem' },
     ...serverRoutes.map((route) => ({ src: vercelSource(route, prefix, fragments), dest: `/${FUNCTION}` })),
     // A server-rendered 404 page: what no file or server route answers goes to the function, which renders it.
