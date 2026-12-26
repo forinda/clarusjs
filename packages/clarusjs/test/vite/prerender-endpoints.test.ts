@@ -69,3 +69,19 @@ test('#872 review: a prerendered endpoint under a +guard.ts fails the build (its
   await expect(build(root)).rejects.toThrow(/src\/pages\/admin\/\+guard\.ts: a guard runs per request/)
   expect(existsSync(resolve(root, 'dist/client/admin/users.json'))).toBe(false)
 }, 120_000)
+
+test('#1846 review: the root route, a literal %, a page sharing the path (it wins), and the body\'s exact bytes', async () => {
+  const root = site({
+    'src/pages/index.ts': "export const prerender = true\nexport const GET = () => new Response('<h1>root</h1>', { headers: { 'content-type': 'text/html' } })\n",
+    'src/pages/about.tscl': '<h1>About page</h1>',
+    'src/pages/about.ts': "export const prerender = true\nexport const GET = () => new Response('endpoint')\n",
+    'src/pages/100%.txt.ts': "export const prerender = true\nexport const GET = () => new Response('all of it')\n",
+    'src/pages/blob.bin.ts': 'export const prerender = true\nexport const GET = () => new Response(new Uint8Array([0xff, 0x00, 0x80, 0xc3]))\n',
+  })
+  await build(root)
+  expect(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')).toBe('<h1>root</h1>')
+  expect(readFileSync(resolve(root, 'dist/client/about/index.html'), 'utf8')).toContain('About page')
+  expect(existsSync(resolve(root, 'dist/client/about'))).toBe(true)
+  expect(readFileSync(resolve(root, 'dist/client/100%.txt'), 'utf8')).toBe('all of it')
+  expect([...readFileSync(resolve(root, 'dist/client/blob.bin'))]).toEqual([0xff, 0x00, 0x80, 0xc3])
+}, 120_000)

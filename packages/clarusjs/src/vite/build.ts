@@ -105,14 +105,16 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
       }
       // A prerendered endpoint (#872) is written at its own path, as it is: /llms.txt is llms.txt.
       const raw = (handler.prerendered ?? []).includes(route)
-      const file = resolve(outDir, raw ? decodeURIComponent(route.slice(1)) : routeToFile(route))
+      // decoded as a page's path is ('100%' is a name, not an escape); / is index.html
+      const rawPath = route === '/' ? 'index.html' : route.slice(1).split('/').map((seg) => { try { return decodeURIComponent(seg) } catch { return seg } }).join('/')
+      const file = resolve(outDir, raw ? rawPath : routeToFile(route))
       // Whatever a route decodes to, its page must land inside the output folder.
       if (!file.startsWith(resolve(outDir) + sep)) {
         process.stderr.write('prerender ' + route + ': outside the output folder')
         process.exit(1)
       }
       mkdirSync(dirname(file), { recursive: true })
-      writeFileSync(file, await response.text())
+      writeFileSync(file, raw ? new Uint8Array(await response.arrayBuffer()) : await response.text()) // an endpoint's bytes as they are
       // Progress, then the result, on their own pipe (fd 3): stdout and stderr are the app's, for its logs (#1525).
       writeSync(3, JSON.stringify([++written, routes.length, route]) + '\\n')
       if (globalThis.__clManifestRead) readers.push(route)

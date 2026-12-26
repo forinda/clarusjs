@@ -688,7 +688,8 @@ export function createHandler(
     if (/%(?:2f|5c|00)/i.test(raw)) throw new URIError(raw)
     return decodeURIComponent(raw)
   }
-  const built = (r: { file: string }) => options.prerendered?.includes(`/${r.file}`) ?? false
+  // a page on the same path answers it (pages win), so the endpoint isn't written over the page
+  const built = (r: { file: string; path: string }) => (options.prerendered?.includes(`/${r.file}`) ?? false) && !routes.some((p) => p.path === r.path)
   const matchEndpoint = (pathname: string) => {
     for (const route of endpointRoutes) {
       const m = route.regex.exec(pathname)
