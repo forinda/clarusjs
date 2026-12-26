@@ -8,6 +8,7 @@ import { extname, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { basePath } from '../server/head.ts'
 import { canonical, headersFor, readHeaders } from '../vite/headers.ts'
+import { alias, aliasTarget, isCopy, type Alias } from '../vite/one-url.ts'
 import { acceptsEncoding, bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from '../vite/node.ts'
 export { sendResponse, toRequest, type ToRequestOptions } from '../vite/node.ts'
 
@@ -135,6 +136,12 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     }
     return undefined
   }
+  // Whether a <path>.html is the build's copy of its page, once per file: the files don't change while serving
+  const copies = new Map<string, boolean>()
+  const copyOf = (copy: string, pageFile: string) => {
+    if (!copies.has(copy)) copies.set(copy, isCopy(fileFor(copy), pageFile))
+    return copies.get(copy)!
+  }
   const withRules = (res: ServerResponse, pathname: string) => {
     for (const [name, value] of headersFor(rules, pathname)) if (!res.hasHeader(name)) res.setHeader(name, value)
   }
@@ -249,6 +256,24 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     const inBaseEncoded = encoded === base.slice(0, -1) ? '/' : encoded.startsWith(base) ? '/' + encoded.slice(base.length) : undefined
     const inBase = inBaseEncoded === undefined ? undefined : decodeURIComponent(inBaseEncoded)
     const readable = req.method === 'GET' || req.method === 'HEAD'
+    // One URL per page (SEO): the other forms of a page's URL are a 301 to it (one-url.ts): its path with a trailing
+    // slash (a server route's too), its <path>.html copy written for static hosts and its own <path>/index.html (their
+    // .br / .gz asked for by name), so a host's guard on the page's path and its _headers rules see the one path. Not the
+    // base's root; not a path nothing here answers (a host's); not a public <path>.html of its own (#1857 review).
+    const a = inBase === undefined ? undefined : alias(inBase)
+    const to = a && readable ? aliasTarget(encoded, inBase!, a) : undefined
+    const isPage = (a: Alias) => {
+      if (inBase!.endsWith('/')) return (options.static !== false && !!fileFor(a.page)) || !!app?.isServerPath(a.page)
+      const pageFile = options.static !== false ? fileFor(`${a.page}/index.html`) : undefined
+      return !!pageFile && (!a.copy || copyOf(a.copy, pageFile))
+    }
+    if (a && readable && isPage(a)) {
+      // escaped (/guide/index%2ehtml): no clean redirect to make, and served it would miss the page's rules
+      if (to === undefined) return bad()
+      res.statusCode = 301
+      res.setHeader('location', to + (query === undefined ? '' : `?${query}`))
+      return void res.end()
+    }
     const file = inBase !== undefined && readable && options.static !== false ? fileFor(inBase) : undefined
     if (file) return sendFile(req, res, file, pathname)
     // A 404 page rendered per request has no 404.html: what nothing else answers is the handler's, which renders it

@@ -10,7 +10,7 @@ const open = async (page: Page, path = '/') => {
   const panel = panelOf(page)
   await expect(panel.getByRole('tab', { name: 'Page' })).toBeVisible()
   // The tabs answer clicks once their island has attached: a click before that is lost (a CI run under load).
-  await expect(panel.locator('cl-island[c="tabs"][data-cl-ready]')).toBeAttached()
+  await expect(panel.locator('cl-island[c="tabs"][data-cl-ready]').first()).toBeAttached()
   return panel
 }
 const tree = (page: Page) => panelOf(page).getByRole('list', { name: 'Components' })
@@ -123,6 +123,69 @@ test('#1653: the Routes tab lists routes, shows where each part runs, and naviga
   await expect(page.getByRole('heading', { name: 'Item 2' })).toBeVisible()
 })
 
+test('a wide panel shows a list and the selected item side by side, each scrolling on its own; a narrow one, one then the other', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const panel = await open(page)
+  const win = page.getByRole('complementary', { name: 'clarusjs devtools' })
+  for (const [tabName, listName, regionName, rowName] of [['Routes', 'Routes', 'Selected route', /^\/items\/\[id\]/], ['Page', 'Components', 'Selected component', /counter\.tscl/]] as const) {
+    await panel.getByRole('tab', { name: tabName }).click()
+    const list = panel.getByRole('list', { name: listName })
+    await list.getByRole('button', { name: rowName }).first().click()
+    const region = panel.getByRole('region', { name: regionName })
+    // wide (the default window, 760 px): side by side, both in view, at the same height
+    await expect.poll(async () => { const l = (await list.boundingBox())!, r = (await region.boundingBox())!; return r.x >= l.x + l.width - 1 && r.y <= l.y + 10 }).toBe(true)
+    await expect(region).toBeInViewport()
+    await expect(region.getByRole('button', { name: `Back to ${listName.toLowerCase()}` })).toBeHidden()
+  }
+  // narrow: the list, then the selected item in its place, with a way back to the same row
+  await win.evaluate((el) => { el.style.width = '400px' })
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  const list = panel.getByRole('list', { name: 'Routes' })
+  const region = panel.getByRole('region', { name: 'Selected route' })
+  await expect(region).toBeVisible() // still selected
+  await expect(list).toBeHidden()
+  const back = region.getByRole('button', { name: 'Back to routes' })
+  await back.click()
+  await expect(list).toBeVisible()
+  await expect(region).toBeHidden()
+  await expect(list.getByRole('button', { name: /^\/items\/\[id\]/ })).toBeFocused()
+  await list.getByRole('button', { name: /^\/api\/ping/ }).click()
+  await expect(region).toBeVisible()
+  await expect(region.getByRole('heading', { level: 2 })).toBeFocused() // moved there, not left below the list
+})
+
+test('a list is one Tab stop: arrow keys, Home and End move between its rows (Routes, Requests, Page)', async ({ page }) => {
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  const rows = panel.getByRole('list', { name: 'Routes' }).getByRole('button')
+  await rows.first().focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(rows.nth(1)).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(rows.last()).toBeFocused()
+  await page.keyboard.press('Home')
+  await expect(rows.first()).toBeFocused()
+  expect(await rows.evaluateAll((els) => els.filter((e) => e.getAttribute('tabindex') !== '-1').length)).toBe(1)
+  await panel.getByRole('tab', { name: 'Page' }).click()
+  const parts = panel.getByRole('list', { name: 'Components' }).getByRole('button')
+  await parts.first().focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(parts.nth(1)).toBeFocused()
+})
+
+test('a reload keeps the tab shown and the route selected (for this browser tab)', async ({ page }) => {
+  let panel = await open(page)
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  await panel.getByRole('list', { name: 'Routes' }).getByRole('button', { name: /^\/admin/ }).click()
+  await expect(panel.getByRole('region', { name: 'Selected route' })).toContainText('/admin')
+  await page.reload()
+  await page.getByRole('button', { name: 'clarusjs devtools' }).click()
+  panel = panelOf(page)
+  await expect(panel.locator('cl-island[c="tabs"][data-cl-ready]').first()).toBeAttached()
+  await expect(panel.getByRole('tab', { name: 'Routes' })).toHaveAttribute('aria-selected', 'true')
+  await expect(panel.getByRole('region', { name: 'Selected route' })).toContainText('/admin')
+})
+
 test('the Routes tab filters to pages or endpoints, with a count each, and the search applies within the filter', async ({ page }) => {
   const panel = await open(page)
   await panel.getByRole('tab', { name: 'Routes' }).click()
@@ -196,7 +259,11 @@ test('#1653: the Components and Routes lists can be searched', async ({ page }) 
 const runner = async (page: Page, pattern: RegExp) => {
   const panel = await open(page)
   await panel.getByRole('tab', { name: 'Routes' }).click()
-  await panel.getByRole('list', { name: 'Routes' }).getByRole('button', { name: pattern }).click()
+  // After a reload the route selected before is back: in a narrow panel it is shown in the list's place
+  const list = panel.getByRole('list', { name: 'Routes' }), back = panel.getByRole('button', { name: 'Back to routes' })
+  await expect(list.or(back).first()).toBeVisible()
+  if (await back.isVisible()) await back.click()
+  await list.getByRole('button', { name: pattern }).click()
   return panel.getByRole('region', { name: 'Run a request' })
 }
 
@@ -238,6 +305,18 @@ test('#1656: a sent request is kept per endpoint; it shows as fetch() and curl, 
   await page.reload()
   run = await runner(page, /^\/api\/items endpoint · POST/)
   await expect(run.getByRole('textbox', { name: 'Body (JSON)' })).toHaveValue('{ "name": "kept", "qty": 5 }')
+})
+
+test('#1857 review: Back in a narrow panel, its row filtered out meanwhile, puts focus on the search field', async ({ page }) => {
+  await page.goto('/admin')
+  const panel = await open(page)
+  await page.getByRole('complementary', { name: 'clarusjs devtools' }).evaluate((el) => { el.style.width = '400px' })
+  await panel.getByRole('tab', { name: 'Requests' }).click()
+  await panel.getByRole('list', { name: 'Requests' }).getByRole('button', { name: /GET \/admin/ }).first().click()
+  const search = panel.getByRole('searchbox', { name: 'Search requests' })
+  await search.fill('nothing-matches-this')
+  await panel.getByRole('button', { name: 'Back to requests' }).click()
+  await expect(search).toBeFocused()
 })
 
 test('#1656: the Requests tab lists the last requests and who answered each: a guard\'s redirect names the guard', async ({ page }) => {
@@ -379,6 +458,10 @@ test('the panel: an icon rail of tabs (↑ ↓ move between them), and the heade
   await page.keyboard.press('ArrowDown')
   await expect(panel.getByRole('tab', { name: 'Routes' })).toHaveAttribute('aria-selected', 'true')
   await expect(title).toHaveText('Routes', { useInnerText: true })
+  // In the floating window, one bar: the window's title bar names the tab, the panel's header is for screen readers
+  const bar = page.getByRole('complementary', { name: 'clarusjs devtools' }).getByTestId('title-bar')
+  await expect(bar).toContainText('Routes')
+  expect((await panel.locator('header.dt-header').boundingBox())!.height).toBeLessThanOrEqual(1)
   // Each icon's name shows as a tooltip on hover
   await panel.getByRole('tab', { name: 'Requests' }).hover()
   await expect(panel.getByRole('tab', { name: 'Requests' }).getByText('Requests')).toBeVisible()
@@ -483,15 +566,25 @@ test('#1722: the panel floats: dragged by its title bar, kept where it was put, 
   await page.mouse.up()
   const moved = (await win.boundingBox())!
   expect(moved.x).toBeLessThan(box.x - 200)
-  // the text's size: S by default (13px), L on choice, kept
+  // the size: S by default (14px), L on choice, kept. Icons, controls and the title bar follow it, not only text.
   const size = (px: string) => expect.poll(() => panel.locator('html').evaluate((el) => getComputedStyle(el).fontSize)).toBe(px)
-  await size('13px')
+  const icon = () => panel.getByRole('tab', { name: 'Routes' }).locator('svg').evaluate((el) => el.getBoundingClientRect().width)
+  const tab = () => panel.getByRole('tab', { name: 'Routes' }).evaluate((el) => el.getBoundingClientRect().height)
+  const close = () => win.getByRole('button', { name: 'Close the devtools' }).evaluate((el) => el.getBoundingClientRect().height)
+  await size('14px')
   await expect(win.getByRole('radio', { name: 'Small' })).toBeChecked()
+  const small = { icon: await icon(), tab: await tab(), close: await close() }
+  expect(small.icon).toBeLessThanOrEqual(16) // small icons, not 19px at every size
+  expect(small.tab).toBeGreaterThanOrEqual(24) // still a target (WCAG 2.5.8)
+  expect(small.close).toBeGreaterThanOrEqual(24)
   await win.getByRole('radio', { name: 'Large' }).check()
-  await size('18px')
+  await size('16px')
+  expect(await icon()).toBeGreaterThan(small.icon)
+  expect(await tab()).toBeGreaterThan(small.tab)
+  expect(await close()).toBeGreaterThan(small.close)
   await page.reload()
   await page.getByRole('button', { name: 'clarusjs devtools' }).click()
-  await size('18px')
+  await size('16px')
   box = (await win.boundingBox())!
   expect(Math.abs(box.x - moved.x)).toBeLessThan(2)
   await win.getByRole('button', { name: 'Close the devtools' }).click()

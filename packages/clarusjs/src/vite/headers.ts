@@ -16,6 +16,10 @@ export const defaultHeaders = (assetsDir: string): HeaderRules => ({
   '/*': { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' },
   // Vite's hashed files: a new build gives them new names, so they never change.
   [`/${assetsDir}/*`]: { 'Cache-Control': 'public, max-age=31536000, immutable' },
+  // A page's fragment (fragment navigation) and its data (client routes) hold the page's content at another URL:
+  // never indexed apart from the page (not blocked in robots.txt, so a crawler still renders the page's links)
+  '/*index.frag.html': { 'X-Robots-Tag': 'noindex' },
+  '/*__data.json': { 'X-Robots-Tag': 'noindex' },
 })
 
 export function checkHeaders(headers: HeaderRules): void {
@@ -48,13 +52,35 @@ export function headerConflicts(headers: HeaderRules, assetsDir: string): string
   return out
 }
 
-/** The default headers, then the site's, as _headers lines under the base prefix ('' or '/docs'), after public/'s. */
+/**
+ * The default headers, then the site's, as _headers lines under the base prefix ('' or '/docs'), after the _headers
+ * already in `out` (public's, or another plugin's: the build removes the last build's first).
+ */
 export function writeHeaders(out: string, headers: HeaderRules, prefix: string, assetsDir: string): void {
   checkHeaders(headers)
-  const rules = [...Object.entries(defaultHeaders(assetsDir)), ...Object.entries(headers)]
-  const lines = rules.map(([pattern, set]) => `${prefix}${pattern}\n${Object.entries(set).map(([k, v]) => `  ${k}: ${v}\n`).join('')}`)
-  const file = resolve(out, '_headers')
-  writeFileSync(file, (existsSync(file) ? readFileSync(file, 'utf8').replace(/\n?$/, '\n') : '') + lines.join(''))
+  const own = existsSync(resolve(out, '_headers')) ? readFileSync(resolve(out, '_headers'), 'utf8').replace(/\n?$/, '\n') : ''
+  const text = (rules: HeaderRules) => Object.entries(rules).map(([pattern, set]) => `${prefix}${pattern}\n${Object.entries(set).map(([k, v]) => `  ${k}: ${v}\n`).join('')}`).join('')
+  const site = text(headers)
+  writeFileSync(resolve(out, '_headers'), own + text(defaultHeaders(assetsDir)) + site + copyRules(own + site))
+}
+
+/**
+ * Every build writes a page's <path>.html copy, which a static host may serve as it is: a rule for a page's exact path,
+ * one ending in a literal segment ('/admin', '/admin/', '/docs/v1.2', a page '/report.html'), covers its copy too, from
+ * the headers option and public/_headers alike (#1857 review). A rule ending in a wildcard ('/admin/*') or a
+ * placeholder ('/blog/:slug', a whole segment: 'hello.html' too) covers the copies already. One for a file
+ * ('/feed.xml.html') matches nothing: harmless. @internal
+ */
+export function copyRules(text: string): string {
+  let out = '', copying = false
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim() || line.trim().startsWith('#')) continue
+    if (/^\s/.test(line)) { if (copying) out += `${line}\n`; continue }
+    const pattern = line.trim().replace(/(.)\/$/, '$1')
+    copying = /\/[^/*:][^/*]*$/.test(pattern)
+    if (copying) out += `${pattern}.html\n`
+  }
+  return out
 }
 
 export type ParsedRule = { regex: RegExp; headers: [string, string][] }

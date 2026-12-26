@@ -20,6 +20,8 @@ test('#836 P2, #838 P4: the sent store and the seeded query show from the first 
   // the islands that share the members work from their one copy
   await page.getByRole('button', { name: '40 members' }).click()
   await expect(page.locator('[data-part="roles"]')).toHaveText('· 4 roles')
+  // its own island: attached before a choice, which it would otherwise reset as it attaches
+  await expect(page.locator('cl-island[c="team-members"]')).toHaveAttribute('data-cl-ready', '')
   await page.getByLabel('Role').selectOption('Design')
   await expect(page.locator('[data-part="members"] li')).toHaveCount(10)
   expect(asked).toEqual([])

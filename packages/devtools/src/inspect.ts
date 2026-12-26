@@ -1,13 +1,39 @@
 // How the panel shows the tree (#1652, #1653): names, badges, values as text, and the tree as rows.
-import type { TreeNode } from './tree.ts'
+import type { IslandInfo, TreeNode } from './tree.ts'
+
+/** What naming a node needs: a page node (bridge.ts) or a tree node. */
+type Named = Pick<TreeNode, 'file'> & { island?: Pick<IslandInfo, 'attach' | 'status'> }
 
 export const UNKNOWN = "a component the dev server doesn't know"
-export const nameOf = (n: TreeNode): string => n.file?.split('/').pop() ?? 'unknown component'
-export const badgeOf = (n: TreeNode): string => (n.island ? `island · ${n.island.attach} · ${n.island.status}` : 'static')
+export const nameOf = (n: Named): string => n.file?.split('/').pop() ?? 'unknown component'
+export const badgeOf = (n: Named): string => (n.island ? `island · ${n.island.attach} · ${n.island.status}` : 'static')
 
-/** Island data as text: what JSON can't show (Map, Set, BigInt, undefined) in a readable form. */
-export const show = (value: unknown): string => value === undefined ? '—' : typeof value === 'string' ? value
-  : JSON.stringify(value, (_, v: unknown) => typeof v === 'bigint' ? `${v}n` : v instanceof Map ? Object.fromEntries(v) : v instanceof Set ? [...v] : v === undefined ? null : v)
+/**
+ * Island data as text: what JSON can't show (Map, Set, BigInt, undefined) in a readable form. State that holds itself
+ * shows the loop as "[circular]", and a value that can't be read at all (a toJSON that throws) as "[unreadable]":
+ * page() formats every island, so one never fails the rest (#1857 review).
+ */
+export function show(value: unknown): string {
+  if (value === undefined) return '—'
+  if (typeof value === 'string') return value
+  // the objects above the value being written, each as written and as it was (a Map is written as an object): one of
+  // them met again is a loop (a value shared twice isn't)
+  const above: { written: object; was: object }[] = []
+  try {
+    return JSON.stringify(value, function (this: object, _, v: unknown) {
+      while (above.length && above.at(-1)!.written !== this) above.pop()
+      if (typeof v === 'bigint') return `${v}n`
+      if (v === undefined) return null
+      if (typeof v !== 'object' || v === null) return v
+      if (above.some((a) => a.was === v)) return '[circular]'
+      const written = v instanceof Map ? Object.fromEntries(v) : v instanceof Set ? [...v] : v
+      above.push({ written, was: v })
+      return written
+    })
+  } catch {
+    return '[unreadable]'
+  }
+}
 
 /** The tree as rows, each with its depth, in page order. */
 export function flatten(roots: TreeNode[]): { node: TreeNode; depth: number }[] {
@@ -37,6 +63,10 @@ export const routeBadge = (r: DevRoute): string => r.kind === 'endpoint'
 
 const EACH = 'on the server, for each request'
 /** Where each part of a route runs, as lines (guide/rendering-modes, guide/auth: guards). */
+/** Routes for reading, by path: numbers compared as numbers (page-4 before page-39), case ignored. The dev server
+ * answers in the order it matches them, which reads as random in a long list. */
+export const byPath = (a: string, b: string): number => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' })
+
 export function runsOf(r: DevRoute): string[] {
   if (r.kind === 'endpoint') return [`runs ${EACH}`]
   // A client route's data is written at build, unless guards cover it: then it's answered per request, after them.
@@ -51,7 +81,7 @@ export function runsOf(r: DevRoute): string[] {
 
 /** A badge's colour (panel.css data-tone). */
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info'
-export const toneOf = (n: TreeNode): Tone => !n.island ? 'neutral' : n.island.status === 'error' ? 'danger' : n.island.status === 'waiting' ? 'warning' : 'accent'
+export const toneOf = (n: Named): Tone => !n.island ? 'neutral' : n.island.status === 'error' ? 'danger' : n.island.status === 'waiting' ? 'warning' : 'accent'
 export const routeTone = (r: DevRoute): Tone => r.kind === 'endpoint' ? 'success' : r.mode === 'server' ? 'accent' : r.mode === 'client' ? 'info' : 'neutral'
 
 /**

@@ -387,7 +387,7 @@ instances as island props are a **compile error**.
 A server-rendered page (a fragment too) may end with one data block, written only when it has something in it:
 
 ```html
-<script type="application/json" id="cl-data">{"t":[[{"id":1,"name":"Ada"},…]],"s":{"cart":[…]},"c":[[["user",7],{"id":7,…}]],"at":1767052800000}</script>
+<script type="application/json" id="cl-data">{"t":[[{"id":1,"name":"Ada"},…]],"s":{"cart":[…]},"c":[[["user",7],{"id":7,…}]]}</script>
 ```
 
 It carries, in the serializer's tagged JSON (`runtime/serialize.ts`, the format of `p` and `s`):
@@ -397,14 +397,14 @@ It carries, in the serializer's tagged JSON (`runtime/serialize.ts`, the format 
 | `t` | **the table**: values the page's islands share. A prop or state value refers to entry `N` with the tag `{"$cl":"r","v":N}`, anywhere a value can be (a prop, a row, a `Map` value); an entry may refer to an earlier one |
 | `s` | **stores** sent to the browser, by key: `state(v, { key: 'cart' })`, as the request left them |
 | `c` | **cache seeds**: `[key, value]` pairs given by `seed(query, params, value)` (`clarusjs/fetch/cache`) in `load()` or `<script server>` |
-| `at` | the render time (ms since the epoch), the seeds' age |
 
-**Hoisting.** The server collects every island's `p` and `s` values while it renders, then writes the page. An object
-or array goes to the table when the page reaches it twice (two islands, an outer and an inner island, a prop and the
-`state()` made from it: the same object, by identity, at any depth), or when it is a prop's or a state value's whole
-value and its JSON is over 1 KB (written once in JSON, not escaped into an attribute). Everything else stays inline,
-as before: a page whose islands get small, unshared props has no block, and an attribute that holds no reference is
-read exactly as before. Cycles are still refused, with their path. Islands rendered in the browser (client routes,
+**Hoisting.** The server collects every island's `p` and `s` values while it renders, then writes the page. A prop's
+or a state value's whole value (an object or array) goes to the table when its JSON is over 1 KB: written once in JSON,
+not escaped into an attribute. After that, the same object anywhere a value can be (another island's prop, a nested
+island's, the `state()` made from it, a seed, a sent store) is a reference to that entry, while its JSON is still what
+the entry holds: one changed since gets a new entry, and what was given before stays as it was. Small values, and a
+part of an entry (`rows[3]`) given on its own, stay inline, as before: a page whose islands get small props has no
+block, and an attribute that holds no reference is read exactly as before. Cycles are still refused, with their path. Islands rendered in the browser (client routes,
 an island's re-rendered child) and renders outside a request (no `__clScope`) write everything inline.
 
 **Reading.** The loader reads the block before it imports any island module (so a store module finds its value as
@@ -426,10 +426,11 @@ keyed store (an unkeyed one still renders its initial value), and the request's 
 author's (`perPage()` resets to it). An unkeyed store is never sent: it renders its initial value, and a server
 write to it stays in that request, as before. What is sent to a visitor's page is marked, as a public context key is.
 
-**Seeds.** `seed(query, params, value)` puts `value` in the request's seeds under the query's key for `params`. In
-the browser, an entry is set from a seed when it has none or its own is older than `at`, so data the server rendered
-now beats an older answer in the tab's cache, and a `resource()` on that key starts from it with no request. `stale`
-counts from `at`.
+**Seeds.** `seed(query, params, value)` puts `value` in the request's seeds under the query's key for `params`. The
+browser times a block's seeds by its own clock, as the block arrives (a server's clock is never compared with a
+browser's), and applies them before its next cache look-up or `invalidate()`: an entry is set from a seed when it has
+none or its own is older than the block's arrival, so data the server just rendered beats an older answer in the
+tab's cache, and a `resource()` on that key starts from it with no request. `stale` counts from the arrival.
 
 ### Client routes
 
@@ -865,7 +866,7 @@ $ clarusjs explain /users/42
 - **Data** comes from the `clarusjs` plugin's `api` (routes, endpoints, the page graph, scope ids to files), which the devtools plugin reads. `clarusjs` gains no option and no dependency for it.
 - **Transport** is Vite's HMR channel with custom events (`clarusjs:devtools` for requests, `clarusjs:routes` when the route list changes). Nothing else listens on a port.
 - **In the page**, the dev server injects one script (where it injects `@vite/client`) when the devtools plugin is present: a toggle button and an element picker. The picker is plain DOM code in a shadow root and doesn't use the app's runtime. Everything else it needs is already in the HTML: `cl-c-<id>` classes on every component, and `<cl-island c src p s a>` with `data-cl-ready` or `data-cl-error`. The HTML contract (§5) doesn't change.
-- **The panel** is a clarusjs app, prebuilt into the package and served at `/__clarusjs/devtools/` in a same-origin iframe, so its CSS, scripts and islands stay apart from the page's loader.
+- **The panel** is a clarusjs app, prebuilt into the package and served at `/__clarusjs/devtools/` in a same-origin iframe, so its CSS, scripts and islands stay apart from the page's loader. It reaches the page only through the bridge (`src/bridge.ts`, `window.__clarusjsDevtools`, set by `src/ui.ts`): plain data in and out, the page's answers as promises, events through `on()`. The page reads its own DOM (the component tree, the head) and names each node by an id, so no element crosses over. A panel in another window, such as a browser extension's, can then use the same bridge through messages.
 
 Rules, each a test:
 

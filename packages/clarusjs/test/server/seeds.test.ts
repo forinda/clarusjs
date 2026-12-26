@@ -8,17 +8,16 @@ import { parse } from '../../src/runtime/serialize.ts'
 const user = query('seed-srv-user', async (id: number): Promise<{ id: number; name?: string; at?: Date }> => ({ id }))
 const block = (html: string) => /<script type="application\/json" id="cl-data">([\s\S]*?)<\/script>/.exec(html)?.[1]
 
-test('#838 P4: seeds go into the page data block with the render time; outside a page render seed() does nothing', async () => {
+test('#838 P4: seeds go into the page data block; outside a page render seed() does nothing', async () => {
   seed(user, 1, { id: 1, name: 'nobody' }) // no request: nothing
   const h = createHandler({
     '/src/pages/index.tscl': async () => ({ render: () => { seed(user, 7, { id: 7, name: 'Ada', at: new Date('2026-01-02') }); return '<main></main>' } }),
     '/src/pages/none.tscl': async () => ({ render: () => '<main></main>' }),
   }, { modes: { '/': 'server', '/none': 'server' } })
-  const before = Date.now()
   const [html, none] = await Promise.all(['/', '/none'].map(async (p) => (await h.fetch(new Request(`https://x.test${p}`))).text()))
-  const data = JSON.parse(block(html!)!) as { c: unknown; at: number }
+  const data = JSON.parse(block(html!)!) as { c: unknown; at?: number }
   expect(parse(JSON.stringify(data.c))).toEqual([[['seed-srv-user', 7], { id: 7, name: 'Ada', at: new Date('2026-01-02') }]])
-  expect(data.at).toBeGreaterThanOrEqual(before)
+  expect(data.at).toBeUndefined() // the browser times seeds by its own clock
   expect(block(none!)).toBeUndefined()
 })
 

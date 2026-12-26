@@ -11,15 +11,17 @@ body { margin: 0; font: var(--ui-font-size)/1.45 var(--ui-font); -webkit-font-sm
   font: var(--ui-weight-semibold) 0.8125rem var(--ui-font);
 }
 .dt-logo {
-  flex: none; --logo-deep: var(--ui-accent); --logo-knock: var(--ui-bg);
+  flex: none; width: 1.25rem; height: 1.25rem; --logo-deep: var(--ui-accent); --logo-knock: var(--ui-bg);
   --logo-glass: color-mix(in oklab, var(--ui-accent) 14%, transparent);
 }
 .dt-header small { color: var(--ui-muted); font-weight: var(--ui-weight-regular); }
 
 /* The shell (the approved canvas): a header naming the tab shown, an icon rail of tabs on the left, the tab beside it.
    The panel's tabs are the outermost tabs group (the runner's code tabs sit inside a tab). */
-.dt-header { flex: none; padding: 0 var(--ui-space-4); height: 46px; border-bottom: 1px solid var(--ui-border); }
+.dt-header { flex: none; padding: 0 0.75rem; height: 2.25rem; border-bottom: 1px solid var(--ui-border); }
 .dt-sep { color: var(--ui-border); }
+/* In the floating window its title bar names the tab: the header stays for screen readers (the hub's dock shows it). */
+html[data-in-window] .dt-header { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .dt-title { margin: 0; font: inherit; }
 /* Only the shown tab's name: CSS follows the tabs' own aria-selected, so the header needs no script. */
 .dt-title > span { display: none; }
@@ -30,23 +32,26 @@ body:has(#devtools-tab-diagnostics[aria-selected='true']) .dt-title > [data-tab=
 body:has(#devtools-tab-head[aria-selected='true']) .dt-title > [data-tab='head'],
 body:has(#devtools-tab-plugins[aria-selected='true']) .dt-title > [data-tab='plugins'] { display: inline; }
 
-[data-part='tabs']:not([data-part='tabs'] *) { height: calc(100vh - 46px); display: grid; grid-template-columns: 56px minmax(0, 1fr); }
+/* Sized in rem throughout: the size setting (S, M, L: the root's font size) scales icons and controls with the text. */
+body { display: flex; flex-direction: column; height: 100vh; }
+[data-part='tabs']:not([data-part='tabs'] *) { flex: 1; min-height: 0; display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); }
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] {
-  display: flex; flex-direction: column; align-items: center; gap: var(--ui-space-1); padding: 10px 8px;
+  display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.5rem 0.25rem;
   border-right: 1px solid var(--ui-border); background: color-mix(in srgb, var(--ui-fg) 3%, var(--ui-bg));
 }
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list']::after { display: none; } /* ui.css's sliding underline: the rail marks a tab by its fill */
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab'] {
-  position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; margin: 0;
-  border: 0; border-radius: 10px; background: transparent; color: var(--ui-muted); cursor: pointer;
+  position: relative; display: grid; place-items: center; width: 2rem; height: 2rem; min-height: 0; padding: 0; margin: 0;
+  border: 0; border-radius: 0.45rem; background: transparent; color: var(--ui-muted); cursor: pointer;
 }
+[data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab'] > svg { width: 1.0625rem; height: 1.0625rem; }
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab']:hover { color: var(--ui-fg); background: color-mix(in srgb, var(--ui-fg) 6%, transparent); }
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab'][aria-selected='true'] { color: var(--ui-accent); background: color-mix(in srgb, var(--ui-accent) 14%, transparent); }
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab']:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 1px; }
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='panel'] { grid-column: 2; grid-row: 1; min-height: 0; overflow: auto; padding: var(--ui-space-4) var(--ui-space-4) var(--ui-space-6); container-type: inline-size; }
 /* A rail icon's name: its accessible name, shown beside it on hover and focus. */
 .dt-tip {
-  position: absolute; left: calc(100% + 8px); top: 50%; translate: 0 -50%; z-index: 2; padding: 3px 8px; border-radius: 6px;
+  position: absolute; left: calc(100% + 0.5rem); top: 50%; translate: 0 -50%; z-index: 2; padding: 0.2rem 0.5rem; border-radius: 0.35rem;
   background: var(--ui-fg); color: var(--ui-bg); font: var(--ui-weight-medium) 0.75rem var(--ui-font); white-space: nowrap;
   pointer-events: none; opacity: 0; transition: opacity var(--ui-duration-fast) var(--ui-ease-standard);
 }
@@ -54,8 +59,8 @@ body:has(#devtools-tab-plugins[aria-selected='true']) .dt-title > [data-tab='plu
 .dt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* The error count on the Diagnostics icon */
 .dt-count {
-  position: absolute; top: 3px; right: 2px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px;
-  background: var(--ui-danger); color: var(--ui-bg); font: 700 10px/15px var(--ui-font); text-align: center;
+  position: absolute; top: 0.1rem; right: 0; min-width: 1rem; height: 1rem; padding: 0 0.25rem; border-radius: 0.5rem;
+  background: var(--ui-danger); color: var(--ui-bg); font: 700 0.6875rem/1rem var(--ui-font); text-align: center;
 }
 .dt-count[hidden] { display: none; }
 
@@ -72,7 +77,7 @@ body:has(#devtools-tab-plugins[aria-selected='true']) .dt-title > [data-tab='plu
 /* Buttons */
 .dt-btn {
   display: inline-flex; align-items: center; gap: var(--ui-space-1);
-  padding: var(--ui-space-1) var(--ui-space-3); min-height: 28px;
+  padding: 0.2rem 0.65rem; min-height: 1.75rem;
   border: 1px solid var(--ui-border); border-radius: var(--ui-radius-sm);
   background: var(--ui-raised); color: var(--ui-fg);
   font: var(--ui-weight-medium) 0.8125rem var(--ui-font); cursor: pointer;
@@ -86,7 +91,7 @@ body:has(#devtools-tab-plugins[aria-selected='true']) .dt-title > [data-tab='plu
 
 /* Badges: a tone each, readable on both themes. */
 .dt-badge {
-  display: inline-flex; align-items: center; padding: 0 var(--ui-space-2); height: 18px; border-radius: 999px;
+  display: inline-flex; align-items: center; padding: 0 0.45rem; height: 1.3rem; border-radius: 999px;
   font: var(--ui-weight-medium) 0.6875rem var(--ui-font); white-space: nowrap;
   --tone: var(--ui-muted);
   color: var(--tone); background: color-mix(in srgb, var(--tone) 13%, var(--ui-bg));
@@ -103,7 +108,7 @@ body:has(#devtools-tab-plugins[aria-selected='true']) .dt-title > [data-tab='plu
 .dt-rows > li + li { border-top: 1px solid color-mix(in srgb, var(--ui-border) 55%, transparent); }
 .dt-row {
   display: flex; align-items: center; gap: var(--ui-space-2); width: 100%;
-  padding: 6px var(--ui-space-3) 6px calc(var(--ui-space-3) + var(--depth, 0) * 16px);
+  padding: 0.3rem 0.65rem 0.3rem calc(0.65rem + var(--depth, 0) * 1rem);
   border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .dt-row:hover { background: color-mix(in srgb, var(--ui-accent) 7%, var(--ui-bg)); }
@@ -146,7 +151,7 @@ body:has(#devtools-tab-plugins[aria-selected='true']) .dt-title > [data-tab='plu
 .dt-go > :first-child { flex: 1; min-width: 0; }
 .dt-go [data-part='combobox'], .dt-go [data-part='field'] { width: 100%; }
 .dt-input {
-  width: 100%; min-height: 32px; padding: var(--ui-space-1) var(--ui-space-2); border: 1px solid var(--ui-input); border-radius: var(--ui-radius-sm);
+  width: 100%; min-height: 1.875rem; padding: 0.2rem 0.5rem; border: 1px solid var(--ui-input); border-radius: var(--ui-radius-sm);
   background: var(--ui-bg); color: var(--ui-fg); font: 0.75rem var(--ui-font-mono);
 }
 .dt-input:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 1px; }
@@ -170,8 +175,8 @@ body:has(#devtools-tab-plugins[aria-selected='true']) .dt-title > [data-tab='plu
 
 /* Search over a list */
 .dt-search {
-  margin-bottom: var(--ui-space-2); padding-left: 30px; font-family: var(--ui-font);
-  background: var(--ui-bg) no-repeat 9px 50% / 14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23869595' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+  margin-bottom: var(--ui-space-2); padding-left: 1.9rem; font-family: var(--ui-font);
+  background: var(--ui-bg) no-repeat 0.6rem 50% / 0.9rem url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23869595' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
 }
 .dt-search + .dt-empty { margin-bottom: var(--ui-space-3); }
 .dt-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -288,4 +293,31 @@ body:has(#devtools-tab-plugins[aria-selected='true']) .dt-title > [data-tab='plu
   .dt-run[data-layout='side'] .dt-run-panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   .dt-run[data-layout='side'] .dt-answer, .dt-run[data-layout='side'] .dt-answer-empty { border-left: 1px solid var(--ui-border); border-top: 0; position: sticky; top: 0; }
   .dt-run[data-layout='side'] .dt-answer-empty { display: block; margin: 0; padding: var(--ui-space-3); }
+}
+
+/* A list and the selected item (Routes, Requests, Page): side by side once the panel is 640px wide, each scrolling on
+   its own, the list's search kept in view; narrower, the list, then the item in its place with a way back. */
+[data-part='tabs']:not([data-part='tabs'] *) > [data-part='panel']:has(.dt-md) { padding: 0; overflow: hidden; }
+[data-part='panel']:has(.dt-md) > :is(section, cl-island) { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+[data-part='panel']:has(.dt-md) :is(.page-tab, .routes-tab, .requests-tab) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+:is(.page-tab, .routes-tab, .requests-tab) > .dt-bar { flex: none; margin: 0; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--ui-border); }
+.dt-md { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
+.dt-md-list, .dt-md-detail { min-width: 0; min-height: 0; overflow: auto; padding: 0 0.75rem 0.75rem; }
+.dt-md-detail { padding-top: 0.75rem; }
+.dt-md-list > :is(.dt-filter-bar, .dt-search) { position: sticky; top: 0; z-index: 1; margin: 0 -0.75rem 0.5rem; padding: 0.6rem 0.75rem; background: var(--ui-bg); }
+.dt-md-list > .dt-search { width: calc(100% + 1.5rem); background-position: 1.35rem 50%; padding-left: 2.65rem; border-width: 0 0 1px; border-radius: 0; }
+.dt-md-list > :first-child:not(.dt-filter-bar, .dt-search) { margin-top: 0.75rem; }
+.dt-md-list > .dt-rows { margin-bottom: 0; }
+.dt-md-detail > .dt-card { border-radius: var(--ui-radius); }
+.dt-card-head h2:focus { outline: none; }
+.dt-back { display: none; flex: none; }
+@container (min-width: 640px) {
+  .dt-md { grid-template-columns: minmax(14rem, 38%) minmax(0, 1fr); }
+  .dt-md-detail { border-left: 1px solid var(--ui-border); }
+  .dt-md:not([data-open]) > .dt-md-detail { display: grid; place-items: center; color: var(--ui-muted); }
+}
+@container (max-width: 639.98px) {
+  .dt-md[data-open] > .dt-md-list { display: none; }
+  .dt-md:not([data-open]) > .dt-md-detail { display: none; }
+  .dt-back { display: inline-flex; }
 }

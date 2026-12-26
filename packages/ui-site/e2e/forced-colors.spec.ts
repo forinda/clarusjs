@@ -106,6 +106,8 @@ for (const [name, route, sel, attr, on, off] of [
     await page.goto(route)
     const items = page.locator(sel)
     await items.nth(1).waitFor()
+    // its island attached first: attaching writes the state attribute this test sets (a CI run under load attached later)
+    await expect(items.first().locator('xpath=ancestor::cl-island[1]')).toHaveAttribute('data-cl-ready', '')
     await items.first().evaluate((_, [sel, attr, on, off]) => {
       const [a, b] = document.querySelectorAll(sel!)
       a!.setAttribute(attr!, on!)

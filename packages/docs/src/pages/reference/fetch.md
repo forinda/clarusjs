@@ -279,22 +279,23 @@ import { seed } from 'clarusjs/fetch/cache'
 seed<P, T>(query: Query<P, T>, params: P, value: T): void
 ```
 
-On the server, in a `load()`, a component's loader or a `<script server>`: sends `value` to the browser as `query`'s cached answer for `params`, in the page's data block with the time the page was rendered. A resource of that query and those params starts from it with no request. It replaces an answer the tab cached before the page was rendered (from an earlier visit), and not one cached after. `stale` counts from the render. In the browser, and outside a page render, it does nothing.
+On the server, in a `load()`, a component's loader or a `<script server>`: sends `value` to the browser as `query`'s cached answer for `params`, in the page's data block. The browser stores it as the page arrives, timed by its own clock: it replaces an answer the tab cached before (from an earlier visit), and not one cached after. A resource of that query and those params then starts from it with no request while it's fresh: with `stale`, until `stale` ms after the page arrived (`stale: 0` asks at once); without, until something marks it stale (`invalidate()`). In the browser, and outside a page render, it does nothing.
 
 ```ts
 // src/pages/users/[id].load.ts
 import { seed } from 'clarusjs/fetch/cache'
 import { user } from '../../queries.ts'
+import { findUser } from '../../db.ts' // your data access: (id: number) => Promise<User>
 
 export async function load({ params }: { params: { id: string } }) {
-  const u = await db.users.find(Number(params.id))
-  seed(user, u.id, u) // the island's user.resource(() => id) needs no request
+  const u = await findUser(Number(params.id))
+  seed(user, u.id, u) // the island's user.resource(() => id) needs no request while the answer is fresh
   return { id: u.id }
 }
 ```
 
-- **A resource renders on the server before it's answered:** its loading state is in the HTML, and the seeded answer shows once the island attaches, with no request. To have the answer in the HTML too, pass it as a prop as well: the page sends one copy.
-- **Seeds are public:** they are in the page's HTML. Private-looking keys (`password`, `apiKey`…) are warned about, as in island props.
+- **A resource renders on the server before it's answered:** its loading state is in the HTML, and the seeded answer shows once the island attaches. To have the answer in the HTML too, pass it as a prop as well: when its JSON is over 1 KB, the prop goes into the page's table and the seed refers to it, so the page sends one copy; a smaller one is sent twice, inline in the prop and in the seed.
+- **Seeds are public:** they are in the page's HTML. Private-looking keys (`password`, `apiKey`…) are warned about, as in island props: on the route's first render, the one the server checks.
 
 ## batch()
 

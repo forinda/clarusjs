@@ -90,3 +90,13 @@ test('#837 P1: the encoder writes a reference where ref() names an entry, and th
   const refs = new Map<object, number>([[shared, 4]])
   expect(encodeWith({ a: shared, b: [shared], c: { id: 1 } }, (v) => refs.get(v))).toBe('{"a":{"$cl":"r","v":4},"b":[{"$cl":"r","v":4}],"c":{"id":1}}')
 })
+
+test('#1857 review: encodeWith() inside a ref callback keeps the outer callback: later siblings still refer', async () => {
+  const { encodeWith } = await import('../../src/runtime/serialize.ts')
+  const a = { text: 'a' }, b = { text: 'b' }
+  const ref = (o: object) => {
+    encodeWith(o, () => undefined) // a check that encodes the value again, as refIn() does
+    return o === a ? 0 : o === b ? 1 : undefined
+  }
+  expect(encodeWith({ a, b }, ref)).toBe('{"a":{"$cl":"r","v":0},"b":{"$cl":"r","v":1}}')
+})

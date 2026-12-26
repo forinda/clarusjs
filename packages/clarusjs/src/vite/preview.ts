@@ -6,6 +6,7 @@ import { resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { PreviewServer } from 'vite'
 import { canonical, headersFor, readHeaders } from './headers.ts'
+import { alias, aliasTarget, isCopy } from './one-url.ts'
 import { acceptsEncoding, bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from './node.ts'
 import { SERVER_OUT } from './shared.ts'
 
@@ -26,6 +27,30 @@ export function configurePreview(server: PreviewServer): () => void {
       return res.end('Bad Request: malformed URL')
     }
     const inBase = url === base.slice(0, -1) ? '/' : url.startsWith(base) ? '/' + url.slice(base.length) : undefined
+    // One URL per page (SEO), as `clarusjs serve` answers: a built page's path with a trailing slash is a 301 to it without.
+    // ponytail: built pages only; a server route's slash form is answered as it is (serve redirects it too).
+    const read = req.method === 'GET' || req.method === 'HEAD'
+    // The other forms of a page's URL too (one-url.ts), as serve answers them: its <path>.html copy (written for static
+    // hosts), its own <path>/index.html, their .br / .gz; a 301 to the page, so its _headers rules apply. Not a public
+    // <path>.html of its own (#1857 review). Only a path already in its one form (no //, \, dot segments): //x/ would
+    // redirect to //x, another host.
+    const a = read && inBase !== undefined && canonical(url) === url && !/\/\/|\\/.test(url) ? alias(inBase) : undefined
+    const sent = (req.url ?? '/').split('?')[0]!
+    const to = a && aliasTarget(sent, inBase!, a)
+    const page = a && resolve(outDir, `.${a.page}/index.html`)
+    const copy = a?.copy && resolve(outDir, `.${a.copy}`)
+    if (a && page && page.startsWith(outDir + sep) && existsSync(page) && (!copy || isCopy(existsSync(copy) ? copy : undefined, page))) {
+      // escaped (/guide/index%2ehtml): no clean redirect to make, and served it would miss the page's rules
+      if (to === undefined) {
+        res.statusCode = 400
+        res.setHeader('content-type', 'text/plain; charset=utf-8')
+        return res.end('Bad Request: an escaped form of a page\'s URL')
+      }
+      const query = (req.url ?? '').split(/\?(.*)/s)[1]
+      res.statusCode = 301
+      res.setHeader('location', to + (query === undefined ? '' : `?${query}`))
+      return res.end()
+    }
     if (inBase !== undefined) {
       // A built page wins; anything else (assets, /x.css) falls through to Vite's static files.
       const file = resolve(outDir, `.${inBase.replace(/\/?$/, '/')}index.html`)

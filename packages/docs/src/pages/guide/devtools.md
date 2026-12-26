@@ -44,9 +44,9 @@ The entry opens the same panel, and Vite DevTools' own shortcut (Shift+Alt+D) op
 
 ## Open the panel
 
-In `vite dev`, each page gets a small **cl** button in a corner. Click it, or press **Alt+Shift+D**, to open the panel in a window over the page; do the same, or its **×**, to close it. Drag the button anywhere: it stays where you left it, in every page. Move the window by its title bar and resize it from its corner; it keeps its place and size too. **S**, **M** and **L** in the title bar set its text size (small by default).
+In `vite dev`, each page gets a small **cl** button in a corner. Click it, or press **Alt+Shift+D**, to open the panel in a window over the page; do the same, or its **×**, to close it. Drag the button anywhere: it stays where you left it, in every page. Move the window by its title bar and resize it from its corner; it keeps its place and size too. **S**, **M** and **L** in the title bar set its text size (small by default). Icons and controls grow with the text. The title bar names the tab shown.
 
-The panel has four tabs: **Page**, **Routes**, **Requests** and **Diagnostics**. Each has a search field that filters its list.
+The tabs run down the left edge: **Page**, **Routes**, **Requests**, **Diagnostics**, **Head and SEO** and **Plugins**. Each has a search field that filters its list. In a window 640 px wide or more, the list and the selected item sit side by side, and each scrolls on its own. In a narrower one, the item takes the list's place, and **Back** returns to the list. Each list is one Tab stop: ↑ and ↓ move between its rows, and Home and End jump to the first and last. A page reload keeps the tab shown and the route selected, for that browser tab.
 
 ## Page: components and islands
 
@@ -66,7 +66,7 @@ The tree is read from the page's own HTML. So a component whose root element is 
 
 ## Routes: every page and endpoint
 
-The Routes tab lists every page and endpoint. **All**, **Pages** and **Endpoints** above the list show one kind, each with its count, and the search looks within the kind you chose. For each route, it shows the render mode ([Rendering modes](/guide/rendering-modes)), the layouts and guards that apply, the loaders, the islands it may ship, and where each part runs. The list updates when you add or remove a page.
+The Routes tab lists every page and endpoint, by path (`/page-4` before `/page-39`). **All**, **Pages** and **Endpoints** above the list show one kind, each with its count, and the search looks within the kind you chose. For each route, it shows the render mode ([Rendering modes](/guide/rendering-modes)), the layouts and guards that apply, the loaders, the islands it may ship, and where each part runs. The list updates when you add or remove a page.
 
 To open a route, pick a path in **Path** and press **Go**. A route with params lists the paths from its `entries()`, and you can type any other one.
 

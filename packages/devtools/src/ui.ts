@@ -2,41 +2,46 @@
 // and the element picker's outline and label. Plain DOM in a shadow root: the page's CSS doesn't reach in, and nothing
 // here goes through the app's runtime. The panel reaches the page through window.__clarusjsDevtools (bridge.ts).
 import { EVENTS, type Bridge } from './bridge.ts'
+import { readHead } from './head-report.ts'
+import { flatten, show } from './inspect.ts'
 import { call } from './rpc.ts'
+import { buildTree, type TreeNode } from './tree.ts'
 
 const POSITION = 'clarusjs-devtools:position'
 // #1722: the window's place and size, and its text size (S by default)
 const WINDOW = 'clarusjs-devtools:window'
 const SCALE = 'clarusjs-devtools:scale'
-const SCALES = { s: ['Small', '13px'], m: ['Medium', '16px'], l: ['Large', '18px'] } as const
+// The panel's root font size: its text, icons and controls are in rem, so all of them follow it; the title bar too.
+const SCALES = { s: ['Small', '14px'], m: ['Medium', '15px'], l: ['Large', '16px'] } as const
 type Scale = keyof typeof SCALES
 const CSS = `
-:host { all: initial; font: 13px/1.4 system-ui, sans-serif; color: #1c1c1e; }
+:host { all: initial; font: 14px/1.4 system-ui, sans-serif; color: #1c1c1e; --accent: #0b6e70; }
 * { box-sizing: border-box; }
-:focus-visible { outline: 2px solid #2f6fed; outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .toggle { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; width: 40px; height: 40px; border-radius: 50%;
   border: 1px solid #c7c7cc; background: #fff; color: inherit; display: grid; place-items: center; padding: 0; cursor: pointer; --logo-knock: #fff;
   touch-action: none; box-shadow: 0 2px 8px #0003; }
 /* #1722: a floating window, moved by its title bar and resized from its corner (both kept), over the page. */
 aside { position: fixed; z-index: 2147483646; display: flex; flex-direction: column; overflow: hidden; resize: both;
-  width: 480px; height: 600px; min-width: min(320px, 100vw); min-height: min(240px, 100vh); max-width: 100vw; max-height: 100vh;
+  font-size: var(--scale, 14px); width: 760px; height: 560px; min-width: min(320px, 100vw); min-height: min(240px, 100vh); max-width: 100vw; max-height: 100vh;
   background: Canvas; color: CanvasText; color-scheme: light dark; border: 1px solid #8886; border-radius: 10px; box-shadow: 0 12px 40px #0004; }
 aside[hidden], [hidden] { display: none; }
-.bar { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; cursor: move; user-select: none; touch-action: none;
-  border-bottom: 1px solid #8884; font: 600 12px system-ui, sans-serif; }
+/* In em: it follows the size setting, as the panel does. */
+.bar { display: flex; align-items: center; gap: 0.5em; min-height: 2.25em; padding: 0.15em 0.35em 0.15em 0.75em; cursor: move; user-select: none; touch-action: none;
+  border-bottom: 1px solid #8884; font: 600 0.8125em system-ui, sans-serif; }
 .bar .title { flex: 1; }
 .bar fieldset { display: flex; border: 0; margin: 0; padding: 0; gap: 2px; }
 .bar label { cursor: pointer; }
 .bar input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.bar label span { display: inline-block; min-width: 22px; padding: 1px 4px; border-radius: 4px; text-align: center; font-weight: 500; }
-.bar input:checked + span { background: #2f6fed; color: #fff; }
-.bar input:focus-visible + span { outline: 2px solid #2f6fed; outline-offset: 1px; }
-.bar button { border: 0; background: none; color: inherit; cursor: pointer; font: 16px/1 system-ui; padding: 2px 6px; border-radius: 4px; }
+.bar label span { display: inline-grid; place-items: center; min-width: max(24px, 2em); min-height: max(24px, 2em); border-radius: 0.35em; font-weight: 500; }
+.bar input:checked + span { background: var(--accent); color: #fff; }
+.bar input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.bar button { display: grid; place-items: center; min-width: max(24px, 2em); min-height: max(24px, 2em); border: 0; background: none; color: inherit; cursor: pointer; font: 1.25em/1 system-ui; padding: 0; border-radius: 0.3em; }
 .bar button:hover, .bar label:hover input:not(:checked) + span { background: #8883; }
 iframe { border: 0; width: 100%; flex: 1; display: block; }
 /* While dragged or resized, the panel's iframe doesn't take the pointer. */
 aside.moving iframe { pointer-events: none; }
-.outline { position: fixed; z-index: 2147483645; pointer-events: none; border: 2px solid #2f6fed; background: #2f6fed1a; border-radius: 2px; }
+.outline { position: fixed; z-index: 2147483645; pointer-events: none; border: 2px solid var(--accent); background: #0b6e701a; border-radius: 2px; }
 .label { position: fixed; z-index: 2147483647; pointer-events: none; background: #1c1c1e; color: #fff; padding: 2px 6px; border-radius: 4px; font: 12px ui-monospace, monospace; }
 @media (prefers-reduced-motion: no-preference) { .outline { transition: all 80ms ease-out; } }
 `
@@ -142,11 +147,57 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
       return void (file && file !== UNKNOWN && openInEditor(file))
     }
     setPicking(false)
-    bridge.picked = el
-    send(EVENTS.picked, { element: el })
+    chosen = el
+    send(EVENTS.picked)
   }, true)
 
-  const bridge: Bridge = { call, highlight, pick: setPicking, picked: null, openInEditor, host, base: import.meta.env.BASE_URL }
+  // The page's side of the panel's questions (bridge.ts): the tree read here, from the page's own document, and handed
+  // over as plain data; the panel names a node by its id in the last answer.
+  let nodes: TreeNode[] = []
+  let nearest: (el: Element) => TreeNode | undefined = () => undefined
+  // The selected element: a pick, or a row chosen in the panel. Kept across rebuilds (the node is found again from it).
+  let chosen: Element | undefined
+  const outlineOf = (n: TreeNode | undefined) => highlight(n ? n.elements : null)
+  const bridge: Bridge = {
+    call,
+    async page() {
+      scopes ??= await call<Record<string, string>>('components').catch(() => ({}))
+      const tree = buildTree(document.body, scopes, (el) => el === host)
+      const flat = flatten(tree.roots)
+      nodes = flat.map((r) => r.node)
+      nearest = tree.nearest
+      const now = chosen && nearest(chosen)
+      return {
+        nodes: flat.map(({ node: { kind, name, file, island }, depth }, id) => ({
+          id, depth, kind, name, file,
+          island: island && { attach: island.attach, status: island.status, props: show(island.props) ?? '—', state: show(island.state) ?? '—', live: show(island.live) ?? '—' },
+        })),
+        chosen: now ? nodes.indexOf(now) : -1,
+        path: location.pathname,
+      }
+    },
+    choose(id) {
+      chosen = nodes[id]?.elements[0]
+      outlineOf(nodes[id])
+    },
+    highlight(id) {
+      if (picking) return
+      outlineOf(id < 0 ? chosen && nearest(chosen) : nodes[id])
+    },
+    pick: setPicking,
+    openInEditor,
+    head: async () => { try { return readHead(document, location.href) } catch { return null } },
+    navigate(path) {
+      // Only a path on this site
+      if (path.startsWith('/') && !path.startsWith('//') && !path.startsWith('/\\')) location.assign(path)
+    },
+    on(event, listener) {
+      const heard = (e: Event) => listener((e as CustomEvent).detail)
+      addEventListener(event, heard)
+      return () => removeEventListener(event, heard)
+    },
+    base: import.meta.env.BASE_URL,
+  }
   ;(globalThis as { __clarusjsDevtools?: Bridge }).__clarusjsDevtools = bridge
 
   // The button: where it was left, draggable; a click opens the panel.
@@ -188,7 +239,18 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
     // The panel loads the first time it opens.
     if (open && !drawer.querySelector('iframe')) {
       const frame = Object.assign(document.createElement('iframe'), { src: '/__clarusjs/devtools/', title: 'clarusjs devtools panel' })
-      frame.addEventListener('load', () => applyScale(readScale())) // each load of the panel's page
+      // each load of the panel's page: its size, and one bar (#1722 review): the window's title bar names the tab
+      // shown, from the panel's own header, which is then for screen readers only
+      frame.addEventListener('load', () => {
+        applyScale(readScale())
+        const doc = frame.contentDocument
+        const heading = doc?.querySelector<HTMLElement>('.dt-title')
+        if (!doc || !heading) return
+        doc.documentElement.toggleAttribute('data-in-window', true)
+        const name = () => { title.textContent = `clarusjs · ${heading.innerText.trim()}` }
+        new MutationObserver(name).observe(doc.body, { subtree: true, attributes: true, attributeFilter: ['aria-selected'] })
+        name()
+      })
       drawer.append(frame)
     }
     drawer.hidden = !open
@@ -213,6 +275,7 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
     try { if (r.width) localStorage.setItem(WINDOW, JSON.stringify({ x: r.left, y: r.top, w: r.width, h: r.height })) } catch {} // storage denied: kept for this page only
   }
   const bar = drawer.querySelector<HTMLElement>('.bar')! // from the drawer: with the hub it's out of the page, and nothing here runs
+  const title = bar.querySelector<HTMLElement>('.title')!
   let move: { dx: number; dy: number } | undefined
   bar.addEventListener('pointerdown', (e) => {
     if ((e.target as Element).closest('button, label')) return
@@ -240,6 +303,7 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
   const readScale = (): Scale => { try { const v = localStorage.getItem(SCALE); return v === 'm' || v === 'l' ? v : 's' } catch { return 's' } }
   const applyScale = (scale: Scale) => {
     for (const input of drawer.querySelectorAll<HTMLInputElement>('input[name="scale"]')) input.checked = input.value === scale
+    drawer.style.setProperty('--scale', SCALES[scale][1])
     const doc = drawer.querySelector('iframe')?.contentDocument
     if (doc) doc.documentElement.style.fontSize = SCALES[scale][1]
   }

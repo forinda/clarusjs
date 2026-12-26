@@ -2,7 +2,7 @@
 // needs beside its pages: the route manifest, 404.html and 500.html, _headers and redirects, the link check, sitemap.xml
 // and robots.txt, precompressed copies, and the deploy adapter's output.
 import { endpointEntries, fromBuild, toOpenApi } from './endpoint-manifest.ts'
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
 import type { ViteBuilder } from 'vite'
 import { rootLinks, routeFromFile, routeRegex } from '../server/handler.ts'
@@ -49,7 +49,14 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     }
     checkRouteClash(builder.config.root, files)
     checkRedirects(options.redirects ?? {}, files.pages(builder.config.root).map((f) => routeFromFile(`/${relative(builder.config.root, f).split(sep).join('/')}`, files.folders)))
+    // The last build's _headers (a kept output folder, build.emptyOutDir: false) goes first: the one there once the client
+    // build has run is this build's own (public's, another plugin's), and the site's rules are added to it (#1857 review).
+    // Vite copies the public folder once per builder (a watch rebuild doesn't): public's comes back here.
+    const headersFile = resolve(builder.config.root, CLIENT_OUT, '_headers')
+    const publicHeaders = client.config.build.copyPublicDir && client.config.publicDir ? resolve(client.config.publicDir, '_headers') : ''
+    if (options.headers !== false) rmSync(headersFile, { force: true })
     await builder.build(client)
+    if (options.headers !== false && publicHeaders && existsSync(publicHeaders) && !existsSync(headersFile)) copyFileSync(publicHeaders, headersFile)
     const clientMs = lap()
     await builder.build(ssr)
     const serverMs = lap()
@@ -146,7 +153,13 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     }
     // The pages step (BuildStep): site files, before the CSP, _headers, secret check and precompression.
     const hooks = plugins.hooks ?? []
-    let flat = false // asked for in the pages step; written after its last hook, so every change reaches the copies
+    // Every site's pages as <path>.html too (SEO: one URL per page): a static host that serves a folder's index.html at
+    // /path/ and redirects /path to it (Netlify, Cloudflare, GitHub Pages) serves the canonical /path instead, and
+    // redirects /path/ to it, with no host plugin. Written after the pages step's last hook, so every change reaches
+    // the copies; a plugin's writeFlatPages() asks for what is done anyway. A copy there already is refreshed (a kept
+    // output folder's), unless it's a public file or one a plugin wrote (#1857 review).
+    const written = new Set<string>()
+    const keep = (file: string) => written.has(file) || (!!builder.config.publicDir && existsSync(resolve(builder.config.publicDir, file)))
     const siteBuild = (step: BuildStep, owner: string): SiteBuild => {
       const final = (what: string) => {
         if (step === 'pages') throw new Error(`clarusjs: ${owner}: ${what}() in the pages step: _headers is written after it; read it in package`)
@@ -158,16 +171,17 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
           const file = resolve(out, path)
           mkdirSync(dirname(file), { recursive: true })
           writeFileSync(file, text)
+          written.add(relative(out, file).split(sep).join('/'))
           // A page a pages hook writes is a page: the link check and the sitemap see it (its markers stay).
           const page = step === 'pages' && /(^|\/)index\.html$/.test(path) ? `/${path.replace(/\/?index\.html$/, '')}` : undefined
           if (page && !routes.includes(page)) { routes.push(page); pageRoutes.push(page); markers.set(page, { out: false }) }
         },
-        writeFlatPages: () => { if (step === 'pages') flat = true; else writeFlatPages(out, routes, server.map((s) => s.route)) },
+        writeFlatPages: () => { if (step !== 'pages') writeFlatPages(out, routes, server.map((s) => s.route), keep) },
         readHeaders: () => (final('readHeaders'), readHeaders(out)), headersCode: () => (final('headersCode'), headersCode(out)),
       }
     }
     for (const hook of hooks) if (hook.step === 'pages') await hook.run(siteBuild('pages', hook.owner))
-    if (flat) writeFlatPages(out, routes, server.map((s) => s.route))
+    writeFlatPages(out, routes, server.map((s) => s.route), keep)
     // Redirect pages exist (links to old paths stay valid); their anchors are the target's, so they go unchecked.
     if (options.csp && options.headers === false) throw new Error('clarusjs: csp is sent in _headers: it needs headers (not false)')
     if (options.headers !== false) {

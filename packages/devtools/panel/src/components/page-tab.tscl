@@ -5,9 +5,9 @@
 @import uiSwitch from '@clarusjs/ui-primitives/switch.tscl'
 <script lang="ts">
   import { browser, effect } from 'clarusjs/runtime'
-  import { buildTree, type TreeNode } from '#devtools/tree.ts'
-  import { bridge, EVENTS } from '#devtools/bridge.ts'
-  import { badgeOf, flatten, nameOf, show, toneOf, UNKNOWN, visible, type Tone } from '#devtools/inspect.ts'
+  import { rovingFocus } from '@clarusjs/ui-primitives/roving-focus.js'
+  import { bridge, EVENTS, type PageNode } from '#devtools/bridge.ts'
+  import { badgeOf, nameOf, show, toneOf, UNKNOWN, visible, type Tone } from '#devtools/inspect.ts'
 
   type Row = { key: number; depth: number; name: string; badge: string; tone: Tone; title: string }
   type Detail = { shown: boolean; file: string; badge: string; tone: Tone; island: boolean; why: string; props: string; state: string; live: string; ships: string }
@@ -24,24 +24,26 @@
     const keep = visible(rows.map((r) => ({ text: `${r.name} ${r.title} ${r.badge}`, depth: r.depth })), query)
     return rows.filter((_, i) => keep[i])
   })
-  // Not signals: the page's nodes (elements), the scope map, sizes from the last build, the selected element, and
-  // whether the page's picker is on (the switch follows it, and turns it on or off).
-  const page = { nodes: [] as TreeNode[], nearest: (_: Element): TreeNode | undefined => undefined, scopes: {} as Record<string, string>, shipped: null as Record<string, number> | null, chosen: undefined as Element | undefined, why: new Map<string, string>(), on: false }
+  // Not signals: the page's nodes (plain data from the page: bridge.ts), sizes from the last build, and whether the
+  // page's picker is on (the switch follows it, and turns it on or off).
+  const page = { nodes: [] as PageNode[], shipped: null as Record<string, number> | null, path: '', why: new Map<string, string>(), on: false }
 
-  function rebuild() {
+  async function rebuild() {
     const dt = bridge()
     if (!dt) return void (alone = true)
-    const tree = buildTree(parent.document.body, page.scopes, (el) => el === dt.host)
-    const flat = flatten(tree.roots)
-    page.nodes = flat.map((r) => r.node)
-    page.nearest = tree.nearest
-    rows = flat.map((r, key) => ({ key, depth: r.depth, name: nameOf(r.node), badge: badgeOf(r.node), tone: toneOf(r.node), title: r.node.file ?? UNKNOWN }))
-    const now = page.chosen ? tree.nearest(page.chosen) : undefined
-    selected = now ? page.nodes.indexOf(now) : -1
-    describe(now)
+    const snap = await dt.page()
+    page.nodes = snap.nodes
+    if (snap.path !== page.path) {
+      page.path = snap.path
+      dt.call<Record<string, number> | null>('shipped', snap.path).then((s) => { page.shipped = s; void rebuild() }, () => {})
+    }
+    rows = snap.nodes.map((n) => ({ key: n.id, depth: n.depth, name: nameOf(n), badge: badgeOf(n), tone: toneOf(n), title: n.file ?? UNKNOWN }))
+    selected = snap.chosen
+    describe(page.nodes[snap.chosen])
+    return snap.chosen
   }
 
-  function describe(n: TreeNode | undefined) {
+  function describe(n: PageNode | undefined) {
     if (!n) return void (detail = NONE)
     const size = n.name !== undefined ? page.shipped?.[n.name] : undefined
     const why = n.file ? page.why.get(n.file) : undefined
@@ -62,17 +64,29 @@
   }
 
   function select(key: number) {
-    const n = page.nodes[key]
-    page.chosen = n?.elements[0]
     selected = key
-    describe(n)
-    bridge()?.highlight(n ? n.elements : null)
+    describe(page.nodes[key])
+    bridge()?.choose(page.nodes[key] ? key : -1)
+  }
+
+  // A row chosen from the list: in a narrow panel the item takes the list's place, so focus goes to its heading; back
+  // returns to the same row
+  function choose(key: number) {
+    select(key)
+    requestAnimationFrame(() => {
+      const back = document.querySelector<HTMLElement>('.page-tab .dt-back')
+      if (back && getComputedStyle(back).display !== 'none') document.querySelector<HTMLElement>('.page-tab .dt-card-head h2')?.focus()
+    })
+  }
+  function back() {
+    const key = selected
+    select(-1)
+    // its row, or, filtered out meanwhile, the search field (#1857 review)
+    requestAnimationFrame(() => (document.querySelector<HTMLElement>(`.page-tab .dt-row[data-key="${key}"]`) ?? document.querySelector<HTMLElement>('.page-tab .dt-search'))?.focus())
   }
 
   function hover(key: number) {
-    if (picking) return
-    const n = key < 0 ? page.nodes[selected] : page.nodes[key]
-    bridge()?.highlight(n ? n.elements : null)
+    bridge()?.highlight(key)
   }
 
   function openFile() {
@@ -84,27 +98,19 @@
     if (!dt) alone = true
     else {
       let queued = false
-      const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; rebuild() }) } }
-      parent.addEventListener(EVENTS.changed, later)
+      const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; void rebuild() }) } }
+      dt.on(EVENTS.changed, later)
       // The page's picker turned on or off (here, by Escape or a pick there): the switch follows
-      parent.addEventListener(EVENTS.pick, (e) => { page.on = (e as CustomEvent<{ on: boolean }>).detail.on; picking = page.on })
+      dt.on(EVENTS.pick, (d) => { page.on = (d as { on: boolean }).on; picking = page.on })
       // The switch turned: the page's picker follows
       effect(() => { if (picking !== page.on) { page.on = picking; dt.pick(picking) } })
       // Escape stops the picker wherever the focus is: the page (ui.ts) or here, after turning the switch on
       addEventListener('keydown', (e) => { if (e.key === 'Escape' && picking) dt.pick(false) })
       // A pick selects its component and brings this tab forward (a pick from the hub's dock may come while another
-      // tab is shown, or before the panel loaded: then it's the bridge's last pick)
-      const picked = (element: Element | null) => {
-        const n = element && page.nearest(element)
-        if (!n) return
-        select(page.nodes.indexOf(n))
-        document.getElementById('devtools-tab-page')?.click()
-      }
-      parent.addEventListener(EVENTS.picked, (e) => picked((e as CustomEvent<{ element: Element }>).detail.element))
-      dt.call<Record<string, string>>('components').then((s) => { page.scopes = s; rebuild() }, () => {})
-      dt.call<Record<string, number> | null>('shipped', parent.location.pathname).then((s) => { page.shipped = s; rebuild() }, () => {})
-      rebuild()
-      picked(dt.picked ?? null)
+      // tab is shown, or before the panel loaded: then the page's selection is the pick)
+      const picked = (chosen: number) => { if (chosen >= 0) document.getElementById('devtools-tab-page')?.click() }
+      dt.on(EVENTS.picked, () => void rebuild().then((c) => picked(c ?? -1)))
+      void rebuild().then((c) => picked(c ?? -1))
     }
   }
 </script>
@@ -114,8 +120,8 @@
     <ui-switch label="Pick an element" [(checked)]="picking" />
     <span class="dt-hint">Hover the page, click to select, Alt-click to open its file, Escape to stop.</span>
   </div>
-  <div class="dt-split">
-  <div>
+  <div class="dt-md" [data-open]="detail.shown ? '' : null">
+  <div class="dt-md-list">
   @if (alone) {
     <p class="dt-empty">Open this panel from the devtools button on a page of your app.</p>
   } @else if (!rows.length) {
@@ -126,18 +132,20 @@
       <p class="dt-empty">No component matches "{{ query }}"</p>
     }
   }
-  <ul class="dt-rows" data-tree aria-label="Components" [hidden]="!shownRows.length">
+  <ul class="dt-rows" data-tree aria-label="Components" [use]="(el) => rovingFocus(el, { items: '.dt-row', orientation: 'vertical', loop: false })" [hidden]="!shownRows.length">
     @for (row of shownRows; track row.key) {
       <li [data-depth]="row.depth">
-        <button type="button" class="dt-row" [style]="'--depth: ' + row.depth" [data-depth]="row.depth" [title]="row.title" [aria-current]="row.key === selected ? 'true' : null" (click)="select(row.key)" (mouseenter)="hover(row.key)" (mouseleave)="hover(-1)"><span class="dt-name dt-grow">{{ row.name }}</span> <span class="dt-badge" [data-tone]="row.tone">{{ row.badge }}</span></button>
+        <button type="button" class="dt-row" [style]="'--depth: ' + row.depth" [data-depth]="row.depth" [title]="row.title" [data-key]="row.key" [aria-current]="row.key === selected ? 'true' : null" (click)="choose(row.key)" (mouseenter)="hover(row.key)" (mouseleave)="hover(-1)"><span class="dt-name dt-grow">{{ row.name }}</span> <span class="dt-badge" [data-tone]="row.tone">{{ row.badge }}</span></button>
       </li>
     }
   </ul>
   </div>
+  <div class="dt-md-detail">
   @if (detail.shown) {
     <section class="dt-card" aria-label="Selected component">
       <div class="dt-card-head">
-        <h2>{{ detail.file }}</h2>
+        <button type="button" class="dt-btn dt-back" aria-label="Back to components" (click)="back()">← Components</button>
+        <h2 tabindex="-1">{{ detail.file }}</h2>
         <button type="button" class="dt-btn" (click)="openFile()">Open in editor</button>
       </div>
       <div class="dt-card-body">
@@ -166,6 +174,9 @@
         }
       </div>
     </section>
+  } @else if (rows.length) {
+    <p class="dt-hint">Select a component, or pick one on the page.</p>
   }
-</div>
+  </div>
+  </div>
 </section>

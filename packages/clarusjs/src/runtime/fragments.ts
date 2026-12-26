@@ -29,7 +29,7 @@ export async function swap(
   // this one's, #923), or a body to swap with a marked region (a body only replaces a body). A 5xx, the page threw, is
   // reported (#1512 review).
   if (!res.ok || build(doc) != build(document) || (next == doc.body) != (old == document.body)) throw res.status
-  preload(doc, url) // the region's islands, and the imports the fragment lists before it (#906)
+  preload(doc, url, 1) // its island modules download alongside the stylesheets and the in-between hooks (#903), run below
   for (const title of next.querySelectorAll('title,meta[name=cl-build]')) title.remove() // some parsers leave the leading <title> (and <meta>) in the body
   // The page's stylesheets: add the ones not loaded yet to <head>, and wait for them, so nothing shows unstyled.
   // A sheet is known by its URL without the dev server's cache-buster: a hot update relinks it as href?t=…, and a
@@ -55,6 +55,10 @@ export async function swap(
   }
   await Promise.all(loading)
   if (!(await isCurrent())) return links.forEach((l) => l.u && l.remove())
+  // Its page data first (#836 P2, the loader's): a sent store's module, run by the preload, starts from this page's value.
+  // Only once the swap is still current (#1857 review): a superseded one's data never reaches the page shown.
+  ;(globalThis as { __clData?: (doc: Document) => void }).__clData?.(doc)
+  preload(doc, url) // the region's islands, and the imports the fragment lists before it (#906): downloaded already
   for (const l of have) if (l.hasAttribute('data-cl-c')) l.disabled = !links.some((n) => sheet(n) == sheet(l))
   // Persisted elements move into the new page as they are, with their state and attached islands: each of the new
   // page's spots takes the first live element with its key, if any. By spot, so a key used twice never swaps out

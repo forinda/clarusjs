@@ -57,6 +57,23 @@ export function island(name: string, src: string, props: Record<string, unknown>
 export type Table = { t: string[]; refs: Map<object, number>; c: [unknown[], unknown][] }
 const LARGE = 1024
 /**
+ * #837 P1, #1856 review: the table entry for `o`, while its JSON is still the entry's (one changed since, by a render or
+ * a load(), is no longer that entry: what an island was given before stays as it was). Checked once per call of the
+ * function it returns. @internal
+ */
+export function refIn(t: Table): (o: object) => number | undefined {
+  const checked = new Map<object, number | undefined>()
+  const ref = (o: object): number | undefined => {
+    if (checked.has(o)) return checked.get(o)
+    const i = t.refs.get(o)
+    checked.set(o, undefined) // while encoding it: no entry for itself
+    const r = i !== undefined && toBrowser(o, '', undefined, ref) === t.t[i] ? i : undefined
+    checked.set(o, r)
+    return r
+  }
+  return ref
+}
+/**
  * An island's props or state for the browser (#837 P1). In a page render with a table, a prop's or state's value whose
  * JSON is over 1 KB goes into the table once, and every value already there, anywhere in the data, is a reference
  * to it: two islands, an outer and an inner one, a prop and the state made from it, share one copy.
@@ -67,11 +84,13 @@ function send(value: Record<string, unknown>): string {
   if ((import.meta as { env?: { SSR?: boolean } }).env?.SSR === false) return toBrowser(value)
   const t = (globalThis as { __clScope?: { data?(): Table | undefined } }).__clScope?.data?.()
   if (!t) return toBrowser(value)
-  for (const [k, v] of Object.entries(value)) if (v && typeof v === 'object' && !t.refs.has(v)) {
-    const text = toBrowser(v, k, undefined, (o) => (o === v ? undefined : t.refs.get(o)))
-    if (text.length > LARGE) t.refs.set(v, t.t.push(text) - 1)
+  let ref = refIn(t)
+  for (const [k, v] of Object.entries(value)) if (v && typeof v === 'object' && ref(v) === undefined) {
+    const text = toBrowser(v, k, undefined, (o) => (o === v ? undefined : ref(o)))
+    // a new entry (an object changed since its last is this one now), and a new check for what refers to it
+    if (text.length > LARGE) t.refs.set(v, t.t.push(text) - 1), ref = refIn(t)
   }
-  return toBrowser(value, '', undefined, (o) => t.refs.get(o))
+  return toBrowser(value, '', undefined, ref)
 }
 type Spaces = { space?<T>(key: string | null, html: () => T): T }
 /** #1570: `html` with useId() ids from a data-cl-persist element's own space, by its key (see server/handler.ts). @internal */

@@ -28,6 +28,7 @@ const pages = {
   'src/pages/time.tscl': '<h1>Rendered per request</h1>',
   'src/pages/api/ping.ts': "export function GET() { return Response.json({ pong: true }, { headers: { 'x-from': 'endpoint' } }) }",
   'src/pages/404.tscl': '<h1>Nothing here</h1>',
+  'src/pages/guide/intro.tscl': '<h1>Intro</h1>',
   'public/notes.txt': 'plain text',
 }
 
@@ -103,6 +104,39 @@ describe('serve(): a built site', () => {
     expect((await raw('/x/..%2fapi/ping')).status).toBe(400)
   })
 
+  test('SEO: every build writes a page as <path>.html too, with no host plugin: static hosts serve /guide/intro, not a redirect to /guide/intro/', () => {
+    const client = resolve(root, 'dist/client')
+    expect(readFileSync(resolve(client, 'guide/intro.html'), 'utf8')).toBe(readFileSync(resolve(client, 'guide/intro/index.html'), 'utf8'))
+    expect(readdirSync(client)).not.toContain('.html') // the root has no copy
+  })
+
+  test('SEO: a page or server route asked for with a trailing slash is a 301 to its one URL, without it, query kept', async () => {
+    for (const [path, to] of [['/guide/intro/', '/guide/intro'], ['/time/?a=1', '/time?a=1'], ['/api/ping/', '/api/ping']]) {
+      const res = await fetch(url(path!), { redirect: 'manual' })
+      expect(res.status, path).toBe(301)
+      expect(res.headers.get('location'), path).toBe(to)
+    }
+    expect((await fetch(url('/guide/intro'), { redirect: 'manual' })).status).toBe(200)
+    // Security: a page's <path>.html copy (for static hosts) is a 301 to the page, never served: a host's guard on
+    // /guide and the page's _headers rules see the one path, and search engines one URL
+    const copy = await fetch(url('/guide/intro.html?x=1'), { redirect: 'manual' })
+    expect([copy.status, copy.headers.get('location')]).toEqual([301, '/guide/intro?x=1'])
+    // a page's own file asked for by name, and its compressed copies: to the page (the root's to /)
+    for (const [p, to] of [['/guide/intro/index.html', '/guide/intro'], ['/guide/intro/index.html.br', '/guide/intro'], ['/guide/intro/INDEX.HTML.gz', '/guide/intro'], ['/index.html?a=1', '/?a=1']]) {
+      const r = await fetch(url(p!), { redirect: 'manual' })
+      expect([p, r.status, r.headers.get('location')]).toEqual([p, 301, to])
+    }
+    // and its precompressed copies (compress: true), asked for by name
+    for (const p of ['/guide/intro.html.br', '/guide/intro.html.gz']) {
+      const r = await fetch(url(p), { redirect: 'manual' })
+      expect([p, r.status, r.headers.get('location')]).toEqual([p, 301, '/guide/intro'])
+    }
+    expect((await fetch(url('/'), { redirect: 'manual' })).status).toBe(200) // the root keeps its slash
+    expect((await fetch(url('/nothing/'), { redirect: 'manual' })).status).toBe(404) // not ours: not redirected
+    // A write keeps its method and body: not redirected
+    expect((await fetch(url('/api/ping/'), { method: 'POST', redirect: 'manual' })).status).not.toBe(301)
+  })
+
   test('server routes and endpoints go to the built handler, with the configured headers', async () => {
     const page = await fetch(url('/time'))
     expect(page.status).toBe(200)
@@ -159,7 +193,9 @@ test('vite build writes _headers (after public/_headers, base-prefixed); headers
     '/old/*\n  X-Robots-Tag: noindex\n' +
     '/docs/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n' +
     '/docs/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n' +
-    '/docs/blog/:slug\n  X-Frame-Options: SAMEORIGIN\n',
+    '/docs/*index.frag.html\n  X-Robots-Tag: noindex\n' +
+    '/docs/*__data.json\n  X-Robots-Tag: noindex\n' +
+    '/docs/blog/:slug\n  X-Frame-Options: SAMEORIGIN\n', // a placeholder covers the pages' .html copies too
   )
   const none = site({ 'src/pages/index.tscl': '<h1>Home</h1>' })
   await build(none, { headers: false })
@@ -180,6 +216,71 @@ test('vite preview sends the _headers headers too', async () => {
     await server.close()
   }
 }, 120_000)
+
+test('SEO: vite preview answers a page asked for with a trailing slash with a 301 to it without, as serve does', async () => {
+  const root = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/guide/intro.tscl': '<h1>Intro</h1>' })
+  await build(root, {}, '/docs/')
+  const server = await preview({ root, base: '/docs/', configFile: false, logLevel: 'silent', preview: { port: 0, host: '127.0.0.1' }, plugins: [clarusjs()] })
+  try {
+    const at = (p: string) => fetch(new URL(p, server.resolvedUrls!.local[0]!).href, { redirect: 'manual' })
+    const res = await at('/docs/guide/intro/?q=1')
+    expect(res.status).toBe(301)
+    expect(res.headers.get('location')).toBe('/docs/guide/intro?q=1')
+    expect((await at('/docs/guide/intro')).status).toBe(200)
+    expect((await at('/docs/')).status).toBe(200) // the base's root keeps its slash
+    // Security: a path that isn't already canonical (//, \\, dot segments) is never redirected: //x would be another host
+    const copy = await at('/docs/guide/intro.html')
+    expect([copy.status, copy.headers.get('location')]).toEqual([301, '/docs/guide/intro'])
+    for (const p of ['/docs//guide/intro/']) {
+      const r = await at(p)
+      expect(r.headers.get('location'), p).toBeNull()
+    }
+    // #1857 review: the page's own index.html (the root's too) and the copies' precompressed files, as serve answers them;
+    // an escaped suffix is never cut in half (/guide%2f would go to /guide%2)
+    for (const [p, to] of [['/docs/guide/intro/index.html', '/docs/guide/intro'], ['/docs/index.html', '/docs/'], ['/docs/guide/intro.html.br', '/docs/guide/intro']]) {
+      const r = await at(p)
+      expect([r.status, r.headers.get('location')], p).toEqual([301, to])
+    }
+    for (const p of ['/docs/guide/intro%2f', '/docs/guide/intro%2ehtml', '/docs/guide/intro/index%2ehtml']) {
+      const r = await at(p)
+      expect([r.status, r.headers.get('location')], p).toEqual([400, null])
+    }
+  } finally {
+    await server.close()
+  }
+}, 120_000)
+
+test('#1857 review: a public <path>.html of its own beside a page is served as it is, by serve and preview; an escaped suffix is never cut', async () => {
+  const root = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/guide.tscl': '<h1>Guide page</h1>', 'src/pages/about.tscl': '<h1>About</h1>', 'public/guide.html': '<p>my own file</p>' })
+  await build(root, {})
+  const server = await serve({ root, port: 0, host: '127.0.0.1' })
+  const { port } = server.address() as AddressInfo
+  const at = (p: string) => fetch(`http://127.0.0.1:${port}${p}`, { redirect: 'manual' })
+  try {
+    const own = await at('/guide.html')
+    expect([own.status, await own.text()]).toEqual([200, '<p>my own file</p>'])
+    // an escaped form of a page's URL: no redirect to make, and never the page served outside its rules (400)
+    for (const p of ['/guide%2f', '/about/index%2ehtml', '/about/%69ndex.html', '/about%2ehtml']) {
+      const r = await at(p)
+      expect([r.status, r.headers.get('location')], p).toEqual([400, null])
+    }
+  } finally {
+    await new Promise((done) => server.close(done))
+  }
+  const pv = await preview({ root, configFile: false, logLevel: 'silent', preview: { port: 0, host: '127.0.0.1' }, plugins: [clarusjs()] })
+  try {
+    const own = await fetch(new URL('/guide.html', pv.resolvedUrls!.local[0]!).href, { redirect: 'manual' })
+    expect([own.status, await own.text()]).toEqual([200, '<p>my own file</p>'])
+  } finally {
+    await pv.close()
+  }
+}, 120_000)
+
+test('SEO: a fragment and a client route\'s data file are noindex at every depth; the page is not', () => {
+  const parsed = parseHeaders('/*index.frag.html\n  X-Robots-Tag: noindex\n/*__data.json\n  X-Robots-Tag: noindex\n')
+  for (const p of ['/index.frag.html', '/guide/x/index.frag.html', '/__data.json', '/a/b/__data.json']) expect(headersFor(parsed, p).get('x-robots-tag'), p).toBe('noindex')
+  for (const p of ['/', '/guide/x', '/guide/x/index.html']) expect(headersFor(parsed, p).get('x-robots-tag'), p).toBeUndefined()
+})
 
 test('header rules ignore case, as the file systems that serve /ADMIN/x as admin/x do', () => {
   const rules = parseHeaders('/admin/*\n  X-Robots-Tag: noindex\n')
@@ -683,4 +784,16 @@ test('#896: serve() gives a request 30 s to arrive whole (Node: 300 s), and retu
     await expect(serve({ root, port: 0, host: '127.0.0.1' })).rejects.toThrow(`MAX_CONNECTIONS: a whole number of connections, 1 or more, not ${JSON.stringify(bad)}`)
   }
   vi.unstubAllEnvs()
+}, 120_000)
+
+test('#1857 review: a rebuild into a kept output folder refreshes the pages\' .html copies, never a public file or one a plugin wrote', async () => {
+  const root = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/about.tscl': '<h1>First</h1>', 'src/pages/guide.tscl': '<h1>Guide</h1>', 'public/guide.html': '<p>mine</p>' })
+  const again = () => createBuilder({ root, configFile: false, customLogger: quiet, build: { emptyOutDir: false }, plugins: [clarusjs()] }).then((b) => b.buildApp())
+  await again()
+  writeFileSync(resolve(root, 'src/pages/about.tscl'), '<h1>Second</h1>')
+  await again()
+  const out = (p: string) => readFileSync(resolve(root, 'dist/client', p), 'utf8')
+  expect(out('about.html')).toBe(out('about/index.html'))
+  expect(out('about.html')).toContain('Second')
+  expect(out('guide.html')).toBe('<p>mine</p>')
 }, 120_000)

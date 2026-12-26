@@ -168,8 +168,67 @@ test("#836 P2: the page's sent stores are decoded for state() before islands loa
   expect(seen).toEqual({ cart: ['tea'], at: new Date('2026-01-02') })
 })
 
-test("#838 P4: the page's cache seeds are decoded for clarusjs/fetch, with the render time", async () => {
-  document.body.innerHTML = `<script type="application/json" id="cl-data">{"t":[],"c":[[["user",7],{"id":7}]],"at":5}</script>`
+test("#838 P4: the page's cache seeds are decoded for clarusjs/fetch, timed by the browser's clock as they arrive", async () => {
+  document.body.innerHTML = `<script type="application/json" id="cl-data">{"t":[],"c":[[["user",7],{"id":7}]]}</script>`
+  const before = Date.now()
   await attachAll(document, async () => ({ attach() {} }))
-  expect((globalThis as { __clSeeds?: unknown }).__clSeeds).toEqual({ at: 5, c: [[['user', 7], { id: 7 }]] })
+  const s = (globalThis as { __clSeeds?: { at: number; c: unknown } }).__clSeeds!
+  expect(s.c).toEqual([[['user', 7], { id: 7 }]])
+  expect(s.at).toBeGreaterThanOrEqual(before) // not the server's: clocks differ
+})
+
+test('review: a block that parses but is not the right shape, or holds a value that cannot be decoded, is reported; islands attach', async () => {
+  const errors: unknown[] = []
+  vi.stubGlobal('reportError', (e: unknown) => void errors.push(e))
+  const attach = vi.fn()
+  try {
+    for (const text of ['null', '{"c":{"$cl":"b","v":"not a number"}}']) {
+      document.body.innerHTML = `<cl-island c="a" src="/a.js" p="{}"></cl-island><script type="application/json" id="cl-data">${text}</script>`
+      await attachAll(document, async () => ({ attach }))
+    }
+    expect(errors).toHaveLength(2)
+    expect(attach).toHaveBeenCalledTimes(2)
+    expect((globalThis as { __clSeeds?: unknown }).__clSeeds).toBeUndefined()
+  } finally { vi.unstubAllGlobals() }
+})
+
+test('review: an island that attaches later reads the table of the page it came with, not one a later block brought', async () => {
+  const ref = '{&quot;rows&quot;:{&quot;$cl&quot;:&quot;r&quot;,&quot;v&quot;:0}}'
+  document.body.innerHTML = `<aside><cl-island c="late" src="/late.js" a="interaction" p="${ref}"><button>go</button></cl-island></aside><main><script type="application/json" id="cl-data">{"t":[["first page"]]}</script></main>`
+  const attach = vi.fn()
+  const load = async () => ({ attach })
+  await attachAll(document, load)
+  // a fragment swap: the region and its block replaced; the aside, with the waiting island, stays
+  document.querySelector('main')!.innerHTML = `<script type="application/json" id="cl-data">{"t":[["second page"]]}</script>`
+  await attachAll(document, load)
+  document.querySelector('button')!.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+  await vi.waitFor(() => expect(attach).toHaveBeenCalled())
+  expect(attach.mock.calls[0]![1]).toEqual({ rows: ['first page'] })
+})
+
+test("review: __clData(doc) installs a fragment's page data, which the swapped-in page then keeps", async () => {
+  const doc = new DOMParser().parseFromString('<main><script type="application/json" id="cl-data">{"t":[],"s":{"who":"Ada"}}</script></main>', 'text/html')
+  ;(globalThis as { __clData?: (d: Document) => void }).__clData!(doc)
+  expect((globalThis as { __clSent?: unknown }).__clSent).toEqual({ who: 'Ada' })
+})
+
+test('#1857 review: a kept island whose import failed retries with the new page\'s props read through the new page\'s table, its own state through its own', async () => {
+  const ref = '{&quot;rows&quot;:{&quot;$cl&quot;:&quot;r&quot;,&quot;v&quot;:0}}'
+  document.body.innerHTML = `<aside><cl-island c="kept" src="/kept.js" p="${ref}" s="${ref}"></cl-island></aside><main><script type="application/json" id="cl-data">{"t":[["old"]]}</script></main>`
+  const attach = vi.fn()
+  let online = false
+  const load = async () => { if (!online) throw new Error('offline'); return { attach } }
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await attachAll(document, load) // its import fails: neither attached nor loading
+  // the next page keeps it, with props referring to its own table
+  const doc = new DOMParser().parseFromString(`<main><cl-island c="kept" src="/kept.js" p="${ref}"></cl-island><script type="application/json" id="cl-data">{"t":[["new"]]}</script></main>`, 'text/html')
+  const el = document.querySelector('cl-island')!
+  const next = doc.querySelector('cl-island')!
+  const update = (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate!
+  if (!update(el, next)) el.setAttribute('p', next.getAttribute('p')!) // what fragment navigation does when refused
+  online = true
+  await attachAll(document, load)
+  expect(attach.mock.calls[0]![1]).toEqual({ rows: ['new'] })
+  expect(attach.mock.calls[0]![2]).toEqual({ rows: ['old'] }) // fragment navigation keeps its s
+  error.mockRestore()
 })

@@ -40,7 +40,7 @@
     bridge()?.openInEditor(at)
   }
 
-  if (browser) parent.addEventListener(EVENTS.updated, () => { if (ran && onSave) void run() })
+  if (browser) bridge()?.on(EVENTS.updated, () => { if (ran && onSave) void run() })
 </script>
 
 <section class="diagnostics-tab">

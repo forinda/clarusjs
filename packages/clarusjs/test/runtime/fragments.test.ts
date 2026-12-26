@@ -281,12 +281,16 @@ vi.mock('http://localhost:3000/assets/slow.js', () => new Promise(() => {})) // 
 vi.mock('http://localhost:3000/assets/broken.js', () => { throw new Error('offline') })
 const page = '<title>N</title><main data-cl-swap><h1>New</h1><cl-island c="a" src="/assets/a.js"></cl-island><cl-island c="b" src="/assets/b.js" a="visible"></cl-island><cl-island c="c" src="assets/c.js"></cl-island><cl-island c="d" src="https://evil.example/d.js"></cl-island><cl-island c="e" src="data:text/javascript,1"></cl-island><cl-island c="slow" src="/assets/slow.js"></cl-island><cl-island c="broken" src="/assets/broken.js"></cl-island></main>'
 
-test('swap() imports the new page\'s eager islands before the swap, as the loader resolves them; never deferred or foreign ones, never waiting for them', async () => {
+test('swap() downloads the new page\'s eager islands during the hooks and imports them as it swaps, as the loader resolves them; never deferred or foreign ones, never waiting for them', async () => {
   document.body.innerHTML = '<main data-cl-swap><h1>Old</h1></main>'
-  await swap(new URL('/guide/next/', location.href), async () => new Response(page), gate)
+  const early: string[] = []
+  const hooks = () => { early.push(...[...document.head.querySelectorAll('link[rel=modulepreload]')].map((l) => `${l.getAttribute('href')} ${heading()}`)); return gate() }
+  await swap(new URL('/guide/next/', location.href), async () => new Response(page), hooks)
   expect(heading()).toBe('New') // not held by slow.js, nor stopped by broken.js
+  // downloading while the hooks run, the old page still on screen (#1857 review: run only after them)
+  expect(early.sort()).toEqual(['http://localhost:3000/assets/a.js Old', 'http://localhost:3000/assets/broken.js Old', 'http://localhost:3000/assets/slow.js Old', 'http://localhost:3000/guide/next/assets/c.js Old'])
   await new Promise((r) => setTimeout(r, 50))
-  expect(loads.sort()).toEqual(['a Old', 'c Old'])
+  expect(loads.sort()).toEqual(['a New', 'c New'])
 })
 
 // #904 item 7 (#905 item 4): a swap takes the new page's language and direction; a page that sets none clears them.
@@ -402,4 +406,31 @@ test('#849 P8: the new page\'s keyed head tags replace the old page\'s; one it d
   await swap(new URL('http://x/b/one/'), async () => new Response('<head><title>B</title><meta name="description" content="page b/one"><link rel="canonical" href="/b/one/"></head><body><h1>B</h1></body>'))
   document.head.querySelector('title')?.remove() // document.title's own
   expect(document.head.innerHTML).toBe('<meta name="viewport" content="width=device-width"><link rel="icon" href="/i.png"><meta name="description" content="page b/one"><link rel="canonical" href="/b/one/">')
+})
+
+test("review: the next page's data is handed over before its island modules start loading (a sent store's module reads it)", async () => {
+  document.body.innerHTML = '<main data-cl-swap><h1>Old</h1></main>'
+  const order: string[] = []
+  const g = globalThis as { __clData?: (doc: Document) => void }
+  g.__clData = (doc) => void order.push(`data ${doc.querySelector('script#cl-data')?.textContent}`)
+  const get = async () => new Response('<title>N</title><main data-cl-swap><cl-island c="x" src="http://x/x.js" p="{}"></cl-island><script type="application/json" id="cl-data">{"t":[]}</script></main>')
+  try {
+    await swap(new URL('http://x/n'), get)
+    expect(order).toEqual(['data {"t":[]}'])
+  } finally { delete g.__clData }
+})
+
+test('#1857 review: a swap superseded while its stylesheets load or its hooks run hands over none of its page data, and runs none of its modules', async () => {
+  document.body.innerHTML = '<main data-cl-swap><h1>Old</h1></main>'
+  const handed: string[] = []
+  const g = globalThis as { __clData?: (doc: Document) => void }
+  g.__clData = (doc) => void handed.push(doc.querySelector('script#cl-data')!.textContent!)
+  const get = async () => new Response('<title>N</title><main data-cl-swap><cl-island c="x" src="/assets/x1857.js"></cl-island><script type="application/json" id="cl-data">{"t":[]}</script></main>')
+  try {
+    await swap(new URL('http://localhost:3000/n'), get, () => false)
+    expect(handed).toEqual([])
+    expect(document.querySelector('main h1')!.textContent).toBe('Old')
+    // downloaded only: a modulepreload link runs nothing
+    expect(document.head.querySelector('link[rel=modulepreload]')?.getAttribute('href')).toBe('http://localhost:3000/assets/x1857.js')
+  } finally { delete g.__clData }
 })

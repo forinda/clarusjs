@@ -31,7 +31,7 @@ A URL already under the base is left as it is, so `href()` and hand-written `/do
 
 | Path | What |
 |---|---|
-| `dist/client/` | the site: every static page (`<path>/index.html`), `404.html`, the hashed JavaScript and CSS under `assets/`, and `public/`'s files |
+| `dist/client/` | the site: every static page (`<path>/index.html`, and a copy at `<path>.html` {since=0.42.0} so static hosts serve it [without a trailing slash](/guide/seo#one-url-per-page)), `404.html`, the hashed JavaScript and CSS under `assets/`, and `public/`'s files |
 | `dist/client/_headers` | your [headers](#headers), plus safe defaults, in the format Netlify and Cloudflare Pages read |
 | `dist/client/_redirects` | your [redirects](/guide/routing), as 301s for the hosts that read it (each old path also gets a page that sends visitors on) |
 | `dist/server/` | the handler for [server routes](/guide/rendering-modes) and endpoints, and for prerendering |
@@ -70,7 +70,7 @@ Before 0.34 an adapter was the plugin's `adapter` option (`adapter: 'netlify'`).
 
 ## Any static host
 
-Upload `dist/client`. A host should send `404.html` (with status 404) for unknown paths, and serve `<path>/index.html` at `<path>/`. Most do both. For a site under a path, such as `example.com/docs/` or a GitHub Pages project site, set Vite's `base` (see [A site under a path](#a-site-under-a-path)). Then upload the folder's contents to that path.
+Upload `dist/client`. A host should send `404.html` (with status 404) for unknown paths, and serve `<path>.html` at `<path>`. Most do both, and redirect `<path>/` to `<path>`, the one URL the canonical link and the sitemap give. The `.html` copy is a second URL for the same file: `clarusjs serve` answers it with a 301 to the page, and the `_headers` the build writes give a rule for a page's exact path (`/admin`) to its copy (`/admin.html`) as well. A server of your own that sends `dist/client` itself should do the same: redirect `<path>.html` to `<path>`, or match both in its header rules. For a site under a path, such as `example.com/docs/` or a GitHub Pages project site, set Vite's `base` (see [A site under a path](#a-site-under-a-path)). Then upload the folder's contents to that path.
 
 The folder also holds an empty `.nojekyll`. GitHub Pages, deployed from a branch, runs Jekyll, which leaves out files whose names start with `_`, such as client routes' `__data.json`; this file turns Jekyll off. Other hosts ignore it. A `.nojekyll` of your own in `public/` is kept as it is.
 
@@ -84,7 +84,8 @@ server {
     add_header Cache-Control "public, max-age=31536000, immutable";
   }
   location / {
-    try_files $uri $uri/index.html =404;
+    rewrite ^(/.+)/$ $1 permanent;
+    try_files $uri $uri.html $uri/index.html =404;
   }
   error_page 404 /404.html;
 }
@@ -99,7 +100,9 @@ Caddy serves the folder the same way, and gets the site its HTTPS certificate on
 ```caddy [Caddyfile]
 example.com {
   root * /srv/my-site/dist/client
-  try_files {path} {path}/index.html
+  @slash path_regexp slash ^(/.+)/$
+  redir @slash {re.slash.1}{?query} permanent
+  try_files {path} {path}.html {path}/index.html
   header /assets/* Cache-Control "public, max-age=31536000, immutable"
   file_server {
     precompressed br gzip

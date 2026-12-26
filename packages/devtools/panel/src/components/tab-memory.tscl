@@ -1,0 +1,30 @@
+{{--
+  Keeps the tab shown across reloads of the panel (a full page load reloads it), for this browser tab: in
+  sessionStorage, which the panel shares with the app (same origin). The page is static, so this sets the tab once the
+  tabs' island has attached, as a click would.
+--}}
+<script lang="ts">
+  const KEY = 'clarusjs-devtools:tab'
+  function remember() {
+    const tabs = document.querySelector('cl-island[c="tabs"]') // the rail's: first on the page (a runner has its own)
+    if (!tabs) return
+    const restore = () => {
+      let saved: string | null = null
+      try { saved = sessionStorage.getItem(KEY) } catch {}
+      if (saved) document.getElementById(`devtools-tab-${saved}`)?.click()
+      const seen = new MutationObserver(() => {
+        const now = document.querySelector('[role="tab"][id^="devtools-tab-"][aria-selected="true"]')?.getAttribute('data-value')
+        try { if (now) sessionStorage.setItem(KEY, now) } catch {} // storage denied: the panel opens on Page
+      })
+      seen.observe(tabs, { subtree: true, attributes: true, attributeFilter: ['aria-selected'] })
+      return () => seen.disconnect()
+    }
+    if (tabs.hasAttribute('data-cl-ready')) return restore()
+    let stop: (() => void) | undefined
+    const ready = new MutationObserver(() => { if (tabs.hasAttribute('data-cl-ready')) { ready.disconnect(); stop = restore() } })
+    ready.observe(tabs, { attributes: true, attributeFilter: ['data-cl-ready'] })
+    return () => { ready.disconnect(); stop?.() }
+  }
+</script>
+
+<span hidden [use]="remember"></span>

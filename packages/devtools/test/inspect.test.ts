@@ -17,6 +17,15 @@ test('names, badges and values read plainly', () => {
   expect(show({ a: new Map([['k', 1]]), b: new Set([2]), c: 3n, d: undefined })).toBe('{"a":{"k":1},"b":[2],"c":"3n","d":null}')
   expect(show(undefined)).toBe('—')
   expect(show('{raw')).toBe('{raw')
+  // #1857 review: state holding itself shows, the loop marked, never throws (page() formats every island)
+  const loop: Record<string, unknown> = { n: 1 }
+  loop.self = loop
+  expect(show({ loop })).toBe('{"loop":{"n":1,"self":"[circular]"}}')
+  const shared = { k: 1 }
+  expect(show({ a: shared, b: shared })).toBe('{"a":{"k":1},"b":{"k":1}}') // twice, not a loop
+  const map = new Map<string, unknown>([['n', 1]])
+  map.set('me', map)
+  expect(show(map)).toBe('{"n":1,"me":"[circular]"}')
 })
 
 const route = (over: Partial<DevRoute>): DevRoute => ({ pattern: '/', kind: 'page', file: 'src/pages/index.tscl', mode: 'static', params: [], layouts: [], guards: [], loaders: { layouts: [] }, mayShip: [], ...over })
@@ -60,4 +69,10 @@ test('filter: every word matches, case aside; a match keeps the rows above it in
   expect(visible(rows, 'island static')).toEqual([false, false, false, false, false])
   // flat lists (routes): depth 0 everywhere
   expect(visible([{ text: '/items/[id] page', depth: 0 }, { text: '/api/ping endpoint GET', depth: 0 }], 'get')).toEqual([false, true])
+})
+
+test('byPath: routes by path for reading, numbers compared as numbers (page-4 before page-39), / first', async () => {
+  const { byPath } = await import('../src/inspect.ts')
+  const patterns = ['/guide/page-39', '/api/ping', '/guide/page-4', '/', '/guide/[slug]', '/Guide/b', '/guide/page-10']
+  expect([...patterns].sort(byPath)).toEqual(['/', '/api/ping', '/guide/[slug]', '/Guide/b', '/guide/page-4', '/guide/page-10', '/guide/page-39'])
 })

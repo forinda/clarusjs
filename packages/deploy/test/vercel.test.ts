@@ -41,7 +41,7 @@ async function emulate(output: string, fn: Fn | undefined, url: string): Promise
     const m = new RegExp(route.src!).exec(pathname)
     if (!m) continue
     Object.assign(headers, route.headers ?? {})
-    if (route.status && route.headers?.Location) return { status: route.status, headers, body: '' }
+    if (route.status && route.headers?.Location) return { status: route.status, headers: { ...headers, Location: route.headers.Location.replace(/\$(\d)/g, (_, i: string) => m[Number(i)] ?? '') }, body: '' }
     if (route.dest) {
       const dest = new URL(route.dest.replace(/\$(\d)/g, (_, i: string) => m[Number(i)] ?? ''), 'https://site.example')
       if (phase === 'filesystem' && dest.pathname === '/clarusjs-server' && fn) {
@@ -71,6 +71,10 @@ beforeAll(async () => {
   root = site({
     'src/pages/index.tscl': '<h1>Home</h1>',
     'src/pages/about.tscl': '<h1>About</h1>',
+    'src/pages/guide.tscl': '<h1>Guide</h1>',
+    'public/guide.html': '<p>my own file</p>',
+    'src/pages/notes.tscl': '<h1>Notes</h1>',
+    'public/notes.html/readme.txt': 'a folder named like a copy',
     'src/pages/404.tscl': '<h1>Nothing here</h1>',
     'src/pages/account/[id].tscl': '@input id: string\n@input agent: string\n<h1>Account {{ id }}</h1>\n<p>{{ agent }}</p>',
     'src/pages/account/[id].load.ts': "export function load({ params, request }) { return { id: params.id, agent: request.headers.get('user-agent') } }",
@@ -93,6 +97,13 @@ test('the output: config.json version 3, static files, and one self-contained No
   expect(config.overrides['about/index.html']).toEqual({ path: 'about' })
   expect(existsSync(resolve(output, 'static/index.html'))).toBe(true)
   expect(existsSync(resolve(output, 'static/_headers'))).toBe(false) // turned into routes
+  // A page's <path>.html copy (for other static hosts) isn't uploaded: served at /about.html it would miss /about's rules
+  expect(existsSync(resolve(output, 'static/about.html'))).toBe(false)
+  // #1857 review: a public folder named like a page's copy (notes.html/) is uploaded, not read as a file
+  expect(readFileSync(resolve(output, 'static/notes.html/readme.txt'), 'utf8')).toBe('a folder named like a copy')
+  // #1857 review: a public <path>.html of its own beside a page is uploaded as it is
+  expect(readFileSync(resolve(output, 'static/guide.html'), 'utf8')).toBe('<p>my own file</p>')
+  expect(existsSync(resolve(output, 'static/about/index.html'))).toBe(true)
   expect(existsSync(resolve(output, 'static/.vite'))).toBe(false) // the build's manifest isn't part of the site
   const func = resolve(output, 'functions/clarusjs-server.func')
   expect(JSON.parse(readFileSync(resolve(func, '.vc-config.json'), 'utf8'))).toEqual({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', supportsResponseStreaming: true })
@@ -112,17 +123,23 @@ test('routes: static pages (with and without the slash), redirects, headers, ser
   expect(unscoped(home.body)).toContain('<h1>Home</h1>')
   expect(home.headers['X-Frame-Options']).toBe('DENY')
   expect(home.headers['X-Content-Type-Options']).toBe('nosniff')
-  for (const path of ['/about', '/about/']) {
-    const about = await emulate(output, fn, `https://site.example${path}`)
-    expect(unscoped(about.body), path).toContain('<h1>About</h1>')
-    // A rule's headers on both forms of its path, as the slash form is rewritten after them.
-    expect(about.headers['X-Robots-Tag'], path).toBe('noindex')
-  }
+  const about = await emulate(output, fn, 'https://site.example/about')
+  expect(unscoped(about.body)).toContain('<h1>About</h1>')
+  expect(about.headers['X-Robots-Tag']).toBe('noindex')
+  // SEO: one URL per page. The slash form is a 308 to it (not a second 200), with the rule's headers too.
+  const slash = await emulate(output, fn, 'https://site.example/about/')
+  expect([slash.status, slash.headers.Location, slash.headers['X-Robots-Tag']]).toEqual([308, '/about', 'noindex'])
   const moved = await emulate(output, fn, 'https://site.example/old')
   expect(moved.status).toBe(301)
   expect(moved.headers.Location).toBe('/about')
-  // A server route with the slash: the slash rewrite continues to the function's route.
-  expect(unscoped((await emulate(output, fn, 'https://site.example/account/8/')).body)).toContain('<h1>Account 8</h1>')
+  // A server route with the slash: redirected too (308 keeps a write's method and body).
+  // Security: a path with an empty segment or a backslash never redirects: //evil.example would be another host
+  for (const path of ['//evil.example/', '/\\evil.example/', '/a//b/']) {
+    const r = await emulate(output, fn, `https://site.example${path}`)
+    expect(r.headers.Location, path).toBeUndefined()
+  }
+  const account8 = await emulate(output, fn, 'https://site.example/account/8/')
+  expect([account8.status, account8.headers.Location]).toEqual([308, '/account/8'])
   const account = await emulate(output, fn, 'https://site.example/account/7')
   expect(account.status).toBe(200)
   expect(unscoped(account.body)).toContain('<h1>Account 7</h1>')
@@ -147,7 +164,10 @@ test('under a base: static files and clean URLs under it', async () => {
   await (await createBuilder({ root: docs, base: '/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs(), vercel()] })).buildApp()
   const out = resolve(docs, '.vercel/output')
   expect(JSON.parse(readFileSync(resolve(out, 'config.json'), 'utf8')).overrides).toEqual({ 'docs/index.html': { path: 'docs' }, 'docs/guide/index.html': { path: 'docs/guide' } })
-  for (const path of ['/docs', '/docs/', '/docs/guide/']) expect((await emulate(out, undefined, `https://site.example${path}`)).status, path).toBe(200)
+  for (const path of ['/docs', '/docs/', '/docs/guide']) expect((await emulate(out, undefined, `https://site.example${path}`)).status, path).toBe(200)
+  // a page's slash form under the base: a 308 to it, the base kept
+  const slash = await emulate(out, undefined, 'https://site.example/docs/guide/')
+  expect([slash.status, slash.headers.Location]).toEqual([308, '/docs/guide'])
 }, 120_000)
 
 test('a full-URL (CDN) base moves only the assets: static pages stay at the root (#653)', async () => {

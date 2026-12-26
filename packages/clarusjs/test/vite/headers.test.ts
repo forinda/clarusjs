@@ -33,3 +33,36 @@ test('the value shown joins every rule that matches the path', () => {
     expect.stringContaining("'/assets/*' (built in) and '/*' both apply to /assets/x, which gets 'public, max-age=31536000, immutable, no-cache, no-store'"),
   )
 })
+
+test("a rule for a page's exact path covers its <path>.html copy too, which a static host may serve as it is", async () => {
+  const { mkdtempSync, readFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { writeHeaders, parseHeaders, headersFor } = await import('../../src/vite/headers.ts')
+  const out = mkdtempSync(join(tmpdir(), 'clarus-headers-'))
+  writeHeaders(out, { '/admin': { 'X-Frame-Options': 'DENY' }, '/:lang/docs': { 'X-A': '1' }, '/admin/*': { 'X-B': '1' }, '/users/': { 'X-E': '1' }, '/docs/v1.2': { 'X-F': '1' } }, '', 'assets')
+  const rules = parseHeaders(readFileSync(join(out, '_headers'), 'utf8'))
+  expect(headersFor(rules, '/admin.html').get('x-frame-options')).toBe('DENY')
+  expect(headersFor(rules, '/en/docs.html').get('x-a')).toBe('1')
+  writeHeaders(out, { '/blog/:slug': { 'X-D': '1' } }, '', 'assets')
+  expect(headersFor(parseHeaders(readFileSync(join(out, '_headers'), 'utf8')), '/blog/hello.html').get('x-d')).toBe('1') // a placeholder covers it already
+  expect(headersFor(rules, '/admin/users.html').get('x-b')).toBe('1') // a wildcard covers its copies already
+  expect(headersFor(rules, '/users.html').get('x-e')).toBe('1') // written with its slash
+  expect(headersFor(rules, '/docs/v1.2.html').get('x-f')).toBe('1') // a dot in the page's name
+  expect(readFileSync(join(out, '_headers'), 'utf8')).not.toContain('/admin/*.html')
+})
+
+test('#1857 review: public/_headers rules cover the copies too, and a page whose path ends in .html gets its copy rule', async () => {
+  const { mkdtempSync, readFileSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { writeHeaders, parseHeaders, headersFor } = await import('../../src/vite/headers.ts')
+  const out = mkdtempSync(join(tmpdir(), 'clarus-headers-'))
+  writeFileSync(join(out, '_headers'), '# mine\n/docs/admin\n  X-Robots-Tag: noindex\n/docs/old/*\n  X-A: 1\n')
+  writeHeaders(out, { '/report.html': { 'X-Robots-Tag': 'noindex' } }, '/docs', 'assets')
+  const text = readFileSync(join(out, '_headers'), 'utf8')
+  const rules = parseHeaders(text)
+  expect(headersFor(rules, '/docs/admin.html').get('x-robots-tag')).toBe('noindex') // public/_headers', its base kept
+  expect(headersFor(rules, '/docs/report.html.html').get('x-robots-tag')).toBe('noindex') // the page /report.html's copy
+  expect(text).not.toContain('/docs/old/*.html')
+})
