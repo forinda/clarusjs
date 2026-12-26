@@ -168,8 +168,11 @@ test("#836 P2: the page's sent stores are decoded for state() before islands loa
   expect(seen).toEqual({ cart: ['tea'], at: new Date('2026-01-02') })
 })
 
-test("#838 P4: the page's cache seeds are decoded for clarusjs/fetch, with the render time", async () => {
-  document.body.innerHTML = `<script type="application/json" id="cl-data">{"t":[],"c":[[["user",7],{"id":7}]],"at":5}</script>`
+test("#838 P4: the page's cache seeds are decoded for clarusjs/fetch, timed by the browser's clock as they arrive", async () => {
+  document.body.innerHTML = `<script type="application/json" id="cl-data">{"t":[],"c":[[["user",7],{"id":7}]]}</script>`
+  const before = Date.now()
   await attachAll(document, async () => ({ attach() {} }))
-  expect((globalThis as { __clSeeds?: unknown }).__clSeeds).toEqual({ at: 5, c: [[['user', 7], { id: 7 }]] })
+  const s = (globalThis as { __clSeeds?: { at: number; c: unknown } }).__clSeeds!
+  expect(s.c).toEqual([[['user', 7], { id: 7 }]])
+  expect(s.at).toBeGreaterThanOrEqual(before) // not the server's: clocks differ
 })

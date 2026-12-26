@@ -30,3 +30,15 @@ test("#838 P4: a seed replaces an older answer in the tab's cache, and not one n
   expect(old.value).toBe('page')
   expect(kept.value).toBe('tab')
 })
+
+test('review: an invalidate() after the page arrives is not undone by the page seeds applied later', async () => {
+  const { invalidate } = await import('../../src/fetch/index.ts')
+  setData(['seed-inv'], 'tab')
+  g.__clSeeds = { at: Date.now() + 1000, c: [[['seed-inv'], 'page']] }
+  invalidate(['seed-inv']) // before any look-up applied the seeds
+  const f = vi.fn(async () => 'fresh')
+  const r = query('seed-inv', f).resource(() => undefined)
+  await flush()
+  expect(f).toHaveBeenCalledTimes(1) // the invalidation stands
+  expect(r.value).toBe('fresh')
+})

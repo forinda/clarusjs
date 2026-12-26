@@ -1498,8 +1498,8 @@ function withData(html: string, data: Table, sent?: Set<object>): string {
     named.set(key, x)
   }
   const s = sent?.size ? `,"s":{${[...sent].map((x) => `${JSON.stringify((x as { key: string }).key)}:${toBrowser((x as { get(): unknown }).get(), (x as { key: string }).key, undefined, ref)}`).join(',')}}` : ''
-  // cache seeds (#838 P4), with the render time they are as old as
-  const c = data.c.length ? `,"c":${toBrowser(data.c, 'seed', undefined, ref)},"at":${Date.now()}` : ''
+  // cache seeds (#838 P4): the browser times them by its own clock, as they arrive
+  const c = data.c.length ? `,"c":${toBrowser(data.c, 'seed', undefined, ref)}` : ''
   const block = `<script type="application/json" id="cl-data">${`{"t":[${data.t.join(',')}]${s}${c}}`.replace(/[<>&\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`)}</script>`
   const masked = maskRaw(html)
   const region = swapRegion(masked)

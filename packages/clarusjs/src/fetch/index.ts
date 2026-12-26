@@ -485,10 +485,11 @@ const hash = (v: unknown, data?: 1) => JSON.stringify(v, function (this: Record<
   const o = Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
   return data && '$cl' in x ? { $cl: ['o', o] } : Object.fromEntries(o) // entries: an array, not escaped again
 })
-// #838 P4: the page's cache seeds (runtime/loader.ts, from its data block): applied once per block, on the next look-up.
-// A seed is stored when the key has no answer or an older one than the page's render (`at`), and is `at` old.
+// #838 P4: the page's cache seeds (runtime/loader.ts, from its data block): applied once per block, before the next
+// look-up or invalidate() (so a later invalidation stands). A seed is stored when the key has no answer or one older
+// than the block's arrival (`at`, the browser's clock: never compared with the server's), and is `at` old.
 let seeded: unknown
-const entryOf = (key: unknown[]): Entry => {
+const seeds = () => {
   const s = (globalThis as { __clSeeds?: { at: number; c: [unknown[], unknown][] } }).__clSeeds
   if (s && s != seeded) {
     seeded = s
@@ -497,6 +498,9 @@ const entryOf = (key: unknown[]): Entry => {
       if (!e.has || e.at < s.at) store(e, v, ++e.seq), e.at = s.at, release(e)
     }
   }
+}
+const entryOf = (key: unknown[]): Entry => {
+  seeds()
   const h = hash(key)
   let e = cache.get(h)
   if (!e) cache.set(h, (e = { key, has: false, at: 0, invalid: false, seq: 0, users: new Set() }))
@@ -603,6 +607,7 @@ export type KeyPrefix = keyof Keys extends never ? unknown[] : KeyPrefixFrom<Key
  */
 export function invalidate(prefix: KeyPrefix = [] as KeyPrefix): void {
   if (!browser) return
+  seeds()
   const parts = (prefix as unknown[]).map((p) => hash(p))
   group(() => {
     for (const e of cache.values()) {

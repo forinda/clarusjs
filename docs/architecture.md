@@ -387,7 +387,7 @@ instances as island props are a **compile error**.
 A server-rendered page (a fragment too) may end with one data block, written only when it has something in it:
 
 ```html
-<script type="application/json" id="cl-data">{"t":[[{"id":1,"name":"Ada"},…]],"s":{"cart":[…]},"c":[[["user",7],{"id":7,…}]],"at":1767052800000}</script>
+<script type="application/json" id="cl-data">{"t":[[{"id":1,"name":"Ada"},…]],"s":{"cart":[…]},"c":[[["user",7],{"id":7,…}]]}</script>
 ```
 
 It carries, in the serializer's tagged JSON (`runtime/serialize.ts`, the format of `p` and `s`):
@@ -397,7 +397,6 @@ It carries, in the serializer's tagged JSON (`runtime/serialize.ts`, the format 
 | `t` | **the table**: values the page's islands share. A prop or state value refers to entry `N` with the tag `{"$cl":"r","v":N}`, anywhere a value can be (a prop, a row, a `Map` value); an entry may refer to an earlier one |
 | `s` | **stores** sent to the browser, by key: `state(v, { key: 'cart' })`, as the request left them |
 | `c` | **cache seeds**: `[key, value]` pairs given by `seed(query, params, value)` (`clarusjs/fetch/cache`) in `load()` or `<script server>` |
-| `at` | the render time (ms since the epoch), the seeds' age |
 
 **Hoisting.** The server collects every island's `p` and `s` values while it renders, then writes the page. An object
 or array goes to the table when the page reaches it twice (two islands, an outer and an inner island, a prop and the
@@ -426,10 +425,11 @@ keyed store (an unkeyed one still renders its initial value), and the request's 
 author's (`perPage()` resets to it). An unkeyed store is never sent: it renders its initial value, and a server
 write to it stays in that request, as before. What is sent to a visitor's page is marked, as a public context key is.
 
-**Seeds.** `seed(query, params, value)` puts `value` in the request's seeds under the query's key for `params`. In
-the browser, an entry is set from a seed when it has none or its own is older than `at`, so data the server rendered
-now beats an older answer in the tab's cache, and a `resource()` on that key starts from it with no request. `stale`
-counts from `at`.
+**Seeds.** `seed(query, params, value)` puts `value` in the request's seeds under the query's key for `params`. The
+browser times a block's seeds by its own clock, as the block arrives (a server's clock is never compared with a
+browser's), and applies them before its next cache look-up or `invalidate()`: an entry is set from a seed when it has
+none or its own is older than the block's arrival, so data the server just rendered beats an older answer in the
+tab's cache, and a `resource()` on that key starts from it with no request. `stale` counts from the arrival.
 
 ### Client routes
 

@@ -168,8 +168,8 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
 // #837 P1: the page data block island props refer to. Only the server's (a script, the last one: it comes after the
 // content, so an element of the page's own with its id can't stand in for it). A page without one has no table; a
 // fragment's (`keep`, for the islands kept across its swap) only when it has one. One that isn't JSON is reported.
-// Its sent stores (#836 P2: a store made from now on starts from the page's value) and cache seeds (#838 P4, with the
-// render time `at`: clarusjs/fetch applies them on its next look-up) are decoded once the table is in.
+// Its sent stores (#836 P2: a store made from now on starts from the page's value) and cache seeds (#838 P4, timed as
+// they arrive, by this clock: clarusjs/fetch applies them on its next look-up) are decoded once the table is in.
 let block: Element | undefined
 const data = (doc: Document, keep?: 1) => {
   const b = [...doc.querySelectorAll('script#cl-data')].pop()
@@ -180,7 +180,7 @@ const data = (doc: Document, keep?: 1) => {
   const { t = [], ...rest } = x
   table(t)
   const r = decode(rest) as typeof x
-  Object.assign(globalThis, { __clSent: r.s, __clSeeds: r.c && r })
+  Object.assign(globalThis, { __clSent: r.s, __clSeeds: r.c && { c: r.c, at: Date.now() } })
 }
 
 /**
