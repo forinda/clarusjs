@@ -101,3 +101,14 @@ test('#669: lesson navigation and the XP chip keep the base', async ({ page }) =
   await page.locator('.td-lesson-bar button.td-back').click()
   await expect(page).toHaveURL(new RegExp(`${BASE}learn/first-page$`))
 })
+
+test('#1856 review: the page data demo asks its endpoint under the base', async ({ page }) => {
+  await page.goto(BASE + 'demos/page-data')
+  const card = page.locator('.team-card')
+  await expect(page.locator('cl-island[c="team-card"]')).toHaveAttribute('data-cl-ready', '')
+  await expect(card.locator('[data-part="team"]')).toHaveText('Team 1')
+  const asked = page.waitForRequest((r) => r.url().includes('/api/demo-team'))
+  await card.getByRole('button', { name: 'Refresh' }).click()
+  expect(new URL((await asked).url()).pathname).toBe(BASE + 'api/demo-team')
+  await expect(card.locator('[data-part="team"]')).toHaveText('Team 1 (fetched)')
+})

@@ -398,12 +398,13 @@ It carries, in the serializer's tagged JSON (`runtime/serialize.ts`, the format 
 | `s` | **stores** sent to the browser, by key: `state(v, { key: 'cart' })`, as the request left them |
 | `c` | **cache seeds**: `[key, value]` pairs given by `seed(query, params, value)` (`clarusjs/fetch/cache`) in `load()` or `<script server>` |
 
-**Hoisting.** The server collects every island's `p` and `s` values while it renders, then writes the page. An object
-or array goes to the table when the page reaches it twice (two islands, an outer and an inner island, a prop and the
-`state()` made from it: the same object, by identity, at any depth), or when it is a prop's or a state value's whole
-value and its JSON is over 1 KB (written once in JSON, not escaped into an attribute). Everything else stays inline,
-as before: a page whose islands get small, unshared props has no block, and an attribute that holds no reference is
-read exactly as before. Cycles are still refused, with their path. Islands rendered in the browser (client routes,
+**Hoisting.** The server collects every island's `p` and `s` values while it renders, then writes the page. A prop's
+or a state value's whole value (an object or array) goes to the table when its JSON is over 1 KB: written once in JSON,
+not escaped into an attribute. After that, the same object anywhere a value can be (another island's prop, a nested
+island's, the `state()` made from it, a seed, a sent store) is a reference to that entry, while its JSON is still what
+the entry holds: one changed since gets a new entry, and what was given before stays as it was. Small values, and a
+part of an entry (`rows[3]`) given on its own, stay inline, as before: a page whose islands get small props has no
+block, and an attribute that holds no reference is read exactly as before. Cycles are still refused, with their path. Islands rendered in the browser (client routes,
 an island's re-rendered child) and renders outside a request (no `__clScope`) write everything inline.
 
 **Reading.** The loader reads the block before it imports any island module (so a store module finds its value as
