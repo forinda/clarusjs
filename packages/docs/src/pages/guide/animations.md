@@ -192,13 +192,16 @@ A popover fades and rises in, and fades out the same way. `allow-discrete` lets 
   /* only where popovers work: elsewhere the tip shows in place, rather than hidden for good */
   @supports selector(:popover-open) {
     .tip {
+      --rise: 0.5rem;
       opacity: 0;
-      translate: 0 0.5rem;
+      translate: 0 var(--rise);
       transition: opacity 0.2s, translate 0.2s, display 0.2s allow-discrete, overlay 0.2s allow-discrete;
     }
     .tip:popover-open { opacity: 1; translate: none; }
-    @starting-style { .tip:popover-open { opacity: 0; translate: 0 0.5rem; } }
+    @starting-style { .tip:popover-open { opacity: 0; translate: 0 var(--rise); } }
   }
+  /* reduced motion: the fade stays, the rise goes */
+  @media (prefers-reduced-motion: reduce) { .tip { --rise: 0; } }
 </style>
 ```
 
@@ -222,11 +225,14 @@ Scrolling drives an animation with `animation-timeline`, here a bar across the t
 .progress { position: fixed; inset: 0 0 auto; block-size: 3px; background: currentColor; transform-origin: left; animation: fill 1ms linear both; animation-timeline: scroll(root); }
 @keyframes fill { from { scale: 0 1; } }
 
-section { animation: reveal 1ms linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
-@keyframes reveal { from { opacity: 0; translate: 0 1rem; } }
+section { --rise: 1rem; animation: reveal 1ms linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
+@keyframes reveal { from { opacity: 0; translate: 0 var(--rise); } }
+
+/* reduced motion: sections still fade in, without moving; the bar follows the reader's own scrolling, so it stays */
+@media (prefers-reduced-motion: reduce) { section { --rise: 0; } }
 ```
 
-In browsers without these, each one shows at once in its final style. Wrap them in the [reduced motion](#reduced-motion) block too: there, keep the fades and drop the movement.
+In browsers without these, each one shows at once in its final style. Keyframes win over a plain declaration, so the reduced-motion rule changes the distance they use (`--rise`) rather than setting `translate` itself.
 
 ## Page changes: view transitions
 
