@@ -67,12 +67,12 @@ export let swapped = () => {}
  */
 export function preload(doc: ParentNode, url: URL, early?: 1): void {
   // and what a fragment lists they import (#906: the build's modulepreload links), so no level waits for the one above.
-  // `early` only downloads them (a modulepreload link runs nothing): fragment navigation runs them once the swap is
+  // `early` only downloads them, into the HTTP cache, running nothing: fragment navigation runs them once the swap is
   // still current and its page data handed over (#1857 review).
-  // ponytail: the links stay in <head>, one set per navigation; harmless, and the module map holds them anyway.
+  // ponytail: a fetch warms the HTTP cache, not the module map (a modulepreload link would, ~50 B gzip more).
   for (const el of doc.querySelectorAll('cl-island:not([a]),link[rel=modulepreload]')) {
     const { href } = new URL(el.getAttribute('src') ?? el.getAttribute('href')!, url)
-    if (href.startsWith(url.origin + '/')) early ? document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href })) : import(/* @vite-ignore */ href).catch(() => {})
+    if (href.startsWith(url.origin + '/')) (early ? fetch(href) : import(/* @vite-ignore */ href)).catch(() => {})
   }
 }
 

@@ -284,8 +284,8 @@ const page = '<title>N</title><main data-cl-swap><h1>New</h1><cl-island c="a" sr
 test('swap() downloads the new page\'s eager islands during the hooks and imports them as it swaps, as the loader resolves them; never deferred or foreign ones, never waiting for them', async () => {
   document.body.innerHTML = '<main data-cl-swap><h1>Old</h1></main>'
   const early: string[] = []
-  const hooks = () => { early.push(...[...document.head.querySelectorAll('link[rel=modulepreload]')].map((l) => `${l.getAttribute('href')} ${heading()}`)); return gate() }
-  await swap(new URL('/guide/next/', location.href), async () => new Response(page), hooks)
+  vi.stubGlobal('fetch', async (href: string) => { early.push(`${href} ${heading()}`); return new Response('') })
+  try { await swap(new URL('/guide/next/', location.href), async () => new Response(page), gate) } finally { vi.unstubAllGlobals() }
   expect(heading()).toBe('New') // not held by slow.js, nor stopped by broken.js
   // downloading while the hooks run, the old page still on screen (#1857 review: run only after them)
   expect(early.sort()).toEqual(['http://localhost:3000/assets/a.js Old', 'http://localhost:3000/assets/broken.js Old', 'http://localhost:3000/assets/slow.js Old', 'http://localhost:3000/guide/next/assets/c.js Old'])
@@ -427,10 +427,11 @@ test('#1857 review: a swap superseded while its stylesheets load or its hooks ru
   g.__clData = (doc) => void handed.push(doc.querySelector('script#cl-data')!.textContent!)
   const get = async () => new Response('<title>N</title><main data-cl-swap><cl-island c="x" src="/assets/x1857.js"></cl-island><script type="application/json" id="cl-data">{"t":[]}</script></main>')
   try {
+    const fetched: string[] = []
+    vi.stubGlobal('fetch', async (href: string) => { fetched.push(href); return new Response('') })
     await swap(new URL('http://localhost:3000/n'), get, () => false)
     expect(handed).toEqual([])
     expect(document.querySelector('main h1')!.textContent).toBe('Old')
-    // downloaded only: a modulepreload link runs nothing
-    expect(document.head.querySelector('link[rel=modulepreload]')?.getAttribute('href')).toBe('http://localhost:3000/assets/x1857.js')
-  } finally { delete g.__clData }
+    expect(fetched).toEqual(['http://localhost:3000/assets/x1857.js']) // downloaded only: a fetch runs nothing
+  } finally { delete g.__clData; vi.unstubAllGlobals() }
 })
