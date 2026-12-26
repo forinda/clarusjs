@@ -92,8 +92,8 @@ export default defineConfig({
         quiz: { tag: 'quiz', from: '@clarusjs/theme-docs/quiz.tscl', slot: true },
         // Guide pages must have a title, description, sidebar group and order (src/schemas.ts).
         schema: { 'guide/**': guidePage },
-        // Math: $…$ and $$…$$ become MathML when the site is built (markdown-it-texmath with Temml): no script, no
-        // stylesheet, no fonts in the browser.
+        // Math: $…$ and $$…$$ become MathML when the site is built (markdown-it-texmath with Temml): no script or fonts
+        // in the browser, and no stylesheet for the notation these pages use (\cancel would need Temml's CSS).
         use: [[texmath, { engine: temml, delimiters: 'dollars' }]],
       })],
     }),

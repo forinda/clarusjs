@@ -1661,9 +1661,15 @@ test('lesson quiz: the bar checks it, says how it went in green or red, then con
   await expect(page.getByRole('status').filter({ hasText: 'Not quite' })).toHaveCount(1)
   await expect(page.locator('.td-lesson-bar')).toHaveClass(/\bbad\b/)
   // #1847: the tint sits on the page's colour, so what scrolls under the fixed bar doesn't show through, in both themes
+  // the alpha of the computed colour, whatever its notation; one this can't read fails, rather than passing as opaque
   const opaque = () => page.locator('.td-lesson-bar').evaluate((el) => {
     const c = getComputedStyle(el).backgroundColor
-    return c === 'transparent' ? 0 : Number(/rgba?\([^)]*?,\s*[\d.]+\s*,\s*[\d.]+\s*(?:,\s*([\d.]+))?\)/.exec(c)?.[1] ?? 1)
+    if (c === 'transparent') return 0
+    const legacy = /^rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(c)
+    if (legacy) return Number(legacy[1] ?? 1)
+    const modern = /^(?:rgb|hsl|hwb|lab|lch|oklab|oklch|color)\([^/)]*(?:\/\s*([\d.]+%?))?\s*\)$/.exec(c)
+    if (modern) return modern[1] === undefined ? 1 : modern[1].endsWith('%') ? Number(modern[1].slice(0, -1)) / 100 : Number(modern[1])
+    return `unread: ${c}`
   })
   expect(await opaque()).toBe(1)
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))

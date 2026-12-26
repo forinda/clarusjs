@@ -69,7 +69,7 @@ Besides GitHub's tables, alerts and autolinks:
 
 Syntax this package doesn't have comes from markdown-it plugins you install in your site and pass in `use`, each a plugin or `[plugin, ...options]`. They run after the built-in ones, so one can also change what a built-in renders. What they render is static HTML, escaped like the rest of the page: `{{` and `@` in it stay text.
 
-Math, for example, with [markdown-it-texmath](https://github.com/goessner/markdown-it-texmath) and [Temml](https://temml.org), which turn LaTeX into [MathML](https://developer.mozilla.org/en-US/docs/Web/MathML) when the site is built. Browsers display MathML themselves, so a page with formulas ships no script, stylesheet or fonts for them:
+Math, for example, with [markdown-it-texmath](https://github.com/goessner/markdown-it-texmath) and [Temml](https://temml.org), which turn LaTeX into [MathML](https://developer.mozilla.org/en-US/docs/Web/MathML) when the site is built. Browsers display MathML themselves, so a page with formulas ships no script or fonts for them, and for most formulas no stylesheet. A few notations need Temml's CSS (`temml/dist/Temml-Local.css`): Chromium, for one, draws no strike for `\cancel` without it.
 
 ```ts [vite.config.ts]
 import markdown from '@clarusjs/content'
