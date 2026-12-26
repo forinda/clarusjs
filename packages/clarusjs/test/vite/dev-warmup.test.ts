@@ -1,6 +1,6 @@
-// #889 P10: once the dev server listens, it loads the server entry in the SSR runner and transforms its pages (lazy
-// imports there: transformed, not run), before anyone asks, so the first page a person opens after "ready" doesn't
-// wait for that compile. No page is rendered, so no load() runs until a request does.
+// #889 P10: once the dev server listens, it loads the server entry in the SSR runner (with the runtime it imports),
+// before anyone asks, so the first page a person opens after "ready" doesn't wait for that compile. Its pages stay
+// lazy (dev-source-cache.test.ts: an unrequested page is never compiled), and no load() runs until a request does.
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
@@ -8,7 +8,7 @@ import { createServer } from 'vite'
 import { expect, test } from 'vitest'
 import clarusjs from '../../src/vite/plugin.ts'
 
-test('#889 P10: the server entry is loaded and its pages transformed right after listen, with no page rendered', async () => {
+test('#889 P10: the server entry is loaded right after listen, with no page rendered', async () => {
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-dev-warmup-'))
   const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
   w('src/pages/index.tscl', '<h1>Home</h1>\n')
@@ -18,8 +18,8 @@ test('#889 P10: the server entry is loaded and its pages transformed right after
   const server = await createServer({ root, configFile: false, logLevel: 'silent', server: { port: 0 }, plugins: [clarusjs()] })
   try {
     await server.listen()
-    // found by its path's end: on Windows a temp folder's real path can differ from tmpdir()'s (short names, junctions)
-    const transformed = () => [...server.environments.ssr.moduleGraph.idToModuleMap.values()].some((m) => m.file?.endsWith('/src/pages/index.tscl') && !!m.transformResult)
+    // the entry and the handler it imports, transformed (found by their ids, which hold no temp folder path)
+    const transformed = () => [...server.environments.ssr.moduleGraph.idToModuleMap.values()].some((m) => m.id?.includes('server-entry') && !!m.transformResult)
     let warm = false
     for (let i = 0; i < 400 && !warm; i++) {
       warm = transformed()
