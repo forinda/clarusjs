@@ -121,6 +121,11 @@ describe('serve(): a built site', () => {
     // /guide and the page's _headers rules see the one path, and search engines one URL
     const copy = await fetch(url('/guide/intro.html?x=1'), { redirect: 'manual' })
     expect([copy.status, copy.headers.get('location')]).toEqual([301, '/guide/intro?x=1'])
+    // and its precompressed copies (compress: true), asked for by name
+    for (const p of ['/guide/intro.html.br', '/guide/intro.html.gz']) {
+      const r = await fetch(url(p), { redirect: 'manual' })
+      expect([p, r.status, r.headers.get('location')]).toEqual([p, 301, '/guide/intro'])
+    }
     expect((await fetch(url('/'), { redirect: 'manual' })).status).toBe(200) // the root keeps its slash
     expect((await fetch(url('/nothing/'), { redirect: 'manual' })).status).toBe(404) // not ours: not redirected
     // A write keeps its method and body: not redirected
