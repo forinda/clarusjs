@@ -254,12 +254,15 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     const bare = inBase !== undefined && inBase !== '/' && inBase.endsWith('/') ? inBase.slice(0, -1) : undefined
     // A page's <path>.html copy, written for static hosts: a 301 to the page, never served here, so a host's guard on
     // the page's path and its _headers rules see the one path (they'd miss /admin.html)
-    // (its precompressed .br / .gz copies too, asked for by name)
-    const suffix = inBase === undefined ? undefined : /[^/](\.html(?:\.br|\.gz)?)$/i.exec(inBase)?.[1]
-    const copy = suffix && options.static !== false && fileFor(`${inBase!.slice(0, -suffix.length)}/index.html`) ? suffix.length : 0
+    // (its precompressed .br / .gz copies too, asked for by name), and the page's own <path>/index.html likewise: a
+    // guard on exactly /admin would miss /admin/index.html. The root's goes to the base's root, slash kept.
+    const named = inBase === undefined ? undefined : /(?:\/index|[^/])(\.html(?:\.br|\.gz)?)$/i.exec(inBase)
+    const cut = named ? (/^\/index/i.test(named[0]) ? named[0].length : named[1]!.length) : 0
+    const page = cut ? inBase!.slice(0, -cut) : ''
+    const copy = cut && options.static !== false && fileFor(`${page}/index.html`) ? cut : 0
     if (readable && (copy || (bare && ((options.static !== false && fileFor(bare)) || app?.isServerPath(bare))))) {
       res.statusCode = 301
-      res.setHeader('location', encoded.slice(0, -(copy || 1)) + (query === undefined ? '' : `?${query}`))
+      res.setHeader('location', encoded.slice(0, -(copy || 1)) + (copy && !page ? '/' : '') + (query === undefined ? '' : `?${query}`))
       return void res.end()
     }
     const file = inBase !== undefined && readable && options.static !== false ? fileFor(inBase) : undefined
