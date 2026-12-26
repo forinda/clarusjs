@@ -263,10 +263,12 @@ function arrive(root: ParentNode, kept: 1 | Map<Element, unknown>): void {
   // without inputs has nothing to update (#465: re-rendered because the content it holds changed, which its parent
   // wires in place).
   if (el.getAttribute('c') !== next.getAttribute('c') || el.getAttribute('src') !== next.getAttribute('src')) return false
+  data(next.ownerDocument, 1) // a fragment's: its references are to its own table
+  // its new props are the fragment's: taken here, or, refused, by the loader's retry (#1857 review: fragment navigation
+  // leaves them on an island whose import failed)
+  ;(el as Held).__cl_t = rows
   // Not attached yet but on its way: it takes the new props and attaches with them (#524).
   if (!attached.has(el) && !loading.has(el)) return false
-  data(next.ownerDocument, 1) // a fragment's: its references are to its own table
-  ;(el as Held).__cl_t = rows // its new props are the fragment's
   const p = next.getAttribute('p') ?? '{}'
   el.setAttribute('p', p)
   // Its paths for the forms engine (data-cl-path-<model>) move with it: a row removed above shifts the indexes.

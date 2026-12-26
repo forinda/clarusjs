@@ -211,3 +211,23 @@ test("review: __clData(doc) installs a fragment's page data, which the swapped-i
   ;(globalThis as { __clData?: (d: Document) => void }).__clData!(doc)
   expect((globalThis as { __clSent?: unknown }).__clSent).toEqual({ who: 'Ada' })
 })
+
+test('#1857 review: a kept island whose import failed retries with the new page\'s props read through the new page\'s table', async () => {
+  const ref = '{&quot;rows&quot;:{&quot;$cl&quot;:&quot;r&quot;,&quot;v&quot;:0}}'
+  document.body.innerHTML = `<aside><cl-island c="kept" src="/kept.js" p="${ref}"></cl-island></aside><main><script type="application/json" id="cl-data">{"t":[["old"]]}</script></main>`
+  const attach = vi.fn()
+  let online = false
+  const load = async () => { if (!online) throw new Error('offline'); return { attach } }
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await attachAll(document, load) // its import fails: neither attached nor loading
+  // the next page keeps it, with props referring to its own table
+  const doc = new DOMParser().parseFromString(`<main><cl-island c="kept" src="/kept.js" p="${ref}"></cl-island><script type="application/json" id="cl-data">{"t":[["new"]]}</script></main>`, 'text/html')
+  const el = document.querySelector('cl-island')!
+  const next = doc.querySelector('cl-island')!
+  const update = (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate!
+  if (!update(el, next)) el.setAttribute('p', next.getAttribute('p')!) // what fragment navigation does when refused
+  online = true
+  await attachAll(document, load)
+  expect(attach.mock.calls[0]![1]).toEqual({ rows: ['new'] })
+  error.mockRestore()
+})
