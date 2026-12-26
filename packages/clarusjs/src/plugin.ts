@@ -52,7 +52,7 @@ export interface SiteBuild {
   writeFile(path: string, text: string): void
   /**
    * Each page's `<path>/index.html` copied to `<path>.html`, for hosts that serve `/path` from it without a redirect.
-   * Since 0.43 every build makes them after the pages step's last hook, so in the pages step this does nothing more;
+   * Since 0.42 every build makes them after the pages step's last hook, so in the pages step this does nothing more;
    * in a later step it copies again (a page written since). Kept for plugins that also support older versions.
    */
   writeFlatPages(): void
