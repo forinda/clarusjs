@@ -13,6 +13,9 @@ test('#825 P1: [class.featured] and [style.--edge] on a component tag follow the
   await expect(card).toHaveClass(/\bnote\b.*\bfeatured\b|\bfeatured\b.*\bnote\b/)
   await expect(card).toHaveCSS('border-left-width', '6px')
   await expect(card).toHaveCSS('background-color', 'rgb(255, 248, 220)') // the parent's scoped .featured rule
+  // the card's own :scope rule sets its border: a parent's rule for the same property needs to be more specific than
+  // .featured to win, as the guide says (the nearer scope wins a tie)
+  await expect(card).toHaveCSS('border-top-color', 'rgb(218, 165, 32)')
   await expect(card).toContainText('A card, featured')
   await demo.getByRole('button', { name: 'Feature it' }).click()
   await expect(card).not.toHaveClass(/\bfeatured\b/)

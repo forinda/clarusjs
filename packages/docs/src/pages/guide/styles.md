@@ -55,9 +55,12 @@ Pass a class to a component with `class="…"` on its tag: it lands on the compo
 </div>
 
 <style scoped>
-  .featured { border-color: gold; }
+  .featured { background: lightyellow; }      /* the card sets no background: this applies */
+  .list .featured { border-color: gold; }     /* the card sets its own border: this needs to be more specific */
 </style>
 ```
+
+When the parent's rule and the component's own set the same property with selectors as specific as each other, the component's wins, whatever their order: of two `@scope` rules, the one whose scope is nearer the element wins a tie, and the component's own scope is the element itself. So `.featured { border-color }` loses to the card's `:scope { border }`. Make the parent's selector more specific, as `.list .featured` above, or let the component put its own rules in a [cascade layer](#merging-utility-classes).
 
 Every class and style form an element takes works on a component tag too {since=0.41.0}: `class="a {{ tone }}"`, a bound `[class]` (a string, an object or an array), `[class.name]` toggles, `[style]` and `[style.prop]`. They merge into the one class and style the component's top-level element gets, and in an island they follow its state.
 
