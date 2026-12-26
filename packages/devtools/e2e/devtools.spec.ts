@@ -307,6 +307,18 @@ test('#1656: a sent request is kept per endpoint; it shows as fetch() and curl, 
   await expect(run.getByRole('textbox', { name: 'Body (JSON)' })).toHaveValue('{ "name": "kept", "qty": 5 }')
 })
 
+test('#1857 review: Back in a narrow panel, its row filtered out meanwhile, puts focus on the search field', async ({ page }) => {
+  await page.goto('/admin')
+  const panel = await open(page)
+  await page.getByRole('complementary', { name: 'clarusjs devtools' }).evaluate((el) => { el.style.width = '400px' })
+  await panel.getByRole('tab', { name: 'Requests' }).click()
+  await panel.getByRole('list', { name: 'Requests' }).getByRole('button', { name: /GET \/admin/ }).first().click()
+  const search = panel.getByRole('searchbox', { name: 'Search requests' })
+  await search.fill('nothing-matches-this')
+  await panel.getByRole('button', { name: 'Back to requests' }).click()
+  await expect(search).toBeFocused()
+})
+
 test('#1656: the Requests tab lists the last requests and who answered each: a guard\'s redirect names the guard', async ({ page }) => {
   await page.goto('/admin') // signed out: the guard redirects to /
   await expect(page).toHaveURL(/\/$/)

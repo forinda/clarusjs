@@ -98,7 +98,8 @@
     selected = -1
     detail = NONE
     keep(null)
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.routes-tab .dt-row[data-key="${key}"]`)?.focus())
+    // its row, or, filtered out meanwhile, the search field (#1857 review)
+    requestAnimationFrame(() => (document.querySelector<HTMLElement>(`.routes-tab .dt-row[data-key="${key}"]`) ?? document.querySelector<HTMLElement>('.routes-tab .dt-search'))?.focus())
   }
 
   function typed(e: Event) {
