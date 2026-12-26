@@ -2,12 +2,18 @@ import { defineConfig } from 'vite'
 import clarusjs from 'clarusjs/vite'
 import netlify from '@clarusjs/deploy/netlify'
 import markdown, { highlightTemplates } from '@clarusjs/content'
+import texmath from 'markdown-it-texmath'
+import temml from 'temml'
 import { themeDocs } from '@clarusjs/theme-docs/vite.js'
 import { guidePage } from './src/schemas.ts'
 import { replRuntime } from './src/repl/bundle.ts'
 import { noInlineStyle } from './src/lint/no-inline-style.ts'
 import { offline } from './src/offline.ts'
 import pkg from '../clarusjs/package.json' with { type: 'json' }
+
+// The Auth guide's demo signs its cookie with COOKIE_SECRET (src/server.ts). Locally (dev, preview, the e2e) a fixed one
+// stands in; this file doesn't run in the deployed function, so the host sets the real one.
+process.env.COOKIE_SECRET ||= 'docs-local-only-not-a-production-secret'
 
 export default defineConfig({
   // The playground's Format loads Prettier in the browser: the clarusjs plugin's `prettier` import is its browser build.
@@ -90,6 +96,9 @@ export default defineConfig({
         quiz: { tag: 'quiz', from: '@clarusjs/theme-docs/quiz.tscl', slot: true },
         // Guide pages must have a title, description, sidebar group and order (src/schemas.ts).
         schema: { 'guide/**': guidePage },
+        // Math: $…$ and $$…$$ become MathML when the site is built (markdown-it-texmath with Temml): no script or fonts
+        // in the browser, and no stylesheet for the notation these pages use (\cancel would need Temml's CSS).
+        use: [[texmath, { engine: temml, delimiters: 'dollars' }]],
       })],
     }),
   ],

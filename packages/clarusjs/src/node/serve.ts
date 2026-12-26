@@ -303,6 +303,12 @@ export async function serve(options: ServeOptions = {}): Promise<Server> {
   const requestTimeout = raw === undefined ? 30_000 : Number(raw)
   if (raw?.trim() === '' || !Number.isInteger(requestTimeout) || requestTimeout < 0) throw new Error(`REQUEST_TIMEOUT: a whole number of milliseconds (0: none), not ${JSON.stringify(raw)}`)
   const server = createServer({ requestTimeout, connectionsCheckingInterval: 5_000 }, (req, res) => void listener(req, res))
+  // MAX_CONNECTIONS (#896·14): at most this many open at once; Node closes the ones past it. None by default.
+  const cap = process.env.MAX_CONNECTIONS
+  if (cap !== undefined) {
+    if (!/^\d+$/.test(cap) || !Number.isSafeInteger(+cap) || +cap < 1) throw new Error(`MAX_CONNECTIONS: a whole number of connections, 1 or more, not ${JSON.stringify(cap)}`)
+    server.maxConnections = +cap
+  }
   const port = options.port ?? Number(process.env.PORT ?? 3000)
   const host = options.host ?? process.env.HOST ?? '0.0.0.0'
   await new Promise<void>((done, fail) => server.once('error', fail).listen(port, host, done))

@@ -167,7 +167,7 @@ An island can't read an HttpOnly cookie, and shouldn't hold a token. It calls an
 
 <sign-in-demo />
 
-The demo's endpoint is the one above, and `handle()` turns the cookie into `locals.user`, so the endpoint just reads `locals.user`. (In the demo, the "session" is your name itself, which is not something to copy: a real session cookie holds a random id.)
+The demo's endpoint is the one above, and `handle()` turns the cookie into `locals.user`, so the endpoint just reads `locals.user`. (In the demo, the "session" is your name itself, which is not something to copy: a real session cookie holds a random id.) The cookie is [signed](/reference/server#signed), `cookies.set('demo-user', name, { signed: true })` and `cookies.get('demo-user', { signed: true })`, so a visitor who edits it to another name is signed out rather than signed in as that name.
 
 Endpoints refuse writes from other sites: a `POST` whose `Origin` isn't your site gets a 403. This blocks cross-site request forgery, where another page makes the visitor's browser send its cookie for you. See [endpoints](/reference/server#endpoints).
 

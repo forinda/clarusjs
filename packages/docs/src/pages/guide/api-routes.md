@@ -84,7 +84,7 @@ Params and query arrive as strings, so their schemas coerce (`z.coerce.number()`
 
 ## Typed params: ./$types {since=0.38.0}
 
-`clarusjs check` and the dev server write each route folder a `./$types` with its routes' params, named by their files: `Context` types a handler's context, `Params` the params alone (a `load()`'s, say). With `"rootDirs": [".", ".clarusjs/types"]` in `tsconfig.json` ([Getting started](/guide/getting-started#typescript-or-javascript)), it imports from beside the file:
+`clarusjs check` and the dev server write each route folder a `./$types` with its routes' params, named by their files: `Context` types a `defineHandler()` handler's context, `RequestHandler` {since=0.41.0} an endpoint method, `LoadContext` {since=0.41.0} a `load()`'s, and `Params` the params alone. With `"rootDirs": [".", ".clarusjs/types"]` in `tsconfig.json` ([Getting started](/guide/getting-started#typescript-or-javascript)), it imports from beside the file:
 
 ::: code-group handler
 ```ts [defineHandler()]
@@ -96,17 +96,23 @@ export const GET = defineHandler(({ params }: Context) => ({ id: params.id })) /
 ```
 ```ts [RequestHandler]
 // src/pages/api/notes/[id].ts
-import type { RequestHandler } from 'clarusjs/server'
-import type { Params } from './$types'
+import type { RequestHandler } from './$types'
 
-export const GET: RequestHandler = ({ params }) => {
-  const { id } = params as Params // const { slug } = …: an error, the route has only id
-  return Response.json({ id })
-}
+export const GET: RequestHandler = ({ params }) => Response.json({ id: params.id }) // params.slug: an error
 ```
 :::
 
-- **One route in the folder:** `Params` and `Context` are its. **Several** (`index.tscl` and `[item].ts`): name the one by its file, `Params<'[item]'>`, `Params<'index'>`.
+A page's `load()` takes `LoadContext` the same way:
+
+```ts
+// src/pages/notes/[id].load.ts
+import type { LoadContext } from './$types'
+
+export const load = ({ params }: LoadContext) => ({ id: params.id }) // params.slug: an error
+```
+
+- **One route in the folder:** `Params`, `Context`, `RequestHandler` and `LoadContext` are its. **Several** (`index.tscl` and `[item].ts`): name the one by its file, `Params<'[item]'>`, `LoadContext<'index'>`.
+- **Without `./$types`,** `LoadContext`, `GuardContext` and `RequestHandler` from `clarusjs/server` take the params as a type argument: `GuardContext<{ id: string }>`.
 - **A catch-all** `[...path]` is a string; an optional one, `[[...path]]`, may be missing (`path?: string`).
 - **With a `params` schema,** the schema's output types them instead, and `./$types` isn't needed.
 

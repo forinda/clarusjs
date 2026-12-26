@@ -108,7 +108,23 @@ export type MarkdownOptions = {
    * @see https://clarusjs.com/reference/content#vitepressslugify
    */
   slugify?: (text: string) => string
+  /**
+   * markdown-it plugins of your own, run after the built-in ones: a plugin, or `[plugin, ...options]` as
+   * `md.use(plugin, ...options)` takes them. For syntax this package doesn't have, such as math:
+   * `use: [[texmath, { engine: temml }]]` (markdown-it-texmath and temml, installed in your site) turns `$x^2$` into
+   * MathML at build time, which browsers display with no script or stylesheet. What a plugin renders is static HTML,
+   * escaped like the rest of the page (`{{` and `@` stay text).
+   * @see https://clarusjs.com/docs-sites/markdown-pages#plugins-of-your-own
+   */
+  use?: (MarkdownItPlugin | [MarkdownItPlugin, ...unknown[]])[]
 }
+
+/**
+ * A markdown-it plugin: `(md, ...options) => void`, as `md.use()` calls it (`any`: markdown-it's own types aren't a
+ * dependency of this package).
+ * @see https://clarusjs.com/docs-sites/markdown-pages#plugins-of-your-own
+ */
+export type MarkdownItPlugin = (md: any, ...options: any[]) => void
 
 /**
  * The Standard Schema interface (https://standardschema.dev), as much of it as validating frontmatter needs.
@@ -209,6 +225,11 @@ export function vitepressSlugify(text: string): string {
 }
 
 /** A JavaScript string literal that is safe inside a double-quoted .tscl attribute. */
+// A heading's or a choice's text, for titles, anchors' names and quiz options: text and code, and any leaf token a
+// plugin of the site adds (math's TeX), but not raw HTML or an image's alt (#1848 review).
+const textOf = (children: readonly { type: string; content: string; nesting: number }[] | null) =>
+  (children ?? []).filter((c) => c.nesting === 0 && c.type !== 'html_inline' && c.type !== 'image').map((c) => c.content).join('')
+
 const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\u0022').replace(/\n/g, '\\n')}'`
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -292,7 +313,7 @@ function renderer(options: MarkdownOptions): Md {
   // ::: quiz Question: its task list (- [ ] / - [x]) is the options, the rest the explanation. The list becomes one
   // cl_quiz token (rendered as the options and the start of the answer); the question and options are plain text.
   // Inline Markdown as plain text (`code` and **bold** keep their words).
-  const plain = (src: string) => (md.parseInline(src, {})[0]?.children ?? []).filter((c) => c.type === 'text' || c.type === 'code_inline').map((c) => c.content).join('')
+  const plain = (src: string) => textOf(md.parseInline(src, {})[0]?.children ?? null)
   md.core.ruler.after('cl_alerts', 'cl_quiz', (state) => {
     const t = state.tokens
     const env = state.env as { file: string; quizzes: number; quizAllowed: boolean }
@@ -562,7 +583,7 @@ function renderer(options: MarkdownOptions): Md {
     state.tokens.forEach((token, i) => {
       if (token.type !== 'heading_open') return
       const inline = state.tokens[i + 1]!
-      const text = (inline.children ?? []).filter((t: Tok) => t.type === 'text' || t.type === 'code_inline').map((t: Tok) => t.content).join('').trim()
+      const text = textOf(inline.children).trim()
       const base = (token.meta as { id?: string } | null)?.id ?? (options.slugify ?? slugify)(text)
       let id = base
       for (let n = 1; used.has(id); n++) id = `${base}-${n}`
@@ -584,6 +605,11 @@ function renderer(options: MarkdownOptions): Md {
       state.tokens.splice(at.type === 'heading_open' ? k : k + 1, 0, html)
     }
   })
+  // The site's own markdown-it plugins last, so they can change what a built-in renders (#914·9)
+  for (const entry of options.use ?? []) {
+    const [plugin, ...args] = typeof entry === 'function' ? [entry] : entry
+    md.use(plugin, ...args)
+  }
   return md
 }
 
@@ -777,11 +803,11 @@ export default function markdown(options: MarkdownOptions = {}): Source & Clarus
       const headings = tokens.flatMap((t, i) => {
         // Top-level only, like the lesson steps: a heading inside a blockquote or list isn't a section of the page.
         if (t.type !== 'heading_open' || (t.tag !== 'h2' && t.tag !== 'h3') || t.level !== 0) return []
-        const text = (tokens[i + 1]!.children ?? []).filter((c: Tok) => c.type === 'text' || c.type === 'code_inline').map((c: Tok) => c.content).join('').trim()
+        const text = textOf(tokens[i + 1]!.children).trim()
         return [{ id: String(t.attrGet('id') ?? ''), text, level: t.tag === 'h2' ? 2 : 3 }]
       })
       const h1 = tokens.findIndex((t: Tok & { tag: string }) => t.type === 'heading_open' && t.tag === 'h1')
-      const firstHeading = h1 === -1 ? undefined : (tokens[h1 + 1]!.children ?? []).filter((t: Tok) => t.type === 'text' || t.type === 'code_inline').map((t: Tok) => t.content).join('')
+      const firstHeading = h1 === -1 ? undefined : textOf(tokens[h1 + 1]!.children)
       const title = typeof data.title === 'string' ? data.title : firstHeading
       const layout = data.layout === false ? undefined : typeof data.layout === 'string' ? data.layout : options.layout
       const html = pageHead(data, title, !layout) + tags.restore(staticHtml(md.renderer.render(tokens, md.options, env)))

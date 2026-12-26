@@ -75,10 +75,11 @@
 .td-feedback p { margin: 0; }
 .td-feedback-title { font-weight: var(--ui-weight-semibold, 600); }
 .td-feedback-text { font-size: var(--text-md); color: var(--td-muted); }
-.td-lesson-bar.ok { background: var(--ok-soft); border-top-color: var(--ok); }
+/* #1847: the soft tints are translucent: over the page's colour, so what scrolls under the fixed bar doesn't show */
+.td-lesson-bar.ok { background: linear-gradient(var(--ok-soft) 0 0) var(--td-bg); border-top-color: var(--ok); }
 .td-lesson-bar.ok .td-feedback-title { color: var(--ok); }
 .td-lesson-bar.ok .td-primary { background: var(--ok); color: var(--td-bg); }
-.td-lesson-bar.bad { background: var(--bad-soft); border-top-color: var(--bad); }
+.td-lesson-bar.bad { background: linear-gradient(var(--bad-soft) 0 0) var(--td-bg); border-top-color: var(--bad); }
 .td-lesson-bar.bad .td-feedback-title { color: var(--bad); }
 .td-lesson-bar.bad .td-primary { background: var(--bad); color: var(--td-bg); }
 

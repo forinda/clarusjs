@@ -65,4 +65,26 @@ Besides GitHub's tables, alerts and autolinks:
   ```
 - **Footnotes** {since=0.17.0}. `[^1]` in the text, and `[^1]: …` anywhere on the page for the note[^notes]. The notes are listed at the end of the page, each with a link back to where it was referenced. Name the list and those links in another language with `markdown({ titles: { footnotes, footnoteBack } })`.
 
+### Plugins of your own {since=0.17.0}
+
+Syntax this package doesn't have comes from markdown-it plugins you install in your site and pass in `use`, each a plugin or `[plugin, ...options]`. They run after the built-in ones, so one can also change what a built-in renders. What they render is static HTML, escaped like the rest of the page: `{{` and `@` in it stay text.
+
+Math, for example, with [markdown-it-texmath](https://github.com/goessner/markdown-it-texmath) and [Temml](https://temml.org), which turn LaTeX into [MathML](https://developer.mozilla.org/en-US/docs/Web/MathML) when the site is built. Browsers display MathML themselves, so a page with formulas ships no script or fonts for them, and for most formulas no stylesheet. A few notations need Temml's CSS (`temml/dist/Temml-Local.css`): Chromium, for one, draws no strike for `\cancel` without it.
+
+```ts [vite.config.ts]
+import markdown from '@clarusjs/content'
+import texmath from 'markdown-it-texmath'
+import temml from 'temml'
+
+clarusjs({ sources: [markdown({ use: [[texmath, { engine: temml, delimiters: 'dollars' }]] })] })
+```
+
+Then `$…$` is a formula in the text, such as $e^{i\pi} + 1 = 0$, and `$$…$$` on lines of its own is one shown as a block:
+
+$$
+\sum_{k=1}^{n} k = \frac{n(n+1)}{2}
+$$
+
+Screen readers read MathML as maths. A `$` that isn't a formula (a price) needs a backslash before it: `\$5`.
+
 [^notes]: Like this one. A note's label can be a word as well as a number; the notes are numbered in the order they're first referenced.

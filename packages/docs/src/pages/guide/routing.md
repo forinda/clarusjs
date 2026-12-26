@@ -174,9 +174,10 @@ The same `.load.ts` file can export `load()`. It gets the route's `params` and t
 ```tscl
 // src/pages/users/[id].load.ts
 import { findUser } from '../../data/users.ts'
+import type { LoadContext } from './$types'
 
-export async function load({ params }) {
-  return { user: await findUser(params.id) }
+export async function load({ params }: LoadContext) {
+  return { user: await findUser(params.id) } // params.id: a string, the route's own param
 }
 
 {{-- src/pages/users/[id].tscl --}}
@@ -189,7 +190,7 @@ export async function load({ params }) {
 ```
 
 - **Server only.** `load()` runs at build time for static pages (once per page), never in the browser, so it can read files, query a database or use secrets. Only what the page renders reaches the browser, and that includes props passed to an island: they are written into the page and public, so never pass secrets to islands.
-- **Typed.** `clarusjs check` checks what `load()` returns against a `.tscl` page's inputs (Markdown pages aren't checked yet, [#142](https://github.com/forinda/clarusjs/issues/142)).
+- **Typed.** `LoadContext` from `./$types` {since=0.41.0} types `params` with the route's own (see [Typed params](/guide/api-routes#typed-params-types)), and `clarusjs check` checks what `load()` returns against a `.tscl` page's inputs (Markdown pages aren't checked yet, [#142](https://github.com/forinda/clarusjs/issues/142)).
 - **Failures are safe.** If `load()` throws, the build fails naming the loader; a page rendered on request answers 500 with no internal details, and the error goes to the server log.
 
 `clarusjs explain` shows which pages ran a loader.

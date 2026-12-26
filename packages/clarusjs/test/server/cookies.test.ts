@@ -1,5 +1,5 @@
 // #93: cookies and locals in every load(), and an optional handle() (src/server.ts) run once per request.
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { createHandler, redirect, type Handle } from '../../src/server/handler.ts'
 
 const page = { render: (p: Record<string, unknown> = {}) => `<p>${JSON.stringify(p)}</p>` }
@@ -198,4 +198,73 @@ test('#1846 review: delete() uses the attributes set() wrote, not an options obj
     return {}
   })
   expect((await get(h)).headers.getSetCookie()).toEqual(['x=; Path=/account; HttpOnly; SameSite=Lax; Secure; Max-Age=0'])
+})
+
+// #896·3: signed cookies. HMAC-SHA256 over name=value, keyed by COOKIE_SECRET (comma-separated: the first signs, all
+// verify). The value is readable; a changed value, a value moved from another cookie or an old secret fails.
+describe('signed cookies', () => {
+  const A = 'a'.repeat(32)
+  const B = 'b'.repeat(32)
+  const signedValue = (h: ReturnType<typeof make>, name = 'session') => get(h).then((r) => new RegExp(`^${name}=([^;]*)`).exec(r.headers.get('set-cookie')!)![1]!)
+  const reader = () => make(({ cookies }) => ({ session: cookies.get('session', { signed: true }) ?? null, raw: cookies.get('session') ?? null }))
+
+  test('set(…, { signed: true }) writes value.signature; get(…, { signed: true }) gives the value back only when it verifies', async () => {
+    vi.stubEnv('COOKIE_SECRET', A)
+    try {
+      const raw = await signedValue(make(({ cookies }) => { cookies.set('session', 'user 7', { signed: true }); return { now: cookies.get('session', { signed: true }) } }))
+      expect(decodeURIComponent(raw)).toMatch(/^user 7\.[\w-]{43}$/)
+      expect(await body(await get(reader(), undefined, { cookie: `session=${raw}` }))).toEqual({ session: 'user 7', raw: decodeURIComponent(raw) })
+      // a changed value, a signature from another name, or no signature: undefined
+      const tampered = encodeURIComponent(decodeURIComponent(raw).replace('user 7', 'user 8'))
+      const other = await signedValue(make(({ cookies }) => { cookies.set('theme', 'user 7', { signed: true }); return {} }), 'theme')
+      expect(decodeURIComponent(other)).toMatch(/^user 7\.[\w-]{43}$/) // a real signed value, of another name
+      for (const cookie of [`session=${tampered}`, `session=user%207`, `session=${other}`]) {
+        expect((await body(await get(reader(), undefined, { cookie }))).session).toBeNull()
+      }
+    } finally { vi.unstubAllEnvs() }
+  })
+
+  test('rotation: the first secret signs, every one listed verifies; one dropped from the list no longer does', async () => {
+    vi.stubEnv('COOKIE_SECRET', A)
+    const old = await signedValue(make(({ cookies }) => { cookies.set('session', 'v', { signed: true }); return {} }))
+    try {
+      vi.stubEnv('COOKIE_SECRET', `${B},${A}`)
+      expect((await body(await get(reader(), undefined, { cookie: `session=${old}` }))).session).toBe('v')
+      const fresh = await signedValue(make(({ cookies }) => { cookies.set('session', 'v', { signed: true }); return {} }))
+      expect(fresh).not.toBe(old)
+      vi.stubEnv('COOKIE_SECRET', B)
+      expect((await body(await get(reader(), undefined, { cookie: `session=${old}` }))).session).toBeNull()
+      expect((await body(await get(reader(), undefined, { cookie: `session=${fresh}` }))).session).toBe('v')
+    } finally { vi.unstubAllEnvs() }
+  })
+
+  test('a value that can\'t be encoded fails in set(), signed as unsigned, and a replaced write leaves no rejection behind', async () => {
+    vi.stubEnv('COOKIE_SECRET', A)
+    const unhandled: unknown[] = []
+    const seen = (e: unknown) => unhandled.push(e)
+    process.on('unhandledRejection', seen)
+    try {
+      const h = make(({ cookies }) => {
+        let threw = ''
+        try { cookies.set('session', '\uD800', { signed: true }) } catch (e) { threw = (e as Error).name }
+        cookies.set('session', 'ok', { signed: true })
+        return { threw }
+      })
+      const r = await get(h)
+      expect(await body(r)).toEqual({ threw: 'URIError' })
+      expect(r.headers.get('set-cookie')).toMatch(/^session=ok\.[\w-]{43}; Path=\//)
+      await new Promise((done) => setTimeout(done, 20))
+      expect(unhandled).toEqual([])
+    } finally { process.off('unhandledRejection', seen); vi.unstubAllEnvs() }
+  })
+
+  test('signed without COOKIE_SECRET, or with one under 32 characters, is an error naming it', async () => {
+    const use = make(({ cookies }) => { cookies.set('session', 'v', { signed: true }); return {} }, undefined, 'server', true)
+    vi.stubEnv('COOKIE_SECRET', '')
+    try {
+      await expect(get(use)).rejects.toThrow("cookies.set: session is signed, but COOKIE_SECRET isn't set")
+      vi.stubEnv('COOKIE_SECRET', `${A},short`)
+      await expect(get(use)).rejects.toThrow('COOKIE_SECRET: each secret needs at least 32 characters')
+    } finally { vi.unstubAllEnvs() }
+  })
 })

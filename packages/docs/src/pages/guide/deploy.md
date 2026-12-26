@@ -337,7 +337,7 @@ createServer((req, res) => {
 
 To run the site inside Express, Fastify, Koa, Hono, Bun or Deno, next to routes of your own, see [Your own server](/guide/own-server).
 
-**Timeouts:** a request has 30 seconds to arrive whole (`requestTimeout`; since 0.41.0, Node's own default is 300), as long for its headers (`headersTimeout`: Node takes 60 seconds or the request's limit, if less, so `REQUEST_TIMEOUT=300000` gives 60 and `0` none), and an idle connection closes after 5 (`keepAliveTimeout`). A handler that runs long isn't stopped. Raise the first with [`REQUEST_TIMEOUT`](/guide/environment-variables) (`REQUEST_TIMEOUT=300000` for big uploads on slow links); Node checks it every 5 seconds. `serve()` from `clarusjs/node` returns the `http.Server`, so you can change the others there. On your own server with `createListener()`, they are your server's.
+**Timeouts:** a request has 30 seconds to arrive whole (`requestTimeout`; since 0.41.0, Node's own default is 300), as long for its headers (`headersTimeout`: Node takes 60 seconds or the request's limit, if less, so `REQUEST_TIMEOUT=300000` gives 60 and `0` none), and an idle connection closes after 5 (`keepAliveTimeout`). A handler that runs long isn't stopped. Raise the first with [`REQUEST_TIMEOUT`](/guide/environment-variables) (`REQUEST_TIMEOUT=300000` for big uploads on slow links); Node checks it every 5 seconds. `MAX_CONNECTIONS` caps the connections open at once (none by default; Node closes the ones past it), for a server with no proxy in front to limit them. `serve()` from `clarusjs/node` returns the `http.Server`, so you can change the others there. On your own server with `createListener()`, they are your server's.
 
 ## Docker {since=0.17.0}
 

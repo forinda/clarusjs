@@ -1660,6 +1660,21 @@ test('lesson quiz: the bar checks it, says how it went in green or red, then con
   // #916 item 9: said once, by the bar: the quiz's own status is out of the accessibility tree in a lesson.
   await expect(page.getByRole('status').filter({ hasText: 'Not quite' })).toHaveCount(1)
   await expect(page.locator('.td-lesson-bar')).toHaveClass(/\bbad\b/)
+  // #1847: the tint sits on the page's colour, so what scrolls under the fixed bar doesn't show through, in both themes
+  // the alpha of the computed colour, whatever its notation; one this can't read fails, rather than passing as opaque
+  const opaque = () => page.locator('.td-lesson-bar').evaluate((el) => {
+    const c = getComputedStyle(el).backgroundColor
+    if (c === 'transparent') return 0
+    const legacy = /^rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(c)
+    if (legacy) return Number(legacy[1] ?? 1)
+    const modern = /^(?:rgb|hsl|hwb|lab|lch|oklab|oklch|color)\([^/)]*(?:\/\s*([\d.]+%?))?\s*\)$/.exec(c)
+    if (modern) return modern[1] === undefined ? 1 : modern[1].endsWith('%') ? Number(modern[1].slice(0, -1)) / 100 : Number(modern[1])
+    return `unread: ${c}`
+  })
+  expect(await opaque()).toBe(1)
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
+  expect(await opaque()).toBe(1)
+  await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
   // Right and wrong are said in words, not only in colour.
   await expect(page.locator('.quiz-options label.wrong')).toHaveText(/src\/about\.html\s*✗ Your pick/)
   await expect(page.locator('.quiz-options label.right')).toHaveText(/src\/pages\/about\.tscl\s*✓ Right answer/)
@@ -2818,12 +2833,28 @@ test('#96: the auth guide signs in through an endpoint; the HttpOnly cookie keep
   await expect(demo.locator('.signed-in')).toHaveText('Signed in as Grace.')
   const cookie = (await context.cookies()).find((c) => c.name === 'demo-user')
   expect(cookie?.httpOnly).toBe(true)
+  // #896·3: signed: the name is readable, with its signature after it
+  expect(decodeURIComponent(cookie!.value)).toMatch(/^Grace\.[\w-]{43}$/)
   expect(await page.evaluate(() => document.cookie)).not.toContain('demo-user') // scripts can't read it
   await page.reload()
   await expect(demo.locator('.signed-in')).toHaveText('Signed in as Grace.')
   await demo.getByRole('button', { name: 'Sign out' }).click()
   await expect(demo.getByRole('button', { name: 'Sign in' })).toBeVisible()
   expect((await context.cookies()).some((c) => c.name === 'demo-user')).toBe(false)
+})
+
+test('#896·3: an edited signed cookie doesn\'t verify: the Auth demo reads as signed out', async ({ page, context }) => {
+  await page.goto('/guide/auth')
+  const demo = page.locator('.sign-in-demo')
+  await demo.getByLabel('Name').fill('Grace')
+  await demo.getByRole('button', { name: 'Sign in' }).click()
+  await expect(demo.locator('.signed-in')).toHaveText('Signed in as Grace.')
+  const cookie = (await context.cookies()).find((c) => c.name === 'demo-user')!
+  // the same signature on another name: what a visitor would try
+  await context.addCookies([{ ...cookie, value: encodeURIComponent(decodeURIComponent(cookie.value).replace(/^Grace/, 'Admin')) }])
+  await page.reload()
+  await expect(demo.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  expect(await (await page.request.get('/api/demo-session')).json()).toEqual({ user: null })
 })
 
 test('#97: a component loads its own data (the latest release), without the page passing it', async ({ page }) => {
@@ -3966,10 +3997,12 @@ test('#456 folder layouts: the tour pages are wrapped in tour/+layout.tscl, on t
   expect((await page.request.get('/tour/+layout')).status()).toBe(404) // + files are never routes
 })
 
-test('#457 folder guards: /members sends signed-out visitors to sign in, and lets signed-in ones through', async ({ page, context, baseURL }) => {
+test('#457 folder guards: /members sends signed-out visitors to sign in, and lets signed-in ones through', async ({ page, baseURL }) => {
   await page.goto('/members')
   await expect(page).toHaveURL(/\/guide\/auth\?next=%2Fmembers#islands-and-endpoints$/) // the guard's redirect
-  await context.addCookies([{ name: 'demo-user', value: 'Ada', url: baseURL! }]) // what the demo's sign-in sets
+  // signed in through the demo's endpoint: its cookie is signed (#896·3), so one set by hand wouldn't do
+  const signIn = await page.request.post('/api/demo-session', { data: { name: 'Ada' }, headers: { origin: new URL(baseURL!).origin } })
+  expect(signIn.status()).toBe(200)
   await page.goto('/members')
   await expect(page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible()
   await expect(page.getByText('Hello, Ada.')).toBeVisible() // load() ran after the guard, reading locals.user
