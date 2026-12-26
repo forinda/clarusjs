@@ -1,0 +1,19 @@
+{{-- A counter kept in a cookie by persist() (guide/stores): reload and the server renders the saved count. --}}
+<script lang="ts">
+  import { kept } from '../stores/kept.ts'
+  let count = shared(kept)
+</script>
+
+<p class="persist-demo">
+  <output aria-live="polite">Counted {{ count }}</output>
+  <button type="button" (click)="count++">Count</button>
+  <button type="button" (click)="count = 0">Reset</button>
+</p>
+
+<style>
+  .persist-demo {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+  }
+</style>

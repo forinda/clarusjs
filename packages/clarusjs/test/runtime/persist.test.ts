@@ -1,0 +1,69 @@
+// @vitest-environment happy-dom
+// #836 P4: persist(store, key, { storage, version }): a store kept across page loads, in localStorage, sessionStorage or
+// a cookie; restored on load, written on change, kept in step across tabs, dropped on a version change.
+import { afterEach, expect, test, vi } from 'vitest'
+import { persist } from '../../src/runtime/persist.ts'
+import { state } from '../../src/runtime/signals.ts'
+
+afterEach(() => { localStorage.clear(); sessionStorage.clear(); for (const c of document.cookie.split('; ')) if (c) document.cookie = `${c.split('=')[0]}=; max-age=0; path=/` })
+const flush = () => new Promise((r) => setTimeout(r, 0))
+
+test('local: restores the stored value, writes each change, and the initial value is not written', async () => {
+  const a = persist(state('light'), 'p-theme')
+  await flush()
+  expect(localStorage.getItem('p-theme')).toBeNull()
+  a.set('dark')
+  await flush()
+  expect(localStorage.getItem('p-theme')).toBe('[0,"dark"]')
+  const b = persist(state('light'), 'p-theme') // the next page load
+  expect(b.get()).toBe('dark')
+})
+
+test('session storage, and a version: a value stored by another version is dropped', async () => {
+  sessionStorage.setItem('p-v', '[1,{"open":true}]')
+  expect(persist(state({ open: false }), 'p-v', { storage: 'session', version: 1 }).get()).toEqual({ open: true })
+  expect(persist(state({ open: false }), 'p-v', { storage: 'session', version: 2 }).get()).toEqual({ open: false })
+  expect(sessionStorage.getItem('p-v')).toBeNull()
+})
+
+test('a value that is not what persist() wrote (another app, a hand edit) is ignored', () => {
+  localStorage.setItem('p-bad', 'not json')
+  expect(persist(state(1), 'p-bad').get()).toBe(1)
+  localStorage.setItem('p-bad2', '"plain"')
+  expect(persist(state(1), 'p-bad2').get()).toBe(1)
+})
+
+test('blocked storage (private mode, a sandboxed frame) leaves the store working, unpersisted', async () => {
+  const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new DOMException('denied', 'SecurityError') })
+  const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError') })
+  try {
+    const s = persist(state(1), 'p-blocked')
+    expect(s.get()).toBe(1)
+    s.set(2)
+    await flush()
+    expect(s.get()).toBe(2)
+  } finally { get.mockRestore(); set.mockRestore() }
+})
+
+test('another tab: a storage event for the key sets the store; its removal brings back the initial value', () => {
+  const s = persist(state('light'), 'p-tabs')
+  window.dispatchEvent(new StorageEvent('storage', { key: 'p-tabs', newValue: '[0,"dark"]', storageArea: localStorage }))
+  expect(s.get()).toBe('dark')
+  window.dispatchEvent(new StorageEvent('storage', { key: 'other', newValue: '[0,"x"]', storageArea: localStorage }))
+  expect(s.get()).toBe('dark')
+  window.dispatchEvent(new StorageEvent('storage', { key: 'p-tabs', newValue: null, storageArea: localStorage }))
+  expect(s.get()).toBe('light')
+})
+
+test('cookie: restored from document.cookie, written as an encoded cookie on change', async () => {
+  document.cookie = `p-c=${encodeURIComponent('[0,"dark"]')}; path=/`
+  const s = persist(state('light'), 'p-c', { storage: 'cookie' })
+  expect(s.get()).toBe('dark')
+  s.set('a; b=c')
+  await flush()
+  expect(document.cookie).toContain(`p-c=${encodeURIComponent('[0,"a; b=c"]')}`)
+})
+
+test('a key that is not a cookie name is refused', () => {
+  expect(() => persist(state(1), 'a b', { storage: 'cookie' })).toThrow(/cookie name/)
+})

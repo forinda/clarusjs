@@ -61,6 +61,7 @@
     "./node": "./src/node/serve.ts",
     "./seo": "./src/seo.ts",
     "./motion": "./src/runtime/motion.ts",
+    "./persist": "./src/runtime/persist.ts",
     "./interop": "./src/runtime/interop.ts"
   },
   "bin": {
@@ -188,6 +189,10 @@
       "./motion": {
         "types": "./dist/runtime/motion.d.ts",
         "default": "./dist/runtime/motion.js"
+      },
+      "./persist": {
+        "types": "./dist/runtime/persist.d.ts",
+        "default": "./dist/runtime/persist.js"
       },
       "./interop": {
         "types": "./dist/runtime/interop.d.ts",
