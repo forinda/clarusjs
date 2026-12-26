@@ -511,6 +511,7 @@ Types these entry points export for your own code to use, beside the ones above.
 | Type | From | What it is |
 |---|---|---|
 | `ActionOptions` | `clarusjs/fetch` | `action()`'s options: `timeout`, `concurrency`, and the callbacks and `meta` a resource takes. |
+| `Query` | `clarusjs/fetch/cache` | What `query()` returns: `resource()`, `prefetch()`, `setData()` and `invalidate()` by its params. |
 | `ApiInput` | `clarusjs/fetch` | What `api()` sends: `params` (the route's), `query` and `body`, typed by the endpoint's schemas when it's a `defineHandler()`; values a schema coerces (`z.coerce.number()`) take strings, numbers or booleans. |
 | `ApiOutput` | `clarusjs/fetch` | What `api()` resolves to: a `defineHandler()`'s data as JSON gives it back (`undefined` for nothing, and for HEAD); `unknown` for a plain handler or one that returns only a `Response`. These types come from the endpoint registry the plugin generates in a project; without it (`api()` outside one) `ApiOutput` is `any`. |
 | `Batch` | `clarusjs/fetch` | Keys asked of one endpoint at the same moment, answered by one request: what `batch()` gives. |

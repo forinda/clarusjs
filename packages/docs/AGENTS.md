@@ -92,6 +92,8 @@ the template with `{{ }}`. It's server only: not in island scripts, not in an is
   only declares, with no browser work, ships nothing. Keep state to the components that need it.
 - `let x = state(value)` is reactive state; read and write it as a plain variable (`x++`, `x = [...x, y]`).
   `derived(() => …)` computes from it. `shared(store)` gives a local name to a store's state.
+- A store kept across page loads: `persist(state('light'), 'theme', { storage: 'cookie' })` from `clarusjs/persist`
+  (a cookie lets the server render it). A store for one page only: `perPage(state(…))` from `clarusjs/navigation`.
 - Change a state's arrays and objects in place in a script or handler (`items.push(item)`, `form.name = name`,
   `todos[i].done = true`): the compiler writes the copy. In a `.ts` module, assign a new value with `set()`.
 - `attach="visible"` (or `idle`, `interaction`) on an island's tag loads its JavaScript later.
@@ -133,6 +135,8 @@ Islands call endpoints with `clarusjs/fetch`, never a hand-written `fetch()`:
 - `action((input, { signal }) => api(…))` gives a call its state for the template: `run()`, `pending`, `error`,
   `result`; a second click while one runs shares it. `resource()` is the same for data read on load, cached by key.
 - `upload(url, { body: file, onProgress })` sends a file with its progress.
+- Data several islands read: define it once with `query('user', (id: number, { signal }) => api(…))` from
+  `clarusjs/fetch/cache`, then `user.resource(() => id)`, `user.setData(id, …)`, `user.invalidate()`.
 
 ### Forms
 
