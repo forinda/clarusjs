@@ -51,12 +51,12 @@
     "url": "https://github.com/forinda/clarusjs/issues"
   },
   "dependencies": {
-    "@shikijs/transformers": "^4.7.0",
-    "markdown-it": "^15.2.0",
+    "@shikijs/transformers": "^4.8.2",
+    "markdown-it": "^15.2.1",
     "markdown-it-deflist": "^4.0.0",
     "markdown-it-footnote": "^4.1.0",
     "markdown-it-mark": "^4.0.0",
-    "shiki": "^4.7.0",
+    "shiki": "^4.8.2",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
