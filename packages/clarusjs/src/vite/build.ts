@@ -45,6 +45,7 @@ export function routeToFile(route: string): string {
  */
 export function writeFlatPages(outDir: string, routes: string[], serverRoutes: string[] = [], keep: (file: string) => boolean = () => true): void {
   const served = (path: string) => serverRoutes.some((r) => routeRegex(r).test(path))
+  const pages = new Set(routes.map(routeToFile)) // this build's own: /a/index's copy would land on /a's (#1857 review)
   for (const route of routes) {
     const file = routeToFile(route)
     if (!file.endsWith('/index.html')) continue // '/', a data file, a fragment
@@ -54,7 +55,7 @@ export function writeFlatPages(outDir: string, routes: string[], serverRoutes: s
     const to = resolve(outDir, `${flat}.html`)
     // One there already stays when `keep` says so (a public file, one a plugin wrote); else it's an earlier build's copy
     // in a kept output folder (build.emptyOutDir: false), refreshed (#1857 review)
-    if (existsSync(from) && !(existsSync(to) && keep(`${flat}.html`))) copyFileSync(from, to)
+    if (existsSync(from) && !pages.has(`${flat}.html`) && !(existsSync(to) && keep(`${flat}.html`))) copyFileSync(from, to)
   }
 }
 

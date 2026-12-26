@@ -1,5 +1,5 @@
 // #1347: the build's own route matching (links, redirects, flat pages) takes catch-alls as the router does.
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
@@ -27,4 +27,13 @@ test('a page named index is not copied flat when a server catch-all answers its 
   writeFlatPages(out, routes, ['/x/[[...rest]]', '/z/[...rest]'])
   expect(existsSync(resolve(out, 'x/index.html'))).toBe(false) // /x is the catch-all's folder: the server answers it
   expect(existsSync(resolve(out, 'z/index.html'))).toBe(true) // [...rest] needs a segment: /z is the page's
+})
+
+test('#1857 review: a page named index never overwrites the page its copy would land on', () => {
+  const out = mkdtempSync(resolve(tmpdir(), 'clarus-flat-own-'))
+  const routes = ['/guide', '/guide/index']
+  for (const r of routes) { mkdirSync(resolve(out, routeToFile(r), '..'), { recursive: true }); writeFileSync(resolve(out, routeToFile(r)), r) }
+  writeFlatPages(out, routes, [], () => false) // nothing public or plugin-written: only the build's own pages to keep
+  expect(readFileSync(resolve(out, 'guide/index.html'), 'utf8')).toBe('/guide')
+  expect(readFileSync(resolve(out, 'guide.html'), 'utf8')).toBe('/guide')
 })
