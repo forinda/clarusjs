@@ -123,6 +123,37 @@ test('#1653: the Routes tab lists routes, shows where each part runs, and naviga
   await expect(page.getByRole('heading', { name: 'Item 2' })).toBeVisible()
 })
 
+test('a wide panel shows a list and the selected item side by side, each scrolling on its own; a narrow one, one then the other', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const panel = await open(page)
+  const win = page.getByRole('complementary', { name: 'clarusjs devtools' })
+  for (const [tabName, listName, regionName, rowName] of [['Routes', 'Routes', 'Selected route', /^\/items\/\[id\]/], ['Page', 'Components', 'Selected component', /counter\.tscl/]] as const) {
+    await panel.getByRole('tab', { name: tabName }).click()
+    const list = panel.getByRole('list', { name: listName })
+    await list.getByRole('button', { name: rowName }).first().click()
+    const region = panel.getByRole('region', { name: regionName })
+    // wide (the default window, 760 px): side by side, both in view, at the same height
+    await expect.poll(async () => { const l = (await list.boundingBox())!, r = (await region.boundingBox())!; return r.x >= l.x + l.width - 1 && r.y <= l.y + 10 }).toBe(true)
+    await expect(region).toBeInViewport()
+    await expect(region.getByRole('button', { name: `Back to ${listName.toLowerCase()}` })).toBeHidden()
+  }
+  // narrow: the list, then the selected item in its place, with a way back to the same row
+  await win.evaluate((el) => { el.style.width = '400px' })
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  const list = panel.getByRole('list', { name: 'Routes' })
+  const region = panel.getByRole('region', { name: 'Selected route' })
+  await expect(region).toBeVisible() // still selected
+  await expect(list).toBeHidden()
+  const back = region.getByRole('button', { name: 'Back to routes' })
+  await back.click()
+  await expect(list).toBeVisible()
+  await expect(region).toBeHidden()
+  await expect(list.getByRole('button', { name: /^\/items\/\[id\]/ })).toBeFocused()
+  await list.getByRole('button', { name: /^\/api\/ping/ }).click()
+  await expect(region).toBeVisible()
+  await expect(region.getByRole('heading', { level: 2 })).toBeFocused() // moved there, not left below the list
+})
+
 test('the Routes tab filters to pages or endpoints, with a count each, and the search applies within the filter', async ({ page }) => {
   const panel = await open(page)
   await panel.getByRole('tab', { name: 'Routes' }).click()

@@ -69,6 +69,24 @@
     bridge()?.highlight(n ? n.elements : null)
   }
 
+  // A row chosen from the list: in a narrow panel the item takes the list's place, so focus goes to its heading; back
+  // returns to the same row
+  function choose(key: number) {
+    select(key)
+    requestAnimationFrame(() => {
+      const back = document.querySelector<HTMLElement>('.page-tab .dt-back')
+      if (back && getComputedStyle(back).display !== 'none') document.querySelector<HTMLElement>('.page-tab .dt-card-head h2')?.focus()
+    })
+  }
+  function back() {
+    const key = selected
+    page.chosen = undefined
+    selected = -1
+    describe(undefined)
+    bridge()?.highlight(null)
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.page-tab .dt-row[data-key="${key}"]`)?.focus())
+  }
+
   function hover(key: number) {
     if (picking) return
     const n = key < 0 ? page.nodes[selected] : page.nodes[key]
@@ -114,8 +132,8 @@
     <ui-switch label="Pick an element" [(checked)]="picking" />
     <span class="dt-hint">Hover the page, click to select, Alt-click to open its file, Escape to stop.</span>
   </div>
-  <div class="dt-split">
-  <div>
+  <div class="dt-md" [data-open]="detail.shown ? '' : null">
+  <div class="dt-md-list">
   @if (alone) {
     <p class="dt-empty">Open this panel from the devtools button on a page of your app.</p>
   } @else if (!rows.length) {
@@ -129,15 +147,17 @@
   <ul class="dt-rows" data-tree aria-label="Components" [hidden]="!shownRows.length">
     @for (row of shownRows; track row.key) {
       <li [data-depth]="row.depth">
-        <button type="button" class="dt-row" [style]="'--depth: ' + row.depth" [data-depth]="row.depth" [title]="row.title" [aria-current]="row.key === selected ? 'true' : null" (click)="select(row.key)" (mouseenter)="hover(row.key)" (mouseleave)="hover(-1)"><span class="dt-name dt-grow">{{ row.name }}</span> <span class="dt-badge" [data-tone]="row.tone">{{ row.badge }}</span></button>
+        <button type="button" class="dt-row" [style]="'--depth: ' + row.depth" [data-depth]="row.depth" [title]="row.title" [data-key]="row.key" [aria-current]="row.key === selected ? 'true' : null" (click)="choose(row.key)" (mouseenter)="hover(row.key)" (mouseleave)="hover(-1)"><span class="dt-name dt-grow">{{ row.name }}</span> <span class="dt-badge" [data-tone]="row.tone">{{ row.badge }}</span></button>
       </li>
     }
   </ul>
   </div>
+  <div class="dt-md-detail">
   @if (detail.shown) {
     <section class="dt-card" aria-label="Selected component">
       <div class="dt-card-head">
-        <h2>{{ detail.file }}</h2>
+        <button type="button" class="dt-btn dt-back" aria-label="Back to components" (click)="back()">← Components</button>
+        <h2 tabindex="-1">{{ detail.file }}</h2>
         <button type="button" class="dt-btn" (click)="openFile()">Open in editor</button>
       </div>
       <div class="dt-card-body">
@@ -166,6 +186,9 @@
         }
       </div>
     </section>
+  } @else if (rows.length) {
+    <p class="dt-hint">Select a component, or pick one on the page.</p>
   }
-</div>
+  </div>
+  </div>
 </section>

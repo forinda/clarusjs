@@ -292,3 +292,30 @@ body { display: flex; flex-direction: column; height: 100vh; }
   .dt-run[data-layout='side'] .dt-answer, .dt-run[data-layout='side'] .dt-answer-empty { border-left: 1px solid var(--ui-border); border-top: 0; position: sticky; top: 0; }
   .dt-run[data-layout='side'] .dt-answer-empty { display: block; margin: 0; padding: var(--ui-space-3); }
 }
+
+/* A list and the selected item (Routes, Requests, Page): side by side once the panel is 640px wide, each scrolling on
+   its own, the list's search kept in view; narrower, the list, then the item in its place with a way back. */
+[data-part='tabs']:not([data-part='tabs'] *) > [data-part='panel']:has(.dt-md) { padding: 0; overflow: hidden; }
+[data-part='panel']:has(.dt-md) > :is(section, cl-island) { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+[data-part='panel']:has(.dt-md) :is(.page-tab, .routes-tab, .requests-tab) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+:is(.page-tab, .routes-tab, .requests-tab) > .dt-bar { flex: none; margin: 0; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--ui-border); }
+.dt-md { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
+.dt-md-list, .dt-md-detail { min-width: 0; min-height: 0; overflow: auto; padding: 0 0.75rem 0.75rem; }
+.dt-md-detail { padding-top: 0.75rem; }
+.dt-md-list > :is(.dt-filter-bar, .dt-search) { position: sticky; top: 0; z-index: 1; margin: 0 -0.75rem 0.5rem; padding: 0.6rem 0.75rem; background: var(--ui-bg); }
+.dt-md-list > .dt-search { width: calc(100% + 1.5rem); background-position: 1.35rem 50%; padding-left: 2.65rem; border-width: 0 0 1px; border-radius: 0; }
+.dt-md-list > :first-child:not(.dt-filter-bar, .dt-search) { margin-top: 0.75rem; }
+.dt-md-list > .dt-rows { margin-bottom: 0; }
+.dt-md-detail > .dt-card { border-radius: var(--ui-radius); }
+.dt-card-head h2:focus { outline: none; }
+.dt-back { display: none; flex: none; }
+@container (min-width: 640px) {
+  .dt-md { grid-template-columns: minmax(14rem, 38%) minmax(0, 1fr); }
+  .dt-md-detail { border-left: 1px solid var(--ui-border); }
+  .dt-md:not([data-open]) > .dt-md-detail { display: grid; place-items: center; color: var(--ui-muted); }
+}
+@container (max-width: 639.98px) {
+  .dt-md[data-open] > .dt-md-list { display: none; }
+  .dt-md:not([data-open]) > .dt-md-detail { display: none; }
+  .dt-back { display: inline-flex; }
+}

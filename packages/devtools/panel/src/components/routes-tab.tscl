@@ -75,6 +75,22 @@
     path = found[0] ?? r.pattern
   }
 
+  // A row chosen from the list: in a narrow panel the item takes the list's place, so focus goes to its heading; back
+  // returns to the same row
+  function choose(key: number) {
+    void select(key)
+    requestAnimationFrame(() => {
+      const back = document.querySelector<HTMLElement>('.routes-tab .dt-back')
+      if (back && getComputedStyle(back).display !== 'none') document.querySelector<HTMLElement>('.routes-tab .dt-card-head h2')?.focus()
+    })
+  }
+  function back() {
+    const key = selected
+    selected = -1
+    detail = NONE
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.routes-tab .dt-row[data-key="${key}"]`)?.focus())
+  }
+
   function typed(e: Event) {
     path = (e.target as HTMLInputElement).value
   }
@@ -102,6 +118,8 @@
   @if (alone) {
     <p class="dt-empty">Open this panel from the devtools button on a page of your app.</p>
   }
+  <div class="dt-md" [data-open]="detail.shown ? '' : null">
+  <div class="dt-md-list">
   @if (rows.length) {
     <div class="dt-filter-bar">
       <fieldset class="dt-kinds">
@@ -119,14 +137,17 @@
   <ul class="dt-rows" aria-label="Routes" [hidden]="!shownRows.length">
     @for (row of shownRows; track row.key) {
       <li>
-        <button type="button" class="dt-row" [aria-current]="row.key === selected ? 'true' : null" (click)="select(row.key)"><span class="dt-mono dt-grow">{{ row.pattern }}</span> <span class="dt-badge" [data-tone]="row.tone">{{ row.badge }}</span></button>
+        <button type="button" class="dt-row" [data-key]="row.key" [aria-current]="row.key === selected ? 'true' : null" (click)="choose(row.key)"><span class="dt-mono dt-grow">{{ row.pattern }}</span> <span class="dt-badge" [data-tone]="row.tone">{{ row.badge }}</span></button>
       </li>
     }
   </ul>
+  </div>
+  <div class="dt-md-detail">
   @if (detail.shown) {
     <section class="dt-card" aria-label="Selected route">
       <div class="dt-card-head">
-        <h2>{{ detail.pattern }}</h2>
+        <button type="button" class="dt-btn dt-back" aria-label="Back to routes" (click)="back()">← Routes</button>
+        <h2 tabindex="-1">{{ detail.pattern }}</h2>
         <span class="dt-badge" [data-tone]="detail.tone">{{ detail.badge }}</span>
       </div>
       <div class="dt-card-body">
@@ -168,5 +189,9 @@
         }
       </div>
     </section>
+  } @else if (rows.length) {
+    <p class="dt-hint">Select a route to see where it runs.</p>
   }
+  </div>
+  </div>
 </section>
