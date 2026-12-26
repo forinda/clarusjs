@@ -1393,8 +1393,8 @@ export function createHandler(
         return fail(`${found.route.file}: render failed: ${(err as Error)?.message ?? err}`, err)
       }
       // client routes swap the whole body (the router), so a region doesn't matter there
-      checkPage(found.route.path, html, { fragments: options.fragments && mode !== 'client', table: shared.t, seeds: shared.c })
       try {
+        checkPage(found.route.path, html, { fragments: options.fragments && mode !== 'client', table: shared.t, seeds: shared.c })
         html = withData(html, shared, stores.getStore()?.get(SENT) as Set<object> | undefined)
       } catch (err) {
         return fail(`${found.route.file}: ${(err as Error).message}`, err)
@@ -1497,7 +1497,8 @@ function withData(html: string, data: Table, sent?: Set<object>): string {
     if (named.has(key)) throw new Error(`[clarusjs] two stores have the key "${key}": each store sent to the browser needs its own`)
     named.set(key, x)
   }
-  const s = sent?.size ? `,"s":{${[...sent].map((x) => `${JSON.stringify((x as { key: string }).key)}:${toBrowser((x as { get(): unknown }).get(), (x as { key: string }).key, undefined, ref)}`).join(',')}}` : ''
+  // through the encoder, as one object: a key like "$cl" is data, not a tag
+  const s = named.size ? `,"s":${toBrowser(Object.fromEntries([...named].map(([k, x]) => [k, (x as { get(): unknown }).get()])), 'store', undefined, ref)}` : ''
   // cache seeds (#838 P4): the browser times them by its own clock, as they arrive
   const c = data.c.length ? `,"c":${toBrowser(data.c, 'seed', undefined, ref)}` : ''
   const block = `<script type="application/json" id="cl-data">${`{"t":[${data.t.join(',')}]${s}${c}}`.replace(/[<>&\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`)}</script>`

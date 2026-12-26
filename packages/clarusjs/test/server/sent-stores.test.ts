@@ -46,3 +46,27 @@ test('#836 P2: two stores with one key, both set in a request, fail its render, 
     expect(error.mock.calls.flat().map(String).join(' ')).toContain('sent-twice')
   } finally { error.mockRestore() }
 })
+
+test("review: a key the page didn't send starts from the initial value, also one named like an Object property", () => {
+  const g = globalThis as { __clSent?: Record<string, unknown> }
+  g.__clSent = { other: 1 }
+  try { expect(state(0, { key: 'constructor' }).get()).toBe(0) } finally { delete g.__clSent }
+})
+
+test('review: a store keyed "$cl" is sent as data, not read as a tag', async () => {
+  const odd = state<string>('', { key: '$cl' })
+  const h = createHandler({ '/src/pages/odd.tscl': async () => ({ render: () => { odd.set('u'); return '<main></main>' } }) }, { modes: { '/odd': 'server' } })
+  const html = await (await h.fetch(new Request('https://x.test/odd'))).text()
+  const { s } = JSON.parse(block(html)!) as { s: unknown }
+  expect(parse(JSON.stringify(s))).toEqual({ $cl: 'u' })
+})
+
+test('review: a seed that cannot be sent fails the render with a 500, on the first request and later ones', async () => {
+  const { query, seed } = await import('../../src/fetch/cache.ts')
+  const q = query('bad-seed', async (_: number) => ({}))
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const h = createHandler({ '/src/pages/bad.tscl': async () => ({ render: () => { seed(q, 1, { f: () => 1 } as never); return '<main></main>' } }) }, { modes: { '/bad': 'server' } })
+    for (let i = 0; i < 2; i++) expect((await h.fetch(new Request('https://x.test/bad'))).status).toBe(500)
+  } finally { error.mockRestore() }
+})
