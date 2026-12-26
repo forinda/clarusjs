@@ -43,7 +43,7 @@ export function routeToFile(route: string): string {
  * A page named index (/a/index) is not copied when a server route (as its file names it, /a or /[x]) answers its
  * folder: a/index.html would be served at /a/ before the server's function.
  */
-export function writeFlatPages(outDir: string, routes: string[], serverRoutes: string[] = []): void {
+export function writeFlatPages(outDir: string, routes: string[], serverRoutes: string[] = [], keep: (file: string) => boolean = () => true): void {
   const served = (path: string) => serverRoutes.some((r) => routeRegex(r).test(path))
   for (const route of routes) {
     const file = routeToFile(route)
@@ -52,7 +52,9 @@ export function writeFlatPages(outDir: string, routes: string[], serverRoutes: s
     if (/(^|\/)index$/.test(flat) && served(route.replace(/\/index\/?$/, '') || '/')) continue
     const from = resolve(outDir, file)
     const to = resolve(outDir, `${flat}.html`)
-    if (existsSync(from) && !existsSync(to)) copyFileSync(from, to)
+    // One there already stays when `keep` says so (a public file, one a plugin wrote); else it's an earlier build's copy
+    // in a kept output folder (build.emptyOutDir: false), refreshed (#1857 review)
+    if (existsSync(from) && !(existsSync(to) && keep(`${flat}.html`))) copyFileSync(from, to)
   }
 }
 

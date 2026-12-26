@@ -778,3 +778,15 @@ test('#896: serve() gives a request 30 s to arrive whole (Node: 300 s), and retu
   }
   vi.unstubAllEnvs()
 }, 120_000)
+
+test('#1857 review: a rebuild into a kept output folder refreshes the pages\' .html copies, never a public file or one a plugin wrote', async () => {
+  const root = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/about.tscl': '<h1>First</h1>', 'src/pages/guide.tscl': '<h1>Guide</h1>', 'public/guide.html': '<p>mine</p>' })
+  const again = () => createBuilder({ root, configFile: false, customLogger: quiet, build: { emptyOutDir: false }, plugins: [clarusjs()] }).then((b) => b.buildApp())
+  await again()
+  writeFileSync(resolve(root, 'src/pages/about.tscl'), '<h1>Second</h1>')
+  await again()
+  const out = (p: string) => readFileSync(resolve(root, 'dist/client', p), 'utf8')
+  expect(out('about.html')).toBe(out('about/index.html'))
+  expect(out('about.html')).toContain('Second')
+  expect(out('guide.html')).toBe('<p>mine</p>')
+}, 120_000)
