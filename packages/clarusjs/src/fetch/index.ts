@@ -504,7 +504,8 @@ const release = (e: Entry, leaving?: User) => {
 // Structural sharing (#838·5): the parts of `b` equal to `a`'s are `a`'s own objects, and all of it equal is `a`, so a
 // refetch or setData changes only the rows and holes whose data changed. Plain objects and arrays only: anything else
 // (a Date, a Map, a class) is taken as given.
-const plain = (v: unknown): v is Record<string, unknown> => Array.isArray(v) || (!!v && Object.getPrototypeOf(v) === Object.prototype)
+// Ordinary arrays and objects only: an Array subclass keeps its class
+const plain = (v: unknown): v is Record<string, unknown> => !!v && [Array.prototype, Object.prototype].includes(Object.getPrototypeOf(v))
 const share = (a: unknown, b: unknown): unknown => {
   if (Object.is(a, b)) return a
   if (!plain(a) || !plain(b) || Array.isArray(a) !== Array.isArray(b)) return b

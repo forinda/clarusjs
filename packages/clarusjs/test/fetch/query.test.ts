@@ -100,3 +100,10 @@ test('review: setIn() changes an array\'s length like any key', async () => {
   const v = await new Promise<any>((done) => { const r = query('q-len', () => undefined as any).resource(() => undefined as never); setTimeout(() => done(r.value)) })
   expect(v.rows).toEqual([])
 })
+
+test('review: a sync false or null answer is an answer, as prefetch() stores it', async () => {
+  const flag = query('q-flag', (_id: number) => false)
+  const r = flag.resource(() => 1)
+  await flush()
+  expect(r.value).toBe(false)
+})

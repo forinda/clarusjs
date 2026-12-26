@@ -612,3 +612,12 @@ test('review: structural sharing keeps the new answer\'s array length (holes too
   setData([name], b)
   expect(r.value).toBe(b)
 })
+
+test('review: an Array subclass is taken as given, its class kept', async () => {
+  class Rows<T> extends Array<T> { first() { return this[0] } }
+  const name = uniq()
+  const r = resource<unknown>(() => new Promise<never>(() => {}), { key: () => [name] })
+  setData([name], Rows.of({ id: 1 }, { id: 2 }))
+  setData([name], Rows.of({ id: 1 }, { id: 3 }))
+  expect(r.value).toBeInstanceOf(Rows)
+})

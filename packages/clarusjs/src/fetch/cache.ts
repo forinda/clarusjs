@@ -44,8 +44,9 @@ export function query<P, T>(
 ): Query<P, T> {
   const key = (p: P) => (p === undefined ? [name] : [name, p]) as CacheKey
   return {
-    // No params: a falsy key, so the resource is not ready and its fetcher never runs
-    resource: (params, own = {}) => resource(({ signal }) => fetcher(params() as P, { signal }), {
+    // No params: a falsy key, so the resource is not ready and its fetcher never runs. Async: a sync false or null is
+    // an answer, as prefetch() stores it, not resource()'s "not ready".
+    resource: (params, own = {}) => resource(async ({ signal }) => fetcher(params() as P, { signal }), {
       ...options, ...own, key: () => { const p = params(); return p !== null && p !== false && key(p) },
     }),
     prefetch: (p) => prefetch(key(p), ({ signal }) => fetcher(p, { signal })),
