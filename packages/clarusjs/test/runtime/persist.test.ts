@@ -88,3 +88,14 @@ test("review: another tab's change is applied, not written back (its removal sta
   await flush()
   expect(localStorage.getItem('p-echo')).toBe('[0,"sepia"]')
 })
+
+test('review: another tab clearing storage (key null) brings back the initial value, without writing it back', async () => {
+  localStorage.setItem('p-clear', '[0,"dark"]')
+  const s = persist(state('light'), 'p-clear')
+  expect(s.get()).toBe('dark')
+  localStorage.clear()
+  window.dispatchEvent(new StorageEvent('storage', { key: null, newValue: null, storageArea: localStorage }))
+  await flush()
+  expect(s.get()).toBe('light')
+  expect(localStorage.getItem('p-clear')).toBeNull()
+})

@@ -82,7 +82,8 @@ export function persist<T>(store: Signal<T>, key: string, options: PersistOption
     } catch {}
   })
   if (area) addEventListener('storage', (e) => {
-    if (e.key === key && e.storageArea === area) try { quiet = true; store.set((read(e.newValue, version) ?? { v: initial }).v as T) } finally { quiet = false }
+    // A key of null: the other tab cleared the storage
+    if ((e.key === key || e.key === null) && e.storageArea === area) try { quiet = true; store.set((read(e.newValue, version) ?? { v: initial }).v as T) } finally { quiet = false }
   })
   return store
 }
