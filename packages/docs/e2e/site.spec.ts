@@ -1660,6 +1660,15 @@ test('lesson quiz: the bar checks it, says how it went in green or red, then con
   // #916 item 9: said once, by the bar: the quiz's own status is out of the accessibility tree in a lesson.
   await expect(page.getByRole('status').filter({ hasText: 'Not quite' })).toHaveCount(1)
   await expect(page.locator('.td-lesson-bar')).toHaveClass(/\bbad\b/)
+  // #1847: the tint sits on the page's colour, so what scrolls under the fixed bar doesn't show through, in both themes
+  const opaque = () => page.locator('.td-lesson-bar').evaluate((el) => {
+    const c = getComputedStyle(el).backgroundColor
+    return c === 'transparent' ? 0 : Number(/rgba?\([^)]*?,\s*[\d.]+\s*,\s*[\d.]+\s*(?:,\s*([\d.]+))?\)/.exec(c)?.[1] ?? 1)
+  })
+  expect(await opaque()).toBe(1)
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
+  expect(await opaque()).toBe(1)
+  await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
   // Right and wrong are said in words, not only in colour.
   await expect(page.locator('.quiz-options label.wrong')).toHaveText(/src\/about\.html\s*✗ Your pick/)
   await expect(page.locator('.quiz-options label.right')).toHaveText(/src\/pages\/about\.tscl\s*✓ Right answer/)
