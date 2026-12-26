@@ -44,17 +44,18 @@ The entry opens the same panel, and Vite DevTools' own shortcut (Shift+Alt+D) op
 
 ## Open the panel
 
-In `vite dev`, each page gets a small **cl** button in a corner. Click it, or press **Alt+Shift+D**, to open the panel in a window over the page; do the same, or its **×**, to close it. Drag the button anywhere: it stays where you left it, in every page. Move the window by its title bar and resize it from its corner; it keeps its place and size too. **S**, **M** and **L** in the title bar set its text size (small by default). Icons and controls grow with the text. The title bar names the tab shown.
+In `vite dev`, each page gets a small **cl** button in a corner. Click it, or press **Alt+Shift+D**, to open the panel in a window over the page; do the same, or its **×**, to close it. Drag the button anywhere: it stays where you left it, in every page. Move the window by its title bar and stretch it from any edge or corner; it keeps its place and size too. **S**, **M** and **L** in the title bar set its text size (small by default). Icons and controls grow with the text. The title bar names the tab shown.
 
-The tabs run down the left edge: **Page**, **Routes**, **Requests**, **Diagnostics**, **Head and SEO** and **Plugins**. Each has a search field that filters its list. In a window 640 px wide or more, the list and the selected item sit side by side, and each scrolls on its own. In a narrower one, the item takes the list's place, and **Back** returns to the list. Each list is one Tab stop: ↑ and ↓ move between its rows, and Home and End jump to the first and last. A page reload keeps the tab shown and the route selected, for that browser tab.
+The tabs run down the left edge: **Page**, **Routes**, **Requests**, **Diagnostics**, **Head and SEO** and **Plugins**, with **Settings** at the foot. Each has a search field that filters its list. In a window 640 px wide or more, the list and the selected item sit side by side, and each scrolls on its own. In a narrower one, the item takes the list's place, and **Back** returns to the list. Each list is one Tab stop: ↑ and ↓ move between its rows, and Home and End jump to the first and last. A page reload keeps the tab shown and the route selected, for that browser tab.
 
 ## Page: components and islands
 
-The Page tab shows the components on the page, nested as they rendered. Islands also show how they attach (`idle`, `visible` or `interaction`) and their status: waiting, ready or error.
+The Page tab shows the components on the page, nested as they rendered. Islands also show how they attach (`idle`, `visible` or `interaction`) and their status: waiting, ready or error. A bar over the list shows how many of them are islands and how many are static.
 
 Select a component to see:
 
 - its file, with **Open in editor**;
+- **Highlight on the page**, which outlines it for a moment, and for an island **Copy props**;
 - for an island, **why it is one**: the first thing in it that needs the browser (a `state()`, an event binding, a `[use]`…), with its line ([Islands](/guide/islands));
 - an island's props, the state the server sent, its live state (read-only), and its size in the last build.
 
@@ -89,7 +90,7 @@ The last request you sent is kept for each endpoint and method, so it's there wh
 
 ## Requests: what the dev server did
 
-The Requests tab lists the dev server's last 200 requests, newest first. Each shows its status and who answered it: `handle()`, a guard, a `load()`, an endpoint or the page's render. Select one to see each step it went through and its time.
+The Requests tab lists the dev server's last 200 requests, newest first. Each shows its status and who answered it: `handle()`, a guard, a `load()`, an endpoint or the page's render. **All**, **2xx**, **3xx**, **4xx** and **5xx** show the requests of one status class, with a count each. Select one to see each step it went through and its time.
 
 The same comes with every response in `vite dev`, so the browser's own Network panel shows it too:
 
@@ -105,6 +106,10 @@ The Diagnostics tab runs [`clarusjs check`](/guide/type-checking) on the project
 Each clarusjs plugin in the project: its deployment adapter, the build steps it hooks, the options it extends, the keys it [provides](/reference/plugins#provide) at each point (`app` on the server, `useLocals()`, `app` in the browser) and the variables of its [env contract](/reference/env), each **set**, **missing** or **invalid** with what it should be. Never a value: the dev server sends keys and states only, and shows a problem only for clarusjs's own validators (a `custom()` or another library's message may quote the value). A browser module is named, not run on the dev server. **Refresh** reads them again.
 
 A plugin with its own [devtools panel](/reference/plugins#devtools-panels) has a button on its card that opens the panel in a frame. With Vite DevTools, the panel is also a dock entry of its own.
+
+## Settings
+
+**Text size** is the window's **S**, **M** and **L**, kept in step with them. With Vite DevTools, where the panel has no title bar, it's the place to set it. **Highlight components on hover** turns off the outline a row of the Page tab's list draws on the page as you hover it.
 
 ## In production
 

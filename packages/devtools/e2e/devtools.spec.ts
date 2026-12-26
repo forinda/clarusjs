@@ -41,6 +41,8 @@ test('#1652, #1654: selecting an island shows why it is one, its props, server a
   await tree(page).getByRole('button', { name: /counter\.tscl/ }).first().click()
   await expect(details(page)).toContainText('src/components/counter.tscl')
   await expect(details(page).getByTestId('why')).toHaveText(/^because of .+ at src\/components\/counter\.tscl:\d+:\d+$/)
+  // its kind, attach mode and status as chips, each named (devtools uplift)
+  await expect(details(page).getByRole('list', { name: 'About this component' }).getByRole('listitem')).toHaveText(['island', 'attach: load', 'ready'])
   await expect(details(page).getByTestId('props')).toHaveText('{"start":2}')
   await expect(details(page).getByTestId('state')).toHaveText('{"n":2}')
   await expect(details(page).getByTestId('live')).toHaveText('{"n":3}')
@@ -692,4 +694,113 @@ test('#1722: a window resized past the edge moves back inside the page', async (
   const win = page.getByRole('complementary', { name: 'clarusjs devtools' })
   await page.locator('clarusjs-devtools').evaluate((h) => { const a = h.shadowRoot!.querySelector('aside')!; a.style.width = '700px'; a.style.height = '780px' })
   await expect.poll(async () => { const b = (await win.boundingBox())!; return b.x + b.width <= 1280 && b.y + b.height <= 800 }).toBe(true)
+})
+
+// The window stretches from any edge or corner, not only its bottom-right one; the size is kept, inside the page
+test('the window stretches from its edges and corners: the opposite side stays, the size is kept', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page)
+  const win = page.getByRole('complementary', { name: 'clarusjs devtools' })
+  const before = (await win.boundingBox())!
+  const drag = async (x: number, y: number, dx: number, dy: number) => {
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + dx / 2, y + dy / 2)
+    await page.mouse.move(x + dx, y + dy)
+    await page.mouse.up()
+  }
+  // the left edge, 120px further left: wider, its right edge where it was
+  await drag(before.x + 2, before.y + before.height / 2, -120, 0)
+  let after = (await win.boundingBox())!
+  expect(Math.round(after.width - before.width)).toBe(120)
+  expect(Math.round(after.x + after.width)).toBe(Math.round(before.x + before.width))
+  // the top edge, 80px up: taller, its bottom edge where it was
+  await drag(after.x + after.width / 2, after.y + 2, 0, -80)
+  const top = (await win.boundingBox())!
+  expect(Math.round(top.height - after.height)).toBe(80)
+  expect(Math.round(top.y + top.height)).toBe(Math.round(after.y + after.height))
+  // the top-left corner (grabbed inside its rounding) to the page's own corner, 5px past its edge: stopped at it
+  await drag(top.x + 5, top.y + 5, -(top.x + 5), -(top.y + 5))
+  after = (await win.boundingBox())!
+  expect(after.x).toBe(0)
+  expect(after.y).toBe(0)
+  expect(Math.round(after.x + after.width)).toBe(Math.round(top.x + top.width))
+  // too small: no smaller than its minimum
+  await drag(after.x + after.width - 2, after.y + after.height / 2, -(after.width - 10), 0)
+  expect(Math.round((await win.boundingBox())!.width)).toBe(320)
+  // kept: open again, the same box
+  const kept = (await win.boundingBox())!
+  await page.reload()
+  await page.getByRole('button', { name: 'clarusjs devtools' }).click()
+  expect(await win.boundingBox()).toEqual(kept)
+})
+
+// #1864 review: one pointer owns a stretch: a second touch on another edge is ignored, and its release doesn't end it
+test('a second pointer on another edge neither takes over nor ends a stretch', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page)
+  const win = page.getByRole('complementary', { name: 'clarusjs devtools' })
+  const before = (await win.boundingBox())!
+  await page.locator('clarusjs-devtools').evaluate((host, b) => {
+    const edge = (e: string) => host.shadowRoot!.querySelector<HTMLElement>(`.edge[data-edge="${e}"]`)!
+    const at = (el: HTMLElement, type: string, id: number, x: number, y: number) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true }))
+    const y = b.y + b.height / 2
+    at(edge('w'), 'pointerdown', 1, b.x, y) // the first touch: the left edge
+    at(edge('e'), 'pointerdown', 2, b.x + b.width, y) // a second: the right edge
+    at(edge('e'), 'pointerup', 2, b.x + b.width, y) // the second lets go
+    at(edge('w'), 'pointermove', 1, b.x - 100, y) // the first goes on: the left edge 100px out
+    at(edge('w'), 'pointerup', 1, b.x - 100, y)
+  }, before)
+  const after = (await win.boundingBox())!
+  expect(Math.round(after.x)).toBe(Math.round(before.x - 100))
+  expect(Math.round(after.x + after.width)).toBe(Math.round(before.x + before.width))
+})
+
+// Devtools uplift, second pass: a Settings tab (the text size where there's no title bar, as in Vite DevTools' dock),
+// a share strip, a status filter, and actions on the selected component
+test('the Settings tab sets the text size, in step with the window\'s S, M, L, and turns hover highlighting off', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const panel = await open(page)
+  const win = page.getByRole('complementary', { name: 'clarusjs devtools' })
+  await panel.getByRole('tab', { name: 'Settings' }).click()
+  const settings = panel.getByRole('tabpanel', { name: 'Settings' })
+  await settings.getByRole('group', { name: 'Text size' }).getByRole('radio', { name: 'Large' }).check()
+  await expect.poll(() => panel.locator('html').evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px')
+  await expect(win.getByRole('radio', { name: 'Large' })).toBeChecked()
+  // and the other way: the window's S shows here
+  await win.getByRole('radio', { name: 'Small' }).check()
+  await expect(settings.getByRole('radio', { name: 'Small' })).toBeChecked()
+  // hover highlighting off: a row hovered outlines nothing
+  await settings.getByRole('switch', { name: 'Highlight components on hover' }).click()
+  await panel.getByRole('tab', { name: 'Page' }).click()
+  await tree(page).getByRole('button', { name: /card\.tscl/ }).hover()
+  const shown = () => page.locator('clarusjs-devtools').evaluate((h) => { const o = h.shadowRoot!.querySelector<HTMLElement>('.outline'); return !!o && !o.hidden && o.getBoundingClientRect().width > 0 })
+  expect(await shown()).toBe(false)
+})
+
+test('the Page tab shows the islands\' and static components\' share; the selected one can be highlighted and its props copied', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await open(page)
+  const panel = panelOf(page)
+  await expect(panel.getByRole('img', { name: '3 islands, 1 static component' })).toBeVisible()
+  await tree(page).getByRole('button', { name: /counter\.tscl/ }).first().click()
+  await details(page).getByRole('button', { name: 'Copy props' }).click()
+  await expect(details(page).getByRole('button', { name: 'Copy props' })).toContainText('Copied')
+  expect(await panel.locator('html').evaluate(() => navigator.clipboard.readText())).toBe('{"start":2}')
+  await details(page).getByRole('button', { name: 'Highlight on the page' }).click()
+  const outline = () => page.locator('clarusjs-devtools').evaluate((h) => h.shadowRoot!.querySelector<HTMLElement>('.outline')?.getBoundingClientRect().width ?? 0)
+  await expect.poll(outline).toBeGreaterThan(0)
+})
+
+test('the Requests tab filters by status class, with a count each', async ({ page }) => {
+  await page.goto('/admin') // signed out: a 303
+  const panel = await open(page)
+  await page.evaluate(() => fetch('/api/ping'))
+  await panel.getByRole('tab', { name: 'Requests' }).click()
+  const classes = panel.getByRole('group', { name: 'Status' })
+  await expect(classes.getByRole('radio', { name: /^3xx \(\d+\)$/ })).toBeVisible()
+  await classes.getByRole('radio', { name: /^3xx/ }).check()
+  const list = panel.getByRole('list', { name: 'Requests' })
+  await expect(list.getByRole('button').first()).toContainText('303')
+  for (const text of await list.getByRole('button').allTextContents()) expect(text).toMatch(/\b3\d\d\b/)
 })

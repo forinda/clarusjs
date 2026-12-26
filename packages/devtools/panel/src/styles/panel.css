@@ -2,6 +2,8 @@
    primitives (tabs, switch, combobox) by data-part; this adds the panel's own parts. */
 
 html { background: var(--ui-bg); color: var(--ui-fg); }
+/* One hairline for every edge (the uplift, after node-modules.dev): lighter than ui.css's border, the same in both themes. */
+:root { --dt-line: color-mix(in srgb, var(--ui-border) 65%, transparent); }
 body { margin: 0; font: var(--ui-font-size)/1.45 var(--ui-font); -webkit-font-smoothing: antialiased; }
 * { box-sizing: border-box; }
 
@@ -30,20 +32,25 @@ body:has(#devtools-tab-routes[aria-selected='true']) .dt-title > [data-tab='rout
 body:has(#devtools-tab-requests[aria-selected='true']) .dt-title > [data-tab='requests'],
 body:has(#devtools-tab-diagnostics[aria-selected='true']) .dt-title > [data-tab='diagnostics'],
 body:has(#devtools-tab-head[aria-selected='true']) .dt-title > [data-tab='head'],
-body:has(#devtools-tab-plugins[aria-selected='true']) .dt-title > [data-tab='plugins'] { display: inline; }
+body:has(#devtools-tab-plugins[aria-selected='true']) .dt-title > [data-tab='plugins'],
+body:has(#devtools-tab-settings[aria-selected='true']) .dt-title > [data-tab='settings'] { display: inline; }
 
 /* Sized in rem throughout: the size setting (S, M, L: the root's font size) scales icons and controls with the text. */
 body { display: flex; flex-direction: column; height: 100vh; }
 [data-part='tabs']:not([data-part='tabs'] *) { flex: 1; min-height: 0; display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); }
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] {
   display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.5rem 0.25rem;
-  border-right: 1px solid var(--ui-border); background: color-mix(in srgb, var(--ui-fg) 3%, var(--ui-bg));
+  border-right: 1px solid var(--dt-line); background: color-mix(in srgb, var(--ui-fg) 2.5%, var(--ui-bg));
 }
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list']::after { display: none; } /* ui.css's sliding underline: the rail marks a tab by its fill */
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab'] {
   position: relative; display: grid; place-items: center; width: 2rem; height: 2rem; min-height: 0; padding: 0; margin: 0;
-  border: 0; border-radius: 0.45rem; background: transparent; color: var(--ui-muted); cursor: pointer;
+  border: 0; border-radius: 50%; background: transparent; color: var(--ui-muted); cursor: pointer;
 }
+/* Settings: apart from the tools, at the rail's foot, after a divider */
+[data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab'][data-value='settings'],
+#devtools-tab-settings { margin-top: auto; }
+#devtools-tab-settings::before { content: ''; position: absolute; top: -0.4rem; left: 0.35rem; right: 0.35rem; border-top: 1px solid var(--dt-line); }
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab'] > svg { width: 1.0625rem; height: 1.0625rem; }
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab']:hover { color: var(--ui-fg); background: color-mix(in srgb, var(--ui-fg) 6%, transparent); }
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab'][aria-selected='true'] { color: var(--ui-accent); background: color-mix(in srgb, var(--ui-accent) 14%, transparent); }
@@ -87,25 +94,35 @@ body { display: flex; flex-direction: column; height: 100vh; }
 .dt-btn:disabled { opacity: 0.55; cursor: progress; }
 .dt-btn[data-variant='primary'] { background: var(--ui-accent); border-color: var(--ui-accent); color: var(--ui-accent-fg); }
 .dt-btn[data-variant='primary']:hover { background: var(--ui-accent-hover, var(--ui-accent)); }
+.dt-btn[data-variant='ghost'] { border-color: transparent; background: none; color: var(--ui-muted); }
+.dt-btn[data-variant='ghost']:hover { color: var(--ui-fg); background: color-mix(in srgb, var(--ui-fg) 6%, transparent); border-color: transparent; }
+.dt-btn > svg { width: 0.95rem; height: 0.95rem; flex: none; }
 .dt-btn:focus-visible { outline: var(--ui-focus-width, 2px) solid var(--ui-ring, var(--ui-accent)); outline-offset: 2px; }
 
 /* Badges: a tone each, readable on both themes. */
 .dt-badge {
-  display: inline-flex; align-items: center; padding: 0 0.45rem; height: 1.3rem; border-radius: 999px;
+  display: inline-flex; align-items: center; padding: 0 0.4rem; height: 1.25rem; border-radius: 0.25rem;
   font: var(--ui-weight-medium) 0.6875rem var(--ui-font); white-space: nowrap;
   --tone: var(--ui-muted);
-  color: var(--tone); background: color-mix(in srgb, var(--tone) 13%, var(--ui-bg));
-  border: 1px solid color-mix(in srgb, var(--tone) 28%, var(--ui-bg));
+  color: color-mix(in srgb, var(--tone) 85%, var(--ui-fg)); background: color-mix(in srgb, var(--tone) 10%, var(--ui-bg));
+  border: 1px solid color-mix(in srgb, var(--tone) 20%, var(--ui-bg));
 }
 .dt-badge[data-tone='accent'] { --tone: var(--ui-accent); }
 .dt-badge[data-tone='success'] { --tone: var(--ui-success); }
 .dt-badge[data-tone='warning'] { --tone: var(--ui-warning); }
 .dt-badge[data-tone='danger'] { --tone: var(--ui-danger); }
 .dt-badge[data-tone='info'] { --tone: var(--ui-info); }
+.dt-chips { display: flex; flex-wrap: wrap; gap: var(--ui-space-1); margin: 0; padding: 0; list-style: none; }
+/* A count beside a label: a small mono number in a pale box ("Pages 5"); its parentheses are for screen readers */
+.dt-n { display: inline-grid; place-items: center; min-width: 1.15rem; height: 1.05rem; margin-left: 0.3rem; padding: 0 0.25rem; border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--ui-fg) 7%, transparent); font: var(--ui-weight-medium) 0.625rem var(--ui-font-mono); font-variant-numeric: tabular-nums; }
+/* A size: a big number, its unit small after it */
+.dt-metric { font: var(--ui-weight-semibold) 1.125rem var(--ui-font-mono); font-variant-numeric: tabular-nums; color: var(--ui-accent); }
+.dt-metric small { margin-left: 0.2rem; font-size: 0.6875rem; font-weight: var(--ui-weight-medium); color: var(--ui-muted); }
 
 /* Lists of rows (components, routes): one button per row, the selected one marked by a bar, not colour alone. */
-.dt-rows { list-style: none; margin: 0 0 var(--ui-space-4); padding: 0; border: 1px solid var(--ui-border); border-radius: var(--ui-radius); overflow: hidden; }
-.dt-rows > li + li { border-top: 1px solid color-mix(in srgb, var(--ui-border) 55%, transparent); }
+.dt-rows { list-style: none; margin: 0 0 var(--ui-space-4); padding: 0; border: 1px solid var(--dt-line); border-radius: var(--ui-radius); overflow: hidden; }
+.dt-rows > li + li { border-top: 1px solid color-mix(in srgb, var(--dt-line) 70%, transparent); }
 .dt-row {
   display: flex; align-items: center; gap: var(--ui-space-2); width: 100%;
   padding: 0.3rem 0.65rem 0.3rem calc(0.65rem + var(--depth, 0) * 1rem);
@@ -121,16 +138,15 @@ body { display: flex; flex-direction: column; height: 100vh; }
 .dt-mono { font-family: var(--ui-font-mono); font-size: 0.75rem; }
 
 /* The selected item: a card */
-.dt-card { border: 1px solid var(--ui-border); border-radius: var(--ui-radius); background: var(--ui-raised); }
+.dt-card { border: 1px solid var(--dt-line); border-radius: var(--ui-radius); background: var(--ui-raised); }
 .dt-card-head {
   display: flex; align-items: center; gap: var(--ui-space-2); padding: var(--ui-space-3);
-  border-bottom: 1px solid var(--ui-border); background: color-mix(in srgb, var(--ui-fg) 3%, var(--ui-raised));
-  border-radius: var(--ui-radius) var(--ui-radius) 0 0;
+  border-bottom: 1px solid var(--dt-line); border-radius: var(--ui-radius) var(--ui-radius) 0 0;
 }
 .dt-card-head h2 { flex: 1; min-width: 0; margin: 0; font: var(--ui-weight-semibold) 0.8125rem var(--ui-font-mono); word-break: break-all; }
 .dt-card-body { display: grid; gap: var(--ui-space-3); padding: var(--ui-space-3); }
 .dt-field { display: grid; gap: var(--ui-space-1); }
-.dt-label, :is(.dt-go, .dt-run) [data-part='combobox'] > [data-part='label'] { font: var(--ui-weight-semibold) 0.6875rem var(--ui-font); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ui-muted); }
+.dt-label, :is(.dt-go, .dt-run) [data-part='combobox'] > [data-part='label'] { font: var(--ui-weight-medium) 0.75rem var(--ui-font); color: var(--ui-muted); }
 .dt-code {
   margin: 0; padding: var(--ui-space-2) var(--ui-space-3); border-radius: var(--ui-radius-sm);
   background: color-mix(in srgb, var(--ui-fg) 5%, var(--ui-bg)); border: 1px solid color-mix(in srgb, var(--ui-border) 70%, transparent);
@@ -188,6 +204,7 @@ body { display: flex; flex-direction: column; height: 100vh; }
 .dt-kinds { display: inline-flex; margin: 0; padding: 2px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius); min-inline-size: 0; }
 .dt-kind { position: relative; padding: 3px 10px; border-radius: var(--ui-radius-sm); font-size: 0.8125rem; color: var(--ui-muted); cursor: pointer; white-space: nowrap; }
 .dt-kind input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.dt-kind:has(input:checked) .dt-n { background: color-mix(in srgb, var(--ui-accent) 14%, transparent); color: var(--ui-accent); }
 .dt-kind:has(input:checked) { background: var(--ui-raised); color: var(--ui-fg); font-weight: var(--ui-weight-semibold); box-shadow: 0 0 0 1px var(--ui-border); }
 .dt-kind:has(input:focus-visible) { outline: 2px solid var(--ui-accent); outline-offset: 1px; }
 
@@ -321,3 +338,22 @@ body { display: flex; flex-direction: column; height: 100vh; }
   .dt-md:not([data-open]) > .dt-md-detail { display: none; }
   .dt-back { display: inline-flex; }
 }
+
+/* Settings: a row per preference, its name left and its control right, rows split by hairlines */
+.dt-settings { display: grid; max-width: 36rem; border: 1px solid var(--dt-line); border-radius: var(--ui-radius); }
+.dt-setting { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-3); min-height: 2.75rem; padding: var(--ui-space-2) var(--ui-space-3); }
+.dt-setting + .dt-setting { border-top: 1px solid var(--dt-line); }
+.dt-setting-name { font-size: 0.8125rem; }
+.dt-setting-switch [data-part='switch'] { flex: 1; flex-direction: row-reverse; justify-content: space-between; font-size: 0.8125rem; }
+.dt-setting-note { margin: 0; padding: 0 var(--ui-space-3) var(--ui-space-3); }
+
+/* The page's share of islands and static components: one bar, each part as wide as its count */
+.dt-share { display: flex; height: 1.25rem; margin: 0.6rem 0 0; border: 1px solid var(--dt-line); border-radius: 0.3rem; overflow: hidden; font: var(--ui-weight-medium) 0.625rem var(--ui-font); }
+.dt-share-part { display: flex; align-items: center; min-width: 0; padding: 0 0.4rem; color: var(--ui-muted); background: color-mix(in srgb, var(--ui-fg) 4%, var(--ui-bg)); white-space: nowrap; overflow: hidden; }
+.dt-share-part[data-tone='accent'] { color: color-mix(in srgb, var(--ui-accent) 85%, var(--ui-fg)); background: color-mix(in srgb, var(--ui-accent) 12%, var(--ui-bg)); }
+.dt-share-part + .dt-share-part { border-left: 1px solid var(--dt-line); }
+.dt-share-part[style='flex-grow: 0'] { display: none; }
+.dt-share + .dt-search { margin-top: 0.5rem; }
+
+/* Actions on the selected item: quiet buttons in a row */
+.dt-actions { display: flex; flex-wrap: wrap; gap: var(--ui-space-1); margin: calc(var(--ui-space-1) * -1) 0 0 calc(var(--ui-space-2) * -1); }

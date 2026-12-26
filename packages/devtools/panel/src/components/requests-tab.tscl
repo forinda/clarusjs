@@ -17,10 +17,15 @@
   let selected = state(-1)
   let query = state('')
   let alone = state(false)
+  // The status class shown: all, or 2xx, 3xx, 4xx, 5xx (each with its count)
+  let klass = state('all')
+  const CLASSES = ['all', '2xx', '3xx', '4xx', '5xx']
+  const classOf = (status: number) => `${Math.floor(status / 100)}xx`
+  const counts = derived(() => Object.fromEntries(CLASSES.map((c) => [c, c === 'all' ? rows.length : rows.filter((r) => classOf(r.status) === c).length])))
   let next = 0
   const shownRows = derived(() => {
     const keep = visible(rows.map((r) => ({ text: `${r.label} ${r.status} ${r.by}`, depth: 0 })), query)
-    return rows.filter((_, i) => keep[i])
+    return rows.filter((r, i) => keep[i] && (klass === 'all' || classOf(r.status) === klass))
   })
   const chosen = derived(() => rows.find((r) => r.key === selected))
   // Each step's share of the request's time, for its bar
@@ -79,6 +84,12 @@
     <p class="dt-empty">Open this panel from the devtools button on a page of your app.</p>
   }
   <div class="dt-bar">
+    <fieldset class="dt-kinds">
+      <legend class="dt-visually-hidden">Status</legend>
+      @for (c of CLASSES; track c) {
+        <label class="dt-kind"><input type="radio" name="request-class" [value]="c" [aria-label]="(c === 'all' ? 'All' : c) + ' (' + counts[c] + ')'" [checked]="klass === c" (change)="klass = c" />{{ c === 'all' ? 'All' : c }}<span class="dt-n" aria-hidden="true">{{ counts[c] }}</span></label>
+      }
+    </fieldset>
     <input type="search" class="dt-input dt-search dt-grow" aria-label="Search requests" placeholder="Search paths, statuses or files…" [value]="query" (input)="query = $event.target.value" />
     <button type="button" class="dt-btn" (click)="clear()">Clear</button>
   </div>
@@ -87,7 +98,7 @@
   @if (!rows.length && !alone) {
     <p class="dt-empty">No requests yet: load a page or call an endpoint.</p>
   } @else if (!shownRows.length && !alone) {
-    <p class="dt-empty">No request matches "{{ query }}"</p>
+    <p class="dt-empty">{{ query ? `No ${klass === 'all' ? '' : klass + ' '}request matches "${query}"` : `No ${klass} requests` }}</p>
   }
   <ul class="dt-rows" aria-label="Requests" [use]="(el) => rovingFocus(el, { items: '.dt-row', orientation: 'vertical', loop: false })" [hidden]="!shownRows.length">
     @for (row of shownRows; track row.key) {

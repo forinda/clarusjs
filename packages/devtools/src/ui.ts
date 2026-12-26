@@ -5,24 +5,23 @@ import { EVENTS, type Bridge } from './bridge.ts'
 import { readHead } from './head-report.ts'
 import { flatten, show } from './inspect.ts'
 import { call } from './rpc.ts'
+import { readScale, SCALE, SCALES, type Scale } from './settings.ts'
 import { buildTree, type TreeNode } from './tree.ts'
 
 const POSITION = 'clarusjs-devtools:position'
 // #1722: the window's place and size, and its text size (S by default)
 const WINDOW = 'clarusjs-devtools:window'
-const SCALE = 'clarusjs-devtools:scale'
-// The panel's root font size: its text, icons and controls are in rem, so all of them follow it; the title bar too.
-const SCALES = { s: ['Small', '14px'], m: ['Medium', '15px'], l: ['Large', '16px'] } as const
-type Scale = keyof typeof SCALES
 const CSS = `
 :host { all: initial; font: 14px/1.4 system-ui, sans-serif; color: #1c1c1e; --accent: #0b6e70; }
 * { box-sizing: border-box; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The window follows the OS theme (Canvas): on a dark one the accent is lighter, so its text keeps its contrast */
+@media (prefers-color-scheme: dark) { aside { --accent: #5ec4c6; } }
 .toggle { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; width: 40px; height: 40px; border-radius: 50%;
   border: 1px solid #c7c7cc; background: #fff; color: inherit; display: grid; place-items: center; padding: 0; cursor: pointer; --logo-knock: #fff;
   touch-action: none; box-shadow: 0 2px 8px #0003; }
-/* #1722: a floating window, moved by its title bar and resized from its corner (both kept), over the page. */
-aside { position: fixed; z-index: 2147483646; display: flex; flex-direction: column; overflow: hidden; resize: both;
+/* #1722: a floating window, moved by its title bar and stretched from any edge or corner (both kept), over the page. */
+aside { position: fixed; z-index: 2147483646; display: flex; flex-direction: column; overflow: hidden;
   font-size: var(--scale, 14px); width: 760px; height: 560px; min-width: min(320px, 100vw); min-height: min(240px, 100vh); max-width: 100vw; max-height: 100vh;
   background: Canvas; color: CanvasText; color-scheme: light dark; border: 1px solid #8886; border-radius: 10px; box-shadow: 0 12px 40px #0004; }
 aside[hidden], [hidden] { display: none; }
@@ -30,17 +29,27 @@ aside[hidden], [hidden] { display: none; }
 .bar { display: flex; align-items: center; gap: 0.5em; min-height: 2.25em; padding: 0.15em 0.35em 0.15em 0.75em; cursor: move; user-select: none; touch-action: none;
   border-bottom: 1px solid #8884; font: 600 0.8125em system-ui, sans-serif; }
 .bar .title { flex: 1; }
-.bar fieldset { display: flex; border: 0; margin: 0; padding: 0; gap: 2px; }
-.bar label { cursor: pointer; }
-.bar input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.bar label span { display: inline-grid; place-items: center; min-width: max(24px, 2em); min-height: max(24px, 2em); border-radius: 0.35em; font-weight: 500; }
-.bar input:checked + span { background: var(--accent); color: #fff; }
+.bar fieldset { display: flex; margin: 0; padding: 1px; gap: 1px; border: 1px solid #8884; border-radius: 0.4em; }
+.bar label { position: relative; display: grid; cursor: pointer; }
+/* The radio covers its letter: a click anywhere on it is the radio's */
+.bar input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.bar label span { display: inline-grid; place-items: center; min-width: max(24px, 2em); min-height: max(22px, 1.8em); border-radius: 0.3em; font-weight: 500; color: color-mix(in srgb, CanvasText 70%, transparent); }
+.bar input:checked + span { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
 .bar input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
-.bar button { display: grid; place-items: center; min-width: max(24px, 2em); min-height: max(24px, 2em); border: 0; background: none; color: inherit; cursor: pointer; font: 1.25em/1 system-ui; padding: 0; border-radius: 0.3em; }
+.bar button { display: grid; place-items: center; min-width: max(24px, 2em); min-height: max(24px, 2em); border: 0; background: none; color: inherit; cursor: pointer; font: 1.25em/1 system-ui; padding: 0; border-radius: 50%; opacity: 0.7; }
+.bar button:hover { opacity: 1; }
 .bar button:hover, .bar label:hover input:not(:checked) + span { background: #8883; }
 iframe { border: 0; width: 100%; flex: 1; display: block; }
 /* While dragged or resized, the panel's iframe doesn't take the pointer. */
 aside.moving iframe { pointer-events: none; }
+/* Its edges and corners: thin strips over the edge, each with its resize cursor */
+.edge { position: absolute; z-index: 1; touch-action: none; }
+.edge[data-edge='n'], .edge[data-edge='s'] { left: 10px; right: 10px; height: 6px; cursor: ns-resize; }
+.edge[data-edge='e'], .edge[data-edge='w'] { top: 10px; bottom: 10px; width: 6px; cursor: ew-resize; }
+.edge[data-edge='n'] { top: 0; } .edge[data-edge='s'] { bottom: 0; } .edge[data-edge='e'] { right: 0; } .edge[data-edge='w'] { left: 0; }
+.edge[data-edge$='e'][data-edge^='n'], .edge[data-edge$='e'][data-edge^='s'], .edge[data-edge$='w'][data-edge^='n'], .edge[data-edge$='w'][data-edge^='s'] { width: 12px; height: 12px; }
+.edge[data-edge='nw'] { top: 0; left: 0; cursor: nwse-resize; } .edge[data-edge='se'] { bottom: 0; right: 0; cursor: nwse-resize; }
+.edge[data-edge='ne'] { top: 0; right: 0; cursor: nesw-resize; } .edge[data-edge='sw'] { bottom: 0; left: 0; cursor: nesw-resize; }
 .outline { position: fixed; z-index: 2147483645; pointer-events: none; border: 2px solid var(--accent); background: #0b6e701a; border-radius: 2px; }
 .label { position: fixed; z-index: 2147483647; pointer-events: none; background: #1c1c1e; color: #fff; padding: 2px 6px; border-radius: 4px; font: 12px ui-monospace, monospace; }
 @media (prefers-reduced-motion: no-preference) { .outline { transition: all 80ms ease-out; } }
@@ -68,7 +77,7 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
   const root = host.attachShadow({ mode: 'open' })
   root.innerHTML = `<style>${CSS}</style>
 <button class="toggle" type="button" aria-label="clarusjs devtools" aria-expanded="false" title="clarusjs devtools (Alt+Shift+D)"><svg viewBox="0 0 128 128" width="26" height="26" aria-hidden="true"><path d="M 25 30 H 103 L 114 44 L 64 116 L 14 44 Z" fill="var(--logo-glass, rgba(11, 110, 112, 0.12))" stroke="var(--logo-deep, #0b6e70)" stroke-width="4.5" stroke-linejoin="round"/><path d="M 26 30 H 102" stroke="var(--logo-deep, #0b6e70)" stroke-width="9" stroke-linecap="round"/><path d="M 64 30 V 108" stroke="var(--logo-deep, #0b6e70)" stroke-width="9" stroke-linecap="round" stroke-opacity="0.4"/><path d="M 74 6 H 93 L 66 48 H 84 L 46 76 L 60 56 H 44 Z" fill="var(--logo-bolt, #f2b705)" stroke="var(--logo-deep, #0b6e70)" stroke-width="2.5" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 68.5 79 A 5.5 5.5 0 1 0 68.5 87 M 60.5 92 V 102.5 H 67.5" stroke="var(--logo-knock, #fbfcfc)" stroke-width="7"/><path d="M 68.5 79 A 5.5 5.5 0 1 0 68.5 87 M 60.5 92 V 102.5 H 67.5" stroke="var(--logo-deep, #0b6e70)" stroke-width="3"/></g></svg></button>
-<aside aria-label="clarusjs devtools" hidden><div class="bar" data-testid="title-bar"><span class="title">clarusjs devtools</span><fieldset><legend hidden>Text size</legend>${Object.entries(SCALES).map(([k, [name]]) => `<label title="${name} text"><input type="radio" name="scale" value="${k}" aria-label="${name}"><span aria-hidden="true">${k.toUpperCase()}</span></label>`).join('')}</fieldset><button type="button" class="close" aria-label="Close the devtools" title="Close (Alt+Shift+D)">×</button></div></aside>
+<aside aria-label="clarusjs devtools" hidden><div class="bar" data-testid="title-bar"><span class="title">clarusjs devtools</span><fieldset><legend hidden>Text size</legend>${Object.entries(SCALES).map(([k, [name]]) => `<label title="${name} text"><input type="radio" name="scale" value="${k}" aria-label="${name}"><span aria-hidden="true">${k.toUpperCase()}</span></label>`).join('')}</fieldset><button type="button" class="close" aria-label="Close the devtools" title="Close (Alt+Shift+D)">×</button></div>${['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((e) => `<div class="edge" data-edge="${e}" aria-hidden="true"></div>`).join('')}</aside>
 <div class="outline" hidden></div><div class="label" hidden></div>`
   document.body.append(host)
   const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!
@@ -293,14 +302,45 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
     saveWindow()
   }
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) bar.addEventListener(type, drop)
-  // Resized from its corner: kept (only a size it was given, not the first layout)
+  // Stretched from an edge or corner: the opposite side stays; no smaller than its minimum, kept inside the page.
+  // ponytail: pointer only; the size setting (S, M, L) and the remembered box are the keyboard's way to a bigger panel
+  const MIN_W = 320, MIN_H = 240
+  // One pointer owns a stretch: another touch meanwhile is ignored, and so are its moves and release (#1864 review)
+  let stretch: { id: number; edge: string; x: number; y: number; r: DOMRect } | undefined
+  for (const handle of drawer.querySelectorAll<HTMLElement>('.edge')) {
+    handle.addEventListener('pointerdown', (e) => {
+      e.preventDefault()
+      if (stretch) return
+      stretch = { id: e.pointerId, edge: handle.dataset.edge!, x: e.clientX, y: e.clientY, r: drawer.getBoundingClientRect() }
+      try { handle.setPointerCapture(e.pointerId) } catch {} // a pointer already gone: the moves still come while it's over the edge
+      drawer.classList.add('moving')
+    })
+    handle.addEventListener('pointermove', (e) => {
+      if (stretch?.id !== e.pointerId) return
+      const { edge, r } = stretch
+      let { left, top, right, bottom } = r
+      const minW = Math.min(MIN_W, innerWidth), minH = Math.min(MIN_H, innerHeight)
+      if (edge.includes('w')) left = Math.max(0, Math.min(right - minW, r.left + e.clientX - stretch.x))
+      if (edge.includes('e')) right = Math.min(innerWidth, Math.max(left + minW, r.right + e.clientX - stretch.x))
+      if (edge.includes('n')) top = Math.max(0, Math.min(bottom - minH, r.top + e.clientY - stretch.y))
+      if (edge.includes('s')) bottom = Math.min(innerHeight, Math.max(top + minH, r.bottom + e.clientY - stretch.y))
+      Object.assign(drawer.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` })
+    })
+    const let_go = (e: Event) => {
+      if (stretch?.id !== (e as PointerEvent).pointerId) return
+      stretch = undefined
+      drawer.classList.remove('moving')
+      saveWindow()
+    }
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) handle.addEventListener(type, let_go)
+  }
+  // Resized (an edge, or the page's own code): kept (only a size it was given, not the first layout)
   let sized = false
   // and kept inside the page: a corner dragged past its edge moves the window back (#1722 review)
   new ResizeObserver(() => { if (!drawer.hidden && sized) { placeWindow(drawer.offsetLeft, drawer.offsetTop); saveWindow() } sized = !drawer.hidden }).observe(drawer)
   addEventListener('resize', () => { if (!drawer.hidden) placeWindow(drawer.offsetLeft, drawer.offsetTop) })
   drawer.querySelector<HTMLButtonElement>('.close')!.addEventListener('click', () => { setOpen(false); toggle.focus() })
   // The text size: the panel's root font size (its CSS is in rem), set on each of its pages as it loads
-  const readScale = (): Scale => { try { const v = localStorage.getItem(SCALE); return v === 'm' || v === 'l' ? v : 's' } catch { return 's' } }
   const applyScale = (scale: Scale) => {
     for (const input of drawer.querySelectorAll<HTMLInputElement>('input[name="scale"]')) input.checked = input.value === scale
     drawer.style.setProperty('--scale', SCALES[scale][1])
@@ -310,6 +350,8 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
   for (const input of drawer.querySelectorAll<HTMLInputElement>('input[name="scale"]'))
     input.addEventListener('change', () => { try { localStorage.setItem(SCALE, input.value) } catch {} applyScale(input.value as Scale) })
   applyScale(readScale())
+  // The Settings tab (in the panel, same origin) set it: the window follows
+  addEventListener('storage', (e) => { if (e.key === SCALE) applyScale(readScale()) })
 
   addEventListener('keydown', (e) => {
     if (!hub && e.altKey && e.shiftKey && e.code === 'KeyD') return e.preventDefault(), setOpen(drawer.hidden !== false)

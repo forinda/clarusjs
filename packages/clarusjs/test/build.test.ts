@@ -577,11 +577,8 @@ test('the docs state the runtime, motion and fragment navigator sizes as measure
   const page = (p: string) => readFileSync(resolve(import.meta.dirname, '../../docs/src/pages', p), 'utf8')
   const kb = (bytes: number) => (bytes / KB).toFixed(1)
   const runtime = runtimeSize()
-  // Never less than measured, and at most 8 B more: the chunks' content hashes are in their names (import paths), so a
-  // build on another machine can gzip a byte or two apart (#1857: 7,150 B here, 7,151 B in CI)
-  const stated = Number(/runtime is about [\d.]+ KB gzip \(([\d,]+) B\)/.exec(page('guide/performance.md'))![1]!.replace(/,/g, ''))
-  expect(stated, `performance.md states the runtime as ${stated} B, measured ${runtime} B`).toBeGreaterThanOrEqual(runtime)
-  expect(stated, `performance.md states the runtime as ${stated} B, measured ${runtime} B`).toBeLessThanOrEqual(runtime + 8)
+  // in the runtime's own sentence, not anywhere on the page (#1864 review)
+  expect(/runtime is about [\d.]+ KB gzip \(([\d,]+) B\)/.exec(page('guide/performance.md'))?.[1]).toBe(runtime.toLocaleString('en-US'))
   expect(page('guide/performance.md')).toContain(`its budget, ${RUNTIME_BUDGET.toLocaleString('en-US')} B`)
   expect(page('index.tscl')).toContain(`${kb(runtime)} KB`)
   expect(page('guide/animations.md')).toContain(`(${kb(await moduleSize('motion.ts'))} KB gzip)`)

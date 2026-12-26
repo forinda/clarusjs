@@ -7,11 +7,13 @@
   import { browser, effect } from 'clarusjs/runtime'
   import { rovingFocus } from '@clarusjs/ui-primitives/roving-focus.js'
   import { bridge, EVENTS, type PageNode } from '#devtools/bridge.ts'
+  import { readHover } from '#devtools/settings.ts'
   import { badgeOf, nameOf, show, toneOf, UNKNOWN, visible, type Tone } from '#devtools/inspect.ts'
 
   type Row = { key: number; depth: number; name: string; badge: string; tone: Tone; title: string }
-  type Detail = { shown: boolean; file: string; badge: string; tone: Tone; island: boolean; why: string; props: string; state: string; live: string; ships: string }
-  const NONE: Detail = { shown: false, file: '', badge: '', tone: 'neutral', island: false, why: '', props: '', state: '', live: '', ships: '' }
+  type Chip = { text: string; tone: Tone }
+  type Detail = { shown: boolean; file: string; chips: Chip[]; island: boolean; why: string; props: string; state: string; live: string; size: number | null }
+  const NONE: Detail = { shown: false, file: '', chips: [], island: false, why: '', props: '', state: '', live: '', size: null }
 
   let rows = state<Row[]>([])
   let selected = state(-1)
@@ -19,6 +21,12 @@
   let detail = state<Detail>(NONE)
   let alone = state(false)
   let query = state('')
+  let copied = state(false)
+  // The share of islands and static components on the page, for the strip over the list
+  const share = derived(() => {
+    const islands = rows.filter((r) => r.badge !== 'static').length, all = rows.length
+    return { islands, static: all - islands, pct: all ? Math.round((islands / all) * 100) : 0 }
+  })
   // The rows the search shows, each with the components it sits in
   const shownRows = derived(() => {
     const keep = visible(rows.map((r) => ({ text: `${r.name} ${r.title} ${r.badge}`, depth: r.depth })), query)
@@ -47,11 +55,15 @@
     if (!n) return void (detail = NONE)
     const size = n.name !== undefined ? page.shipped?.[n.name] : undefined
     const why = n.file ? page.why.get(n.file) : undefined
+    // Its kind, attach mode and status, one chip each (the row's badge, split)
+    const chips: Chip[] = n.island
+      ? [{ text: 'island', tone: 'accent' }, { text: `attach: ${n.island.attach}`, tone: 'neutral' }, { text: n.island.status, tone: toneOf(n) === 'accent' ? 'success' : toneOf(n) }]
+      : [{ text: 'static', tone: 'neutral' }]
     detail = {
-      shown: true, file: n.file ?? UNKNOWN, badge: badgeOf(n), tone: toneOf(n), island: !!n.island,
+      shown: true, file: n.file ?? UNKNOWN, chips, island: !!n.island,
       why: why ?? (n.island ? '…' : ''),
       props: show(n.island?.props), state: show(n.island?.state), live: show(n.island?.live),
-      ships: typeof size === 'number' ? `${size} B gzip, in the last build` : 'Yes, it is an island (build to see its size)',
+      size: typeof size === 'number' ? size : null,
     }
     // Why it's an island (#1654), from the dev compile: asked once per file.
     if (n.island && n.file && !page.why.has(n.file)) {
@@ -85,8 +97,24 @@
     requestAnimationFrame(() => (document.querySelector<HTMLElement>(`.page-tab .dt-row[data-key="${key}"]`) ?? document.querySelector<HTMLElement>('.page-tab .dt-search'))?.focus())
   }
 
+  // Outlined on the page as the row is hovered, unless turned off in Settings (a row left always clears it)
   function hover(key: number) {
+    if (key >= 0 && !readHover()) return
     bridge()?.highlight(key)
+  }
+
+  // Outlined on the page for a moment, whatever the hover setting
+  let lit: ReturnType<typeof setTimeout> | undefined
+  function flash() {
+    if (!detail.shown) return
+    bridge()?.highlight(selected)
+    clearTimeout(lit)
+    lit = setTimeout(() => bridge()?.highlight(-1), 1500)
+  }
+  async function copyProps() {
+    try { await navigator.clipboard.writeText(detail.props) } catch { return } // the clipboard refused: the props stay in view
+    copied = true
+    setTimeout(() => { copied = false }, 1500)
   }
 
   function openFile() {
@@ -127,6 +155,10 @@
   } @else if (!rows.length) {
     <p class="dt-empty">No components on this page.</p>
   } @else {
+    <div class="dt-share" role="img" [aria-label]="share.islands + (share.islands === 1 ? ' island, ' : ' islands, ') + share.static + (share.static === 1 ? ' static component' : ' static components')">
+      <span class="dt-share-part" data-tone="accent" [style]="'flex-grow: ' + share.islands"><span>Islands {{ share.pct }}%</span></span>
+      <span class="dt-share-part" [style]="'flex-grow: ' + share.static"><span>Static {{ 100 - share.pct }}%</span></span>
+    </div>
     <input type="search" class="dt-input dt-search" aria-label="Search components" placeholder="Search components…" [value]="query" (input)="query = $event.target.value" />
     @if (!shownRows.length) {
       <p class="dt-empty">No component matches "{{ query }}"</p>
@@ -146,10 +178,20 @@
       <div class="dt-card-head">
         <button type="button" class="dt-btn dt-back" aria-label="Back to components" (click)="back()">← Components</button>
         <h2 tabindex="-1">{{ detail.file }}</h2>
-        <button type="button" class="dt-btn" (click)="openFile()">Open in editor</button>
+        <button type="button" class="dt-btn" data-variant="ghost" (click)="openFile()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>Open in editor</button>
       </div>
       <div class="dt-card-body">
-        <div><span class="dt-badge" [data-tone]="detail.tone">{{ detail.badge }}</span></div>
+        <ul class="dt-chips" aria-label="About this component">
+          @for (chip of detail.chips; track chip.text) {
+            <li class="dt-badge" [data-tone]="chip.tone">{{ chip.text }}</li>
+          }
+        </ul>
+        <div class="dt-actions">
+          <button type="button" class="dt-btn" data-variant="ghost" (click)="flash()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3"/></svg>Highlight on the page</button>
+          @if (detail.island) {
+            <button type="button" class="dt-btn" data-variant="ghost" aria-label="Copy props" (click)="copyProps()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg>{{ copied ? 'Copied' : 'Copy props' }}</button>
+          }
+        </div>
         @if (detail.island) {
           <div class="dt-field">
             <span class="dt-label">Why it is an island</span>
@@ -169,7 +211,11 @@
           </div>
           <div class="dt-field">
             <span class="dt-label">Ships JavaScript</span>
-            <span>{{ detail.ships }}</span>
+            @if (detail.size !== null) {
+              <span><span class="dt-metric">{{ detail.size }}<small>B gzip</small></span> <span class="dt-hint">in the last build</span></span>
+            } @else {
+              <span>Yes, it is an island <span class="dt-hint">(build to see its size)</span></span>
+            }
           </div>
         }
       </div>
