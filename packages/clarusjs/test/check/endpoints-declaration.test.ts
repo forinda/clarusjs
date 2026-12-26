@@ -42,3 +42,9 @@ test('#896: fallback is an endpoint\'s handler; api() types it for every method 
   expect(line).not.toContain('HEAD') // HEAD is GET's
   expect(line).not.toContain('fallback:')
 })
+
+test('#1846 review: an endpoint whose methods come through export * gets fallback\'s typing too', () => {
+  const out = endpointsDeclaration([{ file: 'src/pages/api/proxy.ts', methods: null }])
+  expect(out).toContain('"/api/proxy": __ClHandled<typeof import("../src/pages/api/proxy.ts")>')
+  expect(out).toMatch(/^type __ClHandled<T> = /m)
+})
