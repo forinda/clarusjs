@@ -73,3 +73,20 @@ test('the encoder drops an own __proto__ key, with a warning in development', ()
     vi.unstubAllEnvs()
   }
 })
+
+test('#837 P1: a reference reads its entry of the page table, decoded on each use into a fresh copy; entries may refer to earlier ones', async () => {
+  const { table } = await import('../../src/runtime/serialize.ts')
+  table([[1, 2], { list: { $cl: 'r', v: 0 }, at: { $cl: 'd', v: '2026-01-02T00:00:00.000Z' } }])
+  const a = parse('{"rows":{"$cl":"r","v":0},"user":{"$cl":"r","v":1}}') as { rows: number[]; user: { list: number[]; at: Date } }
+  const b = parse('{"rows":{"$cl":"r","v":0}}') as { rows: number[] }
+  expect(a).toEqual({ rows: [1, 2], user: { list: [1, 2], at: new Date('2026-01-02') } })
+  expect(a.rows).not.toBe(b.rows) // a fresh copy each time: changing one island's never changes another's
+  table([])
+})
+
+test('#837 P1: the encoder writes a reference where ref() names an entry, and the value itself elsewhere', async () => {
+  const { encodeWith } = await import('../../src/runtime/serialize.ts')
+  const shared = { id: 1 }
+  const refs = new Map<object, number>([[shared, 4]])
+  expect(encodeWith({ a: shared, b: [shared], c: { id: 1 } }, (v) => refs.get(v))).toBe('{"a":{"$cl":"r","v":4},"b":[{"$cl":"r","v":4}],"c":{"id":1}}')
+})

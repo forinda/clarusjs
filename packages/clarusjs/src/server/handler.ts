@@ -1,6 +1,6 @@
 import { modeFor, type ModeTable } from './modes.ts'
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { toBrowser } from '../runtime/server.ts'
+import { toBrowser, type Table } from '../runtime/server.ts'
 import { checkData, checkPage } from './data-check.ts'
 import { maskRaw, swapRegion } from './swap.ts'
 import './data-check.ts'
@@ -30,6 +30,8 @@ const viewBase = ((globalThis as { __clViewBase?: AsyncLocalStorage<string> })._
  * runtime/signals.ts reads this through `__clScope`, so the browser runtime carries no Node API.
  */
 const stores = ((globalThis as { __clStores?: AsyncLocalStorage<Map<object, unknown>> }).__clStores ??= new AsyncLocalStorage())
+/** #837 P1: a page render's table of shared island data (runtime/server.ts island()), written as the page's data block. */
+const pageData = ((globalThis as { __clPageData?: AsyncLocalStorage<Table> }).__clPageData ??= new AsyncLocalStorage())
 /** A step of a request in the dev trace (#1655): what ran, its file, how long it took, and whether it answered. @internal */
 export type TraceStep = { step: 'handle' | 'guard' | 'load' | 'endpoint' | 'render'; file: string; ms: number; answered: boolean }
 // The store key of a request's trace steps: there only when the handler traces (vite dev; server/trace.ts).
@@ -96,6 +98,7 @@ const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
   },
   set: (s: object, v: unknown) => !!stores.getStore()?.set(s, v),
   busy: () => !!stores.getStore(),
+  data: () => pageData.getStore(), // #837 P1: only in a page render (not a view's, which has no block)
   cookie: () => stores.getStore()?.get(COOKIE) as string | null | undefined, // the request's Cookie header, for persist()
   // useId(): the next id of the space it's made in: a persisted element's or the swap region's (#1570), else the
   // page's (see handler.fetch). Each space counts from 0 in the request's store map, under its prefix.
@@ -1364,6 +1367,7 @@ export function createHandler(
         if (request.signal.aborted) return gone()
       }
       let html = ''
+      const shared: Table = { t: [], refs: new Map() }
       // ponytail: a guarded client route's shell has the site's head only (its page needs its data to render); a
       // per-page title there needs a load()-free head export.
       if (!publicShell) try {
@@ -1372,12 +1376,13 @@ export function createHandler(
         // Awaited: a page or a component in it may await in its <script server> (#430). Component loaders' data is
         // this render's, even while it waits (see loaded() in runtime/server.ts).
         // The route goes to the page's folder and config layouts (#456): their path and params.
-        html = await timed('render', found.route.file, () => loadedStore.run(componentData, () => module.render(props, undefined, { route: { path: wantsFrag ? pagePath(pathname, true) : pathname, params: found.params } })))
+        html = await timed('render', found.route.file, () => pageData.run(shared, () => loadedStore.run(componentData, () => module.render(props, undefined, { route: { path: wantsFrag ? pagePath(pathname, true) : pathname, params: found.params } }))))
       } catch (err) {
         return fail(`${found.route.file}: render failed: ${(err as Error)?.message ?? err}`, err)
       }
       // client routes swap the whole body (the router), so a region doesn't matter there
-      checkPage(found.route.path, html, { fragments: options.fragments && mode !== 'client' })
+      checkPage(found.route.path, html, { fragments: options.fragments && mode !== 'client', table: shared.t })
+      html = withData(html, shared)
       // A page that isn't a whole document is put in a minimal one, so every page's head is completed the same way.
       // site.lang (#1070), else en; a page in another language writes its own <html lang> (or a layout does).
       const mask = masker()
@@ -1459,6 +1464,20 @@ export function createHandler(
 }
 
 /** A 500 that tells the visitor nothing internal; the details go to the server log (and the build's output). */
+/**
+ * #837 P1: the page's data block, at the end of its swap region (so a fragment carries it with the islands it is for),
+ * else before </body>, else at the end. Nothing when no island shared or sent a large value. JSON with <, > and & escaped
+ * (`\u003c`…), so text in the data can't end the script.
+ */
+function withData(html: string, data: Table): string {
+  if (!data.t.length) return html
+  const block = `<script type="application/json" id="cl-data">${`{"t":[${data.t.join(',')}]}`.replace(/[<>&\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`)}</script>`
+  const masked = maskRaw(html)
+  const region = swapRegion(masked)
+  const at = region ? masked.lastIndexOf('</', region[1]) : masked.lastIndexOf('</body>')
+  return at === -1 ? html + block : html.slice(0, at) + block + html.slice(at)
+}
+
 /** The page's own path: no trailing slash (but '/'), and without index.frag.html for a fragment. */
 function pagePath(pathname: string, fragment: boolean): string {
   const path = fragment ? pathname.slice(0, -FRAG.length) : pathname

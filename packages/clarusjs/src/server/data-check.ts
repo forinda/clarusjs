@@ -1,7 +1,7 @@
 // What a page sends to the browser (island props and state, client-route data) is readable there: warn, once each,
 // about keys that look private and about large payloads. Server-only, and run on the HTML the handler sends, so the
 // browser runtime (which also serializes, for client routes) carries none of it.
-import { parse } from '../runtime/serialize.ts'
+import { parse, stringify, table } from '../runtime/serialize.ts'
 import { maskRaw, startTags, swapRegion } from './swap.ts'
 
 const SENSITIVE = /^(password|passwd|password_?hash|secret|\w*Secret|api_?key|private_?key|access_?token|refresh_?token|ssn)$/i
@@ -39,7 +39,7 @@ let staleSaid = false
  * full-document layout, #1125), aria-current outside a swap region (#849), and its islands' props and state.
  * @internal
  */
-export function checkPage(route: string, html: string, options: { fragments?: boolean } = {}): void {
+export function checkPage(route: string, html: string, options: { fragments?: boolean; table?: string[] } = {}): void {
   if (checked.has(route)) return
   checked.add(route)
   // With fragments on, only the data-cl-swap region changes on a navigation: an aria-current outside it (a layout's
@@ -57,13 +57,16 @@ export function checkPage(route: string, html: string, options: { fragments?: bo
   if (before?.replace(/<!doctype[^>]*>|<cl-head\b[^>]*>[\s\S]*?<\/cl-head>|\s/gi, '')) {
     console.warn(`[clarusjs] ${route}: content before <html> (a layout around a full-document layout?) goes into <body>, the head's stylesheets too: https://clarusjs.com/guide/layouts#the-document-goes-outermost`)
   }
-  for (const [tag] of html.matchAll(/<cl-island\s[^>]*>/g)) {
+  // #837 P1: references read the page's table, so values moved there are looked at too (and sized as sent)
+  const shared = options.table?.length ? options.table.map((t) => JSON.parse(t) as unknown) : undefined
+  if (shared) table(shared)
+  try { for (const [tag] of html.matchAll(/<cl-island\s[^>]*>/g)) {
     const name = /\sc="([^"]*)"/.exec(tag)?.[1]
     for (const [, kind, raw] of tag.matchAll(/\s([ps])="([^"]*)"/g)) {
       const text = raw!.replace(/&(amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e]!)
       let value: unknown
       try { value = parse(text) } catch { continue }
-      checkData(`${route} <${name}> ${kind === 'p' ? 'props' : 'state'}`, value, text)
+      checkData(`${route} <${name}> ${kind === 'p' ? 'props' : 'state'}`, value, shared ? stringify(value) : text)
     }
-  }
+  } } finally { if (shared) table([]) }
 }

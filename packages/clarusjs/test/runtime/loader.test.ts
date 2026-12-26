@@ -130,3 +130,15 @@ test('#834: an island removed while its chunk loads is not attached, and attache
   expect(attach).toHaveBeenCalledTimes(1)
   expect(island.hasAttribute('data-cl-ready')).toBe(true)
 })
+
+test('#837 P1: islands read references from the page data block; a block that arrives later (a fragment) replaces the table', async () => {
+  const ref = '{&quot;rows&quot;:{&quot;$cl&quot;:&quot;r&quot;,&quot;v&quot;:0}}'
+  document.body.innerHTML = `<cl-island c="a" src="/a.js" p="${ref}" s="${ref}"></cl-island><script type="application/json" id="cl-data">{"t":[[1,2,3]]}</script>`
+  const attach = vi.fn()
+  await attachAll(document, async () => ({ attach }))
+  expect(attach).toHaveBeenLastCalledWith(document.querySelector('cl-island'), { rows: [1, 2, 3] }, { rows: [1, 2, 3] })
+  // the next page: its region, with its own block
+  document.body.innerHTML = `<main><cl-island c="b" src="/b.js" p="${ref}"></cl-island><script type="application/json" id="cl-data">{"t":[["x"]]}</script></main>`
+  await attachAll(document, async () => ({ attach }))
+  expect(attach).toHaveBeenLastCalledWith(document.querySelector('cl-island'), { rows: ['x'] }, undefined)
+})
