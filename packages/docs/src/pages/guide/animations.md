@@ -222,7 +222,11 @@ Give the content a box of its own with `display: flow-root` when it starts or en
 Scrolling drives an animation with `animation-timeline`, here a bar across the top that fills as the page is read, and sections that fade in as they enter the viewport:
 
 ```css
-.progress { position: fixed; inset: 0 0 auto; block-size: 3px; background: currentColor; transform-origin: left; animation: fill 1ms linear both; animation-timeline: scroll(root); }
+/* only where scroll timelines work: elsewhere the animation would end at once, the bar full at the top of the page */
+.progress { display: none; }
+@supports (animation-timeline: scroll()) {
+  .progress { display: block; position: fixed; inset: 0 0 auto; block-size: 3px; background: currentColor; transform-origin: left; animation: fill 1ms linear both; animation-timeline: scroll(root); }
+}
 @keyframes fill { from { scale: 0 1; } }
 
 section { --rise: 1rem; animation: reveal 1ms linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
@@ -232,7 +236,7 @@ section { --rise: 1rem; animation: reveal 1ms linear both; animation-timeline: v
 @media (prefers-reduced-motion: reduce) { section { --rise: 0; } }
 ```
 
-In browsers without these, each one shows at once in its final style. Keyframes win over a plain declaration, so the reduced-motion rule changes the distance they use (`--rise`) rather than setting `translate` itself.
+In browsers without these, the sections show at once in their final style, and the bar isn't shown. Keyframes win over a plain declaration, so the reduced-motion rule changes the distance they use (`--rise`) rather than setting `translate` itself.
 
 ## Page changes: view transitions
 
