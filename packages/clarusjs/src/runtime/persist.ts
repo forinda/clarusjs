@@ -71,11 +71,14 @@ export function persist<T>(store: Signal<T>, key: string, options: PersistOption
   const found = read(raw, version)
   if (found) store.set(found.v as T)
   else if (raw != null) try { jar ? (document.cookie = `${key}=; path=/; max-age=0`) : area?.removeItem(key) } catch {} // another version's: dropped
-  let first = true // restored or initial: nothing new to write
-  let quiet = false // another tab's change, applied: already in storage (or removed from it)
+  // The text already in storage, not written again: first the restored (or initial) value, then another tab's change,
+  // applied (or its removal). Text, not a flag, so the write is skipped also when the effect runs later (in a batch).
+  let applied: string | undefined = JSON.stringify([version, store.get()])
   effect(() => {
     const text = JSON.stringify([version, store.get()])
-    if (first || quiet) return void (first = false)
+    const echo = text === applied // a stale one (an event that changed nothing) is the current value: a change differs
+    applied = undefined
+    if (echo) return
     try {
       if (!jar) area?.setItem(key, text)
       else document.cookie = `${key}=${encodeURIComponent(text)}; path=/; max-age=${options.maxAge ?? 31_536_000}; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`
@@ -83,7 +86,11 @@ export function persist<T>(store: Signal<T>, key: string, options: PersistOption
   })
   if (area) addEventListener('storage', (e) => {
     // A key of null: the other tab cleared the storage
-    if ((e.key === key || e.key === null) && e.storageArea === area) try { quiet = true; store.set((read(e.newValue, version) ?? { v: initial }).v as T) } finally { quiet = false }
+    if ((e.key === key || e.key === null) && e.storageArea === area) {
+      const v = (read(e.newValue, version) ?? { v: initial }).v as T
+      applied = JSON.stringify([version, v])
+      store.set(v)
+    }
   })
   return store
 }

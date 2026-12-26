@@ -99,3 +99,17 @@ test('review: another tab clearing storage (key null) brings back the initial va
   expect(s.get()).toBe('light')
   expect(localStorage.getItem('p-clear')).toBeNull()
 })
+
+test('review: an applied storage event is not written back even when its effects run later (inside a batch)', async () => {
+  const { batch } = await import('../../src/runtime/signals.ts')
+  localStorage.setItem('p-batch', '[0,"dark"]')
+  const s = persist(state('light'), 'p-batch')
+  localStorage.clear()
+  batch(() => window.dispatchEvent(new StorageEvent('storage', { key: null, newValue: null, storageArea: localStorage })))
+  await flush()
+  expect(s.get()).toBe('light')
+  expect(localStorage.getItem('p-batch')).toBeNull()
+  s.set('sepia') // a change here is still written
+  await flush()
+  expect(localStorage.getItem('p-batch')).toBe('[0,"sepia"]')
+})
