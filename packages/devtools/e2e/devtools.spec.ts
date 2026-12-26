@@ -410,6 +410,10 @@ test('the panel: an icon rail of tabs (↑ ↓ move between them), and the heade
   await page.keyboard.press('ArrowDown')
   await expect(panel.getByRole('tab', { name: 'Routes' })).toHaveAttribute('aria-selected', 'true')
   await expect(title).toHaveText('Routes', { useInnerText: true })
+  // In the floating window, one bar: the window's title bar names the tab, the panel's header is for screen readers
+  const bar = page.getByRole('complementary', { name: 'clarusjs devtools' }).getByTestId('title-bar')
+  await expect(bar).toContainText('Routes')
+  expect((await panel.locator('header.dt-header').boundingBox())!.height).toBeLessThanOrEqual(1)
   // Each icon's name shows as a tooltip on hover
   await panel.getByRole('tab', { name: 'Requests' }).hover()
   await expect(panel.getByRole('tab', { name: 'Requests' }).getByText('Requests')).toBeVisible()

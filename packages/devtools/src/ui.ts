@@ -190,7 +190,18 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
     // The panel loads the first time it opens.
     if (open && !drawer.querySelector('iframe')) {
       const frame = Object.assign(document.createElement('iframe'), { src: '/__clarusjs/devtools/', title: 'clarusjs devtools panel' })
-      frame.addEventListener('load', () => applyScale(readScale())) // each load of the panel's page
+      // each load of the panel's page: its size, and one bar (#1722 review): the window's title bar names the tab
+      // shown, from the panel's own header, which is then for screen readers only
+      frame.addEventListener('load', () => {
+        applyScale(readScale())
+        const doc = frame.contentDocument
+        const heading = doc?.querySelector<HTMLElement>('.dt-title')
+        if (!doc || !heading) return
+        doc.documentElement.toggleAttribute('data-in-window', true)
+        const name = () => { title.textContent = `clarusjs · ${heading.innerText.trim()}` }
+        new MutationObserver(name).observe(doc.body, { subtree: true, attributes: true, attributeFilter: ['aria-selected'] })
+        name()
+      })
       drawer.append(frame)
     }
     drawer.hidden = !open
@@ -215,6 +226,7 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
     try { if (r.width) localStorage.setItem(WINDOW, JSON.stringify({ x: r.left, y: r.top, w: r.width, h: r.height })) } catch {} // storage denied: kept for this page only
   }
   const bar = drawer.querySelector<HTMLElement>('.bar')! // from the drawer: with the hub it's out of the page, and nothing here runs
+  const title = bar.querySelector<HTMLElement>('.title')!
   let move: { dx: number; dy: number } | undefined
   bar.addEventListener('pointerdown', (e) => {
     if ((e.target as Element).closest('button, label')) return
