@@ -61,3 +61,11 @@ test('#837 P1: private-looking keys in a value moved to the table are still warn
     expect(warn.mock.calls.map((c) => String(c[0])).some((m) => m.includes('users.0.passwordHash looks private'))).toBe(true)
   } finally { warn.mockRestore() }
 })
+
+test('review: the block goes inside the region when the region is the last element of the body', async () => {
+  const h = createHandler({
+    '/src/pages/index.tscl': async () => ({ render: () => `<html><head><title>t</title></head><body><main data-cl-swap>${island('count', '/c.js', { rows }, '<b></b>')}</main></body></html>` }),
+  }, { modes: { '/': 'server' }, fragments: true })
+  const [page, frag] = await Promise.all(['/', '/index.frag.html'].map(async (p) => (await h.fetch(new Request(`https://x.test${p}`))).text()))
+  for (const html of [page!, frag!]) expect(html).toMatch(/<\/script><\/main>/)
+})

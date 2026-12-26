@@ -1474,7 +1474,7 @@ function withData(html: string, data: Table): string {
   const block = `<script type="application/json" id="cl-data">${`{"t":[${data.t.join(',')}]}`.replace(/[<>&\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`)}</script>`
   const masked = maskRaw(html)
   const region = swapRegion(masked)
-  const at = region ? masked.lastIndexOf('</', region[1]) : masked.lastIndexOf('</body>')
+  const at = region ? masked.lastIndexOf('</', region[1] - 1) : masked.lastIndexOf('</body>') // the region's own end tag
   return at === -1 ? html + block : html.slice(0, at) + block + html.slice(at)
 }
 

@@ -165,11 +165,17 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
   replay(recorded) // attached, or failed to: either way, what was held back happens now (#923)
 }
 
-// #837 P1: the page data block island props refer to: read when another one is there (a fragment's), else kept
-let block: Element | null
-const data = (doc: Document) => {
-  const b = doc.getElementById('cl-data')
-  if (b && b != block) block = b, table(JSON.parse(b.textContent!).t)
+// #837 P1: the page data block island props refer to. Only the server's (a JSON script, the last one: it comes after
+// the content, so an element of the page's own with its id can't stand in for it). A page without one has no table;
+// a fragment's (`keep`, for the islands kept across its swap) only when it has one. One that isn't JSON is reported.
+let block: Element | null | undefined
+const data = (doc: Document, keep?: 1) => {
+  const b = [...doc.querySelectorAll('script[type="application/json"]#cl-data')].pop() ?? null
+  if (b == block || (keep && !b)) return
+  block = b
+  let x
+  try { x = b && JSON.parse(b.textContent!) } catch (e) { console.error('[clarusjs] the page data block is not JSON', e) }
+  table(x?.t ?? [])
 }
 
 /**
@@ -243,7 +249,7 @@ function arrive(root: ParentNode, kept: 1 | Map<Element, unknown>): void {
   if (el.getAttribute('c') !== next.getAttribute('c') || el.getAttribute('src') !== next.getAttribute('src')) return false
   // Not attached yet but on its way: it takes the new props and attaches with them (#524).
   if (!attached.has(el) && !loading.has(el)) return false
-  data(next.ownerDocument) // a fragment's: its references are to its own table
+  data(next.ownerDocument, 1) // a fragment's: its references are to its own table
   const p = next.getAttribute('p') ?? '{}'
   el.setAttribute('p', p)
   // Its paths for the forms engine (data-cl-path-<model>) move with it: a row removed above shifts the indexes.
