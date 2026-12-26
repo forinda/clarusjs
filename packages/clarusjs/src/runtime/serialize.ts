@@ -24,8 +24,10 @@ let refOf: ((value: object) => number | undefined) | undefined
  * value (the server's page data, server/page-data.ts). @internal
  */
 export function encodeWith(value: unknown, ref: (value: object) => number | undefined, path = ''): string {
+  // a callback may encode again (refIn's check): the outer one comes back after it
+  const outer = refOf
   refOf = ref
-  try { return JSON.stringify(encode(value, path, new Set())) } finally { refOf = undefined }
+  try { return JSON.stringify(encode(value, path, new Set())) } finally { refOf = outer }
 }
 
 function encode(value: unknown, path: string, seen: Set<object>): unknown {
