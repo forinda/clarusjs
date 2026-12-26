@@ -29,7 +29,8 @@ export function configurePreview(server: PreviewServer): () => void {
     // One URL per page (SEO), as `clarusjs serve` answers: a built page's path with a trailing slash is a 301 to it without.
     // ponytail: built pages only; a server route's slash form is answered as it is (serve redirects it too).
     const read = req.method === 'GET' || req.method === 'HEAD'
-    if (read && inBase !== undefined && inBase !== '/' && inBase.endsWith('/') && existsSync(resolve(outDir, `.${inBase}index.html`)) && resolve(outDir, `.${inBase}`).startsWith(outDir + sep)) {
+    // Only a path already in its one form (no //, \, dot segments): //x/ would redirect to //x, another host.
+    if (read && inBase !== undefined && inBase !== '/' && inBase.endsWith('/') && canonical(url) === url && !/\/\/|\\/.test(url) && existsSync(resolve(outDir, `.${inBase}index.html`)) && resolve(outDir, `.${inBase}`).startsWith(outDir + sep)) {
       const query = (req.url ?? '').split(/\?(.*)/s)[1]
       res.statusCode = 301
       res.setHeader('location', (req.url ?? '/').split('?')[0]!.slice(0, -1) + (query === undefined ? '' : `?${query}`))
