@@ -249,7 +249,7 @@ export interface Platform {}
  * @stability stable
  * @see https://clarusjs.com/reference/server#loadcontext
  */
-export type LoadContext = { params: Params; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform; /** fetch, with this site's own URLs answered in process: through handle() and guards, with the visitor's cookies (#872). */ fetch: typeof fetch; /** A form post to this page that failed (#1754): its `POST` returned fail(), or a body that failed its schema. */ posted?: Posted }
+export type LoadContext<P extends RouteParams = Params> = { params: P; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform; /** fetch, with this site's own URLs answered in process: through handle() and guards, with the visitor's cookies (#872). */ fetch: typeof fetch; /** A form post to this page that failed (#1754): its `POST` returned fail(), or a body that failed its schema. */ posted?: Posted }
 
 /**
  * What a folder's `+guard.ts` gets (#457): the page's load() context plus the URL. Return a `Response` (such as
@@ -264,7 +264,7 @@ export type LoadContext = { params: Params; request: Request; cookies: Cookies; 
  * @stability stable
  * @see https://clarusjs.com/guide/auth
  */
-export type GuardContext = Omit<LoadContext, 'status'>
+export type GuardContext<P extends RouteParams = Params> = Omit<LoadContext<P>, 'status'>
 
 /**
  * A folder's `guard` (#848): return a `Response` (such as `redirect()` or `error(403)`) to answer instead of the page,
@@ -410,7 +410,7 @@ export type HandleTrace = (trace: { request: Request; status: number; ms: number
  * @stability stable
  * @see https://clarusjs.com/reference/server#endpoints
  */
-export type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response | Promise<Response>
+export type RequestHandler<P extends RouteParams = Params> = (context: Omit<LoadContext<P>, 'status'>) => Response | Promise<Response>
 
 /** An endpoint module: one handler per HTTP method it answers. @internal */
 export type EndpointModule = Partial<Record<'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS', RequestHandler>> & {
@@ -421,7 +421,7 @@ export type EndpointModule = Partial<Record<'GET' | 'HEAD' | 'POST' | 'PUT' | 'P
 }
 export { defineHandler, endpointSchemas, fail } from './endpoint.ts'
 export { eventStream, type EventStream, type ServerEvent } from './event-stream.ts'
-import { endpointSchemas, FAILED, problem, type Posted } from './endpoint.ts'
+import { endpointSchemas, FAILED, problem, type Posted, type RouteParams } from './endpoint.ts'
 import { bodyLimit, SITE_LIMIT } from './body-limit.ts'
 import { folderOf, PAGES, type Folder } from './folders.ts'
 import { contractOf, envTable, parseEnv } from '../env.ts'

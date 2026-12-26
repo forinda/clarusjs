@@ -1,5 +1,5 @@
 import { release, releases } from '~/releases.ts'
-import type { Params } from './$types' // the route's params, generated (#1725)
+import type { LoadContext } from './$types' // the route's context, with its params, generated (#1725, #896)
 
 /** One release-notes page per version in the CHANGELOG. */
 export function entries() {
@@ -7,6 +7,6 @@ export function entries() {
 }
 
 /** The page's data: runs at build, once per version. */
-export function load({ params }: { params: Params }) {
+export function load({ params }: LoadContext) {
   return { release: release(params.version) }
 }

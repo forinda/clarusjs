@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A route folder's `./$types` also exports `LoadContext` and `RequestHandler` with the route's params, so a `load()` or an endpoint method is typed by its import alone (#896).
 - An endpoint that exports `fallback` is no longer taken for a helper module, and `api()` types the methods the file doesn't export as `fallback`'s handler (#896).
 - A `<slot>` with data directly in an island's `@for` row is no longer an error: it's a row template, and its fill is type-checked against what the slot passes (#1263).
 - A new `variant-selector` rule: a `:scope[data-variant='x']` rule whose value isn't in the union of the prop the root binds `[data-variant]` to, and a member with no rule (#825).
