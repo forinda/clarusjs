@@ -6,49 +6,52 @@
 import { invalidate, prefetch, resource, setData, type CacheKey, type KeyPrefix, type Resource, type ResourceOptions } from './index.ts'
 
 /**
- * A query: its name and fetcher in one place, for every island. Keys are `[name, ...arguments]`.
+ * A query: its name and fetcher in one place, for every island. Keys are `[name, params]`, or `[name]` without params.
  * @stability experimental
  * @see https://clarusjs.com/reference/fetch#query
  */
-export type Query<A extends unknown[], T> = {
-  /** A resource of this query, for the arguments `args()` gives (`null`, `undefined` or `false`: none yet). */
-  resource(args: () => A | null | undefined | false, options?: Omit<ResourceOptions<T>, 'key'>): Resource<T>
-  /** Fetch these arguments' answer ahead of time, unless it's cached and fresh. */
-  prefetch(...args: A): Promise<void>
-  /** Set these arguments' cached answer, as `setData()`. */
-  setData(args: A, value: T | ((prev: T | undefined) => T)): void
-  /** Mark stale every answer of this query whose arguments start with these (none: all of them), as `invalidate()`. */
-  invalidate(...args: Partial<A>): void
+export type Query<P, T> = {
+  /** A resource of this query, for the params `params()` gives (`null` or `false`: none yet, no request). */
+  resource(params: () => P | null | false, options?: Omit<ResourceOptions<T>, 'key'>): Resource<T>
+  /** Fetch these params' answer ahead of time, unless it's cached and fresh. */
+  prefetch(params: P): Promise<void>
+  /** Set these params' cached answer, as `setData()`. */
+  setData(params: P, value: T | ((prev: T | undefined) => T)): void
+  /** Mark stale the answer for these params, or with none every answer of this query, as `invalidate()`. */
+  invalidate(params?: P): void
 }
 
 /**
- * Define a query once: a name and a fetcher of some arguments, with the options its resources share. Its resources,
- * `prefetch`, `setData` and `invalidate` take the arguments, and are typed by the fetcher's answer.
+ * Define a query once: a name and a fetcher of its params (one value: an id, an object), with the options its
+ * resources share. Its resources, `prefetch`, `setData` and `invalidate` take the params, typed by the fetcher.
  * @example
  * ```ts
- * // src/queries.ts
+ * import { json } from 'clarusjs/fetch'
+ * type User = { id: number; name: string }
  * export const user = query('user', (id: number, { signal }) => json<User>(`/api/users/${id}`, { signal }), { stale: 30_000 })
- * // an island
- * const u = user.resource(() => [props.id])
- * user.setData([7], (u) => ({ ...u!, name }))
+ * // in an island
+ * const u = user.resource(() => 7)
+ * user.setData(7, (u) => ({ ...u!, name: 'Ada' }))
+ * user.invalidate(7)
  * ```
  * @stability experimental
  * @see https://clarusjs.com/reference/fetch#query
  */
-export function query<A extends unknown[], T>(
+export function query<P, T>(
   name: string,
-  fetcher: (...args: [...A, { signal: AbortSignal }]) => T | Promise<T>,
+  fetcher: (params: P, ctx: { signal: AbortSignal }) => T | Promise<T>,
   options: Omit<ResourceOptions<T>, 'key' | 'initial'> = {},
-): Query<A, T> {
-  const key = (args: unknown[]) => [name, ...args] as CacheKey
+): Query<P, T> {
+  const key = (p: P) => (p === undefined ? [name] : [name, p]) as CacheKey
+  const none = (p: P | null | false): p is null | false => p === null || p === false
   return {
-    resource: (args, own = {}) => resource(({ signal }) => {
-      const a = args()
-      return a ? fetcher(...a, { signal }) : undefined
-    }, { ...options, ...own, key: () => { const a = args(); return a && key(a) } }),
-    prefetch: (...args) => prefetch(key(args), ({ signal }) => fetcher(...args, { signal })),
-    setData: (args, value) => setData(key(args), value),
-    invalidate: (...args) => invalidate(key(args) as KeyPrefix),
+    resource: (params, own = {}) => resource(({ signal }) => {
+      const p = params()
+      return none(p) ? undefined : fetcher(p, { signal })
+    }, { ...options, ...own, key: () => (none(params()) ? null : key(params() as P)) }),
+    prefetch: (p) => prefetch(key(p), ({ signal }) => fetcher(p, { signal })),
+    setData: (p, value) => setData(key(p), value),
+    invalidate: (p) => invalidate(key(p as P) as KeyPrefix), // no params: [name], every answer of the query
   }
 }
 
@@ -68,8 +71,8 @@ const at = (value: unknown, [step, ...rest]: readonly PropertyKey[], next: unkno
  * old one. Only the objects along the path are copied, so everything else keeps its identity.
  * @example
  * ```ts
- * setIn(['records', { page }], ['rows', i, 'name'], 'Ada')
- * setIn(['user', 7], ['tags'], (tags: string[]) => [...tags, 'new'])
+ * setIn(['items', { page: 1 }], ['rows', 0, 'name'], 'Ada')
+ * setIn(['user', '7'], ['tags'], (tags: string[]) => [...tags, 'new'])
  * ```
  * @stability experimental
  * @see https://clarusjs.com/reference/fetch#setin

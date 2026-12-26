@@ -1,17 +1,14 @@
 // query
-export declare function query<A extends unknown[], T>(name: string, fetcher: (...args: [
-    ...A,
-    {
-        signal: AbortSignal;
-    }
-]) => T | Promise<T>, options?: Omit<ResourceOptions<T>, 'key' | 'initial'>): Query<A, T>;
+export declare function query<P, T>(name: string, fetcher: (params: P, ctx: {
+    signal: AbortSignal;
+}) => T | Promise<T>, options?: Omit<ResourceOptions<T>, 'key' | 'initial'>): Query<P, T>;
 
 // Query
-export type Query<A extends unknown[], T> = {
-    resource(args: () => A | null | undefined | false, options?: Omit<ResourceOptions<T>, 'key'>): Resource<T>;
-    prefetch(...args: A): Promise<void>;
-    setData(args: A, value: T | ((prev: T | undefined) => T)): void;
-    invalidate(...args: Partial<A>): void;
+export type Query<P, T> = {
+    resource(params: () => P | null | false, options?: Omit<ResourceOptions<T>, 'key'>): Resource<T>;
+    prefetch(params: P): Promise<void>;
+    setData(params: P, value: T | ((prev: T | undefined) => T)): void;
+    invalidate(params?: P): void;
 };
 
 // setIn

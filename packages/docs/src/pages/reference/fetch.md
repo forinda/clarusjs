@@ -217,17 +217,17 @@ effect(() => {
 
 ```ts
 import { query } from 'clarusjs/fetch/cache'
-query<A extends unknown[], T>(name: string, fetcher: (...args: [...A, { signal: AbortSignal }]) => T | Promise<T>, options?): Query<A, T>
+query<P, T>(name: string, fetcher: (params: P, ctx: { signal: AbortSignal }) => T | Promise<T>, options?): Query<P, T>
 ```
 
-Defines a query once: a name and a fetcher of some arguments, with the options (`stale`, `keep`, `retry`, `refetch`, `timeout`, callbacks) its resources share. Its keys are `[name, ...arguments]`. It comes from its own module, `clarusjs/fetch/cache`, so a page that doesn't use it pays nothing for it.
+Defines a query once: a name and a fetcher of its params (one value: an id, an object of filters), with the options (`stale`, `keep`, `retry`, `refetch`, `timeout`, callbacks) its resources share. Its keys are `[name, params]`, so object params in any property order are one key. A query without params (`(_: void, ctx) => …`) has the key `[name]`. It comes from its own module, `clarusjs/fetch/cache`, so a page that doesn't use it pays nothing for it.
 
 | Method | What it does |
 |---|---|
-| `resource(args, options?)` | A resource for the arguments `args()` gives, as `resource()` with `key`. `null`, `undefined` or `false`: no arguments yet, no request. `options` add to or override the query's. |
-| `prefetch(...args)` | `prefetch()` of these arguments. |
-| `setData(args, value)` | `setData()` of these arguments, typed by the fetcher's answer. |
-| `invalidate(...args)` | `invalidate()` of every key that starts with these arguments; none: every answer of the query. |
+| `resource(params, options?)` | A resource for the params `params()` gives, as `resource()` with `key`. `null` or `false`: no params yet, no request. `options` add to or override the query's. |
+| `prefetch(params)` | `prefetch()` of these params. |
+| `setData(params, value)` | `setData()` of these params, typed by the fetcher's answer. |
+| `invalidate(params?)` | `invalidate()` of these params' answer; with none, of every answer of the query. |
 
 ### Usage
 
@@ -244,9 +244,9 @@ export const user = query('user', (id: number, { signal }) => json<User>(`/api/u
 <script lang="ts">
   import { user } from '../queries.ts'
   const { id } = defProps<{ id: number }>()
-  const u = user.resource(() => [id])
+  const u = user.resource(() => id)
   async function rename(name: string) {
-    user.setData([id], (u) => ({ ...u!, name }))
+    user.setData(id, (u) => ({ ...u!, name }))
     await fetch(`/api/users/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) })
     user.invalidate(id)
   }
