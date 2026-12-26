@@ -41,6 +41,8 @@ test('#1652, #1654: selecting an island shows why it is one, its props, server a
   await tree(page).getByRole('button', { name: /counter\.tscl/ }).first().click()
   await expect(details(page)).toContainText('src/components/counter.tscl')
   await expect(details(page).getByTestId('why')).toHaveText(/^because of .+ at src\/components\/counter\.tscl:\d+:\d+$/)
+  // its kind, attach mode and status as chips, each named (devtools uplift)
+  await expect(details(page).getByRole('list', { name: 'About this component' }).getByRole('listitem')).toHaveText(['island', 'attach: load', 'ready'])
   await expect(details(page).getByTestId('props')).toHaveText('{"start":2}')
   await expect(details(page).getByTestId('state')).toHaveText('{"n":2}')
   await expect(details(page).getByTestId('live')).toHaveText('{"n":3}')
@@ -692,4 +694,43 @@ test('#1722: a window resized past the edge moves back inside the page', async (
   const win = page.getByRole('complementary', { name: 'clarusjs devtools' })
   await page.locator('clarusjs-devtools').evaluate((h) => { const a = h.shadowRoot!.querySelector('aside')!; a.style.width = '700px'; a.style.height = '780px' })
   await expect.poll(async () => { const b = (await win.boundingBox())!; return b.x + b.width <= 1280 && b.y + b.height <= 800 }).toBe(true)
+})
+
+// The window stretches from any edge or corner, not only its bottom-right one; the size is kept, inside the page
+test('the window stretches from its edges and corners: the opposite side stays, the size is kept', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page)
+  const win = page.getByRole('complementary', { name: 'clarusjs devtools' })
+  const before = (await win.boundingBox())!
+  const drag = async (x: number, y: number, dx: number, dy: number) => {
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + dx / 2, y + dy / 2)
+    await page.mouse.move(x + dx, y + dy)
+    await page.mouse.up()
+  }
+  // the left edge, 120px further left: wider, its right edge where it was
+  await drag(before.x + 2, before.y + before.height / 2, -120, 0)
+  let after = (await win.boundingBox())!
+  expect(Math.round(after.width - before.width)).toBe(120)
+  expect(Math.round(after.x + after.width)).toBe(Math.round(before.x + before.width))
+  // the top edge, 80px up: taller, its bottom edge where it was
+  await drag(after.x + after.width / 2, after.y + 2, 0, -80)
+  const top = (await win.boundingBox())!
+  expect(Math.round(top.height - after.height)).toBe(80)
+  expect(Math.round(top.y + top.height)).toBe(Math.round(after.y + after.height))
+  // the top-left corner (grabbed inside its rounding) to the page's own corner, 5px past its edge: stopped at it
+  await drag(top.x + 5, top.y + 5, -(top.x + 5), -(top.y + 5))
+  after = (await win.boundingBox())!
+  expect(after.x).toBe(0)
+  expect(after.y).toBe(0)
+  expect(Math.round(after.x + after.width)).toBe(Math.round(top.x + top.width))
+  // too small: no smaller than its minimum
+  await drag(after.x + after.width - 2, after.y + after.height / 2, -(after.width - 10), 0)
+  expect(Math.round((await win.boundingBox())!.width)).toBe(320)
+  // kept: open again, the same box
+  const kept = (await win.boundingBox())!
+  await page.reload()
+  await page.getByRole('button', { name: 'clarusjs devtools' }).click()
+  expect(await win.boundingBox()).toEqual(kept)
 })
