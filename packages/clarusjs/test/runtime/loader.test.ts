@@ -165,3 +165,9 @@ test("#836 P2: the page's sent stores are decoded for state() before islands loa
   await attachAll(document, async () => { seen = (globalThis as { __clSent?: unknown }).__clSent; return { attach() {} } })
   expect(seen).toEqual({ cart: ['tea'], at: new Date('2026-01-02') })
 })
+
+test("#838 P4: the page's cache seeds are decoded for clarusjs/fetch, with the render time", async () => {
+  document.body.innerHTML = `<script type="application/json" id="cl-data">{"t":[],"c":[[["user",7],{"id":7}]],"at":5}</script>`
+  await attachAll(document, async () => ({ attach() {} }))
+  expect((globalThis as { __clSeeds?: unknown }).__clSeeds).toEqual({ at: 5, c: [[['user', 7], { id: 7 }]] })
+})

@@ -1,0 +1,34 @@
+// #838 P4: seed(query, params, value) in a page render sends the value as that query's cached answer, in the page
+// data block's `c`, with the render time `at`.
+import { expect, test } from 'vitest'
+import { createHandler } from '../../src/server/handler.ts'
+import { query, seed } from '../../src/fetch/cache.ts'
+import { parse } from '../../src/runtime/serialize.ts'
+
+const user = query('seed-srv-user', async (id: number): Promise<{ id: number; name?: string; at?: Date }> => ({ id }))
+const block = (html: string) => /<script type="application\/json" id="cl-data">([\s\S]*?)<\/script>/.exec(html)?.[1]
+
+test('#838 P4: seeds go into the page data block with the render time; outside a page render seed() does nothing', async () => {
+  seed(user, 1, { id: 1, name: 'nobody' }) // no request: nothing
+  const h = createHandler({
+    '/src/pages/index.tscl': async () => ({ render: () => { seed(user, 7, { id: 7, name: 'Ada', at: new Date('2026-01-02') }); return '<main></main>' } }),
+    '/src/pages/none.tscl': async () => ({ render: () => '<main></main>' }),
+  }, { modes: { '/': 'server', '/none': 'server' } })
+  const before = Date.now()
+  const [html, none] = await Promise.all(['/', '/none'].map(async (p) => (await h.fetch(new Request(`https://x.test${p}`))).text()))
+  const data = JSON.parse(block(html!)!) as { c: unknown; at: number }
+  expect(parse(JSON.stringify(data.c))).toEqual([[['seed-srv-user', 7], { id: 7, name: 'Ada', at: new Date('2026-01-02') }]])
+  expect(data.at).toBeGreaterThanOrEqual(before)
+  expect(block(none!)).toBeUndefined()
+})
+
+test('#838 P4: private-looking keys in a seed are warned about, as in island props', async () => {
+  const { vi } = await import('vitest')
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    const account = query('seed-srv-account', async (id: number): Promise<{ id: number; apiKey?: string }> => ({ id }))
+    const h = createHandler({ '/src/pages/acct.tscl': async () => ({ render: () => { seed(account, 1, { id: 1, apiKey: 'k' }); return '<main></main>' } }) }, { modes: { '/acct': 'server' } })
+    await (await h.fetch(new Request('https://x.test/acct'))).text()
+    expect(warn.mock.calls.map((c) => String(c[0])).some((m) => m.includes('apiKey looks private'))).toBe(true)
+  } finally { warn.mockRestore() }
+})

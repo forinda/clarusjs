@@ -54,7 +54,7 @@ export function island(name: string, src: string, props: Record<string, unknown>
 }
 
 /** #837 P1: a page render's table (server/handler.ts): its entries' JSON, and the values they hold. @internal */
-export type Table = { t: string[]; refs: Map<object, number> }
+export type Table = { t: string[]; refs: Map<object, number>; c: [unknown[], unknown][] }
 const LARGE = 1024
 /**
  * An island's props or state for the browser (#837 P1). In a page render with a table, a prop's or state's value whose

@@ -178,6 +178,8 @@ const data = (doc: Document, keep?: 1) => {
   table(x?.t ?? [])
   // #836 P2: its sent stores, for state(v, { key }): a store made from now on starts from the page's value
   ;(globalThis as { __clSent?: unknown }).__clSent = x?.s && decode(x.s)
+  // #838 P4: its cache seeds, for clarusjs/fetch's next look-up
+  ;(globalThis as { __clSeeds?: unknown }).__clSeeds = x?.c && { at: x.at, c: decode(x.c) }
 }
 
 /**

@@ -106,6 +106,8 @@ const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
   },
   busy: () => !!stores.getStore(),
   data: () => pageData.getStore(), // #837 P1: only in a page render (not a view's, which has no block)
+  // #838 P4: seed(): a query's answer for the page's data block, in a page render only
+  seed: (key: unknown[], value: unknown) => void pageData.getStore()?.c.push([key, value]),
   cookie: () => stores.getStore()?.get(COOKIE) as string | null | undefined, // the request's Cookie header, for persist()
   // useId(): the next id of the space it's made in: a persisted element's or the swap region's (#1570), else the
   // page's (see handler.fetch). Each space counts from 0 in the request's store map, under its prefix.
@@ -1376,7 +1378,7 @@ export function createHandler(
         if (request.signal.aborted) return gone()
       }
       let html = ''
-      const shared: Table = { t: [], refs: new Map() }
+      const shared: Table = { t: [], refs: new Map(), c: [] }
       // ponytail: a guarded client route's shell has the site's head only (its page needs its data to render); a
       // per-page title there needs a load()-free head export.
       if (!publicShell) try {
@@ -1390,7 +1392,7 @@ export function createHandler(
         return fail(`${found.route.file}: render failed: ${(err as Error)?.message ?? err}`, err)
       }
       // client routes swap the whole body (the router), so a region doesn't matter there
-      checkPage(found.route.path, html, { fragments: options.fragments && mode !== 'client', table: shared.t })
+      checkPage(found.route.path, html, { fragments: options.fragments && mode !== 'client', table: shared.t, seeds: shared.c })
       try {
         html = withData(html, shared, stores.getStore()?.get(SENT) as Set<object> | undefined)
       } catch (err) {
@@ -1483,7 +1485,7 @@ export function createHandler(
  * (`\u003c`…), so text in the data can't end the script.
  */
 function withData(html: string, data: Table, sent?: Set<object>): string {
-  if (!data.t.length && !sent?.size) return html
+  if (!data.t.length && !sent?.size && !data.c.length) return html
   // sent stores by key, as the request left them (#836 P2); two stores with one key would be sent as one
   const named = new Map<string, object>()
   for (const x of sent ?? []) {
@@ -1492,7 +1494,9 @@ function withData(html: string, data: Table, sent?: Set<object>): string {
     named.set(key, x)
   }
   const s = sent?.size ? `,"s":{${[...sent].map((x) => `${JSON.stringify((x as { key: string }).key)}:${toBrowser((x as { get(): unknown }).get(), (x as { key: string }).key)}`).join(',')}}` : ''
-  const block = `<script type="application/json" id="cl-data">${`{"t":[${data.t.join(',')}]${s}}`.replace(/[<>&\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`)}</script>`
+  // cache seeds (#838 P4), with the render time they are as old as
+  const c = data.c.length ? `,"c":${toBrowser(data.c, 'seed')},"at":${Date.now()}` : ''
+  const block = `<script type="application/json" id="cl-data">${`{"t":[${data.t.join(',')}]${s}${c}}`.replace(/[<>&\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`)}</script>`
   const masked = maskRaw(html)
   const region = swapRegion(masked)
   const at = region ? masked.lastIndexOf('</', region[1] - 1) : masked.lastIndexOf('</body>') // the region's own end tag

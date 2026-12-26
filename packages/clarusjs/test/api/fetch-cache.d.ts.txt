@@ -9,7 +9,11 @@ export type Query<P, T> = {
     prefetch(params: P): Promise<void>;
     setData(params: P, value: T | ((prev: T | undefined) => T)): void;
     invalidate(params?: P): void;
+    key(params: P): CacheKey;
 };
+
+// seed
+export declare function seed<P, T>(query: Query<P, T>, params: P, value: T): void;
 
 // setIn
 export declare function setIn(key: CacheKey, path: readonly (string | number)[], value: unknown): void;

@@ -39,7 +39,7 @@ let staleSaid = false
  * full-document layout, #1125), aria-current outside a swap region (#849), and its islands' props and state.
  * @internal
  */
-export function checkPage(route: string, html: string, options: { fragments?: boolean; table?: string[] } = {}): void {
+export function checkPage(route: string, html: string, options: { fragments?: boolean; table?: string[]; seeds?: [unknown[], unknown][] } = {}): void {
   if (checked.has(route)) return
   checked.add(route)
   // With fragments on, only the data-cl-swap region changes on a navigation: an aria-current outside it (a layout's
@@ -57,6 +57,8 @@ export function checkPage(route: string, html: string, options: { fragments?: bo
   if (before?.replace(/<!doctype[^>]*>|<cl-head\b[^>]*>[\s\S]*?<\/cl-head>|\s/gi, '')) {
     console.warn(`[clarusjs] ${route}: content before <html> (a layout around a full-document layout?) goes into <body>, the head's stylesheets too: https://clarusjs.com/guide/layouts#the-document-goes-outermost`)
   }
+  // #838 P4: the page's cache seeds are sent too
+  for (const [key, value] of options.seeds ?? []) checkData(`${route} seed ${JSON.stringify(key)}`, value, stringify(value))
   // #837 P1: references read the page's table, so values moved there are looked at too (and sized as sent)
   const shared = options.table?.length ? options.table.map((t) => JSON.parse(t) as unknown) : undefined
   if (shared) table(shared)
