@@ -108,7 +108,19 @@ export type MarkdownOptions = {
    * @see https://clarusjs.com/reference/content#vitepressslugify
    */
   slugify?: (text: string) => string
+  /**
+   * markdown-it plugins of your own, run after the built-in ones: a plugin, or `[plugin, ...options]` as
+   * `md.use(plugin, ...options)` takes them. For syntax this package doesn't have, such as math:
+   * `use: [[texmath, { engine: temml }]]` (markdown-it-texmath and temml, installed in your site) turns `$x^2$` into
+   * MathML at build time, which browsers display with no script or stylesheet. What a plugin renders is static HTML,
+   * escaped like the rest of the page (`{{` and `@` stay text).
+   * @see https://clarusjs.com/docs-sites/markdown-pages#plugins-of-your-own
+   */
+  use?: (MarkdownItPlugin | [MarkdownItPlugin, ...unknown[]])[]
 }
+
+/** A markdown-it plugin: `(md, ...options) => void`, as `md.use()` calls it (`any`: markdown-it's own types aren't a dependency of this package). */
+export type MarkdownItPlugin = (md: any, ...options: any[]) => void
 
 /**
  * The Standard Schema interface (https://standardschema.dev), as much of it as validating frontmatter needs.
@@ -584,6 +596,11 @@ function renderer(options: MarkdownOptions): Md {
       state.tokens.splice(at.type === 'heading_open' ? k : k + 1, 0, html)
     }
   })
+  // The site's own markdown-it plugins last, so they can change what a built-in renders (#914·9)
+  for (const entry of options.use ?? []) {
+    const [plugin, ...args] = typeof entry === 'function' ? [entry] : entry
+    md.use(plugin, ...args)
+  }
   return md
 }
 

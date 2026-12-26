@@ -569,12 +569,18 @@ importers:
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4
+      markdown-it-texmath:
+        specifier: 1.0.0
+        version: 1.0.0
       mermaid:
         specifier: 13.0.0
         version: 13.0.0
       prettier:
         specifier: 3.10.3
         version: 3.10.3
+      temml:
+        specifier: 0.14.1
+        version: 0.14.1
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -3704,6 +3710,9 @@ packages:
   markdown-it-mark@4.0.0:
     resolution: {integrity: sha512-YLhzaOsU9THO/cal0lUjfMjrqSMPjjyjChYM7oyj4DnyaXEzA8gnW6cVJeyCrCVeyesrY2PlEdUYJSPFYL4Nkg==}
 
+  markdown-it-texmath@1.0.0:
+    resolution: {integrity: sha512-4hhkiX8/gus+6e53PLCUmUrsa6ZWGgJW2XCW6O0ASvZUiezIK900ZicinTDtG3kAO2kon7oUA/ReWmpW2FByxg==}
+
   markdown-it@15.2.0:
     resolution: {integrity: sha512-VNZbudCJJe79woBxhGjMtsUuJ3tyh+G7hG0HQRv5QpXx0CgoprqUuGsgeFPF5SjDe1IREN5OchFqx9YWVLk3NQ==}
     hasBin: true
@@ -4236,6 +4245,10 @@ packages:
   tapable@2.3.4:
     resolution: {integrity: sha512-NHFiWnAbMJxNNpBwiO7jJVGDuqMxT9/oV8v57RR+fgBQShkJil5inGD8/xWy0hjLyHQyX1tu27QANhlz3KBqCg==}
     engines: {node: '>=6'}
+
+  temml@0.14.1:
+    resolution: {integrity: sha512-g4mi74qfAvLPLxI6QRnIIxOVhy3q7cZPMrXFWyh0JOVM47yYWpz5zd7n+Sk+aPDEue/t9rvSnxSW7KKvYPJHRg==}
+    engines: {node: '>=18.13.0'}
 
   textextensions@6.11.0:
     resolution: {integrity: sha512-tXJwSr9355kFJI3lbCkPpUH5cP8/M0GGy2xLO34aZCjMXBaK3SoPnZwr/oWmo1FdCnELcs4npdCIOFtq9W3ruQ==}
@@ -7487,6 +7500,8 @@ snapshots:
 
   markdown-it-mark@4.0.0: {}
 
+  markdown-it-texmath@1.0.0: {}
+
   markdown-it@15.2.0:
     dependencies:
       argparse: 3.0.4
@@ -8097,6 +8112,8 @@ snapshots:
   tailwindcss@4.3.5: {}
 
   tapable@2.3.4: {}
+
+  temml@0.14.1: {}
 
   textextensions@6.11.0:
     dependencies:

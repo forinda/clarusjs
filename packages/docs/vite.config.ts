@@ -2,6 +2,8 @@ import { defineConfig } from 'vite'
 import clarusjs from 'clarusjs/vite'
 import netlify from '@clarusjs/deploy/netlify'
 import markdown, { highlightTemplates } from '@clarusjs/content'
+import texmath from 'markdown-it-texmath'
+import temml from 'temml'
 import { themeDocs } from '@clarusjs/theme-docs/vite.js'
 import { guidePage } from './src/schemas.ts'
 import { replRuntime } from './src/repl/bundle.ts'
@@ -90,6 +92,9 @@ export default defineConfig({
         quiz: { tag: 'quiz', from: '@clarusjs/theme-docs/quiz.tscl', slot: true },
         // Guide pages must have a title, description, sidebar group and order (src/schemas.ts).
         schema: { 'guide/**': guidePage },
+        // Math: $…$ and $$…$$ become MathML when the site is built (markdown-it-texmath with Temml): no script, no
+        // stylesheet, no fonts in the browser.
+        use: [[texmath, { engine: temml, delimiters: 'dollars' }]],
       })],
     }),
   ],

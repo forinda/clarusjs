@@ -301,3 +301,26 @@ test('#914·9: footnotes: numbered references, the notes at the end with named l
   expect(local).toContain('aria-label="Notes"')
   expect(local).toContain('aria-label="Retour à la référence 1"')
 })
+
+// #914·9: markdown-it plugins of the site's own (math, for a course), so this package needn't ship every syntax.
+// A plugin's output is static HTML like the rest: {{ in it (a formula's own braces) is escaped, never a hole.
+test('use: markdown-it plugins run after the built-in ones, with their options; their output stays static', () => {
+  const dollars = (m: any, opts: { tag: string }) => {
+    m.inline.ruler.before('escape', 'dollar', (state: any, silent: boolean) => {
+      if (state.src[state.pos] !== '$') return false
+      const end = state.src.indexOf('$', state.pos + 1)
+      if (end < 0) return false
+      if (!silent) state.push('dollar', '', 0).content = state.src.slice(state.pos + 1, end)
+      state.pos = end + 1
+      return true
+    })
+    m.renderer.rules.dollar = (tokens: any, i: number) => `<${opts.tag} class="tex">${tokens[i].content}</${opts.tag}>`
+  }
+  // a plugin may change what a built-in renders: it runs after them
+  const louder = (m: any) => { m.renderer.rules.mark_open = () => '<mark class="loud">' }
+  const page = markdown({ use: [[dollars, { tag: 'math' }], louder] })
+  const out = page.toTscl('Let $\\frac{a}{{b}}$ be ==it==.\n', '/app/src/pages/m.md', { route: '/m', root: '/a', addDependency: () => {} })
+  expect(out).toContain('<math class="tex">\\frac{a}&#123;&#123;b}}</math>')
+  expect(out).toContain('<mark class="loud">it</mark>')
+  expect(() => compile(out, { file: 'pages/m.tscl', target: 'server' })).not.toThrow()
+})
