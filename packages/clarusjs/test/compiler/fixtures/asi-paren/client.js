@@ -1,6 +1,6 @@
 import { state, holes as __cl_holes, text as __cl_text, on as __cl_on, batch as __cl_batch } from 'clarusjs/runtime'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const label = state(__cl_props.label === undefined ? ('Count') : __cl_props.label);
   const props = { get label() { return label.get() } };
@@ -16,3 +16,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     label.set(__cl_p.label === undefined ? ('Count') : __cl_p.label);
   });
 }
+export { __cl_attach as attach }

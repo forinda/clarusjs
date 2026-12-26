@@ -76,7 +76,7 @@ test('compile: a component compiles, with its lint findings; a mistake is an err
   const ok = await call(mcp(), 'compile', { source: '<script>\n  let n = state(0)\n</script>\n<div>\n<button (click)="n++">{{ n }}</button>\n<img src="/a.png" />\n</div>\n', file: 'src/components/c.tscl' })
   expect(ok.result.isError).toBeFalsy()
   expect(text(ok)).toContain('island: yes')
-  expect(text(ok)).toContain('export function attach')
+  expect(text(ok)).toContain('export { __cl_attach as attach }')
   expect(text(ok)).toContain('src/components/c.tscl:6:1 warning img-alt')
   const bad = await call(mcp(), 'compile', { source: '<p>\n  @if (x {\n' })
   expect(bad.result.isError).toBe(true)

@@ -1,6 +1,6 @@
 import { state, on as __cl_on, attr as __cl_attr, batch as __cl_batch } from 'clarusjs/runtime'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   let __cl_attrs = __cl_props.__cl_attrs ?? {};
   const open = state(__cl_state && "open" in __cl_state ? __cl_state.open : Math.random() > 1)
@@ -15,3 +15,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     __cl_attrs = __cl_p.__cl_attrs ?? {};
   });
 }
+export { __cl_attach as attach }

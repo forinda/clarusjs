@@ -1,6 +1,6 @@
 import { state, on as __cl_on, attr as __cl_attr, prop as __cl_prop, block as __cl_block, escape as __cl_escape, attrHtml as __cl_attrHtml, blockHtml as __cl_blockHtml } from 'clarusjs/runtime'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const mixed = state(__cl_state && "mixed" in __cl_state ? __cl_state.mixed : true)
   const stream = state(__cl_state && "stream" in __cl_state ? __cl_state.stream : null)
@@ -15,3 +15,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     } },
   ]);
 }
+export { __cl_attach as attach }

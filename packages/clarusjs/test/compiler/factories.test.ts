@@ -133,7 +133,7 @@ test('a script holding only props(), context() and types leaves the component st
   expect(html).not.toContain('<cl-island')
   expect(html).toMatch(/<span data-tone="neutral" class="dark[^"]*">New<\/span>/) // a private key is fine: nothing reaches the page but the HTML
   // model() or events() still make an island (the parent binds it, or it sends)
-  expect(compile('<script lang="ts">\n  let open = defModel<boolean>(() => false)\n</script>\n<p>{{ open }}</p>', { file: 'm.tscl', target: 'client' }).code).toContain('export function attach')
+  expect(compile('<script lang="ts">\n  let open = defModel<boolean>(() => false)\n</script>\n<p>{{ open }}</p>', { file: 'm.tscl', target: 'client' }).code).toContain('export { __cl_attach as attach }')
 })
 
 // #944: the factories are named defProps(), defEvents(), defModel() and defContext(); the old names, deprecated for a

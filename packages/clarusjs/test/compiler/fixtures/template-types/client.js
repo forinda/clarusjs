@@ -1,6 +1,6 @@
 import { state, holes as __cl_holes, text as __cl_text, on as __cl_on, attr as __cl_attr, block as __cl_block, forBlock as __cl_for, batch as __cl_batch, escape as __cl_escape, attrHtml as __cl_attrHtml, blockHtml as __cl_blockHtml, forHtml as __cl_forHtml } from 'clarusjs/runtime'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const user = state(__cl_props.user);
   const items = state(__cl_props.items);
@@ -39,3 +39,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     items.set(__cl_p.items);
   });
 }
+export { __cl_attach as attach }

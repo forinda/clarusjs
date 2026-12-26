@@ -1,6 +1,6 @@
 import { state, holes as __cl_holes, text as __cl_text, on as __cl_on } from 'clarusjs/runtime'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const __cl_cx = __cl_props.__cl_cx;
   const $slots = __cl_state?.$slots ?? {};
@@ -16,3 +16,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
       __cl_text(__cl_h[1], () => n.get() * 2);
     };
 }
+export { __cl_attach as attach }

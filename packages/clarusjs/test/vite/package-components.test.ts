@@ -47,7 +47,7 @@ test('dev: the page renders, and the package island\'s module is served', async 
     expect(src).toBeDefined()
     const mod = await fetch(new URL(src!, base))
     expect(mod.status).toBe(200)
-    expect(await mod.text()).toContain('export function attach')
+    expect(await mod.text()).toContain('export { __cl_attach as attach }')
   } finally {
     await server.close()
   }

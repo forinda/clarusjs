@@ -131,7 +131,7 @@ export function compile(source: string, options: CompileOptions): CompileResult 
   const page = emitLowered(front.page, options)
   if (options.target === 'client') return page
   const wrapper = emitLowered(front.wrapper, { ...options, loader: undefined, fillUrl: undefined }) // its fills are numbered apart
-  const inner = page.code.replace(/^export (async )?function render\(/m, '$1function __cl_page_render(')
+  const inner = page.code.replace(/^(async )?function __cl_render\(/m, '$1function __cl_page_render(').replace(/^export \{ __cl_render as render \}\n/m, '')
   const [innerHead, ...innerRest] = inner.split('\n')
   const [outerHead, ...outerRest] = wrapper.code.split('\n')
   const names = (line: string) => /\{(.*)\}/.exec(line)![1]!.split(',').map((x) => x.trim()).filter(Boolean)

@@ -36,7 +36,7 @@ test('island chunk is the client attach module, with no server code', async () =
   const res = await fetch(base + src)
   expect(res.status).toBe(200)
   const js = await res.text()
-  expect(js).toContain('export function attach')
+  expect(js).toContain('export { __cl_attach as attach }')
   expect(js).not.toContain('render')
 })
 

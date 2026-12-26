@@ -1,7 +1,7 @@
 import { write as __cl_write } from 'clarusjs/runtime'
 import { state, holes as __cl_holes, text as __cl_text, on as __cl_on, forBlock as __cl_for, batch as __cl_batch, escape as __cl_escape, attrHtml as __cl_attrHtml, forHtml as __cl_forHtml } from 'clarusjs/runtime'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const todos = state(__cl_state && "todos" in __cl_state ? __cl_state.todos : [{ id: 1, text: 'a', done: false, tags: ['new'] }])
   const seen = state(__cl_state && "seen" in __cl_state ? __cl_state.seen : new Map())
@@ -33,3 +33,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     lazy: { on: ["click"], deps: () => { }, sel: [] },
   }, null);
 }
+export { __cl_attach as attach }

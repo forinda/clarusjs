@@ -55,7 +55,7 @@ test('an island page is wrapped in its layouts, outside the island; its props re
   // The browser's module is the page's own: no layout in it.
   const client = compile(page, { ...opts, target: 'client' }).code
   expect(client).not.toContain('admin')
-  expect(client).toContain('export function attach')
+  expect(client).toContain('export { __cl_attach as attach }')
 })
 
 test('#847: a folder layout without the slot a page fills is named by its file, not <+layout>', async () => {

@@ -2,7 +2,7 @@ import { escape as __cl_escape, island as __cl_island, attr as __cl_attrHtml, pa
 import { render as __cl_render_uiMenu } from './menu.tscl'
 import { render as __cl_render_uiItem } from './item.tscl'
 
-export function render(__cl_props = {}, __cl_slots, __cl_opts) {
+function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
   for (const __cl_k in __cl_slots) if (![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <row-context> has no <slot /> for the content passed to it" : "[clarusjs] <row-context> has no slot \"" + __cl_k + '"');
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
   const __cl_attrs = { ...__cl_passed(__cl_props, ["data-cl-persist"]), ...__cl_opts?.marks };
@@ -12,3 +12,4 @@ export function render(__cl_props = {}, __cl_slots, __cl_opts) {
   let show = (false)
   return __cl_island("row-context", "/src/components/row-context.tscl?import", { ...(__cl_opts?.class && { __cl_class: __cl_opts.class }) }, "<div" + __cl_passedHtml(__cl_attrs, ["style","class"]) + __cl_attrHtml("style", (__cl_attrs.style)) + __cl_attrHtml("class", ["cl-c-row-context-o05syt", (__cl_class)].join("")) + ">\n<button data-cl-e=\"0\">toggle</button>\n" + __cl_regionHtml(0, () => __cl_sync(__cl_render_uiMenu({ id: "m1" }, { "default": (_, __cl_cx) => "\n  " + __cl_forHtml(0, __cl_rows(items, "src/components/row-context.tscl:10:15: @for (it of items)"), __cl_row("src/components/row-context.tscl:10:15: @for (it of items)", (it, $index) => " " + __cl_regionHtml(1, () => __cl_sync(__cl_render_uiItem({ l: it }, undefined, { cx: __cl_cx, d: __cl_d }), "uiItem", "row-context")) + " "), null, __cl_row("src/components/row-context.tscl:10:15: @for (it of items)", (it, $index) => it)) + "\n  " + __cl_blockHtml(0, (show ? 0 : 1), [() => " " + __cl_sync(__cl_render_uiItem({ l: "c" }, undefined, { cx: __cl_cx, d: __cl_d }), "uiItem", "row-context") + " ", () => " <p>none</p> "]) + "\n" }, { cx: __cl_cx, d: __cl_d }), "uiMenu", "row-context")) + "\n</div>", { items, show }, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"]);
 }
+export { __cl_render as render }

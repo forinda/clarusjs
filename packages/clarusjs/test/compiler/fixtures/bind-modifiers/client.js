@@ -1,6 +1,6 @@
 import { state, holes as __cl_holes, text as __cl_text, on as __cl_on, attr as __cl_attr } from 'clarusjs/runtime'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const name = state(__cl_state && "name" in __cl_state ? __cl_state.name : '')
   const age = state(__cl_state && "age" in __cl_state ? __cl_state.age : 30)
@@ -19,3 +19,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
   __cl_on(__cl_root, 1, "compositionend", ($event) => { age.set(((__cl_v) => (isNaN(parseFloat(__cl_v)) ? __cl_v : parseFloat(__cl_v)))($event.target.value)) });
   __cl_on(__cl_root, 2, "change", ($event) => { bio.set($event.target.value.trim()) });
 }
+export { __cl_attach as attach }

@@ -1,7 +1,7 @@
 import { state, holes as __cl_holes, text as __cl_text, on as __cl_on, attr as __cl_attr, region as __cl_region, untrack as __cl_untrack, batch as __cl_batch, escape as __cl_escape, attrHtml as __cl_attrHtml, regionHtml as __cl_regionHtml } from 'clarusjs/runtime'
 import { render as __cl_render_info$card } from '/src/components/info-card.tscl?render'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   let __cl_attrs = __cl_props.__cl_attrs ?? {};
   const __cl_opts = undefined;
@@ -20,3 +20,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     __cl_attrs = __cl_p.__cl_attrs ?? {};
   });
 }
+export { __cl_attach as attach }

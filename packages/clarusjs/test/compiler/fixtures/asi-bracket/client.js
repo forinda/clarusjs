@@ -1,6 +1,6 @@
 import { state, holes as __cl_holes, text as __cl_text, on as __cl_on, batch as __cl_batch } from 'clarusjs/runtime'
 
-export function attach(__cl_root, __cl_props = {}, __cl_state) {
+function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const step = state(__cl_props.step === undefined ? (1) : __cl_props.step);
   ['a', 'b'].forEach((x) => console.debug(x))
@@ -14,3 +14,4 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     step.set(__cl_p.step === undefined ? (1) : __cl_p.step);
   });
 }
+export { __cl_attach as attach }
