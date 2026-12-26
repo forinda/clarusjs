@@ -41,6 +41,11 @@
   let path = state('')
   const all = { routes: [] as DevRoute[] }
 
+  // The selected route, in sessionStorage (the panel shares it with the app: same origin), so a reload keeps it
+  const KEPT = 'clarusjs-devtools:route'
+  const readKept = (): [string, string] | undefined => { try { return JSON.parse(sessionStorage.getItem(KEPT) ?? 'null') ?? undefined } catch { return undefined } }
+  const keep = (route: [string, string] | null) => { try { if (route) sessionStorage.setItem(KEPT, JSON.stringify(route)); else sessionStorage.removeItem(KEPT) } catch {} }
+
   async function load() {
     const dt = bridge()
     if (!dt) return void (alone = true)
@@ -49,7 +54,9 @@
     const sorted = (ms: string[]) => [...ms].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99))
     rows = all.routes.flatMap((r, route) => (r.kind === 'endpoint' && r.methods?.length ? sorted(r.methods) : ['']).map((method) => ({ route, method, pattern: r.pattern, badge: routeBadge(method ? { ...r, methods: [method] } : r), tone: routeTone(r), file: r.file, page: r.kind === 'page' })))
       .map((r, key) => ({ ...r, key }))
-    const was = detail.shown ? rows.findIndex((r) => r.pattern === detail.pattern && r.method === detail.method) : -1
+    // The route shown before: after the list changed, or the panel reloaded (kept for this browser tab)
+    const [pattern, method] = detail.shown ? [detail.pattern, detail.method] : (readKept() ?? [])
+    const was = pattern === undefined ? -1 : rows.findIndex((r) => r.pattern === pattern && r.method === method)
     if (was >= 0) void select(was)
     else { selected = -1; detail = NONE }
   }
@@ -59,6 +66,7 @@
     const r = row && all.routes[row.route]
     if (!r) return
     selected = key
+    keep([r.pattern, row.method])
     const parts = [
       { label: 'Layouts', files: r.layouts },
       { label: 'Guards', files: r.guards },
@@ -89,6 +97,7 @@
     const key = selected
     selected = -1
     detail = NONE
+    keep(null)
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`.routes-tab .dt-row[data-key="${key}"]`)?.focus())
   }
 

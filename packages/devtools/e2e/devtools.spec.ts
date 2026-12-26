@@ -10,7 +10,7 @@ const open = async (page: Page, path = '/') => {
   const panel = panelOf(page)
   await expect(panel.getByRole('tab', { name: 'Page' })).toBeVisible()
   // The tabs answer clicks once their island has attached: a click before that is lost (a CI run under load).
-  await expect(panel.locator('cl-island[c="tabs"][data-cl-ready]')).toBeAttached()
+  await expect(panel.locator('cl-island[c="tabs"][data-cl-ready]').first()).toBeAttached()
   return panel
 }
 const tree = (page: Page) => panelOf(page).getByRole('list', { name: 'Components' })
@@ -173,6 +173,19 @@ test('a list is one Tab stop: arrow keys, Home and End move between its rows (Ro
   await expect(parts.nth(1)).toBeFocused()
 })
 
+test('a reload keeps the tab shown and the route selected (for this browser tab)', async ({ page }) => {
+  let panel = await open(page)
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  await panel.getByRole('list', { name: 'Routes' }).getByRole('button', { name: /^\/admin/ }).click()
+  await expect(panel.getByRole('region', { name: 'Selected route' })).toContainText('/admin')
+  await page.reload()
+  await page.getByRole('button', { name: 'clarusjs devtools' }).click()
+  panel = panelOf(page)
+  await expect(panel.locator('cl-island[c="tabs"][data-cl-ready]').first()).toBeAttached()
+  await expect(panel.getByRole('tab', { name: 'Routes' })).toHaveAttribute('aria-selected', 'true')
+  await expect(panel.getByRole('region', { name: 'Selected route' })).toContainText('/admin')
+})
+
 test('the Routes tab filters to pages or endpoints, with a count each, and the search applies within the filter', async ({ page }) => {
   const panel = await open(page)
   await panel.getByRole('tab', { name: 'Routes' }).click()
@@ -246,7 +259,11 @@ test('#1653: the Components and Routes lists can be searched', async ({ page }) 
 const runner = async (page: Page, pattern: RegExp) => {
   const panel = await open(page)
   await panel.getByRole('tab', { name: 'Routes' }).click()
-  await panel.getByRole('list', { name: 'Routes' }).getByRole('button', { name: pattern }).click()
+  // After a reload the route selected before is back: in a narrow panel it is shown in the list's place
+  const list = panel.getByRole('list', { name: 'Routes' }), back = panel.getByRole('button', { name: 'Back to routes' })
+  await expect(list.or(back).first()).toBeVisible()
+  if (await back.isVisible()) await back.click()
+  await list.getByRole('button', { name: pattern }).click()
   return panel.getByRole('region', { name: 'Run a request' })
 }
 
