@@ -65,11 +65,14 @@ export let swapped = () => {}
  * ponytail: from the page's origin only, within what the loader allows; a CDN base's islands (the loader's origin)
  * still load when they attach. Add `new URL(import.meta.url).origin` (~19 B) when the budget has room.
  */
-export function preload(doc: ParentNode, url: URL): void {
-  // and what a fragment lists they import (#906: the build's modulepreload links), so no level waits for the one above
+export function preload(doc: ParentNode, url: URL, early?: 1): void {
+  // and what a fragment lists they import (#906: the build's modulepreload links), so no level waits for the one above.
+  // `early` only downloads them (a modulepreload link runs nothing): fragment navigation runs them once the swap is
+  // still current and its page data handed over (#1857 review).
+  // ponytail: the links stay in <head>, one set per navigation; harmless, and the module map holds them anyway.
   for (const el of doc.querySelectorAll('cl-island:not([a]),link[rel=modulepreload]')) {
     const { href } = new URL(el.getAttribute('src') ?? el.getAttribute('href')!, url)
-    if (href.startsWith(url.origin + '/')) import(/* @vite-ignore */ href).catch(() => {})
+    if (href.startsWith(url.origin + '/')) early ? document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href })) : import(/* @vite-ignore */ href).catch(() => {})
   }
 }
 
