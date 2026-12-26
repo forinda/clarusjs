@@ -270,10 +270,10 @@ test('the clarusjs command is built, with a shebang', () => {
 // the manifest and explain (#1654), and api.devtools' suggest(), why() and diagnostics() (#1653): 1,093,014 B unpacked.
 // 296 KB tarball, 1,072 KB unpacked (devtools phase 4, pre-approved): the dev request trace (#1655), server/trace.ts
 // and api.devtools' traces() and endpoints(): 299,433 B tarball.
-test('size budget: the published package stays small (tarball 372 KB, unpacked 1,372 KB)', () => {
+test('size budget: the published package stays small (tarball 373 KB, unpacked 1,375 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
-  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(372 * 1024) // 372 KB (was 369), batch 74, approved by the maintainer, 2026-12-26: measures 380,201 B: endpoint fallback, prerendered endpoints, the context's fetch (with fetch's redirect, abort and credentials rules) and the cookie options, with their docs and types
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1372 * 1024) // 1,372 KB (was 1,360), batch 74, approved by the maintainer, 2026-12-26: measures 1,399,552 B, for the same server APIs
+  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(373 * 1024) // 373 KB (was 372), batch 75, approved by the maintainer, 2026-12-26: measures 381,426 B: signed cookies, MAX_CONNECTIONS, the context fetch's abort signal and the typed context
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1375 * 1024) // 1,375 KB (was 1,372), batch 75, approved by the maintainer, 2026-12-26: measures 1,407,355 B, for the same
 }, 120_000) // npm pack takes over 5 s when every package's tests run at once, and 40 s on a loaded Windows runner
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {
