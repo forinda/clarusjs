@@ -862,11 +862,12 @@ export function createHandler(
       depths.set(request, depth)
       // the visitor's platform, but not an adapter's "only the 404 page" mark: the inner request is a request of its own
       const platform = platforms.get(outer) as (Platform & Record<symbol, unknown>) | undefined
-      const answer = handler.fetch(request, platform?.[NOT_FOUND] ? Object.create(platform, { [NOT_FOUND]: { value: false } }) : platform)
       // an abort rejects at once, even if the endpoint goes on; an answer that comes after it is cancelled
       const response = await new Promise<Response>((done, fail) => {
         const stop = () => fail(inner.signal.reason)
+        // listening before the request is handled: its own handling (a hook) may abort it
         inner.signal.addEventListener('abort', stop, { once: true })
+        const answer = handler.fetch(request, platform?.[NOT_FOUND] ? Object.create(platform, { [NOT_FOUND]: { value: false } }) : platform)
         answer.then((r) => { inner.signal.removeEventListener('abort', stop); if (inner.signal.aborted) r.body?.cancel().catch(() => {}); done(r) }, (e) => { inner.signal.removeEventListener('abort', stop); fail(e) })
       })
       const to = response.headers.get('location')

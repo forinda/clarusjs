@@ -215,3 +215,22 @@ test('#1846 review: a 307 sends a body it can send again (a string), and rejects
   expect(await (await r5.fetch(new Request('https://x.test/api/send'))).text()).toBe('POST payload')
   expect(await (await r5.fetch(new Request('https://x.test/api/send?stream=1'))).text()).toBe('TypeError')
 })
+
+test('#1846 review: an abort during the inner request\'s own handling (a handle hook) still rejects', async () => {
+  const stop = new AbortController()
+  const r6 = createHandler({}, {
+    hooks: { handle: ({ request, resolve }: any) => {
+      if (new URL(request.url).pathname !== '/api/hang') return resolve(request)
+      stop.abort()
+      return new Promise<Response>(() => {})
+    } },
+    endpoints: {
+      '/src/pages/api/hang.ts': async () => ({ GET: () => new Response('never') }),
+      '/src/pages/api/ask.ts': async () => ({ GET: async ({ fetch }: any) => {
+        try { await fetch('/api/hang', { signal: stop.signal }); return new Response('answered') } catch (e) { return new Response((e as Error).name) }
+      } }),
+    },
+  })
+  const answer = await Promise.race([r6.fetch(new Request('https://x.test/api/ask')).then((r) => r.text()), new Promise((done) => setTimeout(() => done('hung'), 1000))])
+  expect(answer).toBe('AbortError')
+})
