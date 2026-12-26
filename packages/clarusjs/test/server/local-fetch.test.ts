@@ -237,3 +237,21 @@ test('#1846 review: an abort during the inner request\'s own handling (a handle 
   const answer = await Promise.race([r6.fetch(new Request('https://x.test/api/ask')).then((r) => r.text()), new Promise((done) => setTimeout(() => done('hung'), 1000))])
   expect(answer).toBe('AbortError')
 })
+
+test('#872·8: the visitor leaving aborts the context fetch\'s inner request too, so its endpoint can stop', async () => {
+  let innerAborted = false
+  const leave = new AbortController()
+  const r7 = createHandler({}, {
+    endpoints: {
+      '/src/pages/api/work.ts': async () => ({ GET: ({ request }: any) => new Promise<Response>(() => { request.signal.addEventListener('abort', () => { innerAborted = true }) }) }),
+      '/src/pages/api/tool.ts': async () => ({ GET: async ({ fetch }: any) => {
+        try { await fetch('/api/work'); return new Response('done') } catch (e) { return new Response((e as Error).name) }
+      } }),
+    },
+  })
+  const answer = r7.fetch(new Request('https://x.test/api/tool', { signal: leave.signal }))
+  await new Promise((done) => setTimeout(done, 20))
+  leave.abort()
+  expect(await (await answer).text()).toBe('AbortError')
+  expect(innerAborted).toBe(true)
+})

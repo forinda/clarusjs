@@ -841,7 +841,9 @@ export function createHandler(
       const inner = new Request(input instanceof Request ? input : new URL(input, outer.url), init)
       const origin = new URL(outer.url).origin
       if (new URL(inner.url).origin !== origin) return globalThis.fetch(inner)
-      inner.signal.throwIfAborted()
+      // the caller's signal, and the visitor's: one leaving stops the inner request too (#872·8)
+      const signal = AbortSignal.any([inner.signal, outer.signal])
+      signal.throwIfAborted()
       const depth = (depths.get(outer) ?? 0) + 1
       if (depth > 10) throw new Error(`fetch(${new URL(inner.url).pathname}): ten requests deep in this server's own fetches, a loop`)
       const headers = new Headers(inner.headers)
@@ -858,17 +860,17 @@ export function createHandler(
         // another site's, whatever the outer mark said (same-site, or none): a write passes only from a trusted origin
         headers.set('sec-fetch-site', 'cross-site')
       }
-      const request = new Request(inner, { headers })
+      const request = new Request(inner, { headers, signal })
       depths.set(request, depth)
       // the visitor's platform, but not an adapter's "only the 404 page" mark: the inner request is a request of its own
       const platform = platforms.get(outer) as (Platform & Record<symbol, unknown>) | undefined
       // an abort rejects at once, even if the endpoint goes on; an answer that comes after it is cancelled
       const response = await new Promise<Response>((done, fail) => {
-        const stop = () => fail(inner.signal.reason)
+        const stop = () => fail(signal.reason)
         // listening before the request is handled: its own handling (a hook) may abort it
-        inner.signal.addEventListener('abort', stop, { once: true })
+        signal.addEventListener('abort', stop, { once: true })
         const answer = handler.fetch(request, platform?.[NOT_FOUND] ? Object.create(platform, { [NOT_FOUND]: { value: false } }) : platform)
-        answer.then((r) => { inner.signal.removeEventListener('abort', stop); if (inner.signal.aborted) r.body?.cancel().catch(() => {}); done(r) }, (e) => { inner.signal.removeEventListener('abort', stop); fail(e) })
+        answer.then((r) => { signal.removeEventListener('abort', stop); if (signal.aborted) r.body?.cancel().catch(() => {}); done(r) }, (e) => { signal.removeEventListener('abort', stop); fail(e) })
       })
       const to = response.headers.get('location')
       if (!to || ![301, 302, 303, 307, 308].includes(response.status) || inner.redirect === 'manual') return response

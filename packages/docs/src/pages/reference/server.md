@@ -49,7 +49,7 @@ export async function load({ fetch }: LoadContext) {
 
 - **`Set-Cookie` stays on the inner answer:** a cookie the endpoint sets doesn't reach the visitor. Set it on the outer `cookies` too, if it should.
 - **A page built once fetches without credentials:** on a static page, `fetch` sends no `Cookie` or `Authorization`, in `vite dev` too, as at build time.
-- **As fetch does:** `credentials: 'omit'` sends none of the visitor's; redirects are followed (`redirect: 'manual'` returns them, `'error'` rejects), and one to another origin goes there without the visitor's credentials; an aborted `signal` rejects at once.
+- **As fetch does:** `credentials: 'omit'` sends none of the visitor's; redirects are followed (`redirect: 'manual'` returns them, `'error'` rejects), and one to another origin goes there without the visitor's credentials; an aborted `signal` rejects at once. The visitor leaving aborts it too: the inner request's `request.signal` fires, so its endpoint can stop.
 - **Ten requests deep, it fails:** an endpoint that fetches itself is stopped, rather than looping.
 - **Build a URL from input with care:** `` fetch(`/api/${input}`) `` with a visitor's input can name any of the site's routes, with that visitor's cookies, as a write from the site itself.
 
