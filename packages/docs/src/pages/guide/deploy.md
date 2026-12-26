@@ -337,7 +337,7 @@ createServer((req, res) => {
 
 To run the site inside Express, Fastify, Koa, Hono, Bun or Deno, next to routes of your own, see [Your own server](/guide/own-server).
 
-**Timeouts:** a request has 30 seconds to arrive whole (`requestTimeout`; since 0.41.0, Node's own default is 300), 60 for its headers (`headersTimeout`), and an idle connection closes after 5 (`keepAliveTimeout`). A handler that runs long isn't stopped. `serve()` from `clarusjs/node` returns the `http.Server`, so change them there, for example `server.requestTimeout = 300_000` for big uploads on slow links. On your own server with `createListener()`, they are your server's.
+**Timeouts:** a request has 30 seconds to arrive whole (`requestTimeout`; since 0.41.0, Node's own default is 300), 60 for its headers (`headersTimeout`), and an idle connection closes after 5 (`keepAliveTimeout`). A handler that runs long isn't stopped. Raise the first with [`REQUEST_TIMEOUT`](/guide/environment-variables) (`REQUEST_TIMEOUT=300000` for big uploads on slow links); Node checks it every 5 seconds. `serve()` from `clarusjs/node` returns the `http.Server`, so you can change the others there. On your own server with `createListener()`, they are your server's.
 
 ## Docker {since=0.17.0}
 

@@ -632,4 +632,15 @@ test('#896: serve() gives a request 30 s to arrive whole (Node: 300 s), and retu
   } finally {
     await new Promise((done) => server.close(done))
   }
+  // #1846 review: REQUEST_TIMEOUT (ms, as Node's option) for `clarusjs serve`, where there is no server to change
+  vi.stubEnv('REQUEST_TIMEOUT', '120000')
+  const longer = await serve({ root, port: 0, host: '127.0.0.1' })
+  try {
+    expect(longer.requestTimeout).toBe(120_000)
+  } finally {
+    await new Promise((done) => longer.close(done))
+  }
+  vi.stubEnv('REQUEST_TIMEOUT', 'soon')
+  await expect(serve({ root, port: 0, host: '127.0.0.1' })).rejects.toThrow('REQUEST_TIMEOUT: a whole number of milliseconds (0: none), not "soon"')
+  vi.unstubAllEnvs()
 }, 120_000)
