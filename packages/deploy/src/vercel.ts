@@ -3,7 +3,7 @@
 // the 404 page. The server build is bundled with its dependencies (the plugin sets ssr.noExternal), so the function
 // needs nothing installed.
 // @see https://vercel.com/docs/build-output-api/v3
-import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { AdapterRoute, ClarusPlugin, SiteBuild } from 'clarusjs/plugin'
 
@@ -49,8 +49,9 @@ function writeVercelOutput({ root, client, server: { dir: server }, serverRoutes
   // Nor a page's <path>.html copy (for hosts without clean URLs): overrides serve each page at its path, and the copy,
   // answered at /path.html, would miss that path's header rules.
   // (404.html and 500.html at the root are the build's own error pages: a page's copy never replaces a file.)
-  // Only the build's copy, the same bytes as its page: a public <path>.html of its own is the site's (#1857 review).
-  const copy = (src: string, page = `${src.slice(0, -5)}/index.html`) => src.endsWith('.html') && !['404.html', '500.html'].includes(src.slice(client.length + 1)) && existsSync(page) && readFileSync(src).equals(readFileSync(page))
+  // Only the build's copy, the same bytes as its page: a public <path>.html of its own is the site's, and so is a
+  // folder named like one (#1857 review).
+  const copy = (src: string, page = `${src.slice(0, -5)}/index.html`) => src.endsWith('.html') && !['404.html', '500.html'].includes(src.slice(client.length + 1)) && statSync(src).isFile() && existsSync(page) && readFileSync(src).equals(readFileSync(page))
   cpSync(client, resolve(output, 'static', `.${prefix}`), { recursive: true, filter: (src) => !hostFiles.has(src.slice(client.length + 1)) && !/\.(br|gz)$/.test(src) && !copy(src) })
   // Clean URLs: a page's index.html answers at its path without the slash (the slash form is rewritten to it).
   const overrides: Record<string, { path: string }> = {}
