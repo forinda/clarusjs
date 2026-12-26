@@ -482,7 +482,7 @@ test('size budget: clarusjs/fetch/cache adds at most 544 B gzip over clarusjs/fe
   expect(size, `clarusjs/fetch/cache: ${size} B gzip`).toBeLessThanOrEqual(544) // 544 B (was 512): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: seed() and key(), measures 541 B. Before: 509 B, query() and setIn() (batch 77)
 }, 60_000)
 
-test('size budget: an island importing resource and json from clarusjs/fetch pays at most 3 KB + 392 B gzip for them', async () => {
+test('size budget: an island importing resource and json from clarusjs/fetch pays at most 3 KB + 400 B gzip for them', async () => {
   const { build: viteBuild } = await import('vite')
   const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-fetch-'))
   const entry = resolve(dir, 'island.js')
@@ -492,7 +492,7 @@ test('size budget: an island importing resource and json from clarusjs/fetch pay
     build: { write: false, minify: true, lib: { entry, formats: ['es'], fileName: 'island' }, rollupOptions: { external: [/\/runtime\//] } },
   })) as { output: { type: string; code?: string }[] }[]
   const size = gzipSync(out[0]!.output.find((o) => o.type === 'chunk')!.code!, { level: 9 }).length
-  expect(size, `resource + json: ${size} B gzip`).toBeLessThanOrEqual(3 * KB + 392) // 3,464 B (was 3,392): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: the cache seeds, measures 3,458 B. Before: 3,392 B (was 3,360): batch 77 review (#1855), the same sharing fixes, measured at 3,386 B. Before: 3,360 B (was 3,144): structural sharing of cached answers (#838·5), 3,356 B
+  expect(size, `resource + json: ${size} B gzip`).toBeLessThanOrEqual(3 * KB + 400) // 3,472 B (was 3,464), batch 78b (#1856 review fixes), approved by the maintainer, 2026-12-26: measures 3,468 B. Before: 3,464 B (was 3,392): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: the cache seeds, measures 3,458 B. Before: 3,392 B (was 3,360): batch 77 review (#1855), the same sharing fixes, measured at 3,386 B. Before: 3,360 B (was 3,144): structural sharing of cached answers (#838·5), 3,356 B
 }, 60_000)
 
 // 2,432 B (was 1,920): @transition for @for (rows entering and leaving, and sliding into place: FLIP) takes
