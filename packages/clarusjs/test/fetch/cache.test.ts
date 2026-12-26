@@ -547,3 +547,27 @@ test('#1748: invalidate() during a prefetch (no controller of its own) still mak
   expect(f).toHaveBeenCalledTimes(1)
   expect(r.value).toBe('fresh')
 })
+
+// #838·5: a refetch or setData keeps what didn't change, so rows and holes that read unchanged data don't update
+test('structural sharing: an answer equal in part keeps the unchanged parts of the cached value, the same objects', async () => {
+  const name = uniq()
+  let answer: { rows: { id: number; name: string }[]; total: number } = { rows: [{ id: 1, name: 'a' }, { id: 2, name: 'b' }], total: 2 }
+  const r = resource(() => Promise.resolve(structuredClone(answer)), { key: () => [name] })
+  await flush()
+  const first = r.value!
+  answer = { rows: [{ id: 1, name: 'a' }, { id: 2, name: 'B' }], total: 2 }
+  await r.refetch()
+  const next = r.value!
+  expect(next).not.toBe(first)
+  expect(next.rows[0]).toBe(first.rows[0]) // unchanged row: the same object
+  expect(next.rows[1]).not.toBe(first.rows[1])
+  expect(next.rows[1]!.name).toBe('B')
+  // an equal answer: the very same value
+  await r.refetch()
+  expect(r.value).toBe(next)
+  // setData too, and what isn't plain data (a Date, a Map, a class) is taken as given
+  const when = new Date(0)
+  setData([name], { ...next, when })
+  expect(r.value!.rows).toBe(next.rows)
+  expect((r.value as unknown as { when: Date }).when).toBe(when)
+})

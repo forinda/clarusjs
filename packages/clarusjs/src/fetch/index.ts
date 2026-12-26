@@ -490,9 +490,27 @@ const release = (e: Entry, leaving?: User) => {
   clearTimeout(e.drop)
   e.drop = setTimeout(() => { if (!e.users.size) cache.delete(hash(e.key)) }, e.keep ?? KEEP)
 }
+// Structural sharing (#838·5): the parts of `b` equal to `a`'s are `a`'s own objects, and all of it equal is `a`, so a
+// refetch or setData changes only the rows and holes whose data changed. Plain objects and arrays only: anything else
+// (a Date, a Map, a class) is taken as given.
+const plain = (v: unknown): v is Record<string, unknown> => Array.isArray(v) || (!!v && Object.getPrototypeOf(v) === Object.prototype)
+const share = (a: unknown, b: unknown): unknown => {
+  if (Object.is(a, b)) return a
+  if (!plain(a) || !plain(b) || Array.isArray(a) !== Array.isArray(b)) return b
+  let kept = Object.keys(a).length === Object.keys(b).length
+  let reused = false // some of `a` is in it (kept whole, or in part): else `b` itself, as given, is the answer
+  const out: Record<string, unknown> = Array.isArray(b) ? [] as never : {}
+  for (const k in b) {
+    const v = (out[k] = share(a[k], b[k]))
+    kept &&= Object.is(v, a[k])
+    reused ||= !Object.is(v, b[k])
+  }
+  return kept ? a : reused ? out : b
+}
 /** Store an answer if it's still the entry's newest (no later request, invalidate or setData), and show it. */
 const store = (e: Entry, v: unknown, seq: number) => {
   if (seq !== e.seq) return
+  if (e.has) v = share(e.value, v)
   Object.assign(e, { value: v, has: true, at: Date.now(), invalid: false })
   for (const u of e.users) u.push(v, seq)
 }
