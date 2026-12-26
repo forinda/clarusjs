@@ -70,7 +70,7 @@ Before 0.34 an adapter was the plugin's `adapter` option (`adapter: 'netlify'`).
 
 ## Any static host
 
-Upload `dist/client`. A host should send `404.html` (with status 404) for unknown paths, and serve `<path>.html` at `<path>`. Most do both, and redirect `<path>/` to `<path>`, the one URL the canonical link and the sitemap give. For a site under a path, such as `example.com/docs/` or a GitHub Pages project site, set Vite's `base` (see [A site under a path](#a-site-under-a-path)). Then upload the folder's contents to that path.
+Upload `dist/client`. A host should send `404.html` (with status 404) for unknown paths, and serve `<path>.html` at `<path>`. Most do both, and redirect `<path>/` to `<path>`, the one URL the canonical link and the sitemap give. The `.html` copy is a second URL for the same file: `clarusjs serve` answers it with a 301 to the page, and the `_headers` the build writes give a rule for a page's exact path (`/admin`) to its copy (`/admin.html`) as well. A server of your own that sends `dist/client` itself should do the same: redirect `<path>.html` to `<path>`, or match both in its header rules. For a site under a path, such as `example.com/docs/` or a GitHub Pages project site, set Vite's `base` (see [A site under a path](#a-site-under-a-path)). Then upload the folder's contents to that path.
 
 The folder also holds an empty `.nojekyll`. GitHub Pages, deployed from a branch, runs Jekyll, which leaves out files whose names start with `_`, such as client routes' `__data.json`; this file turns Jekyll off. Other hosts ignore it. A `.nojekyll` of your own in `public/` is kept as it is.
 

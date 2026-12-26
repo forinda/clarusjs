@@ -195,7 +195,7 @@ test('vite build writes _headers (after public/_headers, base-prefixed); headers
     '/docs/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n' +
     '/docs/*index.frag.html\n  X-Robots-Tag: noindex\n' +
     '/docs/*__data.json\n  X-Robots-Tag: noindex\n' +
-    '/docs/blog/:slug\n  X-Frame-Options: SAMEORIGIN\n',
+    '/docs/blog/:slug\n  X-Frame-Options: SAMEORIGIN\n', // a placeholder covers the pages' .html copies too
   )
   const none = site({ 'src/pages/index.tscl': '<h1>Home</h1>' })
   await build(none, { headers: false })

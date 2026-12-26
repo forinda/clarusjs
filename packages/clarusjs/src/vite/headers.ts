@@ -55,7 +55,11 @@ export function headerConflicts(headers: HeaderRules, assetsDir: string): string
 /** The default headers, then the site's, as _headers lines under the base prefix ('' or '/docs'), after public/'s. */
 export function writeHeaders(out: string, headers: HeaderRules, prefix: string, assetsDir: string): void {
   checkHeaders(headers)
-  const rules = [...Object.entries(defaultHeaders(assetsDir)), ...Object.entries(headers)]
+  // Every build writes a page's <path>.html copy, which a static host may serve as it is: a rule for a page's exact
+  // path ending in a literal segment, no extension) covers its copy too. A rule ending in a wildcard ('/admin/*') or a
+  // placeholder ('/blog/:slug', a whole segment: 'hello.html' too) covers the copies already.
+  const copies = Object.entries(headers).filter(([pattern]) => /\/[^/*.:][^/*.]*$/.test(pattern)).map(([pattern, set]) => [`${pattern}.html`, set] as const)
+  const rules = [...Object.entries(defaultHeaders(assetsDir)), ...Object.entries(headers), ...copies]
   const lines = rules.map(([pattern, set]) => `${prefix}${pattern}\n${Object.entries(set).map(([k, v]) => `  ${k}: ${v}\n`).join('')}`)
   const file = resolve(out, '_headers')
   writeFileSync(file, (existsSync(file) ? readFileSync(file, 'utf8').replace(/\n?$/, '\n') : '') + lines.join(''))
