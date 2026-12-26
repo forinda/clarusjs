@@ -8,9 +8,32 @@ export const UNKNOWN = "a component the dev server doesn't know"
 export const nameOf = (n: Named): string => n.file?.split('/').pop() ?? 'unknown component'
 export const badgeOf = (n: Named): string => (n.island ? `island · ${n.island.attach} · ${n.island.status}` : 'static')
 
-/** Island data as text: what JSON can't show (Map, Set, BigInt, undefined) in a readable form. */
-export const show = (value: unknown): string => value === undefined ? '—' : typeof value === 'string' ? value
-  : JSON.stringify(value, (_, v: unknown) => typeof v === 'bigint' ? `${v}n` : v instanceof Map ? Object.fromEntries(v) : v instanceof Set ? [...v] : v === undefined ? null : v)
+/**
+ * Island data as text: what JSON can't show (Map, Set, BigInt, undefined) in a readable form. State that holds itself
+ * shows the loop as "[circular]", and a value that can't be read at all (a toJSON that throws) as "[unreadable]":
+ * page() formats every island, so one never fails the rest (#1857 review).
+ */
+export function show(value: unknown): string {
+  if (value === undefined) return '—'
+  if (typeof value === 'string') return value
+  // the objects above the value being written, each as written and as it was (a Map is written as an object): one of
+  // them met again is a loop (a value shared twice isn't)
+  const above: { written: object; was: object }[] = []
+  try {
+    return JSON.stringify(value, function (this: object, _, v: unknown) {
+      while (above.length && above.at(-1)!.written !== this) above.pop()
+      if (typeof v === 'bigint') return `${v}n`
+      if (v === undefined) return null
+      if (typeof v !== 'object' || v === null) return v
+      if (above.some((a) => a.was === v)) return '[circular]'
+      const written = v instanceof Map ? Object.fromEntries(v) : v instanceof Set ? [...v] : v
+      above.push({ written, was: v })
+      return written
+    })
+  } catch {
+    return '[unreadable]'
+  }
+}
 
 /** The tree as rows, each with its depth, in page order. */
 export function flatten(roots: TreeNode[]): { node: TreeNode; depth: number }[] {
