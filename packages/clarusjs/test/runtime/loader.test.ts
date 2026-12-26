@@ -146,17 +146,19 @@ test('#837 P1: islands read references from the page data block; a block that ar
 test('review: only the page data script is read (not another element with its id, nor one that is not JSON), and a page without one has no table', async () => {
   const ref = '{&quot;rows&quot;:{&quot;$cl&quot;:&quot;r&quot;,&quot;v&quot;:0}}'
   const attach = vi.fn()
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const errors: unknown[] = []
+  vi.stubGlobal('reportError', (e: unknown) => void errors.push(e))
   try {
     document.body.innerHTML = `<div id="cl-data">{"t":[["clobbered"]]}</div><cl-island c="a" src="/a.js" p="${ref}"></cl-island><script type="application/json" id="cl-data">{"t":[["real"]]}</script>`
     await attachAll(document, async () => ({ attach }))
     expect(attach).toHaveBeenLastCalledWith(document.querySelector('cl-island'), { rows: ['real'] }, undefined)
     document.body.innerHTML = `<cl-island c="b" src="/b.js" p="${ref}"></cl-island><script type="application/json" id="cl-data">{nope</script>`
     await attachAll(document, async () => ({ attach })) // a broken block doesn't stop the others attaching
+    expect(errors).toHaveLength(1) // reported
     document.body.innerHTML = `<cl-island c="c" src="/c.js" p="${ref}"></cl-island>`
     await attachAll(document, async () => ({ attach }))
     expect(attach).toHaveBeenLastCalledWith(document.querySelector('cl-island'), { rows: undefined }, undefined) // no block: no table
-  } finally { error.mockRestore() }
+  } finally { vi.unstubAllGlobals() }
 })
 
 test("#836 P2: the page's sent stores are decoded for state() before islands load", async () => {

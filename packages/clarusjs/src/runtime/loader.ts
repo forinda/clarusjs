@@ -165,21 +165,22 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
   replay(recorded) // attached, or failed to: either way, what was held back happens now (#923)
 }
 
-// #837 P1: the page data block island props refer to. Only the server's (a JSON script, the last one: it comes after
-// the content, so an element of the page's own with its id can't stand in for it). A page without one has no table;
-// a fragment's (`keep`, for the islands kept across its swap) only when it has one. One that isn't JSON is reported.
-let block: Element | null | undefined
+// #837 P1: the page data block island props refer to. Only the server's (a script, the last one: it comes after the
+// content, so an element of the page's own with its id can't stand in for it). A page without one has no table; a
+// fragment's (`keep`, for the islands kept across its swap) only when it has one. One that isn't JSON is reported.
+// Its sent stores (#836 P2: a store made from now on starts from the page's value) and cache seeds (#838 P4, with the
+// render time `at`: clarusjs/fetch applies them on its next look-up) are decoded once the table is in.
+let block: Element | undefined
 const data = (doc: Document, keep?: 1) => {
-  const b = [...doc.querySelectorAll('script[type="application/json"]#cl-data')].pop() ?? null
+  const b = [...doc.querySelectorAll('script#cl-data')].pop()
   if (b == block || (keep && !b)) return
   block = b
-  let x
-  try { x = b && JSON.parse(b.textContent!) } catch (e) { console.error('[clarusjs] the page data block is not JSON', e) }
-  table(x?.t ?? [])
-  // #836 P2: its sent stores, for state(v, { key }): a store made from now on starts from the page's value
-  ;(globalThis as { __clSent?: unknown }).__clSent = x?.s && decode(x.s)
-  // #838 P4: its cache seeds, for clarusjs/fetch's next look-up
-  ;(globalThis as { __clSeeds?: unknown }).__clSeeds = x?.c && { at: x.at, c: decode(x.c) }
+  let x: { t?: unknown[]; s?: unknown; c?: unknown } = {}
+  try { if (b) x = JSON.parse(b.textContent!) } catch (e) { reportError(e) }
+  const { t = [], ...rest } = x
+  table(t)
+  const r = decode(rest) as typeof x
+  Object.assign(globalThis, { __clSent: r.s, __clSeeds: r.c && r })
 }
 
 /**
