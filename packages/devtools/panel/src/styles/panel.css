@@ -32,20 +32,25 @@ body:has(#devtools-tab-routes[aria-selected='true']) .dt-title > [data-tab='rout
 body:has(#devtools-tab-requests[aria-selected='true']) .dt-title > [data-tab='requests'],
 body:has(#devtools-tab-diagnostics[aria-selected='true']) .dt-title > [data-tab='diagnostics'],
 body:has(#devtools-tab-head[aria-selected='true']) .dt-title > [data-tab='head'],
-body:has(#devtools-tab-plugins[aria-selected='true']) .dt-title > [data-tab='plugins'] { display: inline; }
+body:has(#devtools-tab-plugins[aria-selected='true']) .dt-title > [data-tab='plugins'],
+body:has(#devtools-tab-settings[aria-selected='true']) .dt-title > [data-tab='settings'] { display: inline; }
 
 /* Sized in rem throughout: the size setting (S, M, L: the root's font size) scales icons and controls with the text. */
 body { display: flex; flex-direction: column; height: 100vh; }
 [data-part='tabs']:not([data-part='tabs'] *) { flex: 1; min-height: 0; display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); }
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] {
   display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.5rem 0.25rem;
-  border-right: 1px solid var(--ui-border); background: color-mix(in srgb, var(--ui-fg) 3%, var(--ui-bg));
+  border-right: 1px solid var(--dt-line); background: color-mix(in srgb, var(--ui-fg) 2.5%, var(--ui-bg));
 }
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list']::after { display: none; } /* ui.css's sliding underline: the rail marks a tab by its fill */
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab'] {
   position: relative; display: grid; place-items: center; width: 2rem; height: 2rem; min-height: 0; padding: 0; margin: 0;
-  border: 0; border-radius: 0.45rem; background: transparent; color: var(--ui-muted); cursor: pointer;
+  border: 0; border-radius: 50%; background: transparent; color: var(--ui-muted); cursor: pointer;
 }
+/* Settings: apart from the tools, at the rail's foot, after a divider */
+[data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab'][data-value='settings'],
+#devtools-tab-settings { margin-top: auto; }
+#devtools-tab-settings::before { content: ''; position: absolute; top: -0.4rem; left: 0.35rem; right: 0.35rem; border-top: 1px solid var(--dt-line); }
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab'] > svg { width: 1.0625rem; height: 1.0625rem; }
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab']:hover { color: var(--ui-fg); background: color-mix(in srgb, var(--ui-fg) 6%, transparent); }
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab'][aria-selected='true'] { color: var(--ui-accent); background: color-mix(in srgb, var(--ui-accent) 14%, transparent); }
@@ -333,3 +338,22 @@ body { display: flex; flex-direction: column; height: 100vh; }
   .dt-md:not([data-open]) > .dt-md-detail { display: none; }
   .dt-back { display: inline-flex; }
 }
+
+/* Settings: a row per preference, its name left and its control right, rows split by hairlines */
+.dt-settings { display: grid; max-width: 36rem; border: 1px solid var(--dt-line); border-radius: var(--ui-radius); }
+.dt-setting { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-3); min-height: 2.75rem; padding: var(--ui-space-2) var(--ui-space-3); }
+.dt-setting + .dt-setting { border-top: 1px solid var(--dt-line); }
+.dt-setting-name { font-size: 0.8125rem; }
+.dt-setting-switch [data-part='switch'] { flex: 1; flex-direction: row-reverse; justify-content: space-between; font-size: 0.8125rem; }
+.dt-setting-note { margin: 0; padding: 0 var(--ui-space-3) var(--ui-space-3); }
+
+/* The page's share of islands and static components: one bar, each part as wide as its count */
+.dt-share { display: flex; height: 1.25rem; margin: 0.6rem 0 0; border: 1px solid var(--dt-line); border-radius: 0.3rem; overflow: hidden; font: var(--ui-weight-medium) 0.625rem var(--ui-font); }
+.dt-share-part { display: flex; align-items: center; min-width: 0; padding: 0 0.4rem; color: var(--ui-muted); background: color-mix(in srgb, var(--ui-fg) 4%, var(--ui-bg)); white-space: nowrap; overflow: hidden; }
+.dt-share-part[data-tone='accent'] { color: color-mix(in srgb, var(--ui-accent) 85%, var(--ui-fg)); background: color-mix(in srgb, var(--ui-accent) 12%, var(--ui-bg)); }
+.dt-share-part + .dt-share-part { border-left: 1px solid var(--dt-line); }
+.dt-share-part[style='flex-grow: 0'] { display: none; }
+.dt-share + .dt-search { margin-top: 0.5rem; }
+
+/* Actions on the selected item: quiet buttons in a row */
+.dt-actions { display: flex; flex-wrap: wrap; gap: var(--ui-space-1); margin: calc(var(--ui-space-1) * -1) 0 0 calc(var(--ui-space-2) * -1); }

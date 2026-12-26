@@ -5,15 +5,12 @@ import { EVENTS, type Bridge } from './bridge.ts'
 import { readHead } from './head-report.ts'
 import { flatten, show } from './inspect.ts'
 import { call } from './rpc.ts'
+import { readScale, SCALE, SCALES, type Scale } from './settings.ts'
 import { buildTree, type TreeNode } from './tree.ts'
 
 const POSITION = 'clarusjs-devtools:position'
 // #1722: the window's place and size, and its text size (S by default)
 const WINDOW = 'clarusjs-devtools:window'
-const SCALE = 'clarusjs-devtools:scale'
-// The panel's root font size: its text, icons and controls are in rem, so all of them follow it; the title bar too.
-const SCALES = { s: ['Small', '14px'], m: ['Medium', '15px'], l: ['Large', '16px'] } as const
-type Scale = keyof typeof SCALES
 const CSS = `
 :host { all: initial; font: 14px/1.4 system-ui, sans-serif; color: #1c1c1e; --accent: #0b6e70; }
 * { box-sizing: border-box; }
@@ -33,8 +30,9 @@ aside[hidden], [hidden] { display: none; }
   border-bottom: 1px solid #8884; font: 600 0.8125em system-ui, sans-serif; }
 .bar .title { flex: 1; }
 .bar fieldset { display: flex; margin: 0; padding: 1px; gap: 1px; border: 1px solid #8884; border-radius: 0.4em; }
-.bar label { cursor: pointer; }
-.bar input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.bar label { position: relative; display: grid; cursor: pointer; }
+/* The radio covers its letter: a click anywhere on it is the radio's */
+.bar input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .bar label span { display: inline-grid; place-items: center; min-width: max(24px, 2em); min-height: max(22px, 1.8em); border-radius: 0.3em; font-weight: 500; color: color-mix(in srgb, CanvasText 70%, transparent); }
 .bar input:checked + span { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
 .bar input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -343,7 +341,6 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
   addEventListener('resize', () => { if (!drawer.hidden) placeWindow(drawer.offsetLeft, drawer.offsetTop) })
   drawer.querySelector<HTMLButtonElement>('.close')!.addEventListener('click', () => { setOpen(false); toggle.focus() })
   // The text size: the panel's root font size (its CSS is in rem), set on each of its pages as it loads
-  const readScale = (): Scale => { try { const v = localStorage.getItem(SCALE); return v === 'm' || v === 'l' ? v : 's' } catch { return 's' } }
   const applyScale = (scale: Scale) => {
     for (const input of drawer.querySelectorAll<HTMLInputElement>('input[name="scale"]')) input.checked = input.value === scale
     drawer.style.setProperty('--scale', SCALES[scale][1])
@@ -353,6 +350,8 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
   for (const input of drawer.querySelectorAll<HTMLInputElement>('input[name="scale"]'))
     input.addEventListener('change', () => { try { localStorage.setItem(SCALE, input.value) } catch {} applyScale(input.value as Scale) })
   applyScale(readScale())
+  // The Settings tab (in the panel, same origin) set it: the window follows
+  addEventListener('storage', (e) => { if (e.key === SCALE) applyScale(readScale()) })
 
   addEventListener('keydown', (e) => {
     if (!hub && e.altKey && e.shiftKey && e.code === 'KeyD') return e.preventDefault(), setOpen(drawer.hidden !== false)

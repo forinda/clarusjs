@@ -1,0 +1,50 @@
+{{--
+  The Settings tab: the panel's own preferences, as label and control rows. The text size is the window's S, M, L too
+  (one key in localStorage, which the panel shares with the app: same origin), and the only place to set it where the
+  panel has no title bar (Vite DevTools' dock). Each side follows the other's change through the storage event.
+--}}
+@import uiSwitch from '@clarusjs/ui-primitives/switch.tscl'
+<script lang="ts">
+  import { browser, effect } from 'clarusjs/runtime'
+  import { HOVER, SCALE, SCALES, readHover, readScale, type Scale } from '#devtools/settings.ts'
+
+  let scale = state<Scale>('s')
+  let hover = state(true)
+  const SIZES: Scale[] = ['s', 'm', 'l']
+
+  function setScale(next: Scale) {
+    scale = next
+    try { localStorage.setItem(SCALE, next) } catch {} // storage denied: this page only
+    document.documentElement.style.fontSize = SCALES[next][1]
+  }
+
+  if (browser) {
+    scale = readScale()
+    hover = readHover()
+    // In the dock nothing else sets the size: the panel does, from the saved one
+    document.documentElement.style.fontSize = SCALES[scale][1]
+    // The window's S, M, L (or another tab's panel) changed it
+    addEventListener('storage', (e) => {
+      if (e.key === SCALE) scale = readScale()
+      if (e.key === HOVER) hover = readHover()
+    })
+    effect(() => { try { localStorage.setItem(HOVER, hover ? 'on' : 'off') } catch {} })
+  }
+</script>
+
+<section class="settings-tab">
+  <div class="dt-settings">
+    <div class="dt-setting">
+      <span class="dt-setting-name" id="setting-size">Text size</span>
+      <fieldset class="dt-kinds" aria-labelledby="setting-size">
+        @for (k of SIZES; track k) {
+          <label class="dt-kind"><input type="radio" name="panel-scale" [value]="k" [aria-label]="SCALES[k][0]" [checked]="scale === k" (change)="setScale(k)" />{{ k.toUpperCase() }}</label>
+        }
+      </fieldset>
+    </div>
+    <div class="dt-setting dt-setting-switch">
+      <ui-switch label="Highlight components on hover" [(checked)]="hover" />
+    </div>
+    <p class="dt-hint dt-setting-note">Hovering a row of the Page tab's list outlines its component on the page.</p>
+  </div>
+</section>
