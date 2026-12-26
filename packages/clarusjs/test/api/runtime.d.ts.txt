@@ -79,7 +79,9 @@ export interface Signal<T> {
 export declare function stable<T>(fn: () => T, equals: (last: T, next: T) => boolean): () => T;
 
 // state
-export declare function state<T>(initial: T): Signal<T>;
+export declare function state<T>(initial: T, options?: {
+    key?: string;
+}): Signal<T>;
 
 // styleValue
 export declare function styleValue(value: unknown): string;

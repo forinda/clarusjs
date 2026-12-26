@@ -2,7 +2,7 @@
 // and replays what the visitor did before that. Browser only.
 
 import { keepSlots, owner } from './dom.ts'
-import { parse, table } from './serialize.ts'
+import { decode, parse, table } from './serialize.ts'
 import { scope } from './signals.ts'
 
 type IslandModule = { attach(root: Element, props: Record<string, unknown>, state?: Record<string, unknown>): void | ((props: Record<string, unknown>) => void); ready?(root: Element, load: Load): Promise<void> }
@@ -176,6 +176,8 @@ const data = (doc: Document, keep?: 1) => {
   let x
   try { x = b && JSON.parse(b.textContent!) } catch (e) { console.error('[clarusjs] the page data block is not JSON', e) }
   table(x?.t ?? [])
+  // #836 P2: its sent stores, for state(v, { key }): a store made from now on starts from the page's value
+  ;(globalThis as { __clSent?: unknown }).__clSent = x?.s && decode(x.s)
 }
 
 /**

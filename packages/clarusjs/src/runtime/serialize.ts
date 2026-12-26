@@ -100,7 +100,8 @@ export function parse(text: string): unknown {
   return decode(JSON.parse(text))
 }
 
-function decode(value: unknown): unknown {
+/** @internal */
+export function decode(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(decode)
   if (value === null || typeof value !== 'object') return value
   if (TAG in value) {

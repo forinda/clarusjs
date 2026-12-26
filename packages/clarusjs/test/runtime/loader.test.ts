@@ -158,3 +158,10 @@ test('review: only the page data script is read (not another element with its id
     expect(attach).toHaveBeenLastCalledWith(document.querySelector('cl-island'), { rows: undefined }, undefined) // no block: no table
   } finally { error.mockRestore() }
 })
+
+test("#836 P2: the page's sent stores are decoded for state() before islands load", async () => {
+  document.body.innerHTML = `<cl-island c="a" src="/a.js" p="{}"></cl-island><script type="application/json" id="cl-data">{"t":[],"s":{"cart":["tea"],"at":{"$cl":"d","v":"2026-01-02T00:00:00.000Z"}}}</script>`
+  let seen: unknown
+  await attachAll(document, async () => { seen = (globalThis as { __clSent?: unknown }).__clSent; return { attach() {} } })
+  expect(seen).toEqual({ cart: ['tea'], at: new Date('2026-01-02') })
+})

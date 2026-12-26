@@ -419,12 +419,12 @@ islands still on the page are either kept across the swap (already attached; the
 read at once) or new (and read the new table). Its stores are ignored once the browser has the store (the browser's
 value wins; the first page's block seeds it); its seeds apply as on a first load.
 
-**Stores.** `state(initial, { key })` marks a store as sent: its key is its name in `s`, unique across the app (a
-second store with the same key throws, naming both). On the server, `shared(store)` renders the request's value of a
+**Stores.** `state(initial, { key })` marks a store as sent: its key is its name in `s`, unique across the app (two
+stores with one key, both set in one request, fail its render, naming the key). On the server, `shared(store)` renders the request's value of a
 keyed store (an unkeyed one still renders its initial value), and the request's value, when it changed, is written to
 `s`. In the browser, `state()` starts a keyed store from the page's value when the block has one; `initial` stays the
-author's (`perPage()` resets to it). An unkeyed store an island reads and the server writes stays a check error: what
-is sent to every visitor's page is marked, as a public context key is.
+author's (`perPage()` resets to it). An unkeyed store is never sent: it renders its initial value, and a server
+write to it stays in that request, as before. What is sent to a visitor's page is marked, as a public context key is.
 
 **Seeds.** `seed(query, params, value)` puts `value` in the request's seeds under the query's key for `params`. In
 the browser, an entry is set from a seed when it has none or its own is older than `at`, so data the server rendered

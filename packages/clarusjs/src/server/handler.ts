@@ -96,7 +96,14 @@ const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
     if (!own.has(s)) own.set(s, copy(((s as Seeded).__cl_seed?.(own.get(COOKIE) as string | null) ?? { v: shared }).v))
     return own.get(s)
   },
-  set: (s: object, v: unknown) => !!stores.getStore()?.set(s, v),
+  set: (s: object, v: unknown) => {
+    const own = stores.getStore()
+    if (!own) return false
+    own.set(s, v)
+    // #836 P2: a sent store (state(v, { key })) the request set goes into the page's data block
+    if ((s as { key?: string }).key) ((own.get(SENT) as Set<object> | undefined) ?? own.set(SENT, new Set()).get(SENT) as Set<object>).add(s)
+    return true
+  },
   busy: () => !!stores.getStore(),
   data: () => pageData.getStore(), // #837 P1: only in a page render (not a view's, which has no block)
   cookie: () => stores.getStore()?.get(COOKIE) as string | null | undefined, // the request's Cookie header, for persist()
@@ -124,6 +131,8 @@ const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
 }
 // The request's useId() prefix, in its store map: a string, so another copy of this module reads it too.
 const PREFIX = 'cl:prefix' as unknown as object
+// The sent stores (#836 P2) the request set, for the page's data block.
+const SENT = 'cl:sent' as unknown as object
 // The request's Cookie header, for stores persisted in a cookie (runtime/persist.ts sets __cl_seed on them).
 const COOKIE = 'cl:cookie' as unknown as object
 type Seeded = { __cl_seed?: (cookie: string | null) => { v: unknown } | undefined }
@@ -1382,7 +1391,11 @@ export function createHandler(
       }
       // client routes swap the whole body (the router), so a region doesn't matter there
       checkPage(found.route.path, html, { fragments: options.fragments && mode !== 'client', table: shared.t })
-      html = withData(html, shared)
+      try {
+        html = withData(html, shared, stores.getStore()?.get(SENT) as Set<object> | undefined)
+      } catch (err) {
+        return fail(`${found.route.file}: ${(err as Error).message}`, err)
+      }
       // A page that isn't a whole document is put in a minimal one, so every page's head is completed the same way.
       // site.lang (#1070), else en; a page in another language writes its own <html lang> (or a layout does).
       const mask = masker()
@@ -1469,9 +1482,17 @@ export function createHandler(
  * else before </body>, else at the end. Nothing when no island shared or sent a large value. JSON with <, > and & escaped
  * (`\u003c`…), so text in the data can't end the script.
  */
-function withData(html: string, data: Table): string {
-  if (!data.t.length) return html
-  const block = `<script type="application/json" id="cl-data">${`{"t":[${data.t.join(',')}]}`.replace(/[<>&\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`)}</script>`
+function withData(html: string, data: Table, sent?: Set<object>): string {
+  if (!data.t.length && !sent?.size) return html
+  // sent stores by key, as the request left them (#836 P2); two stores with one key would be sent as one
+  const named = new Map<string, object>()
+  for (const x of sent ?? []) {
+    const key = (x as { key: string }).key
+    if (named.has(key)) throw new Error(`[clarusjs] two stores have the key "${key}": each store sent to the browser needs its own`)
+    named.set(key, x)
+  }
+  const s = sent?.size ? `,"s":{${[...sent].map((x) => `${JSON.stringify((x as { key: string }).key)}:${toBrowser((x as { get(): unknown }).get(), (x as { key: string }).key)}`).join(',')}}` : ''
+  const block = `<script type="application/json" id="cl-data">${`{"t":[${data.t.join(',')}]${s}}`.replace(/[<>&\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`)}</script>`
   const masked = maskRaw(html)
   const region = swapRegion(masked)
   const at = region ? masked.lastIndexOf('</', region[1] - 1) : masked.lastIndexOf('</body>') // the region's own end tag
