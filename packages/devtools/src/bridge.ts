@@ -1,27 +1,46 @@
-// What the page gives the panel (#1653): the panel is a same-origin iframe, so it reaches the page's window directly.
-// The page side is ui.ts; the panel side is panel/src/components.
+// What the page gives the panel (#1653): today the panel is a same-origin iframe and finds the bridge on `parent`; the
+// bridge itself is plain data and promises, so the same panel can run elsewhere. The page side is ui.ts; the panel side
+// is panel/src/components.
+import type { HeadReport } from './head-report.ts'
+import type { TreeNode } from './tree.ts'
 
-/** `window.__clarusjsDevtools` in the page. */
+/**
+ * One component or island of the page, as the panel sees it: plain data, no elements, so the panel can sit in another
+ * window (a browser extension's) and get it through messages.
+ */
+export type PageNode = Pick<TreeNode, 'kind' | 'name' | 'file' | 'island'> & { id: number; depth: number }
+
+/**
+ * `window.__clarusjsDevtools` in the page: everything the panel asks of it. Plain data in and out, and the page's
+ * answers are promises, so a panel in another window (#1650's extension) can reach it through messages instead of
+ * `parent`. The page side is ui.ts.
+ */
 export type Bridge = {
   /** A request to the dev server (rpc.ts). */
   call<T = unknown>(method: string, ...args: unknown[]): Promise<T>
-  /** Outlines these elements on the page, with a label; null clears it. */
-  highlight(elements: Element[] | null, label?: string): void
+  /** The page's components and islands in page order, the selected one's id (-1: none), and the page's path. */
+  page(): Promise<{ nodes: PageNode[]; chosen: number; path: string }>
+  /** Selects a node of the last page() and outlines it on the page; -1 clears the selection. */
+  choose(id: number): void
+  /** Outlines a node of the last page() while hovered; -1 goes back to the selected one's outline. */
+  highlight(id: number): void
   /** Turns the element picker on or off. */
   pick(on: boolean): void
-  /** The element picked last, if any: a pick from the hub's dock can come before the panel has loaded. */
-  picked: Element | null
   /** Opens a file (path[:line:col], from the root) in the editor, through Vite. */
   openInEditor(file: string): void
-  /** The devtools' own element in the page, left out of the tree. */
-  host: Element
+  /** The page's head, read as search engines and social sites read it. */
+  head(): Promise<HeadReport | null>
+  /** Opens a path of this site in the page (one that starts with a single /; anything else is ignored). */
+  navigate(path: string): void
+  /** Listens for one of EVENTS from the page; returns a function that stops listening. */
+  on(event: string, listener: (detail: unknown) => void): () => void
   /** The app's base (Vite's `base`, ending in /): the panel's paths are base-free. */
   base: string
 }
 
 /** Events the page sends on its window. */
 export const EVENTS = {
-  /** The picker picked an element (detail: { element }). */
+  /** The picker picked an element: it is the selected node now (page() says which). */
   picked: 'clarusjs-devtools:picked',
   /** The picker turned on or off (detail: { on }). */
   pick: 'clarusjs-devtools:pick',

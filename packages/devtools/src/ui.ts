@@ -2,7 +2,10 @@
 // and the element picker's outline and label. Plain DOM in a shadow root: the page's CSS doesn't reach in, and nothing
 // here goes through the app's runtime. The panel reaches the page through window.__clarusjsDevtools (bridge.ts).
 import { EVENTS, type Bridge } from './bridge.ts'
+import { readHead } from './head-report.ts'
+import { flatten } from './inspect.ts'
 import { call } from './rpc.ts'
+import { buildTree, type TreeNode } from './tree.ts'
 
 const POSITION = 'clarusjs-devtools:position'
 // #1722: the window's place and size, and its text size (S by default)
@@ -144,11 +147,54 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
       return void (file && file !== UNKNOWN && openInEditor(file))
     }
     setPicking(false)
-    bridge.picked = el
-    send(EVENTS.picked, { element: el })
+    chosen = el
+    send(EVENTS.picked)
   }, true)
 
-  const bridge: Bridge = { call, highlight, pick: setPicking, picked: null, openInEditor, host, base: import.meta.env.BASE_URL }
+  // The page's side of the panel's questions (bridge.ts): the tree read here, from the page's own document, and handed
+  // over as plain data; the panel names a node by its id in the last answer.
+  let nodes: TreeNode[] = []
+  let nearest: (el: Element) => TreeNode | undefined = () => undefined
+  // The selected element: a pick, or a row chosen in the panel. Kept across rebuilds (the node is found again from it).
+  let chosen: Element | undefined
+  const outlineOf = (n: TreeNode | undefined) => highlight(n ? n.elements : null)
+  const bridge: Bridge = {
+    call,
+    async page() {
+      scopes ??= await call<Record<string, string>>('components').catch(() => ({}))
+      const tree = buildTree(document.body, scopes, (el) => el === host)
+      const flat = flatten(tree.roots)
+      nodes = flat.map((r) => r.node)
+      nearest = tree.nearest
+      const now = chosen && nearest(chosen)
+      return {
+        nodes: flat.map(({ node: { kind, name, file, island }, depth }, id) => ({ id, depth, kind, name, file, island })),
+        chosen: now ? nodes.indexOf(now) : -1,
+        path: location.pathname,
+      }
+    },
+    choose(id) {
+      chosen = nodes[id]?.elements[0]
+      outlineOf(nodes[id])
+    },
+    highlight(id) {
+      if (picking) return
+      outlineOf(id < 0 ? chosen && nearest(chosen) : nodes[id])
+    },
+    pick: setPicking,
+    openInEditor,
+    head: async () => { try { return readHead(document, location.href) } catch { return null } },
+    navigate(path) {
+      // Only a path on this site
+      if (path.startsWith('/') && !path.startsWith('//') && !path.startsWith('/\\')) location.assign(path)
+    },
+    on(event, listener) {
+      const heard = (e: Event) => listener((e as CustomEvent).detail)
+      addEventListener(event, heard)
+      return () => removeEventListener(event, heard)
+    },
+    base: import.meta.env.BASE_URL,
+  }
   ;(globalThis as { __clarusjsDevtools?: Bridge }).__clarusjsDevtools = bridge
 
   // The button: where it was left, draggable; a click opens the panel.

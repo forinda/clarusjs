@@ -67,7 +67,7 @@
     const dt = bridge()
     if (!dt) alone = true
     else {
-      parent.addEventListener(EVENTS.trace, (e) => add([(e as CustomEvent<Trace>).detail]))
+      dt.on(EVENTS.trace, (trace) => add([trace as Trace]))
       dt.call<Trace[]>('traces').then((all) => add(all), () => {})
     }
   }

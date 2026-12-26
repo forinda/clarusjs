@@ -98,8 +98,8 @@
 
   function go(e: Event) {
     e.preventDefault()
-    // Only a path on this site
-    if (path.startsWith('/') && !path.startsWith('//')) parent.location.assign(withBase(bridge()?.base, path))
+    // Only a path on this site (the page checks too)
+    if (path.startsWith('/') && !path.startsWith('//')) bridge()?.navigate(withBase(bridge()?.base, path))
   }
 
   function open(file: string) {
@@ -109,7 +109,7 @@
   if (browser) {
     if (!bridge()) alone = true
     else {
-      parent.addEventListener(EVENTS.routes, () => void load())
+      bridge()!.on(EVENTS.routes, () => void load())
       void load()
     }
   }
