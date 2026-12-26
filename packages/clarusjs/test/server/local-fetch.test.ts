@@ -162,3 +162,37 @@ test('#1846 review: ten fetches deep is allowed; the eleventh fails', async () =
   expect((await r3.fetch(new Request('https://x.test/api/chain?n=11'))).status).toBe(500)
   expect(runs).toBe(11) // the eleventh fetch never ran its endpoint
 })
+
+const r4 = createHandler({}, {
+  endpoints: {
+    '/src/pages/api/away.ts': async () => ({ GET: () => new Response(null, { status: 302, headers: { location: 'https://other.test/landing' } }) }),
+    '/src/pages/api/file.ts': async () => ({ GET: () => new Response(null, { status: 302, headers: { location: 'file:///etc/passwd' } }) }),
+    '/src/pages/api/go.ts': async () => ({ GET: async ({ fetch, url }: any) => {
+      try {
+        const r = url.searchParams.get('as') === 'request'
+          ? await fetch(new Request(new URL(`/api/${url.searchParams.get('to')}`, url), { headers: { authorization: 'Bearer mine', cookie: 'own=1' } }))
+          : await fetch(`/api/${url.searchParams.get('to')}`, { headers: { authorization: 'Bearer mine', cookie: 'own=1', 'x-keep': 'y' } })
+        return new Response(await r.text())
+      } catch (e) { return new Response((e as Error).name) }
+    } }),
+  },
+})
+
+test('#1846 review: a redirect to another origin drops Authorization and Cookie, from init or a Request', async () => {
+  const outside = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('landed'))
+  for (const as of ['init', 'request']) {
+    outside.mockClear()
+    expect(await (await r4.fetch(new Request(`https://x.test/api/go?to=away&as=${as}`))).text()).toBe('landed')
+    const sent = outside.mock.calls[0]![0] as Request
+    expect(sent.url).toBe('https://other.test/landing')
+    expect(sent.headers.get('authorization')).toBeNull()
+    expect(sent.headers.get('cookie')).toBeNull()
+  }
+  expect((outside.mock.calls[0]![0] as Request).headers.get('x-keep')).toBeNull() // the Request case had none
+})
+
+test('#1846 review: a redirect to anything but http or https rejects', async () => {
+  const outside = vi.spyOn(globalThis, 'fetch')
+  expect(await (await r4.fetch(new Request('https://x.test/api/go?to=file'))).text()).toBe('TypeError')
+  expect(outside).not.toHaveBeenCalled()
+})

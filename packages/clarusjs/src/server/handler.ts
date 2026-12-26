@@ -876,9 +876,13 @@ export function createHandler(
       // 303, and 301 or 302 after a POST, go on as a GET; 307 and 308 keep the method, and so need no body
       const get = response.status === 303 ? inner.method !== 'HEAD' : response.status < 303 && inner.method === 'POST'
       if (!get && inner.body) throw new TypeError(`fetch(${new URL(inner.url).pathname}): a ${response.status} would send the body again`)
+      const target = new URL(to, inner.url)
+      if (target.protocol !== 'http:' && target.protocol !== 'https:') throw new TypeError(`fetch(${new URL(inner.url).pathname}): a redirect to ${target.protocol}`)
       const next = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
       if (get) for (const name of ['content-type', 'content-length']) next.delete(name)
-      return go(new URL(to, inner.url), { method: get ? 'GET' : inner.method, headers: next, redirect: inner.redirect, credentials: inner.credentials, signal: inner.signal }, hops + 1)
+      // to another origin: none of the credentials written for this one
+      if (target.origin !== origin) for (const name of ['authorization', 'proxy-authorization', 'cookie', 'host']) next.delete(name)
+      return go(target, { method: get ? 'GET' : inner.method, headers: next, redirect: inner.redirect, credentials: inner.credentials, signal: inner.signal }, hops + 1)
     }
     own = (input, init) => go(input, init, 0)
     cache.set(outer, own)
