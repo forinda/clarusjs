@@ -395,7 +395,10 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
     let h: unknown = input
     try { h = hash(input, 1) } catch {} // by value, as data (NaN isn't null, nor a Date its string); a cycle joins only the same object
     let prev: Promise<unknown> | undefined
-    if (options.concurrency === 'queue') prev = tail, h = {} // after the call before it; each call its own, never joined
+    let turn = () => {}
+    // After the call before it; each call its own, never joined. Its place is taken now, before an optimistic edit's
+    // subscribers run: a call one of them makes waits for this one.
+    if (options.concurrency === 'queue') prev = tail, tail = new Promise<void>((r) => (turn = r)), h = {}
     if (options.concurrency === 'latest') abort()
     else if (calls.has(h)) { const r = calls.get(h)!; return r.p ?? Promise.resolve().then(() => r.p!) } // joined while fn starts: p is set by then
     const c = new AbortController()
@@ -420,7 +423,7 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
     const end = (set: () => void) => { calls.delete(h); group(() => { set(); pending.set(calls.size > 0) }) }
     // The abort listener first: a function that cancels its own call (disposing its island) loses to the cancel.
     const p = (rec.p = Promise.race([aborted(signal), (async () => {
-      if (prev) await prev, signal.throwIfAborted() // its turn; cancelled while it waited: never starts
+      if (prev) await prev, signal.throwIfAborted(), error.set(undefined) // its turn (cancelled meanwhile: never starts), a fresh error
       return fn(input, { signal })
     })()]).then(
       (v) => {
@@ -438,7 +441,7 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
         throw err
       },
     ))
-    if (prev) tail = p.catch(() => {})
+    if (prev) p.then(turn, turn)
     // Subscribers run once the call is whole (p set): one that throws leaves a call the same input can join.
     group(() => { error.set(undefined); if (mine()) pending.set(true) }) // cancelled already: stays idle
     return p
@@ -505,14 +508,16 @@ const plain = (v: unknown): v is Record<string, unknown> => Array.isArray(v) || 
 const share = (a: unknown, b: unknown): unknown => {
   if (Object.is(a, b)) return a
   if (!plain(a) || !plain(b) || Array.isArray(a) !== Array.isArray(b)) return b
-  let kept = Object.keys(a).length === Object.keys(b).length
+  // Arrays: the same length too (Object.keys skips holes), and a copy as long as `b`, holes kept
+  let kept = Object.keys(a).length === Object.keys(b).length && a.length === b.length
   let reused = false // some of `a` is in it (kept whole, or in part): else `b` itself, as given, is the answer
-  const out: Record<string, unknown> = Array.isArray(b) ? [] as never : {}
+  const out: Record<string, unknown> = Array.isArray(b) ? Array(b.length) as never : {}
   // Own keys only, each written as data: a "__proto__" key (JSON.parse makes one) never becomes the copy's prototype
   for (const k of Object.keys(b)) {
-    const v = share(Object.hasOwn(a, k) ? a[k] : undefined, b[k])
+    const own = Object.hasOwn(a, k)
+    const v = share(own ? a[k] : undefined, b[k])
     Object.defineProperty(out, k, { value: v, enumerable: true, writable: true, configurable: true })
-    kept &&= Object.is(v, a[k])
+    kept &&= own && Object.is(v, a[k])
     reused ||= !Object.is(v, b[k])
   }
   return kept ? a : reused ? out : b
@@ -520,7 +525,8 @@ const share = (a: unknown, b: unknown): unknown => {
 /** Store an answer if it's still the entry's newest (no later request, invalidate or setData), and show it. */
 const store = (e: Entry, v: unknown, seq: number) => {
   if (seq !== e.seq) return
-  if (e.has) v = share(e.value, v)
+  // ponytail: a cycle in the answer overflows the stack and is taken as given; a seen-set when cycles are common
+  if (e.has) try { v = share(e.value, v) } catch {}
   Object.assign(e, { value: v, has: true, at: Date.now(), invalid: false })
   for (const u of e.users) u.push(v, seq)
 }

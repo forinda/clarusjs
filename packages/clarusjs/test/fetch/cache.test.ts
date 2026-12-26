@@ -589,3 +589,26 @@ test('review: structural sharing writes a "__proto__" key of the answer as data,
   await r.refetch()
   expect((r.value as Record<string, unknown>).toString).toBe(1)
 })
+
+test('review: structural sharing keeps the new answer\'s array length (holes too), needs own keys, and survives cycles', async () => {
+  const name = uniq()
+  const r = resource<unknown>(() => new Promise<never>(() => {}), { key: () => [name] })
+  setData([name], [])
+  setData([name], Array(3))
+  expect((r.value as unknown[]).length).toBe(3)
+  setData([name], [{ id: 1 }])
+  const row = (r.value as { id: number }[])[0]
+  const holes = [{ id: 1 }] as ({ id: number } | undefined)[]
+  holes.length = 3
+  setData([name], holes)
+  expect((r.value as unknown[]).length).toBe(3)
+  expect((r.value as unknown[])[0]).toBe(row)
+  setData([name], { a: 1, b: undefined })
+  setData([name], { a: 1, c: undefined })
+  expect(Object.keys(r.value as object)).toEqual(['a', 'c'])
+  const a: Record<string, unknown> = {}; a.self = a
+  const b: Record<string, unknown> = {}; b.self = b
+  setData([name], a)
+  setData([name], b)
+  expect(r.value).toBe(b)
+})

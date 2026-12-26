@@ -304,3 +304,44 @@ test("#838: concurrency 'queue' runs calls one after another, in call order, equ
   gates.get(5)!.resolve(50)
   expect(await e).toBe(50)
 })
+
+test("review: 'queue' keeps its place for a call made from the optimistic edit's subscribers, and a queued call clears the last error when it starts", async () => {
+  const { resource } = await import('../../src/fetch/index.ts')
+  const running: number[] = []
+  let overlap = false
+  const gates: ReturnType<typeof deferred<void>>[] = []
+  const save = action(async (n: number) => {
+    if (running.length) overlap = true
+    running.push(n)
+    const d = deferred<void>(); gates.push(d)
+    try { await d.promise } finally { running.splice(running.indexOf(n), 1) }
+    if (n < 0) throw new Error('bad')
+    return n
+  }, { concurrency: 'queue', optimistic: { key: ['q-reentry'], update: (_c: unknown, n: number) => n } })
+  let again = true
+  scope(() => {
+    const r = resource(() => new Promise<never>(() => {}), { key: () => ['q-reentry'] })
+    effect(() => { if (r.value === 1 && again) { again = false; void save.run(2) } })
+  })
+  const first = save.run(1)
+  await flush()
+  expect(running).toEqual([1])
+  gates[0]!.resolve()
+  await first
+  await flush()
+  expect(running).toEqual([2])
+  expect(overlap).toBe(false)
+  gates[1]!.resolve()
+  await flush()
+  // A fails, B queued behind it: B's start clears A's error
+  const a = save.run(-1)
+  const b = save.run(3)
+  await flush()
+  gates[2]!.resolve()
+  await a
+  await flush()
+  expect(save.error).toBeUndefined()
+  gates[3]!.resolve()
+  expect(await b).toBe(3)
+  expect(save.error).toBeUndefined()
+})
