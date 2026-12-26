@@ -11,6 +11,10 @@ import { noInlineStyle } from './src/lint/no-inline-style.ts'
 import { offline } from './src/offline.ts'
 import pkg from '../clarusjs/package.json' with { type: 'json' }
 
+// The Auth guide's demo signs its cookie with COOKIE_SECRET (src/server.ts). Locally (dev, preview, the e2e) a fixed one
+// stands in; this file doesn't run in the deployed function, so the host sets the real one.
+process.env.COOKIE_SECRET ||= 'docs-local-only-not-a-production-secret'
+
 export default defineConfig({
   // The playground's Format loads Prettier in the browser: the clarusjs plugin's `prettier` import is its browser build.
   resolve: { alias: [{ find: /^prettier$/, replacement: 'prettier/standalone' }] },

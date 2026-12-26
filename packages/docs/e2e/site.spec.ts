@@ -2833,12 +2833,28 @@ test('#96: the auth guide signs in through an endpoint; the HttpOnly cookie keep
   await expect(demo.locator('.signed-in')).toHaveText('Signed in as Grace.')
   const cookie = (await context.cookies()).find((c) => c.name === 'demo-user')
   expect(cookie?.httpOnly).toBe(true)
+  // #896·3: signed: the name is readable, with its signature after it
+  expect(decodeURIComponent(cookie!.value)).toMatch(/^Grace\.[\w-]{43}$/)
   expect(await page.evaluate(() => document.cookie)).not.toContain('demo-user') // scripts can't read it
   await page.reload()
   await expect(demo.locator('.signed-in')).toHaveText('Signed in as Grace.')
   await demo.getByRole('button', { name: 'Sign out' }).click()
   await expect(demo.getByRole('button', { name: 'Sign in' })).toBeVisible()
   expect((await context.cookies()).some((c) => c.name === 'demo-user')).toBe(false)
+})
+
+test('#896·3: an edited signed cookie doesn\'t verify: the Auth demo reads as signed out', async ({ page, context }) => {
+  await page.goto('/guide/auth')
+  const demo = page.locator('.sign-in-demo')
+  await demo.getByLabel('Name').fill('Grace')
+  await demo.getByRole('button', { name: 'Sign in' }).click()
+  await expect(demo.locator('.signed-in')).toHaveText('Signed in as Grace.')
+  const cookie = (await context.cookies()).find((c) => c.name === 'demo-user')!
+  // the same signature on another name: what a visitor would try
+  await context.addCookies([{ ...cookie, value: encodeURIComponent(decodeURIComponent(cookie.value).replace(/^Grace/, 'Admin')) }])
+  await page.reload()
+  await expect(demo.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  expect(await (await page.request.get('/api/demo-session')).json()).toEqual({ user: null })
 })
 
 test('#97: a component loads its own data (the latest release), without the page passing it', async ({ page }) => {
