@@ -47,6 +47,7 @@ It runs at build time only: nothing of it reaches the browser.
   - **`quizzes`** (default `'lessons'`): `::: quiz` is for lessons (frontmatter `steps: true`); `'everywhere'` allows it on any page.
   - **`schema`**: validate each page's frontmatter, with one [Standard Schema](https://standardschema.dev) or one per folder (`{ 'guide/**': Guide, 'blog/*.md': Post }`, where the first matching glob wins).
   - **`slugify`**: makes heading ids from the heading's text, `(text: string) => string`; default [`slugify()`](#slugify). A site moving from VitePress passes [`vitepressSlugify`](#vitepressslugify) to keep its anchors. A heading's `{#id}` still wins.
+  - **`titleSlot`** {since=0.17.0}: a slot name, such as `'title'`. A page that starts with its `<h1>` puts it in the layout's slot of that name, so the layout can place things between the title and the rest. Every layout a Markdown page uses must render the slot (one that wraps another passes it on: `@slot('title') {<slot name="title"></slot>}`). See [the docs theme](/docs-sites/docs-theme#use-it).
   - **`use`** {since=0.17.0}: markdown-it plugins of your own, each a plugin or `[plugin, ...options]` as `md.use()` takes them, run after the built-in ones. Their output is static HTML, escaped like the rest of the page. See [Plugins of your own](/docs-sites/markdown-pages#plugins-of-your-own), with math as the example.
 
 ### Returns

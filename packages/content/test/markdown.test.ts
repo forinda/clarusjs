@@ -346,3 +346,15 @@ test('use: a plugin\'s inline tokens are text for the title, the heading anchors
   expect(quiz).toContain('x^2')
   expect(quiz).not.toMatch(/value="0"[^>]*>\s*<\/label>/)
 })
+
+// #916·9: the page's h1 in the layout's title slot, so the layout can put "On this page" after it in reading order
+test('titleSlot: a page\'s leading h1 goes in the layout\'s slot of that name, braces and all; other pages are as before', () => {
+  const page = (code: string, options = {}) => markdown({ layout: '/src/layouts/docs.tscl', titleSlot: 'title', ...options }).toTscl(code, '/app/src/pages/m.md', { route: '/m', root: '/a', addDependency: () => {} })
+  const out = page('# Sets {a, b}\n\nText.\n\n## More\n')
+  expect(out).toContain(`@slot('title') {<h1 id="sets-a-b" tabindex="-1">Sets &#123;a, b&#125;</h1>\n}<p>Text.</p>`)
+  expect(() => compile(out, { file: 'm.tscl', target: 'server' })).not.toThrow()
+  expect(page('Intro first.\n\n# Late title\n')).not.toContain('@slot(') // only a page that starts with its h1
+  expect(page('# T\n', { titleSlot: undefined })).not.toContain('@slot(')
+  expect(markdown({ layout: false, titleSlot: 'title' }).toTscl('# T\n', '/app/src/pages/m.md', { route: '/m', root: '/a', addDependency: () => {} })).not.toContain('@slot(') // no layout, no slot
+  expect(() => markdown({ titleSlot: 'a b' } as never)).toThrow(/titleSlot/)
+})

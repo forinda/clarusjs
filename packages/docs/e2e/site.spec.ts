@@ -1905,6 +1905,32 @@ test('a Markdown page renders in the layout, with anchors, a component and the r
   await expect(page.locator('a.td-edit')).toHaveAttribute('href', /\/src\/pages\/guide\/what-is-clarusjs\.md$/)
 })
 
+test('#916·9: on a phone, "On this page" comes after the page\'s h1 in reading order, and every layout keeps its h1', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/guide/routing')
+  const order = await page.evaluate(() => {
+    const [crumb, h1, toc] = ['.td-crumb', 'h1', '.td-toc-inline'].map((s) => document.querySelector(s)!)
+    const before = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    return { crumbFirst: before(crumb, h1), tocAfter: before(h1, toc), h1s: document.querySelectorAll('h1').length }
+  })
+  expect(order).toEqual({ crumbFirst: true, tocAfter: true, h1s: 1 })
+  // a lesson (another layout) still shows its title
+  await page.goto('/learn/first-page')
+  await expect(page.locator('h1')).toHaveCount(1)
+  await expect(page.locator('h1')).toBeVisible()
+  // and every built Markdown page that starts with its h1 still has it, whatever layout or branch it's in
+  const pages = resolve(import.meta.dirname, '../src/pages')
+  const lost: string[] = []
+  for (const file of readdirSync(pages, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.md'))) {
+    const body = readFileSync(resolve(pages, file), 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '').trimStart()
+    if (!body.startsWith('# ') || file.includes('[')) continue
+    const route = file.replace(/\.md$/, '').replace(/(^|\/)index$/, '')
+    const built = resolve(import.meta.dirname, '../dist/client', route, 'index.html')
+    if (!/<h1[\s>]/.test(readFileSync(built, 'utf8'))) lost.push(route)
+  }
+  expect(lost).toEqual([])
+})
+
 test('#1497: a heading ending in {#id} has that id, without the suffix in its text or "On this page"', async ({ page }) => {
   await page.goto('/docs-sites/links#heading-ids')
   const heading = page.locator('h3#heading-ids')

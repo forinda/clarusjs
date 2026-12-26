@@ -78,6 +78,7 @@ export default defineConfig({
       // Markdown pages (src/pages/**/*.md), rendered in the docs layout.
       sources: [markdown({
         layout: '/src/layouts/docs.tscl',
+        titleSlot: 'title', // each page's h1 in the layouts' title slot: "On this page" comes after it (#916·9)
         // Components in src/components are used by tag, no @import needed (explicit imports still win).
         components: '/src/components',
         // ::: tip blocks and > [!NOTE] alerts render through the site's callout component.

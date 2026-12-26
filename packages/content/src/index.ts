@@ -118,6 +118,14 @@ export type MarkdownOptions = {
    * @see https://clarusjs.com/docs-sites/markdown-pages#plugins-of-your-own
    */
   use?: (MarkdownItPlugin | [MarkdownItPlugin, ...unknown[]])[]
+  /**
+   * Puts a page's `<h1>`, when the page starts with it, in the layout's slot of this name (`@slot('title') {…}`), so the
+   * layout can place things between the title and the rest in reading order: theme-docs puts "On this page" there on
+   * phones. Every layout a Markdown page uses must then render that slot (a layout that wraps another passes it on, with
+   * `@slot('title') {<slot name="title"></slot>}`), or the title is lost. Pages without a layout keep their h1 in place.
+   * @see https://clarusjs.com/reference/content#markdown
+   */
+  titleSlot?: string
 }
 
 /**
@@ -737,6 +745,7 @@ function protectTags(body: string, components: Set<string>, saved: string[]): { 
  * @see https://clarusjs.com/reference/content#markdown
  */
 export default function markdown(options: MarkdownOptions = {}): Source & ClarusPlugin {
+  if (options.titleSlot !== undefined && !/^[a-z][\w-]*$/i.test(options.titleSlot)) throw new Error(`@clarusjs/content: titleSlot ${JSON.stringify(options.titleSlot)} isn't a slot name (letters, digits, - and _)`)
   if (options.langs?.length) addLanguages(options.langs)
   const md = renderer(options)
   const source: Source & ClarusPlugin = {
@@ -813,7 +822,22 @@ export default function markdown(options: MarkdownOptions = {}): Source & Clarus
       const firstHeading = h1 === -1 ? undefined : textOf(tokens[h1 + 1]!.children)
       const title = typeof data.title === 'string' ? data.title : firstHeading
       const layout = data.layout === false ? undefined : typeof data.layout === 'string' ? data.layout : options.layout
-      const html = pageHead(data, title, !layout) + tags.restore(staticHtml(md.renderer.render(tokens, md.options, env)))
+      // titleSlot (#916·9): a page that starts with its h1 gives it to the layout's slot of that name. A marker after the
+      // h1 splits the rendered page; the title's braces become entities, so none ends the slot's block early.
+      const TITLE = '<!--cl-title-->\n'
+      const titled = Boolean(options.titleSlot && layout && h1 === 0)
+      if (titled) {
+        const Token = tokens[0]!.constructor as new (type: string, tag: string, nesting: number) => (typeof tokens)[number]
+        const end = new Token('html_block', '', 0)
+        end.content = TITLE
+        tokens.splice(3, 0, end)
+      }
+      let rendered = tags.restore(staticHtml(md.renderer.render(tokens, md.options, env)))
+      if (titled && rendered.includes(TITLE)) {
+        const [head, ...rest] = rendered.split(TITLE)
+        rendered = `@slot('${options.titleSlot}') {${head!.replace(/[{}]/g, (c) => (c === '{' ? '&#123;' : '&#125;'))}}` + rest.join(TITLE)
+      }
+      const html = pageHead(data, title, !layout) + rendered
 
       // layout: false in frontmatter: no layout at all, not even the folder's (#472). No layout of its own: the folder
       // and config layouts wrap it, as they do a .tscl page.

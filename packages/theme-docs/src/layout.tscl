@@ -48,7 +48,7 @@
     <a class="td-skip-link" href="#content" [lang]="en(props.config, 'skipToContent')">{{ say(props.config, 'skipToContent') }}</a>
     <site-header [config]="props.config" [path]="props.path" [app]="props.app">@slot('end') {<slot name="header-end"></slot>}</site-header>
     @if (props.app) {
-      <main class="td-content td-app" id="content" tabindex="-1"><slot /></main>
+      <main class="td-content td-app" id="content" tabindex="-1"><slot name="title"></slot><slot /></main>
     } @else if (sectionKey(props.config.sections, props.path)) {
       <div class="td-docs">
         {{-- A drawer below 1024px (popover: Escape and a click outside close it), always visible from 1024px. --}}
@@ -56,6 +56,8 @@
         {{-- tabindex -1: the skip link (and navigation) can move focus here. --}}
         <main [class]="pageParts(props.frontmatter, props.wide).wide ? 'td-content td-wide' : 'td-content'" id="content" tabindex="-1">
           <p class="td-crumb">{{ crumb(props.config.sections, props.path) }}</p>
+          {{-- The page's h1, with markdown({ titleSlot: 'title' }): before "On this page", in reading order too (#916·9) --}}
+          <slot name="title"></slot>
           <page-contents [labels]="labelsOf(props.config)" [headings]="pageParts(props.frontmatter).toc ? props.headings : []" [inline]="true" />
           <slot name="content-top"></slot>
           <slot />
@@ -65,7 +67,7 @@
         <page-contents [labels]="labelsOf(props.config)" [headings]="pageParts(props.frontmatter).toc ? props.headings : []" />
       </div>
     } @else {
-      <main [class]="pageParts(props.frontmatter, props.wide).wide ? 'td-content td-home td-wide' : 'td-content td-home'" id="content" tabindex="-1"><slot /></main>
+      <main [class]="pageParts(props.frontmatter, props.wide).wide ? 'td-content td-home td-wide' : 'td-content td-home'" id="content" tabindex="-1"><slot name="title"></slot><slot /></main>
     }
     @if (!props.app) {
       <site-footer [config]="props.config"><slot name="footer">@if (props.config.footer) {<p>{{ props.config.footer }}</p>}</slot></site-footer>
