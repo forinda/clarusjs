@@ -47,3 +47,14 @@ test("#838 P4, #836 P2: a page's load() and its components' loaders can seed and
   expect(parse(JSON.stringify(data.c))).toEqual([[['seed-srv-user', 3], { id: 3 }]])
   expect(data.s).toEqual({ 'seed-load-who': 'Ada' })
 })
+
+test("review: a load()'s in-process fetch is its own request: an endpoint's seed() there doesn't reach the outer page", async () => {
+  const other = query('seed-inner', async (id: number) => ({ id }))
+  const h = createHandler({ '/src/pages/outer.tscl': async () => ({ render: () => '<main></main>' }) }, {
+    modes: { '/outer': 'server' },
+    data: { '/src/pages/outer.load.ts': async () => ({ load: (async ({ fetch }: any) => { await (await fetch('/api/inner')).text(); seed(user, 9, { id: 9 }); return {} }) as never }) },
+    endpoints: { '/src/pages/api/inner.ts': async () => ({ GET: () => { seed(other, 1, { id: 1 }); return new Response('ok') } }) },
+  } as never)
+  const html = await (await h.fetch(new Request('https://x.test/outer'))).text()
+  expect(parse(JSON.stringify((JSON.parse(block(html)!) as { c: unknown }).c))).toEqual([[['seed-srv-user', 9], { id: 9 }]])
+})

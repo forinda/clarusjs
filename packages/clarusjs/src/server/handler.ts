@@ -1466,7 +1466,8 @@ export function createHandler(
     const steps: TraceStep[] = []
     if (trace || heardBy) store.set(TRACE, steps)
     const t = performance.now()
-    const response = await viewBase.run(base, () => stores.run(store, () => spaces.run(undefined, () => respond(request, platform))))
+    // Each request its own page table (#837 P1): one a load() fetches in process never writes into the outer page's
+    const response = await viewBase.run(base, () => stores.run(store, () => spaces.run(undefined, () => pageData.exit(() => respond(request, platform)))))
     const ms = since(t)
     // #1113: after the answer, not awaited; a copy of the steps, without the dev trace's `answered`.
     if (heardBy) {
