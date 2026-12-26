@@ -29,6 +29,8 @@ export async function swap(
   // this one's, #923), or a body to swap with a marked region (a body only replaces a body). A 5xx, the page threw, is
   // reported (#1512 review).
   if (!res.ok || build(doc) != build(document) || (next == doc.body) != (old == document.body)) throw res.status
+  // Its page data first (#836 P2, the loader's): a sent store's module, run by the preload, starts from this page's value
+  ;(globalThis as { __clData?: (doc: Document) => void }).__clData?.(doc)
   preload(doc, url) // the region's islands, and the imports the fragment lists before it (#906)
   for (const title of next.querySelectorAll('title,meta[name=cl-build]')) title.remove() // some parsers leave the leading <title> (and <meta>) in the body
   // The page's stylesheets: add the ones not loaded yet to <head>, and wait for them, so nothing shows unstyled.

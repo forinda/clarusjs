@@ -403,3 +403,15 @@ test('#849 P8: the new page\'s keyed head tags replace the old page\'s; one it d
   document.head.querySelector('title')?.remove() // document.title's own
   expect(document.head.innerHTML).toBe('<meta name="viewport" content="width=device-width"><link rel="icon" href="/i.png"><meta name="description" content="page b/one"><link rel="canonical" href="/b/one/">')
 })
+
+test("review: the next page's data is handed over before its island modules start loading (a sent store's module reads it)", async () => {
+  document.body.innerHTML = '<main data-cl-swap><h1>Old</h1></main>'
+  const order: string[] = []
+  const g = globalThis as { __clData?: (doc: Document) => void }
+  g.__clData = (doc) => void order.push(`data ${doc.querySelector('script#cl-data')?.textContent}`)
+  const get = async () => new Response('<title>N</title><main data-cl-swap><cl-island c="x" src="http://x/x.js" p="{}"></cl-island><script type="application/json" id="cl-data">{"t":[]}</script></main>')
+  try {
+    await swap(new URL('http://x/n'), get)
+    expect(order).toEqual(['data {"t":[]}'])
+  } finally { delete g.__clData }
+})
