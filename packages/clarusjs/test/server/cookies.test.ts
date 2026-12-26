@@ -205,7 +205,7 @@ test('#1846 review: delete() uses the attributes set() wrote, not an options obj
 describe('signed cookies', () => {
   const A = 'a'.repeat(32)
   const B = 'b'.repeat(32)
-  const signedValue = (h: ReturnType<typeof make>) => get(h).then((r) => /^session=([^;]*)/.exec(r.headers.get('set-cookie')!)![1]!)
+  const signedValue = (h: ReturnType<typeof make>, name = 'session') => get(h).then((r) => new RegExp(`^${name}=([^;]*)`).exec(r.headers.get('set-cookie')!)![1]!)
   const reader = () => make(({ cookies }) => ({ session: cookies.get('session', { signed: true }) ?? null, raw: cookies.get('session') ?? null }))
 
   test('set(…, { signed: true }) writes value.signature; get(…, { signed: true }) gives the value back only when it verifies', async () => {
@@ -216,8 +216,9 @@ describe('signed cookies', () => {
       expect(await body(await get(reader(), undefined, { cookie: `session=${raw}` }))).toEqual({ session: 'user 7', raw: decodeURIComponent(raw) })
       // a changed value, a signature from another name, or no signature: undefined
       const tampered = encodeURIComponent(decodeURIComponent(raw).replace('user 7', 'user 8'))
-      const other = await signedValue(make(({ cookies }) => { cookies.set('theme', 'user 7', { signed: true }); return {} })).catch(() => null)
-      for (const cookie of [`session=${tampered}`, `session=user%207`, `session=${other ?? ''}`]) {
+      const other = await signedValue(make(({ cookies }) => { cookies.set('theme', 'user 7', { signed: true }); return {} }), 'theme')
+      expect(decodeURIComponent(other)).toMatch(/^user 7\.[\w-]{43}$/) // a real signed value, of another name
+      for (const cookie of [`session=${tampered}`, `session=user%207`, `session=${other}`]) {
         expect((await body(await get(reader(), undefined, { cookie }))).session).toBeNull()
       }
     } finally { vi.unstubAllEnvs() }

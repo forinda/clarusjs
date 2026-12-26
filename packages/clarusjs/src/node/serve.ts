@@ -306,7 +306,7 @@ export async function serve(options: ServeOptions = {}): Promise<Server> {
   // MAX_CONNECTIONS (#896·14): at most this many open at once; Node closes the ones past it. None by default.
   const cap = process.env.MAX_CONNECTIONS
   if (cap !== undefined) {
-    if (!/^\d+$/.test(cap) || +cap < 1) throw new Error(`MAX_CONNECTIONS: a whole number of connections, 1 or more, not ${JSON.stringify(cap)}`)
+    if (!/^\d+$/.test(cap) || !Number.isSafeInteger(+cap) || +cap < 1) throw new Error(`MAX_CONNECTIONS: a whole number of connections, 1 or more, not ${JSON.stringify(cap)}`)
     server.maxConnections = +cap
   }
   const port = options.port ?? Number(process.env.PORT ?? 3000)

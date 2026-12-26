@@ -655,7 +655,29 @@ test('#896: serve() gives a request 30 s to arrive whole (Node: 300 s), and retu
   } finally {
     await new Promise((done) => capped.close(done))
   }
-  for (const bad of ['0', '', 'many', '1.5']) {
+  // on real connections: with a cap of 1, a second one open at once is closed by the server, unanswered
+  vi.stubEnv('MAX_CONNECTIONS', '1')
+  const one = await serve({ root, port: 0, host: '127.0.0.1' })
+  const { connect } = await import('node:net')
+  const port = (one.address() as { port: number }).port
+  const open = () => new Promise<import('node:net').Socket>((done) => { const s = connect(port, '127.0.0.1', () => done(s)) })
+  try {
+    const first = await open()
+    await new Promise((done) => setTimeout(done, 50))
+    const second = await open()
+    const closed = new Promise<boolean>((done) => { second.on('close', () => done(true)); setTimeout(() => done(false), 2000) })
+    second.write('GET / HTTP/1.1\r\nHost: localhost\r\n\r\n')
+    expect(await closed).toBe(true)
+    let answer = ''
+    first.on('data', (d) => { answer += d })
+    first.write('GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n')
+    await new Promise((done) => first.on('close', done))
+    expect(answer).toMatch(/^HTTP\/1\.1 200/)
+  } finally {
+    one.closeAllConnections()
+    await new Promise((done) => one.close(done))
+  }
+  for (const bad of ['0', '', 'many', '1.5', '9'.repeat(309)]) {
     vi.stubEnv('MAX_CONNECTIONS', bad)
     await expect(serve({ root, port: 0, host: '127.0.0.1' })).rejects.toThrow(`MAX_CONNECTIONS: a whole number of connections, 1 or more, not ${JSON.stringify(bad)}`)
   }
