@@ -6,6 +6,7 @@
 @import endpointRunner from './endpoint-runner.tscl'
 <script lang="ts">
   import { browser } from 'clarusjs/runtime'
+  import { rovingFocus } from '@clarusjs/ui-primitives/roving-focus.js'
   import { bridge, EVENTS } from '#devtools/bridge.ts'
   import { routeBadge, routeTone, runsOf, visible, type DevRoute, type Tone } from '#devtools/inspect.ts'
   import { withBase } from '#devtools/runner.ts'
@@ -134,7 +135,7 @@
       <p class="dt-empty">No {{ noneOf }} matches "{{ query }}"</p>
     }
   }
-  <ul class="dt-rows" aria-label="Routes" [hidden]="!shownRows.length">
+  <ul class="dt-rows" aria-label="Routes" [use]="(el) => rovingFocus(el, { items: '.dt-row', orientation: 'vertical', loop: false })" [hidden]="!shownRows.length">
     @for (row of shownRows; track row.key) {
       <li>
         <button type="button" class="dt-row" [data-key]="row.key" [aria-current]="row.key === selected ? 'true' : null" (click)="choose(row.key)"><span class="dt-mono dt-grow">{{ row.pattern }}</span> <span class="dt-badge" [data-tone]="row.tone">{{ row.badge }}</span></button>

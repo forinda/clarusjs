@@ -4,6 +4,7 @@
 --}}
 <script lang="ts">
   import { browser } from 'clarusjs/runtime'
+  import { rovingFocus } from '@clarusjs/ui-primitives/roving-focus.js'
   import { bridge, EVENTS } from '#devtools/bridge.ts'
   import { visible } from '#devtools/inspect.ts'
   import { statusTone } from '#devtools/runner.ts'
@@ -87,7 +88,7 @@
   } @else if (!shownRows.length && !alone) {
     <p class="dt-empty">No request matches "{{ query }}"</p>
   }
-  <ul class="dt-rows" aria-label="Requests" [hidden]="!shownRows.length">
+  <ul class="dt-rows" aria-label="Requests" [use]="(el) => rovingFocus(el, { items: '.dt-row', orientation: 'vertical', loop: false })" [hidden]="!shownRows.length">
     @for (row of shownRows; track row.key) {
       <li>
         <button type="button" class="dt-row dt-request" [data-key]="row.key" [aria-current]="row.key === selected ? 'true' : null" (click)="choose(row.key)">

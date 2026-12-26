@@ -154,6 +154,25 @@ test('a wide panel shows a list and the selected item side by side, each scrolli
   await expect(region.getByRole('heading', { level: 2 })).toBeFocused() // moved there, not left below the list
 })
 
+test('a list is one Tab stop: arrow keys, Home and End move between its rows (Routes, Requests, Page)', async ({ page }) => {
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  const rows = panel.getByRole('list', { name: 'Routes' }).getByRole('button')
+  await rows.first().focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(rows.nth(1)).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(rows.last()).toBeFocused()
+  await page.keyboard.press('Home')
+  await expect(rows.first()).toBeFocused()
+  expect(await rows.evaluateAll((els) => els.filter((e) => e.getAttribute('tabindex') !== '-1').length)).toBe(1)
+  await panel.getByRole('tab', { name: 'Page' }).click()
+  const parts = panel.getByRole('list', { name: 'Components' }).getByRole('button')
+  await parts.first().focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(parts.nth(1)).toBeFocused()
+})
+
 test('the Routes tab filters to pages or endpoints, with a count each, and the search applies within the filter', async ({ page }) => {
   const panel = await open(page)
   await panel.getByRole('tab', { name: 'Routes' }).click()

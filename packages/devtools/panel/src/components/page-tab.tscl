@@ -5,6 +5,7 @@
 @import uiSwitch from '@clarusjs/ui-primitives/switch.tscl'
 <script lang="ts">
   import { browser, effect } from 'clarusjs/runtime'
+  import { rovingFocus } from '@clarusjs/ui-primitives/roving-focus.js'
   import { buildTree, type TreeNode } from '#devtools/tree.ts'
   import { bridge, EVENTS } from '#devtools/bridge.ts'
   import { badgeOf, flatten, nameOf, show, toneOf, UNKNOWN, visible, type Tone } from '#devtools/inspect.ts'
@@ -144,7 +145,7 @@
       <p class="dt-empty">No component matches "{{ query }}"</p>
     }
   }
-  <ul class="dt-rows" data-tree aria-label="Components" [hidden]="!shownRows.length">
+  <ul class="dt-rows" data-tree aria-label="Components" [use]="(el) => rovingFocus(el, { items: '.dt-row', orientation: 'vertical', loop: false })" [hidden]="!shownRows.length">
     @for (row of shownRows; track row.key) {
       <li [data-depth]="row.depth">
         <button type="button" class="dt-row" [style]="'--depth: ' + row.depth" [data-depth]="row.depth" [title]="row.title" [data-key]="row.key" [aria-current]="row.key === selected ? 'true' : null" (click)="choose(row.key)" (mouseenter)="hover(row.key)" (mouseleave)="hover(-1)"><span class="dt-name dt-grow">{{ row.name }}</span> <span class="dt-badge" [data-tone]="row.tone">{{ row.badge }}</span></button>
