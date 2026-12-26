@@ -80,7 +80,7 @@ stateDiagram-v2
 ## When a diagram beats an image
 
 - **A diagram:** when it's about the code, and will change with it. Its source is text in the page: a review shows what changed, search finds its labels, screen readers read them, and it follows the theme. There's no file to redraw.
-- **An image:** for a screenshot, an illustration, or a layout where where things sit is the point. An image costs no JavaScript; a page with a diagram loads Mermaid, a large script (only on that page, and only when a diagram is about to show).
+- **An image:** for a screenshot, an illustration, or a layout where the position of things is the point is the point. An image costs no JavaScript; a page with a diagram loads Mermaid, a large script: for a flowchart, about 36 files and 180 KB compressed (470 KB uncompressed) with Mermaid 13, once per page, and only when a diagram is about to show.
 - **Neither:** a list or a table, when the relationships are a line each. The page above (`page.md` → `.tscl` → …) could be a sentence; it's a diagram because it branches.
 
 Without the option, a ` ```mermaid ` block is code like any other, so a page can still show Mermaid's syntax: write it as ` ```text `, or turn the option off. Your own component works too: it gets `<pre class="mermaid">` with the source as its sibling, inside `.mermaid-diagram`.

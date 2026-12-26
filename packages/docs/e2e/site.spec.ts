@@ -4765,6 +4765,21 @@ test('user: in the guide, long words and code lines wrap inside the composer; no
   }
 })
 
+test('#914·12: a flowchart loads at most 560 KB of JavaScript for Mermaid (472 KB with Mermaid 13), and none before it shows', async ({ page }) => {
+  const bytes: number[] = []
+  page.on('response', async (r) => { if (r.url().endsWith('.js')) bytes.push((await r.body().catch(() => Buffer.alloc(0))).length) })
+  await page.goto('/docs-sites/versioned-docs')
+  await expect(page.locator('.mermaid-diagram')).toHaveCount(1)
+  await page.waitForLoadState('networkidle')
+  const before = bytes.length
+  await page.locator('.mermaid-diagram').scrollIntoViewIfNeeded()
+  await expect(page.locator('.mermaid-diagram')).toHaveAttribute('data-state', 'drawn')
+  await page.waitForLoadState('networkidle')
+  const diagram = bytes.slice(before).reduce((a, n) => a + n, 0)
+  expect(diagram).toBeGreaterThan(100_000) // Mermaid did load here, not before
+  expect(diagram).toBeLessThan(560_000) // an upgrade that brings back the old weight (2.28 MB with Mermaid 11) fails
+})
+
 test('a ```mermaid block is drawn as a diagram when it scrolls into view, every load, after navigation, and again in dark mode', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
