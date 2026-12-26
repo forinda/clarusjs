@@ -212,9 +212,9 @@ test("review: __clData(doc) installs a fragment's page data, which the swapped-i
   expect((globalThis as { __clSent?: unknown }).__clSent).toEqual({ who: 'Ada' })
 })
 
-test('#1857 review: a kept island whose import failed retries with the new page\'s props read through the new page\'s table', async () => {
+test('#1857 review: a kept island whose import failed retries with the new page\'s props read through the new page\'s table, its own state through its own', async () => {
   const ref = '{&quot;rows&quot;:{&quot;$cl&quot;:&quot;r&quot;,&quot;v&quot;:0}}'
-  document.body.innerHTML = `<aside><cl-island c="kept" src="/kept.js" p="${ref}"></cl-island></aside><main><script type="application/json" id="cl-data">{"t":[["old"]]}</script></main>`
+  document.body.innerHTML = `<aside><cl-island c="kept" src="/kept.js" p="${ref}" s="${ref}"></cl-island></aside><main><script type="application/json" id="cl-data">{"t":[["old"]]}</script></main>`
   const attach = vi.fn()
   let online = false
   const load = async () => { if (!online) throw new Error('offline'); return { attach } }
@@ -229,5 +229,6 @@ test('#1857 review: a kept island whose import failed retries with the new page\
   online = true
   await attachAll(document, load)
   expect(attach.mock.calls[0]![1]).toEqual({ rows: ['new'] })
+  expect(attach.mock.calls[0]![2]).toEqual({ rows: ['old'] }) // fragment navigation keeps its s
   error.mockRestore()
 })

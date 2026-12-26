@@ -121,6 +121,7 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
     // Read last: a parent may have passed new props meanwhile (#524).
     table((el as Held).__cl_t ?? rows) // the table of the page it came with
     props = parse(el.getAttribute('p') ?? '{}') as Record<string, unknown>
+    table((el as Held).__cl_ts ?? (el as Held).__cl_t ?? rows) // its state, kept from the page it came with
     const s = el.getAttribute('s')
     state = s === null ? undefined : (parse(s) as Record<string, unknown>)
   } catch (err) {
@@ -175,7 +176,7 @@ let block: Element | undefined
 let rows: unknown[] = [] // its table
 // The table each island came with: one that attaches later (idle, visible, interaction) outside a swapped region reads
 // its own page's, not the next one's
-type Held = Element & { __cl_t?: unknown[] }
+type Held = Element & { __cl_t?: unknown[]; __cl_ts?: unknown[] }
 const data = (doc: Document, keep?: 1) => {
   const b = [...doc.querySelectorAll('script#cl-data')].pop()
   if (b == block || (keep && !b)) return
@@ -266,6 +267,8 @@ function arrive(root: ParentNode, kept: 1 | Map<Element, unknown>): void {
   data(next.ownerDocument, 1) // a fragment's: its references are to its own table
   // its new props are the fragment's: taken here, or, refused, by the loader's retry (#1857 review: fragment navigation
   // leaves them on an island whose import failed)
+  // its state stays (fragment navigation replaces p only), read through its own page's table
+  ;(el as Held).__cl_ts ??= (el as Held).__cl_t
   ;(el as Held).__cl_t = rows
   // Not attached yet but on its way: it takes the new props and attaches with them (#524).
   if (!attached.has(el) && !loading.has(el)) return false
