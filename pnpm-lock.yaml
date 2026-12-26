@@ -545,6 +545,9 @@ importers:
       '@codemirror/view':
         specifier: ^6.44.3
         version: 6.44.3
+      '@fontsource/noto-sans-math':
+        specifier: 5.3.1
+        version: 5.3.1
       '@iconify-json/lucide':
         specifier: ^1.2.168
         version: 1.2.168
@@ -1356,6 +1359,9 @@ packages:
 
   '@fontsource-variable/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
+
+  '@fontsource/noto-sans-math@5.3.1':
+    resolution: {integrity: sha512-OPBQBl13TcZmTnBlzOoxKYKVi1GJHGPm2wj8fd8pqtY5pwq+rnYk5cau+28AWW6KCBwHE25dI6E9gQXXnYfmtg==}
 
   '@hono/node-server@2.1.13':
     resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
@@ -5312,6 +5318,8 @@ snapshots:
   '@fontsource-variable/ibm-plex-sans@5.3.1': {}
 
   '@fontsource-variable/jetbrains-mono@5.3.1': {}
+
+  '@fontsource/noto-sans-math@5.3.1': {}
 
   '@hono/node-server@2.1.13(hono@5.0.4)':
     dependencies:

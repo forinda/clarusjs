@@ -554,6 +554,10 @@ details.custom-block[open] > summary { margin-bottom: 8px; }
 .code-group > .code-block { order: 1; width: 100%; display: none; margin: 0; }
 .code-group > input:checked + label + .code-block { display: grid; }
 .code-group > .code-block::before { border-top-left-radius: 0; }
+/* MathML from Temml (a site's markdown-it plugin): the columns of aligned and of arrays, which Temml marks and leaves to
+   its stylesheet; without these every cell is centred and the = signs don't line up (#1852). */
+math .tml-right { text-align: right; }
+math .tml-left { text-align: left; }
 /* code-tabs' root: a box of no size, out of the group's layout, that attach="visible" can see (#1849) */
 .td-code-tabs { position: absolute; }
 /* ::: code-group :scroll (or codeGroups: 'scroll' in the theme config, unless the group says :wrap): the tabs on one row

@@ -1828,6 +1828,12 @@
   .code-group > .code-block::before {
     border-top-left-radius: 0;
   }
+  math .tml-right {
+    text-align: right;
+  }
+  math .tml-left {
+    text-align: left;
+  }
   .td-code-tabs {
     position: absolute;
   }
