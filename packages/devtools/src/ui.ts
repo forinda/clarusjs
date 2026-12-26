@@ -307,16 +307,18 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
   // Stretched from an edge or corner: the opposite side stays; no smaller than its minimum, kept inside the page.
   // ponytail: pointer only; the size setting (S, M, L) and the remembered box are the keyboard's way to a bigger panel
   const MIN_W = 320, MIN_H = 240
-  let stretch: { edge: string; x: number; y: number; r: DOMRect } | undefined
+  // One pointer owns a stretch: another touch meanwhile is ignored, and so are its moves and release (#1864 review)
+  let stretch: { id: number; edge: string; x: number; y: number; r: DOMRect } | undefined
   for (const handle of drawer.querySelectorAll<HTMLElement>('.edge')) {
     handle.addEventListener('pointerdown', (e) => {
       e.preventDefault()
-      stretch = { edge: handle.dataset.edge!, x: e.clientX, y: e.clientY, r: drawer.getBoundingClientRect() }
-      handle.setPointerCapture(e.pointerId)
+      if (stretch) return
+      stretch = { id: e.pointerId, edge: handle.dataset.edge!, x: e.clientX, y: e.clientY, r: drawer.getBoundingClientRect() }
+      try { handle.setPointerCapture(e.pointerId) } catch {} // a pointer already gone: the moves still come while it's over the edge
       drawer.classList.add('moving')
     })
     handle.addEventListener('pointermove', (e) => {
-      if (!stretch) return
+      if (stretch?.id !== e.pointerId) return
       const { edge, r } = stretch
       let { left, top, right, bottom } = r
       const minW = Math.min(MIN_W, innerWidth), minH = Math.min(MIN_H, innerHeight)
@@ -326,8 +328,8 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
       if (edge.includes('s')) bottom = Math.min(innerHeight, Math.max(top + minH, r.bottom + e.clientY - stretch.y))
       Object.assign(drawer.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` })
     })
-    const let_go = () => {
-      if (!stretch) return
+    const let_go = (e: Event) => {
+      if (stretch?.id !== (e as PointerEvent).pointerId) return
       stretch = undefined
       drawer.classList.remove('moving')
       saveWindow()

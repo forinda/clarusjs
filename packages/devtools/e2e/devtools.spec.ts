@@ -734,3 +734,24 @@ test('the window stretches from its edges and corners: the opposite side stays, 
   await page.getByRole('button', { name: 'clarusjs devtools' }).click()
   expect(await win.boundingBox()).toEqual(kept)
 })
+
+// #1864 review: one pointer owns a stretch: a second touch on another edge is ignored, and its release doesn't end it
+test('a second pointer on another edge neither takes over nor ends a stretch', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page)
+  const win = page.getByRole('complementary', { name: 'clarusjs devtools' })
+  const before = (await win.boundingBox())!
+  await page.locator('clarusjs-devtools').evaluate((host, b) => {
+    const edge = (e: string) => host.shadowRoot!.querySelector<HTMLElement>(`.edge[data-edge="${e}"]`)!
+    const at = (el: HTMLElement, type: string, id: number, x: number, y: number) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true }))
+    const y = b.y + b.height / 2
+    at(edge('w'), 'pointerdown', 1, b.x, y) // the first touch: the left edge
+    at(edge('e'), 'pointerdown', 2, b.x + b.width, y) // a second: the right edge
+    at(edge('e'), 'pointerup', 2, b.x + b.width, y) // the second lets go
+    at(edge('w'), 'pointermove', 1, b.x - 100, y) // the first goes on: the left edge 100px out
+    at(edge('w'), 'pointerup', 1, b.x - 100, y)
+  }, before)
+  const after = (await win.boundingBox())!
+  expect(Math.round(after.x)).toBe(Math.round(before.x - 100))
+  expect(Math.round(after.x + after.width)).toBe(Math.round(before.x + before.width))
+})
