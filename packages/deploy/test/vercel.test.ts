@@ -125,6 +125,11 @@ test('routes: static pages (with and without the slash), redirects, headers, ser
   expect(moved.status).toBe(301)
   expect(moved.headers.Location).toBe('/about')
   // A server route with the slash: redirected too (308 keeps a write's method and body).
+  // Security: a path with an empty segment or a backslash never redirects: //evil.example would be another host
+  for (const path of ['//evil.example/', '/\\evil.example/', '/a//b/']) {
+    const r = await emulate(output, fn, `https://site.example${path}`)
+    expect(r.headers.Location, path).toBeUndefined()
+  }
   const account8 = await emulate(output, fn, 'https://site.example/account/8/')
   expect([account8.status, account8.headers.Location]).toEqual([308, '/account/8'])
   const account = await emulate(output, fn, 'https://site.example/account/7')

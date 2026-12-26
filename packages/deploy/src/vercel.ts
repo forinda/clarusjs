@@ -70,7 +70,8 @@ function writeVercelOutput({ root, client, server: { dir: server }, serverRoutes
     // canonical, the sitemap and links write it. The base's root keeps its slash: rewritten to its page.
     // ponytail: Vercel keeps the query on a redirect route; a path outside the base is left to the 404.
     ...(prefix ? [{ src: `^${escape(prefix)}/$`, dest: prefix, continue: true }] : []),
-    { src: `^${escape(prefix)}(/.+)/$`, status: 308, headers: { Location: `${prefix}$1` } },
+    // Each segment non-empty, no backslash: //evil.example/ would redirect to //evil.example, another host.
+    { src: `^${escape(prefix)}((?:/[^/\\\\]+)+)/$`, status: 308, headers: { Location: `${prefix}$1` } },
     { handle: 'filesystem' },
     ...serverRoutes.map((route) => ({ src: vercelSource(route, prefix, fragments), dest: `/${FUNCTION}` })),
     // A server-rendered 404 page: what no file or server route answers goes to the function, which renders it.
