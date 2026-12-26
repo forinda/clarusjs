@@ -866,7 +866,7 @@ $ clarusjs explain /users/42
 - **Data** comes from the `clarusjs` plugin's `api` (routes, endpoints, the page graph, scope ids to files), which the devtools plugin reads. `clarusjs` gains no option and no dependency for it.
 - **Transport** is Vite's HMR channel with custom events (`clarusjs:devtools` for requests, `clarusjs:routes` when the route list changes). Nothing else listens on a port.
 - **In the page**, the dev server injects one script (where it injects `@vite/client`) when the devtools plugin is present: a toggle button and an element picker. The picker is plain DOM code in a shadow root and doesn't use the app's runtime. Everything else it needs is already in the HTML: `cl-c-<id>` classes on every component, and `<cl-island c src p s a>` with `data-cl-ready` or `data-cl-error`. The HTML contract (§5) doesn't change.
-- **The panel** is a clarusjs app, prebuilt into the package and served at `/__clarusjs/devtools/` in a same-origin iframe, so its CSS, scripts and islands stay apart from the page's loader.
+- **The panel** is a clarusjs app, prebuilt into the package and served at `/__clarusjs/devtools/` in a same-origin iframe, so its CSS, scripts and islands stay apart from the page's loader. It reaches the page only through the bridge (`src/bridge.ts`, `window.__clarusjsDevtools`, set by `src/ui.ts`): plain data in and out, the page's answers as promises, events through `on()`. The page reads its own DOM (the component tree, the head) and names each node by an id, so no element crosses over. A panel in another window, such as a browser extension's, can then use the same bridge through messages.
 
 Rules, each a test:
 

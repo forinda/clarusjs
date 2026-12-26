@@ -26,6 +26,19 @@ export function configurePreview(server: PreviewServer): () => void {
       return res.end('Bad Request: malformed URL')
     }
     const inBase = url === base.slice(0, -1) ? '/' : url.startsWith(base) ? '/' + url.slice(base.length) : undefined
+    // One URL per page (SEO), as `clarusjs serve` answers: a built page's path with a trailing slash is a 301 to it without.
+    // ponytail: built pages only; a server route's slash form is answered as it is (serve redirects it too).
+    const read = req.method === 'GET' || req.method === 'HEAD'
+    // A page's <path>.html copy (written for static hosts) too: a 301 to the page, so its _headers rules apply.
+    // Only a path already in its one form (no //, \, dot segments): //x/ would redirect to //x, another host.
+    const cut = inBase === undefined || inBase === '/' ? 0 : inBase.endsWith('/') ? 1 : /[^/]\.html$/.test(inBase) ? 5 : 0
+    const page = cut && resolve(outDir, `.${inBase!.slice(0, -cut)}/index.html`)
+    if (read && page && canonical(url) === url && !/\/\/|\\/.test(url) && page.startsWith(outDir + sep) && existsSync(page)) {
+      const query = (req.url ?? '').split(/\?(.*)/s)[1]
+      res.statusCode = 301
+      res.setHeader('location', (req.url ?? '/').split('?')[0]!.slice(0, -cut) + (query === undefined ? '' : `?${query}`))
+      return res.end()
+    }
     if (inBase !== undefined) {
       // A built page wins; anything else (assets, /x.css) falls through to Vite's static files.
       const file = resolve(outDir, `.${inBase.replace(/\/?$/, '/')}index.html`)

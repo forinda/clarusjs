@@ -61,3 +61,9 @@ test('filter: every word matches, case aside; a match keeps the rows above it in
   // flat lists (routes): depth 0 everywhere
   expect(visible([{ text: '/items/[id] page', depth: 0 }, { text: '/api/ping endpoint GET', depth: 0 }], 'get')).toEqual([false, true])
 })
+
+test('byPath: routes by path for reading, numbers compared as numbers (page-4 before page-39), / first', async () => {
+  const { byPath } = await import('../src/inspect.ts')
+  const patterns = ['/guide/page-39', '/api/ping', '/guide/page-4', '/', '/guide/[slug]', '/Guide/b', '/guide/page-10']
+  expect([...patterns].sort(byPath)).toEqual(['/', '/api/ping', '/guide/[slug]', '/Guide/b', '/guide/page-4', '/guide/page-10', '/guide/page-39'])
+})

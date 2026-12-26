@@ -144,7 +144,9 @@ test('#1625: as a middleware, a path that only normalizes to another (/x/../admi
   try {
     // and an escaped slash or backslash (#1711 review): /admin%2fsecret/ misses a host's /admin guard
     for (const path of ['/x/../admin/', '//admin/', '/%61dmin/', '/admin/./', '/admin%2fsecret/', '/admin%2Fsecret/', '/admin%5csecret/']) expect([path, await status(path)]).toEqual([path, 400])
-    expect(await status('/admin/')).toBe(200)
+    expect(await status('/admin')).toBe(200)
+    expect(await status('/admin/')).toBe(301) // one URL per page: to /admin
+    expect(await status('/admin/secret.html')).toBe(301) // its static-host copy: to /admin/secret, where a guard sees it
     expect(await status('/files/my%20doc')).toBe(200) // an escaped space is no other path: left to the host (next())
   } finally { await close() }
 }, 120_000)

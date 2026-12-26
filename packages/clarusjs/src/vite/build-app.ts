@@ -146,7 +146,11 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     }
     // The pages step (BuildStep): site files, before the CSP, _headers, secret check and precompression.
     const hooks = plugins.hooks ?? []
-    let flat = false // asked for in the pages step; written after its last hook, so every change reaches the copies
+    // Every site's pages as <path>.html too (SEO: one URL per page): a static host that serves a folder's index.html at
+    // /path/ and redirects /path to it (Netlify, Cloudflare, GitHub Pages) serves the canonical /path instead, and
+    // redirects /path/ to it, with no host plugin. Written after the pages step's last hook, so every change reaches
+    // the copies; a plugin's writeFlatPages() asks for what is done anyway.
+    const flat = true
     const siteBuild = (step: BuildStep, owner: string): SiteBuild => {
       const final = (what: string) => {
         if (step === 'pages') throw new Error(`clarusjs: ${owner}: ${what}() in the pages step: _headers is written after it; read it in package`)
@@ -162,7 +166,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
           const page = step === 'pages' && /(^|\/)index\.html$/.test(path) ? `/${path.replace(/\/?index\.html$/, '')}` : undefined
           if (page && !routes.includes(page)) { routes.push(page); pageRoutes.push(page); markers.set(page, { out: false }) }
         },
-        writeFlatPages: () => { if (step === 'pages') flat = true; else writeFlatPages(out, routes, server.map((s) => s.route)) },
+        writeFlatPages: () => { if (step !== 'pages') writeFlatPages(out, routes, server.map((s) => s.route)) },
         readHeaders: () => (final('readHeaders'), readHeaders(out)), headersCode: () => (final('headersCode'), headersCode(out)),
       }
     }
