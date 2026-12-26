@@ -190,6 +190,10 @@ A non-2xx answer still throws with `status` and `data` (the server's error body)
 
 - **`run(input)` never rejects.** A failure lands in `error`, `onError` and `configure()`'s handler, so a click can't leave an unhandled error. **`runAsync(input)`** rejects, for `try`/`catch` or `await`ing one action after another.
 - **A second call with the same input while one runs joins it**: one request, the same answer, no double submit. A call with another input (the next row's delete) runs alongside it. With `concurrency: 'latest'`, a call cancels the ones in flight instead (a search as you type). With `concurrency: 'queue'`, each call waits for the ones before it (edits to one document, saved in order).
+
+Here three saves go out one after another, each put into a cached draft defined once with [`query()`](/reference/fetch#query) and changed in place with [`setIn()`](/reference/fetch#setin). Click them quickly: they arrive in order. Make one fail and the next ones still go; Cancel stops the one running and the ones waiting.
+
+<queue-demo />
 - **`abort()`, `timeout`, the callbacks and `meta`** work as they do for a resource. Created in an island, a call in flight is cancelled when the island goes away.
 - **Optimistic updates:** change what's shown first (`setData()` or a resource's `mutate()`), and put it back in `onError`.
 

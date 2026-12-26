@@ -1,0 +1,47 @@
+{{-- The Fetching guide's queue demo (#838): saves sent in order with action({ concurrency: 'queue' }), each one put
+     into the cached draft with setIn(). A save can be made to fail, and the queue cancelled. --}}
+<script lang="ts">
+  import { action } from 'clarusjs/fetch'
+  import { setIn } from 'clarusjs/fetch/cache'
+  import { draft } from '../queries/draft.ts'
+  let sent = state<string[]>([])
+  let failNext = state(false)
+  const doc = draft.resource(() => 1)
+  const save = action(async (title: string, { signal }) => {
+    await new Promise<void>((done, fail) => {
+      const t = setTimeout(done, 250)
+      signal.addEventListener('abort', () => { clearTimeout(t); fail(signal.reason) }, { once: true })
+    })
+    if (failNext) { failNext = false; throw new Error(`${title} failed`) }
+    sent = [...sent, title]
+    setIn(['demo-draft', 1] as never, ['title'], title) // only the title changes: the rest of the draft keeps its objects
+    return title
+  }, { concurrency: 'queue' })
+</script>
+
+<section class="demo-panel queue-demo">
+  <p>
+    <button type="button" (click)="save.run('First')">Save “First”</button>
+    <button type="button" (click)="save.run('Second')">Save “Second”</button>
+    <button type="button" (click)="save.run('Third')">Save “Third”</button>
+    <button type="button" (click)="save.abort()" [disabled]="!save.pending">Cancel</button>
+    <label><input type="checkbox" [(checked)]="failNext" /> Fail the next save</label>
+  </p>
+  <p aria-live="polite">
+    <output data-part="title">Title: {{ doc.value?.title ?? '…' }}</output>
+    @if (save.pending) { <span class="demo-muted"> · saving…</span> }
+    @if (save.error) { <span data-part="error"> · {{ String((save.error as Error).message) }}</span> }
+  </p>
+  <ol data-part="sent">
+    @for (t of sent; track $index) { <li>{{ t }}</li> }
+  </ol>
+</section>
+
+<style>
+  .queue-demo p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+</style>

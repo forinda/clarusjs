@@ -242,13 +242,17 @@ export const user = query('user', (id: number, { signal }) => json<User>(`/api/u
 
 ```tscl
 <script lang="ts">
+  import { request } from 'clarusjs/fetch'
   import { user } from '../queries.ts'
   const { id } = defProps<{ id: number }>()
   const u = user.resource(() => id)
   async function rename(name: string) {
     user.setData(id, (u) => ({ ...u!, name }))
-    await fetch(`/api/users/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) })
-    user.invalidate(id)
+    try {
+      await request(`/api/users/${id}`, { method: 'PATCH', body: { name } })
+    } finally {
+      user.invalidate(id) // the server's version wins, also if the request failed
+    }
   }
 </script>
 ```
