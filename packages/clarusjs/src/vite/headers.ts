@@ -56,9 +56,11 @@ export function headerConflicts(headers: HeaderRules, assetsDir: string): string
 export function writeHeaders(out: string, headers: HeaderRules, prefix: string, assetsDir: string): void {
   checkHeaders(headers)
   // Every build writes a page's <path>.html copy, which a static host may serve as it is: a rule for a page's exact
-  // path ending in a literal segment, no extension) covers its copy too. A rule ending in a wildcard ('/admin/*') or a
-  // placeholder ('/blog/:slug', a whole segment: 'hello.html' too) covers the copies already.
-  const copies = Object.entries(headers).filter(([pattern]) => /\/[^/*.:][^/*.]*$/.test(pattern)).map(([pattern, set]) => [`${pattern}.html`, set] as const)
+  // path, one ending in a literal segment ('/admin', '/admin/', '/docs/v1.2'), covers its copy too. A rule ending in a
+  // wildcard ('/admin/*') or a placeholder ('/blog/:slug', a whole segment: 'hello.html' too) covers the copies already.
+  // One for a file ('/feed.xml.html') matches nothing: harmless.
+  const copies = Object.entries(headers).map(([pattern, set]) => [pattern.replace(/\/$/, ''), set] as const)
+    .filter(([pattern]) => /\/[^/*:][^/*]*$/.test(pattern) && !pattern.endsWith('.html')).map(([pattern, set]) => [`${pattern}.html`, set] as const)
   const rules = [...Object.entries(defaultHeaders(assetsDir)), ...Object.entries(headers), ...copies]
   const lines = rules.map(([pattern, set]) => `${prefix}${pattern}\n${Object.entries(set).map(([k, v]) => `  ${k}: ${v}\n`).join('')}`)
   const file = resolve(out, '_headers')
