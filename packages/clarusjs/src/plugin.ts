@@ -52,8 +52,9 @@ export interface SiteBuild {
   writeFile(path: string, text: string): void
   /**
    * Each page's `<path>/index.html` copied to `<path>.html`, for hosts that serve `/path` from it without a redirect.
-   * Since 0.42 every build makes them after the pages step's last hook, so in the pages step this does nothing more;
-   * in a later step it copies again (a page written since). Kept for plugins that also support older versions.
+   * Since 0.42 every build makes them after the pages step's last hook, so this does nothing more: a plugin that adds
+   * pages writes them in the pages step (then they are pages, copied with the rest). Kept for plugins that also support
+   * older versions.
    */
   writeFlatPages(): void
   /** The site's `_headers` rules (from the `headers` option and public/_headers). Final in the package step only. */
