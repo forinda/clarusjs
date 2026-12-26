@@ -196,3 +196,22 @@ test('#1846 review: a redirect to anything but http or https rejects', async () 
   expect(await (await r4.fetch(new Request('https://x.test/api/go?to=file'))).text()).toBe('TypeError')
   expect(outside).not.toHaveBeenCalled()
 })
+
+const r5 = createHandler({}, {
+  endpoints: {
+    '/src/pages/api/moved.ts': async () => ({ POST: () => new Response(null, { status: 307, headers: { location: '/api/echo' } }) }),
+    '/src/pages/api/echo.ts': async () => ({ POST: async ({ request }: any) => new Response(`${request.method} ${await request.text()}`) }),
+    '/src/pages/api/send.ts': async () => ({ GET: async ({ fetch, url }: any) => {
+      try {
+        const stream = url.searchParams.get('stream') === '1'
+        const body = stream ? new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('payload')); c.close() } }) : 'payload'
+        return new Response(await (await fetch('/api/moved', { method: 'POST', body, ...(stream ? { duplex: 'half' } : {}) })).text())
+      } catch (e) { return new Response((e as Error).name) }
+    } }),
+  },
+})
+
+test('#1846 review: a 307 sends a body it can send again (a string), and rejects for a stream, as fetch does', async () => {
+  expect(await (await r5.fetch(new Request('https://x.test/api/send'))).text()).toBe('POST payload')
+  expect(await (await r5.fetch(new Request('https://x.test/api/send?stream=1'))).text()).toBe('TypeError')
+})
