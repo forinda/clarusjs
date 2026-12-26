@@ -58,3 +58,21 @@ test("review: a load()'s in-process fetch is its own request: an endpoint's seed
   const html = await (await h.fetch(new Request('https://x.test/outer'))).text()
   expect(parse(JSON.stringify((JSON.parse(block(html)!) as { c: unknown }).c))).toEqual([[['seed-srv-user', 9], { id: 9 }]])
 })
+
+test('#837 P1: a seed or a sent store holding data an island was given refers to its one copy in the table', async () => {
+  const { island } = await import('../../src/runtime/server.ts')
+  const { state } = await import('../../src/runtime/signals.ts')
+  const { table } = await import('../../src/runtime/serialize.ts')
+  const picked = state<unknown>(null, { key: 'seed-ref-picked' })
+  const rows = Array.from({ length: 40 }, (_, i) => ({ id: i, name: `Shared row ${i}` }))
+  const h = createHandler({
+    '/src/pages/refs.tscl': async () => ({ render: () => { seed(user, 5, { id: 5, rows } as never); picked.set(rows); return island('list', '/l.js', { rows }, '') } }),
+  }, { modes: { '/refs': 'server' } })
+  const html = await (await h.fetch(new Request('https://x.test/refs'))).text()
+  expect(html.split('Shared row 39').length - 1).toBe(1)
+  const data = JSON.parse(block(html)!) as { t: unknown[]; c: unknown; s: unknown }
+  table(data.t)
+  expect(parse(JSON.stringify(data.c))).toEqual([[['seed-srv-user', 5], { id: 5, rows }]])
+  expect(parse(JSON.stringify(data.s))).toEqual({ 'seed-ref-picked': rows })
+  table([])
+})

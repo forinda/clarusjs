@@ -1488,6 +1488,8 @@ export function createHandler(
  */
 function withData(html: string, data: Table, sent?: Set<object>): string {
   if (!data.t.length && !sent?.size && !data.c.length) return html
+  // Data an island was given is its one copy in the table: a seed or a store holding it refers to it
+  const ref = (o: object) => data.refs.get(o)
   // sent stores by key, as the request left them (#836 P2); two stores with one key would be sent as one
   const named = new Map<string, object>()
   for (const x of sent ?? []) {
@@ -1495,9 +1497,9 @@ function withData(html: string, data: Table, sent?: Set<object>): string {
     if (named.has(key)) throw new Error(`[clarusjs] two stores have the key "${key}": each store sent to the browser needs its own`)
     named.set(key, x)
   }
-  const s = sent?.size ? `,"s":{${[...sent].map((x) => `${JSON.stringify((x as { key: string }).key)}:${toBrowser((x as { get(): unknown }).get(), (x as { key: string }).key)}`).join(',')}}` : ''
+  const s = sent?.size ? `,"s":{${[...sent].map((x) => `${JSON.stringify((x as { key: string }).key)}:${toBrowser((x as { get(): unknown }).get(), (x as { key: string }).key, undefined, ref)}`).join(',')}}` : ''
   // cache seeds (#838 P4), with the render time they are as old as
-  const c = data.c.length ? `,"c":${toBrowser(data.c, 'seed')},"at":${Date.now()}` : ''
+  const c = data.c.length ? `,"c":${toBrowser(data.c, 'seed', undefined, ref)},"at":${Date.now()}` : ''
   const block = `<script type="application/json" id="cl-data">${`{"t":[${data.t.join(',')}]${s}${c}}`.replace(/[<>&\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`)}</script>`
   const masked = maskRaw(html)
   const region = swapRegion(masked)
