@@ -119,7 +119,7 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
       if (await pending.get(inner)) throw 0 // it failed to load (even before its first await: a refused src)
     }
     // Read last: a parent may have passed new props meanwhile (#524).
-    table(tables.get(el) ?? rows) // the table of the page it came with
+    table((el as Held).__cl_t ?? rows) // the table of the page it came with
     props = parse(el.getAttribute('p') ?? '{}') as Record<string, unknown>
     const s = el.getAttribute('s')
     state = s === null ? undefined : (parse(s) as Record<string, unknown>)
@@ -175,24 +175,21 @@ let block: Element | undefined
 let rows: unknown[] = [] // its table
 // The table each island came with: one that attaches later (idle, visible, interaction) outside a swapped region reads
 // its own page's, not the next one's
-const tables = new WeakMap<Element, unknown[]>()
+type Held = Element & { __cl_t?: unknown[] }
 const data = (doc: Document, keep?: 1) => {
   const b = [...doc.querySelectorAll('script#cl-data')].pop()
   if (b == block || (keep && !b)) return
   block = b
-  let r: { s?: unknown; c?: unknown } = {}
-  rows = []
+  let r: { t?: unknown[]; s?: unknown; c?: unknown } = {}
+  let t: unknown[] = []
   try {
-    if (b) {
-      const { t = [], ...rest } = JSON.parse(b.textContent!) as { t?: unknown[] }
-      table(rows = t) // first: the stores and seeds may refer to it
-      r = decode(rest) as typeof r
-    }
+    // the table first: the stores and seeds may refer to it
+    if (b) ({ t = [], ...r } = JSON.parse(b.textContent!)), table(t), r = decode(r) as typeof r
   } catch (e) {
-    r = {}, rows = [] // not the right shape, or a value that can't be decoded: no page data
+    r = {}, t = [] // not the right shape, or a value that can't be decoded: no page data
     reportError(e)
   }
-  table(rows)
+  table(rows = t)
   Object.assign(globalThis, { __clSent: r.s, __clSeeds: r.c && { c: r.c, at: Date.now() } })
 }
 
@@ -214,7 +211,7 @@ export async function attachAll(root: ParentNode = document, load: Load = lastLo
   const now: Promise<unknown>[] = []
   for (const el of islands) {
     loading.add(el)
-    tables.has(el) || tables.set(el, rows)
+    ;(el as Held).__cl_t ??= rows
     const recorded = record(el)
     if ((el.getAttribute('a') ?? 'load') === 'load') {
       const p = attachOne(el, load, recorded)
@@ -269,7 +266,7 @@ function arrive(root: ParentNode, kept: 1 | Map<Element, unknown>): void {
   // Not attached yet but on its way: it takes the new props and attaches with them (#524).
   if (!attached.has(el) && !loading.has(el)) return false
   data(next.ownerDocument, 1) // a fragment's: its references are to its own table
-  tables.set(el, rows) // its new props are the fragment's
+  ;(el as Held).__cl_t = rows // its new props are the fragment's
   const p = next.getAttribute('p') ?? '{}'
   el.setAttribute('p', p)
   // Its paths for the forms engine (data-cl-path-<model>) move with it: a row removed above shifts the indexes.
