@@ -2,6 +2,7 @@
 // #1139: @clarusjs/editor/pm re-exports ProseMirror, the same copies the editor runs on, so an extension needs no
 // prosemirror-* of its own (a second copy breaks ProseMirror's identity checks).
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
 import * as pm from '../src/pm.ts'
@@ -41,4 +42,16 @@ test('it is a package export, in development and published', () => {
 test('#1514: the list commands are re-exported too, the copies the built-in lists use', async () => {
   const lists = await import('prosemirror-schema-list')
   for (const name of ['splitListItem', 'liftListItem', 'sinkListItem', 'wrapInList'] as const) expect((pm as Record<string, unknown>)[name], name).toBe(lists[name])
+})
+
+// #1859: ProseMirror's view stylesheet, through the editor package, so an app needs no prosemirror-view of its own for
+// it either. A copy (an export can't point into another package), kept identical to the version the editor runs on.
+test('#1859: pm.css is prosemirror-view\'s stylesheet, exported and published', () => {
+  const pkg = JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8'))
+  expect(pkg.exports['./pm.css']).toBe('./src/pm.css')
+  expect(pkg.publishConfig.exports['./pm.css']).toBe('./src/pm.css')
+  expect(pkg.files).toContain('src/pm.css')
+  const upstream = readFileSync(createRequire(import.meta.url).resolve('prosemirror-view/style/prosemirror.css'), 'utf8')
+  // a prosemirror-view update that changes it fails here: copy the new file to src/pm.css
+  expect(readFileSync(resolve(import.meta.dirname, '../src/pm.css'), 'utf8')).toBe(upstream)
 })

@@ -54,3 +54,23 @@ test('a client route can\'t use component loaders yet: a clear error', async () 
   const h = make('client', { '/src/components/stat.load.ts': () => ({}) })
   await expect(h.fetch(new Request('https://x.test/'))).rejects.toThrow(/component loaders don't run in client routes/)
 })
+
+// #854·6 and ·7: a server route's data can come from its layouts' and components' loaders, not only its page's own
+// load(); clarusjs explain (through the build's manifest) says so, and whether any of them reads cookies.
+test('#854: hasLoader and readsCookies see a route\'s layout and component loaders, not only its page\'s', async () => {
+  const reads = make('server', { '/src/pages/+layout.load.ts': ({ cookies }) => ({ who: cookies.get('who') }) }, false)
+  expect(await reads.hasLoader('/')).toBe(true)
+  expect(await reads.readsCookies('/')).toBe(true)
+  const quiet = make('server', { '/src/components/stat.load.ts': () => ({ label: 'Visits', value: 1 }) }, false)
+  expect(await quiet.hasLoader('/')).toBe(true)
+  expect(await quiet.readsCookies('/')).toBe(false)
+})
+
+test('#854·7: a comment that mentions cookies isn\'t reading them', async () => {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const load = function load() { /* no cookies here */ // nor cookies here
+    return { link: 'https://example.test/x' } }
+  const h = createHandler({ '/src/pages/index.tscl': async () => page }, { modes: { '/': 'server' }, data: { '/src/pages/index.load.ts': async () => ({ load: load as never }) } })
+  expect(await h.hasLoader('/')).toBe(true)
+  expect(await h.readsCookies('/')).toBe(false)
+})
