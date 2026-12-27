@@ -53,3 +53,22 @@ test('#838: on the server, a resource on a key this render seeded shows the seed
   expect(await h.fetch(new Request('https://x.test/other')).then((r) => r.text())).toContain('<b>null true</b>')
   expect(f).not.toHaveBeenCalled()
 })
+
+// #838 review: the seed is the request's own. A resource made while answering one request (a module first imported
+// then) lives on: the next request shows its own seed, or none, never the first one's.
+test('#838 review: a resource made during one request shows the next request its own seed, never the first one\'s', async () => {
+  const { query, seed } = await import('../../src/fetch/cache.ts')
+  const { createHandler } = await import('../../src/server/handler.ts')
+  const profile = query('server-seed-profile', async (id: number) => ({ id, name: 'fetched' }))
+  let kept: { value: unknown; loading: boolean; ready(): Promise<unknown> } | undefined
+  const show = async () => `<b>${JSON.stringify(kept!.value ?? null)} ${kept!.loading} ${JSON.stringify((await kept!.ready()) ?? null)}</b>`
+  const h = createHandler({
+    '/src/pages/ada.tscl': async () => ({ render: async () => { seed(profile, 1, { id: 1, name: 'Ada' }); kept ??= profile.resource(() => 1); return `<main>${await show()}</main>` } }),
+    '/src/pages/bo.tscl': async () => ({ render: async () => { seed(profile, 1, { id: 1, name: 'Bo' }); return `<main>${await show()}</main>` } }),
+    '/src/pages/none.tscl': async () => ({ render: async () => `<main>${await show()}</main>` }),
+  }, { modes: { '/ada': 'server', '/bo': 'server', '/none': 'server' } })
+  const page = (path: string) => h.fetch(new Request(`https://x.test${path}`)).then((r) => r.text())
+  expect(await page('/ada')).toContain('<b>{"id":1,"name":"Ada"} false {"id":1,"name":"Ada"}</b>')
+  expect(await page('/none')).toContain('<b>null true null</b>')
+  expect(await page('/bo')).toContain('<b>{"id":1,"name":"Bo"} false {"id":1,"name":"Bo"}</b>')
+})

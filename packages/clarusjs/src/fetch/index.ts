@@ -149,12 +149,14 @@ type Fetcher<T> = (ctx: { signal: AbortSignal }) => T | Promise<T> | undefined |
  * @see https://clarusjs.com/reference/fetch#resource
  */
 export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {}): Resource<T> {
-  // #838: on the server, a key this render seeded (seed() in load(), a loader or <script server>) renders the seed, as
-  // the browser starts from it
-  let start = options.initial
-  if (!browser && options.key && start === undefined) try { start = (globalThis as { __clScope?: { seeded?(key: unknown, hash: (k: unknown) => string): T | undefined } }).__clScope?.seeded?.(untrack(options.key), hash) } catch {} // a key that throws: loading
-  const value = state<T | undefined>(start)
-  const loading = state(!browser && start === undefined)
+  const value = state<T | undefined>(options.initial)
+  const loading = state(!browser && options.initial === undefined)
+  // #838: on the server, a key the render seeded (seed() in load(), a loader or <script server>) renders the seed, as
+  // the browser starts from it. Looked up from the request answered now on each read, never kept: a resource made
+  // during one request (a module first imported then) lives on, and must not show that request's seed to the next.
+  const seeded = (): T | undefined => {
+    if (!browser && options.key && options.initial === undefined) try { return (globalThis as { __clScope?: { seeded?(key: unknown, hash: (k: unknown) => string): T | undefined } }).__clScope?.seeded?.(untrack(options.key), hash) } catch {} // a key that throws: loading
+  }
   const error = state<unknown>(undefined)
   const tick = state(0) // refetch(): makes the effect run again, so the fetcher's signals are tracked anew
   let controller: AbortController | undefined
@@ -295,8 +297,8 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
     return Promise.resolve().then(() => pending)
   }
   return {
-    get value() { return read(value) },
-    get loading() { return read(loading) },
+    get value() { return seeded() ?? read(value) },
+    get loading() { return read(loading) && seeded() === undefined },
     get error() { return read(error) },
     refetch: () => refetch(1),
     abort() {
@@ -312,7 +314,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
     mutate(v) { if (browser) { if (entry) store(entry, v, ++entry.seq); else value.set(v) } },
     async ready() {
       for (let p; p !== pending; ) { p = pending; await p } // until no newer run started meanwhile
-      const v = untrack(value.get)
+      const v = seeded() ?? untrack(value.get)
       if (v === undefined && untrack(error.get) !== undefined) throw untrack(error.get)
       return v
     },
