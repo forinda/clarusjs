@@ -60,12 +60,19 @@
     return q ? all.filter((o) => (o.label + ' ' + (o.description ?? '')).toLowerCase().includes(q)) : all
   })
   const groups = derived(() => {
-    const out: { name: string; options: Option[] }[] = []
+    // key: the name and how many groups of that name came before (options of one group needn't be next to each other),
+    // so a group keeps its rows when filtering hides the groups before it
+    const out: { name: string; key: string; options: Option[] }[] = []
+    const seen = new Map<string, number>()
     for (const o of composed ? [] : shown) {
       const name = o.group ?? ''
       const last = out.at(-1)
       if (last && last.name === name) last.options.push(o)
-      else out.push({ name, options: [o] })
+      else {
+        const n = seen.get(name) ?? 0
+        seen.set(name, n + 1)
+        out.push({ name, key: `${n}:${name}`, options: [o] })
+      }
     }
     return out
   })
@@ -154,7 +161,7 @@
     (mousedown)="input ? $event.preventDefault() : null"
     [use]="wire"
   >
-    @for (g of groups; track $index) {
+    @for (g of groups; track g.key) {
       <div [role]="g.name ? 'group' : 'presentation'" [aria-labelledby]="g.name ? id + '-group-' + $index : false" data-part="listbox-group">
         @if (g.name) {
           <div role="presentation" [id]="id + '-group-' + $index" data-part="listbox-group-label">{{ g.name }}</div>
