@@ -286,7 +286,7 @@ test('#905: the first render is no navigation and goes to its #hash; later swaps
   }
   onNavigate(e as never, () => () => swapIn(page()))
   await handler()
-  expect(attach).toHaveBeenLastCalledWith(document.body, 1)
+  expect(attach).toHaveBeenLastCalledWith(document.body, new Map()) // navigated, nothing kept (#903·10)
   expect(replace).toHaveBeenCalledTimes(1)
 })
 
@@ -545,4 +545,23 @@ test('#1713 review: a cancelled swap keeps the shared sheet while the current sw
 test('#1791 review: an empty title template is none, as on the server: the page keeps its own title', async () => {
   await swapIn(doc('<html><head><title>L</title></head><body><cl-head data-cl-page><title>Pricing</title></cl-head></body></html>'), '')
   expect(document.title).toBe('Pricing')
+})
+
+// #903·10: a client route keeps data-cl-persist elements as fragments do: the same element, never out of the document
+// (moveBefore where there is one), its value and islands kept; the navigator's attach gets them as kept.
+test('#903·10: client routes keep data-cl-persist elements across a swap', async () => {
+  document.body.innerHTML = '<header><input id="q" data-cl-persist="q" value="typed"></header><h1>A</h1>'
+  const q = document.getElementById('q')!
+  const left: unknown[] = []
+  const observer = new MutationObserver((records) => { for (const r of records) for (const n of r.removedNodes) n == q && !q.isConnected && left.push(n) })
+  observer.observe(document.documentElement, { childList: true, subtree: true })
+  let navigated: unknown
+  ;(globalThis as { __clAttach?: unknown }).__clAttach = async (_root: unknown, n: unknown) => { navigated = n }
+  await swapIn(doc('<html><body><main><h1>B</h1><input data-cl-persist="q"></main></body></html>'))
+  observer.disconnect()
+  expect(document.body.innerHTML).toBe('<main><h1>B</h1><input id="q" data-cl-persist="q" value="typed"></main>')
+  expect(document.getElementById('q')).toBe(q)
+  expect(document.querySelectorAll('body')).toHaveLength(1)
+  expect(navigated).toBeInstanceOf(Map)
+  expect([...(navigated as Map<Element, Text>).keys()]).toEqual([q])
 })

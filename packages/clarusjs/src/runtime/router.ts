@@ -127,7 +127,21 @@ export async function swapIn(doc: Document, template = '%s', isCurrent: () => Pr
   for (const e of added) next.includes(e) || e.remove()
   added = [...(cur = next)]
   for (const e of doc.querySelectorAll('cl-head')) e.remove()
-  document.body.replaceWith(doc.body)
+  // Persisted elements are kept as fragments keep them (#903·10): each of the new page's spots takes the first live
+  // element with its key, which moves in once the new body is, never leaving the document (moveBefore where there is one).
+  // ponytail: a kept island keeps its old props (fragments give it the new page's, #903·2); the same __clUpdate here if asked.
+  const stay = new Map<Element, Text>(), old = document.body
+  for (const spot of doc.body.querySelectorAll('[data-cl-persist]')) {
+    const live = [...old.querySelectorAll(`[data-cl-persist="${CSS.escape(spot.getAttribute('data-cl-persist')!)}"]`)].find((e) => !stay.has(e))
+    if (live && doc.contains(spot)) { const at = new Text(); spot.replaceWith(at), stay.set(live, at) }
+  }
+  old.before(doc.body)
+  stay.forEach((at, live) => {
+    const p = at.parentNode as Node & { moveBefore?: Node['insertBefore'] }
+    p.moveBefore ? p.moveBefore(live, at) : at.before(live)
+    at.remove()
+  })
+  old.remove()
   // Its scripts run as on a server-rendered page (#904·8): parsed into another document they never would, so each
   // is made again (scripts.ts): the head's inline ones first, then the body's, as a load runs them; not waited for.
   swapped()
@@ -138,7 +152,8 @@ export async function swapIn(doc: Document, template = '%s', isCurrent: () => Pr
   // ponytail: a reload's position isn't restored (the browser gave up before the page was in); keep it in
   // sessionStorage on pagehide if that matters.
   if (!latest && location.hash) location.replace(location.hash)
-  await (globalThis as { __clAttach?: (root: ParentNode, navigated: number) => Promise<void> }).__clAttach?.(document.body, latest && 1) // 1: navigated (bytes)
+  // navigated, with the elements kept (as fragments pass them); 0 on the first render
+  await (globalThis as { __clAttach?: (root: ParentNode, navigated: unknown) => Promise<void> }).__clAttach?.(document.body, latest && stay)
 }
 
 const routes = globalThis.document?.getElementById('cl-routes')
