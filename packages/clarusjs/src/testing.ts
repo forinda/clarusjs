@@ -30,13 +30,13 @@ export type RenderOptions = {
 export type Rendered = {
   /** The element holding the server HTML, in `document.body`: query it as the visitor would see it. */
   container: HTMLElement
-  /** The component's own island (`<cl-island>`), or `null` for a component with no browser code. */
+  /** The component's own island (a top-level `<cl-island>`), or `null` for a component with no browser code, even with islands inside. */
   island: Element | null
   /** The values the islands sent with `emit()`, by event name, oldest first: `{ rate: [3, 1] }`. */
   emitted(): Record<string, unknown[]>
   /** The values the islands wrote to their models (`defModel()`), by model name, oldest first: `{ value: [3, 1] }`. */
   models(): Record<string, unknown[]>
-  /** Render the component with new props and give them to its island, state kept, as a parent re-rendering it would. */
+  /** Render the component with new props and give them to its island, state kept, as a parent re-rendering it would; a component with no island gets its new markup. */
   rerender(props: object): Promise<void>
   /** Remove the HTML and stop its islands: their effects and listeners are released. */
   unmount(): void
@@ -47,7 +47,7 @@ const mounted = new Set<() => void>()
 /**
  * Renders a component as a page would: its server HTML goes in the document, and the page's island loader attaches
  * every island in it, nested ones included, right away (whatever their `attach` mode). Import the component's server
- * side, `x.tscl?render`.
+ * side, `x.tscl?render`. Rejects when an island fails to load or attach (the loader logs why).
  * @example
  * ```ts
  * // @vitest-environment happy-dom
@@ -70,7 +70,8 @@ export async function render(component: Renderable, { props = {}, slots, options
   container.innerHTML = await component.render(props, slots, options)
   document.body.append(container)
   // What the islands send their parent bubbles up to here: recorded by name, before anything attaches
-  const sent: Record<'cl:event' | 'cl:model', Record<string, unknown[]>> = { 'cl:event': {}, 'cl:model': {} }
+  // (by names with no prototype: an event named toString or constructor is recorded as any other, #1872 review)
+  const sent: Record<'cl:event' | 'cl:model', Record<string, unknown[]>> = { 'cl:event': Object.create(null), 'cl:model': Object.create(null) }
   for (const type of ['cl:event', 'cl:model'] as const) {
     container.addEventListener(type, (e) => {
       const { name, value } = (e as CustomEvent<{ name: string; value: unknown }>).detail
@@ -80,8 +81,18 @@ export async function render(component: Renderable, { props = {}, slots, options
   // Each island module by its src, as the page loads it: in Vitest, a root-relative URL resolves from the project
   // ponytail: every island attaches at once; simulating attach="interaction" (attach on the first click) needs the loader's schedule() made public here
   if (attach) for (const el of container.querySelectorAll('cl-island[a]')) el.removeAttribute('a')
-  if (attach) await attachAll(container, (src) => import(/* @vite-ignore */ src))
-  const island = container.querySelector('cl-island')
+  if (attach) {
+    await attachAll(container, (src) => import(/* @vite-ignore */ src))
+    // An island that failed to load or attach fails the render (#1872 review), not a test that passes unwired: the
+    // loader logged why
+    const failed = [...container.querySelectorAll('cl-island:not([data-cl-ready])')].map((e) => e.getAttribute('c'))
+    if (failed.length) {
+      container.remove()
+      throw new Error(`render(): island ${failed.map((c) => `"${c}"`).join(', ')} did not attach (see the error logged above)`)
+    }
+  }
+  // The component's own island: a top-level one, not an island inside a component that has none (#1872 review)
+  const island = [...container.children].find((e) => e.localName == 'cl-island') ?? null
   const unmount = () => {
     mounted.delete(unmount)
     container.remove()
@@ -98,8 +109,10 @@ export async function render(component: Renderable, { props = {}, slots, options
       const fresh = document.createElement('div')
       fresh.innerHTML = await component.render(next, slots, options)
       const update = (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate
-      const to = fresh.querySelector('cl-island')
+      const to = [...fresh.children].find((e) => e.localName == 'cl-island')
+      // A component with no island of its own has no state to keep: its new markup goes in (#1872 review)
       if (island && to) update?.(island, to)
+      else if (!island) container.replaceChildren(...fresh.childNodes), attach && (await attachAll(container, (src) => import(/* @vite-ignore */ src)))
     },
     unmount,
   }
@@ -136,10 +149,12 @@ export function cleanup(): void {
  * @see https://clarusjs.com/guide/testing#test-islands-in-vitest
  */
 export function strip(html: string): string {
+  // Attributes and classes in tags only (#1872 review): text that reads like one stays
   return html
     .replace(/<!--[[\]][^>]*?-->/g, '')
     .replace(/<\/?cl-island\b[^>]*>/g, '')
-    .replace(/ data-cl-[\w-]+(?:="[^"]*")?/g, '')
-    .replace(/(\sclass="[^"]*)/g, (attr) => attr.replace(/\s*\bcl-c-[\w-]+/g, '').replace(/class="\s+/, 'class="'))
-    .replace(/ class=""/g, '')
+    .replace(/<[a-z][^>]*>/gi, (tag) => tag
+      .replace(/ data-cl-[\w-]+(?:="[^"]*")?/g, '')
+      .replace(/(\sclass="[^"]*)/g, (attr) => attr.replace(/\s*\bcl-c-[\w-]+/g, '').replace(/class="\s+/, 'class="'))
+      .replace(/ class=""/g, ''))
 }

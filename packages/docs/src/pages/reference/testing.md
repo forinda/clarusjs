@@ -20,7 +20,7 @@ import type { Rendered, RenderOptions } from 'clarusjs/testing'
 render(component: { render(props?, slots?, options?): string | Promise<string> }, options?: RenderOptions): Promise<Rendered>
 ```
 
-`component` is the component's server side: `import * as counter from './counter.tscl?render'`. Every island attaches right away, whatever its `attach` mode.
+`component` is the component's server side: `import * as counter from './counter.tscl?render'`. Every island attaches right away, whatever its `attach` mode. It rejects when an island fails to load or attach (the loader logs why), so a test never runs against an island that isn't wired.
 
 ### RenderOptions
 
@@ -36,10 +36,10 @@ render(component: { render(props?, slots?, options?): string | Promise<string> }
 | Member | What it is |
 |---|---|
 | `container` | The element holding the HTML, in `document.body` |
-| `island` | The component's own `<cl-island>`, or `null` for a component with no browser code |
+| `island` | The component's own `<cl-island>` (a top-level one), or `null` for a component with no browser code, even one with islands inside |
 | `emitted()` | The values the islands passed to `emit()`, by event name, oldest first: `{ rate: [3, 1] }` |
 | `models()` | The values the islands wrote to their models (`defModel()`), by name, oldest first |
-| `rerender(props)` | Renders the component with new props and gives them to its island, state kept |
+| `rerender(props)` | Renders the component with new props and gives them to its island, state kept. A component with no island gets its new markup |
 | `unmount()` | Removes the HTML and stops its islands' effects and listeners |
 
 ## cleanup()
@@ -56,4 +56,4 @@ Unmounts everything `render()` mounted. Call it after each test: `afterEach(clea
 strip(html: string): string
 ```
 
-The HTML without what clarusjs adds for the browser: hole and block markers, `<cl-island>` wrappers, `data-cl-*` attributes and `cl-c-` scope classes. For snapshots that change only when the markup a visitor sees does.
+The HTML without what clarusjs adds for the browser: hole and block markers, `<cl-island>` wrappers, and in tags, `data-cl-*` attributes and `cl-c-` scope classes (text that reads like one stays). For snapshots that change only when the markup a visitor sees does.
