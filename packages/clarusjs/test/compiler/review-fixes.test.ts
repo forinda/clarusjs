@@ -39,7 +39,7 @@ test('an event handler with a syntax error is a located build error', () => {
 
 test('a hole calling a script function that reads state is reactive', async () => {
   const ir = lowerSource('<script>\n  let count = state(1)\n  function fmt() { return count * 2 }\n</script>\n<b (click)="count++">{{ fmt() }}</b>')
-  expect(ir.nodes).toContainEqual({ kind: 'hole', expr: 'fmt()', reactive: true, index: 0 })
+  expect(ir.nodes).toContainEqual(expect.objectContaining({ kind: 'hole', expr: 'fmt()', reactive: true, index: 0 }))
   const island = await mount('<script>\n  let count = state(1)\n  function fmt() { return count * 2 }\n</script>\n<b (click)="count++">{{ fmt() }}</b>')
   island.querySelector('b')!.click()
   expect(island.querySelector('b')!.textContent).toBe('4')

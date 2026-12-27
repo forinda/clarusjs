@@ -2,7 +2,7 @@
 // (HTML for @if branches and @for rows rendered in the browser).
 import { FOR_IMPLICIT } from './parse.ts'
 import type { IRNode } from './ir.ts'
-import { renderName } from './shared.ts'
+import { mark, renderName } from './shared.ts'
 import { DROP_FALSE } from './class-style.ts'
 import { wrapExpr } from './script.ts'
 
@@ -54,7 +54,7 @@ export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: Server
     if (n.kind === 'attr' && n.prop?.custom) return `__cl_attrHtml(${JSON.stringify(n.name)}, ((__cl_v) => (typeof __cl_v === 'object' || typeof __cl_v === 'function' ? null : __cl_v))(${attrValue(n, rw.expr)})${tagArg(n)})`
     // #825 P6: a top-level element's class (it ends with the passed one, markRoots) through the app's classMerge
     if (n.kind === 'attr' && ctx?.merge && n.name === 'class' && 'parts' in n.value && (n.value.parts.at(-1) as { expr?: string })?.expr === '__cl_class') return `__cl_attrHtml("class", __cl_mergeClass(${attrValue(n, rw.expr)}, __cl_opts?.class))`
-    if (n.kind === 'attr') return `__cl_attrHtml(${JSON.stringify(n.name)}, ${attrValue(n, rw.expr)}${tagArg(n)})`
+    if (n.kind === 'attr') return `__cl_attrHtml(${JSON.stringify(n.name)}, ${mark(n.at, attrValue(n, rw.expr))}${tagArg(n)})`
     if (n.kind === 'if') {
       if (n.block === -1) {
         // Outside islands: a plain choice, no markers.
@@ -101,8 +101,8 @@ export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: Server
       const call = ctx?.island ? `__cl_sync(${plain}, ${JSON.stringify(n.name)}, ${JSON.stringify(ctx.island)})` : plain
       return n.region >= 0 ? `__cl_regionHtml(${n.region}, () => ${call})` : call
     }
-    if (n.json) return `__cl_json(${wrapExpr(rw.expr(n.expr))})`
-    const value = `__cl_escape(${wrapExpr(rw.expr(n.expr))})`
+    if (n.json) return `__cl_json(${mark(n.at, wrapExpr(rw.expr(n.expr)))})`
+    const value = `__cl_escape(${mark(n.at, wrapExpr(rw.expr(n.expr)))})`
     return n.reactive ? `"<!--[${n.index}-->" + ${value} + "<!--]-->"` : value
   })
   if (ctx && (!ctx.island || (top?.top && nodes.some((n) => n.kind === 'slot'))) && mayWait(nodes)) return `__cl_join([${parts.join(', ')}])`

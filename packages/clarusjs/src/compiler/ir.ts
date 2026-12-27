@@ -12,7 +12,7 @@ import { propLocal } from './shared.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string; /** The server leaves it out when a parent passed this attribute (#830 P3). */ unless?: string }
-  | { kind: 'hole'; expr: string; reactive: boolean; index: number; json?: true } // index = -1 when not reactive; json: JSON-LD
+  | { kind: 'hole'; expr: string; reactive: boolean; index: number; json?: true; /** @internal Where it's written (its {{), for the source map (#884). */ at?: number } // index = -1 when not reactive; json: JSON-LD
   // children: content for the default slot; fills: content for named slots (@slot('name') { … }).
   // region: inside an island, a component whose props read state or that wraps content gets markers so the browser
   // can re-render it (-1 otherwise).
@@ -26,7 +26,7 @@ export type IRNode =
   // content: a textarea's value, written as its text in HTML (a value attribute means nothing there); the browser
   // still sets the property.
   // base: under Vite's base, a URL attribute's value gets it, or a spread's (or passed attributes') URL attributes.
-  | { kind: 'attr'; name: string; value: { expr: string } | { parts: (string | { expr: string })[] }; reactive: boolean; index: number; tag: string; skip?: string[]; where?: string; content?: true; base?: string; prop?: { name: string; only?: true; custom?: true }; own?: [string, string][] }
+  | { kind: 'attr'; name: string; value: { expr: string } | { parts: (string | { expr: string })[] }; reactive: boolean; index: number; tag: string; /** @internal Where it's written, for the source map (#884). */ at?: number; skip?: string[]; where?: string; content?: true; base?: string; prop?: { name: string; only?: true; custom?: true }; own?: [string, string][] }
   // [engine]="f": an element connected to a form from clarusjs/forms (marked data-cl-form="index").
   | { kind: 'connect'; expr: string; index: number }
   // A value read once for the nodes inside (a <select [value]>'s, an <option>'s): `name` is a generated __cl_ name.
@@ -47,7 +47,7 @@ export type IRNode =
   | { kind: 'for'; item: string; list: string; /** file:line:col: @for (item of list), for the server's errors (#842 P7) */ at: string; track: string | null; aliases: { name: string; of: string }[]; nodes: IRNode[]; empty: IRNode[] | null; block: number; transition?: { name: string | null; options: string | null } }
 // scope: which @if branch the element is in ("block.branch"); undefined at the top level.
 /** An element's (type.mods)="handler"; mods are #444's modifiers, as written. */
-export type IREvent = { index: number; type: string; handler: string; scope?: string; mods?: string[] }
+export type IREvent = { index: number; type: string; handler: string; scope?: string; mods?: string[]; /** @internal Where its attribute is written, for the source map (#884). */ at?: number }
 export type ComponentIR = {
   file: string
   name: string // basename without .tscl
@@ -651,7 +651,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       readExpr(node.expr, node.start)
       if (node.json) {
         if (stateful) fail('JSON-LD is rendered on the server: put it in a component with neither a <script> nor an @model (a layout or page)', node.start)
-        out.push({ kind: 'hole', expr: node.expr, reactive: false, index: -1, json: true })
+        out.push({ kind: 'hole', expr: node.expr, reactive: false, index: -1, json: true, at: node.start })
         return
       }
       const reactive = stateful && (referencesNames(node.expr, scriptScope) || referencesNames(node.expr, loopNames))
@@ -660,7 +660,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       if (rawText === 'style') fail(`{{ }} holes are not supported in a <style>: ${RAW_TEXT_INSTEAD.style}`, node.start)
       // Raw text can't hold update markers (#778): say what to write instead.
       if (reactive && rawText) fail(`reactive {{ }} inside <${rawText}> is not supported in an interactive component (raw text can't hold update markers): ${RAW_TEXT_INSTEAD[rawText] ?? 'compute it on the server'}`, node.start)
-      out.push({ kind: 'hole', expr: rowReadsFor(node.expr), reactive, index: reactive ? holeCount++ : -1 })
+      out.push({ kind: 'hole', expr: rowReadsFor(node.expr), reactive, index: reactive ? holeCount++ : -1, at: node.start })
       return
     }
     // <icon name="set:name" />: the icon as an <svg>, drawn now (a component imported as icon wins).
@@ -1076,7 +1076,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         // root-relative URL); the value keeps the shape it has without one.
         // A textarea's value is its text; a select's is the option marked `selected` (#831): neither has a value attribute.
         const content = (node.tag === 'textarea' || node.tag === 'select') && a.name === 'value'
-        const node_ = { kind: 'attr' as const, name: a.name, value: written, reactive, index: -1, tag: node.tag, ...(content ? { content: true as const } : {}), ...(base && isBaseAttr(a.name) ? { base } : {}), ...(prop ? { prop: { name: prop.name, ...(prop.only ? { only: true as const } : {}), ...(prop.custom ? { custom: true as const } : {}) } } : {}), ...(a.kind === 'prop' && a.own ? { own: a.own } : {}) }
+        // Mapped (#884) when the author wrote an expression in it: not the class and style the compiler adds (__cl_ names).
+        const authored = exprs.some((e) => !/^\(*__cl_/.test(e.expr.trim()))
+        const node_ = { kind: 'attr' as const, name: a.name, value: written, reactive, index: -1, tag: node.tag, ...(authored ? { at: a.start } : {}), ...(content ? { content: true as const } : {}), ...(base && isBaseAttr(a.name) ? { base } : {}), ...(prop ? { prop: { name: prop.name, ...(prop.only ? { only: true as const } : {}), ...(prop.custom ? { custom: true as const } : {}) } } : {}), ...(a.kind === 'prop' && a.own ? { own: a.own } : {}) }
         const joined = a.kind === 'prop' ? a.expr : `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')`
         if (content && node.tag === 'textarea') textareaValue = joined
         else if (content) selectValue = joined
@@ -1095,7 +1097,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       emitStatic(` data-cl-e="${index}"`)
       for (const a of elementEvents) {
         const { type, mods } = splitEvent(a.name)
-        events.push({ index, type, handler: a.kind === 'event' ? handlerStatements(rowHandler(a.expr)) : '', scope: scopeKey, ...(mods.length ? { mods } : {}) })
+        events.push({ index, type, handler: a.kind === 'event' ? handlerStatements(rowHandler(a.expr)) : '', scope: scopeKey, ...(mods.length ? { mods } : {}), at: a.start })
       }
     }
     emitStatic('>')

@@ -11,3 +11,10 @@ test('clarusjs check passes on the testing guide\'s app, tests included', () => 
   expect(`${run.stdout}${run.stderr}`.trim()).toBe('No errors.')
   expect(run.status).toBe(0)
 }, 60_000)
+
+// #1874 review: getting started's project (/guide/getting-started), its first test included.
+test('clarusjs check passes on getting started\'s project, its test included', () => {
+  const run = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', cli, 'check', '--strict', resolve(import.meta.dirname, 'getting-started')], { encoding: 'utf8' })
+  expect(`${run.stdout}${run.stderr}`.trim()).toBe('No errors.')
+  expect(run.status).toBe(0)
+}, 60_000)

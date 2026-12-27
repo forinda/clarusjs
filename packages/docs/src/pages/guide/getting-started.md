@@ -32,21 +32,13 @@ Keep the other fields `init` wrote, and the `dependencies` the installs added.
 
 ## Configure Vite
 
-```ts [vite.config.ts]
-import { defineConfig } from 'vite'
-import clarusjs from 'clarusjs/vite'
-
-export default defineConfig({ plugins: [clarusjs()] })
-```
+<<< ../../../test/getting-started/vite.config.ts [vite.config.ts]
 
 ## Write a page
 
 Every `.tscl` file under `src/pages` is a route: `src/pages/index.tscl` is `/`, and `src/pages/guide/intro.tscl` is `/guide/intro`.
 
-```tscl [src/pages/index.tscl]
-<h1>Hello</h1>
-<p>This page is plain HTML.</p>
-```
+<<< ../../../test/getting-started/src/pages/index.tscl [src/pages/index.tscl]
 
 That's a whole site. There's no `index.html` and no `main.ts`: pages are `.tscl` files, and clarusjs adds the scripts a page needs.
 
@@ -67,7 +59,21 @@ While the dev server runs, saving a file updates the open page in place: an isla
 
 **In VS Code**, install the [clarusjs extension](https://marketplace.visualstudio.com/items?itemName=forinda.clarusjs-vscode): highlighting, errors as you type, completion and hover in `.tscl` files, and snippets. Other editors: [Editor support](/guide/editor).
 
-Next: [project structure](/guide/project-structure) for where components, styles and data go, [layouts](/guide/layouts) for the page around your content, [icons](/guide/icons) to add any Iconify icon with no JavaScript, [testing](/guide/testing) for your first test, or the [Learn path](/learn/first-page) to build a site step by step.
+## Test it
+
+Add Vitest, and a `test` script to `package.json` (`"test": "vitest run"`):
+
+<pm [commands]="['add -D vitest']" />
+
+A `.tscl` file's `render()` gives the HTML it renders, so a test next to the page checks it:
+
+<<< ../../../test/getting-started/src/pages/index.test.ts [src/pages/index.test.ts]
+
+<pm [commands]="['run test']" />
+
+Vitest reads `vite.config.ts`, so tests compile `.tscl` files as the site does. [Testing](/guide/testing) has islands, pages with data, endpoints, the browser and CI.
+
+Next: [project structure](/guide/project-structure) for where components, styles and data go, [layouts](/guide/layouts) for the page around your content, [icons](/guide/icons) to add any Iconify icon with no JavaScript, or the [Learn path](/learn/first-page) to build a site step by step.
 
 ## From a Vite template
 

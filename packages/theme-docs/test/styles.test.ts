@@ -155,3 +155,10 @@ test('#1711 review: the popover sidebar, its drawer head and links, and the inli
   for (const s of ['.td-sidebar-head', '.td-sidebar-links']) expect(rule(s), s).toContain('background: var(--td-sidebar-bg)')
   expect(rule('.td-toc-inline')).toMatch(/background: var\(--td-toc-bg\); color: var\(--td-toc-fg\)/)
 })
+
+test('#916·9: the prose measure is a token, --content-measure, as in lessons: 70ch on docs pages unless a site sets it', () => {
+  // The source (the first test keeps the built src/theme.css equal to its build).
+  const css = readFileSync(resolve(root, 'src/styles/theme.css'), 'utf8')
+  expect(css).toContain('.td-docs .td-content :is(p, ul, ol, blockquote) { max-width: var(--content-measure, 70ch); }')
+  expect(css).not.toMatch(/max-width:\s*70ch/)
+})
