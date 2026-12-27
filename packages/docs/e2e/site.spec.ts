@@ -2035,6 +2035,13 @@ test('canonical URL and social cards from site.url; the card image exists', asyn
   await expect(head.locator('meta[property="og:description"]')).toHaveAttribute('content', /Write pages in Markdown/)
   await expect(head.locator('meta[property="og:image"]')).toHaveAttribute('content', 'https://clarusjs.com/og.png')
   await expect(head.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image')
+  // #852·4: its size, read from public/og.png at build time, and its alt
+  await expect(head.locator('meta[property="og:image:width"]')).toHaveAttribute('content', '1200')
+  await expect(head.locator('meta[property="og:image:height"]')).toHaveAttribute('content', '630')
+  await expect(head.locator('meta[property="og:image:alt"]')).toHaveAttribute('content', /^The clarus\.js logo/)
+  await expect(head.locator('meta[name="twitter:image:alt"]')).toHaveAttribute('content', /^The clarus\.js logo/)
+  const ld = JSON.parse((await head.locator('script[type="application/ld+json"]').textContent())!)
+  expect(ld.image).toBe('https://clarusjs.com/og.png')
   const png = await request.get('/og.png')
   expect(png.headers()['content-type']).toBe('image/png')
 })
