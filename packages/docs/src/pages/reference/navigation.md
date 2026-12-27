@@ -280,13 +280,24 @@ For CSS alone, `<html data-cl-navigating>` carries the phase.
 ## viewTransitions()
 
 ```ts
-viewTransitions(): void
+viewTransitions(options?: { reducedMotion?: boolean }): void
 ```
 
 Page changes run as view transitions where the browser has them (`document.startViewTransition`), so CSS `::view-transition-*` rules animate them. Elsewhere they stay instant, and so does a page change the browser already animated (`NavigateEvent.hasUAVisualTransition`, a swipe back on iOS or Android). Call it once, from any island's script. For an element inside a page (an `@if` branch entering and leaving), see [`@transition`](/guide/animations#transition) instead.
 
+Each transition carries two types {since=0.43.0}: the navigation's (`push`, `replace`, `reload` or `traverse`) and its direction (`back` for Back to an earlier entry, `forward` otherwise), so CSS can pick an animation:
+
+```css
+:active-view-transition-type(back)::view-transition-old(root) { animation-name: slide-out-right; }
+:active-view-transition-type(back)::view-transition-new(root) { animation-name: slide-in-left; }
+```
+
+Elements kept across pages (`data-cl-persist`) are named `match-element` while the transition runs, so each animates as itself rather than fading with the page. One with a `view-transition-name` of its own keeps it.
+
 ### Caveats
 
+- **Reduced motion:** when the visitor asks for less motion (`prefers-reduced-motion: reduce`), pages change at once. Pass `{ reducedMotion: true }` to keep the transition for them, for a crossfade gentle enough to keep.
+- **Types and names need a recent Chromium:** types since 125 (older versions run the transition without them) and `match-element` since 137.
 - **`beforeSwap` hooks run before the browser's snapshot,** and `afterSwap` hooks once the new page is in.
 
 ## beforeSwap()
