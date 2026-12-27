@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A key in a component spread written as an object literal (`<card [...]="{ tittle: 1 }" />`) that the component doesn't take, neither an input nor an attribute it passes to its root, is an error at the key, as it is written on the tag (#830).
 - A route folder's `./$types` also exports `LoadContext` and `RequestHandler` with the route's params, so a `load()` or an endpoint method is typed by its import alone (#896).
 - An endpoint that exports `fallback` is no longer taken for a helper module, and `api()` types the methods the file doesn't export as `fallback`'s handler (#896).
 - A `<slot>` with data directly in an island's `@for` row is no longer an error: it's a row template, and its fill is type-checked against what the slot passes (#1263).

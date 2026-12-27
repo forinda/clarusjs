@@ -576,3 +576,19 @@ test('#903·10: client routes keep data-cl-persist elements across a swap', asyn
   expect(navigated).toBeInstanceOf(Map)
   expect([...(navigated as Map<Element, Text>).keys()]).toEqual([q])
 })
+
+// #1875 review: the fills a page held for its islands (#1263, rowFills) are released once that page is swapped out
+// without its islands loading them; the new page's are kept, and those of a kept (data-cl-persist) island too
+test('#1875 review: a swap releases the fills held for islands no longer on the page', async () => {
+  const held = ((globalThis as { __clFills?: Map<string, unknown> & { n: number } }).__clFills ??= Object.assign(new Map(), { n: 0 }))
+  const k = (i: number) => `cl-fill:${i}`
+  const fill = () => ''
+  // the page shown before: two islands that never loaded their fills, one of them kept across the swap
+  const a = held.n++, b = held.n++
+  held.set(k(a), fill), held.set(k(b), fill)
+  document.body.innerHTML = `<cl-island c="x" src="/x.js" f='{"r":"${k(a)}"}'></cl-island><div data-cl-persist="kept"><cl-island c="y" src="/y.js" f='{"r":"${k(b)}"}'></cl-island></div>`
+  // the next page holds its own while it renders
+  const load = async () => ({ render: () => { const c = held.n++; held.set(k(c), fill); return `<cl-island c="z" src="/z.js" f='{"r":"${k(c)}"}'></cl-island><div data-cl-persist="kept"></div>` } })
+  expect(await show(...at('http://x/app'), now, undefined, load)).toBe(true)
+  expect([...held.keys()]).toEqual([k(b), k(b + 1)])
+})

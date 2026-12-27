@@ -201,6 +201,11 @@ export function generateTs(source: string, file: string, options: { loader?: str
   emit(`type __cl_HtmlAttr = ${[...HTML_ATTRS].filter((a) => !/^(class|style|for)$/.test(a)).map((a) => `'${a}'`).join(' | ')}\n`)
   emit(`type __cl_AttrOf<T extends string, P extends string> = P extends '...' ? __cl_Spread<T> | null | undefined : P extends 'class' ? __cl_Class : P extends \`class.\${string}\` ? unknown : P extends 'style' ? __cl_Style : T extends keyof HTMLElementTagNameMap ? P extends keyof HTMLElementTagNameMap[T] ? (HTMLElementTagNameMap[T][P] extends boolean ? boolean | null | undefined : ${text}) : ${text} : ${text}\n`)
   emit('declare function __cl_attr<T extends string, P extends string>(value: __cl_AttrOf<T, P>): void\n')
+  // A component spread's keys (#830·P2): each one the child takes, else an object type whose one key names the key and
+  // the tag (a text type would meet a literal value and reduce the whole object to never). A numeric key is the input
+  // of its name ({ 42: x }, '42'); a computed key typed as string (an index signature) and a symbol are skipped, and the
+  // literal's other keys still checked (#1875 review).
+  emit('declare function __cl_keys<T, N extends string>(): <V extends object | null | undefined>(value: V & NoInfer<V extends object ? { [K in keyof V as K extends symbol ? never : string extends K ? never : number extends K ? never : K extends keyof T ? never : `${K & (string | number)}` extends keyof T ? never : K]: { [M in `${K & (string | number)} is not an input of <${N}>, nor an attribute it passes to its root`]: never } } : unknown>) => V\n')
   // A binding the browser sets as a property (#831): the DOM's type for it; on a custom element, its declared one
   // (an HTMLElementTagNameMap augmentation), else anything.
   emit('declare function __cl_prop<T extends string, P extends string>(value: T extends keyof HTMLElementTagNameMap ? P extends keyof HTMLElementTagNameMap[T] ? HTMLElementTagNameMap[T][P] | null | undefined : unknown : unknown): void\n')
@@ -764,9 +769,13 @@ export function generateTs(source: string, file: string, options: { loader?: str
           emit(`: __cl_Readonly<__cl_Send<${alias(node.tag)}, ${alias(node.tag)}_Is, ${JSON.stringify(node.tag)}> & ${alias(node.tag)}_A> = { `)
           // A spread (#406) first: it must provide the required inputs the tag doesn't write (TypeScript doesn't check a
           // spread's extra keys).
+          // #830·P2: an object literal goes through __cl_keys, so a key the child doesn't take (neither an input nor an
+          // attribute it passes to its root) is reported at the key, as one written alone is. A value (a record with
+          // more fields than the child takes: <post-card [...]="post" />) passes, as on an element.
           for (const a of node.attrs) {
             if (a.kind !== 'prop' || a.name !== '...') continue
-            emit('...(')
+            const literal = a.expr.trim().startsWith('{')
+            emit(literal ? `...__cl_keys<__cl_Send<${alias(node.tag)}, ${alias(node.tag)}_Is, ${JSON.stringify(node.tag)}> & ${alias(node.tag)}_A, ${JSON.stringify(node.tag)}>()(` : '...(')
             copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('), ')
           }

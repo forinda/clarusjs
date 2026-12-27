@@ -10,7 +10,7 @@ test('frontmatter title and description go to the layout, with the route as path
   const out = page('---\ntitle: Intro\ndescription: "What it is, and why"\n---\n\nHello *world*.\n')
   expect(out).toBe([
     "@import cl-layout from '/src/layouts/docs.tscl'",
-    '<cl-layout [...]="{ title: \'Intro\', description: \'What it is, and why\', path: \'/guide/intro\', frontmatter: JSON.parse(\'{\\u0022title\\u0022:\\u0022Intro\\u0022,\\u0022description\\u0022:\\u0022What it is, and why\\u0022}\') }"><p>Hello <em>world</em>.</p>',
+    '<cl-layout [...]="({ title: \'Intro\', description: \'What it is, and why\', path: \'/guide/intro\', frontmatter: JSON.parse(\'{\\u0022title\\u0022:\\u0022Intro\\u0022,\\u0022description\\u0022:\\u0022What it is, and why\\u0022}\') })"><p>Hello <em>world</em>.</p>',
     '</cl-layout>',
     '',
   ].join('\n'))
@@ -18,7 +18,7 @@ test('frontmatter title and description go to the layout, with the route as path
 
 test('without a title in frontmatter, the first heading is the title; headings get ids and anchor links', () => {
   const out = page('# Getting started\n\n## Install it\n')
-  expect(out).toContain('[...]="{ title: \'Getting started\', ')
+  expect(out).toContain('[...]="({ title: \'Getting started\', ')
   expect(out).toContain('<h1 id="getting-started" tabindex="-1">Getting started</h1>') // the title has no anchor link
   // #916·9a: the link sits after the heading, not in it, so the heading's name is its text alone
   expect(out).toContain('<div class="heading-wrap"><h2 id="install-it" tabindex="-1">Install it</h2>\n<a class="header-anchor" href="#install-it" aria-label="Permalink to Install it">#</a></div>')
@@ -245,7 +245,7 @@ test('#658: the layout gets the page\'s frontmatter as one prop', () => {
   const out = page('---\ntitle: It\'s "x"\nlessonLayout: split-reverse\ndate: 2026-01-01\ntags: [a, b]\n---\n# T\n')
   // A spread, so `clarusjs check` doesn't call it an unknown prop on layouts that don't declare it.
   const expr = out.match(/\[\.\.\.\]="([^"]*)"/)?.[1]
-  expect(expr).toMatch(/^\{ title: .*, frontmatter: JSON\.parse\(/)
+  expect(expr).toMatch(/^\(\{ title: .*, frontmatter: JSON\.parse\(/)
   expect(new Function(`return ${expr}`)().frontmatter).toEqual({ title: 'It\'s "x"', lessonLayout: 'split-reverse', date: '2026-01-01', tags: ['a', 'b'] })
   // No frontmatter, no prop.
   expect(page('# T\n')).not.toContain('frontmatter')

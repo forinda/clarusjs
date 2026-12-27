@@ -307,8 +307,26 @@ export function mergeClass(full: string, passed: string | undefined): string {
 /** #1263: a fill (a function of what its slot passes) with the URL of its browser module. @internal */
 export const fillAt = <F>(fn: F, url: string): F => (typeof fn === 'function' ? Object.assign(fn, { u: url }) : fn) // a forwarding fill may be none
 
-/** #1263: the URLs of an island's row templates' fills, by slot name; undefined for none. @internal */
-export function rowFills(slots: Record<string, unknown> | undefined, names: string[]): Record<string, string> | undefined {
-  const out = names.flatMap((n) => { const u = (slots?.[n] as { u?: unknown } | undefined)?.u; return typeof u === 'string' ? [[n, u]] : [] })
+/**
+ * #1263: the URLs of an island's row templates' fills, by slot name; undefined for none. `held`: rendered in the
+ * browser (a client route's ?render module), where the fill has no module to name: the fill itself is held for this
+ * page under a `cl-fill:N` name, which the loader takes it back from (runtime/row-fills.ts).
+ * @internal
+ */
+export function rowFills(slots: Record<string, unknown> | undefined, names: string[], held?: 1): Record<string, string> | undefined {
+  const out = names.flatMap((n) => {
+    const fill = slots?.[n] as { u?: unknown } | undefined, u = fill?.u
+    if (typeof u === 'string') return [[n, u]]
+    if (held && typeof fill === 'function') {
+      // fills held by this page for the islands it rendered in the browser, until each island loads them: shared with
+      // the loader through globalThis (a browser module never imports this file), made here so a module without row
+      // templates carries none of it
+      const h = ((globalThis as { __clFills?: Map<string, unknown> & { n: number } }).__clFills ??= Object.assign(new Map(), { n: 0 }))
+      const k = `cl-fill:${h.n++}`
+      h.set(k, fill)
+      return [[n, k]]
+    }
+    return []
+  })
   return out.length ? Object.fromEntries(out) : undefined
 }

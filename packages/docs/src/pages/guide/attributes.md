@@ -105,7 +105,7 @@ On a component tag, `[...]="props"` passes every key as a prop, and props writte
 <card [...]="cardProps" [tone]="'loud'" />
 ```
 
-`clarusjs check` types it against the component's inputs: the object must provide the required inputs the tag doesn't write, with the right types.
+`clarusjs check` types it against the component's inputs: the object must provide the required inputs the tag doesn't write, with the right types. In an object literal, a key the component doesn't take (neither an input nor an [attribute it passes to its root](/guide/components#attributes-on-a-component)) is an error at that key {since=0.43.0}, as it would be written on the tag. A value passes whole, with fields the component doesn't take (`<post-card [...]="post" />`): they're dropped. So does a literal in parentheses (`[...]="({ … })"`), for one that passes more than the component may take on purpose, as a Markdown page does its layout.
 
 ## Safety
 

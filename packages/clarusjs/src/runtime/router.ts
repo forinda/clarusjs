@@ -40,6 +40,11 @@ export function matchRoute(table: Entry[], pathname: string): { r: string; param
  * navigation won. Rejects with the status when the server answers its data with an error (#1493) or a redirect (a guard's,
  * #1496: not followed, #1543, status 0): under 500 the page loads normally.
  */
+// #1263: the fills held for islands rendered here (rowFills, runtime/server.ts), and where the latest render's start:
+// at a swap, those before it whose island isn't on the page are released. A newer render's (later numbers) stay.
+const fills = () => (globalThis as { __clFills?: Map<string, unknown> & { n: number } }).__clFills
+let from = 0
+
 export async function show(
   url: URL,
   found: { r: string; params: Record<string, string> },
@@ -50,6 +55,7 @@ export async function show(
   load: (src: string) => Promise<Page> = (src) => import(/* @vite-ignore */ src),
 ): Promise<boolean> {
   const id = latest
+  from = fills()?.n ?? 0
   const [page, props] = await Promise.all([
     load(found.r),
     // <path>/ and <path> both ask for <path>/__data.json. A redirect isn't followed (#1543): it's another page's data.
@@ -144,6 +150,9 @@ export async function swapIn(doc: Document, template = '%s', isCurrent: () => Pr
     at.remove()
   })
   old.remove()
+  // Fills held for islands before this render that are no longer on the page (never loaded, then swapped out) are
+  // released (#1875 review). A newer render's (later numbers), and a kept island's, stay.
+  fills()?.forEach((_, k, m) => +k.slice(8) < from && !document.querySelector(`[f*='"${k}"']`) && m.delete(k))
   // Its scripts run as on a server-rendered page (#904·8): parsed into another document they never would, so each
   // is made again (scripts.ts): the head's inline ones first, then the body's, as a load runs them; not waited for.
   swapped()
