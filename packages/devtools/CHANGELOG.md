@@ -1,5 +1,36 @@
 # @clarusjs/devtools
 
+## 0.8.0
+
+### Minor Changes
+
+- [#1860](https://github.com/forinda/clarusjs/pull/1860) [`fa31aa5`](https://github.com/forinda/clarusjs/commit/fa31aa5b0a4a978c9bc63a7de1ee1f6f6740228b) Thanks [@forinda](https://github.com/forinda)! - The route, request and component lists are each one Tab stop. ↑ and ↓ move between rows, and Home and End jump to the first and last. Before, every row was its own Tab stop: hundreds on a large app.
+
+- [#1860](https://github.com/forinda/clarusjs/pull/1860) [`f391721`](https://github.com/forinda/clarusjs/commit/f391721a8df31f23ac4d728be9e5808ac1765438) Thanks [@forinda](https://github.com/forinda)! - The panel now reaches the page only through the bridge (`window.__clarusjsDevtools`). Everything that crosses it is plain data, and the page's answers are promises: the page reads its own component tree and head, names each component by an id, and sends events through `on()`. The panel no longer reads `parent.document`, `parent.location` or listeners on `parent`. This is groundwork for a browser extension panel, which would talk to the page through messages. Nothing changes in how the panel works.
+
+- [#1860](https://github.com/forinda/clarusjs/pull/1860) [`636b17e`](https://github.com/forinda/clarusjs/commit/636b17e84bb0403691b1ab2632153ed743075600) Thanks [@forinda](https://github.com/forinda)! - The floating window has one bar instead of two. Its title bar now names the tab shown ("clarusjs · Routes"), and the panel's own header is kept for screen readers only, which gives the content 36 px more height. The Vite DevTools dock still shows the header.
+
+- [#1860](https://github.com/forinda/clarusjs/pull/1860) [`431576f`](https://github.com/forinda/clarusjs/commit/431576f94828e9935af4b46afbbedde37578fb8b) Thanks [@forinda](https://github.com/forinda)! - The panel remembers which tab is shown and which route is selected across page reloads. A full page load reloads the panel, which used to reset it to the Page tab. Both are kept in sessionStorage, so they last for this browser tab only.
+
+- [#1860](https://github.com/forinda/clarusjs/pull/1860) [`2284124`](https://github.com/forinda/clarusjs/commit/2284124d4c04a9f3806b16f2d77eedea4090c393) Thanks [@forinda](https://github.com/forinda)! - The panel's size setting now scales the whole panel, not only its text.
+  - **Sizes:** S, M and L are 14, 15 and 16 px. Before, S was 13 px with text as small as 11.4 px.
+  - **What follows the setting:** icons, the rail, buttons, fields, badges, rows and the title bar.
+  - **Smaller targets:** icons drop from a fixed 19 px to about 15–17 px. The title bar's size buttons and close button are at least 24 px, the WCAG 2.5.8 minimum.
+  - **Window and colour:** the window opens at 760 × 560, and the title bar uses the panel's teal accent instead of blue.
+
+- [#1860](https://github.com/forinda/clarusjs/pull/1860) [`7f0c902`](https://github.com/forinda/clarusjs/commit/7f0c902535d2d39698c485c4db7afd1d04ec037c) Thanks [@forinda](https://github.com/forinda)! - The Routes, Requests and Page tabs show the list and the selected item side by side once the panel is at least 640 px wide. Each side scrolls on its own, and the list's search stays in view. Before, the selected item appeared below the whole list, out of sight on a large app. In a narrower panel, the item takes the list's place, focus moves to its heading, and a "Back" button returns to the same row.
+
+### Patch Changes
+
+- [#1860](https://github.com/forinda/clarusjs/pull/1860) [`c62abe8`](https://github.com/forinda/clarusjs/commit/c62abe81ac2c30dec258c2ea5fc748972cd78006) Thanks [@forinda](https://github.com/forinda)! - The Routes tab lists routes by path, comparing numbers as numbers (`/page-4` before `/page-39`) and ignoring case. It used to list them in the order the server matches them, which reads as random in a long list.
+
+- [#1864](https://github.com/forinda/clarusjs/pull/1864) [`36c323d`](https://github.com/forinda/clarusjs/commit/36c323daa2cb85f0b89272bdbfc3b60e300e08c3) Thanks [@forinda](https://github.com/forinda)! - A lighter look, and a window that stretches from any side. The floating window now resizes from all four edges and corners, not only its bottom-right corner: the opposite side stays put, it stops at the page's edges and at its minimum size, and the size is kept. Its title bar shows the text size as one outlined S/M/L control. In the panel, the selected component shows its kind, attach mode and status as separate chips, "Open in editor" is a quieter button, field labels are in sentence case, edges use one lighter line, and the Routes filter shows each count in a small pill.
+
+  A Settings tab at the foot of the rail holds the text size (in step with the window's S, M, L, and the way to set it in Vite DevTools' dock, which has no title bar) and a switch for hover highlighting. The Page tab shows the page's share of islands and static components, and the selected component has Highlight on the page and Copy props. The Requests tab filters by status class (2xx to 5xx), with a count each. The rail's buttons are round, with Settings set apart after a divider.
+
+- Updated dependencies [[`7733376`](https://github.com/forinda/clarusjs/commit/7733376fe1f5b60238d07fbcdb2999e69024a9ca), [`e377a0e`](https://github.com/forinda/clarusjs/commit/e377a0ef96d3e64dcf3e3cf7acab38503c39393b), [`fb70cc6`](https://github.com/forinda/clarusjs/commit/fb70cc6927ca4ccf1f24b0d3e4e8075ee5c710e7), [`76ec95c`](https://github.com/forinda/clarusjs/commit/76ec95ccf8b0a0656f3cfb90a6ab363b6cece469), [`0ade6a9`](https://github.com/forinda/clarusjs/commit/0ade6a9a0481c4eaa1d1f12fd4fd0d00de5bce03), [`3759ce6`](https://github.com/forinda/clarusjs/commit/3759ce69f085f17543a25b8a61a2177bd280d4b5), [`0ff7767`](https://github.com/forinda/clarusjs/commit/0ff77676f0c50b9c8fda87f8ed33e1e6f8a0c9b6), [`62479a6`](https://github.com/forinda/clarusjs/commit/62479a6d34fdf16258fad37d8d5635e7f9129aa2), [`7ee0bc6`](https://github.com/forinda/clarusjs/commit/7ee0bc638f1f3405fec8a8b44aed7a7fb21f3c79), [`98d605c`](https://github.com/forinda/clarusjs/commit/98d605c8789ff6f52930aa3468a51253edbcf977), [`a151c22`](https://github.com/forinda/clarusjs/commit/a151c228d5da3c7a5f50710f36b325b12b70dfdc), [`d61392d`](https://github.com/forinda/clarusjs/commit/d61392d6a2986deca0a6a015289d9e10a42d5131), [`9c1870e`](https://github.com/forinda/clarusjs/commit/9c1870e7de1cc480ede90724f4bd724cca461f87), [`d8ed7ce`](https://github.com/forinda/clarusjs/commit/d8ed7ced2a3ba3632c1bf70240825ae70ec0ca33), [`47b5dfa`](https://github.com/forinda/clarusjs/commit/47b5dfae4a3b9c7d6a70bb49578a430f6a498ae0)]:
+  - clarusjs@0.42.0
+
 ## 0.7.1
 
 ### Patch Changes

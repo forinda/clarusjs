@@ -1,5 +1,15 @@
 # @clarusjs/ai
 
+## 0.2.3
+
+### Patch Changes
+
+- [#1856](https://github.com/forinda/clarusjs/pull/1856) [`c5c7b7c`](https://github.com/forinda/clarusjs/commit/c5c7b7c8069ff6bc6780d938e09fa9176898a03b) Thanks [@forinda](https://github.com/forinda)! - The guidance names sent stores (`state(v, { key })`) and `seed()` for the fetch cache.
+
+- [#1855](https://github.com/forinda/clarusjs/pull/1855) [`9c4fd5c`](https://github.com/forinda/clarusjs/commit/9c4fd5cafb7951fb385ab1cc4b49aad4a900bcd7) Thanks [@forinda](https://github.com/forinda)! - The agent guidance names `clarusjs/fetch/cache` (`query()`), `clarusjs/persist` and `perPage()` from `clarusjs/navigation`.
+- Updated dependencies [[`7733376`](https://github.com/forinda/clarusjs/commit/7733376fe1f5b60238d07fbcdb2999e69024a9ca), [`e377a0e`](https://github.com/forinda/clarusjs/commit/e377a0ef96d3e64dcf3e3cf7acab38503c39393b), [`fb70cc6`](https://github.com/forinda/clarusjs/commit/fb70cc6927ca4ccf1f24b0d3e4e8075ee5c710e7), [`76ec95c`](https://github.com/forinda/clarusjs/commit/76ec95ccf8b0a0656f3cfb90a6ab363b6cece469), [`0ade6a9`](https://github.com/forinda/clarusjs/commit/0ade6a9a0481c4eaa1d1f12fd4fd0d00de5bce03), [`3759ce6`](https://github.com/forinda/clarusjs/commit/3759ce69f085f17543a25b8a61a2177bd280d4b5), [`0ff7767`](https://github.com/forinda/clarusjs/commit/0ff77676f0c50b9c8fda87f8ed33e1e6f8a0c9b6), [`62479a6`](https://github.com/forinda/clarusjs/commit/62479a6d34fdf16258fad37d8d5635e7f9129aa2), [`7ee0bc6`](https://github.com/forinda/clarusjs/commit/7ee0bc638f1f3405fec8a8b44aed7a7fb21f3c79), [`98d605c`](https://github.com/forinda/clarusjs/commit/98d605c8789ff6f52930aa3468a51253edbcf977), [`a151c22`](https://github.com/forinda/clarusjs/commit/a151c228d5da3c7a5f50710f36b325b12b70dfdc), [`d61392d`](https://github.com/forinda/clarusjs/commit/d61392d6a2986deca0a6a015289d9e10a42d5131), [`9c1870e`](https://github.com/forinda/clarusjs/commit/9c1870e7de1cc480ede90724f4bd724cca461f87), [`d8ed7ce`](https://github.com/forinda/clarusjs/commit/d8ed7ced2a3ba3632c1bf70240825ae70ec0ca33), [`47b5dfa`](https://github.com/forinda/clarusjs/commit/47b5dfae4a3b9c7d6a70bb49578a430f6a498ae0)]:
+  - clarusjs@0.42.0
+
 ## 0.2.2
 
 ### Patch Changes
