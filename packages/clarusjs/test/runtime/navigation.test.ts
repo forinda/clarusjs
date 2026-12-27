@@ -636,6 +636,25 @@ test('#903·7: under reduced motion the page changes at once, unless viewTransit
   delete (document as { startViewTransition?: unknown }).startViewTransition
 })
 
+// #1872 review: a name from a stylesheet counts as the element's own
+test('#1872 review: a kept element named by a stylesheet keeps that name', async () => {
+  reduced(false)
+  document.head.insertAdjacentHTML('beforeend', '<style id="vt">.p { view-transition-name: player }</style>')
+  document.body.innerHTML = '<aside class="p" data-cl-persist="player"></aside>'
+  const player = document.querySelector<HTMLElement>('aside')!
+  const seen: string[] = []
+  ;(document as { startViewTransition?: unknown }).startViewTransition = (arg: { update: () => Promise<unknown> }) => {
+    seen.push(player.style.viewTransitionName)
+    return { finished: Promise.resolve().then(arg.update), ready: Promise.resolve() }
+  }
+  const { viewTransitions } = await import('../../src/runtime/navigation.ts')
+  viewTransitions()
+  await swap({ phase: 'loading', type: 'push' })
+  expect(seen).toEqual([''])
+  document.getElementById('vt')!.remove()
+  delete (document as { startViewTransition?: unknown }).startViewTransition
+})
+
 test('#903·8: kept elements are named match-element while the transition runs, unless they have a name; then it\'s put back', async () => {
   reduced(false)
   document.body.innerHTML = '<aside data-cl-persist="player"></aside><nav data-cl-persist="menu" style="view-transition-name: menu"></nav>'

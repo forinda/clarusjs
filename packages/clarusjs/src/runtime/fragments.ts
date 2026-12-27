@@ -85,8 +85,10 @@ export async function swap(
   }
   // A body swap keeps each top-level part the new page has unchanged (#903·9: a header, a sidebar keep their scroll), as
   // a persisted element is kept. One that differs at all (an active link's class) is new: data-cl-swap or persist it.
+  // Nor one with a script or an island (#1872 review): equal markup doesn't say its script ran, nor that its islands
+  // belong to the next page (a perPage() store resets for it); persist it to keep it.
   if (next == doc.body) for (const n of [...next.children]) {
-    const live = [...old.children].find((e) => !kept.has(e) && e.isEqualNode(n))
+    const live = !n.matches('script,cl-island') && !n.querySelector('script,cl-island') && [...old.children].find((e) => !kept.has(e) && e.isEqualNode(n))
     live && keep(live, n)
   }
   // Its scripts, taken now: a kept element's, which come in with it, already ran (#1711 review)

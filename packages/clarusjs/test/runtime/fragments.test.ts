@@ -204,6 +204,16 @@ test('#903·9: a body swap keeps the top-level parts that are unchanged; changed
   expect(nav2!.isConnected).toBe(false)
 })
 
+// #1872 review: a part holding a script isn't kept by its markup alone: its script may not have run yet (the outgoing
+// page's runner still waiting on an earlier one), and the new page's copy runs, as before
+test('#1872 review: a body swap replaces a top-level part with a script, even unchanged', async () => {
+  document.body.innerHTML = '<div class="w"><script type="module">1</script></div><nav>side</nav><main><h1>A</h1></main>'
+  const [w, nav] = [...document.body.children]
+  await swap(new URL('http://x/b'), async () => new Response('<title>B</title><body><div class="w"><script type="module">1</script></div><nav>side</nav><main><h1>B</h1></main></body>'))
+  expect(document.body.children[0]).not.toBe(w)
+  expect(document.body.children[1]).toBe(nav)
+})
+
 test('#1512 review: a persisted element inside another moves in with it, not out of it', async () => {
   document.body.innerHTML = '<main data-cl-swap><div id="outer" data-cl-persist="outer"><input id="inner" data-cl-persist="inner" value="typed"></div></main>'
   const outer = document.getElementById('outer')

@@ -135,6 +135,8 @@ export async function swapIn(doc: Document, template = '%s', isCurrent: () => Pr
     const live = [...old.querySelectorAll(`[data-cl-persist="${CSS.escape(spot.getAttribute('data-cl-persist')!)}"]`)].find((e) => !stay.has(e))
     if (live && doc.contains(spot)) { const at = new Text(); spot.replaceWith(at), stay.set(live, at) }
   }
+  // Its scripts, taken now: a kept element's, which come in with it, already ran (#1872 review)
+  const scripts = [...doc.head.querySelectorAll<HTMLScriptElement>('script:not([src])'), ...doc.body.querySelectorAll('script')]
   old.before(doc.body)
   stay.forEach((at, live) => {
     const p = at.parentNode as Node & { moveBefore?: Node['insertBefore'] }
@@ -145,7 +147,7 @@ export async function swapIn(doc: Document, template = '%s', isCurrent: () => Pr
   // Its scripts run as on a server-rendered page (#904·8): parsed into another document they never would, so each
   // is made again (scripts.ts): the head's inline ones first, then the body's, as a load runs them; not waited for.
   swapped()
-  void runScripts([...doc.head.querySelectorAll<HTMLScriptElement>('script:not([src])'), ...document.body.querySelectorAll('script')])
+  void runScripts(scripts)
   // The first render (no navigation taken over yet) is the page's load, not a navigation (#905): the loader doesn't
   // move focus or announce the title, and the #hash, missing when the browser looked for it, is gone to now (a
   // same-document navigation: scroll and :target as the browser does them).
