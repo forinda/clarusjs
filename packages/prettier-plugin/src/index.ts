@@ -222,6 +222,8 @@ function prepare(source: string, parsed: ParsedFile): { head: string; text: stri
         if (c === '<' && source.startsWith('<!--', i)) { const e = source.indexOf('-->', i); i = e === -1 ? source.length : e + 2 }
         else if (c === '<' && /[A-Za-z/]/.test(source[i + 1] ?? '')) i = tagEnd(source, i)
         else if (source.startsWith('{{--', i)) { const e = source.indexOf('--}}', i); i = e === -1 ? source.length : e + 3 }
+        // A hole, as the compiler ends it, even one no node gave (a node type from a newer clarusjs, #1876 review)
+        else if (source.startsWith('{{', i)) { const e = holeClose(i + 2); i = e === -1 ? source.length : e + 1 }
         else if (c === '@' && HEADER.test(source.slice(i, i + 12))) i = parenEnd(source.indexOf('(', i))
         else if (c === '{') depth++
         else if (c === '}' && --depth === 0) break

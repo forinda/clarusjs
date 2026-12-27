@@ -19,13 +19,27 @@ const plugin = await import('../src/index.ts')
 const fmt = (text: string) => format(text, { parser: 'tscl', plugins: [plugin] })
 
 test('a node type the plugin does not know is kept as written; the rest is formatted', async () => {
-  const src = `<section>@if (x) {<p>  kept   as   is</p>}<div><span>a</span></div></section>\n`
+  const src = `<section>@if (x) {<p>  kept   as   is</p>}<div   id="x"    class="y"><span>a</span></div></section>\n`
   const out = await fmt(src)
   expect(out).toContain('@if (x) {<p>  kept   as   is</p>}')
-  expect(out).toMatch(/<div><span>a<\/span><\/div>|<div>\s*<span>a<\/span>\s*<\/div>/)
+  expect(out).toContain('<div id="x" class="y">') // formatted around it
+  expect(out).not.toContain('<div   id=')
 })
 
-test('one without children does not stop the formatter', async () => {
-  const src = `<section>@if (bare) {<b>y</b>}</section>\n`
-  await expect(fmt(src)).resolves.toContain('@if (bare) {<b>y</b>}')
+test('one without children does not stop the formatter, and the rest is formatted', async () => {
+  const out = await fmt(`<section>@if (bare) {<b>y</b>}<div   id="x"    class="y"></div></section>\n`)
+  expect(out).toContain('@if (bare) {<b>y</b>}')
+  expect(out).toContain('<div id="x" class="y">')
+})
+
+// #1876 review: its whole range, whatever it holds: a } in a hole of a branch it doesn't give as children, or in a
+// node without children, doesn't end it early
+test('its range runs past a } in a hole, in other branches and without children', async () => {
+  const branches = `<section>@if (x) {<p>one</p>} @else {<p>{{ "}" }}</p>}<div   id="x"    class="y"></div></section>\n`
+  const out = await fmt(branches)
+  expect(out).toContain('@if (x) {<p>one</p>} @else {<p>{{ "}" }}</p>}')
+  expect(out).toContain('<div id="x" class="y">')
+  const bare = await fmt(`<section>@if (bare) {<p>{{ "}" }}</p>}<div   id="x"    class="y"></div></section>\n`)
+  expect(bare).toContain('@if (bare) {<p>{{ "}" }}</p>}')
+  expect(bare).toContain('<div id="x" class="y">')
 })
