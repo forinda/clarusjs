@@ -191,3 +191,23 @@ test('#249: an island @for without track warns (rows are matched by position)', 
   expect(out.warnings.map((w) => w.message)).toEqual([expect.stringMatching(/^x\.tscl:4:5 @for without track/)])
   expect(compile('<ul>@for (x of [1]) { <li>{{ x }}</li> }</ul>', { file: 'x.tscl', target: 'client' }).warnings).toEqual([]) // not an island: nothing to match
 })
+
+// #845 N4: an outer row kept by position gets another group when the list changes order, and its inner @for finds none
+// of its keys: every inner row is rebuilt (reverse 100 groups of 100: 50,000 nodes added and removed).
+test('#845 N4: an island @for tracked by $index whose rows hold a @for warns that a reorder rebuilds the inner rows', () => {
+  const warn = (template: string, script = '<script>\n  let groups = state([{ id: 1, items: [{ id: 1 }] }])\n</script>\n') =>
+    compile(script + template, { file: 'x.tscl', target: 'client' }).warnings.map((w) => w.message)
+  expect(warn('<ul>@for (g of groups; track $index) { <li><ol>@for (it of g.items; track it.id) { <li>{{ it.id }}</li> }</ol></li> }</ul>')).toEqual([
+    'x.tscl:4:5 @for tracked by $index keeps rows by position: when groups changes order, each row gets another g, and its inner @for (over g.items) rebuilds every row it holds; track g by a key of its own, track g.id',
+  ])
+  // #1878 review: in parentheses, the same key
+  expect(warn('<ul>@for (g of groups; track ($index)) { <ol>@for (it of g.items; track it.id) { <li></li> }</ol> }</ul>')).toHaveLength(1)
+  expect(warn('<ul>@for (g of groups; track ( (i) ); let i = $index) { <ol>@for (it of g.items; track it.id) { <li></li> }</ol> }</ul>')).toHaveLength(1)
+  expect(warn('<ul>@for (g of groups; track ($index) + g.id; let i = $index) { <ol>@for (it of g.items; track it.id) { <li></li> }</ol> }</ul>')).toEqual([])
+  // an alias of $index is the same key; an inner @for in a branch counts
+  expect(warn('<ul>@for (g of groups; track i; let i = $index) { @if (g.items.length) { <ol>@for (it of g.items; track it.id) { <li></li> }</ol> } }</ul>')).toHaveLength(1)
+  // keyed by the item, a flat list, or a loop that renders only on the server: nothing
+  expect(warn('<ul>@for (g of groups; track g.id) { <ol>@for (it of g.items; track it.id) { <li></li> }</ol> }</ul>')).toEqual([])
+  expect(warn('<ul>@for (g of groups; track $index) { <li>{{ g.id }}</li> }</ul>')).toEqual([])
+  expect(warn('<ul>@for (g of [{ items: [1] }]; track $index) { <ol>@for (it of g.items; track it) { <li></li> }</ol> }</ul>', '')).toEqual([])
+})

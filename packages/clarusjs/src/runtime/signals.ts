@@ -211,7 +211,7 @@ const read = (n: Node, v?: unknown) => { if (current && current.f < 3) { (n.s ||
 // On the server, each request's own store values (server/handler.ts sets it); in the browser, nothing.
 // A browser build drops this (Vite sets import.meta.env.SSR to false there); anywhere else it is on.
 const server = (import.meta as { env?: { SSR?: boolean } }).env?.SSR !== false
-const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown; set(s: object, v: unknown): boolean; busy(): boolean; id(): string }; __clSent?: Record<string, unknown> }
+const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown; set(s: object, v: unknown): boolean; busy(): boolean; id(): string; written?(s: object): { v: unknown } | undefined }; __clSent?: Record<string, unknown> }
 
 /**
  * Resolves once the writes made so far are on the page: an event's update is applied after all its handlers
@@ -333,6 +333,21 @@ export function state<T>(initial: T, options?: { key?: string }): Signal<T> {
     // #836 P2: sent, so rendered with the request's value (shared() renders `initial`), and written to the page's data
     // block (server/handler.ts) when the request sets it. Outside a request, the author's.
     Object.defineProperties(s, { key: { value: key }, initial: { get: () => s.get(), configurable: true } })
+  } else if (server && (import.meta as { env?: { DEV?: boolean } }).env?.DEV) {
+    // #836: without a key, shared() renders the starting value, never a request's: one the request set is lost on the
+    // page until an island changes it. In development, rendering it after the request set it says so, once a store.
+    let told = false
+    Object.defineProperty(s, 'initial', {
+      get: () => {
+        const set = scope?.written?.(s)
+        if (!told && set && !Object.is(set.v, initial)) {
+          told = true
+          console.warn("[clarusjs] an island renders a store without a key that was set in this request: shared() on the server renders the store's starting value, so the page shows that until an island changes it. To render and send the request's value, give the store a key: state(initial, { key: '…' }) (https://clarusjs.com/guide/stores#sending-a-store-to-the-browser)")
+        }
+        return initial
+      },
+      configurable: true,
+    })
   }
   return s
 }

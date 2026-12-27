@@ -70,3 +70,27 @@ test('review: a seed that cannot be sent fails the render with a 500, on the fir
     for (let i = 0; i < 2; i++) expect((await h.fetch(new Request('https://x.test/bad'))).status).toBe(500)
   } finally { error.mockRestore() }
 })
+
+// #836: a store without a key renders its starting value in an island (shared() on the server), never a request's: a
+// value the request set is lost on the page until an island changes it. In development, rendering it says so.
+test('#836: an island rendering a store without a key that the request set warns in development, naming the fix', async () => {
+  const unsent = state(0), same = state(0), unread = state(0)
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    const h = createHandler({
+      '/src/pages/index.tscl': async () => ({ render: () => { unsent.set(3); return `<main>${island('badge', '/b.js', {}, `<b>${unsent.initial}</b>`)}</main>` } }),
+      '/src/pages/same.tscl': async () => ({ render: () => { same.set(0); return `<main><b>${same.initial}</b></main>` } }),
+      '/src/pages/unread.tscl': async () => ({ render: () => { unread.set(5); return '<main></main>' } }),
+    }, { modes: { '/': 'server', '/same': 'server', '/unread': 'server' } })
+    expect(await h.fetch(new Request('https://x.test/')).then((r) => r.text())).toContain('<b>0</b>') // still the starting value
+    expect(warn.mock.calls.map((c) => String(c[0]))).toEqual([expect.stringMatching(/a store without a key.*set in this request.*state\(initial, \{ key: '…' \}\)/s)])
+    warn.mockClear()
+    await h.fetch(new Request('https://x.test/')) // once per store
+    await h.fetch(new Request('https://x.test/same')) // set to its starting value: nothing lost
+    await h.fetch(new Request('https://x.test/unread')) // set, never rendered
+    void unsent.initial // outside a request
+    expect(warn).not.toHaveBeenCalled()
+  } finally {
+    warn.mockRestore()
+  }
+})

@@ -5,6 +5,8 @@
 // @see https://clarusjs.com/guide/fetching
 import { batch as group, effect, onDispose, state, untrack } from '../runtime/index.ts'
 import { browser } from '../runtime/env.ts'
+// Vite's flag: false in a browser build, which drops the server-only code under it (#838); true elsewhere (Node, tests)
+const SSR = (import.meta as { env?: { SSR?: boolean } }).env?.SSR !== false
 import { fillRoute, sitePrefix } from '../runtime/route-path.ts'
 
 /**
@@ -151,6 +153,10 @@ type Fetcher<T> = (ctx: { signal: AbortSignal }) => T | Promise<T> | undefined |
 export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {}): Resource<T> {
   const value = state<T | undefined>(options.initial)
   const loading = state(!browser && options.initial === undefined)
+  // #838: on the server, a key the render seeded (seed() in load(), a loader or <script server>) renders the seed, as
+  // the browser starts from it. Looked up from the request answered now on each read, never kept: a resource made
+  // during one request (a module first imported then) lives on, and must not show that request's seed to the next.
+  const seeded = (): { v: T } | undefined => !SSR || browser || options.initial !== undefined ? undefined : (globalThis as { __clScope?: { seeded?(key: unknown, hash: (k: unknown) => string): { v: T } | undefined } }).__clScope?.seeded?.(options.key, hash)
   const error = state<unknown>(undefined)
   const tick = state(0) // refetch(): makes the effect run again, so the fetcher's signals are tracked anew
   let controller: AbortController | undefined
@@ -291,8 +297,8 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
     return Promise.resolve().then(() => pending)
   }
   return {
-    get value() { return read(value) },
-    get loading() { return read(loading) },
+    get value() { const s = SSR ? seeded() : undefined; return s ? s.v : read(value) },
+    get loading() { return read(loading) && !(SSR && seeded()) },
     get error() { return read(error) },
     refetch: () => refetch(1),
     abort() {
@@ -308,7 +314,8 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
     mutate(v) { if (browser) { if (entry) store(entry, v, ++entry.seq); else value.set(v) } },
     async ready() {
       for (let p; p !== pending; ) { p = pending; await p } // until no newer run started meanwhile
-      const v = untrack(value.get)
+      const s = SSR ? seeded() : undefined
+      const v = s ? s.v : untrack(value.get)
       if (v === undefined && untrack(error.get) !== undefined) throw untrack(error.get)
       return v
     },

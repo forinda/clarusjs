@@ -84,6 +84,7 @@ A keyed store's value set in a `load()`, a `<script server>` or a component's lo
 - **Only what you set is sent:** a keyed store the request never set isn't in the block, and starts from its initial value.
 - **The browser's value wins after the first page:** with fragment navigation, a store the browser already has keeps its own value when the next page arrives.
 - **Sent means public:** the value is in the page's HTML. Send only what the page may show. A store without a key is never sent.
+- **A store without a key renders its starting value:** in development, an island that renders one the request set gets a warning on the server that says to give it a key {since=0.43.0}.
 
 <a href="/demos/page-data">See it on a server page</a>: a sent store, a seeded query and data two islands share.
 

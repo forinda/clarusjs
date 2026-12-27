@@ -118,6 +118,8 @@ Indexing an outer loop's list with the inner `$index`, as in `sections[$index]` 
 <input [(value)]="order.sections[s].items[$index].name">
 ```
 
+Key the outer loop by its item, as `track section.id` above, not by `$index` {since=0.43.0}. Kept by position, an outer row gets another section when the list changes order, and its inner loop finds none of its keys, so it rebuilds every step: reversing 100 groups of 100 rows added and removed 50,000 nodes when it was measured. In an interactive component, an outer `@for` tracked by `$index` whose rows hold a `@for` gets a compiler warning that says so. `let s = $index` still names the outer index, whatever the key.
+
 Inside an interactive component, rows with the same key keep their elements when the list changes; new rows are rendered and removed rows are cleaned up. When rows only change places, few of them move: two rows trading places move two, and a row dragged somewhere else moves one, so a field's focus and a playing video in the others stay put. The to-do list on the [home page](/) is built this way.
 
 ### Trees: a component that renders itself

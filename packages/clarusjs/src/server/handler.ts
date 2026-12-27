@@ -102,12 +102,35 @@ const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
     own.set(s, v)
     // #836 P2: a sent store (state(v, { key })) the request set goes into the page's data block
     if ((s as { key?: string }).key) ((own.get(SENT) as Set<object> | undefined) ?? own.set(SENT, new Set()).get(SENT) as Set<object>).add(s)
+    else ((own.get(WRITTEN) as Set<object> | undefined) ?? own.set(WRITTEN, new Set()).get(WRITTEN) as Set<object>).add(s)
     return true
+  },
+  // #836: the value this request set on a store without a key, for the development warning in state() (signals.ts)
+  written: (s: object) => {
+    const own = stores.getStore()
+    return (own?.get(WRITTEN) as Set<object> | undefined)?.has(s) ? { v: own!.get(s) } : undefined
   },
   busy: () => !!stores.getStore(),
   data: () => pageData.getStore(), // #837 P1: only in a page render (not a view's, which has no block)
   // #838 P4: seed(): a query's answer for the page's data block, in a page render only
   seed: (key: unknown[], value: unknown) => void pageData.getStore()?.c.push([key, value]),
+  // #838: the seed this render wrote for `key` ({ v }, so null and undefined are answers too; undefined: none), for a
+  // resource the server renders. The first seed of a key, as the browser keeps (#1878 review). Found through an index
+  // of the render's seeds by clarusjs/fetch's key hash, brought up to date with the seeds added since the last look-up.
+  seeded: (key: (() => unknown) | undefined, hash: (k: unknown) => string) => {
+    const data = pageData.getStore()
+    if (!data?.c.length || !key) return
+    let k: unknown
+    try { k = key() } catch { return } // a key that throws: loading
+    if (!k) return
+    const index = (seedIndex.get(data) ?? seedIndex.set(data, { n: 0, at: new Map() }).get(data))!
+    for (; index.n < data.c.length; index.n++) {
+      const [x, v] = data.c[index.n]!
+      const h = hash(x)
+      if (!index.at.has(h)) index.at.set(h, { v })
+    }
+    return index.at.get(hash(k))
+  },
   cookie: () => stores.getStore()?.get(COOKIE) as string | null | undefined, // the request's Cookie header, for persist()
   // useId(): the next id of the space it's made in: a persisted element's or the swap region's (#1570), else the
   // page's (see handler.fetch). Each space counts from 0 in the request's store map, under its prefix.
@@ -135,6 +158,9 @@ const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
 const PREFIX = 'cl:prefix' as unknown as object
 // The sent stores (#836 P2) the request set, for the page's data block.
 const SENT = 'cl:sent' as unknown as object
+/** Each page render's seeds by key hash (#838), as far as `n` of its list. */
+const seedIndex = new WeakMap<object, { n: number; at: Map<string, { v: unknown }> }>()
+const WRITTEN = 'cl:written' as unknown as object // the stores without a key this request set (#836)
 // The request's Cookie header, for stores persisted in a cookie (runtime/persist.ts sets __cl_seed on them).
 const COOKIE = 'cl:cookie' as unknown as object
 type Seeded = { __cl_seed?: (cookie: string | null) => { v: unknown } | undefined }
