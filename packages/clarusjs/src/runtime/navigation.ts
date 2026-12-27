@@ -394,7 +394,7 @@ if (browser) {
       if (attach) g.__clAttach = (root, navigated) => { if (navigated) { g.__clAttach = attach; done?.() } return attach(root, navigated) }
       // Kept elements animate as themselves (#903·8): named match-element for the transition (Chromium 137+), unless
       // they have a name of their own, inline or from a stylesheet (#1872 review); the name goes once it's over.
-      const kept = [...document.querySelectorAll<HTMLElement>('[data-cl-persist]')].filter((e) => /^(none)?$/.test(getComputedStyle(e).getPropertyValue('view-transition-name')))
+      const kept = [...document.querySelectorAll<HTMLElement>('[data-cl-persist]')].filter((e) => /^(none)?$/.test(getComputedStyle(e).viewTransitionName))
       for (const e of kept) e.style.viewTransitionName = 'match-element'
       // A newer page change (Back before this one swapped) skips this transition: its ready rejects, as expected.
       await new Promise<void>((snapshot) => {
