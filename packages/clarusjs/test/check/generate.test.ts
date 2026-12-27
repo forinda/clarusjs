@@ -1337,3 +1337,23 @@ test('#833·8: defModel()\'s get and set are checked against the model\'s type, 
 <button (click)="count = count + 1">{{ count }}</button>
 ` })).toEqual([])
 })
+
+// #830·P2: a component spread's keys are checked as written one by one: a key the component doesn't take (not an
+// input, not an attribute it passes to its root) is reported in an object literal. A value passes, as on an element.
+test('#830 P2: a component spread is checked: keys the component does not take are reported', () => {
+  const errors = check({
+    ...badge,
+    'src/a.tscl': `@import badge from './components/badge.tscl'
+<script lang="ts">
+  const rest: Record<string, unknown> = {}
+  const typed = { label: 'a', colour: 'red' }
+</script>
+<badge [...]="{ label: 'a', tone: 'b', id: 'x', 'data-id': '1', 'aria-label': 'x' }" />
+<badge [...]="{ label: 'a', tittle: 1 }" />
+<badge [...]="typed" />
+<badge label="a" [...]="rest" />
+`,
+  })
+  // a typed value with more fields (a record passed whole) passes, as on an element
+  expect(errors).toEqual([expect.stringMatching(/^src\/a\.tscl:7:29 .*tittle is not an input of <badge>/)])
+})

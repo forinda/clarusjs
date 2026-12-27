@@ -863,7 +863,9 @@ export default function markdown(options: MarkdownOptions = {}): Source & Clarus
         headings.length ? `headings: [${headings.map((h) => `{ id: ${quote(h.id)}, text: ${quote(h.text)}, level: ${h.level} }`).join(', ')}]` : '',
         Object.keys(data).length ? `frontmatter: JSON.parse(${quote(frontmatterJson(data, relative(context.root, file).split(sep).join('/')))})` : '',
       ].filter(Boolean).join(', ')
-      return [`@import cl-layout from '${layout}'`, ...imports, `<cl-layout [...]="{ ${props} }">${html}</cl-layout>`, ''].join('\n')
+      // In parentheses: a page passes all of these, and its layout takes what it declares (#1172); `check` reports the
+      // unknown keys of a spread written as an object literal only (#830)
+      return [`@import cl-layout from '${layout}'`, ...imports, `<cl-layout [...]="({ ${props} })">${html}</cl-layout>`, ''].join('\n')
     },
   }
   return source
