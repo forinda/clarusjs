@@ -116,10 +116,14 @@ const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
   seed: (key: unknown[], value: unknown) => void pageData.getStore()?.c.push([key, value]),
   // #838: the value this render seeded for `key` (its last seed), compared by clarusjs/fetch's key hash, for a resource
   // the server renders
-  seeded: (key: unknown, hash: (k: unknown) => string) => {
-    if (!key) return
-    const h = hash(key)
-    return pageData.getStore()?.c.findLast(([k]) => hash(k) === h)?.[1]
+  seeded: (key: (() => unknown) | undefined, hash: (k: unknown) => string) => {
+    const c = pageData.getStore()?.c
+    if (!c?.length || !key) return
+    let k: unknown
+    try { k = key() } catch { return } // a key that throws: loading
+    if (!k) return
+    const h = hash(k)
+    return c.findLast(([x]) => hash(x) === h)?.[1]
   },
   cookie: () => stores.getStore()?.get(COOKIE) as string | null | undefined, // the request's Cookie header, for persist()
   // useId(): the next id of the space it's made in: a persisted element's or the swap region's (#1570), else the
