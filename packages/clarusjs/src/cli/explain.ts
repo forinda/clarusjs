@@ -19,7 +19,9 @@ const WHEN: Record<Attach, string> = {
 const kb = (bytes: number) => (bytes ? `${(bytes / 1024).toFixed(1)} KB` : '0 KB')
 const row = (label: string, lines: string[]) => lines.map((l, i) => `  ${(i ? '' : label).padEnd(12)}${l}`)
 
-function describe(path: string, r: RouteInfo, endpoint?: string): string {
+// own: whether the page has a load() of its own; false when only its layouts' or components' loaders run (#854·6).
+// Unknown (the project's files aren't here) reads as its own, as manifests have always meant.
+function describe(path: string, r: RouteInfo, endpoint?: string, own = true): string {
   // Layouts and guards (#472), when it has any.
   const parts = [...(r.layouts?.length ? row('Layouts', r.layouts) : []), ...(r.guards?.length ? row('Guards', r.guards) : [])]
   // An endpoint (#854): its handler answers, nothing is rendered and no island runs.
@@ -28,7 +30,7 @@ function describe(path: string, r: RouteInfo, endpoint?: string): string {
     return [
       path,
       ...row('Rendered', ['on every request, by dist/server/index.mjs']),
-      ...row('Data', [r.loader === 'request' ? `load() runs on every request${r.cookies ? ', and reads cookies' : ''}` : 'no loader']),
+      ...row('Data', [r.loader === 'request' ? `${own ? 'load()' : "its layouts' or components' load()"} runs on every request${r.cookies ? ', and reads cookies' : ''}` : 'no loader']),
       // The components it may ship (#1649); a manifest from before that says only that it's decided per request.
       ...row('Islands', r.mayShip ? (r.mayShip.length ? r.mayShip.map((f) => `may ship ${f}`) : ['none']) : ['decided per request']),
       ...parts,
@@ -115,7 +117,8 @@ export function flowTrace(manifest: Manifest, path: string, flow: Flow, project:
     if (project.handle) step('server', 'handle', 'src/server.ts')
     for (const guard of r.guards ?? []) step('server', 'guard', guard)
     if (endpoint) return step('server', 'endpoint', file, 'answered')
-    if (r.loader) step('server', 'load', loadOf(file))
+    // The page's own load(), when it has one: a route's loader can be only its layouts' (#854·6)
+    if (r.loader && (!found.file || project.exists(loadOf(file)))) step('server', 'load', loadOf(file))
     for (const layout of r.layouts ?? []) if (project.exists(loadOf(layout))) step('server', 'layout-load', loadOf(layout))
     for (const layout of r.layouts ?? []) step('server', 'render', layout)
     step('server', 'render', file, fragment ? 'continued' : 'answered')
@@ -246,5 +249,6 @@ export function explain(options: { root: string; route?: string; flow?: Flow; fo
     return { exitCode: 0, text: describeFlow(path, key, trace), json: JSON.stringify(trace, null, 2) }
   }
   const endpoint = found.endpoint ? found.file : undefined
-  return { exitCode: 0, text: describe(key === path ? path : `${key} (for ${path})`, route, endpoint), json: JSON.stringify({ route: key, ...route, ...(endpoint && { endpoint }) }, null, 2) }
+  const own = !found.file || project.exists(found.file.replace(/\.[^./]+$/, '.load.ts'))
+  return { exitCode: 0, text: describe(key === path ? path : `${key} (for ${path})`, route, endpoint, own), json: JSON.stringify({ route: key, ...route, ...(endpoint && { endpoint }) }, null, 2) }
 }

@@ -421,3 +421,18 @@ test('#1654: an island says why it is one, where the manifest knows', () => {
   m.routes['/']!.islands[0]!.why = { because: 'event', detail: '(click)', at: 'src/components/counter.tscl:13:9' }
   expect(explain({ root: project(m), route: '/' }).text).toContain('  Islands     counter (0.3 KB, on page load): island because of (click) at src/components/counter.tscl:13:9\n              copy ×3 (0.4 KB, on first interaction)\n')
 })
+
+// #854·6: a server route whose data comes only from its layout's +layout.load.ts has a loader too (the manifest says
+// 'request'), but no load() of its own: explain says whose loaders run, and --flow lists no page load step.
+test('#854: a server route with only a layout loader: explain names the layouts\' loaders, --flow no page load()', () => {
+  const none = { islands: [], js: { files: [], gzip: 0, initialGzip: 0 }, css: [] }
+  const root = project({ version: 1, routes: { '/admin/new': { mode: 'server', html: null, loader: 'request', ...none, layouts: ['src/pages/admin/+layout.tscl'] } } })
+  for (const file of ['src/pages/admin/new.tscl', 'src/pages/admin/+layout.tscl', 'src/pages/admin/+layout.load.ts']) {
+    mkdirSync(resolve(root, file, '..'), { recursive: true })
+    writeFileSync(resolve(root, file), '')
+  }
+  expect(explain({ root, route: '/admin/new' }).text).toContain("  Data        its layouts' or components' load() runs on every request")
+  const steps = (JSON.parse(explain({ root, route: '/admin/new', flow: 'full' }).json).steps as { kind: string; file: string }[]).map((s) => `${s.kind} ${s.file}`)
+  expect(steps).toContain('layout-load src/pages/admin/+layout.load.ts')
+  expect(steps).not.toContain('load src/pages/admin/new.load.ts')
+})

@@ -574,6 +574,13 @@ export function error(status: number): Response {
 }
 
 /** @internal clarusjs's own build and server code call this; apps don't. */
+// A loader's source without its comments, so "cookies" in one isn't a read (#854·7). A // after a : is a URL's (https://),
+// not a comment. ponytail: still a text match: cookies read through a helper the loader calls aren't seen; the upgrade is
+// recording the read when a server route runs (dev), as static routes already do.
+function withoutComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
+}
+
 export function isPageFile(file: string): boolean {
   // +layout.tscl (#456) and other + files are never routes, nor are private _ files (#1649). The file name only: a _
   // folder above the project hides nothing.
@@ -919,6 +926,13 @@ export function createHandler(
     return own
   }
   const listedRoute = (path: string) => routes.find((r) => r.path === path || `${r.path.replace(/\/$/, '')}/${DATA}` === path)
+  const loadersOf = async (path: string): Promise<NonNullable<DataModule['load']>[]> => {
+    const route = listedRoute(path)
+    if (!route) return []
+    const own = `/${route.file.replace(/\.[^./]+$/, '.load.ts')}`
+    const mods = await Promise.all([data[own]?.(), ...(options.componentLoaders?.[route.path] ?? []).map((file) => options.componentData?.[file]?.())])
+    return mods.flatMap((mod) => (typeof mod?.load === 'function' ? [mod.load] : []))
+  }
   const handler: ReturnType<typeof createHandler> = {
     routes: routes.map((r) => r.path).sort(),
     /** Vite's base: a server in front strips it from request paths before calling fetch() (routes are base-free). */
@@ -968,16 +982,13 @@ export function createHandler(
     },
     /** Whether a route (as its file names it) has a load(). */
     /** Whether a route's load() mentions cookies (its source text): for clarusjs explain. */
+    // The route's loaders (#854·6): its page's own load(), and its layouts' and components' (#97, #472), which run around
+    // its render as much as the page's does.
     async readsCookies(route) {
-      const found = listedRoute(route)
-      const dataFile = found && `/${found.file.replace(/\.[^./]+$/, '.load.ts')}`
-      const mod = dataFile && data[dataFile] ? await data[dataFile]!() : undefined
-      return !!mod?.load && /\bcookies\b/.test(String(mod.load))
+      return (await loadersOf(route)).some((load) => /\bcookies\b/.test(withoutComments(String(load))))
     },
     async hasLoader(path) {
-      const route = listedRoute(path)
-      const file = route && `/${route.file.replace(/\.[^./]+$/, '.load.ts')}`
-      return Boolean(file && data[file] && typeof (await data[file]!()).load === 'function')
+      return (await loadersOf(path)).length > 0
     },
     /** Every concrete path to prerender: static routes as they are, dynamic ones from their entries(). */
     async paths() {
