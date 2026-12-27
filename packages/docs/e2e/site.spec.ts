@@ -6040,7 +6040,7 @@ test('#914·15: ::: steps and ::: file-tree render as styled steps and a named t
   await page.goto('/docs-sites/containers')
   const steps = page.locator('.steps > ol > li')
   await expect(steps).toHaveCount(3)
-  expect(await steps.first().evaluate((li) => getComputedStyle(li, '::before').content)).toBe('counter(td-step)')
+  expect(await steps.first().evaluate((li) => getComputedStyle(li, '::before').content)).toBe('counter(list-item)') // the list's own numbers: start and value count (#1872 review)
   const tree = page.getByRole('group', { name: 'Files' })
   await expect(tree.locator('li')).toHaveCount(4)
   const folder = tree.locator('li').first()
