@@ -90,3 +90,23 @@ test('#852: a page without a title gets no empty og:title (a card with a blank t
   expect(head).not.toContain('og:title')
   expect(head).toContain('<meta property="og:description" content="About">')
 })
+
+// #852·4: the site's card image with its size and alt (site.image's object form, or a local file's size the build read),
+// so Facebook can show it on the first share and the card's picture has a text alternative. A page's own og:image
+// carries none of the site's: its size and alt are its own to set.
+test('#852·4: site.image as { url, width, height, alt } writes og:image:width, height, alt and twitter:image:alt', async () => {
+  const h = createHandler({
+    '/src/pages/index.tscl': async () => ({ render: () => doc('<title>Home</title>') }),
+    '/src/pages/own.tscl': async () => ({ render: () => doc('<title>Own</title>', '<cl-head><meta property="og:image" content="/own.png"></cl-head>') }),
+  }, { site: { url: 'https://example.com', image: { url: '/og.png', width: 1200, height: 630, alt: 'The "logo" & name' } } })
+  const home = await headOf(h)
+  expect(home).toContain('<meta property="og:image" content="https://example.com/og.png">')
+  expect(home).toContain('<meta property="og:image:width" content="1200">')
+  expect(home).toContain('<meta property="og:image:height" content="630">')
+  expect(home).toContain('<meta property="og:image:alt" content="The &quot;logo&quot; &amp; name">')
+  expect(home).toContain('<meta name="twitter:image:alt" content="The &quot;logo&quot; &amp; name">')
+  const own = await headOf(h, '/own')
+  expect(own).toContain('<meta property="og:image" content="https://example.com/own.png">')
+  expect(own).not.toContain('og:image:width')
+  expect(own).not.toContain('image:alt')
+})

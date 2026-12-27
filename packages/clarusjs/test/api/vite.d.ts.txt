@@ -369,11 +369,19 @@ export type Script = {
     stayingExports?: number[];
 };
 
+// SiteImage (not exported here, reached from the exports above)
+export type SiteImage = {
+    url: string;
+    width?: number;
+    height?: number;
+    alt?: string;
+};
+
 // SiteOptions (not exported here, reached from the exports above)
 export type SiteOptions = {
     url: string;
     name?: string;
-    image?: string;
+    image?: string | SiteImage;
     lang?: string;
 };
 

@@ -35,13 +35,32 @@ export type SiteOptions = {
   url: string
   /** The site's name, as `og:site_name` on every page. */
   name?: string
-  /** The social card image of a page that sets no `og:image`: a full URL, or a path from the site's root. */
-  image?: string
+  /**
+   * The social card image of a page that sets no `og:image`: a full URL, or a path from the site's root. Or an object
+   * with its size and text alternative, written as `og:image:width`, `og:image:height`, `og:image:alt` and
+   * `twitter:image:alt`. A file in `public/` gets its width and height read at build time when they're left out.
+   */
+  image?: string | SiteImage
   /**
    * The language of a page that has no `<html>` of its own (no document layout), as its `<html lang>`: `'en'` if unset.
    * A page or layout that writes `<html lang>` keeps its own.
    */
   lang?: string
+}
+
+/**
+ * The site's social card image with what cards say about it (#852·4).
+ * @stability experimental
+ * @see https://clarusjs.com/reference/vite-plugin#site
+ */
+export type SiteImage = {
+  /** A full URL, or a path from the site's root. */
+  url: string
+  /** In pixels: with the height, Facebook can show the image on the first share of a link. */
+  width?: number
+  height?: number
+  /** What the image shows, for people who can't see it. */
+  alt?: string
 }
 
 const VOID = new Set(['meta', 'link', 'base'])
@@ -240,7 +259,9 @@ function social(head: string, title: string, options: HeadOptions, page: { route
   }
   const set = (k: string) => !!find(k)
   const add = (tag: string) => { if (!set(key(tag)!)) head += tag }
-  const image = content(find('meta:property:og:image')?.text) || options.site.image || ''
+  const own = content(find('meta:property:og:image')?.text)
+  const site: SiteImage = typeof options.site.image === 'string' ? { url: options.site.image } : options.site.image ?? { url: '' }
+  const image = own || site.url
   const description = content(find('meta:name:description')?.text)
   // An error page has no address of its own: no canonical or og:url (#852).
   const error = page.route === '/404' || page.route === '/500'
@@ -251,6 +272,11 @@ function social(head: string, title: string, options: HeadOptions, page: { route
   add('<meta property="og:type" content="website">')
   if (options.site.name) add(`<meta property="og:site_name" content="${escape(options.site.name)}">`)
   if (image) add(`<meta property="og:image" content="${escape(relative(image) ? absolute(image) : image)}">`)
+  // The site's image's size and alt, only on the site's image: a page's own og:image has its own (#852·4)
+  if (image && !own) {
+    if (site.width && site.height) add(`<meta property="og:image:width" content="${site.width}">`), add(`<meta property="og:image:height" content="${site.height}">`)
+    if (site.alt) add(`<meta property="og:image:alt" content="${escape(site.alt)}">`), add(`<meta name="twitter:image:alt" content="${escape(site.alt)}">`)
+  }
   add(`<meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">`)
   return head
 }

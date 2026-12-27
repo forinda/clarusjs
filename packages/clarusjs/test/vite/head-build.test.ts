@@ -31,3 +31,21 @@ test('site: an invalid url is a config error; a valid one gives built pages cano
   await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs({ site: { url: 'https://example.com' } })] })).buildApp()
   expect(readFileSync(resolve(root, 'dist/client/about/index.html'), 'utf8')).toContain('<link rel="canonical" href="https://example.com/about">')
 }, 120_000)
+
+// #852·4: the build reads public/og.png's size for the site's card image; the object form's values are checked.
+test('site.image: a public/ file\'s size reaches built pages; a bad object is a config error', async () => {
+  const site = { url: 'https://example.com' }
+  expect(() => clarusjs({ site: { ...site, image: { url: '' } } })).toThrow(/site\.image\.url/)
+  expect(() => clarusjs({ site: { ...site, image: { url: '/og.png', width: -1 } } })).toThrow(/site\.image\.width/)
+  expect(() => clarusjs({ site: { ...site, image: { url: '/og.png', height: 1.5 } } })).toThrow(/site\.image\.height/)
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-og-'))
+  const w = (path: string, text: string | Uint8Array) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
+  w('src/pages/index.tscl', '<html><head><title>Home</title></head><body><h1>Home</h1></body></html>')
+  const be32 = (n: number) => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]
+  w('public/og.png', Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, ...be32(1200), ...be32(630), 8, 6, 0, 0, 0]))
+  await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs({ site: { ...site, image: { url: '/og.png', alt: 'Home' } } })] })).buildApp()
+  const html = readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')
+  expect(html).toContain('<meta property="og:image:width" content="1200">')
+  expect(html).toContain('<meta property="og:image:height" content="630">')
+  expect(html).toContain('<meta property="og:image:alt" content="Home">')
+}, 120_000)

@@ -1,5 +1,6 @@
 // The server entry (virtual:clarusjs/server-entry): the fetch handler with every page, loader, endpoint and guard, and
 // the URLs each page links: its stylesheets, the island loader, the router or fragment navigator, client pages.
+import { siteImage } from './image-size.ts'
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
@@ -30,6 +31,8 @@ export type EntryContext = {
   provides?: { point: 'server' | 'request' | 'browser'; owner: string; module: string }[]
   /** Env contract modules (the app's, then each plugin's): checked when the server starts. */
   envs?: { owner: string; module: string }[]
+  /** Vite's public folder: site.image's size is read from its file there (#852·4). */
+  publicDir?: string | false
 }
 
 /**
@@ -127,7 +130,7 @@ function prerenderedEndpoints(root: string, folders: Folder[]): string[] {
 }
 
 /** The server entry's code. */
-export function serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls, provides: all = [], envs = [] }: EntryContext): string {
+export function serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls, provides: all = [], envs = [], publicDir }: EntryContext): string {
   const provides = all.filter((p) => p.point !== 'browser')
   checkRouteClash(root, files)
   const folders = files.folders
@@ -251,7 +254,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     `  css: ${JSON.stringify(css)},\n` +
     `  componentCss: ${JSON.stringify([...componentSheets])},\n` +
     // src/head.ts is optional: its transformHead (a function, so not a plugin option) runs on every page's head.
-    `  site: ${JSON.stringify(options.site)},\n` +
+    `  site: ${JSON.stringify(siteImage(options.site, publicDir))},\n` +
     `  csrf: ${JSON.stringify(options.csrf)},\n` +
     `  head: { ...${JSON.stringify(options.head ?? {})}, transform: Object.values(import.meta.glob('/src/head.ts', { eager: true }))[0]?.transformHead },\n` +
     // src/server.ts is optional too: its handle() runs once per request, before any page loads (cookies, locals); handleError() hears server errors.
