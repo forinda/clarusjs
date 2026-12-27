@@ -63,3 +63,20 @@ test("format 'text': plain text, as a textarea posts it (blank lines make paragr
   expect(renderHTML('<b>x</b>', [base], { format: 'text' })).toBe('<p>&lt;b&gt;x&lt;/b&gt;</p>')
   expect(validate('abcd', [base], { format: 'text', maxLength: 3 }).ok).toBe(false)
 })
+
+// GHSA-42h4-gpjh-8xhf and its kin (domutils ≤ 4.0.2: CPU and stack use on deeply nested documents). linkedom calls
+// none of domutils' functions (its own css-select adapter, htmlparser2's Parser only), and the lockfile overrides
+// domutils to 4.1.2 regardless. This pins what the boundary does with such input: quick, and a refusal, never a throw.
+test('validate refuses a deeply nested HTML document quickly, without throwing', async () => {
+  const { richTextExtensions } = await import('../src/extensions/blocks.ts')
+  const extensions = richTextExtensions()
+  for (const [open, close] of [['<div>', '</div>'], ['<blockquote>', '</blockquote>'], ['<ul><li>', '</li></ul>'], ['<strong>', '</strong>']]) {
+    const deep = open.repeat(20000) + 'x' + close.repeat(20000)
+    const started = performance.now()
+    const result = validate(deep, extensions, { format: 'html' })
+    expect(performance.now() - started).toBeLessThan(3000)
+    expect(result.ok).toBe(false)
+    // a depth the editor's own content reaches is fine
+    expect(validate(open.repeat(200) + 'x' + close.repeat(200), extensions, { format: 'html' }).ok).toBe(true)
+  }
+}, 30000)
