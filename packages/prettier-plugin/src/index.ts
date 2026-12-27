@@ -185,7 +185,9 @@ function prepare(source: string, parsed: ParsedFile): { head: string; text: stri
       else if (n.type === 'if') n.branches.forEach((b) => collect(b.children))
       else if (n.type === 'for') { collect(n.children); if (n.empty) collect(n.empty) }
       else if (n.type === 'await') [n.pending, ...(n.then ? [n.then.children] : []), ...(n.catch ? [n.catch.children] : [])].forEach(collect)
-      else collect(n.children)
+      else if (n.type === 'fill') collect(n.children)
+      // a node type from a newer clarusjs minor (#1043: the tree grows additively): its children, if it has them
+      else collect((n as { children?: TemplateNode[] }).children ?? [])
     }
   }
   collect(parsed.nodes)
@@ -274,6 +276,12 @@ function prepare(source: string, parsed: ParsedFile): { head: string; text: stri
   const holds: Edit[] = [] // whole regions kept as written
   const visit = (nodes: TemplateNode[], topLevel: boolean, rawText: boolean, edgeOk = topLevel) => {
     for (const [k, n] of nodes.entries()) {
+      // A node type from a newer clarusjs minor (#1043: the syntax tree grows additively): kept as written, whole
+      if (!KNOWN.has(n.type)) {
+        const end = blockEnd(n.start)
+        if (end !== -1) holds.push({ start: n.start, end, text: `${INLINE}${save(source.slice(n.start, end))}_` })
+        continue
+      }
       if (n.type === 'text') {
         if (!rawText && source.slice(n.start, n.start + n.value.length) === n.value) textEdits(n.start, n.value, topLevel)
       } else if (n.type === 'raw') {
@@ -358,6 +366,9 @@ function prepare(source: string, parsed: ParsedFile): { head: string; text: stri
       .replace(new RegExp(`${INLINE}(\\d+)_`, 'g'), back),
   }
 }
+
+/** The node types this plugin formats; any other (a newer clarusjs's) is kept as written. */
+const KNOWN = new Set<string>(['text', 'raw', 'expr', 'element', 'if', 'for', 'await', 'fill'])
 
 /** Elements laid out as blocks (or rows, cells, options): whitespace next to them doesn't show. */
 const BLOCK_TAGS = new Set(['address', 'article', 'aside', 'blockquote', 'body', 'caption', 'col', 'colgroup', 'dd', 'details', 'dialog', 'div', 'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'head', 'header', 'hgroup', 'hr', 'html', 'legend', 'li', 'link', 'main', 'menu', 'meta', 'nav', 'ol', 'optgroup', 'option', 'p', 'pre', 'script', 'search', 'section', 'style', 'summary', 'table', 'tbody', 'td', 'template', 'tfoot', 'th', 'thead', 'title', 'tr', 'ul'])
