@@ -67,7 +67,28 @@ While the dev server runs, saving a file updates the open page in place: an isla
 
 **In VS Code**, install the [clarusjs extension](https://marketplace.visualstudio.com/items?itemName=forinda.clarusjs-vscode): highlighting, errors as you type, completion and hover in `.tscl` files, and snippets. Other editors: [Editor support](/guide/editor).
 
-Next: [project structure](/guide/project-structure) for where components, styles and data go, [layouts](/guide/layouts) for the page around your content, [icons](/guide/icons) to add any Iconify icon with no JavaScript, [testing](/guide/testing) for your first test, or the [Learn path](/learn/first-page) to build a site step by step.
+## Test it
+
+Add Vitest, and a `test` script to `package.json` (`"test": "vitest run"`):
+
+<pm [commands]="['add -D vitest']" />
+
+A `.tscl` file's `render()` gives the HTML it renders, so a test next to the page checks it:
+
+```ts [src/pages/index.test.ts]
+import { expect, test } from 'vitest'
+import { render } from './index.tscl'
+
+test('the home page says hello', async () => {
+  expect(await render()).toContain('Hello</h1>')
+})
+```
+
+<pm [commands]="['run test']" />
+
+Vitest reads `vite.config.ts`, so tests compile `.tscl` files as the site does. [Testing](/guide/testing) has islands, pages with data, endpoints, the browser and CI.
+
+Next: [project structure](/guide/project-structure) for where components, styles and data go, [layouts](/guide/layouts) for the page around your content, [icons](/guide/icons) to add any Iconify icon with no JavaScript, or the [Learn path](/learn/first-page) to build a site step by step.
 
 ## From a Vite template
 
