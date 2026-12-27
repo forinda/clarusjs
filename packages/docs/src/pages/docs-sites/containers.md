@@ -23,6 +23,8 @@ Hidden until opened.
 
 GitHub alerts work too: `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]` and `> [!CAUTION]`.
 
+Text after the marker is the block's title {since=0.19.0}: `> [!TIP] Before you start`. Without it, the title is the alert's name.
+
 By default these are plain HTML (`<div class="custom-block tip">`). Pass `container: { tag, from }` to render them through your own component instead, with a custom title in its `title` slot. This site renders them as its callouts:
 
 ```ts

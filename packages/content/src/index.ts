@@ -296,14 +296,16 @@ function renderer(options: MarkdownOptions): Md {
     return true
   }, { alt: ['paragraph', 'reference', 'blockquote', 'list'] }) // like a fence: it can interrupt a paragraph or end a list
 
-  // > [!NOTE] … becomes the same block as ::: info, titled with the alert's name.
+  // > [!NOTE] … becomes the same block as ::: info, titled with the alert's name, or with the text on the marker's line
+  // (#914·14: > [!TIP] Before you start), as plain text.
   md.core.ruler.after('block', 'cl_alerts', (state) => {
     const t = state.tokens
     for (let i = 0; i < t.length - 2; i++) {
       if (t[i]!.type !== 'blockquote_open' || t[i + 1]!.type !== 'paragraph_open' || t[i + 2]!.type !== 'inline') continue
-      const m = /^\[!(note|tip|important|warning|caution)\][ \t]*(?:\n|$)/i.exec(t[i + 2]!.content)
+      const m = /^\[!(note|tip|important|warning|caution)\][ \t]*([^\n]*)(?:\n|$)/i.exec(t[i + 2]!.content)
       if (!m) continue
       const name = m[1]!.toLowerCase()
+      const own = m[2]!.trim() && textOf(md.parseInline(m[2]!.trim(), {})[0]?.children ?? null)
       t[i + 2]!.content = t[i + 2]!.content.slice(m[0].length)
       let depth = 0
       for (let j = i; j < t.length; j++) {
@@ -313,7 +315,7 @@ function renderer(options: MarkdownOptions): Md {
           break
         }
       }
-      Object.assign(t[i]!, { type: 'cl_container_open', tag: 'div', info: ALERTS[name], meta: { title: titles[name]! } })
+      Object.assign(t[i]!, { type: 'cl_container_open', tag: 'div', info: ALERTS[name], meta: { title: own || titles[name]! } })
       // The marker's own paragraph is gone if nothing else was on its line.
       if (!t[i + 2]!.content.trim()) t.splice(i + 1, 3)
     }
@@ -470,7 +472,8 @@ function renderer(options: MarkdownOptions): Md {
       // The island first: attach="visible" fires as the diagram's top comes into view, not once its source has scrolled by
       return `<div class="mermaid-diagram"><!--cl-tag-${e.tags.length - 1}--><pre class="mermaid" tabindex="0">${inert(tokens[i]!.content.replace(/\n$/, ''))}</pre></div>\n`
     }
-    const title = /\[([^\]]+)\]/.exec(info)?.[1]
+    // [title], or Expressive Code's title="…" (#914·14)
+    const title = /\[([^\]]+)\]/.exec(info)?.[1] ?? /(?:^|\s)title="([^"]+)"/.exec(info)?.[1]
     const code = tokens[i]!.content
     // :embed: the playground itself, with the sample, in place of the block (to read, edit and run on the page).
     if (options.playground && !e.group && /(^|\s):embed\b/.test(info)) {

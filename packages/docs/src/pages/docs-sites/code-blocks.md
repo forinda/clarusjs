@@ -35,6 +35,8 @@ import clarusjs from 'clarusjs/vite'
 export default defineConfig({ plugins: [clarusjs()] })
 ```
 
+A name in brackets after the language (` ```ts [vite.config.ts] `) is the block's title, shown above it; `title="vite.config.ts"`, as Expressive Code writes it, works too {since=0.19.0}.
+
 A `console` block is a terminal session: commands after `$ `, and what they print. Its Copy button {since=0.39.0} copies the commands only, without the prompts or the output, so a paste runs as it is. When the browser refuses the clipboard (a plain-HTTP preview, a denied permission), the button says Copy failed, and so does its status for screen readers.
 
 ```console

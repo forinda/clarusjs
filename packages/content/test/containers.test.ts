@@ -22,6 +22,12 @@ test('GitHub alerts map to the same blocks', () => {
   expect(html('> Just a quote.\n')).toBe('<blockquote>\n<p>Just a quote.</p>\n</blockquote>\n')
 })
 
+// #914·14: text after the marker is the block's title (as Obsidian and Starlight read it); inline Markdown in it is text
+test('#914·14: an alert with text on its marker line takes it as its title', () => {
+  expect(html('> [!TIP] Before you start\n> Install pnpm.\n')).toBe('<div class="custom-block tip"><p class="custom-block-title">Before you start</p>\n<p>Install pnpm.</p>\n</div>\n')
+  expect(html('> [!WARNING] Use `<b>` & *not* this\n')).toBe('<div class="custom-block warning"><p class="custom-block-title">Use &lt;b&gt; &amp; not this</p>\n</div>\n')
+})
+
 test('titles can be localized', () => {
   expect(html('::: tip\nx\n:::\n', { titles: { tip: 'Astuce' } })).toContain('<p class="custom-block-title">Astuce</p>')
 })
