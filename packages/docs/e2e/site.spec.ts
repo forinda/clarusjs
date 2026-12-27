@@ -6033,3 +6033,17 @@ test('endpoint examples show both forms, defineHandler() and RequestHandler, and
   await expect(page.locator('cl-island[c*="code-tabs"]:not([a])').first()).toHaveAttribute('data-cl-ready', '')
   await expect(picked).toHaveText(Array(await page.locator('.code-group[data-sync="handler"]').count()).fill('RequestHandler')) // remembered
 })
+
+// #914·15: steps and a file tree from Markdown, styled by the theme: numbered circles, folder and file glyphs
+test('#914·15: ::: steps and ::: file-tree render as styled steps and a named tree', async ({ page }) => {
+  await page.goto('/docs-sites/containers')
+  const steps = page.locator('.steps > ol > li')
+  await expect(steps).toHaveCount(3)
+  expect(await steps.first().evaluate((li) => getComputedStyle(li, '::before').content)).toBe('counter(td-step)')
+  const tree = page.getByRole('group', { name: 'Files' })
+  await expect(tree.locator('li')).toHaveCount(4)
+  const folder = tree.locator('li').first()
+  const glyph = (el: Element) => getComputedStyle(el, '::before').maskImage
+  expect(await folder.evaluate(glyph)).not.toBe(await tree.locator('li').last().evaluate(glyph))
+  expect(await tree.evaluate((t) => t.scrollWidth <= t.clientWidth + 1 || getComputedStyle(t).overflowX === 'auto')).toBe(true)
+})

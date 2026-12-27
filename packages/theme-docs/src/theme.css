@@ -4,6 +4,7 @@
 @layer components.theme-docs, components.theme-docs-look;
 @layer theme {
   :root, :host {
+    --font-mono: var(--mono);
     --spacing: 0.25rem;
     --text-xs: 0.75rem;
     --text-sm: 0.875rem;
@@ -1488,6 +1489,78 @@
   }
   details.custom-block[open] > summary {
     margin-bottom: 8px;
+  }
+  .steps > ol {
+    list-style: none;
+    counter-reset: td-step;
+    padding-left: 0;
+    margin: 20px 0;
+  }
+  .steps > ol > li {
+    counter-increment: td-step;
+    position: relative;
+    padding: 0 0 20px 44px;
+    margin: 0;
+  }
+  .steps > ol > li::before {
+    content: counter(td-step);
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--td-accent-soft);
+    color: var(--td-accent);
+    font-weight: var(--ui-weight-semibold, 600);
+    font-size: var(--text-sm, 0.875rem);
+  }
+  .steps > ol > li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 13.5px;
+    top: 32px;
+    bottom: 4px;
+    width: 1px;
+    background: var(--td-rule);
+  }
+  .file-tree {
+    border: 1px solid var(--td-rule);
+    border-radius: var(--ui-radius-md, 8px);
+    background: var(--td-code-bg);
+    padding: 12px 16px;
+    margin: 20px 0;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-sm, 0.875rem);
+    overflow-x: auto;
+  }
+  .file-tree ul {
+    list-style: none;
+    margin: 0;
+    padding-left: 20px;
+  }
+  .file-tree > ul {
+    padding-left: 0;
+  }
+  .file-tree li {
+    margin: 2px 0;
+    white-space: nowrap;
+  }
+  .file-tree li::before {
+    content: '';
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: 6px;
+    vertical-align: -2px;
+    background: currentColor;
+    opacity: 0.55;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z'/%3E%3Cpath d='M14 3v6h6'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  .file-tree li:has(> ul)::before {
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3C/svg%3E");
   }
   .version {
     display: inline-block;

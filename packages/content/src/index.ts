@@ -190,8 +190,8 @@ function validateFrontmatter(data: Record<string, unknown>, schema: MarkdownOpti
   return result.value as Record<string, unknown>
 }
 
-const TYPES = ['tip', 'info', 'warning', 'danger', 'details', 'code-group', 'quiz'] as const
-const TITLES: Record<string, string> = { footnotes: 'Footnotes', footnoteBack: 'Back to reference', tip: 'Tip', info: 'Info', warning: 'Warning', danger: 'Danger', details: 'Details', note: 'Note', important: 'Important', caution: 'Caution' }
+const TYPES = ['tip', 'info', 'warning', 'danger', 'details', 'code-group', 'quiz', 'steps', 'file-tree'] as const
+const TITLES: Record<string, string> = { footnotes: 'Footnotes', footnoteBack: 'Back to reference', tip: 'Tip', info: 'Info', warning: 'Warning', danger: 'Danger', details: 'Details', 'file-tree': 'Files', note: 'Note', important: 'Important', caution: 'Caution' }
 // GitHub alerts → container type (the alert's name stays its title).
 const ALERTS: Record<string, string> = { note: 'info', tip: 'tip', important: 'info', warning: 'warning', caution: 'danger' }
 /** Text safe inside generated .tscl markup: HTML escaped, and nothing a template would read ({ } @). */
@@ -399,6 +399,10 @@ function renderer(options: MarkdownOptions): Md {
     const { info: type, meta } = tokens[i]!
     const { title } = meta as { title: string }
     if (type === 'details') return `<details class="custom-block details"><summary>${escapeHtml(title)}</summary>\n`
+    // #914·15: plain HTML the theme styles (no JavaScript), never the site's callout component. A file tree is its list,
+    // named by its title (Files by default); a folder is an item with a list of its own.
+    if (type === 'steps') return '<div class="steps">\n'
+    if (type === 'file-tree') return `<div class="file-tree" role="group" aria-label="${escapeHtml(title)}">\n`
     if (type === 'quiz') {
       const q = meta as { name: string; html: string; options: string[]; answer: number }
       if (!options.quiz) return `<div class="quiz" data-quiz="${q.name}">`
@@ -516,6 +520,7 @@ function renderer(options: MarkdownOptions): Md {
   md.renderer.rules.cl_container_close = (tokens, i, _o, env) => {
     const tags = (env as { tags: string[] }).tags
     if (tokens[i]!.info === 'details') return '</details>\n'
+    if (tokens[i]!.info === 'steps' || tokens[i]!.info === 'file-tree') return '</div>\n'
     if (tokens[i]!.info === 'quiz') {
       if (!options.quiz) return '</details></div>\n'
       tags.push(`</${options.quiz.tag}>`)
