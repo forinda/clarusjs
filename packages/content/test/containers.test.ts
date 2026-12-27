@@ -22,6 +22,12 @@ test('GitHub alerts map to the same blocks', () => {
   expect(html('> Just a quote.\n')).toBe('<blockquote>\n<p>Just a quote.</p>\n</blockquote>\n')
 })
 
+// #914·14: text after the marker is the block's title (as Obsidian and Starlight read it); inline Markdown in it is text
+test('#914·14: an alert with text on its marker line takes it as its title', () => {
+  expect(html('> [!TIP] Before you start\n> Install pnpm.\n')).toBe('<div class="custom-block tip"><p class="custom-block-title">Before you start</p>\n<p>Install pnpm.</p>\n</div>\n')
+  expect(html('> [!WARNING] Use `<b>` & *not* this\n')).toBe('<div class="custom-block warning"><p class="custom-block-title">Use &lt;b&gt; &amp; not this</p>\n</div>\n')
+})
+
 test('titles can be localized', () => {
   expect(html('::: tip\nx\n:::\n', { titles: { tip: 'Astuce' } })).toContain('<p class="custom-block-title">Astuce</p>')
 })
@@ -46,4 +52,15 @@ test('#914: a ::: container interrupts a paragraph and sits in a list item', () 
   expect(html('Intro:\n::: tip\nUse it.\n:::\n')).toBe('<p>Intro:</p>\n<div class="custom-block tip"><p class="custom-block-title">Tip</p>\n<p>Use it.</p>\n</div>\n')
   const list = html('- Step one\n  ::: tip\n  Inside.\n  :::\n- Step two\n')
   expect(list).toMatch(/<li>Step one<div class="custom-block tip"><p class="custom-block-title">Tip<\/p>\n<p>Inside\.<\/p>\n<\/div>\n<\/li>\n<li>Step two<\/li>/)
+})
+
+// #914·15: steps and a file tree, as plain HTML the theme styles with CSS (no JavaScript), and never through the
+// callout component a site gives `container`
+test('#914·15: ::: steps wraps its list; ::: file-tree is a labelled list, folders by their nested lists', () => {
+  expect(html('::: steps\n1. Install\n2. Run\n:::\n')).toBe('<div class="steps">\n<ol>\n<li>Install</li>\n<li>Run</li>\n</ol>\n</div>\n')
+  const tree = html('::: file-tree\n- src/\n  - index.md\n- vite.config.ts\n:::\n')
+  expect(tree).toMatch(/^<div class="file-tree" role="group" aria-label="Files">\n<ul>\n<li>src\/\n<ul>\n<li>index\.md<\/li>\n<\/ul>\n<\/li>\n<li>vite\.config\.ts<\/li>\n<\/ul>\n<\/div>\n$/)
+  expect(html('::: file-tree The project\n- a.ts\n:::\n')).toContain('aria-label="The project"')
+  const withCallouts = markdown({ container: { tag: 'callout', from: './callout.tscl' } })
+  expect(withCallouts.toTscl('::: steps\n1. One\n:::\n', '/a/src/pages/x.md', { route: '/x', root: '/a', addDependency: () => {} })).toContain('<div class="steps">')
 })

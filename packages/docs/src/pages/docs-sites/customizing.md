@@ -83,6 +83,22 @@ themeDocs({ components: { footer: '/src/theme/footer.tscl' } })
 
 The names are `header`, `sidebar`, `contents`, `pageFooter` and `footer`. Your file gets the same inputs as the part it replaces (see the table above), and must have the same slots, since the layout fills them; it needn't declare every input, but any input it requires must be one the layout passes. It may be anywhere in the project: its styles and islands are built like those of your own components. A mistake is a build error that says what to fix. Starting from a copy of the theme's part keeps its classes, so the theme's CSS still applies. This site's footer is replaced this way.
 
+### Copying a part {since=0.19.0}
+
+`clarusjs-docs-eject` copies a part into your site, ready to edit and to build:
+
+```sh
+npx clarusjs-docs-eject header          # to src/theme/header.tscl; --to <path> for another place
+```
+
+The copy's imports point at the package (`@clarusjs/theme-docs/search.tscl`), so it builds as it is, and the command prints the `components` line to add. Its first line records the theme's version and the part as it was. When an upgrade changes that part, `vite build` and the dev server warn, naming the file to compare yours with and its revision. Once you've brought over what you want, mark the copy current with that revision:
+
+```sh
+npx clarusjs-docs-eject --stamp src/theme/header.tscl --revision 3f2a9c01b7de
+```
+
+If the theme changed again in between (another upgrade), the revision no longer matches and nothing is marked: compare again. A copy uses the theme's internals (its other files and class names), which can change in any release: the warning is your cue to look. To add to a part rather than change it, a slot is lighter: nothing to keep up to date.
+
 ## Tokens
 
 The theme's colours and fonts are CSS custom properties on `:root`, so you can restyle it from your own stylesheet without overriding its rules. It reads the `--ui-*` tokens of [`@clarusjs/ui`](https://ui.clarusjs.com/components), so one set of tokens styles the theme and the UI parts alike:

@@ -222,6 +222,13 @@ test('#905: an [autofocus] field outside the swapped region, or in an element ke
   expect(document.activeElement).toBe(document.querySelector('h1'))
 })
 
+// #1872 review: a body swap keeps an unchanged top-level part without data-cl-persist: its field isn't focused either
+test('#1872 review: an [autofocus] field in a part the body swap kept is not focused', () => {
+  document.body.innerHTML = '<header><input id="kept" autofocus></header><main><h1>New</h1></main>'
+  ;(globalThis as { __clAttach?: (root: ParentNode, kept: Map<Element, unknown>) => void }).__clAttach!(document.body, new Map([[document.querySelector('header')!, 0]]))
+  expect(document.activeElement).toBe(document.querySelector('h1'))
+})
+
 test('#1512 review: an [autofocus] field in a data-cl-persist element that arrived new (nothing kept: the router, or no live match) takes focus', () => {
   document.body.innerHTML = '<div id="swap"><header data-cl-persist="h"><input id="fresh" autofocus></header><main><h1>New</h1></main></div>'
   navigated(document.getElementById('swap')!)

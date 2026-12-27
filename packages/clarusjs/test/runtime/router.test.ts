@@ -286,7 +286,7 @@ test('#905: the first render is no navigation and goes to its #hash; later swaps
   }
   onNavigate(e as never, () => () => swapIn(page()))
   await handler()
-  expect(attach).toHaveBeenLastCalledWith(document.body, 1)
+  expect(attach).toHaveBeenLastCalledWith(document.body, new Map()) // navigated, nothing kept (#903·10)
   expect(replace).toHaveBeenCalledTimes(1)
 })
 
@@ -545,4 +545,34 @@ test('#1713 review: a cancelled swap keeps the shared sheet while the current sw
 test('#1791 review: an empty title template is none, as on the server: the page keeps its own title', async () => {
   await swapIn(doc('<html><head><title>L</title></head><body><cl-head data-cl-page><title>Pricing</title></cl-head></body></html>'), '')
   expect(document.title).toBe('Pricing')
+})
+
+// #903·10: a client route keeps data-cl-persist elements as fragments do: the same element, never out of the document
+// (moveBefore where there is one), its value and islands kept; the navigator's attach gets them as kept.
+// #1872 review: navigated through onNavigate (so the test runs alone), moveBefore taken where there is one, and the kept
+// element's scripts, which already ran, not run again.
+test('#903·10: client routes keep data-cl-persist elements across a swap', async () => {
+  document.body.innerHTML = '<header><div id="q" data-cl-persist="q"><input value="typed"><script>window.__kept = (window.__kept ?? 0) + 1</script></div></header><h1>A</h1>'
+  const q = document.getElementById('q')!, ran = q.querySelector('script')
+  const moved: Node[] = []
+  const proto = Node.prototype as Node & { moveBefore?: (n: Node, at: Node | null) => void }
+  proto.moveBefore = function (n, at) { moved.push(n); this.insertBefore(n, at) }
+  let navigated: unknown
+  ;(globalThis as { __clAttach?: unknown }).__clAttach = async (_root: unknown, n: unknown) => { navigated = n }
+  let handler!: () => Promise<void>
+  const e = {
+    canIntercept: true, hashChange: false, downloadRequest: null, formData: null, navigationType: 'push',
+    destination: { url: 'http://x/b', sameDocument: false }, signal: new AbortController().signal,
+    scroll: () => {}, intercept: (options: { handler(): Promise<void> }) => { handler = options.handler },
+  }
+  onNavigate(e as never, () => () => swapIn(doc('<html><body><main><h1>B</h1><div data-cl-persist="q"><input><script>window.__kept = 100</script></div></main></body></html>')))
+  await handler()
+  delete proto.moveBefore
+  expect(moved).toEqual([q])
+  expect(document.body.querySelector('main')!.firstElementChild!.nextElementSibling).toBe(q)
+  expect(q.querySelector('input')!.value).toBe('typed')
+  expect(q.querySelector('script')).toBe(ran) // not made again (runScripts replaces each script it runs)
+  expect(document.querySelectorAll('body')).toHaveLength(1)
+  expect(navigated).toBeInstanceOf(Map)
+  expect([...(navigated as Map<Element, Text>).keys()]).toEqual([q])
 })

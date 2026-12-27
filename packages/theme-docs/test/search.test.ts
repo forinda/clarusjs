@@ -35,9 +35,9 @@ test('tokens: lowercase words, accents folded, one-letter words dropped', () => 
 test('the index is many small files: terms sharded by their first two letters, sections in chunks', () => {
   const sections = Array.from({ length: 70 }, (_, i) => ({ u: `/p${i}`, p: 'Page', h: 'Page', t: i === 3 ? 'signals and islands' : 'filler' }))
   const files = buildIndex(sections)
-  expect([...files.keys()].sort()).toEqual(['s-0.json', 's-1.json', 't-an.json', 't-fi.json', 't-is.json', 't-pa.json', 't-si.json'])
+  expect([...files.keys()].sort()).toEqual(['s-0.json', 's-1.json', 't-fi.json', 't-is.json', 't-pa.json', 't-si.json']) // no t-an: "and" is a stop word (#914·13)
   expect(JSON.parse(files.get('s-1.json')!)).toHaveLength(6)
-  expect(JSON.parse(files.get('t-is.json')!)).toEqual({ islands: [3, 1] })
+  expect(JSON.parse(files.get('t-is.json')!)).toEqual({ islands: [3, 1] }) // as written: a search for island meets it by its stem (#1872 review)
 })
 
 test('search: every word must match (the last as a prefix), headings rank first, only needed files load', async () => {
@@ -92,4 +92,30 @@ test('review: words named like object properties (constructor, __proto__, toStri
 test('#914: sections follow non-Latin heading ids (one per heading, not section, section-1)', () => {
   const html = page('<h2 id="安装" tabindex="-1">安装 <a class="header-anchor" href="#安装">#</a></h2><p>Text.</p><h2 id="настройка" tabindex="-1">Настройка</h2><p>More.</p>')
   expect(sectionsOf(html, '/x').map((s) => s.u)).toEqual(['/x#安装', '/x#настройка'])
+})
+
+// #914·13: a smaller index and better matches. Common English words aren't indexed (a query skips them, except the last
+// word, which may be the start of another: "the" → theme); plurals meet their singular; a word in the page's title ranks
+// its sections above a page that only mentions it.
+test('#914·13: stop words stay out of the index, plurals match, the page title counts', async () => {
+  const files = buildIndex([
+    { u: '/a', p: 'Notes', h: 'Notes', t: 'The island and the theme.' },
+    { u: '/b', p: 'Islands', h: 'Overview', t: 'How an island works.' },
+    { u: '/c', p: 'Stories', h: 'Stories', t: 'A story.' },
+  ])
+  const terms = Object.assign({}, ...[...files].filter(([f]) => f.startsWith('t-')).map(([, j]) => JSON.parse(j)))
+  expect(Object.keys(terms)).not.toContain('the')
+  expect(Object.keys(terms)).not.toContain('and')
+  const load = async (f: string) => JSON.parse(files.get(f) ?? '{}')
+  const urls = async (q: string) => (await search(q, load)).map((r) => r.u)
+  expect(await urls('islands')).toEqual(['/b', '/a']) // plural to singular; the page titled Islands first
+  expect(await urls('the island')).toEqual(['/b', '/a']) // "the" skipped
+  expect(await urls('island the')).toEqual(['/a']) // last word: a prefix (theme)
+  expect(await urls('story')).toEqual(['/c']) // stories → story
+  // #1872 review: what's typed still finds a word it starts (storie → Stories), and a singular its plural as written
+  // (cookie → Cookies, though "cookies" folds to "cooky")
+  expect(await urls('storie')).toEqual(['/c'])
+  const more = buildIndex([{ u: '/d', p: 'Cookies', h: 'Cookies', t: 'Set cookies.' }])
+  expect((await search('cookie', async (f) => JSON.parse(more.get(f) ?? '{}'))).map((r) => r.u)).toEqual(['/d'])
+  expect((await search('cookie set', async (f) => JSON.parse(more.get(f) ?? '{}'))).map((r) => r.u)).toEqual(['/d'])
 })

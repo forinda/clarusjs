@@ -141,6 +141,13 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   }
   checkOptions()
   if (options.site && !/^https?:\/\/[^/]/.test(options.site.url)) throw new Error(`clarusjs: site.url must be an absolute http(s) URL, got "${options.site.url}"`)
+  // #852·4: the card image's object form, checked here rather than written into every page as a broken tag
+  const card = options.site?.image
+  if (card && typeof card === 'object') {
+    // one with a scheme is a full URL with a host (#1872 review: 'https://' alone isn't)
+    if (typeof card.url !== 'string' || !card.url || (/^[a-z][\w+.-]*:/i.test(card.url) && !(URL.canParse(card.url) && new URL(card.url).host))) throw new Error('clarusjs: site.image.url must be a URL or a path from the site\'s root')
+    for (const k of ['width', 'height'] as const) if (card[k] !== undefined && !(Number.isInteger(card[k]) && card[k]! > 0)) throw new Error(`clarusjs: site.image.${k} must be a whole number of pixels, got ${card[k]}`)
+  }
   const extensions = ['.tscl', ...sources.map((src) => src.extension)]
   // The route folders (#1620): page folders first, then the API folders. `inPages`: a path from the root is in a page folder.
   const folders = resolveFolders(options)
@@ -248,6 +255,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   let root = process.cwd()
   let command: 'build' | 'serve' = 'serve'
   let base = '/'
+  // Vite's public folder, once resolved: site.image's size is read there (#852·4)
+  let publicDir: string | false = false
   let envWarning: string | undefined
   let contracts: Promise<[string, EnvContract<any, any>][]> | undefined
   // `vite build` only: client entry name (see entryName) → public URL of its hashed chunk.
@@ -502,6 +511,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       root = config.root
       command = config.command
       base = config.base
+      publicDir = config.publicDir
       // The runtime pages load in dev (/cl-loader.js and its imports) is served from clarusjs's own folder, outside the
       // app when clarusjs is linked (#889). Appended to the resolved list (read on every request), normalised as Vite
       // normalises its own entries: Vite's default or the project's list stays exactly as Vite resolved it (from the
@@ -656,7 +666,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         if (!sources.some((x) => file.endsWith(x.extension)) || !inPages(relative(root, file).split(sep).join('/'))) return null
         return readFileSync(file, 'utf8')
       }
-      return serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls: builtUrls(), provides: pluginState.provides, envs: [...(envModule ? [{ owner: 'app', module: real(resolve(root, envModule)) }] : []), ...(pluginState.envs ?? [])] })
+      return serverEntry({ root, files, aliases, modes, extensions, options, base, command, publicDir, urls: builtUrls(), provides: pluginState.provides, envs: [...(envModule ? [{ owner: 'app', module: real(resolve(root, envModule)) }] : []), ...(pluginState.envs ?? [])] })
     } },
     transform: {
       filter: { get id() { return fileRe } }, // read once the plugins' page sources are merged

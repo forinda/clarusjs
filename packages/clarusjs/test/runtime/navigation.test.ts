@@ -293,7 +293,8 @@ test('review (#186): a hook whose island is released while an earlier hook runs 
 test('viewTransitions(): the swap runs inside document.startViewTransition, after beforeSwap; it ends at swapped', async () => {
   const seen: string[] = []
   let finished: Promise<unknown> | undefined
-  ;(document as { startViewTransition?: unknown }).startViewTransition = (update: () => Promise<unknown>) => {
+  ;(document as { startViewTransition?: unknown }).startViewTransition = (arg: unknown) => {
+    const update = (typeof arg === 'function' ? arg : (arg as { update: unknown }).update) as () => Promise<unknown> // the object form since Chromium 125 (#903·7)
     seen.push('snapshot')
     finished = Promise.resolve().then(update)
     return { finished, ready: Promise.resolve() }
@@ -322,7 +323,8 @@ test('viewTransitions(): a skipped transition is no unhandled rejection', async 
   const unhandled: unknown[] = []
   const onUnhandled = (e: unknown) => unhandled.push(e)
   process.on('unhandledRejection', onUnhandled)
-  ;(document as { startViewTransition?: unknown }).startViewTransition = (update: () => Promise<unknown>) => {
+  ;(document as { startViewTransition?: unknown }).startViewTransition = (arg: unknown) => {
+    const update = (typeof arg === 'function' ? arg : (arg as { update: unknown }).update) as () => Promise<unknown> // the object form since Chromium 125 (#903·7)
     const finished = Promise.resolve().then(update)
     return { finished, ready: Promise.reject(new DOMException('Transition was skipped. New ViewTransition started', 'AbortError')) }
   }
@@ -342,7 +344,7 @@ test('viewTransitions(): a skipped transition is no unhandled rejection', async 
 test('viewTransitions(): no view transition when the browser already animated the navigation; as before otherwise', async () => {
   const navigation = new FakeNavigation()
   vi.stubGlobal('navigation', navigation)
-  const start = vi.fn((update: () => Promise<unknown>) => ({ ready: Promise.resolve().then(update) }))
+  const start = vi.fn((arg: { update: () => Promise<unknown> }) => { const finished = Promise.resolve().then(arg.update); return { finished, ready: finished } })
   ;(document as { startViewTransition?: unknown }).startViewTransition = start
   const { viewTransitions } = await import('../../src/runtime/navigation.ts')
   viewTransitions()
@@ -413,7 +415,8 @@ test('navigationState: what navigate(url, { state }) stored, for this entry', as
 // the browser aborts the transition) and clicks meanwhile were lost.
 test('viewTransitions(): the transition animates once the new page is in, without waiting for its islands', async () => {
   let finished: Promise<unknown> | undefined
-  ;(document as { startViewTransition?: unknown }).startViewTransition = (update: () => Promise<unknown>) => {
+  ;(document as { startViewTransition?: unknown }).startViewTransition = (arg: unknown) => {
+    const update = (typeof arg === 'function' ? arg : (arg as { update: unknown }).update) as () => Promise<unknown> // the object form since Chromium 125 (#903·7)
     finished = Promise.resolve().then(update)
     return { finished, ready: Promise.resolve() }
   }
@@ -439,7 +442,8 @@ test('viewTransitions(): the transition animates once the new page is in, withou
 
 test('#903 review: an attach that isn\'t the navigation\'s (a list row, a leaving island) doesn\'t end the transition', async () => {
   let finished: Promise<unknown> | undefined
-  ;(document as { startViewTransition?: unknown }).startViewTransition = (update: () => Promise<unknown>) => {
+  ;(document as { startViewTransition?: unknown }).startViewTransition = (arg: unknown) => {
+    const update = (typeof arg === 'function' ? arg : (arg as { update: unknown }).update) as () => Promise<unknown> // the object form since Chromium 125 (#903·7)
     finished = Promise.resolve().then(update)
     return { finished, ready: Promise.resolve() }
   }
@@ -561,4 +565,112 @@ test('perPage(store): reset to its initial value when the navigator attaches the
     expect(seen.at(-1)).toEqual(['attach', 'all'])
     expect(errors).toHaveLength(1)
   } finally { stop(); delete g.__clAttach }
+})
+
+// #903·7 and ·8: a view transition says its navigation's type and direction (CSS picks animations with
+// :active-view-transition-type(back)), skips under reduced motion unless asked, and names kept elements so they animate
+// as themselves.
+type Start = (arg: unknown) => { finished: Promise<unknown>; ready: Promise<void> }
+function fakeTransitions(objectForm = true) {
+  const calls: unknown[] = []
+  const start: Start = (arg) => {
+    if (typeof arg !== 'function' && !objectForm) throw new TypeError('not a function')
+    calls.push(arg)
+    const update = (typeof arg === 'function' ? arg : (arg as { update: unknown }).update) as () => Promise<unknown>
+    const finished = Promise.resolve().then(update)
+    return { finished, ready: Promise.resolve() }
+  }
+  ;(document as { startViewTransition?: unknown }).startViewTransition = start
+  return calls
+}
+const reduced = (on: boolean) => vi.stubGlobal('matchMedia', (q: string) => ({ matches: on && q.includes('reduce'), media: q }))
+async function swap(t: object) {
+  const g = globalThis as { __clAttach?: (root: ParentNode, navigated?: 1) => unknown }
+  g.__clAttach = () => {}
+  const p = step()('swapping', t)
+  await new Promise((r) => setTimeout(r))
+  g.__clAttach(document.body, 1)
+  await p
+  await new Promise((r) => setTimeout(r))
+  delete g.__clAttach
+}
+
+test('#903·7: the transition carries the navigation\'s type and direction; a browser without types gets the plain form', async () => {
+  reduced(false)
+  const navigation = new FakeNavigation() as FakeNavigation & { currentEntry: { index: number } }
+  navigation.currentEntry = { index: 3 }
+  vi.stubGlobal('navigation', navigation)
+  const calls = fakeTransitions()
+  const { viewTransitions } = await import('../../src/runtime/navigation.ts')
+  viewTransitions()
+  const go = async (type: string, index: number) => {
+    navigation.dispatchEvent(Object.assign(new Event('navigate'), { navigationType: type, destination: { index } }))
+    await swap({ phase: 'loading', type })
+  }
+  await go('traverse', 2)
+  await go('traverse', 4)
+  await go('push', -1)
+  expect(calls.map((c) => (c as { types: string[] }).types)).toEqual([['traverse', 'back'], ['traverse', 'forward'], ['push', 'forward']])
+  // Chromium 111 to 124 take only a function
+  vi.resetModules()
+  const plain = fakeTransitions(false)
+  const again = await import('../../src/runtime/navigation.ts')
+  again.viewTransitions()
+  await swap({ phase: 'loading', type: 'push' })
+  expect(plain.map((c) => typeof c)).toEqual(['function'])
+  delete (document as { startViewTransition?: unknown }).startViewTransition
+})
+
+test('#903·7: under reduced motion the page changes at once, unless viewTransitions({ reducedMotion: true })', async () => {
+  reduced(true)
+  const calls = fakeTransitions()
+  const first = await import('../../src/runtime/navigation.ts')
+  first.viewTransitions()
+  await swap({ phase: 'loading', type: 'push' })
+  expect(calls).toHaveLength(0)
+  vi.resetModules()
+  const kept = await import('../../src/runtime/navigation.ts')
+  kept.viewTransitions({ reducedMotion: true })
+  await swap({ phase: 'loading', type: 'push' })
+  expect(calls).toHaveLength(1)
+  delete (document as { startViewTransition?: unknown }).startViewTransition
+})
+
+// #1872 review: a name from a stylesheet counts as the element's own
+test('#1872 review: a kept element named by a stylesheet keeps that name', async () => {
+  reduced(false)
+  document.head.insertAdjacentHTML('beforeend', '<style id="vt">.p { view-transition-name: player }</style>')
+  document.body.innerHTML = '<aside class="p" data-cl-persist="player"></aside>'
+  const player = document.querySelector<HTMLElement>('aside')!
+  const seen: string[] = []
+  ;(document as { startViewTransition?: unknown }).startViewTransition = (arg: { update: () => Promise<unknown> }) => {
+    seen.push(player.style.viewTransitionName)
+    return { finished: Promise.resolve().then(arg.update), ready: Promise.resolve() }
+  }
+  const { viewTransitions } = await import('../../src/runtime/navigation.ts')
+  viewTransitions()
+  await swap({ phase: 'loading', type: 'push' })
+  expect(seen).toEqual([''])
+  document.getElementById('vt')!.remove()
+  delete (document as { startViewTransition?: unknown }).startViewTransition
+})
+
+test('#903·8: kept elements are named match-element while the transition runs, unless they have a name; then it\'s put back', async () => {
+  reduced(false)
+  document.body.innerHTML = '<aside data-cl-persist="player"></aside><nav data-cl-persist="menu" style="view-transition-name: menu"></nav>'
+  const [player, menu] = [...document.querySelectorAll<HTMLElement>('[data-cl-persist]')]
+  const seen: string[] = []
+  ;(document as { startViewTransition?: unknown }).startViewTransition = (arg: { update: () => Promise<unknown> }) => {
+    seen.push(player!.style.viewTransitionName, menu!.style.viewTransitionName)
+    const finished = Promise.resolve().then(arg.update)
+    return { finished, ready: Promise.resolve() }
+  }
+  const { viewTransitions } = await import('../../src/runtime/navigation.ts')
+  viewTransitions()
+  await swap({ phase: 'loading', type: 'push' })
+  expect(seen).toEqual(['match-element', 'menu'])
+  expect(player!.style.viewTransitionName).toBe('')
+  expect(menu!.style.viewTransitionName).toBe('menu')
+  delete (document as { startViewTransition?: unknown }).startViewTransition
+  document.body.innerHTML = ''
 })

@@ -1,0 +1,35 @@
+// cleanup
+export declare function cleanup(): void;
+
+// render
+export declare function render(component: Renderable, { props, slots, options, attach }?: RenderOptions): Promise<Rendered>;
+
+// Rendered
+export type Rendered = {
+    container: HTMLElement;
+    island: Element | null;
+    emitted(): Record<string, unknown[]>;
+    models(): Record<string, unknown[]>;
+    rerender(props: object): Promise<void>;
+    unmount(): void;
+};
+
+// RenderOptions
+export type RenderOptions = {
+    props?: object;
+    slots?: {
+        [name: string]: string | ((data: any) => string);
+    };
+    options?: {
+        class?: string;
+    };
+    attach?: boolean;
+};
+
+// strip
+export declare function strip(html: string): string;
+
+// Renderable (not exported here, reached from the exports above)
+type Renderable = {
+    render(props?: object, slots?: object, options?: object): string | Promise<string>;
+};

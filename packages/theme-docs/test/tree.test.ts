@@ -15,6 +15,7 @@ beforeAll(() => {
   w('guide/start.md', '---\ntitle: "Getting started"\ngroup: Basics\norder: 1\n---\n# Ignored\n')
   w('guide/next.md', '---\ngroup: "Basics"\norder: 2\n---\n\n# Next steps\n')
   w('guide/hidden.md', '---\ntitle: Hidden\nsidebar: false\n---\n')
+  w('guide/bare.md', '---\ntitle: Bare\nlayout: false\n---\n') // #915·11: no layout, so no sidebar to come back from
   w('guide/advanced/deep-dive.md', '# Deep dive\n')
   w('guide/advanced/aaa.md', '---\ntitle: Zed\norder: 5\n---\n')
   w('guide/explained.tscl', `<docs [title]="'This site, explained'" [path]="'/guide/explained'"></docs>`)

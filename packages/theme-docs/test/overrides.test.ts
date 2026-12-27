@@ -75,3 +75,35 @@ test("a replacement outside src/ keeps its styles and its island: clarusjs finds
   const sheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => readFileSync(resolve(s.root, 'dist/client', '.' + m[1]), 'utf8')).join('\n')
   expect(sheets).toContain('3.25px')
 }, 120_000)
+
+// #915·6: a part copied with clarusjs-docs-eject builds as it is (its imports point at the package), and the build says
+// when the theme's part changed since it was copied, until the copy is marked current again.
+test('#915·6: an ejected part builds; a changed theme part is reported until the copy is restamped', async () => {
+  const { eject, restamp } = await import('../src/eject.js')
+  const s = site({})
+  const file = eject('header', s.root)
+  expect(file).toBe('src/theme/header.tscl')
+  const text = readFileSync(resolve(s.root, file), 'utf8')
+  expect(text).toMatch(/^\{\{-- ejected from @clarusjs\/theme-docs [\d.]+, parts\/header\.tscl \([0-9a-f]{12}\)/)
+  expect(text).not.toMatch(/from ['"]\.\.?\//)
+  expect(() => eject('header', s.root)).toThrow(/exists already/)
+  expect(() => eject('nope', s.root)).toThrow(/isn't a part of the theme/)
+  const warnings: string[] = []
+  const logger = { info() {}, warn: (m: string) => warnings.push(m), warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
+  const build = async () => (await createBuilder({ root: s.root, configFile: false, customLogger: logger, plugins: [themeDocs({ components: { header: '/src/theme/header.tscl' } }), clarusjs()] })).buildApp()
+  await build()
+  expect(page(s.root)).toContain('class="td-site-header')
+  expect(warnings.filter((w) => w.includes('changed since'))).toEqual([])
+  // As if the theme's part had changed since the copy: the stamp's hash no longer matches
+  writeFileSync(resolve(s.root, file), text.replace(/\(([0-9a-f]{12})\)/, '(000000000000)'))
+  await build()
+  expect(warnings.filter((w) => w.includes('changed since'))).toEqual([expect.stringMatching(/src\/theme\/header\.tscl was copied from the theme's parts\/header\.tscl/)])
+  // #1872 review: the warning names the revision to compare with, and --stamp takes it: another one marks nothing
+  const revision = /--revision ([0-9a-f]{12})/.exec(warnings.find((w) => w.includes('changed since'))!)![1]!
+  expect(() => restamp(resolve(s.root, file), 'ffffffffffff')).toThrow(/is revision [0-9a-f]{12} now, not ffffffffffff/)
+  expect(readFileSync(resolve(s.root, file), 'utf8')).toContain('(000000000000)')
+  restamp(resolve(s.root, file), revision)
+  warnings.length = 0
+  await build()
+  expect(warnings.filter((w) => w.includes('changed since'))).toEqual([])
+}, 120_000)

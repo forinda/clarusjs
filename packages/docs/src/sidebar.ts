@@ -8,7 +8,9 @@ export const sidebar: Section[] = [
     title: 'Learn',
     // #1707: the learning path in the XP gold, light and dark (the theme's --xp values: AA as text on the page)
     accent: { light: '#8a6100', dark: '#ffd23f' },
-    href: '',
+    // The header's Learn goes to your progress, not the first lesson: a returning reader continues where they left off,
+    // and a new one finds "Start the Learn path" there
+    href: '/learn/progress',
     groups: [{ title: 'Your first site', icon: 'rocket', items: [] }, { title: 'You', icon: 'sparkles', items: [{ title: 'Your progress', href: '/learn/progress' }] }],
   },
   {

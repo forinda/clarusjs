@@ -352,7 +352,10 @@ if (browser) {
   // The browser already animated this navigation (a swipe back on iOS or Android): no view transition on top of it.
   // A new navigation: its own hooks' answers (this listener comes before any hook's).
   navigation?.addEventListener('navigate', (e) => {
-    animated = (e as Event & { hasUAVisualTransition?: boolean }).hasUAVisualTransition
+    const n = e as Event & { hasUAVisualTransition?: boolean; navigationType: string; destination: { index: number } }
+    animated = n.hasUAVisualTransition
+    // Its direction, for the transition's types (#903·7): Back goes to an earlier entry; anything else is forward
+    backward = n.navigationType == 'traverse' && n.destination.index < (navigation as unknown as { currentEntry: { index: number } }).currentEntry.index
     guards = []
   })
   ;(globalThis as { __clNav?: unknown }).__clNav = async (step: string | undefined, t: Transition) => {
@@ -380,27 +383,45 @@ if (browser) {
     // Each hook is awaited in turn; one whose island was released meanwhile (by an earlier hook) is skipped.
     for (const hook of [...hooks]) if (hooks.includes(hook)) await hook(t)
     // A view transition: the browser snapshots this page, then the swap (which waits for this) runs inside it.
-    const start = (document as { startViewTransition?(update: () => Promise<void>): { ready: Promise<void> } }).startViewTransition
-    if (step == 'swapping' && transitions && start && !animated) {
+    const start = (document as { startViewTransition?(update: unknown): { ready: Promise<void>; finished: Promise<void> } }).startViewTransition
+    // Not under reduced motion unless the site asked (#903·7): the page then changes at once
+    if (step == 'swapping' && transitions && start && !animated && (motion || !matchMedia('(prefers-reduced-motion: reduce)').matches)) {
       // The update ends once the new page is in: the navigator's next __clAttach comes right after the swap. Not at
       // `swapped`, after the islands load: a slow chunk froze the old page and lost clicks (#903).
       const g = globalThis as { __clAttach?: (...a: unknown[]) => unknown }
       const attach = g.__clAttach
       // Only the navigator's attach (navigated: 1, or the fragments' kept Map): a list row's or a leaving island's, before the swap, passes through.
       if (attach) g.__clAttach = (root, navigated) => { if (navigated) { g.__clAttach = attach; done?.() } return attach(root, navigated) }
+      // Kept elements animate as themselves (#903·8): named match-element for the transition (Chromium 137+), unless
+      // they have a name of their own, inline or from a stylesheet (#1872 review); the name goes once it's over.
+      const kept = [...document.querySelectorAll<HTMLElement>('[data-cl-persist]')].filter((e) => /^(none)?$/.test(getComputedStyle(e).viewTransitionName))
+      for (const e of kept) e.style.viewTransitionName = 'match-element'
       // A newer page change (Back before this one swapped) skips this transition: its ready rejects, as expected.
-      await new Promise<void>((snapshot) => start.call(document, () => { snapshot(); return new Promise<void>((r) => (done = r)) }).ready.catch(() => {}))
+      await new Promise<void>((snapshot) => {
+        const update = () => { snapshot(); return new Promise<void>((r) => (done = r)) }
+        let v
+        // Its types (#903·7), for :active-view-transition-type(): Chromium 111 to 124 take only the function
+        try { v = start.call(document, { update, types: [t.type, backward ? 'back' : 'forward'] }) } catch { v = start.call(document, update) }
+        v.ready.catch(() => {})
+        v.finished.finally(() => { for (const e of kept) e.style.viewTransitionName = '' }).catch(() => {})
+      })
     }
   }
 }
 let transitions = false
+let motion: boolean | undefined
+let backward = false
 let animated: boolean | undefined
 let done: (() => void) | undefined
 
 /**
  * Page changes run as view transitions where the browser has them (`document.startViewTransition`), so CSS
  * `::view-transition-*` rules animate them; elsewhere they stay instant. Call it once, from any island's script.
- * `beforeSwap` hooks run before the browser's snapshot, `afterSwap` hooks once the new page is in.
+ * `beforeSwap` hooks run before the browser's snapshot, `afterSwap` hooks once the new page is in. Each transition's
+ * types are the navigation's type and its direction (`back` or `forward`), for `:active-view-transition-type()`; kept
+ * elements (`data-cl-persist`) are named `match-element` while it runs. Under reduced motion pages change at once,
+ * unless `reducedMotion: true`.
+ * @param options.reducedMotion Keep the transition when the visitor asks for less motion.
  * @example
  * ```ts
  * // in the layout's island script
@@ -409,8 +430,9 @@ let done: (() => void) | undefined
  * @stability stable
  * @see https://clarusjs.com/reference/navigation#viewtransitions
  */
-export function viewTransitions(): void {
+export function viewTransitions(options?: { reducedMotion?: boolean }): void {
   transitions = true
+  motion = options?.reducedMotion
 }
 
 function inBetween(hooks: ((t: Transition) => unknown)[], fn: (t: Transition) => unknown): void {

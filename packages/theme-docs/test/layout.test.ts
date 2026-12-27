@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { createBuilder } from 'vite'
 import { beforeAll, expect, test } from 'vitest'
 import clarusjs from 'clarusjs/vite'
+import { compile } from 'clarusjs/compiler'
 import { themeDocs } from '../src/vite.js'
 
 /** Built HTML without the scope class every component's top-level elements carry (clarusjs#279): not what these tests check. */
@@ -22,10 +23,11 @@ beforeAll(async () => {
   w('src/config.ts', `export const config = {
   brand: { text: 'acme', accent: '.dev' },
   siteUrl: 'https://acme.test',
+  image: '/og.png',
   lang: 'en-GB',
   learn: { section: 'learn', progress: '/learn/progress', layout: 'stacked' },
   codeGroups: 'scroll',
-  sections: [{ key: 'learn', title: 'Learn', href: '/learn/one', accent: { light: '#8a6100', dark: '#ffd23f' }, groups: [{ title: 'First site', items: [{ title: 'One', href: '/learn/one', xp: 90, minutes: 5 }, { title: 'Two', href: '/learn/two', xp: 60 }] }, { title: 'You', items: [{ title: 'Progress', href: '/learn/progress' }] }] }, { key: 'guide', title: 'Guide', href: '/guide/start', accent: '#5b3fd1', groups: [{ title: 'Basics', icon: 'book', items: [{ title: 'Start', href: '/guide/start', badge: 'New' }, { title: 'Next', href: '/guide/next' }] }, { title: 'Tools', icon: 'wrench', collapsed: true, items: [{ title: 'Extra', href: '/guide/extra' }, { title: 'Deep', collapsed: true, items: [{ title: 'Deeper', collapsed: true, items: [{ title: 'Inner', href: '/guide/inner' }] }] }] }] }, { key: 'api', title: 'API', href: '/guide/next', switch: false, groups: [] }],
+  sections: [{ key: 'learn', title: 'Learn', href: '/learn/one', accent: { light: '#8a6100', dark: '#ffd23f' }, groups: [{ title: 'First site', items: [{ title: 'One', href: '/learn/one', xp: 90, minutes: 5 }, { title: 'Two', href: '/learn/two', xp: 60 }] }, { title: 'You', items: [{ title: 'Progress', href: '/learn/progress' }] }] }, { key: 'guide', title: 'Guide', href: '/guide/start', accent: '#5b3fd1', groups: [{ title: 'Basics', icon: 'book', items: [{ title: 'Start', href: '/guide/start', badge: 'New' }, { title: 'Next', href: '/guide/next' }] }, { title: 'Tools', icon: 'wrench', collapsed: true, items: [{ title: 'Extra', href: '/guide/extra' }, { title: 'Deep', collapsed: true, items: [{ title: 'Deeper', collapsed: true, items: [{ title: 'Inner', href: '/guide/inner' }] }] }] }, { title: 'Plain', items: [{ title: 'Plain next', href: '/guide/next#plain' }] }] }, { key: 'api', title: 'API', href: '/guide/next', switch: false, groups: [] }],
   social: [{ label: 'GitHub', href: 'https://github.com/acme/x', icon: 'github' }],
   menuLinks: [{ label: 'Releases', href: '/guide/next' }, { label: 'Guide', href: 'https://example.com/guide' }],
   editLink: 'https://example.com/edit/:file',
@@ -45,6 +47,18 @@ beforeAll(async () => {
   w('src/pages/guide/half.tscl', "@import layout from '@clarusjs/theme-docs/layout.tscl'\n@import { config } from '../../config.ts'\n<layout [config]=\"config\" [title]=\"'Half'\" [path]=\"'/guide/next'\" [frontmatter]=\"{ prev: false }\"><h1>Half</h1></layout>\n")
   w('src/pages/guide/other-half.tscl', "@import layout from '@clarusjs/theme-docs/layout.tscl'\n@import { config } from '../../config.ts'\n<layout [config]=\"config\" [title]=\"'Other half'\" [path]=\"'/guide/next'\" [frontmatter]=\"{ next: false }\"><h1>Other half</h1></layout>\n")
   w('src/pages/index.tscl', "@import layout from '@clarusjs/theme-docs/layout.tscl'\n@import { config } from '../config.ts'\n<layout [config]=\"config\" [title]=\"'Home'\"><h1>Home</h1></layout>\n")
+  // #915·7: the home page's building blocks
+  w('src/pages/welcome.tscl', [
+    "@import layout from '@clarusjs/theme-docs/layout.tscl'",
+    "@import homeHero from '@clarusjs/theme-docs/hero.tscl'",
+    "@import homeFeatures from '@clarusjs/theme-docs/features.tscl'",
+    "@import { config } from '../config.ts'",
+    "<layout [config]=\"config\" [title]=\"'Welcome'\">",
+    "  <home-hero [title]=\"'acme'\" [tagline]=\"'Docs that ship nothing.'\" [text]=\"'Read & build.'\" [image]=\"{ src: '/logo.svg', alt: '' }\" [actions]=\"[{ text: 'Get started', href: '/guide/start' }, { text: 'GitHub', href: 'https://github.com/acme/x', kind: 'ghost' }]\">@slot('aside') {<pre class=\"demo\">demo</pre>}</home-hero>",
+    "  <home-features [title]=\"'Why acme'\" [items]=\"[{ title: 'Fast', text: 'No JavaScript.', icon: 'book' }, { title: 'Typed', text: 'Checked.', href: '/guide/next' }]\" />",
+    "</layout>",
+    '',
+  ].join('\n'))
   const lesson = (path: string, body: string) => `@import lesson from '@clarusjs/theme-docs/lesson.tscl'\n@import { config } from '../../config.ts'\n<lesson [config]="config" [title]="'One'" [path]="'${path}'" [headings]="[{ id: 'read', text: 'Read', level: 2 }, { id: 'sub', text: 'Sub', level: 3 }, { id: 'write', text: 'Write', level: 2 }]">${body}</lesson>\n`
   w('src/pages/learn/one.tscl', '@import quiz from \'@clarusjs/theme-docs/quiz.tscl\'\n' + lesson('/learn/one', '<h1>One</h1><p>Intro</p><section class="step" aria-labelledby="read"><h2 id="read">Read</h2></section><section class="step" aria-labelledby="write"><h2 id="write">Write</h2><quiz [name]="\'quiz-0\'" [question]="\'Pick b\'" [options]="[\'a\', \'b\']" [answer]="1"><p>Because.</p></quiz><quiz [name]="\'quiz-1\'" [question]="\'How many times does for (1..4) run?\'" [options]="[\'3\', \'4\']" [answer]="1">@slot(\'question\') {How many times does <code>for (1..4)</code> run?}<p>Four.</p></quiz></section>'))
   w('src/pages/learn/two.tscl', lesson('/learn/two', '<h1>Two</h1>'))
@@ -98,6 +112,12 @@ test('#852·12: the TechArticle has dateModified from the page\'s last commit, a
   // no commit known (outside git): no date rather than a wrong one
   expect(ld('guide/next')).not.toHaveProperty('dateModified')
   expect(ld('learn/one')).toMatchObject({ author: { '@type': 'Organization', name: 'acme' } })
+})
+
+// #852·4: config.image, the site's card picture, is the TechArticle's image too (absolute, as JSON-LD wants it)
+test('#852·4: the TechArticle\'s image is config.image, made absolute', () => {
+  const ld = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(readFileSync(resolve(root, 'dist/client/guide/start/index.html'), 'utf8'))![1]!)
+  expect(ld.image).toBe('https://acme.test/og.png')
 })
 
 test('header: brand, section links with the current one marked, social icon links, ⋯ menu, ☰ for the drawer', () => {
@@ -313,4 +333,41 @@ test('#915: frontmatter turns off "On this page", the pager (each side), the edi
   const other = unscoped(readFileSync(resolve(root, 'dist/client/guide/other-half/index.html'), 'utf8'))
   expect(other).toContain('class="td-prev"')
   expect(other).not.toContain('class="td-next"')
+})
+
+// #915·11: a sidebar group without an icon shows no empty tinted square; one with an icon keeps it
+test('#915·11: the group icon box is there only when the group has an icon', () => {
+  const html = readFileSync(resolve(root, 'dist/client/guide/start/index.html'), 'utf8')
+  const summaries = [...html.matchAll(/<summary[^>]*>([\s\S]*?)<\/summary>/g)].map((m) => m[1]!)
+  const box = (title: string) => summaries.find((s) => s.includes(`>${title}<`))!.includes('td-group-icon')
+  expect([box('Basics'), box('Tools'), box('Plain')]).toEqual([true, true, false])
+})
+
+test('#915·7: hero and features build a home page from the theme, with no JavaScript of their own', () => {
+  const home = unscoped(readFileSync(resolve(root, 'dist/client/welcome/index.html'), 'utf8'))
+  expect(home).toMatch(/<section class="td-hero"[^>]*>/)
+  expect(home).toContain('<h1 class="td-hero-title">acme</h1>')
+  expect(home).toContain('<p class="td-hero-tagline">Docs that ship nothing.</p>')
+  expect(home).toContain('Read &amp; build.')
+  expect(home).toMatch(/<a class="td-hero-action primary" href="\/guide\/start">Get started<\/a>/)
+  expect(home).toMatch(/<a class="td-hero-action ghost" href="https:\/\/github.com\/acme\/x">GitHub<\/a>/)
+  expect(home).toContain('<pre class="demo">demo</pre>')
+  expect(home).toMatch(/<section class="td-features" aria-labelledby="td-features-title"[^>]*>\s*<h2 id="td-features-title">Why acme<\/h2>/)
+  // a feature with a link is one: its title is the link (a whole-card target, by CSS)
+  expect(home).toMatch(/<h3><a href="\/guide\/next">Typed<\/a><\/h3>/)
+  expect(home).toMatch(/<h3>Fast<\/h3>/)
+  // stateless: each compiles to no client code
+  for (const part of ['hero', 'features']) expect(compile(readFileSync(resolve(import.meta.dirname, `../src/${part}.tscl`), 'utf8'), { file: `${part}.tscl`, target: 'client' }).code.trim(), part).toBe('export {}')
+  // #1872 review: their styles are in the theme's layer, so a site's utilities on the tag win
+  for (const part of ['hero', 'features']) expect((compile(readFileSync(resolve(import.meta.dirname, `../src/${part}.tscl`), 'utf8'), { file: `${part}.tscl`, target: 'server' }) as { css?: string }).css, part).toMatch(/^@scope [^{]+\{\s*(\/\*[^*]*\*\/\s*)?@layer components\.theme-docs \{/)
+})
+
+// #1872 review: ::: steps counts with the list's own numbers (start, value), and a file-tree glyph sits beside an item's
+// first line, its text in a <p> (a loose list) or not
+test('steps and file-tree styles', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '../src/styles/theme.css'), 'utf8')
+  expect(css).toMatch(/\.steps > ol > li::before \{[^}]*content: counter\(list-item\)/)
+  expect(css).not.toContain('td-step')
+  expect(css).toMatch(/\.file-tree li::before \{[^}]*position: absolute/)
+  expect(css).toMatch(/\.file-tree li > p \{ margin: 0; \}/)
 })

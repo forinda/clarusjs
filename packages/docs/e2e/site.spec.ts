@@ -1068,6 +1068,19 @@ test('#916: a <summary> gets the focus ring, like links and buttons', async ({ p
   expect(ring).toEqual({ visible: true, style: 'solid', width: '2px' })
 })
 
+// #916·9d: a field, a select and a tab in a page get the same ring, not the browser's thin one (weak in dark mode)
+test('#916: fields, selects and tabs get the focus ring too', async ({ page }) => {
+  await page.goto('/guide/routing')
+  await page.locator('main').evaluate((m) => m.insertAdjacentHTML('beforeend', '<input id="f-input"><select id="f-select"><option>a</option></select><textarea id="f-area"></textarea><div id="f-tab" role="tab" tabindex="0">Tab</div>'))
+  for (const id of ['f-input', 'f-select', 'f-area', 'f-tab']) {
+    await page.keyboard.press('Tab') // keyboard modality, so :focus-visible matches on each
+    const el = page.locator(`#${id}`)
+    await el.focus()
+    const ring = await el.evaluate((e) => ({ visible: e.matches(':focus-visible'), style: getComputedStyle(e).outlineStyle, width: getComputedStyle(e).outlineWidth }))
+    expect(ring, id).toEqual({ visible: true, style: 'solid', width: '2px' })
+  }
+})
+
 test("#916: the inline contents' links are 24px targets, the first one too (it sits right under the summary)", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/guide/routing')
@@ -2035,6 +2048,13 @@ test('canonical URL and social cards from site.url; the card image exists', asyn
   await expect(head.locator('meta[property="og:description"]')).toHaveAttribute('content', /Write pages in Markdown/)
   await expect(head.locator('meta[property="og:image"]')).toHaveAttribute('content', 'https://clarusjs.com/og.png')
   await expect(head.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image')
+  // #852·4: its size, read from public/og.png at build time, and its alt
+  await expect(head.locator('meta[property="og:image:width"]')).toHaveAttribute('content', '1200')
+  await expect(head.locator('meta[property="og:image:height"]')).toHaveAttribute('content', '630')
+  await expect(head.locator('meta[property="og:image:alt"]')).toHaveAttribute('content', /^The clarus\.js logo/)
+  await expect(head.locator('meta[name="twitter:image:alt"]')).toHaveAttribute('content', /^The clarus\.js logo/)
+  const lds = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((t) => JSON.parse(t))
+  expect(lds.find((ld) => ld['@type'] === 'TechArticle')?.image).toBe('https://clarusjs.com/og.png')
   const png = await request.get('/og.png')
   expect(png.headers()['content-type']).toBe('image/png')
 })
@@ -3202,8 +3222,28 @@ test('#370: the phone drawer as designed: Menu, a Learn / Guide switch, groups, 
   await expect(drawer.locator('.td-sidebar-links')).toBeInViewport()
   // Nothing wider than the drawer.
   expect(await drawer.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)
+  // Learn opens your progress, so a returning reader continues rather than starting over
   await drawer.locator('.td-sidebar-switch a', { hasText: 'Learn' }).click()
-  await expect(page).toHaveURL(/\/learn\//)
+  await expect(page).toHaveURL(/\/learn\/progress$/)
+})
+
+// The section switch wraps onto more rows when a site has more sections than fit: one row of eight pushed the drawer
+// (and the page) wider than a phone.
+test('the drawer\'s section switch wraps many sections instead of widening the drawer', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.goto('/guide/islands')
+  await page.locator('.td-menu-button').click()
+  const drawer = page.locator('#sidebar')
+  const sw = drawer.locator('.td-sidebar-switch')
+  await sw.evaluate((el) => { for (const t of ['Components', 'Reference', 'Deployment guides', 'API', 'Releases', 'Examples']) el.insertAdjacentHTML('beforeend', `<a href="/">${t}</a>`) })
+  expect(await drawer.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  const box = (await sw.boundingBox())!
+  for (const link of await sw.locator('a').all()) {
+    const b = (await link.boundingBox())!
+    expect(b.x).toBeGreaterThanOrEqual(box.x - 0.5)
+    expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 0.5)
+  }
 })
 
 test('#916: the phone drawer is modal: the page behind is inert, Tab stays in it, Escape returns to ☰', async ({ page }) => {
@@ -5993,4 +6033,18 @@ test('endpoint examples show both forms, defineHandler() and RequestHandler, and
   await page.goto('/guide/streaming')
   await expect(page.locator('cl-island[c*="code-tabs"]:not([a])').first()).toHaveAttribute('data-cl-ready', '')
   await expect(picked).toHaveText(Array(await page.locator('.code-group[data-sync="handler"]').count()).fill('RequestHandler')) // remembered
+})
+
+// #914·15: steps and a file tree from Markdown, styled by the theme: numbered circles, folder and file glyphs
+test('#914·15: ::: steps and ::: file-tree render as styled steps and a named tree', async ({ page }) => {
+  await page.goto('/docs-sites/containers')
+  const steps = page.locator('.steps > ol > li')
+  await expect(steps).toHaveCount(3)
+  expect(await steps.first().evaluate((li) => getComputedStyle(li, '::before').content)).toBe('counter(list-item)') // the list's own numbers: start and value count (#1872 review)
+  const tree = page.getByRole('group', { name: 'Files' })
+  await expect(tree.locator('li')).toHaveCount(4)
+  const folder = tree.locator('li').first()
+  const glyph = (el: Element) => getComputedStyle(el, '::before').maskImage
+  expect(await folder.evaluate(glyph)).not.toBe(await tree.locator('li').last().evaluate(glyph))
+  expect(await tree.evaluate((t) => t.scrollWidth <= t.clientWidth + 1 || getComputedStyle(t).overflowX === 'auto')).toBe(true)
 })

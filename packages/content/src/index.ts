@@ -190,8 +190,8 @@ function validateFrontmatter(data: Record<string, unknown>, schema: MarkdownOpti
   return result.value as Record<string, unknown>
 }
 
-const TYPES = ['tip', 'info', 'warning', 'danger', 'details', 'code-group', 'quiz'] as const
-const TITLES: Record<string, string> = { footnotes: 'Footnotes', footnoteBack: 'Back to reference', tip: 'Tip', info: 'Info', warning: 'Warning', danger: 'Danger', details: 'Details', note: 'Note', important: 'Important', caution: 'Caution' }
+const TYPES = ['tip', 'info', 'warning', 'danger', 'details', 'code-group', 'quiz', 'steps', 'file-tree'] as const
+const TITLES: Record<string, string> = { footnotes: 'Footnotes', footnoteBack: 'Back to reference', tip: 'Tip', info: 'Info', warning: 'Warning', danger: 'Danger', details: 'Details', 'file-tree': 'Files', note: 'Note', important: 'Important', caution: 'Caution' }
 // GitHub alerts → container type (the alert's name stays its title).
 const ALERTS: Record<string, string> = { note: 'info', tip: 'tip', important: 'info', warning: 'warning', caution: 'danger' }
 /** Text safe inside generated .tscl markup: HTML escaped, and nothing a template would read ({ } @). */
@@ -296,14 +296,16 @@ function renderer(options: MarkdownOptions): Md {
     return true
   }, { alt: ['paragraph', 'reference', 'blockquote', 'list'] }) // like a fence: it can interrupt a paragraph or end a list
 
-  // > [!NOTE] … becomes the same block as ::: info, titled with the alert's name.
+  // > [!NOTE] … becomes the same block as ::: info, titled with the alert's name, or with the text on the marker's line
+  // (#914·14: > [!TIP] Before you start), as plain text.
   md.core.ruler.after('block', 'cl_alerts', (state) => {
     const t = state.tokens
     for (let i = 0; i < t.length - 2; i++) {
       if (t[i]!.type !== 'blockquote_open' || t[i + 1]!.type !== 'paragraph_open' || t[i + 2]!.type !== 'inline') continue
-      const m = /^\[!(note|tip|important|warning|caution)\][ \t]*(?:\n|$)/i.exec(t[i + 2]!.content)
+      const m = /^\[!(note|tip|important|warning|caution)\][ \t]*([^\n]*)(?:\n|$)/i.exec(t[i + 2]!.content)
       if (!m) continue
       const name = m[1]!.toLowerCase()
+      const own = m[2]!.trim() && textOf(md.parseInline(m[2]!.trim(), {})[0]?.children ?? null)
       t[i + 2]!.content = t[i + 2]!.content.slice(m[0].length)
       let depth = 0
       for (let j = i; j < t.length; j++) {
@@ -313,7 +315,7 @@ function renderer(options: MarkdownOptions): Md {
           break
         }
       }
-      Object.assign(t[i]!, { type: 'cl_container_open', tag: 'div', info: ALERTS[name], meta: { title: titles[name]! } })
+      Object.assign(t[i]!, { type: 'cl_container_open', tag: 'div', info: ALERTS[name], meta: { title: own || titles[name]! } })
       // The marker's own paragraph is gone if nothing else was on its line.
       if (!t[i + 2]!.content.trim()) t.splice(i + 1, 3)
     }
@@ -397,6 +399,10 @@ function renderer(options: MarkdownOptions): Md {
     const { info: type, meta } = tokens[i]!
     const { title } = meta as { title: string }
     if (type === 'details') return `<details class="custom-block details"><summary>${escapeHtml(title)}</summary>\n`
+    // #914·15: plain HTML the theme styles (no JavaScript), never the site's callout component. A file tree is its list,
+    // named by its title (Files by default); a folder is an item with a list of its own.
+    if (type === 'steps') return '<div class="steps">\n'
+    if (type === 'file-tree') return `<div class="file-tree" role="group" aria-label="${escapeHtml(title)}">\n`
     if (type === 'quiz') {
       const q = meta as { name: string; html: string; options: string[]; answer: number }
       if (!options.quiz) return `<div class="quiz" data-quiz="${q.name}">`
@@ -470,7 +476,10 @@ function renderer(options: MarkdownOptions): Md {
       // The island first: attach="visible" fires as the diagram's top comes into view, not once its source has scrolled by
       return `<div class="mermaid-diagram"><!--cl-tag-${e.tags.length - 1}--><pre class="mermaid" tabindex="0">${inert(tokens[i]!.content.replace(/\n$/, ''))}</pre></div>\n`
     }
-    const title = /\[([^\]]+)\]/.exec(info)?.[1]
+    // [title], or Expressive Code's title="…" (#914·14), whole: brackets in it are its own (#1872 review)
+    // (whichever comes first: [it's "a.ts"] keeps its quotes)
+    const [b, q] = [/\[([^\]]+)\]/.exec(info), /(?:^|\s)title="([^"]+)"/.exec(info)]
+    const title = (b && (!q || b.index < q.index) ? b : q)?.[1]
     const code = tokens[i]!.content
     // :embed: the playground itself, with the sample, in place of the block (to read, edit and run on the page).
     if (options.playground && !e.group && /(^|\s):embed\b/.test(info)) {
@@ -513,6 +522,7 @@ function renderer(options: MarkdownOptions): Md {
   md.renderer.rules.cl_container_close = (tokens, i, _o, env) => {
     const tags = (env as { tags: string[] }).tags
     if (tokens[i]!.info === 'details') return '</details>\n'
+    if (tokens[i]!.info === 'steps' || tokens[i]!.info === 'file-tree') return '</div>\n'
     if (tokens[i]!.info === 'quiz') {
       if (!options.quiz) return '</details></div>\n'
       tags.push(`</${options.quiz.tag}>`)

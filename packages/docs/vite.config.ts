@@ -64,7 +64,7 @@ export default defineConfig({
       // ui-primitives' parts are used by name, without @import (`<ui-tabs>`; see Components from libraries).
       components: { libraries: ['@clarusjs/ui-primitives'] },
       // The public address: canonical URLs and social cards on every page (public/og.png unless a page sets its own).
-      site: { url: 'https://clarusjs.com', name: 'clarusjs', image: '/og.png' },
+      site: { url: 'https://clarusjs.com', name: 'clarusjs', image: { url: '/og.png', alt: 'The clarus.js logo, a diamond with a lightning bolt, beside "Clear, compiled views. Server HTML. JavaScript only where it is interactive."' } },
       // Every page's <head>: the title template and tags all pages share (src/head.ts adds the rest).
       head: {
         titleTemplate: '%s · clarusjs',

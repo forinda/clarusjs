@@ -9,7 +9,7 @@ export const sections = pagesNav(sidebar, pages)
 
 export const theme: ThemeConfig = {
   brand: { text: 'clarus', accent: '.js', logo: '/logo.svg' },
-  siteUrl: 'https://clarusjs.com',
+  siteUrl: 'https://clarusjs.com', image: '/og.png',
   sections,
   versions,
   // The component gallery, on a wide screen (the drawer has menuLinks)

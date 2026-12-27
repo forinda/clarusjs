@@ -66,12 +66,12 @@ export async function swap(
   // iframe would load), and once the new page is in, the live element moves before it without leaving the document:
   // with moveBefore, an iframe isn't reloaded, a modal dialog stays modal and focus stays; elsewhere insertBefore.
   const kept = new Map<Element, Text>()
+  const keep = (live: Element, spot: Element) => { const at = new Text(); spot.replaceWith(at), kept.set(live, at) }
   for (const spot of next.querySelectorAll('[data-cl-persist]')) {
-    const at = new Text()
     const live = [...document.querySelectorAll(`[data-cl-persist="${CSS.escape(spot.getAttribute('data-cl-persist')!)}"]`)].find((e) => !kept.has(e))
     // Not a spot inside one already taken (#1512 review): its live element moves in with that one.
     if (!live || !doc.contains(spot)) continue
-    spot.replaceWith(at), kept.set(live, at)
+    keep(live, spot)
     // Its islands take the props the new page rendered them with, in place, state kept (#903·2): each new one pairs with
     // the first kept one of its component (#1711 review: a sibling come or gone doesn't shift the pairs)
     const mine = islands(live), id = (e: Element) => e.getAttribute('c') + ' ' + e.getAttribute('src')
@@ -82,6 +82,14 @@ export async function swap(
       const m = mine.splice(i, 1)[0]!
       ;(globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate?.(m, n) || !n.hasAttribute('p') || m.setAttribute('p', n.getAttribute('p')!)
     }
+  }
+  // A body swap keeps each top-level part the new page has unchanged (#903·9: a header, a sidebar keep their scroll), as
+  // a persisted element is kept. One that differs at all (an active link's class) is new: data-cl-swap or persist it.
+  // Nor one with a script or an island (#1872 review): equal markup doesn't say its script ran, nor that its islands
+  // belong to the next page (a perPage() store resets for it); persist it to keep it.
+  if (next == doc.body) for (const n of [...next.children]) {
+    const live = !n.matches('script,cl-island') && !n.querySelector('script,cl-island') && [...old.children].find((e) => !kept.has(e) && e.isEqualNode(n))
+    live && keep(live, n)
   }
   // Its scripts, taken now: a kept element's, which come in with it, already ran (#1711 review)
   const scripts = [...next.querySelectorAll('script')]

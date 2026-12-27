@@ -1,0 +1,9 @@
+<script lang="ts">
+  import starRating from './star-rating.tscl'
+  let score = state(0)
+</script>
+
+<div class="review">
+  <p class="score">Score: {{ score }}</p>
+  <star-rating [(value)]="score" />
+</div>

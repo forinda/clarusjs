@@ -28,6 +28,8 @@ clarusjs({ fragments: true })
 
 Mark the region with `data-cl-swap`; without one, the whole `<body>` is swapped. This site swaps the body, so the sidebar and the header follow the page.
 
+A body swap keeps each top-level part of the body that the new page has exactly as it is {since=0.43.0}: the same element stays, with its scroll position. Focus still moves to the new page as on any navigation (its `autofocus` field, else its heading), and an `autofocus` field in a kept part doesn't take it. A part that differs at all is replaced, and a sidebar that marks the current page's link always differs. So is a part holding a script or an island, even unchanged: equal markup doesn't say its script ran, and an island in it would see the next page's [per-page stores](/guide/stores) reset under it. To keep one, put `data-cl-swap` on `<main>` instead, or mark the part `data-cl-persist` (below).
+
 ```tscl
 <body>
   <header>…</header>

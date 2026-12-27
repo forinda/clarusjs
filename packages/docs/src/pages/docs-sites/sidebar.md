@@ -49,7 +49,7 @@ order: 1
 - **Group:** the frontmatter `group`, else the page's subfolder (`guide/advanced/x.md` is in "Advanced"), else the section's title.
 - **Title:** the frontmatter `title`, else the first `# ` heading; a `.tscl` page uses its layout's `[title]="'…'"`.
 - **Order:** lowest `order` first, then by title. Groups the config doesn't name come after its own, in the order of their first page.
-- **Left out:** `sidebar: false`, dynamic routes (`[step].tscl`) and files or folders starting with `_`.
+- **Left out:** `sidebar: false`, a page with `layout: false` (it has no sidebar to come back to), dynamic routes (`[step].tscl`) and files or folders starting with `_`.
 - **Pages left out still get their section's sidebar:** a page no item links to (`sidebar: false`, or a route the config doesn't list) shows the sidebar of the section whose `key` is its first path segment (`/guide/old-migration` → `guide`), with no item marked current and no previous or next link.
 - **The config wins:** an item it lists replaces the page with the same `href`, so it can rename or move a page and add entries that aren't pages.
 - An empty `href` on a section means its first page.

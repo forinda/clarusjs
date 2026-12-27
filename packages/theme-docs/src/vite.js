@@ -7,8 +7,9 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'clarusjs/compiler'
 import { gitDates } from 'clarusjs/vite'
-import { CHUNK, termFile, tokens } from './search.js'
+import { CHUNK, termFile, terms } from './search.js'
 import { plan } from './versions.js'
+import { PARTS, staleCopies } from './eject.js'
 
 const ID = 'virtual:theme-docs/pages'
 const VERSIONS_ID = 'virtual:theme-docs/versions'
@@ -41,8 +42,6 @@ const VERSIONS_ID = 'virtual:theme-docs/versions'
  * @property {string} [site] the public address (https://example.com): links are absolute with it, root-relative without
  */
 
-/** The layout's replaceable parts (#361) and their files in src/parts/. */
-const PARTS = { header: 'header.tscl', sidebar: 'sidebar.tscl', contents: 'contents.tscl', pageFooter: 'page-footer.tscl', footer: 'footer.tscl' }
 const PARTS_DIR = fileURLToPath(new URL('./parts/', import.meta.url))
 const real = (/** @type {string} */ p) => { try { return realpathSync(p) } catch { return p } }
 
@@ -111,6 +110,8 @@ export function themeDocs(options = {}) {
   let overrides = new Map()
   /** @type {import('./versions.js').VersionsFile} */
   let versionsFile = {}
+  /** @type {Set<string>} */
+  const warned = new Set()
   return {
     name: 'clarusjs:theme-docs',
     // Before Vite resolves the layout's relative import of a part itself.
@@ -134,10 +135,13 @@ export function themeDocs(options = {}) {
         if (dirname(d) === d) return undefined
       }
     },
-    /** @param {{ root: string }} config */
+    /** @param {import("vite").ResolvedConfig} config */
     configResolved(config) {
       dir = resolve(config.root, options.pages ?? 'src/pages')
       overrides = overridesOf(options.components ?? {}, config.root)
+      // A copied part whose theme part changed since (#915·6): said, not an error; the copy still builds
+      // Once per run: each environment's config comes through here
+      for (const warning of staleCopies(overrides, config.root)) warned.has(warning) || (warned.add(warning), config.logger.warn(warning))
       const list = join(config.root, 'versions.json')
       if (options.versions && existsSync(list)) versionsFile = JSON.parse(readFileSync(list, 'utf8'))
     },
@@ -260,8 +264,9 @@ export function readPages(dir) {
     const updated = dates.get(resolve(dir, file))
     if (updated !== undefined) page.updated = updated
     // Not in the sidebar: asked not to be, a dynamic route, or a .tscl page kept out of search engines (noindex; a Markdown page says sidebar: false).
+    // A Markdown page with layout: false too (#915·11): it has no header or sidebar, so a link to it would strand the reader.
     const noindex = m[2] === 'tscl' && [...text.matchAll(/<meta\b[^>]*>/gi)].some(([tag]) => /\bname=["']robots["']/i.test(tag) && /\bcontent=["'][^"']*\bnoindex\b/i.test(tag))
-    if (data.sidebar === 'false' || noindex || parts.some((part) => part.startsWith('['))) page.hidden = true
+    if (data.sidebar === 'false' || data.layout === 'false' || noindex || parts.some((part) => part.startsWith('['))) page.hidden = true
     pages.push(page)
   }
   return pages
@@ -328,10 +333,12 @@ export function buildIndex(sections) {
     const weights = new Map()
     /** @type {Map<string, number>} */
     const uses = new Map()
-    for (const word of tokens(section.t)) uses.set(word, (uses.get(word) ?? 0) + 1)
+    for (const word of terms(section.t)) uses.set(word, (uses.get(word) ?? 0) + 1)
     // In the text a word counts at most 3 times: a long page repeating it doesn't outrank a heading.
     for (const [word, n] of uses) weights.set(word, Math.min(n, 3))
-    for (const word of tokens(section.h)) weights.set(word, (weights.get(word) ?? 0) + 10)
+    for (const word of terms(section.h)) weights.set(word, (weights.get(word) ?? 0) + 10)
+    // A word in the page's title ranks every section of the page (#914·13)
+    for (const word of new Set(terms(section.p))) weights.set(word, (weights.get(word) ?? 0) + 5)
     for (const [word, weight] of weights) {
       // No prototype: words like constructor and __proto__ are terms like any other.
       const shard = shards.get(termFile(word)) ?? shards.set(termFile(word), Object.create(null)).get(termFile(word))
