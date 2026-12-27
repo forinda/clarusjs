@@ -34,7 +34,8 @@
     "./field": "./src/behaviours/field.ts",
     "./extensions": "./src/extensions/composer.ts",
     "./markdown": "./src/markdown.ts",
-    "./pm": "./src/pm.ts"
+    "./pm": "./src/pm.ts",
+    "./pm.css": "./src/pm.css"
   },
   "clarusjs": {
     "components": "./src/components",
@@ -43,6 +44,7 @@
   "files": [
     "dist",
     "src/components",
+    "src/pm.css",
     "LICENSE",
     "README.md"
   ],
@@ -101,7 +103,8 @@
       "./pm": {
         "types": "./dist/pm.d.ts",
         "default": "./dist/pm.js"
-      }
+      },
+      "./pm.css": "./src/pm.css"
     }
   },
   "scripts": {

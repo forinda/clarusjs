@@ -367,6 +367,12 @@ ProseMirror itself (`Plugin`, `PluginKey`, `Decoration`, `DecorationSet`, `NodeS
 import { Plugin, Decoration, DecorationSet } from '@clarusjs/editor/pm'
 ```
 
+ProseMirror's view stylesheet comes the same way, as **`@clarusjs/editor/pm.css`**. It holds the rules the view itself relies on: `white-space: pre-wrap` on the field, the selected node's outline and hiding the browser's own selection while a node is selected. It's a copy of `prosemirror-view/style/prosemirror.css` at the version the editor runs on.
+
+```css
+@import '@clarusjs/editor/pm.css';
+```
+
 ### An extension, live
 
 Here an extension adds a highlight mark: its command (for the toolbar's button), a key (**Ctrl/⌘+Shift+H**) and an input rule (two equals signs on each side of a word). The editor is mounted with [`[use]`](#behaviours), with the composer's extensions and this one, and its value, HTML here, shows below it as you type. Change the code and the editor follows; **Open in playground** takes it to the full playground.
