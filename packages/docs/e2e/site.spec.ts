@@ -3222,8 +3222,9 @@ test('#370: the phone drawer as designed: Menu, a Learn / Guide switch, groups, 
   await expect(drawer.locator('.td-sidebar-links')).toBeInViewport()
   // Nothing wider than the drawer.
   expect(await drawer.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)
+  // Learn opens your progress, so a returning reader continues rather than starting over
   await drawer.locator('.td-sidebar-switch a', { hasText: 'Learn' }).click()
-  await expect(page).toHaveURL(/\/learn\//)
+  await expect(page).toHaveURL(/\/learn\/progress$/)
 })
 
 // The section switch wraps onto more rows when a site has more sections than fit: one row of eight pushed the drawer
