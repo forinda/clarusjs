@@ -23,32 +23,45 @@ const vlq = (n: number) => {
   return out
 }
 
+// What a line starts: the name it declares or the first word it reads (let x, const x and x++ all start "x").
+const keyOf = (line: string) => /^(?:export\s+)?(?:async\s+)?(?:(?:let|const|var|function\*?|class)\s+)?([\w$]+)/.exec(line.trim())?.[1]
+
 /**
  * The map of `code` whose script is `emitted` (the module's copy: dedented and indented, see indentScript), from
- * `script` (the rewritten script, before indenting), which came from the .tscl's script at `start`. Undefined when the
- * copy can't be placed line for line (not found once, or its rewrite changed its line count from `original`).
+ * `script` (the rewritten script, before indenting), which came from `original` (the script with its imports blanked,
+ * columns kept) at `start` in the .tscl. A rewrite may join or add lines (#1873 review: a call split over lines, a
+ * reseed after it), so each line maps to the source line it starts like, looked for a few lines on, else to nothing.
+ * Undefined when the copy isn't found once.
  */
 export function scriptMap(source: string, file: string, code: string, track: { script: string; emitted: string }, original: string, start: number): SourceMap | undefined {
   const { script, emitted } = track
-  if (!emitted || script.split('\n').length !== original.split('\n').length) return undefined
+  if (!emitted) return undefined
   const at = code.indexOf(emitted)
   if (at < 0 || code.indexOf(emitted, at + 1) >= 0) return undefined
   const skipped = /^\s*\n/.exec(script)?.[0].split('\n').length ?? 1 // indentScript drops leading blank lines
   const before = source.slice(0, start).split('\n')
-  const first = before.length - 1 + skipped - 1 // the source line of the copy's first line
-  const firstCol = skipped === 1 ? before.at(-1)!.length : 0 // a script starting on the <script> tag's own line
+  const firstLine = before.length - 1 // the source line the script starts on
+  const firstCol = before.at(-1)!.length // a script starting on the <script> tag's own line starts there
   const genFirst = code.slice(0, at).split('\n').length - 1
-  const lines = source.split('\n')
+  const originals = original.split('\n')
   const out: string[] = Array.from({ length: genFirst }, () => '')
-  let prevLine = 0, prevCol = 0
-  emitted.split('\n').forEach((text, i) => {
-    const gen = text.search(/\S/), line = first + i
-    const src = lines[line] ?? ''
-    const col = i === 0 && firstCol ? firstCol + src.slice(firstCol).search(/\S/) : src.search(/\S/)
-    if (gen < 0 || col < 0) return out.push('')
+  let prevLine = 0, prevCol = 0, next = skipped - 1
+  for (const text of emitted.split('\n')) {
+    const gen = text.search(/\S/), key = keyOf(text)
+    // the line it came from: this one or one of the next few that starts the same
+    let j = next
+    while (key && j < next + 3 && j < originals.length && keyOf(originals[j]!) !== key) j++
+    const found = !!key && j < originals.length && keyOf(originals[j]!) === key
+    if (gen < 0 || !found) { out.push(''); next++; continue }
+    const col = originals[j]!.search(/\S/) + (j === 0 ? firstCol : 0)
+    const line = firstLine + j
     out.push(vlq(gen) + vlq(0) + vlq(line - prevLine) + vlq(col - prevCol))
     prevLine = line
     prevCol = col
-  })
-  return { version: 3, sources: [file], sourcesContent: [source], names: [], mappings: out.join(';') }
+    next = j + 1
+  }
+  // Template comments never reach the output, and this copy of the source may (a browser map that keeps it): blanked,
+  // its lines and columns kept (#1873 review)
+  const shown = source.replace(/\{\{--[\s\S]*?--\}\}/g, (c) => c.replace(/[^\n]/g, ' '))
+  return { version: 3, sources: [file], sourcesContent: [shown], names: [], mappings: out.join(';') }
 }

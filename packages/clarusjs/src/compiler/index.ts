@@ -148,7 +148,8 @@ export function compile(source: string, options: CompileOptions): CompileResult 
   const selfImport = outerRest.findIndex((l) => l.endsWith(` from '${SELF}'`))
   const self = /render as (\w+)/.exec(outerRest[selfImport]!)![1]
   outerRest.splice(selfImport, 1, `const ${self} = __cl_page_render`)
-  return { code: [runtime, ...innerRest, ...outerRest].join('\n'), stateful: page.stateful, css: page.css, warnings: [...page.warnings, ...wrapper.warnings] }
+  // The page's lines keep their numbers (its import line is swapped for one, the export taken out is after them): its map holds (#1873 review)
+  return { code: [runtime, ...innerRest, ...outerRest].join('\n'), stateful: page.stateful, css: page.css, warnings: [...page.warnings, ...wrapper.warnings], ...(page.map ? { map: page.map } : {}) }
 }
 
 /**

@@ -46,7 +46,7 @@ A `CompileResult`:
 - **`stateful`**: the component is an island (it has a script, or a `@model`).
 - **`css`**: its stylesheet. `<style scoped>` blocks are wrapped in `@scope`; the others are kept as written.
 - **`warnings`**: things that compile but likely aren't meant, each a located `ClarusError` (not thrown).
-- **`map`** {since=0.43.0}: a version 3 `SourceMap` of the script's lines to the `.tscl`, so a stack trace or DevTools points at the component's own line (the Vite plugin passes it on). Lines the compiler writes, the template's among them, map to nothing. Absent without a script.
+- **`map`** {since=0.43.0}: a version 3 `SourceMap` of the script's lines to the `.tscl`, so a stack trace or DevTools points at the component's own line (the Vite plugin passes it on). Lines the compiler writes, the template's among them, map to nothing. Its copy of the source has the `{{-- --}}` comments blanked, as the output never has them. Absent without a script.
 
 ### Caveats
 
