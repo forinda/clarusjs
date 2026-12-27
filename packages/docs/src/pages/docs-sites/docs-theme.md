@@ -68,7 +68,7 @@ A page belongs to the section whose sidebar lists it: the section is marked in t
 
 ## A home page {since=0.19.0}
 
-A page in no section is a home page: no sidebar, and the full width. Two parts build one, both stateless (no JavaScript) and styled from the theme's tokens, so they follow the site's accent in both modes:
+A page in no section is a home page: no sidebar. Its content keeps the reading column's width unless the layout gets `[wide]="true"`, as here. Two parts build one, both stateless (no JavaScript) and styled from the theme's tokens, so they follow the site's accent in both modes:
 
 ```tscl [src/pages/index.tscl]
 <script lang="ts">
@@ -78,7 +78,7 @@ A page in no section is a home page: no sidebar, and the full width. Two parts b
   import { config } from '../config.ts'
 </script>
 
-<docs-layout [config]="config" [title]="'acme'">
+<docs-layout [config]="config" [title]="'acme'" [wide]="true">
   <home-hero
     [title]="'acme'"
     [tagline]="'Docs that ship nothing.'"
