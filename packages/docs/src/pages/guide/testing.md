@@ -111,6 +111,17 @@ Then test what a visitor does. Here `counter` is an island on this site's home p
 - **Test the built site**, not the dev server: it's what you ship, and it's what `vite preview` serves.
 - **`<html lang>` for axe**: a page that isn't a whole document is put in one with `<html lang="en">`. A page in another language renders its own document, or uses a [layout](/guide/layouts) that does.
 
+## Coverage
+
+Vitest measures coverage with a provider you add, at Vitest's own version:
+
+```sh
+pnpm add -D @vitest/coverage-v8
+pnpm exec vitest run --coverage --coverage.include='src/**'
+```
+
+A component's coverage {since=0.43.0} counts the lines of its `<script>`, at their own line numbers in the `.tscl`: the source map the compiler writes leaves out the lines it adds itself (props, guards, the template's code), so none of them shows as uncovered. Code in the template (`{{ }}` holes, an `(event)`'s statement) isn't counted; test it through what the component renders. Vitest's text table leaves out fully covered files; to list them, set `coverage: { reporter: [['text', { skipFull: false }]] }` in the `test` section of `vite.config.ts`.
+
 ## In CI
 
 Run all three on every change:
