@@ -1357,3 +1357,20 @@ test('#830 P2: a component spread is checked: keys the component does not take a
   // a typed value with more fields (a record passed whole) passes, as on an element
   expect(errors).toEqual([expect.stringMatching(/^src\/a\.tscl:7:29 .*tittle is not an input of <badge>/)])
 })
+
+// #1875 review: a numeric key is the input of that name ({ 42: x } as { '42': x }), and a computed key typed as string
+// (which gives the literal an index signature) leaves the literal's other keys checked
+test('#1875 review: a spread literal\'s numeric keys name inputs, and a computed key leaves its other keys checked', () => {
+  const errors = check({
+    'src/components/num-x.tscl': `<script lang="ts">\n  const props = defProps<{ '42'?: string | null; label: string }>()\n</script>\n<b>{{ props.label }}</b>\n`,
+    'src/a.tscl': `@import num-x from './components/num-x.tscl'
+<script lang="ts">
+  const key: string = 'data-x'
+</script>
+<num-x [...]="{ 42: null, label: 'a' }" />
+<num-x [...]="{ '42': null, label: 'a' }" />
+<num-x [...]="{ [key]: 1, label: 'a', tittle: 1 }" />
+`,
+  })
+  expect(errors).toEqual([expect.stringMatching(/^src\/a\.tscl:7:\d+ .*tittle is not an input of <num-x>/)])
+})
