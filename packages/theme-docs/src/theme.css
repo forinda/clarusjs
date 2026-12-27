@@ -232,6 +232,9 @@
   .px-4 {
     padding-inline: calc(var(--spacing) * 4);
   }
+  .py-0 {
+    padding-block: 0px;
+  }
   .py-1 {
     padding-block: var(--spacing);
   }
@@ -1492,18 +1495,16 @@
   }
   .steps > ol {
     list-style: none;
-    counter-reset: td-step;
     padding-left: 0;
     margin: 20px 0;
   }
   .steps > ol > li {
-    counter-increment: td-step;
     position: relative;
     padding: 0 0 20px 44px;
     margin: 0;
   }
   .steps > ol > li::before {
-    content: counter(td-step);
+    content: counter(list-item);
     position: absolute;
     left: 0;
     top: 0;
@@ -1547,14 +1548,19 @@
   .file-tree li {
     margin: 2px 0;
     white-space: nowrap;
+    position: relative;
+    padding-left: 20px;
+  }
+  .file-tree li > p {
+    margin: 0;
   }
   .file-tree li::before {
     content: '';
-    display: inline-block;
+    position: absolute;
+    left: 0;
+    top: 0.2lh;
     width: 14px;
     height: 14px;
-    margin-right: 6px;
-    vertical-align: -2px;
     background: currentColor;
     opacity: 0.55;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z'/%3E%3Cpath d='M14 3v6h6'/%3E%3C/svg%3E") center / contain no-repeat;

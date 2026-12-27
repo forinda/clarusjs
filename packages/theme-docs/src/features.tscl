@@ -32,62 +32,65 @@
 </section>
 
 <style scoped>
-  :scope {
-    padding: 24px 0 48px;
-  }
-  h2 {
-    margin: 0 0 20px;
-  }
-  .td-features-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .td-feature {
-    position: relative;
-    padding: 20px;
-    border: 1px solid var(--td-rule);
-    border-radius: var(--ui-radius-lg, 12px);
-    background: var(--td-surface, transparent);
-  }
-  .td-feature:has(a:hover) {
-    border-color: var(--td-accent);
-  }
-  .td-feature-icon {
-    display: inline-grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--ui-radius-sm, 4px);
-    background: var(--td-accent-soft);
-    color: var(--td-accent);
-  }
-  h3 {
-    margin: 12px 0 6px;
-    font-size: 1.0625rem;
-  }
-  .td-feature-icon + h3 {
-    margin-top: 12px;
-  }
-  .td-feature > h3:first-child {
-    margin-top: 0;
-  }
-  /* the whole card is the link's target; the link's own focus ring stays on its text */
-  h3 a {
-    color: inherit;
-    text-decoration: none;
-  }
-  h3 a::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-  }
-  p {
-    margin: 0;
-    color: var(--td-muted);
-  }
+/* In the theme's layer (#1872 review): a site's utilities on the tag (class="py-0") win */
+@layer components.theme-docs {
+    :scope {
+      padding: 24px 0 48px;
+    }
+    h2 {
+      margin: 0 0 20px;
+    }
+    .td-features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+      gap: 16px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .td-feature {
+      position: relative;
+      padding: 20px;
+      border: 1px solid var(--td-rule);
+      border-radius: var(--ui-radius-lg, 12px);
+      background: var(--td-surface, transparent);
+    }
+    .td-feature:has(a:hover) {
+      border-color: var(--td-accent);
+    }
+    .td-feature-icon {
+      display: inline-grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      border-radius: var(--ui-radius-sm, 4px);
+      background: var(--td-accent-soft);
+      color: var(--td-accent);
+    }
+    h3 {
+      margin: 12px 0 6px;
+      font-size: 1.0625rem;
+    }
+    .td-feature-icon + h3 {
+      margin-top: 12px;
+    }
+    .td-feature > h3:first-child {
+      margin-top: 0;
+    }
+    /* the whole card is the link's target; the link's own focus ring stays on its text */
+    h3 a {
+      color: inherit;
+      text-decoration: none;
+    }
+    h3 a::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+    }
+    p {
+      margin: 0;
+      color: var(--td-muted);
+    }
+}
 </style>

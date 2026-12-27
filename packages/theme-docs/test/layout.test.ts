@@ -358,4 +358,16 @@ test('#915·7: hero and features build a home page from the theme, with no JavaS
   expect(home).toMatch(/<h3>Fast<\/h3>/)
   // stateless: each compiles to no client code
   for (const part of ['hero', 'features']) expect(compile(readFileSync(resolve(import.meta.dirname, `../src/${part}.tscl`), 'utf8'), { file: `${part}.tscl`, target: 'client' }).code.trim(), part).toBe('export {}')
+  // #1872 review: their styles are in the theme's layer, so a site's utilities on the tag win
+  for (const part of ['hero', 'features']) expect((compile(readFileSync(resolve(import.meta.dirname, `../src/${part}.tscl`), 'utf8'), { file: `${part}.tscl` }) as { css?: string }).css, part).toMatch(/^@scope [^{]+\{\s*(\/\*[^*]*\*\/\s*)?@layer components\.theme-docs \{/)
+})
+
+// #1872 review: ::: steps counts with the list's own numbers (start, value), and a file-tree glyph sits beside an item's
+// first line, its text in a <p> (a loose list) or not
+test('steps and file-tree styles', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '../src/styles/theme.css'), 'utf8')
+  expect(css).toMatch(/\.steps > ol > li::before \{[^}]*content: counter\(list-item\)/)
+  expect(css).not.toContain('td-step')
+  expect(css).toMatch(/\.file-tree li::before \{[^}]*position: absolute/)
+  expect(css).toMatch(/\.file-tree li > p \{ margin: 0; \}/)
 })

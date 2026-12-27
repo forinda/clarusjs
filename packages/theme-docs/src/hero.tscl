@@ -46,61 +46,64 @@
 </section>
 
 <style scoped>
-  /* Two columns from 960px (pitch, aside), one below; without an aside the pitch takes the row. */
-  :scope {
-    display: grid;
-    gap: 40px;
-    align-items: center;
-    padding: 48px 0 32px;
-  }
-  @media (min-width: 960px) {
-    :scope:has(> :nth-child(2)) {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+/* In the theme's layer (#1872 review): a site's utilities on the tag (class="py-0") win */
+@layer components.theme-docs {
+    /* Two columns from 960px (pitch, aside), one below; without an aside the pitch takes the row. */
+    :scope {
+      display: grid;
+      gap: 40px;
+      align-items: center;
+      padding: 48px 0 32px;
     }
-  }
-  .td-hero-title {
-    margin: 12px 0 0;
-    font-size: clamp(2.25rem, 6vw, 3.5rem);
-    line-height: 1.1;
-    letter-spacing: -0.02em;
-  }
-  .td-hero-tagline {
-    margin: 12px 0 0;
-    font-size: clamp(1.25rem, 3vw, 1.75rem);
-    font-weight: 600;
-    color: var(--td-accent);
-  }
-  .td-hero-text {
-    margin: 16px 0 0;
-    max-width: 38rem;
-    color: var(--td-muted);
-    font-size: 1.0625rem;
-  }
-  .td-hero-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin: 28px 0 0;
-  }
-  /* 44px targets; the ghost keeps the accent's text on the page's background, the primary the reverse */
-  .td-hero-action {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 20px;
-    border: 1px solid var(--td-accent);
-    border-radius: var(--ui-radius-md, 8px);
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .td-hero-action.primary {
-    background: var(--td-accent);
-    color: var(--td-bg); /* the page's background on the accent: readable in both modes, as the accent is tuned against it */
-  }
-  .td-hero-action.ghost {
-    color: var(--td-accent);
-  }
-  .td-hero-action:hover {
-    filter: brightness(1.08);
-  }
+    @media (min-width: 960px) {
+      :scope:has(> :nth-child(2)) {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      }
+    }
+    .td-hero-title {
+      margin: 12px 0 0;
+      font-size: clamp(2.25rem, 6vw, 3.5rem);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+    .td-hero-tagline {
+      margin: 12px 0 0;
+      font-size: clamp(1.25rem, 3vw, 1.75rem);
+      font-weight: 600;
+      color: var(--td-accent);
+    }
+    .td-hero-text {
+      margin: 16px 0 0;
+      max-width: 38rem;
+      color: var(--td-muted);
+      font-size: 1.0625rem;
+    }
+    .td-hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 28px 0 0;
+    }
+    /* 44px targets; the ghost keeps the accent's text on the page's background, the primary the reverse */
+    .td-hero-action {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 20px;
+      border: 1px solid var(--td-accent);
+      border-radius: var(--ui-radius-md, 8px);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .td-hero-action.primary {
+      background: var(--td-accent);
+      color: var(--td-bg); /* the page's background on the accent: readable in both modes, as the accent is tuned against it */
+    }
+    .td-hero-action.ghost {
+      color: var(--td-accent);
+    }
+    .td-hero-action:hover {
+      filter: brightness(1.08);
+    }
+}
 </style>
