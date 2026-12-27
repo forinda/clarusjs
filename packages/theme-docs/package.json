@@ -14,7 +14,8 @@
     "./*": "./src/*"
   },
   "bin": {
-    "clarusjs-docs-versions": "./src/versions-cli.js"
+    "clarusjs-docs-versions": "./src/versions-cli.js",
+    "clarusjs-docs-eject": "./src/eject-cli.js"
   },
   "publishConfig": {
     "access": "public"

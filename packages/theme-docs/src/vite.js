@@ -9,6 +9,7 @@ import { parse } from 'clarusjs/compiler'
 import { gitDates } from 'clarusjs/vite'
 import { CHUNK, termFile, terms } from './search.js'
 import { plan } from './versions.js'
+import { PARTS, staleCopies } from './eject.js'
 
 const ID = 'virtual:theme-docs/pages'
 const VERSIONS_ID = 'virtual:theme-docs/versions'
@@ -41,8 +42,6 @@ const VERSIONS_ID = 'virtual:theme-docs/versions'
  * @property {string} [site] the public address (https://example.com): links are absolute with it, root-relative without
  */
 
-/** The layout's replaceable parts (#361) and their files in src/parts/. */
-const PARTS = { header: 'header.tscl', sidebar: 'sidebar.tscl', contents: 'contents.tscl', pageFooter: 'page-footer.tscl', footer: 'footer.tscl' }
 const PARTS_DIR = fileURLToPath(new URL('./parts/', import.meta.url))
 const real = (/** @type {string} */ p) => { try { return realpathSync(p) } catch { return p } }
 
@@ -111,6 +110,8 @@ export function themeDocs(options = {}) {
   let overrides = new Map()
   /** @type {import('./versions.js').VersionsFile} */
   let versionsFile = {}
+  /** @type {Set<string>} */
+  const warned = new Set()
   return {
     name: 'clarusjs:theme-docs',
     // Before Vite resolves the layout's relative import of a part itself.
@@ -134,10 +135,13 @@ export function themeDocs(options = {}) {
         if (dirname(d) === d) return undefined
       }
     },
-    /** @param {{ root: string }} config */
+    /** @param {import("vite").ResolvedConfig} config */
     configResolved(config) {
       dir = resolve(config.root, options.pages ?? 'src/pages')
       overrides = overridesOf(options.components ?? {}, config.root)
+      // A copied part whose theme part changed since (#915·6): said, not an error; the copy still builds
+      // Once per run: each environment's config comes through here
+      for (const warning of staleCopies(overrides, config.root)) warned.has(warning) || (warned.add(warning), config.logger.warn(warning))
       const list = join(config.root, 'versions.json')
       if (options.versions && existsSync(list)) versionsFile = JSON.parse(readFileSync(list, 'utf8'))
     },
