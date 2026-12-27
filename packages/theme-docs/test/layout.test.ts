@@ -26,7 +26,7 @@ beforeAll(async () => {
   lang: 'en-GB',
   learn: { section: 'learn', progress: '/learn/progress', layout: 'stacked' },
   codeGroups: 'scroll',
-  sections: [{ key: 'learn', title: 'Learn', href: '/learn/one', accent: { light: '#8a6100', dark: '#ffd23f' }, groups: [{ title: 'First site', items: [{ title: 'One', href: '/learn/one', xp: 90, minutes: 5 }, { title: 'Two', href: '/learn/two', xp: 60 }] }, { title: 'You', items: [{ title: 'Progress', href: '/learn/progress' }] }] }, { key: 'guide', title: 'Guide', href: '/guide/start', accent: '#5b3fd1', groups: [{ title: 'Basics', icon: 'book', items: [{ title: 'Start', href: '/guide/start', badge: 'New' }, { title: 'Next', href: '/guide/next' }] }, { title: 'Tools', icon: 'wrench', collapsed: true, items: [{ title: 'Extra', href: '/guide/extra' }, { title: 'Deep', collapsed: true, items: [{ title: 'Deeper', collapsed: true, items: [{ title: 'Inner', href: '/guide/inner' }] }] }] }] }, { key: 'api', title: 'API', href: '/guide/next', switch: false, groups: [] }],
+  sections: [{ key: 'learn', title: 'Learn', href: '/learn/one', accent: { light: '#8a6100', dark: '#ffd23f' }, groups: [{ title: 'First site', items: [{ title: 'One', href: '/learn/one', xp: 90, minutes: 5 }, { title: 'Two', href: '/learn/two', xp: 60 }] }, { title: 'You', items: [{ title: 'Progress', href: '/learn/progress' }] }] }, { key: 'guide', title: 'Guide', href: '/guide/start', accent: '#5b3fd1', groups: [{ title: 'Basics', icon: 'book', items: [{ title: 'Start', href: '/guide/start', badge: 'New' }, { title: 'Next', href: '/guide/next' }] }, { title: 'Tools', icon: 'wrench', collapsed: true, items: [{ title: 'Extra', href: '/guide/extra' }, { title: 'Deep', collapsed: true, items: [{ title: 'Deeper', collapsed: true, items: [{ title: 'Inner', href: '/guide/inner' }] }] }] }, { title: 'Plain', items: [{ title: 'Plain next', href: '/guide/next#plain' }] }] }, { key: 'api', title: 'API', href: '/guide/next', switch: false, groups: [] }],
   social: [{ label: 'GitHub', href: 'https://github.com/acme/x', icon: 'github' }],
   menuLinks: [{ label: 'Releases', href: '/guide/next' }, { label: 'Guide', href: 'https://example.com/guide' }],
   editLink: 'https://example.com/edit/:file',
@@ -320,4 +320,12 @@ test('#915: frontmatter turns off "On this page", the pager (each side), the edi
   const other = unscoped(readFileSync(resolve(root, 'dist/client/guide/other-half/index.html'), 'utf8'))
   expect(other).toContain('class="td-prev"')
   expect(other).not.toContain('class="td-next"')
+})
+
+// #915·11: a sidebar group without an icon shows no empty tinted square; one with an icon keeps it
+test('#915·11: the group icon box is there only when the group has an icon', () => {
+  const html = readFileSync(resolve(root, 'dist/client/guide/start/index.html'), 'utf8')
+  const summaries = [...html.matchAll(/<summary[^>]*>([\s\S]*?)<\/summary>/g)].map((m) => m[1]!)
+  const box = (title: string) => summaries.find((s) => s.includes(`>${title}<`))!.includes('td-group-icon')
+  expect([box('Basics'), box('Tools'), box('Plain')]).toEqual([true, true, false])
 })

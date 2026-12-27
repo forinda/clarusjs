@@ -260,8 +260,9 @@ export function readPages(dir) {
     const updated = dates.get(resolve(dir, file))
     if (updated !== undefined) page.updated = updated
     // Not in the sidebar: asked not to be, a dynamic route, or a .tscl page kept out of search engines (noindex; a Markdown page says sidebar: false).
+    // A Markdown page with layout: false too (#915·11): it has no header or sidebar, so a link to it would strand the reader.
     const noindex = m[2] === 'tscl' && [...text.matchAll(/<meta\b[^>]*>/gi)].some(([tag]) => /\bname=["']robots["']/i.test(tag) && /\bcontent=["'][^"']*\bnoindex\b/i.test(tag))
-    if (data.sidebar === 'false' || noindex || parts.some((part) => part.startsWith('['))) page.hidden = true
+    if (data.sidebar === 'false' || data.layout === 'false' || noindex || parts.some((part) => part.startsWith('['))) page.hidden = true
     pages.push(page)
   }
   return pages
