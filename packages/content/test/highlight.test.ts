@@ -56,6 +56,8 @@ test('an unknown language is plain escaped text; a title and :line-numbers are s
   expect(out).toContain('&#x3C;a> &#x26; &#123;&#123; b }}')
   // #914·14: Expressive Code's title="…" names a block as [title] does
   expect(md('```ts title="vite.config.ts"\na()\n```\n')).toContain('<p class="code-title">vite.config.ts</p><span class="lang">ts</span>')
+  // #1872 review: brackets inside the quoted title are part of it
+  expect(md('```ts title="src/pages/[id].tscl"\na()\n```\n')).toContain('<p class="code-title">src/pages/[id].tscl</p>')
   const titled = md('```ts [vite.config.ts] :line-numbers\na()\nb()\n```\n')
   expect(titled).toContain('<div class="code-block language-ts line-numbers"><p class="code-title">vite.config.ts</p><span class="lang">ts</span>')
   expect(titled).toContain('<div class="line-numbers-column" aria-hidden="true"><span>1</span><span>2</span></div>')

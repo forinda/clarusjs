@@ -476,8 +476,10 @@ function renderer(options: MarkdownOptions): Md {
       // The island first: attach="visible" fires as the diagram's top comes into view, not once its source has scrolled by
       return `<div class="mermaid-diagram"><!--cl-tag-${e.tags.length - 1}--><pre class="mermaid" tabindex="0">${inert(tokens[i]!.content.replace(/\n$/, ''))}</pre></div>\n`
     }
-    // [title], or Expressive Code's title="…" (#914·14)
-    const title = /\[([^\]]+)\]/.exec(info)?.[1] ?? /(?:^|\s)title="([^"]+)"/.exec(info)?.[1]
+    // [title], or Expressive Code's title="…" (#914·14), whole: brackets in it are its own (#1872 review)
+    // (whichever comes first: [it's "a.ts"] keeps its quotes)
+    const [b, q] = [/\[([^\]]+)\]/.exec(info), /(?:^|\s)title="([^"]+)"/.exec(info)]
+    const title = (b && (!q || b.index < q.index) ? b : q)?.[1]
     const code = tokens[i]!.content
     // :embed: the playground itself, with the sample, in place of the block (to read, edit and run on the page).
     if (options.playground && !e.group && /(^|\s):embed\b/.test(info)) {
