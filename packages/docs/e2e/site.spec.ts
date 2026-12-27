@@ -559,13 +559,14 @@ test('package-manager tabs: one choice switches every group and is remembered ac
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/guide/getting-started')
   const groups = page.locator('cl-island[c="pm"]')
-  await expect(groups).toHaveCount(3)
+  await expect(groups).toHaveCount(5) // create, run, and #894·6's test step: add Vitest, run the test
   await expect(groups.first()).toHaveAttribute('data-cl-ready', '')
   await expect(groups.first().locator('code')).toHaveText('mkdir my-site && cd my-site\npnpm init\npnpm add clarusjs\npnpm add -D vite')
   await groups.first().getByRole('tab', { name: 'npm', exact: true }).click()
   await expect(groups.first().locator('code')).toHaveText('mkdir my-site && cd my-site\nnpm init -y\nnpm install clarusjs\nnpm install -D vite')
   await expect(groups.nth(1).locator('code')).toHaveText(/^npm run dev /) // the other group followed
   await expect(groups.nth(1).getByRole('tab', { name: 'npm', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(groups.nth(2).locator('code')).toHaveText('npm install -D vitest')
   // The copy button copies what is shown.
   await groups.first().locator('button.td-copy').click()
   await expect(groups.first().locator('button.td-copy')).toHaveText('Copied')
