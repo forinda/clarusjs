@@ -152,7 +152,7 @@ Put it in your layout to cover the whole site. `withBase()` keeps it right [unde
 
 ## What it never keeps
 
-- **Server routes' pages.** clarusjs sends them with `Cache-Control: private, no-store` ([Rendering modes](/guide/rendering-modes)), and the worker keeps nothing marked `private` or `no-store`: a signed-in page never outlives a sign-out, and offline the visitor sees that the page needs the network.
+- **Server routes' pages.** clarusjs sends them with `Cache-Control: private, no-store` ([Rendering modes](/guide/rendering-modes)), and the worker keeps nothing marked `private` or `no-store`: a signed-in page never outlives a sign-out, and offline the visitor sees that the page needs the network. The demo has one: [your page](/demos/offline/me) reads a cookie, so the worker leaves it out.
 - **Pages outside its folder.** A link from a saved page to one elsewhere on the site goes to the network as usual.
 - **Event streams, and answers other than `200`.** An [event stream](/guide/streaming#server-sent-events) arrives as it's sent; a write the browser's storage refuses (full, for one) never fails the answer.
 - **Requests to other sites, and anything but `GET`.** A form post offline fails as it would without a worker ([Form posts offline](#form-posts-offline) keeps them with Workbox).
