@@ -32,7 +32,7 @@ Each documented export carries a `@stability` tag in its JSDoc, which your edito
 
 - **Typed endpoints**: `defineHandler()`, `eventStream()` and their types in `clarusjs/server`; `api()`, `upload()`, `events()` and `ndjson()` in `clarusjs/fetch`; the plugin's `api` option. See [API routes](/guide/api-routes).
 - **`setHash()`** in `clarusjs/navigation`.
-- **The compiler's helpers** in `clarusjs/compiler`: `parse()` and its node types, `componentIndex()`, `COMPONENT_DIRS`, `libraryNames()`, `withLibraries()` and `checkIcons()`. `compile()`, `lint()`, `applyFixes()` and `ClarusError` are stable. See [Compiler](/reference/compiler).
+- **The compiler's helpers** in `clarusjs/compiler`: `componentIndex()`, `COMPONENT_DIRS`, `libraryNames()`, `withLibraries()` and `checkIcons()`. `compile()`, `lint()`, `applyFixes()`, `ClarusError` and `parse()` are stable, `parse()`'s syntax tree [additively](#the-syntax-tree-grows-additively) {since=0.43.0}. See [Compiler](/reference/compiler).
 
 - **The plugin API**: `clarusjs/plugin` and `clarusjs/plugin/testing`, and the values plugins provide (`App`, `Platform` and their makers). See [Plugins](/reference/plugins).
 - **Env contracts**: `clarusjs/env`. See [Env contracts](/reference/env).
@@ -41,6 +41,12 @@ Each documented export carries a `@stability` tag in its JSDoc, which your edito
 - **`Typed<T>`** in `clarusjs/forms`.
 
 1.0 freezes every export that is `stable` then; one still `experimental` stays marked so on its reference page.
+
+### The syntax tree grows additively {since=0.43.0}
+
+`parse()` and its node types (`ParsedFile`, `TemplateNode`, `Attr` and the declarations) are stable, with one allowance for the template syntax growing: in a 1.x minor, a node may gain a new `type` and any node an optional field. An existing node type or field keeps its name, its type and what it means; one removed or changed waits for a major.
+
+So a tool that walks the tree (a formatter, a linter, a docs generator) handles a `type` it doesn't know: it keeps that node's source as written, or skips it, rather than failing. With TypeScript, don't close a `switch` over `node.type` with an exhaustive `never` check: a minor that adds a type widens `TemplateNode`, and that check stops compiling. The ESLint and Prettier plugins work this way, so they keep working with a newer clarusjs minor.
 
 ### For compiled output only
 

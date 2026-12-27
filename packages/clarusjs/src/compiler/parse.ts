@@ -8,7 +8,7 @@ import { STYLE_HEAD, styleAttrs, styleCss } from './style-check.ts'
 /**
  * An attribute in the syntax tree: static, an event `(x)`, a prop `[x]`, a two-way binding `[(x)]`, or a value with
  * `{{ }}` holes. `start`: its offset in the source.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/compiler#parse
  */
 export type Attr =
@@ -25,14 +25,16 @@ export type AwaitBranch = { name: string; nameStart: number; children: TemplateN
 
 /**
  * `@transition (name, options) { … }` around an @if, a @for or an @await: its argument expressions as written (null: none).
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/guide/animations#transition
  */
 export type Transition = { name: string | null; nameStart: number; options: string | null; optionsStart: number; start: number }
 
 /**
  * A node of a template's syntax tree: an element, text, a `{{ }}` hole, an `@if`, an `@for`, a slot fill…
- * @stability experimental
+ * Grows additively in 1.x: a minor may add a node `type` or an optional field, never change an existing one. Give a
+ * walk over nodes a way past a `type` it doesn't know (keep its source as written), not an exhaustive `never` check.
+ * @stability stable
  * @see https://clarusjs.com/reference/compiler#parse
  */
 export type TemplateNode =
@@ -62,7 +64,7 @@ export type TemplateNode =
 export type Script = { code: string; start: number; ts?: string; typeImports?: { text: string; start: number }[]; typeDecls?: { text: string; start: number }[]; /** defProps()/defModel()/defEvents() statements: what they declare is in inputs and events. */ factories?: [number, number][]; /** The names those statements' arguments use (for linters: they're spaces in `code`). */ /** Each factory call's name and where it is (script positions), and its type argument list's span. */ factoryCalls?: { name: string; start: number; typeArgs?: [number, number] }[]; factoryRefs?: string[]; /** Calls by a factory's old name, props() and so on (#944): deprecated. */ oldFactories?: { name: string; start: number }[]; /** Where `export` starts on a type that stays in the script (type checking drops the keyword). */ stayingExports?: number[] }
 /**
  * An `@input` (or `@model`) declaration: its name, type text, default, and offsets.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/compiler#parse
  */
 export type InputDecl = { name: string; type: string; default?: string; start: number; nameStart: number; typeStart: number; defaultStart?: number; model?: true; /** The `/** … *\/` right before it, as written: what editors show for it. */ doc?: string; /** A context read with a typed key: the key's expression (defContext(tabsKey)). */ key?: string; /** defProps<{ a?: T }>() without a default: optional all the same. */ optional?: true; /** Destructured, const { name } = defProps<T>(): where the pattern names it. */ bindingStart?: number; /** A factory default as written, TypeScript (`default` is it stripped, for the compiler). */ defaultTs?: string; /** defModel(() => d, { get, set }) (#833·8): the options object, stripped; as written; where it is. */ options?: string; optionsTs?: string; optionsStart?: number }
@@ -73,7 +75,7 @@ export type TypeImport = { clause: string; from: string; start: number; clauseSt
 export type DataImport = { clause: string; from: string; start: number; clauseStart: number }
 /**
  * A component `@import`: the name it's used by in the template, and where it comes from.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/compiler#parse
  */
 export type ImportDecl = { name: string; from: string; start: number; /** `?lazy` (#1315) */ lazy?: 'load' | 'idle' }
@@ -83,7 +85,7 @@ export const ifBranches = (n: Extract<TemplateNode, { type: 'if' }>): { cond: st
   n.placeholder ? [...n.branches, { cond: null, children: n.placeholder.children }] : n.branches
 /**
  * An `@event` declaration (#442): the event's name and the type of the value it sends, with their offsets.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/guide/events#from-a-child-island-to-its-parent
  */
 export type EventDecl = { name: string; type: string; start: number; nameStart: number; typeStart: number; /** The `/** … *\/` right before it (defEvents<T>() members). */ doc?: string }
@@ -93,7 +95,8 @@ export type EventDecl = { name: string; type: string; start: number; nameStart: 
 export type TypeDecl = { kind: 'type' | 'interface'; name: string; params?: string; type: string; start: number; nameStart: number; typeStart: number; /** The `/** … *\/` right before it, as written. */ doc?: string }
 /**
  * A `.tscl` file's syntax tree, as `parse()` gives it: inputs, imports, the script, styles and template nodes.
- * @stability experimental
+ * Grows additively in 1.x, as `TemplateNode` does: new optional fields in a minor, never a change to an existing one.
+ * @stability stable
  * @see https://clarusjs.com/reference/compiler#parse
  */
 export type ParsedFile = {
@@ -188,7 +191,7 @@ function matchAt(re: RegExp, text: string, pos: number): string | undefined {
  * const { inputs, imports } = parse(source, 'src/components/card.tscl')
  * console.log(inputs.map((i) => `${i.name}: ${i.type}`))
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/compiler#parse
  */
 export function parse(source: string, file: string): ParsedFile {
