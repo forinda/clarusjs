@@ -94,7 +94,9 @@ export type Transition = {
 };
 
 // viewTransitions
-export declare function viewTransitions(): void;
+export declare function viewTransitions(options?: {
+    reducedMotion?: boolean;
+}): void;
 
 // withBase
 export declare function withBase(path: string): string;
