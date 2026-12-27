@@ -28,6 +28,8 @@ clarusjs({ fragments: true })
 
 Mark the region with `data-cl-swap`; without one, the whole `<body>` is swapped. This site swaps the body, so the sidebar and the header follow the page.
 
+A body swap keeps each top-level part of the body that the new page has exactly as it is {since=0.43.0}: the same element stays, with its scroll position, focus and island state. A part that differs at all is replaced, and a sidebar that marks the current page's link always differs. To keep one, put `data-cl-swap` on `<main>` instead, or mark the part `data-cl-persist` (below).
+
 ```tscl
 <body>
   <header>…</header>

@@ -191,6 +191,19 @@ test('#903: without moveBefore, a persisted element is moved with insertBefore; 
   expect(document.querySelectorAll('body')).toHaveLength(1)
 })
 
+// #903·9: a body swap keeps each top-level part the new page has unchanged (a header, a sidebar): the same element,
+// its scroll kept; one that differs is replaced, and a part used once is kept once.
+test('#903·9: a body swap keeps the top-level parts that are unchanged; changed ones are replaced', async () => {
+  document.body.innerHTML = '<header><a href="/">Home</a></header><nav>side</nav><main><h1>A</h1></main><nav>side</nav>'
+  const [header, nav, main, nav2] = [...document.body.children]
+  await swap(new URL('http://x/b'), async () => new Response('<title>B</title><body><header><a href="/">Home</a></header><nav>side</nav><main><h1>B</h1></main><footer>f</footer></body>'))
+  expect(document.body.innerHTML).toBe('<header><a href="/">Home</a></header><nav>side</nav><main><h1>B</h1></main><footer>f</footer>')
+  expect(document.body.children[0]).toBe(header)
+  expect(document.body.children[1]).toBe(nav)
+  expect(document.body.children[2]).not.toBe(main)
+  expect(nav2!.isConnected).toBe(false)
+})
+
 test('#1512 review: a persisted element inside another moves in with it, not out of it', async () => {
   document.body.innerHTML = '<main data-cl-swap><div id="outer" data-cl-persist="outer"><input id="inner" data-cl-persist="inner" value="typed"></div></main>'
   const outer = document.getElementById('outer')
