@@ -5,7 +5,9 @@ import { lower } from '../../src/compiler/ir.ts'
 import { ClarusError } from '../../src/compiler/errors.ts'
 
 const fixture = (name: string) => readFileSync(new URL(`../fixtures/${name}`, import.meta.url), 'utf8')
-const lowerSource = (source: string, file = 'x.tscl') => lower(parse(source, file), file, source)
+// Where each expression is written (`at`, for the source map) is tested in source-map.test.ts: here, the IR's shape.
+const shape = <T>(ir: T): T => JSON.parse(JSON.stringify(ir, (k, v) => (k === 'at' && typeof v === 'number' ? undefined : v)))
+const lowerSource = (source: string, file = 'x.tscl') => shape(lower(parse(source, file), file, source))
 function lowerError(source: string): ClarusError {
   try { lowerSource(source) } catch (e) { return e as ClarusError }
   throw new Error('expected lower to throw')

@@ -87,3 +87,11 @@ export function contextLines(ir: ComponentIR, incoming: string): string {
   }
   return out
 }
+
+/**
+ * `code` (a template expression as emitted) between the source map's markers (#884): `at` is where it's written in the
+ * .tscl. compile() turns them into mappings and takes them out (source-map.ts, templateMarks), so no output keeps them.
+ */
+export const mark = (at: number | undefined, code: string) => (at === undefined ? code : `/*__cl_at:${at}*/${code}/*__cl_end*/`)
+/** `code` without mark()'s markers: for an emitter that reads its own output (emit-client.ts lazyRow). */
+export const unmark = (code: string) => code.replace(/\/\*__cl_(?:at:\d+|end)\*\//g, '')

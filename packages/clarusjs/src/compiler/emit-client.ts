@@ -4,7 +4,7 @@ import type { ComponentIR, IRNode } from './ir.ts'
 import { FOR_IMPLICIT, valueClause } from './parse.ts'
 import { attrValue, attrValueExpr, componentCall, htmlExpr, tagArg, walk, whichExpr, type Rewriter, rowNames, rowParams, rowDerived, AT } from './html-expr.ts'
 import { formName, handlerAwaits, importedAs, rewriteClient, rewriteClientExpr, useIdNames, wrapExpr, type Signals } from './script.ts'
-import { contextLines, indentScript, inputsLine, propKey, propLocal, renderName } from './shared.ts'
+import { contextLines, indentScript, inputsLine, mark, propKey, propLocal, renderName, unmark } from './shared.ts'
 
 // #864: a @for row or @if branch rendered in the browser sits where islands around it (a menu holding the list) may
 // provide context: the runtime passes its place, and it renders with the context there.
@@ -170,7 +170,7 @@ const PURE = new Set('Math Number String Boolean JSON Intl Date Array Object und
 function lazyRow(wire: string[], item: string, local: Set<string>, outer: Signals): string | null {
   const on = new Set<string>(), deps = new Set<string>(), sel = new Map<string, string>()
   for (const line of wire) {
-    const l = line.trim()
+    const l = unmark(line).trim()
     const ev = /^__cl_on\(__cl_c\d+, \d+, "([\w.]+)"/.exec(l)
     if (ev) { const t = ev[1]!.split('.')[0]!; if (!BUBBLING.has(t)) return null; on.add(t); continue }
     if (/^const __cl_h = __cl_holes\(__cl_c\d+\);?$/.test(l)) continue
@@ -202,8 +202,8 @@ function selects(line: string, item: string, outer: Signals): string {
   const re = new RegExp(`(?:${key} (===|!==) (${ID})\\.get\\(\\)|(${ID})\\.get\\(\\) (===|!==) ${key})`, 'g')
   return line.replace(re, (all, k1, op1, s1, s2, op2, k2, at: number, src: string) => {
     const s = s1 ?? s2
-    const before = src.slice(0, at).trimEnd()
-    const after = src.slice(at + all.length).trimStart()
+    const before = unmark(src.slice(0, at)).trimEnd() // a hole's markers (#884) bind nothing
+    const after = unmark(src.slice(at + all.length)).trimStart()
     const free = (!before || /(?:[(,?:{[]|&&|\|\||=>|\breturn)$/.test(before)) && (!after || /^(?:[),:}\];\n]|\?(?!\.)|&&|\|\|)/.test(after))
     if (s === item || !outer.has(s) || !free) return all
     return `${(op1 ?? op2) === '!==' ? '!' : ''}__cl_is(${s}, ${item}.get()${k1 ?? k2})`
@@ -246,12 +246,12 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
   const lines: string[] = lets.map((l) => `const ${l.name} = __cl_derived(() => ${wrapExpr(rw.expr(l.expr))})`)
   const holes = nodes.filter((n) => n.kind === 'hole' && n.reactive) as Extract<IRNode, { kind: 'hole' }>[]
   if (holes.length) lines.push(`const __cl_h = __cl_holes(${ctx})`)
-  for (const h of [...holes].sort((a, b) => a.index - b.index)) lines.push(`__cl_text(__cl_h[${h.index}], () => ${wrapExpr(rw.expr(h.expr))})`)
+  for (const h of [...holes].sort((a, b) => a.index - b.index)) lines.push(`__cl_text(__cl_h[${h.index}], () => ${mark(h.at, wrapExpr(rw.expr(h.expr)))})`)
   for (const a of nodes) {
     if (a.kind === 'attr' && a.reactive && a.name === '...') lines.push(`__cl_spread(${ctx}, ${a.index}, () => ${a.base ? `__cl_baseAttrs(${JSON.stringify(a.base)}, ${attrValueExpr(a.value, rw.expr)})` : attrValueExpr(a.value, rw.expr)}, ${JSON.stringify(a.skip ?? [])}, ${JSON.stringify(a.tag)})`)
-    else if (a.kind === 'attr' && a.reactive && a.prop) lines.push(`__cl_prop(${ctx}, ${a.index}, ${JSON.stringify(a.prop.name)}, () => ${attrValue(a, rw.expr)}${a.prop.custom ? ', 1' : ''})`)
+    else if (a.kind === 'attr' && a.reactive && a.prop) lines.push(`__cl_prop(${ctx}, ${a.index}, ${JSON.stringify(a.prop.name)}, () => ${mark(a.at, attrValue(a, rw.expr))}${a.prop.custom ? ', 1' : ''})`)
     else if (a.kind === 'attr' && a.reactive && a.own) lines.push(`__cl_styleProps(${ctx}, ${a.index}, { ${a.own.map(([k, e]) => `${JSON.stringify(k)}: () => ${wrapExpr(rw.expr(e))}`).join(', ')} })`)
-    else if (a.kind === 'attr' && a.reactive) lines.push(`__cl_attr(${ctx}, ${a.index}, ${JSON.stringify(a.name)}, () => ${attrValue(a, rw.expr)}${tagArg(a)})`)
+    else if (a.kind === 'attr' && a.reactive) lines.push(`__cl_attr(${ctx}, ${a.index}, ${JSON.stringify(a.name)}, () => ${mark(a.at, attrValue(a, rw.expr))}${tagArg(a)})`)
     if (a.kind === 'connect') lines.push(`__cl_connect(${ctx}, ${a.index}, () => ${wrapExpr(rw.expr(a.expr))})`)
     if (a.kind === 'use') lines.push(`__cl_useOn(${ctx}, ${a.index}, () => ${wrapExpr(rw.expr(a.expr))})`)
   }
@@ -261,7 +261,7 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
     if (/\$values\b/.test(e.handler) && !/\b(?:const|let|var)\s+\$values\b/.test(e.handler)) body = `const $values = __cl_values(__cl_el, $event); ${body}`
     const guard = guardCode(e.mods ?? [], e.type)
     const end = body.includes('//') ? '\n  ' : ' ' // a trailing line comment must not swallow the closing `})`
-    const fn = `${handlerAwaits(e.handler) ? 'async ' : ''}(${/__cl_el\b/.test(guard + body) ? '$event, __cl_el' : '$event'}) => { ${guard}${body}${end}}`
+    const fn = `${handlerAwaits(e.handler) ? 'async ' : ''}(${/__cl_el\b/.test(guard + body) ? '$event, __cl_el' : '$event'}) => { ${guard}${mark(e.at, body)}${end}}`
     lines.push(`__cl_on(${ctx}, ${e.index}, ${JSON.stringify(e.type + (e.mods?.some((m) => m.toLowerCase() === 'passive') ? '.passive' : ''))}, ${e.mods?.some((m) => m.toLowerCase() === 'once') ? `((__cl_done) => ${fn})(false)` : fn})`)
   }
   const fn = (args: string, inner: string[]) =>

@@ -5,7 +5,8 @@ import { compile } from '../../src/compiler/index.ts'
 
 // Decodes a v3 map's mappings into [generated line, generated column, source line, source column] (all 0-based).
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-function decode(mappings: string): number[][] {
+// A segment with one field (#884: where a template expression's mapping ends) is [line, column, -1, -1] with `ends`.
+function decode(mappings: string, ends = false): number[][] {
   const out: number[][] = []
   let src = 0, srcCol = 0, sourceIndex = 0
   mappings.split(';').forEach((line, gen) => {
@@ -20,6 +21,7 @@ function decode(mappings: string): number[][] {
         else { values.push(value & 1 ? -(value >> 1) : value >> 1); shift = value = 0 }
       }
       col += values[0]!
+      if (values.length === 1) { if (ends) out.push([gen, col, -1, -1]); continue }
       sourceIndex += values[1]!
       src += values[2]!
       srcCol += values[3]!
@@ -91,6 +93,7 @@ test('#1873 review: a line the rewrite moved maps to its own line or to nothing,
   const source = src.split('\n')
   for (const [gen, , line] of segments) {
     const emitted = out.code.split('\n')[gen]!.trim(), from = source[line]!.trim()
+    if (emitted.startsWith('__cl_')) continue // the template's wiring: its expressions map to the template (#884)
     // the same declaration or statement: the name it starts with
     const key = (l: string) => /^(?:(?:let|const|var|function)\s+)?([\w$]+)/.exec(l)?.[1]
     expect(key(emitted), `${emitted} ← ${from}`).toBe(key(from))
@@ -130,4 +133,58 @@ test('#1873 review: {{-- --}} inside a script or a verbatim element is kept in t
   expect(shown).toContain("'{{--kept--}}'")
   expect(shown).toContain('{{-- shown --}}')
   expect(shown).not.toContain('gone')
+})
+
+// #884: template expressions map too: a {{ }} hole, an (event) handler and a [prop] binding, in both modules, each to
+// where it's written; the generated code around them maps to nothing.
+const lookup = (mappings: string, line: number, col: number) => {
+  const segs = decode(mappings, true).filter((s) => s[0] === line && s[1] <= col)
+  const last = segs.at(-1)
+  return last && last[2] >= 0 ? [last[2], last[3]] : undefined
+}
+const where = (code: string, text: string, nth = 0) => {
+  let at = -1
+  for (let i = 0; i <= nth; i++) at = code.indexOf(text, at + 1)
+  expect(at, text).toBeGreaterThanOrEqual(0)
+  const before = code.slice(0, at).split('\n')
+  return [before.length - 1, before.at(-1)!.length] as const
+}
+const pos = (src: string, text: string) => { const at = src.indexOf(text); const before = src.slice(0, at).split('\n'); return [before.length - 1, before.at(-1)!.length] }
+const tpl = '<script>\n  let n = state(0)\n  const label = (x) => `n=${x}`\n</script>\n\n<div>\n  <p [title]="label(n)">{{ label(n) }}</p>\n  <button (click)="n++">add</button>\n</div>\n'
+
+test('#884: a {{ }} hole maps to where it is written, in the server module and the client one', () => {
+  for (const target of ['server', 'client'] as const) {
+    const out = compile(tpl, { file: 't.tscl', target, clientUrl: '/t.js' })
+    expect(out.code, 'no markers left').not.toMatch(/__cl_(at|end)\b/)
+    // the server's second label(n) is the hole (its first, the [title]); the client's first label(n.get()) is
+    const [line, col] = target === 'server' ? where(out.code, 'label(n)', 1) : where(out.code, 'label(n.get())')
+    expect(lookup(out.map!.mappings, line, col), target).toEqual(pos(tpl, '{{ label(n) }}'))
+  }
+})
+
+test('#884: an (event) handler and a reactive [attribute] map to their attributes in the client module', () => {
+  const out = compile(tpl, { file: 't.tscl', target: 'client' })
+  const [hl, hc] = where(out.code, 'n.set(')
+  expect(lookup(out.map!.mappings, hl, hc)).toEqual(pos(tpl, '(click)'))
+  const [al, ac] = where(out.code, 'label(n.get())', 1)
+  expect(lookup(out.map!.mappings, al, ac)).toEqual(pos(tpl, '[title]'))
+})
+
+test('#884: the code after a hole on the same line maps to nothing, not to the hole', () => {
+  const out = compile(tpl, { file: 't.tscl', target: 'server', clientUrl: '/t.js' })
+  const [line, col] = where(out.code, '"</p>')
+  expect(lookup(out.map!.mappings, line, col)).toBeUndefined()
+})
+
+test('#884: a component without a script maps its holes, and its output is what it was without the map', () => {
+  const src = '<p>{{ props.name.toUpperCase() }}</p>\n'
+  const out = compile(src, { file: 's.tscl', target: 'server' })
+  const [line, col] = where(out.code, 'props.name')
+  expect(lookup(out.map!.mappings, line, col)).toEqual([0, 3])
+})
+
+test('#884: an attribute bound on the server maps to where it is written', () => {
+  const out = compile(tpl, { file: 't.tscl', target: 'server', clientUrl: '/t.js' })
+  const [line, col] = where(out.code, 'label(n)')
+  expect(lookup(out.map!.mappings, line, col)).toEqual(pos(tpl, '[title]'))
 })

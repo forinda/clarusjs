@@ -3,7 +3,7 @@ import { emitClient } from './emit-client.ts'
 import { ClarusError } from './errors.ts'
 import { emitServer } from './emit-server.ts'
 import { emitFill } from './emit-fill.ts'
-import { scriptMap, type SourceMap } from './source-map.ts'
+import { scriptSegments, sourceMap, templateMarks, type SourceMap } from './source-map.ts'
 import { walk } from './html-expr.ts'
 import { isIsland, lower, SPREAD_REFUSED, type ComponentIR } from './ir.ts'
 import { autoImport, type ComponentNames } from './components.ts'
@@ -194,16 +194,18 @@ function frontOf(source: string, options: CompileOptions): Front {
 
 /** A target's module from the lowered file. */
 function emitLowered({ ir, css, warnings, source, serverScript }: Lowered, options: CompileOptions): CompileResult {
-  // #1263: one of its fills, as a browser module
-  if (options.fill !== undefined) return { code: emitFill(ir, options.fill, source), stateful: false, css: '', warnings: [] }
-  // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
-  if (options.renderImports && serverScript !== undefined) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, serverScript)
   const track = { script: '', emitted: '' }
-  // the script's lines, mapped to the .tscl (#884 P2)
-  const mapped = (code: string) => {
-    const map = ir.script !== undefined && ir.scriptStart !== undefined ? scriptMap(source, options.file, code, track, ir.script, ir.scriptStart, ir.comments) : undefined
+  // the script's lines and the template's expressions, mapped to the .tscl (#884), the markers taken out
+  const mapped = (emitted: string) => {
+    const { code, segments } = templateMarks(emitted, source)
+    if (ir.script !== undefined && ir.scriptStart !== undefined) segments.push(...scriptSegments(source, code, track, ir.script, ir.scriptStart))
+    const map = sourceMap(source, options.file, segments, ir.comments)
     return { code, ...(map ? { map } : {}) }
   }
+  // #1263: one of its fills, as a browser module
+  if (options.fill !== undefined) return { ...mapped(emitFill(ir, options.fill, source)), stateful: false, css: '', warnings: [] }
+  // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
+  if (options.renderImports && serverScript !== undefined) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, serverScript)
   if (options.target === 'client') return { ...mapped(emitClient(ir, options.hot, track)), stateful: ir.stateful, css, warnings: [...warnings] }
   if (ir.stateful && !options.clientUrl) throw new Error(`[clarusjs] ${options.file}: clientUrl is required to compile a stateful component for the server`)
   return { ...mapped(emitServer(ir, options.clientUrl ?? '', options.renderImports, options.loader, options.classMerge, options.fillUrl, track)), stateful: ir.stateful, css, warnings: [...warnings] }
