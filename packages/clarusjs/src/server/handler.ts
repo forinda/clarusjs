@@ -573,7 +573,6 @@ export function error(status: number): Response {
   return Object.defineProperty(response, ERROR, { value: status })
 }
 
-/** @internal clarusjs's own build and server code call this; apps don't. */
 // A loader's source without its comments, so "cookies" in one isn't a read (#854·7). A // after a : is a URL's (https://),
 // not a comment. ponytail: still a text match: cookies read through a helper the loader calls aren't seen; the upgrade is
 // recording the read when a server route runs (dev), as static routes already do.
@@ -581,6 +580,7 @@ function withoutComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
 }
 
+/** @internal clarusjs's own build and server code call this; apps don't. */
 export function isPageFile(file: string): boolean {
   // +layout.tscl (#456) and other + files are never routes, nor are private _ files (#1649). The file name only: a _
   // folder above the project hides nothing.
