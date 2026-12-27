@@ -32,21 +32,13 @@ Keep the other fields `init` wrote, and the `dependencies` the installs added.
 
 ## Configure Vite
 
-```ts [vite.config.ts]
-import { defineConfig } from 'vite'
-import clarusjs from 'clarusjs/vite'
-
-export default defineConfig({ plugins: [clarusjs()] })
-```
+<<< ../../../test/getting-started/vite.config.ts [vite.config.ts]
 
 ## Write a page
 
 Every `.tscl` file under `src/pages` is a route: `src/pages/index.tscl` is `/`, and `src/pages/guide/intro.tscl` is `/guide/intro`.
 
-```tscl [src/pages/index.tscl]
-<h1>Hello</h1>
-<p>This page is plain HTML.</p>
-```
+<<< ../../../test/getting-started/src/pages/index.tscl [src/pages/index.tscl]
 
 That's a whole site. There's no `index.html` and no `main.ts`: pages are `.tscl` files, and clarusjs adds the scripts a page needs.
 
@@ -75,14 +67,7 @@ Add Vitest, and a `test` script to `package.json` (`"test": "vitest run"`):
 
 A `.tscl` file's `render()` gives the HTML it renders, so a test next to the page checks it:
 
-```ts [src/pages/index.test.ts]
-import { expect, test } from 'vitest'
-import { render } from './index.tscl'
-
-test('the home page says hello', async () => {
-  expect(await render()).toContain('Hello</h1>')
-})
-```
+<<< ../../../test/getting-started/src/pages/index.test.ts [src/pages/index.test.ts]
 
 <pm [commands]="['run test']" />
 
