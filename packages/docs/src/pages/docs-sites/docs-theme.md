@@ -66,6 +66,40 @@ export const config: ThemeConfig = {
 
 A page belongs to the section whose sidebar lists it: the section is marked in the header, its groups fill the sidebar, and previous/next follow its order. Pages in no section, like a home page, get the header and footer only.
 
+## A home page {since=0.19.0}
+
+A page in no section is a home page: no sidebar, and the full width. Two parts build one, both stateless (no JavaScript) and styled from the theme's tokens, so they follow the site's accent in both modes:
+
+```tscl [src/pages/index.tscl]
+<script lang="ts">
+  import docsLayout from '@clarusjs/theme-docs/layout.tscl'
+  import homeHero from '@clarusjs/theme-docs/hero.tscl'
+  import homeFeatures from '@clarusjs/theme-docs/features.tscl'
+  import { config } from '../config.ts'
+</script>
+
+<docs-layout [config]="config" [title]="'acme'">
+  <home-hero
+    [title]="'acme'"
+    [tagline]="'Docs that ship nothing.'"
+    [text]="'Write Markdown, get a fast static site.'"
+    [image]="{ src: '/logo.svg', alt: '' }"
+    [actions]="[{ text: 'Get started', href: '/guide/introduction' }, { text: 'GitHub', href: 'https://github.com/acme/acme', kind: 'ghost' }]"
+  >
+    @slot('aside') {<pre><code>pnpm add acme</code></pre>}
+  </home-hero>
+  <home-features [title]="'Why acme'" [items]="[
+    { title: 'Fast', text: 'Plain HTML, no client JavaScript.', icon: 'book' },
+    { title: 'Typed', text: 'Every page is checked.', href: '/guide/types' },
+  ]" />
+</docs-layout>
+```
+
+- **`hero`:** `title` (the page's `<h1>`), `tagline`, `text`, `image` (above the title; an empty `alt` for a logo that only decorates) and `actions` (`kind: 'ghost'` for an outlined one). Its default slot goes under the text; the `aside` slot sits beside it from 960px, below it on narrower screens.
+- **`features`:** `items`, each a `title`, `text`, an optional `icon` (a [sidebar icon](/docs-sites/sidebar) name) and an optional `href`, which makes the whole card the link's target. `title` gives the grid an `<h2>`; set `id` when a page has two grids.
+
+Restyle them from `.td-hero` and `.td-features` in your CSS.
+
 ## Translating the theme {since=0.15.0}
 
 The theme's own text (Skip to content, the menu buttons, On this page, the search, the copy button, the theme toggle, Last updated, the pager and the version menu) is English. On a site in another language, give it in `labels`, by key; `{n}`, `{query}`, `{label}` and `{version}` are filled in:

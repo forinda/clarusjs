@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { createBuilder } from 'vite'
 import { beforeAll, expect, test } from 'vitest'
 import clarusjs from 'clarusjs/vite'
+import { compile } from 'clarusjs/compiler'
 import { themeDocs } from '../src/vite.js'
 
 /** Built HTML without the scope class every component's top-level elements carry (clarusjs#279): not what these tests check. */
@@ -46,6 +47,18 @@ beforeAll(async () => {
   w('src/pages/guide/half.tscl', "@import layout from '@clarusjs/theme-docs/layout.tscl'\n@import { config } from '../../config.ts'\n<layout [config]=\"config\" [title]=\"'Half'\" [path]=\"'/guide/next'\" [frontmatter]=\"{ prev: false }\"><h1>Half</h1></layout>\n")
   w('src/pages/guide/other-half.tscl', "@import layout from '@clarusjs/theme-docs/layout.tscl'\n@import { config } from '../../config.ts'\n<layout [config]=\"config\" [title]=\"'Other half'\" [path]=\"'/guide/next'\" [frontmatter]=\"{ next: false }\"><h1>Other half</h1></layout>\n")
   w('src/pages/index.tscl', "@import layout from '@clarusjs/theme-docs/layout.tscl'\n@import { config } from '../config.ts'\n<layout [config]=\"config\" [title]=\"'Home'\"><h1>Home</h1></layout>\n")
+  // #915·7: the home page's building blocks
+  w('src/pages/welcome.tscl', [
+    "@import layout from '@clarusjs/theme-docs/layout.tscl'",
+    "@import homeHero from '@clarusjs/theme-docs/hero.tscl'",
+    "@import homeFeatures from '@clarusjs/theme-docs/features.tscl'",
+    "@import { config } from '../config.ts'",
+    "<layout [config]=\"config\" [title]=\"'Welcome'\">",
+    "  <home-hero [title]=\"'acme'\" [tagline]=\"'Docs that ship nothing.'\" [text]=\"'Read & build.'\" [image]=\"{ src: '/logo.svg', alt: '' }\" [actions]=\"[{ text: 'Get started', href: '/guide/start' }, { text: 'GitHub', href: 'https://github.com/acme/x', kind: 'ghost' }]\">@slot('aside') {<pre class=\"demo\">demo</pre>}</home-hero>",
+    "  <home-features [title]=\"'Why acme'\" [items]=\"[{ title: 'Fast', text: 'No JavaScript.', icon: 'book' }, { title: 'Typed', text: 'Checked.', href: '/guide/next' }]\" />",
+    "</layout>",
+    '',
+  ].join('\n'))
   const lesson = (path: string, body: string) => `@import lesson from '@clarusjs/theme-docs/lesson.tscl'\n@import { config } from '../../config.ts'\n<lesson [config]="config" [title]="'One'" [path]="'${path}'" [headings]="[{ id: 'read', text: 'Read', level: 2 }, { id: 'sub', text: 'Sub', level: 3 }, { id: 'write', text: 'Write', level: 2 }]">${body}</lesson>\n`
   w('src/pages/learn/one.tscl', '@import quiz from \'@clarusjs/theme-docs/quiz.tscl\'\n' + lesson('/learn/one', '<h1>One</h1><p>Intro</p><section class="step" aria-labelledby="read"><h2 id="read">Read</h2></section><section class="step" aria-labelledby="write"><h2 id="write">Write</h2><quiz [name]="\'quiz-0\'" [question]="\'Pick b\'" [options]="[\'a\', \'b\']" [answer]="1"><p>Because.</p></quiz><quiz [name]="\'quiz-1\'" [question]="\'How many times does for (1..4) run?\'" [options]="[\'3\', \'4\']" [answer]="1">@slot(\'question\') {How many times does <code>for (1..4)</code> run?}<p>Four.</p></quiz></section>'))
   w('src/pages/learn/two.tscl', lesson('/learn/two', '<h1>Two</h1>'))
@@ -328,4 +341,21 @@ test('#915·11: the group icon box is there only when the group has an icon', ()
   const summaries = [...html.matchAll(/<summary[^>]*>([\s\S]*?)<\/summary>/g)].map((m) => m[1]!)
   const box = (title: string) => summaries.find((s) => s.includes(`>${title}<`))!.includes('td-group-icon')
   expect([box('Basics'), box('Tools'), box('Plain')]).toEqual([true, true, false])
+})
+
+test('#915·7: hero and features build a home page from the theme, with no JavaScript of their own', () => {
+  const home = unscoped(readFileSync(resolve(root, 'dist/client/welcome/index.html'), 'utf8'))
+  expect(home).toMatch(/<section class="td-hero"[^>]*>/)
+  expect(home).toContain('<h1 class="td-hero-title">acme</h1>')
+  expect(home).toContain('<p class="td-hero-tagline">Docs that ship nothing.</p>')
+  expect(home).toContain('Read &amp; build.')
+  expect(home).toMatch(/<a class="td-hero-action primary" href="\/guide\/start">Get started<\/a>/)
+  expect(home).toMatch(/<a class="td-hero-action ghost" href="https:\/\/github.com\/acme\/x">GitHub<\/a>/)
+  expect(home).toContain('<pre class="demo">demo</pre>')
+  expect(home).toMatch(/<section class="td-features" aria-labelledby="td-features-title"[^>]*>\s*<h2 id="td-features-title">Why acme<\/h2>/)
+  // a feature with a link is one: its title is the link (a whole-card target, by CSS)
+  expect(home).toMatch(/<h3><a href="\/guide\/next">Typed<\/a><\/h3>/)
+  expect(home).toMatch(/<h3>Fast<\/h3>/)
+  // stateless: each compiles to no client code
+  for (const part of ['hero', 'features']) expect(compile(readFileSync(resolve(import.meta.dirname, `../src/${part}.tscl`), 'utf8'), { file: `${part}.tscl`, target: 'client' }).code.trim(), part).toBe('export {}')
 })

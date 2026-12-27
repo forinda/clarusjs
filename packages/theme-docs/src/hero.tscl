@@ -1,0 +1,106 @@
+{{--
+  A home page's hero (#915·7): the site's name, a tagline, a short text and its calls to action, with an optional
+  picture above them and an aside beside them (a demo, a code sample: the `aside` slot). Stateless: it ships no
+  JavaScript. Styled from the theme's tokens, so it follows the site's accent and both modes; a site restyles it from
+  .td-hero in its own CSS, as with any part.
+--}}
+<script lang="ts">
+  type Action = {
+    text: string
+    href: string
+    /** 'primary' (filled, the default) or 'ghost' (outlined) */
+    kind?: 'primary' | 'ghost'
+  }
+  const props = defProps<{
+    title: string
+    tagline?: string
+    text?: string
+    /** A picture above the title: a logo, say. An empty alt for one that only decorates. */
+    image?: { src: string; alt: string; width?: number; height?: number }
+    actions?: Action[]
+  }>(() => ({ actions: [] }))
+</script>
+
+<section class="td-hero">
+  <div class="td-hero-pitch">
+    @if (props.image) {
+      <img class="td-hero-image" [src]="props.image.src" [alt]="props.image.alt" [width]="props.image.width ?? 64" [height]="props.image.height ?? 64" />
+    }
+    <h1 class="td-hero-title">{{ props.title }}</h1>
+    @if (props.tagline) {
+      <p class="td-hero-tagline">{{ props.tagline }}</p>
+    }
+    @if (props.text) {
+      <p class="td-hero-text">{{ props.text }}</p>
+    }
+    <slot />
+    @if (props.actions.length) {
+      <p class="td-hero-actions">
+        @for (action of props.actions; track action.href) {
+          <a [class]="`td-hero-action ${action.kind ?? 'primary'}`" [href]="action.href">{{ action.text }}</a>
+        }
+      </p>
+    }
+  </div>
+  <slot name="aside"></slot>
+</section>
+
+<style scoped>
+  /* Two columns from 960px (pitch, aside), one below; without an aside the pitch takes the row. */
+  :scope {
+    display: grid;
+    gap: 40px;
+    align-items: center;
+    padding: 48px 0 32px;
+  }
+  @media (min-width: 960px) {
+    :scope:has(> :nth-child(2)) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+  }
+  .td-hero-title {
+    margin: 12px 0 0;
+    font-size: clamp(2.25rem, 6vw, 3.5rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  .td-hero-tagline {
+    margin: 12px 0 0;
+    font-size: clamp(1.25rem, 3vw, 1.75rem);
+    font-weight: 600;
+    color: var(--td-accent);
+  }
+  .td-hero-text {
+    margin: 16px 0 0;
+    max-width: 38rem;
+    color: var(--td-muted);
+    font-size: 1.0625rem;
+  }
+  .td-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 28px 0 0;
+  }
+  /* 44px targets; the ghost keeps the accent's text on the page's background, the primary the reverse */
+  .td-hero-action {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 20px;
+    border: 1px solid var(--td-accent);
+    border-radius: var(--ui-radius-md, 8px);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .td-hero-action.primary {
+    background: var(--td-accent);
+    color: var(--td-bg); /* the page's background on the accent: readable in both modes, as the accent is tuned against it */
+  }
+  .td-hero-action.ghost {
+    color: var(--td-accent);
+  }
+  .td-hero-action:hover {
+    filter: brightness(1.08);
+  }
+</style>
