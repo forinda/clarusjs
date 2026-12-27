@@ -358,10 +358,13 @@ test('#1380: the theme toggle has two states, light and dark: it starts from the
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/guide/islands')
   await expect(island).toHaveAttribute('data-cl-ready', '')
-  await expect(toggle).toHaveAccessibleName('Light theme (switch to dark)')
+  // #916·9: one name, "Dark theme"; whether it's on is the button's pressed state
+  await expect(toggle).toHaveAccessibleName('Dark theme')
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   await expect(html).not.toHaveAttribute('data-theme', /.+/)
   await page.emulateMedia({ colorScheme: 'dark' })
-  await expect(toggle).toHaveAccessibleName('Dark theme (switch to light)')
+  await expect(toggle).toHaveAccessibleName('Dark theme')
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await page.emulateMedia({ colorScheme: 'light' })
   // A click flips it, there and back: never a third state
   await toggle.click()
@@ -377,13 +380,13 @@ test('#1380: the theme toggle has two states, light and dark: it starts from the
   await expect(island).toHaveAttribute('data-cl-ready', '')
   await expect(html).toHaveAttribute('data-theme', 'dark')
   await page.emulateMedia({ colorScheme: 'light' })
-  await expect(toggle).toHaveAccessibleName('Dark theme (switch to light)')
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   // A choice saved by the old three-state toggle ("system") counts as no choice
   await page.evaluate(() => localStorage.setItem('clarusjs-theme', 'system'))
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.reload()
   await expect(island).toHaveAttribute('data-cl-ready', '')
-  await expect(toggle).toHaveAccessibleName('Dark theme (switch to light)')
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await toggle.click()
   await expect(html).toHaveAttribute('data-theme', 'light')
 })
@@ -692,7 +695,7 @@ test('fragment navigation: no reloads, title and sidebar follow, the theme toggl
   await page.goto('/guide/holes')
   const toggle = page.locator('[data-cl-persist="theme"] cl-island')
   await expect(toggle).toHaveAttribute('data-cl-ready', '')
-  await toggle.locator('button').click() // system → light
+  await toggle.locator('button').click() // the system's light → dark
   await page.evaluate(() => { (window as { __kept?: Element | null }).__kept = document.querySelector('[data-cl-persist="theme"] cl-island') })
 
   await page.locator('.td-sidebar a[href="/guide/lists"]').click()
@@ -700,9 +703,9 @@ test('fragment navigation: no reloads, title and sidebar follow, the theme toggl
   await expect(page.locator('h1')).toHaveText('Lists')
   await expect(page).toHaveTitle('Lists · clarusjs')
   await expect(page.locator('.td-sidebar a[aria-current="page"]')).toHaveText('Lists')
-  // The same toggle element, still on "light".
+  // The same toggle element, still on dark.
   expect(await page.evaluate(() => (window as { __kept?: Element | null }).__kept === document.querySelector('[data-cl-persist="theme"] cl-island'))).toBe(true)
-  await expect(toggle.locator('button')).toHaveAccessibleName(/light/)
+  await expect(toggle.locator('button')).toHaveAttribute('aria-pressed', 'true')
 
   // Islands on the new page attach: the package-manager tabs on Getting started.
   await page.locator('.td-sidebar a[href="/guide/getting-started"]').click()

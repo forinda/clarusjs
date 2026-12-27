@@ -223,6 +223,7 @@ export const LABELS = {
   exit: 'Exit',
   darkTheme: 'Dark theme',
   lightTheme: 'Light theme',
+  // no longer said (#916·9: the toggle is named darkTheme, pressed when dark); kept so translations of them still type-check
   darkThemeSwitch: 'Dark theme (switch to light)',
   lightThemeSwitch: 'Light theme (switch to dark)',
   version: 'Version',
