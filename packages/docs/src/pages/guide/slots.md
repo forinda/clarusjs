@@ -114,7 +114,7 @@ A `<slot>` directly in an island's `@for` row is a row template: it passes the r
 </row-pick>
 ```
 
-The server renders the fill in each row it sends. For the rows the browser adds (type a name below and press Add, or clear the filter), the fill is compiled on its own into a small module the island loads before it attaches. So a fill there reads only what its slot passes and the components it renders: a name from the page's script would not exist in the browser, and is an error that says to pass it through the slot. A fill in a row template binds no events yet. A row template nobody fills shows its fallback, which is fixed content as above.
+The server renders the fill in each row it sends. For the rows the browser adds (type a name below and press Add, or clear the filter), the fill is compiled on its own into a small module the island loads before it attaches. On a [client route](/guide/client-routes), where the browser renders the whole page, the island takes the fill from the page instead {since=0.43.0}. So a fill there reads only what its slot passes and the components it renders: a name from the page's script would not exist in the browser, and is an error that says to pass it through the slot. A fill in a row template binds no events yet. A row template nobody fills shows its fallback, which is fixed content as above.
 
 <div class="demo" id="row-pick-demo"><row-pick-demo /></div>
 

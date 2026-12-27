@@ -113,7 +113,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   if (ir.server) pre += indentScript(ir.server.body)
   out += head + checks + pre
   out += ir.stateful
-    ? `  return __cl_island(${JSON.stringify(ir.name)}, ${JSON.stringify(clientUrl)}, ${props}, ${html}, ${stateArg(ir)}, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"]${ir.rowSlots ? `, __cl_rowFills(__cl_slots, ${JSON.stringify(ir.rowSlots)})` : ''});\n`
+    ? `  return __cl_island(${JSON.stringify(ir.name)}, ${JSON.stringify(clientUrl)}, ${props}, ${html}, ${stateArg(ir)}, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"]${ir.rowSlots ? `, __cl_rowFills(__cl_slots, ${JSON.stringify(ir.rowSlots)}${renderImports ? ', 1' : ''})` : ''});\n`
     : `  return ${html};\n`
   out += '}\nexport { __cl_render as render }\n'
   // Set up where a fill renders, inside the layouts around it: once per context they provide there (#850 P2).

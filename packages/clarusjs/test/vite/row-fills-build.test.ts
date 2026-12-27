@@ -1,5 +1,5 @@
 // #1263: a build gives the fill of an island's row template its own module, and the page's <cl-island> names it in f.
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createBuilder, createServer } from 'vite'
@@ -67,4 +67,18 @@ test('#1263, vite dev: the page names the fill\'s ?fill= URL, and the dev server
     expect(mod?.code).toContain('FILL-MARK')
     expect(mod?.code).toContain('export { __cl_render as render }')
   } finally { await server.close() }
+}, 120_000)
+
+// #1263: a client route renders the page in the browser: its island holds the fill there (rowFills' held flag), since
+// the browser has no fill module to name.
+test('#1263: on a client route, the browser\'s render of the island holds the page\'s fill', async () => {
+  const root = site({
+    'src/components/pick-list.tscl': `<script lang="ts">\n  const props = defProps<{ items: string[] }>()\n  let items = state(props.items)\n</script>\n<ul>\n  @for (item of items; track item) {\n    <li><slot name="option" [option]="item" /></li>\n  }\n</ul>\n`,
+    'src/pages/app/index.tscl': `<main>\n  <pick-list [items]="['Ada']">\n    @slot('option', { option }) {<b class="FILL-MARK">{{ option }}</b>}\n  </pick-list>\n</main>\n`,
+  })
+  await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ routes: { '/app/*': 'client' } })] })).buildApp()
+  const assets = resolve(root, 'dist/client/assets')
+  const js = readdirSync(assets, { recursive: true }).map(String).filter((f) => f.endsWith('.js')).map((f) => readFileSync(resolve(assets, f), 'utf8'))
+  const render = js.find((c) => c.includes('FILL-MARK') && /\[[`"']option[`"']\],\s*1\)/.test(c)) // minified: [`option`],1)
+  expect(render, 'a browser module renders the page and holds its fill').toBeTruthy()
 }, 120_000)

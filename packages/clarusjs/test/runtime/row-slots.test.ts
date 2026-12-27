@@ -62,3 +62,21 @@ test('#1263: unfilled, or a fill with no module, the rows render the slot\'s fal
   document.querySelector('button')!.click(); await tick()
   expect([...document.querySelectorAll('li')].map((r) => r.innerHTML)).toEqual(['<!--[s-->•<!--]s-->', '<!--[s-->•<!--]s-->'])
 })
+
+// #1263: a client route renders the page in the browser (?render modules, compiled with renderImports), with no fill
+// modules to name: the island names each fill held by this page instead, and rows it adds still render the fill.
+test('#1263: rendered in the browser (a client route), rows an island adds render the fill, not the fallback', async () => {
+  const render = (src: string, file: string) => compile(src, { file, target: 'server', clientUrl: `/${file}`, scope: file.slice(0, 2), renderImports: true }).code
+  const p = await importCode(render(page, 'page.tscl'), `rs${n++}`, { './pick-list.tscl?render': render(island, 'pick-list.tscl') }, true)
+  const c = await importCode(compile(island, { file: 'pick-list.tscl', target: 'client', scope: 'pi' }).code, `rs${n++}`)
+  document.body.innerHTML = await p.render({})
+  const loads: string[] = []
+  await attachAll(document, async (src) => { loads.push(src); return c })
+  expect(loads).toEqual(['/pick-list.tscl'])
+  document.querySelector('button')!.click(); await tick()
+  expect([...document.querySelectorAll('li')].map((r) => r.innerHTML)).toEqual(['<!--[s--><b>Ada</b><!--]s-->', '<!--[s--><b>Grace &lt;3</b><!--]s-->'])
+  // Server HTML can't name a held fill the page doesn't hold: an unknown one fails the island's load, as a bad URL does
+  document.body.innerHTML = `<cl-island c="pick-list" src="/pick-list.tscl" p="{}" f='{"option":"cl-fill:999"}'></cl-island>`
+  await attachAll(document, async () => c).catch(() => {})
+  expect(document.querySelector('cl-island')!.hasAttribute('data-cl-ready')).toBe(false)
+})
