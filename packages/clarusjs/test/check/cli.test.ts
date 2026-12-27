@@ -916,8 +916,16 @@ test.skipIf(process.platform === 'win32')('#894·2: x.tscl?render types its prop
   const root = project({
     'src/components/greeting.tscl': '<script lang="ts">\n  const { name } = defProps<{ name: string }>()\n</script>\n\n<p>Hello, {{ name }}</p>\n',
     'src/components/greeting.test.ts': "import * as greeting from './greeting.tscl?render'\nexport const a = greeting.render({ name: 'Ada' })\nexport const b = greeting.render({ name: 42 })\n",
+    // #1873 review: a file name with a quote; a component with no required props renders with none
+    "src/components/what's-new.tscl": '<script lang="ts">\n  const { tone = \'plain\' } = defProps<{ tone?: string }>()\n</script>\n\n<p>{{ tone }}</p>\n',
+    'src/components/news.test.ts': "import * as news from \"./what's-new.tscl?render\"\nexport const c = news.render()\nexport const d = news.render({ tone: 'loud' })\n",
   })
   expect(check({ root, typescript }).diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/components/greeting.test.ts:3 TS2322'])
+  // #1873 review: under NodeNext (a "type": "module" package) TypeScript adds no extension, so ?render takes the untyped
+  // declaration: no error from the declarations themselves, and none for the wrong prop either
+  writeFileSync(resolve(root, 'package.json'), '{"type":"module"}')
+  writeFileSync(resolve(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { module: 'NodeNext', moduleResolution: 'NodeNext', strict: true } }))
+  expect(check({ root, typescript }).diagnostics).toEqual([])
   rmSync(resolve(root, 'src/components/greeting.test.ts'))
   rmSync(resolve(root, 'src/components/greeting.tscl'))
   check({ root, typescript })

@@ -150,7 +150,7 @@ jobs:
 
 `pnpm/action-setup` fails when `package.json` has no `packageManager` field (`"packageManager": "pnpm@10.0.0"`); without one, give the version in the step: `with: { version: 10 }`.
 
-`clarusjs check` type-checks the tests in `src/` as well: a `render()` called with a prop the component doesn't take is an error. So are props passed to an `x.tscl?render` import {since=0.43.0}, except on Windows, where a file name can't hold the `?` the check needs: there they aren't checked, so test what a component renders in a `node` test, which imports `x.tscl`. For your editor, add `.clarusjs/render.d.ts` (written by `clarusjs check`) to your tsconfig's `include`, next to `views.d.ts`.
+`clarusjs check` type-checks the tests in `src/` as well: a `render()` called with a prop the component doesn't take is an error. So are props passed to an `x.tscl?render` import {since=0.43.0}, except on Windows, where a file name can't hold the `?` the check needs, and under `"moduleResolution": "NodeNext"`, which adds no extension to look it up: there they aren't checked, so test what a component renders in a `node` test, which imports `x.tscl`. For your editor, add `.clarusjs/render.d.ts` (written by `clarusjs check`) to your tsconfig's `include`, next to `views.d.ts`.
 
 Run `clarusjs check` rather than plain `tsc`: `tsc` can't resolve a test's `.tscl` imports (TS2307) unless TypeScript 7.1's content mapper is set up. See [plain tsc](./type-checking.md#plain-tsc).
 

@@ -319,7 +319,8 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
       // (TypeScript looks for x.tscl?render.ts before the untyped declaration in render.d.ts; Windows keeps that one)
       if (process.platform !== 'win32') {
         const rpath = resolve(virtualRoot, `${file}?render.ts`)
-        put(rpath, `export { render } from './${basename(file)}'\n`)
+        // the virtual file itself, extension and all (NodeNext doesn't add one), its name escaped (#1873 review)
+        put(rpath, `export { render } from ${JSON.stringify(`./${basename(file)}.ts`)}\n`)
         renders.add(rpath)
       }
       generated.set(vpath, { file, source, code, mappings, loaderSpan, fills, events, ...(src ? { original } : {}) })
