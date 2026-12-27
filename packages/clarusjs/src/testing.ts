@@ -51,6 +51,7 @@ const mounted = new Set<() => void>()
  * @example
  * ```ts
  * // @vitest-environment happy-dom
+ * import { afterEach, expect, test } from 'vitest'
  * import { render, cleanup } from 'clarusjs/testing'
  * import * as counter from './counter.tscl?render'
  * afterEach(cleanup)
@@ -125,6 +126,10 @@ export function cleanup(): void {
  * attributes and `cl-c-` scope classes. For snapshots that only change when the markup a visitor sees does.
  * @example
  * ```ts
+ * import { expect } from 'vitest'
+ * import { render, strip } from 'clarusjs/testing'
+ * import * as counter from './counter.tscl?render'
+ * const { container } = await render(counter, { props: { start: 4 }, attach: false })
  * expect(strip(container.innerHTML)).toBe('<button class="counter">Clicked 4 times</button>')
  * ```
  * @stability experimental
