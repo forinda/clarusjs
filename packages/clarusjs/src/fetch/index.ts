@@ -156,7 +156,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
   // #838: on the server, a key the render seeded (seed() in load(), a loader or <script server>) renders the seed, as
   // the browser starts from it. Looked up from the request answered now on each read, never kept: a resource made
   // during one request (a module first imported then) lives on, and must not show that request's seed to the next.
-  const seeded = (): T | undefined => !SSR || browser || options.initial !== undefined ? undefined : (globalThis as { __clScope?: { seeded?(key: unknown, hash: (k: unknown) => string): T | undefined } }).__clScope?.seeded?.(options.key, hash)
+  const seeded = (): { v: T } | undefined => !SSR || browser || options.initial !== undefined ? undefined : (globalThis as { __clScope?: { seeded?(key: unknown, hash: (k: unknown) => string): { v: T } | undefined } }).__clScope?.seeded?.(options.key, hash)
   const error = state<unknown>(undefined)
   const tick = state(0) // refetch(): makes the effect run again, so the fetcher's signals are tracked anew
   let controller: AbortController | undefined
@@ -297,8 +297,8 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
     return Promise.resolve().then(() => pending)
   }
   return {
-    get value() { return (SSR ? seeded() : undefined) ?? read(value) },
-    get loading() { return read(loading) && !(SSR && seeded() !== undefined) },
+    get value() { const s = SSR ? seeded() : undefined; return s ? s.v : read(value) },
+    get loading() { return read(loading) && !(SSR && seeded()) },
     get error() { return read(error) },
     refetch: () => refetch(1),
     abort() {
@@ -314,7 +314,8 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
     mutate(v) { if (browser) { if (entry) store(entry, v, ++entry.seq); else value.set(v) } },
     async ready() {
       for (let p; p !== pending; ) { p = pending; await p } // until no newer run started meanwhile
-      const v = (SSR ? seeded() : undefined) ?? untrack(value.get)
+      const s = SSR ? seeded() : undefined
+      const v = s ? s.v : untrack(value.get)
       if (v === undefined && untrack(error.get) !== undefined) throw untrack(error.get)
       return v
     },

@@ -72,3 +72,31 @@ test('#838 review: a resource made during one request shows the next request its
   expect(await page('/none')).toContain('<b>null true null</b>')
   expect(await page('/bo')).toContain('<b>{"id":1,"name":"Bo"} false {"id":1,"name":"Bo"}</b>')
 })
+
+// #1878 review: a seed is an answer whatever it holds (null and undefined too), the first seed of a key is the one both
+// the server and the browser use, and many seeded keys are each found without hashing every seed again.
+test('#1878 review: null and undefined seeds are answers; the first of a repeated key wins; many keys stay fast', async () => {
+  const { query, seed } = await import('../../src/fetch/cache.ts')
+  const { createHandler } = await import('../../src/server/handler.ts')
+  const q = query('server-seed-kinds', async (id: number) => `fetched ${id}`)
+  const show = async (r: { value: unknown; loading: boolean; ready(): Promise<unknown> }) => `<b>${String(r.value)} ${r.loading} ${String(await r.ready())}</b>`
+  const h = createHandler({
+    '/src/pages/index.tscl': async () => ({
+      render: async () => {
+        seed(q, 1, null as never); seed(q, 2, undefined as never); seed(q, 3, 'first'); seed(q, 3, 'last')
+        return `<main>${await show(q.resource(() => 1))}${await show(q.resource(() => 2))}${await show(q.resource(() => 3))}</main>`
+      },
+    }),
+    '/src/pages/many.tscl': async () => ({
+      render: () => {
+        for (let i = 0; i < 2000; i++) seed(q, 1000 + i, `v${i}`)
+        const t = performance.now()
+        let found = 0
+        for (let i = 0; i < 2000; i++) { const r = q.resource(() => 1000 + i); if (!r.loading && r.value === `v${i}`) found++ }
+        return `<main>${found} ${performance.now() - t < 2000}</main>` // a hang-sized bound: a scan of every seed per read took seconds
+      },
+    }),
+  }, { modes: { '/': 'server', '/many': 'server' } })
+  expect(await h.fetch(new Request('https://x.test/')).then((r) => r.text())).toContain('<main><b>null false null</b><b>undefined false undefined</b><b>first false first</b></main>')
+  expect(await h.fetch(new Request('https://x.test/many')).then((r) => r.text())).toContain('<main>2000 true</main>')
+})

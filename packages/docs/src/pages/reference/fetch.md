@@ -294,7 +294,7 @@ export async function load({ params }: { params: { id: string } }) {
 }
 ```
 
-- **The server's HTML shows the seed** {since=0.43.0}: a resource on a key the render seeded renders the seeded answer, not its loading state, so the HTML and the attached island agree from the first byte. Seed before the component renders: in `load()`, a component loader or `<script server>`. A key the render didn't seed still renders its loading state.
+- **The server's HTML shows the seed** {since=0.43.0}: a resource on a key the render seeded renders the seeded answer, not its loading state, so the HTML and the attached island agree from the first byte. Seed before the component renders: in `load()`, a component loader or `<script server>`. A key the render didn't seed still renders its loading state. A key seeded twice in one render uses its first seed, on the server and in the browser.
 - **Seeds are public:** they are in the page's HTML. Private-looking keys (`password`, `apiKey`…) are warned about, as in island props: on the route's first render, the one the server checks.
 
 ## batch()
