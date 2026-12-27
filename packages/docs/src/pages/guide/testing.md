@@ -51,7 +51,20 @@ Two things change in a test file that runs in a DOM environment:
 - **Say so on its first line**: `// @vitest-environment happy-dom`. Your `node` tests stay as they are.
 - **There, importing `x.tscl` gives the browser side** of the component, its `attach` (a component with no browser code gives nothing). Import `x.tscl?render` for the server side, its `render`.
 
-A small `mount` helper does what a page does: it puts the server's HTML in the document and attaches the island to it. Copy it into your tests:
+`clarusjs/testing` {since=0.43.0} does what a page does: `render()` puts a component's server HTML in the document, and the page's own island loader attaches every island in it, nested ones included, so a child's `[(value)]` and events reach its parent as they would on a page. Experimental.
+
+<<< ../../../test/guide/src/components/testing.test.ts [testing.test.ts]
+
+- **`render(component, { props, slots, options, attach })`** takes the server side (`x.tscl?render`). `attach: false` leaves the server HTML as it is.
+- **`container`** holds the HTML, in `document.body`; `island` is the component's own `<cl-island>`.
+- **`emitted()` and `models()`** list what the islands sent their parent: the values passed to `emit()`, and those written to a `defModel()`, by name, oldest first.
+- **`rerender(props)`** gives the island new props, state kept, as a parent re-rendering it would. **`unmount()`** removes it and stops its effects; `cleanup()` unmounts everything, after each test.
+- **`strip(html)`** takes out what clarusjs adds for the browser (markers, `<cl-island>`, `data-cl-*`, `cl-c-` classes), for snapshots.
+- Every island attaches right away: `attach="visible"` or `"interaction"` belong to a real page.
+
+### Without it
+
+A small `mount` helper does the same for one island, without the loader: it puts the server's HTML in the document and attaches the island to it. Copy it into your tests:
 
 <<< ../../../test/guide/src/components/mount.ts [mount.ts]
 
@@ -147,6 +160,5 @@ Run `clarusjs check` rather than plain `tsc`: `tsc` can't resolve a test's `.tsc
 
 ## Not covered yet
 
-- **Nested islands** (an island inside another, `[(x)]` between two islands, a parent island handling a child's event) are wired by the page's island loader, which isn't public, so `mount` doesn't connect them. Test those with Playwright.
+- **Attach modes**: `render()` attaches every island at once, so a test can't check what happens before an `attach="interaction"` island attaches. Test that with Playwright.
 
-If you'd use a testing helper in clarusjs itself, say so in an issue.

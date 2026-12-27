@@ -8,7 +8,7 @@ const read = (path: string) => readFileSync(resolve(import.meta.dirname, '..', p
 test('the guide shows the tested files with <<<', () => {
   const page = read('src/pages/guide/testing.md')
   const c = 'test/guide/src/components'
-  for (const f of ['test/guide/vite.config.ts', 'e2e/playwright.config.example.ts', `${c}/greeting.tscl`, `${c}/greeting.test.ts`, `${c}/counter.tscl`, `${c}/mount.ts`, `${c}/counter.test.ts`, 'test/guide/src/routes.test.ts', 'e2e/guide-testing.spec.ts']) {
+  for (const f of ['test/guide/vite.config.ts', 'e2e/playwright.config.example.ts', `${c}/greeting.tscl`, `${c}/greeting.test.ts`, `${c}/counter.tscl`, `${c}/mount.ts`, `${c}/counter.test.ts`, `${c}/testing.test.ts`, 'test/guide/src/routes.test.ts', 'e2e/guide-testing.spec.ts']) {
     expect(page, f).toMatch(new RegExp(`^<<< \\.\\./\\.\\./\\.\\./${f.replace(/\./g, '\\.')}`, 'm'))
   }
 })
@@ -38,7 +38,8 @@ test('#893: islands are tested in Vitest too; what needs a browser is said', () 
   expect(page).not.toContain("isn't available to Vitest")
   expect(page).toContain('@vitest-environment happy-dom')
   expect(page).toContain('?render')
-  expect(page).toMatch(/Nested islands/)
+  expect(page).toMatch(/nested ones included/) // clarusjs/testing wires nested islands (#893 P2)
+  expect(page).toMatch(/Attach modes/) // what still needs a browser
   expect(read('test/guide/src/components/counter.test.ts')).toMatch(/^\/\/ @vitest-environment happy-dom/)
 })
 

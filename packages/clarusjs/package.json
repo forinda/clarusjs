@@ -48,6 +48,7 @@
     "./forms": "./src/forms/index.ts",
     "./forms/steps": "./src/forms/steps.ts",
     "./forms/testing": "./src/forms/testing.ts",
+    "./testing": "./src/testing.ts",
     "./fetch": "./src/fetch/index.ts",
     "./fetch/cache": "./src/fetch/cache.ts",
     "./runtime/server": "./src/runtime/server.ts",
@@ -137,6 +138,10 @@
       "./forms/testing": {
         "types": "./dist/forms/testing.d.ts",
         "default": "./dist/forms/testing.js"
+      },
+      "./testing": {
+        "types": "./dist/testing.d.ts",
+        "default": "./dist/testing.js"
       },
       "./fetch": {
         "types": "./dist/fetch/index.d.ts",

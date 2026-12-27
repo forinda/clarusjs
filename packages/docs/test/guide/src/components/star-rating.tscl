@@ -1,0 +1,14 @@
+<script lang="ts">
+  let value = defModel<number>(() => 0)
+  const emit = defEvents<{ rate: number }>()
+  function pick(n: number) {
+    value = n
+    emit('rate', n)
+  }
+</script>
+
+<p class="stars">
+  @for (n of [1, 2, 3]; track n) {
+    <button [aria-pressed]="value === n" (click)="pick(n)">{{ n }}</button>
+  }
+</p>
