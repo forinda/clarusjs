@@ -97,6 +97,8 @@ export type TypeDecl = { kind: 'type' | 'interface'; name: string; params?: stri
  * @see https://clarusjs.com/reference/compiler#parse
  */
 export type ParsedFile = {
+  /** @internal Where each template `{{-- --}}` comment is ([start, end) in the source): blanked in a source map's copy of it. */
+  comments?: [number, number][]
   inputs: InputDecl[]
   /** `@event change: string` (#442): what the component sends its parent, and its value's type ('void' when none). */
   events: EventDecl[]
@@ -798,6 +800,7 @@ export function parse(source: string, file: string): ParsedFile {
       if (source.startsWith('{{--', i)) {
         const end = source.indexOf('--}}', i)
         if (end === -1) fail('unclosed {{-- comment', i)
+        ;(out.comments ??= []).push([i, end + 4])
         flush(); i = end + 4; textStart = i
       } else if (source.startsWith('<!--', i)) {
         const end = source.indexOf('-->', i + 4)

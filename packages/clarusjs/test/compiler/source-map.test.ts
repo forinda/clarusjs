@@ -122,3 +122,12 @@ test('#1873 review: the source in the map has its {{-- --}} comments blanked', (
   expect(map.sourcesContent[0]!.length).toBe(src.length)
   expect(map.sourcesContent[0]!.split('\n').length).toBe(src.split('\n').length)
 })
+
+// #1873 review: only what the parser reads as a comment is blanked; the same text in a script or verbatim is kept
+test('#1873 review: {{-- --}} inside a script or a verbatim element is kept in the map\'s source', () => {
+  const src = "<script>\n  const text = '{{--kept--}}'\n  let n = state(0)\n</script>\n<div>{{-- gone --}}<pre verbatim>{{-- shown --}}</pre><button (click)=\"n++\">{{ text }} {{ n }}</button></div>\n"
+  const shown = compile(src, { file: 'k.tscl', target: 'client' }).map!.sourcesContent[0]!
+  expect(shown).toContain("'{{--kept--}}'")
+  expect(shown).toContain('{{-- shown --}}')
+  expect(shown).not.toContain('gone')
+})

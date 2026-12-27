@@ -33,7 +33,7 @@ const keyOf = (line: string) => /^(?:export\s+)?(?:async\s+)?(?:(?:let|const|var
  * reseed after it), so each line maps to the source line it starts like, looked for a few lines on, else to nothing.
  * Undefined when the copy isn't found once.
  */
-export function scriptMap(source: string, file: string, code: string, track: { script: string; emitted: string }, original: string, start: number): SourceMap | undefined {
+export function scriptMap(source: string, file: string, code: string, track: { script: string; emitted: string }, original: string, start: number, comments: [number, number][] = []): SourceMap | undefined {
   const { script, emitted } = track
   if (!emitted) return undefined
   const at = code.indexOf(emitted)
@@ -61,7 +61,8 @@ export function scriptMap(source: string, file: string, code: string, track: { s
     next = j + 1
   }
   // Template comments never reach the output, and this copy of the source may (a browser map that keeps it): blanked,
-  // its lines and columns kept (#1873 review)
-  const shown = source.replace(/\{\{--[\s\S]*?--\}\}/g, (c) => c.replace(/[^\n]/g, ' '))
+  // its lines and columns kept, only where the parser read one (not in a script or a verbatim element) (#1873 review)
+  let shown = source
+  for (const [from, to] of comments) shown = shown.slice(0, from) + shown.slice(from, to).replace(/[^\n]/g, ' ') + shown.slice(to)
   return { version: 3, sources: [file], sourcesContent: [shown], names: [], mappings: out.join(';') }
 }

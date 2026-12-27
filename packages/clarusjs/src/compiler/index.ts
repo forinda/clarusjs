@@ -201,7 +201,7 @@ function emitLowered({ ir, css, warnings, source, serverScript }: Lowered, optio
   const track = { script: '', emitted: '' }
   // the script's lines, mapped to the .tscl (#884 P2)
   const mapped = (code: string) => {
-    const map = ir.script !== undefined && ir.scriptStart !== undefined ? scriptMap(source, options.file, code, track, ir.script, ir.scriptStart) : undefined
+    const map = ir.script !== undefined && ir.scriptStart !== undefined ? scriptMap(source, options.file, code, track, ir.script, ir.scriptStart, ir.comments) : undefined
     return { code, ...(map ? { map } : {}) }
   }
   if (options.target === 'client') return { ...mapped(emitClient(ir, options.hot, track)), stateful: ir.stateful, css, warnings: [...warnings] }

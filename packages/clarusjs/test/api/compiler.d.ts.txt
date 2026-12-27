@@ -210,6 +210,10 @@ export declare function parse(source: string, file: string): ParsedFile;
 
 // ParsedFile
 export type ParsedFile = {
+    comments?: [
+        number,
+        number
+    ][];
     inputs: InputDecl[];
     events: EventDecl[];
     contexts: InputDecl[];
