@@ -62,7 +62,7 @@ for (const w of warnings) console.warn(w.message)
 
 ## parse()
 
-Experimental: `parse()`, `ParsedFile` and its node types can still change in a 1.x minor, as the template syntax grows. `compile()`, `lint()`, `applyFixes()` and `ClarusError` are stable.
+Stable, additively {since=0.43.0}: a 1.x minor may add a node `type` or an optional field as the template syntax grows, never change or remove an existing one. A tool that walks the nodes keeps (or skips) a `type` it doesn't know; see [the syntax tree grows additively](/guide/stability#the-syntax-tree-grows-additively). `componentIndex()` and the other helpers below stay experimental.
 
 ```ts
 parse(source: string, file: string): ParsedFile
