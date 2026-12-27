@@ -330,5 +330,3 @@ export function rowFills(slots: Record<string, unknown> | undefined, names: stri
   })
   return out.length ? Object.fromEntries(out) : undefined
 }
-// #1263 ponytail: a fill held for an island that never loads (attach="visible", never scrolled to, then navigated away) stays
-// in the map; a few closures per such page. Drop them on the router's next swap if that ever shows in a heap snapshot.
