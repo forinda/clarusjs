@@ -910,6 +910,20 @@ test('#894: test files next to components check clean: render (node), x.tscl?ren
   expect(check({ root, typescript }).diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/components/wrong.test.ts:2 TS2322', 'src/components/wrong.test.ts:3 TS2353'])
 }, 30_000) // a tsc process: slow on Windows runners
 
+// #894·2: x.tscl?render is typed by the component's props too, where a file name may hold a "?" (not on Windows: there
+// it keeps the untyped declaration); one removed with its component
+test.skipIf(process.platform === 'win32')('#894·2: x.tscl?render types its props; its declaration goes with its component', () => {
+  const root = project({
+    'src/components/greeting.tscl': '<script lang="ts">\n  const { name } = defProps<{ name: string }>()\n</script>\n\n<p>Hello, {{ name }}</p>\n',
+    'src/components/greeting.test.ts': "import * as greeting from './greeting.tscl?render'\nexport const a = greeting.render({ name: 'Ada' })\nexport const b = greeting.render({ name: 42 })\n",
+  })
+  expect(check({ root, typescript }).diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/components/greeting.test.ts:3 TS2322'])
+  rmSync(resolve(root, 'src/components/greeting.test.ts'))
+  rmSync(resolve(root, 'src/components/greeting.tscl'))
+  check({ root, typescript })
+  expect(existsSync(resolve(root, '.clarusjs/virtual/src/components/greeting.tscl?render.ts'))).toBe(false)
+}, 30_000)
+
 test('#1048, #776: check reads a template\'s types as written: x! narrows, casts and annotations are checked where they are', () => {
   const at = (template: string) => {
     const root = project({ 'src/pages/index.tscl': `<script lang="ts">\n  let t = state('x')\n  let u = state<{ name: string } | null>(null)\n  const key = (e: KeyboardEvent) => e.key\n</script>\n${template}\n` })
