@@ -87,8 +87,11 @@ export function templateMarks(code: string, source: string): { code: string; seg
   return { code: out + code.slice(last), segments }
 }
 
-/** The map of a module from its segments (script lines and template expressions), or undefined when none maps. */
-export function sourceMap(source: string, file: string, segments: Segment[], comments: [number, number][] = []): SourceMap | undefined {
+/**
+ * The map of a module from its segments (script lines and template expressions), or undefined when none maps. `hidden`:
+ * ranges blanked in its copy of the source (template comments; a browser module's <script server> block).
+ */
+export function sourceMap(source: string, file: string, segments: Segment[], hidden: [number, number][] = []): SourceMap | undefined {
   if (!segments.some((s) => s[2] >= 0)) return undefined
   const sorted = [...segments].sort((a, b) => a[0] - b[0] || a[1] - b[1])
   const lines: string[][] = []
@@ -107,6 +110,6 @@ export function sourceMap(source: string, file: string, segments: Segment[], com
   // Template comments never reach the output, and this copy of the source may (a browser map that keeps it): blanked,
   // its lines and columns kept, only where the parser read one (not in a script or a verbatim element) (#1873 review)
   let shown = source
-  for (const [from, to] of comments) shown = shown.slice(0, from) + shown.slice(from, to).replace(/[^\n]/g, ' ') + shown.slice(to)
+  for (const [from, to] of hidden) shown = shown.slice(0, from) + shown.slice(from, to).replace(/[^\n]/g, ' ') + shown.slice(to)
   return { version: 3, sources: [file], sourcesContent: [shown], names: [], mappings: lines.map((l) => l.join(',')).join(';') }
 }

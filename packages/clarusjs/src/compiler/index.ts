@@ -165,7 +165,7 @@ export function rowTemplates(source: string, options: CompileOptions): { rowSlot
 }
 
 /** A file lowered, before a target's emit: the IR, its stylesheet and warnings. */
-type Lowered = { ir: ComponentIR; css: string; warnings: ClarusError[]; source: string; serverScript?: number }
+type Lowered = { ir: ComponentIR; css: string; warnings: ClarusError[]; source: string; serverScript?: number; serverEnd?: number }
 /** What compile() emits from: the component, and for an island page with layouts, the module around it. */
 type Front = { page: Lowered; wrapper?: Lowered }
 
@@ -193,13 +193,17 @@ function frontOf(source: string, options: CompileOptions): Front {
 }
 
 /** A target's module from the lowered file. */
-function emitLowered({ ir, css, warnings, source, serverScript }: Lowered, options: CompileOptions): CompileResult {
+function emitLowered({ ir, css, warnings, source, serverScript, serverEnd }: Lowered, options: CompileOptions): CompileResult {
   const track = { script: '', emitted: '' }
   // the script's lines and the template's expressions, mapped to the .tscl (#884), the markers taken out
+  // A module the browser loads (a fill, a render module, an island) carries its map there: its copy of the source leaves
+  // out the <script server> block, which never leaves the server (security review, #884).
+  const browser = options.fill !== undefined || !!options.renderImports || options.target === 'client'
+  const hidden = [...(ir.comments ?? []), ...(browser && serverScript !== undefined && serverEnd !== undefined ? [[serverScript, serverEnd] as [number, number]] : [])]
   const mapped = (emitted: string) => {
     const { code, segments } = templateMarks(emitted, source)
     if (ir.script !== undefined && ir.scriptStart !== undefined) segments.push(...scriptSegments(source, code, track, ir.script, ir.scriptStart))
-    const map = sourceMap(source, options.file, segments, ir.comments)
+    const map = sourceMap(source, options.file, segments, hidden)
     return { code, ...(map ? { map } : {}) }
   }
   // #1263: one of its fills, as a browser module
@@ -287,7 +291,7 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   if (parentFills) parsed.nodes.push(...parentFills)
   const ir = lower(parsed, options.file, source, { collapseWhitespace: options.collapseWhitespace, icon: options.icon, base: options.base, passedBound: shipping.get(parsed), passable })
   warnings.push(...ir.warnings)
-  return { ir, css, warnings, source, ...(parsed.serverScript ? { serverScript: parsed.serverScript.tag } : {}) }
+  return { ir, css, warnings, source, ...(parsed.serverScript ? { serverScript: parsed.serverScript.tag, serverEnd: parsed.serverScript.end } : {}) }
 }
 
 /** 'src/components/card.tscl' → 'card-<short hash of the path>'. @internal */

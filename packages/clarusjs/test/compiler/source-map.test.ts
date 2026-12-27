@@ -188,3 +188,15 @@ test('#884: an attribute bound on the server maps to where it is written', () =>
   const [line, col] = where(out.code, 'label(n)')
   expect(lookup(out.map!.mappings, line, col)).toEqual(pos(tpl, '[title]'))
 })
+
+// Security review (#884): a map's copy of the source goes where its module goes. A browser module's (a fill's, #1263)
+// must not carry the page's <script server> block, which never leaves the server; the server module's may.
+test('#884: a fill\'s browser map leaves out the page\'s <script server> block; the server module\'s keeps it', () => {
+  const src = "@import pick-list from './pick-list.tscl'\n<script server>\n  const secret = process.env.API_KEY\n</script>\n<pick-list>\n  @slot('option', { option }) {<b>{{ option * 2 }}</b>}\n</pick-list>\n"
+  const fill = compile(src, { file: 'page.tscl', target: 'server', renderImports: true, fill: 0 }).map!.sourcesContent[0]!
+  expect(fill).not.toContain('API_KEY')
+  expect(fill).not.toContain('<script server>')
+  expect(fill.length).toBe(src.length) // positions kept
+  expect(fill).toContain('{{ option * 2 }}')
+  expect(compile(src, { file: 'page.tscl', target: 'server' }).map?.sourcesContent[0] ?? src).toContain('API_KEY')
+})

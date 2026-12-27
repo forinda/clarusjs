@@ -110,7 +110,8 @@ export type ParsedFile = {
   dataImports: DataImport[]
   script?: Script // start = offset of the first char inside <script>
   /** <script server> (#430): runs at render on the server only. `tag` = offset of `<script`. */
-  serverScript?: Script & { tag: number }
+  /** end: where its </script> ends, so a browser module's source map leaves the block out (#884). */
+  serverScript?: Script & { tag: number; end: number }
   /** defProps<T>() in the script: the variable it's read through (props.name), and the props it holds. */
   props?: { name: string; keys: string[]; nameStart: number }
   /** const emit = defEvents<T>() in the script: where it names emit. */
@@ -894,7 +895,7 @@ export function parse(source: string, file: string): ParsedFile {
           if (other) fail('<script server> takes no other attributes than lang="ts"', other.start)
           const end = source.indexOf('</script>', i)
           if (end === -1) fail('unclosed <script server>', start)
-          out.serverScript = { ...scriptComponents(script(source.slice(i, end), i, list)), tag: start }
+          out.serverScript = { ...scriptComponents(script(source.slice(i, end), i, list)), tag: start, end: end + '</script>'.length }
           i = end + '</script>'.length
         } else if (tag === 'script') {
           if (parent) fail('<script> must be at the top level (a component script); add `inline` for a script that runs where it stands', start)

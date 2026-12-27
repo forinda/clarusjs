@@ -296,6 +296,7 @@ export type ParsedFile = {
     script?: Script;
     serverScript?: Script & {
         tag: number;
+        end: number;
     };
     props?: {
         name: string;
