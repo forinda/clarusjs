@@ -31,8 +31,8 @@ const STOP = new Set('the and for are but not you your all can has have was with
 /** @param {string} word the word with a plural folded to its singular (islands → island, stories → story), as indexed */
 export const stem = (word) => word.length > 4 && word.endsWith('ies') ? word.slice(0, -3) + 'y' : word.length > 3 && /[^su]s$/.test(word) ? word.slice(0, -1) : word
 
-/** @param {string} text @returns {string[]} the words a text is indexed under: tokens, less stop words, plurals folded */
-export const terms = (text) => tokens(text).filter((w) => !STOP.has(w)).map(stem)
+/** @param {string} text @returns {string[]} the words a text is indexed under: tokens, less stop words, as written */
+export const terms = (text) => tokens(text).filter((w) => !STOP.has(w))
 
 /** @param {string} word */
 export const termFile = (word) => `t-${word.slice(0, 2)}.json`
@@ -49,7 +49,7 @@ export const termFile = (word) => `t-${word.slice(0, 2)}.json`
 export async function search(query, load, limit = 10) {
   // As indexed; the last word as typed if it's a stop word, the start of another ("the" → theme)
   const typed = tokens(query), end = typed.at(-1)
-  const words = [...terms(typed.slice(0, -1).join(' ')), ...(end ? [STOP.has(end) ? end : stem(end)] : [])]
+  const words = [...terms(typed.slice(0, -1).join(' ')), ...(end ? [end] : [])]
   if (!words.length) return []
   const shards = await Promise.all(words.map((w) => load(termFile(w)).catch(() => ({}))))
   /** @type {Map<number, number> | undefined} */
@@ -59,7 +59,9 @@ export async function search(query, load, limit = 10) {
     /** @type {Map<number, number>} */
     const found = new Map()
     for (const [term, postings] of Object.entries(/** @type {Record<string, number[]>} */ (shards[i]))) {
-      if (term !== word && !(last && term.startsWith(word))) continue
+      // Words are indexed as written (#1872 review): a plural meets its singular by their stems, and the last word
+      // also starts what it may be the start of (storie → stories); a word with an s more is its plural (cookie → cookies)
+      if (term !== word && stem(term) !== stem(word) && term !== word + 's' && word !== term + 's' && !(last && term.startsWith(word))) continue
       for (let j = 0; j < postings.length; j += 2) found.set(postings[j], (found.get(postings[j]) ?? 0) + postings[j + 1])
     }
     scores = scores ? new Map([...scores].filter(([id]) => found.has(id)).map(([id, s]) => [id, s + /** @type {number} */ (found.get(id))])) : found
