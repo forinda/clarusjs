@@ -3,6 +3,7 @@ import { emitClient } from './emit-client.ts'
 import { ClarusError } from './errors.ts'
 import { emitServer } from './emit-server.ts'
 import { emitFill } from './emit-fill.ts'
+import { scriptMap, type SourceMap } from './source-map.ts'
 import { walk } from './html-expr.ts'
 import { isIsland, lower, SPREAD_REFUSED, type ComponentIR } from './ir.ts'
 import { autoImport, type ComponentNames } from './components.ts'
@@ -23,6 +24,7 @@ import type { IconResolver } from './icon.ts'
 export { applyFixes, lint, lintRules, type LintFix, type LintRule, type LintLevel, type LintConfig, type LintMessage, type LintRuleDef, type LintContext, type LintElement } from './lint.ts'
 export type { ParsedFile, InputDecl, EventDecl, ImportDecl, TemplateNode, Attr } from './parse.ts'
 /** @internal The language server's attribute knowledge: HTML names, ARIA values and roles, bindings set as properties. */
+export type { SourceMap } from './source-map.ts'
 export { ARIA, HTML_ATTRS, propertyOf, ROLES } from './element-attrs.ts'
 /** @internal attrValue()'s boolean and enumerated attributes, for the language server's binding completions. */
 export { BOOLEAN_ATTRS, ENUMERATED } from '../runtime/attrs.ts'
@@ -109,7 +111,14 @@ export type CompileOptions = {
  * @stability stable
  * @see https://clarusjs.com/reference/compiler#compile
  */
-export type CompileResult = { code: string; stateful: boolean; css: string; warnings: ClarusError[] }
+export type CompileResult = {
+  code: string
+  stateful: boolean
+  css: string
+  warnings: ClarusError[]
+  /** The script's lines mapped to the .tscl (#884 P2), for stack traces and DevTools; none without a script. */
+  map?: SourceMap
+}
 
 /**
  * Compile a `.tscl` component: for the server, a module whose `render(props)` returns its HTML; for the client, an
@@ -188,9 +197,15 @@ function emitLowered({ ir, css, warnings, source, serverScript }: Lowered, optio
   if (options.fill !== undefined) return { code: emitFill(ir, options.fill, source), stateful: false, css: '', warnings: [] }
   // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
   if (options.renderImports && serverScript !== undefined) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, serverScript)
-  if (options.target === 'client') return { code: emitClient(ir, options.hot), stateful: ir.stateful, css, warnings: [...warnings] }
+  const track = { script: '', emitted: '' }
+  // the script's lines, mapped to the .tscl (#884 P2)
+  const mapped = (code: string) => {
+    const map = ir.script !== undefined && ir.scriptStart !== undefined ? scriptMap(source, options.file, code, track, ir.script, ir.scriptStart) : undefined
+    return { code, ...(map ? { map } : {}) }
+  }
+  if (options.target === 'client') return { ...mapped(emitClient(ir, options.hot, track)), stateful: ir.stateful, css, warnings: [...warnings] }
   if (ir.stateful && !options.clientUrl) throw new Error(`[clarusjs] ${options.file}: clientUrl is required to compile a stateful component for the server`)
-  return { code: emitServer(ir, options.clientUrl ?? '', options.renderImports, options.loader, options.classMerge, options.fillUrl), stateful: ir.stateful, css, warnings: [...warnings] }
+  return { ...mapped(emitServer(ir, options.clientUrl ?? '', options.renderImports, options.loader, options.classMerge, options.fillUrl, track)), stateful: ir.stateful, css, warnings: [...warnings] }
 }
 
 function lowerFront(source: string, options: CompileOptions): Front {
