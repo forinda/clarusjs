@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileS
 import { dirname, relative, resolve, sep } from 'node:path'
 import type { AdapterRoute, ClarusPlugin } from 'clarusjs/plugin'
 
-/** @experimental */
+/** @stability stable */
 export interface NetlifyOptions {
   /**
    * Write the `redirects` option's lines as `301!`. The build writes a forwarding page at each old path for hosts that
@@ -17,7 +17,7 @@ export interface NetlifyOptions {
 /**
  * Deploy to Netlify: `plugins: [clarusjs(), netlify()]`. Server routes become one Netlify Function next to the static
  * files; each page is also written as `<path>.html`, so Netlify serves `/path` without a redirect.
- * @experimental
+ * @stability stable
  */
 export default function netlify(options: NetlifyOptions = {}): ClarusPlugin {
   return {

@@ -40,7 +40,7 @@ export function requestUrl(req: Pick<IncomingMessage, 'url' | 'headers'>, origin
   return base + path
 }
 
-/** @stability experimental @see https://clarusjs.com/guide/own-server */
+/** @stability stable @see https://clarusjs.com/guide/own-server */
 export type ToRequestOptions = {
   /** The site's public address: trusted over the Host header, which the client chooses. */
   origin?: string
@@ -73,7 +73,7 @@ function parsedBody(req: IncomingMessage): Uint8Array | string | undefined {
  * against `limit`. A body a parser in front already read (`req.body`: a Buffer, a string, JSON, a flat form) is sent
  * on from that, its Content-Length dropped (as parsed, so not byte for byte: a webhook checking a signature over the
  * raw body needs clarusjs before the parser); one it can't rebuild throws, saying to mount clarusjs first.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/guide/own-server
  * @example
  * import express from 'express'
@@ -112,7 +112,7 @@ export function toRequest(req: IncomingMessage, { origin, limit = bodyLimit(), r
  * Writes a fetch Response to a Node response: status, headers (Vary, Link and Set-Cookie an earlier middleware set are
  * added to), and the body streamed as it comes (an event stream, a long render), with backpressure. A client that goes
  * away cancels the body (pipeline destroys the source, which cancels the web stream).
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/guide/own-server
  * @example
  * import { createServer } from 'node:http'

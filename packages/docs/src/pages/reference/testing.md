@@ -7,7 +7,7 @@ description: "clarusjs/testing: render a component in a Vitest DOM environment, 
 
 # clarusjs/testing {since=0.43.0}
 
-Renders a component in a test as a page would: its server HTML goes in the document, and the page's island loader attaches every island in it, nested ones included. For tests only, in a DOM environment (`// @vitest-environment happy-dom`); no page imports it. Experimental. How to use it: [Test islands in Vitest](/guide/testing#test-islands-in-vitest).
+Renders a component in a test as a page would: its server HTML goes in the document, and the page's island loader attaches every island in it, nested ones included. For tests only, in a DOM environment (`// @vitest-environment happy-dom`); no page imports it. How to use it: [Test islands in Vitest](/guide/testing#test-islands-in-vitest).
 
 ```ts
 import { cleanup, render, strip } from 'clarusjs/testing'

@@ -1,4 +1,4 @@
-// api.devtools.plugins() (experimental): each clarusjs plugin as devtools shows it, from what its setup registered.
+// api.devtools.plugins(): each clarusjs plugin as devtools shows it, from what its setup registered.
 // Keys and states only: provided values aren't made, env values never leave this file.
 import path from 'node:path'
 import type { ViteDevServer } from 'vite'

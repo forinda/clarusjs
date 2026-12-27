@@ -189,7 +189,7 @@ export type ClarusOptions = {
 }
 /**
  * Options for the app's endpoints, under `api` in the plugin's options.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/vite-plugin#api
  */
 export type ApiOptions = {
@@ -218,7 +218,7 @@ export type ApiOptions = {
 }
 /**
  * A folder of pages, under `pages` in the plugin's options.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/vite-plugin#pages
  */
 export type PagesFolder = {
@@ -229,7 +229,7 @@ export type PagesFolder = {
 }
 /**
  * A folder of endpoints, under `api.dirs` in the plugin's options.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/vite-plugin#apidirs
  */
 export type ApiFolder = PagesFolder & {

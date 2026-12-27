@@ -5,7 +5,7 @@ import { effect, type Signal } from './signals.ts'
 
 /**
  * `persist()`'s options.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/persist
  */
 export type PersistOptions = {
@@ -44,7 +44,7 @@ const cookie = (header: string | null | undefined, name: string) => {
  * import { persist } from 'clarusjs/persist'
  * export const theme = persist(state<'light' | 'dark'>('light'), 'theme', { storage: 'cookie' })
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/persist
  */
 export function persist<T>(store: Signal<T>, key: string, options: PersistOptions = {}): Signal<T> {

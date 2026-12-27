@@ -6,7 +6,7 @@ import type { ClarusOptions } from './options.ts'
 
 /**
  * What a plugin may add to clarusjs's options: lists and maps, merged under the app's.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#options
  */
 export type PluginOptions = {

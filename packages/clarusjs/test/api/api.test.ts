@@ -143,18 +143,22 @@ test('every documented export has a @stability tag: stable or experimental', () 
   expect([...new Set(missing)].sort()).toEqual([])
 }, 60_000)
 
-// 1.0 freezes compile(), its options and result, ClarusError and the lint API, and parse() with its syntax tree, which
-// grows additively in 1.x (#1043: new node kinds and optional fields in a minor, never a change to an existing one).
-// The component and icon helpers stay experimental.
-test('clarusjs/compiler: which exports 1.0 freezes and which stay experimental', () => {
+// 1.0 freezes every public export, each entry point's (#1043): it's the first stable release, so what works ships
+// stable, and experimental is for what comes after it. parse() and its syntax tree grow additively in 1.x (new node
+// kinds and optional fields in a minor, never a change to an existing one). Only the compiler's component and icon
+// helpers stay experimental.
+test('1.0: every public export is stable but the compiler helpers', () => {
   const { program, entries } = declarations()
   const checker = program.getTypeChecker()
-  const sf = entries.find((e) => e.entry === './compiler')!.sf
   const experimental: string[] = []
-  for (const sym of checker.getExportsOfModule(checker.getSymbolAtLocation(sf)!)) {
-    const target = sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym
-    const docs = (target.declarations ?? []).flatMap((d) => ts.getJSDocCommentsAndTags(ts.isVariableDeclaration(d) ? d.parent.parent : d).map((j) => j.getText()))
-    if (docs.some((t) => /@stability experimental\b/.test(t))) experimental.push(sym.name)
+  for (const { entry, sf } of entries) {
+    for (const sym of checker.getExportsOfModule(checker.getSymbolAtLocation(sf)!)) {
+      const target = sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym
+      const decls = target.declarations ?? []
+      if (decls.some(internal)) continue
+      const docs = decls.flatMap((d) => ts.getJSDocCommentsAndTags(ts.isVariableDeclaration(d) ? d.parent.parent : d).map((j) => j.getText()))
+      if (docs.some((t) => /@stability experimental\b/.test(t))) experimental.push(`${entry} ${sym.name}`)
+    }
   }
-  expect(experimental.sort()).toEqual(['checkIcons', 'COMPONENT_DIRS', 'componentIndex', 'ComponentNames', 'IconResolver', 'Library', 'libraryNames', 'withLibraries'].sort())
+  expect(experimental.sort()).toEqual(['checkIcons', 'COMPONENT_DIRS', 'componentIndex', 'ComponentNames', 'IconResolver', 'Library', 'libraryNames', 'withLibraries'].map((n) => `./compiler ${n}`).sort())
 }, 60_000)

@@ -1,4 +1,4 @@
-// Env contracts (experimental, clarusjs/env): the app's (env: './src/env.ts') and each plugin's (ctx.env), loaded with
+// Env contracts (clarusjs/env): the app's (env: './src/env.ts') and each plugin's (ctx.env), loaded with
 // Vite (TypeScript in packages works) and checked as one table at build and in dev; the server entry checks them again
 // when the server starts (hosts set secrets at run time).
 import { createHash } from 'node:crypto'

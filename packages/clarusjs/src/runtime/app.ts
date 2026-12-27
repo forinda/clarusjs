@@ -1,4 +1,4 @@
-// The browser app (experimental): values plugins provide to the browser (ctx.provide.browser), each made on first
+// The browser app: values plugins provide to the browser (ctx.provide.browser), each made on first
 // read and kept for the page. The clarusjs plugin fills it when it serves this module: in the browser, with each
 // plugin's makers; on the server, with a prototype that names a read as a browser value.
 
@@ -6,7 +6,7 @@
  * Values plugins provide to the browser: `import { app } from 'clarusjs/runtime'`. Read them where browser code runs
  * (an event handler, an effect); the server render reading one is an error. A plugin types what it adds:
  * `declare module 'clarusjs/runtime' { interface App { analytics: Analytics } }`.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#provide
  */
 export interface App {}
@@ -14,7 +14,7 @@ export interface App {}
 /**
  * A browser maker module's default export: each key's maker, run on first read of `app.<key>` in the browser, with
  * `env` (the build's `import.meta.env`, as Vite gives it).
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#provide
  */
 export type BrowserMakers = Record<string, (context: { env: BrowserEnv }) => unknown>
@@ -23,7 +23,7 @@ type BrowserEnv = Record<string, string | boolean> & { MODE: string; BASE_URL: s
 
 /**
  * The values plugins provide to the browser, each made on first read and kept for the page.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#provide
  * @example
  * const buy = () => app.analytics.track('buy')

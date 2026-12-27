@@ -19,7 +19,7 @@ export type CpanelStorageValues = { [K in keyof typeof import('./cpanel-storage/
 /**
  * Deploy to cPanel: `plugins: [clarusjs(), cpanel()]`. Writes `dist/client/.htaccess` for Apache or LiteSpeed, and, with
  * server routes, `dist/app.cjs` for cPanel's Node.js app.
- * @experimental
+ * @stability stable
  */
 export default function cpanel(): ClarusPlugin {
   return {
@@ -41,7 +41,7 @@ export default function cpanel(): ClarusPlugin {
  * build keeps the files, and cPanel's backups cover it: `UPLOADS_DIR`, by default `~/public_html/uploads` on a cPanel
  * account and `./.uploads` elsewhere (your machine). Its `.htaccess` keeps uploads from running: scripts denied, HTML and
  * SVG sent as downloads, every response sandboxed. Works on any Node host with a lasting disk, with or without `cpanel()`.
- * @experimental
+ * @stability stable
  */
 export function cpanelStorage(): ClarusPlugin {
   return {

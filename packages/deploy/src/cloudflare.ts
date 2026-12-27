@@ -10,7 +10,7 @@ import type { AdapterRoute, ClarusPlugin } from 'clarusjs/plugin'
 /**
  * Deploy to Cloudflare: `plugins: [clarusjs(), cloudflare()]`. A worker in dist/client/_worker.js/ and _routes.json
  * (Pages, or a Worker with static assets), with every dependency bundled into it.
- * @experimental
+ * @stability stable
  */
 export default function cloudflare(): ClarusPlugin {
   return {

@@ -60,12 +60,12 @@ function hostAllowed(header: string | undefined, allowed: string[] | true): bool
  * createMiddleware(), vite dev and preview): the host's request and response, with whatever its middleware put on them
  * (Express's `req.user`). Typed by augmenting Platform:
  * `declare module 'clarusjs/server' { interface Platform extends Partial<NodePlatform> {} }`.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/guide/own-server
  */
 export type NodePlatform = { req: IncomingMessage; res: ServerResponse }
 
-/** @stability experimental @see https://clarusjs.com/guide/own-server */
+/** @stability stable @see https://clarusjs.com/guide/own-server */
 export type MiddlewareOptions = Pick<ServeOptions, 'origin' | 'allowedHosts'> & {
   /** Answer dist/client's files (default true); false leaves them to the host (a CDN, its own static middleware). */
   static?: boolean
@@ -100,7 +100,7 @@ export async function createListener(root = '.', options: Pick<ServeOptions, 'or
  * const app = express()
  * app.use(await createMiddleware('.'))
  * app.get('/healthz', (req, res) => res.send('ok'))
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/guide/own-server
  */
 export async function createMiddleware(root = '.', options: MiddlewareOptions = {}): Promise<(req: IncomingMessage, res: ServerResponse, next: Next) => Promise<void>> {

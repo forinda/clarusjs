@@ -433,7 +433,7 @@ export function derived<T>(fn: () => T): ReadSignal<T> {
  *   const ids = derived(stable(() => items.map((x) => ({ id: x.id })), sameIds)) // still when only done changes
  * </script>
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#stable
  */
 export function stable<T>(fn: () => T, equals: (last: T, next: T) => boolean): () => T {

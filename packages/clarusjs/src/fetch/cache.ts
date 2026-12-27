@@ -7,7 +7,7 @@ import { invalidate, prefetch, resource, setData, type CacheKey, type KeyPrefix,
 
 /**
  * A query: its name and fetcher in one place, for every island. Keys are `[name, params]`, or `[name]` without params.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#query
  */
 export type Query<P, T> = {
@@ -36,7 +36,7 @@ export type Query<P, T> = {
  * user.setData(7, (u) => ({ ...u!, name: 'Ada' }))
  * user.invalidate(7)
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#query
  */
 export function query<P, T>(
@@ -76,7 +76,7 @@ export function query<P, T>(
  *   return { user: u }
  * }
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#seed
  */
 export function seed<P, T>(query: Query<P, T>, params: P, value: T): void {
@@ -104,7 +104,7 @@ const at = (value: unknown, [step, ...rest]: readonly (string | number)[], next:
  * setIn(['items', { page: 1 }], ['rows', 0, 'name'], 'Ada')
  * setIn(['user', '7'], ['tags'], (tags: string[]) => [...tags, 'new'])
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#setin
  */
 export function setIn(key: CacheKey, path: readonly (string | number)[], value: unknown): void {

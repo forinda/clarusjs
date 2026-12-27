@@ -564,7 +564,7 @@ const track = <T>(e: Entry, answer: Promise<T>): Promise<T> => {
  *   interface Keys { items: [query: { page: number }]; posts: []; user: [id: string] }
  * }
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/guide/fetching#typed-keys
  */
 export interface Keys {}
@@ -583,13 +583,13 @@ type Starts<T extends unknown[]> = T extends [] ? []
 export type KeyPrefixFrom<M> = Starts<CacheKeyFrom<M>>
 /**
  * A cache key: one of `Keys`', else any array.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/guide/fetching#typed-keys
  */
 export type CacheKey = keyof Keys extends never ? unknown[] : CacheKeyFrom<Keys>
 /**
  * The start of a cache key, as `invalidate()` takes.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/guide/fetching#typed-keys
  */
 export type KeyPrefix = keyof Keys extends never ? unknown[] : KeyPrefixFrom<Keys>
@@ -840,7 +840,7 @@ export const text = (url: string | URL, options?: RequestOptions): Promise<strin
 
 /**
  * What events() and ndjson() read: a URL (requested with request()), or a body already fetched.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#events
  */
 export type StreamSource = string | URL | Response | ReadableStream<Uint8Array> | null
@@ -848,7 +848,7 @@ export type StreamSource = string | URL | Response | ReadableStream<Uint8Array> 
 /**
  * One server-sent event: its `event` ('message' when the frame names none), `data` (its data lines joined with
  * newlines: JSON.parse it for an object) and `id` (the last id the stream sent).
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#events
  */
 export type ServerSentEvent = { event: string; data: string; id: string }
@@ -893,7 +893,7 @@ async function* lines(source: StreamSource, options?: RequestOptions): AsyncGene
  *   percent.set(JSON.parse(data).percent)
  * }
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#events
  */
 export function events(source: StreamSource, options?: RequestOptions): AsyncIterable<ServerSentEvent> {
@@ -926,7 +926,7 @@ export function events(source: StreamSource, options?: RequestOptions): AsyncIte
  * ```ts
  * for await (const row of ndjson<Row>('/api/export')) rows.set([...rows(), row])
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#ndjson
  */
 export function ndjson<T = any>(source: StreamSource, options?: RequestOptions): AsyncIterable<T> {
@@ -947,7 +947,7 @@ export function ndjson<T = any>(source: StreamSource, options?: RequestOptions):
 /**
  * `upload()`'s options: request()'s, plus `onProgress`, told how much of the body has been sent (`total` is 0 when
  * the browser can't tell).
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#upload
  */
 export type UploadOptions = RequestOptions & { onProgress?: (progress: { loaded: number; total: number }) => void }
@@ -960,7 +960,7 @@ export type UploadOptions = RequestOptions & { onProgress?: (progress: { loaded:
  * ```ts
  * await upload(signedUrl, { method: 'PUT', body: file, headers: { 'content-type': file.type }, onProgress: ({ loaded, total }) => total && sent.set(loaded / total) })
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#upload
  */
 export function upload<T = any>(url: string | URL, options: UploadOptions = {}): Promise<T> {
@@ -1003,7 +1003,7 @@ export function upload<T = any>(url: string | URL, options: UploadOptions = {}):
 /**
  * Every endpoint's route → its handlers, filled by the `.clarusjs/endpoints.d.ts` that `clarusjs check` and the dev
  * server write. Empty without it: `api()` then takes any route.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#api
  */
 export interface Endpoints {}
@@ -1012,7 +1012,7 @@ type Method = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS'
 type Known = [keyof Endpoints] extends [never] ? false : true
 /**
  * A route `api()` takes: one of the generated endpoints, or any string without them.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#api
  */
 export type EndpointRoute = Known extends true ? keyof Endpoints & string : string
@@ -1043,7 +1043,7 @@ type InputOf<S, K extends 'params' | 'query' | 'body'> = S extends { [P in K]: i
 /**
  * What `api()` sends: `params` (the route's), `query` and `body`, typed by the endpoint's schemas when it's an
  * `defineHandler()`; values a schema coerces (`z.coerce.number()`) take strings, numbers or booleans.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#api
  */
 export type ApiInput<R, M> = Known extends false ? { params?: Record<string, string | number>; query?: Record<string, QueryValue>; body?: RequestOptions['body'] }
@@ -1056,7 +1056,7 @@ export type ApiInput<R, M> = Known extends false ? { params?: Record<string, str
 /**
  * The data a value becomes once sent as JSON and read back: a `Date` (or anything with `toJSON()`) its JSON, a `Map` or
  * `Set` `{}`, functions, symbols and `undefined` left out of objects (`null` in arrays).
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#serialize
  */
 export type Serialize<T> = 0 extends 1 & T ? any : unknown extends T ? unknown
@@ -1085,7 +1085,7 @@ type Flat<T> = { [K in keyof T]: T[K] }
 
 /**
  * What `api()` resolves to: a `defineHandler()`'s data as JSON gives it back (`undefined` for nothing, and for HEAD); `unknown` for a plain handler or one that returns only a `Response`.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#api
  */
 export type ApiOutput<R, M> = Known extends false ? any : M extends 'HEAD' ? undefined : [IO<HandlerOf<R, M>>] extends [never] ? unknown : IO<HandlerOf<R, M>> extends { returns: infer T } ? Answer<Exclude<Awaited<T>, Response>> : unknown
@@ -1104,7 +1104,7 @@ type ApiOptions = Omit<RequestOptions, 'body' | 'method' | 'as' | 'parse'> & { a
  * ```ts
  * const { user } = await api('/api/users/[id]', 'PATCH', { params: { id: 7 }, body: { name: 'Ada' } })
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#api
  */
 export function api<R extends EndpointRoute, M extends MethodOf<R>>(route: R, method: M, ...args: {} extends ApiInput<R, M> ? [input?: ApiInput<R, M>, options?: ApiOptions] : [input: ApiInput<R, M>, options?: ApiOptions]): Promise<ApiOutput<R, M>>

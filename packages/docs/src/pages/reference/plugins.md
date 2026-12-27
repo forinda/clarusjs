@@ -2,14 +2,10 @@
 title: "Plugins"
 group: "APIs"
 order: 8
-description: "clarusjs plugins (experimental): a Vite plugin with a clarusjs key, and deployment adapters written on it."
+description: "clarusjs plugins: a Vite plugin with a clarusjs key, and deployment adapters written on it."
 ---
 
 # Plugins {since=0.34.0}
-
-::: warning Experimental
-The plugin API is new and can change in any minor version until it is marked stable. The adapters in `@clarusjs/deploy` are written on it.
-:::
 
 A clarusjs plugin is an ordinary Vite plugin with a `clarusjs` key. It goes in `plugins` next to `clarusjs()`, in any order, and can also use every Vite hook. Its `setup` runs once, in Vite's plugin order (see [the build pipeline](#the-build-pipeline)), before clarusjs reads its routes and components.
 
