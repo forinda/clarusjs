@@ -211,9 +211,6 @@ test('the Routes tab filters to pages or endpoints, with a count each, and the s
 })
 
 test('#1653: the Diagnostics tab runs clarusjs check, and a finding opens its file at its line', async ({ page }) => {
-  // clarusjs check runs tsc on the fixture: on a CI runner it took most of the default 30 s (#1873), so this test gets
-  // a limit sized for a hang, not for its usual time
-  test.setTimeout(120_000)
   const asked: string[] = []
   await page.route('**/__open-in-editor?**', (route) => { asked.push(new URL(route.request().url()).searchParams.get('file')!); return route.fulfill({ status: 200 }) })
   const panel = await open(page)
@@ -222,7 +219,7 @@ test('#1653: the Diagnostics tab runs clarusjs check, and a finding opens its fi
   const findings = panel.getByRole('list', { name: 'Diagnostics' })
   // The fixture names components with one word: check's multi-word-name warning
   const first = findings.getByRole('button', { name: /src\/pages\/index\.tscl:1:1/ }).first()
-  await expect(first).toContainText('multi-word-name', { timeout: 90_000 })
+  await expect(first).toContainText('multi-word-name', { timeout: 30_000 })
   await first.click()
   await expect.poll(() => asked).toEqual(['src/pages/index.tscl:1:1'])
 })

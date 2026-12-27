@@ -154,9 +154,12 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
   const pageDirs = files.folders.filter((f) => !f.api).map((f) => normalizePath(resolve(server.config.root, f.dir)) + '/')
   const routeDirs = files.folders.map((f) => normalizePath(resolve(server.config.root, f.dir)) + '/')
   // A component file added or removed. A change to one is an ordinary module update.
+  // isComponent takes module ids (x.tscl?import); the watcher's paths are files, never ids with a query, so a component
+  // file is one ending with its extension: not .clarusjs/virtual/x.tscl?render.ts, which clarusjs check writes (#1873)
+  const componentFile = (path: string) => isComponent(path.replaceAll('?', '\0'))
   const addedOrRemoved = (file: string) => {
     const path = normalizePath(file)
-    if (!isComponent(path)) return
+    if (!componentFile(path)) return
     // A +layout.tscl (#472): the pages under its folder were compiled without it (or with it).
     const folder = dirname(path) + '/'
     // admin.tscl too: it counts as inside admin/ (#847·8).
@@ -174,7 +177,7 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
   const checks = new Map<string, ReturnType<typeof setTimeout>>()
   const read = (file: string) => { try { return readFileSync(file, 'utf8') } catch { return undefined } }
   server.watcher.on('change', (file) => {
-    if (!isComponent(normalizePath(file))) return
+    if (!componentFile(normalizePath(file))) return
     const text = read(file)
     clearTimeout(checks.get(file))
     checks.set(file, setTimeout(() => {
