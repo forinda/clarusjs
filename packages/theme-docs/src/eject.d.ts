@@ -32,6 +32,9 @@ export declare function staleCopies(overrides: Map<string, string>, root: string
 /**
  * Marks a copied part as up to date with the installed theme, once you've compared it with the theme's part: its
  * first line gets the current version and the part's current text. Returns the part's file name.
+ * `revision` is the one you compared with, as the build's warning names it (#1872 review): if the installed part is
+ * another by now, nothing is marked.
  * @param {string} file the copy
+ * @param {string} revision
  */
-export declare function restamp(file: string): string;
+export declare function restamp(file: string, revision: string): string;
