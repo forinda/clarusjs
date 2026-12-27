@@ -107,7 +107,7 @@ export function setSearch(changes: Record<string, string | number | null | reado
  * ```ts
  * setHash('slider') // /components#slider: no scroll, no new Back step
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/guide/navigation#the-hash
  */
 export function setHash(value: string, options: { replace?: boolean; scroll?: boolean } = {}): Promise<void> {
@@ -480,7 +480,7 @@ export function afterSwap(fn: (t: Transition) => unknown): void {
  * import { perPage } from 'clarusjs/navigation'
  * export const filter = perPage(state<'all' | 'open' | 'done'>('all'))
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#perpage
  */
 export function perPage<T>(store: Signal<T>): Signal<T> {

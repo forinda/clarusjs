@@ -249,7 +249,7 @@ export type Cookies = {
  * What the host passes with each request (#1613): on Cloudflare, the Worker's `env` (bindings: vars, secrets, R2, KV,
  * D1) and `ctx` (`waitUntil()`). Undefined on Node. Type it for your app by augmenting this interface:
  * `declare module 'clarusjs/server' { interface Platform { env: Env } }`.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/server#platform
  */
 export interface Platform {}
@@ -353,7 +353,7 @@ export function guardFiles(file: string, folders: Folder[] = PAGES): string[][] 
  * import type { EndpointConfig } from 'clarusjs/server'
  * export const config: EndpointConfig = { bodyLimit: 50_000_000 }
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/server#folder-config
  */
 export type EndpointConfig = {
@@ -417,7 +417,7 @@ export type HandleError = (context: { error: unknown; request: Request; locals: 
  *   if (ms > 500) console.warn(`slow ${request.method} ${new URL(request.url).pathname} ${status} ${ms}ms`, steps)
  * }
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/server#handletrace
  */
 export type HandleTrace = (trace: { request: Request; status: number; ms: number; steps: { step: 'handle' | 'guard' | 'load' | 'endpoint' | 'render'; file: string; ms: number }[]; error?: unknown }) => void | Promise<void>

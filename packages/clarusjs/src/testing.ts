@@ -8,7 +8,7 @@ type Renderable = { render(props?: object, slots?: object, options?: object): st
 
 /**
  * `render()`'s options.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/guide/testing#test-islands-in-vitest
  */
 export type RenderOptions = {
@@ -24,7 +24,7 @@ export type RenderOptions = {
 
 /**
  * A component rendered by `render()`.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/guide/testing#test-islands-in-vitest
  */
 export type Rendered = {
@@ -62,7 +62,7 @@ const mounted = new Set<() => void>()
  *   expect(container.textContent).toContain('Clicked 3 times')
  * })
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/guide/testing#test-islands-in-vitest
  */
 export async function render(component: Renderable, { props = {}, slots, options, attach = true }: RenderOptions = {}): Promise<Rendered> {
@@ -127,7 +127,7 @@ export async function render(component: Renderable, { props = {}, slots, options
  * import { cleanup } from 'clarusjs/testing'
  * afterEach(cleanup)
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/guide/testing#test-islands-in-vitest
  */
 export function cleanup(): void {
@@ -145,7 +145,7 @@ export function cleanup(): void {
  * const { container } = await render(counter, { props: { start: 4 }, attach: false })
  * expect(strip(container.innerHTML)).toBe('<button class="counter">Clicked 4 times</button>')
  * ```
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/guide/testing#test-islands-in-vitest
  */
 export function strip(html: string): string {

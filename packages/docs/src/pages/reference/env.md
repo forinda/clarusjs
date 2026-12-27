@@ -2,14 +2,10 @@
 title: "Env contracts"
 group: "APIs"
 order: 9
-description: "clarusjs/env (experimental): validators and typed env contracts that plugins and apps extend, checked at build, in dev and when the server starts."
+description: "clarusjs/env: validators and typed env contracts that plugins and apps extend, checked at build, in dev and when the server starts."
 ---
 
 # Env contracts {since=0.34.0}
-
-::: warning Experimental
-`clarusjs/env` is new and can change in any minor version until it is marked stable.
-:::
 
 An env contract declares the environment variables code needs, parses them into typed values, and is checked at build, in dev and again when the server starts. Plugins ship their own; the app's extends them.
 

@@ -1,4 +1,4 @@
-// clarusjs plugins (experimental): an ordinary Vite plugin with a `clarusjs` key. The `clarusjs()` plugin runs each
+// clarusjs plugins: an ordinary Vite plugin with a `clarusjs` key. The `clarusjs()` plugin runs each
 // one's setup in its `config` hook, in vite.config order; what setup registers is kept on the plugin's state.
 // Node only: plugins run at build and dev time, never in a browser.
 import { realpathSync } from 'node:fs'
@@ -15,13 +15,13 @@ export type { PluginOptions }
 
 /**
  * One segment of a route as its file names it: `[id]` is a param, `[...rest]` rest 1, `[[...rest]]` rest 2.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#parseroute
  */
 export type RouteSegment = { text: string; param?: { key: string; rest: 0 | 1 | 2 } }
 /**
  * A route as its file names it (`/docs/[...slug]`), segment by segment.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#parseroute
  */
 export type AdapterRoute = { path: string; segments: RouteSegment[] }
@@ -29,7 +29,7 @@ export type AdapterRoute = { path: string; segments: RouteSegment[] }
 /**
  * What a build hook gets: the built site, its server bundle and routes, and helpers that keep it off clarusjs
  * internals.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#adapters
  */
 export interface SiteBuild {
@@ -66,7 +66,7 @@ export interface SiteBuild {
 /**
  * A deployment target: its `pages` and `package` hooks join the build pipeline (see `BuildStep`) where the adapter
  * registers, in `plugins` order.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#adapters
  */
 export interface Adapter {
@@ -83,20 +83,20 @@ export interface Adapter {
 /**
  * A step of `vite build` plugins join: `pages` (site files, before the CSP, headers, secret check and
  * precompression), then `package` (host output; dist/client is then sealed but for `hostFiles`).
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#the-build-pipeline
  */
 export type BuildStep = 'pages' | 'package'
 /**
  * A build hook: one step of the pipeline (see `BuildStep`), may be async.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#the-build-pipeline
  */
 export type BuildHook = (build: SiteBuild) => void | Promise<void>
 
 /**
  * What a plugin's `setup` gets.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#the-context
  */
 export interface PluginContext {
@@ -127,7 +127,7 @@ export interface PluginContext {
 /**
  * A plugin's devtools panel: a page the plugin serves on the dev server (its own middleware), shown in an iframe. With
  * Vite DevTools it is a dock entry; without, it opens from the plugin's card in the clarusjs devtools' Plugins tab.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#devtools-panels
  */
 export interface DevtoolsPanel {
@@ -142,14 +142,14 @@ export interface DevtoolsPanel {
 
 /**
  * A Vite plugin with a `clarusjs` key.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins
  */
 export type ClarusPlugin = Plugin & { clarusjs: { setup(ctx: PluginContext): void | Promise<void> } }
 
 /**
  * A clarusjs plugin: returned as is, typed. A plain Vite plugin object with a `clarusjs` key works the same.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#defineplugin
  * @example
  * ```ts
@@ -163,7 +163,7 @@ export function definePlugin<T extends ClarusPlugin>(plugin: T): T {
 
 /**
  * A route as its file names it, parsed.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#parseroute
  * @example
  * ```ts

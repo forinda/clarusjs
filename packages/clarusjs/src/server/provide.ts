@@ -7,7 +7,7 @@ import type { Cookies, Locals, Platform } from './handler.ts'
 /**
  * Values plugins provide to the whole server, made once on first read: `import { app } from 'clarusjs/server'`.
  * A plugin types what it adds: `declare module 'clarusjs/server' { interface App { db: Pool } }`.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#provide
  */
 export interface App {}
@@ -15,13 +15,13 @@ export interface App {}
 type Env = Record<string, any> // process.env, with the env contracts' parsed values (numbers, booleans) over it
 /**
  * A server maker module's default export: each key's maker, run on first read of `app.<key>`.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#provide
  */
 export type ServerMakers = Record<string, (context: { env: Env; mode: string }) => unknown>
 /**
  * A request maker module's default export: each key's maker, run on first read of `useLocals().<key>` in a request.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#provide
  */
 export type RequestMakers = Record<string, (context: { request: Request; cookies: Cookies; app: App; platform?: Platform; env: Env }) => unknown>
@@ -32,7 +32,7 @@ export type Providers = { server?: [owner: string, makers: ServerMakers][]; requ
 const g = globalThis as { __clApp?: App; __clAppKeys?: Set<string>; __clLocals?: AsyncLocalStorage<Locals> }
 /**
  * The values plugins provide to the whole server, each made on first read and kept for the process.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#provide
  * @example
  * const { rows } = await app.db.query('select 1')
@@ -45,7 +45,7 @@ export const outsideRequest = <T>(fn: () => T): T => current.exit(fn)
 /**
  * This request's locals, anywhere on the server while it runs (a helper module, a component's script): what
  * `handle()` set, and the values plugins provide. The same object `load()`, guards and `handle()` get as `locals`.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#provide
  * @example
  * const { supabase } = useLocals()

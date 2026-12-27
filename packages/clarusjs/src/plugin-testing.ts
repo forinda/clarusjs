@@ -18,7 +18,7 @@ const docs = (anchor: string) => `https://clarusjs.com/reference/plugins#${ancho
  * again), an adapter's `hostFiles`, and two real builds of `site` (default: a one-page site of its own), which must
  * pass the seal on dist/client and give the same output (dist/, client and server) byte for byte. Throws one error
  * listing every broken rule.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/plugins#testing-a-plugin
  * @example
  * import { test } from 'vitest'

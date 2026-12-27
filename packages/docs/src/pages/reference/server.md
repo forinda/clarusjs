@@ -186,7 +186,7 @@ export const currentUser = () => useLocals().user
 const app: App
 ```
 
-The values [plugins provide](/reference/plugins#provide) to the whole server, each made on first read and kept for the process. A plugin types what it adds by augmenting `App` in `clarusjs/server`. Experimental.
+The values [plugins provide](/reference/plugins#provide) to the whole server, each made on first read and kept for the process. A plugin types what it adds by augmenting `App` in `clarusjs/server`.
 
 ## handle()
 

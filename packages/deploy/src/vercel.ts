@@ -10,7 +10,7 @@ import type { AdapterRoute, ClarusPlugin, SiteBuild } from 'clarusjs/plugin'
 /**
  * Deploy to Vercel: `plugins: [clarusjs(), vercel()]`. Writes the Build Output API (.vercel/output): the static files,
  * one Node function for the server routes (with every dependency bundled into it) and the routes.
- * @experimental
+ * @stability stable
  */
 export default function vercel(): ClarusPlugin {
   return {

@@ -63,7 +63,7 @@ A `Form<T>`:
 - **Submitting:**
   - **`submit()`**: checks everything, then calls `options.submit`. It resolves `true` when it went through, or `false` and goes to the first error.
   - **`submitting`**: `submit()` is running (its checks, then `options.submit`).
-  - **`submitted`** (since 0.37.0, experimental): a submit was tried, valid or not, since the form was made or last `reset()`. For a summary such as "fix the errors above" after the first attempt, without a flag of your own. On the server, `false`.
+  - **`submitted`** (since 0.37.0): a submit was tried, valid or not, since the form was made or last `reset()`. For a summary such as "fix the errors above" after the first attempt, without a flag of your own. On the server, `false`.
 
 ### Caveats
 
@@ -221,7 +221,7 @@ import { mountForm } from 'clarusjs/forms/testing'
 mountForm<T>(html: string, values: Signal<T> | T, options?: FormOptions<T>): MountedForm<T>
 ```
 
-New in 0.37.0, experimental. For unit tests in a DOM (in Vitest, `// @vitest-environment happy-dom`): it mounts `html` in `document.body`, makes a `form()` over `values` with `options` and connects it to the first `<form>` in it (else to all of it). Its fields follow the values, as bound fields do: the values given, a `reset()` and writes from code show in them. Nothing a browser loads imports it. It returns a `MountedForm<T>`:
+New in 0.37.0. For unit tests in a DOM (in Vitest, `// @vitest-environment happy-dom`): it mounts `html` in `document.body`, makes a `form()` over `values` with `options` and connects it to the first `<form>` in it (else to all of it). Its fields follow the values, as bound fields do: the values given, a `reset()` and writes from code show in them. Nothing a browser loads imports it. It returns a `MountedForm<T>`:
 
 | Member | What |
 |---|---|

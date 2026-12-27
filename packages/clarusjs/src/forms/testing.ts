@@ -6,7 +6,7 @@ import type { Form, FormOptions, NoSchema } from './types.ts'
 
 /**
  * A form mounted by `mountForm()`.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/forms#testing-a-form
  */
 export type MountedForm<T> = {
@@ -42,7 +42,7 @@ const put = (v: any, [k, ...rest]: string[], value: unknown): any =>
  * a form over `values` to its first `<form>` (else to all of it). Needs a DOM: in Vitest,
  * `// @vitest-environment happy-dom`. Paths are matched as written on each field, not composed from nested ones.
  * @since 0.37.0
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/forms#testing-a-form
  * @example
  * import { expect } from 'vitest'

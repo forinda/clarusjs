@@ -28,19 +28,9 @@ A change to one of these comes with a changeset that says so, in the [release no
 
 ### Stable and experimental exports {since=0.32.0}
 
-Each documented export carries a `@stability` tag in its JSDoc, which your editor shows on hover: `stable` for one expected to reach 1.0 as it is, `experimental` for one still being shaped by its first users. These are experimental now:
+Each documented export carries a `@stability` tag in its JSDoc, which your editor shows on hover: `stable` for one that follows the rules above, `experimental` for one that can still change in a minor version.
 
-- **Typed endpoints**: `defineHandler()`, `eventStream()` and their types in `clarusjs/server`; `api()`, `upload()`, `events()` and `ndjson()` in `clarusjs/fetch`; the plugin's `api` option. See [API routes](/guide/api-routes).
-- **`setHash()`** in `clarusjs/navigation`.
-- **The compiler's helpers** in `clarusjs/compiler`: `componentIndex()`, `COMPONENT_DIRS`, `libraryNames()`, `withLibraries()` and `checkIcons()`. `compile()`, `lint()`, `applyFixes()`, `ClarusError` and `parse()` are stable, `parse()`'s syntax tree [additively](#the-syntax-tree-grows-additively) {since=0.43.0}. See [Compiler](/reference/compiler).
-
-- **The plugin API**: `clarusjs/plugin` and `clarusjs/plugin/testing`, and the values plugins provide (`App`, `Platform` and their makers). See [Plugins](/reference/plugins).
-- **Env contracts**: `clarusjs/env`. See [Env contracts](/reference/env).
-- **Your own server**: `createMiddleware()`, `toRequest()`, `sendResponse()` and `NodePlatform` in `clarusjs/node`; `serve()` and `createListener()` are stable. See [clarusjs/node](/reference/node).
-- **Folders of pages and endpoints**: the plugin's `pages` folders and `api.dirs`, and a folder's `+config.ts` (`EndpointConfig`).
-- **`Typed<T>`** in `clarusjs/forms`.
-
-1.0 freezes every export that is `stable` then; one still `experimental` stays marked so on its reference page.
+1.0 is the first stable release, so every export that works ships `stable` {since=0.43.0}: typed endpoints, the plugin API, env contracts, `clarusjs/node`'s middleware, the testing helpers, `clarusjs/fetch/cache` and the rest. Experimental is for what comes after 1.0, each such export marked so on its reference page. Only the compiler's component and icon helpers stay experimental: `componentIndex()`, `COMPONENT_DIRS`, `libraryNames()`, `withLibraries()` and `checkIcons()` in `clarusjs/compiler`. `compile()`, `lint()`, `applyFixes()`, `ClarusError` and `parse()` are stable, `parse()`'s syntax tree [additively](#the-syntax-tree-grows-additively). See [Compiler](/reference/compiler).
 
 ### The syntax tree grows additively {since=0.43.0}
 

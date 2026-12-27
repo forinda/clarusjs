@@ -51,7 +51,7 @@ Two things change in a test file that runs in a DOM environment:
 - **Say so on its first line**: `// @vitest-environment happy-dom`. Your `node` tests stay as they are.
 - **There, importing `x.tscl` gives the browser side** of the component, its `attach` (a component with no browser code gives nothing). Import `x.tscl?render` for the server side, its `render`.
 
-`clarusjs/testing` {since=0.43.0} does what a page does: `render()` puts a component's server HTML in the document, and the page's own island loader attaches every island in it, nested ones included, so a child's `[(value)]` and events reach its parent as they would on a page. Experimental.
+`clarusjs/testing` {since=0.43.0} does what a page does: `render()` puts a component's server HTML in the document, and the page's own island loader attaches every island in it, nested ones included, so a child's `[(value)]` and events reach its parent as they would on a page.
 
 <<< ../../../test/guide/src/components/testing.test.ts [testing.test.ts]
 

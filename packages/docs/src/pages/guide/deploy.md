@@ -66,7 +66,7 @@ import netlify from '@clarusjs/deploy/netlify'
 export default defineConfig({ plugins: [clarusjs({ routes: { '/account/*': 'server' } }), netlify()] })
 ```
 
-Before 0.34 an adapter was the plugin's `adapter` option (`adapter: 'netlify'`). That option still works with `@clarusjs/deploy` installed, and the build warns with the line to write instead. It goes in 1.0. Adapters are built on clarusjs's plugin API, which is experimental: a host can ship its own adapter the same way (see [Plugins](/reference/plugins)).
+Before 0.34 an adapter was the plugin's `adapter` option (`adapter: 'netlify'`). That option still works with `@clarusjs/deploy` installed, and the build warns with the line to write instead. It goes in 1.0. Adapters are built on clarusjs's plugin API: a host can ship its own adapter the same way (see [Plugins](/reference/plugins)).
 
 ## Any static host
 

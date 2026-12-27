@@ -50,7 +50,7 @@ export type SiteOptions = {
 
 /**
  * The site's social card image with what cards say about it (#852·4).
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/vite-plugin#site
  */
 export type SiteImage = {

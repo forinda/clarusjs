@@ -56,7 +56,7 @@ export type FormOptions<T, Out = NoSchema, Y extends boolean = false> = FormBase
 /**
  * What `typed: true` sends for values typed `T` (#1012): an empty field is `undefined`, so a string may be `undefined`
  * and `number | ''` is `number | undefined`; nested fields and rows likewise. Dates, files, booleans and numbers stay.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/forms#form
  */
 export type Typed<T> = T extends '' ? undefined : T extends string ? T | undefined : T extends Date | Blob ? T : T extends readonly (infer U)[] ? Typed<U>[] : T extends object ? { [K in keyof T]: Typed<T[K]> } : T
@@ -162,7 +162,7 @@ export type Form<T> = {
    * A submit was tried (valid or not), since the form was made or last `reset()`: for "fix the errors above" after the
    * first attempt.
    * @since 0.37.0
-   * @stability experimental
+   * @stability stable
    */
   readonly submitted: boolean
   /**

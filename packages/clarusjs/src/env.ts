@@ -1,4 +1,4 @@
-// clarusjs/env (experimental): environment variables as a typed contract. clarusjs's own validators (so a plugin never
+// clarusjs/env: environment variables as a typed contract. clarusjs's own validators (so a plugin never
 // brings a schema library into the app), any Standard Schema beside them, and contracts that extend others: the types
 // come from inference, the checks run at build, in dev and at server start (the plugin wires those).
 
@@ -8,20 +8,20 @@ type Result<O> = { value: O; issues?: undefined } | Issues
 /**
  * A Standard Schema (https://standardschema.dev): clarusjs's validators are, and zod, Valibot or ArkType ones work
  * in a contract too, if they validate synchronously.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/env
  */
 export type EnvSchema<O = unknown> = { readonly '~standard': { readonly version: 1; readonly vendor: string; readonly validate: (value: unknown) => Result<O> | Promise<Result<O>>; readonly types?: { readonly input: unknown; readonly output: O } } }
 /**
  * A contract's entry: a schema, or `true` for a required string.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/env
  */
 export type EnvEntry = EnvSchema | true
 type Out<E> = E extends EnvSchema<infer O> ? O : E extends true ? string : never
 /**
  * The parsed values of a contract's entries.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/env
  */
 export type EnvValues<T> = { readonly [K in keyof T]: Out<T[K]> }
@@ -29,7 +29,7 @@ export type EnvValues<T> = { readonly [K in keyof T]: Out<T[K]> }
 /**
  * One of clarusjs's validators: a Standard Schema that parses a variable's string, with `.optional()` and
  * `.default()`.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/env#validators
  */
 export interface Validator<O> extends EnvSchema<O> {
@@ -59,7 +59,7 @@ function validator<O>(parse: (raw: string) => O, described = 'invalid', fallback
  * clarusjs's validators, each parsing a variable's string. `custom()` is the extension point: parse the string,
  * throw to reject it; the error reads `invalid`, or the fixed description you pass (what the value should be). A
  * thrown error's own message is never shown: it may quote the value, a secret in the wrong place.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/env#validators
  * @example
  * defineEnv({ server: { DATABASE_URL: v.url(), POOL_SIZE: v.number().default(5), FLAGS: v.custom(JSON.parse, 'not JSON') } })
@@ -75,7 +75,7 @@ export const v = {
 
 /**
  * A contract made by `defineEnv()`: its parsed values (`server` on first read; `browser`), and what it declares.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/env#defineenv
  */
 export interface EnvContract<S = {}, B = {}> {
@@ -116,7 +116,7 @@ export function parseEnv(entries: Record<string, EnvEntry>, owners: string | Rec
  * `true` (a required string); `extends` takes other contracts (a plugin's) in, types included. Its `server` and
  * `browser` are the parsed values, typed. Register it with `clarusjs({ env: './src/env.ts' })` (a plugin:
  * `ctx.env(module)`) to have it checked at build, in dev and when the server starts.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/env#defineenv
  * @example
  * import db from 'clarusjs-db/env'

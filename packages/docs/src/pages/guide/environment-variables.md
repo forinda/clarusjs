@@ -88,7 +88,7 @@ clarusjs({
 
 ## Typed contracts {since=0.34.0}
 
-For parsed values (numbers, booleans, defaults) and variables that plugins declare, point `env` at an [env contract](/reference/env) instead of the lists: `clarusjs({ env: './src/env.ts' })`. It is checked at build, in dev and again when the server starts. Experimental.
+For parsed values (numbers, booleans, defaults) and variables that plugins declare, point `env` at an [env contract](/reference/env) instead of the lists: `clarusjs({ env: './src/env.ts' })`. It is checked at build, in dev and again when the server starts.
 
 ## Variables clarusjs reads
 
