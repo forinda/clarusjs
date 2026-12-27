@@ -533,7 +533,7 @@
   [tabindex="-1"]:focus:not(:focus-visible) {
     outline: none;
   }
-  a:focus-visible, button:focus-visible, summary:focus-visible {
+  a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [role=tab]:focus-visible {
     outline: var(--ui-focus-width, 2px) solid var(--td-accent);
     outline-offset: var(--ui-focus-offset, 2px);
     border-radius: var(--ui-radius-sm, 4px);

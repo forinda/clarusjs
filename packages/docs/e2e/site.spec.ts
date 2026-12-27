@@ -1068,6 +1068,19 @@ test('#916: a <summary> gets the focus ring, like links and buttons', async ({ p
   expect(ring).toEqual({ visible: true, style: 'solid', width: '2px' })
 })
 
+// #916·9d: a field, a select and a tab in a page get the same ring, not the browser's thin one (weak in dark mode)
+test('#916: fields, selects and tabs get the focus ring too', async ({ page }) => {
+  await page.goto('/guide/routing')
+  await page.locator('main').evaluate((m) => m.insertAdjacentHTML('beforeend', '<input id="f-input"><select id="f-select"><option>a</option></select><textarea id="f-area"></textarea><div id="f-tab" role="tab" tabindex="0">Tab</div>'))
+  for (const id of ['f-input', 'f-select', 'f-area', 'f-tab']) {
+    await page.keyboard.press('Tab') // keyboard modality, so :focus-visible matches on each
+    const el = page.locator(`#${id}`)
+    await el.focus()
+    const ring = await el.evaluate((e) => ({ visible: e.matches(':focus-visible'), style: getComputedStyle(e).outlineStyle, width: getComputedStyle(e).outlineWidth }))
+    expect(ring, id).toEqual({ visible: true, style: 'solid', width: '2px' })
+  }
+})
+
 test("#916: the inline contents' links are 24px targets, the first one too (it sits right under the summary)", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/guide/routing')

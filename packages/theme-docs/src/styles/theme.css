@@ -160,7 +160,7 @@ a { color: var(--td-accent); text-underline-offset: 3px; }
 /* Focused by the skip link and after navigation (the new page's heading or <main>), not controls: no ring after a
    click; keyboard users keep it so they can see where they are. */
 [tabindex="-1"]:focus:not(:focus-visible) { outline: none; } /* keyboard focus (the skip link) keeps its ring */
-a:focus-visible, button:focus-visible, summary:focus-visible { outline: var(--ui-focus-width, 2px) solid var(--td-accent); outline-offset: var(--ui-focus-offset, 2px); border-radius: var(--ui-radius-sm, 4px); }
+a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [role=tab]:focus-visible { outline: var(--ui-focus-width, 2px) solid var(--td-accent); outline-offset: var(--ui-focus-offset, 2px); border-radius: var(--ui-radius-sm, 4px); }
 
 .td-site-header {
   position: sticky;
