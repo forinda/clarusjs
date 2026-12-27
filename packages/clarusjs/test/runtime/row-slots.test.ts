@@ -80,3 +80,21 @@ test('#1263: rendered in the browser (a client route), rows an island adds rende
   await attachAll(document, async () => c).catch(() => {})
   expect(document.querySelector('cl-island')!.hasAttribute('data-cl-ready')).toBe(false)
 })
+
+// #1875 review: a held fill taken by an island whose load then fails (a fill module that didn't load) is still the
+// island's when the loader retries it; another island can't take it
+test('#1875 review: a held fill stays the island\'s across a retried load', async () => {
+  const render = (src: string, file: string) => compile(src, { file, target: 'server', clientUrl: `/${file}`, scope: file.slice(0, 2), renderImports: true }).code
+  const p = await importCode(render(page, 'page.tscl'), `rs${n++}`, { './pick-list.tscl?render': render(island, 'pick-list.tscl') }, true)
+  const c = await importCode(compile(island, { file: 'pick-list.tscl', target: 'client', scope: 'pi' }).code, `rs${n++}`)
+  document.body.innerHTML = await p.render({})
+  const el = document.querySelector('cl-island')!
+  // the first load takes the fill (ready), then fails, as when an island inside it fails to load
+  const once = { ...c, ready: async (e: Element, l: never) => { await c.ready(e, l); throw new TypeError('offline') } }
+  await attachAll(document, async () => once).catch(() => {})
+  expect(el.hasAttribute('data-cl-ready')).toBe(false)
+  await attachAll(document, async () => c)
+  expect(el.hasAttribute('data-cl-ready')).toBe(true)
+  document.querySelector('button')!.click(); await tick()
+  expect([...document.querySelectorAll('li')].map((r) => r.innerHTML)).toEqual(['<!--[s--><b>Ada</b><!--]s-->', '<!--[s--><b>Grace &lt;3</b><!--]s-->'])
+})
