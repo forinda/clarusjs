@@ -254,7 +254,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     `  css: ${JSON.stringify(css)},\n` +
     `  componentCss: ${JSON.stringify([...componentSheets])},\n` +
     // src/head.ts is optional: its transformHead (a function, so not a plugin option) runs on every page's head.
-    `  site: ${JSON.stringify(siteImage(options.site, publicDir))},\n` +
+    `  site: ${JSON.stringify(siteImage(options.site, publicDir, base))},\n` +
     `  csrf: ${JSON.stringify(options.csrf)},\n` +
     `  head: { ...${JSON.stringify(options.head ?? {})}, transform: Object.values(import.meta.glob('/src/head.ts', { eager: true }))[0]?.transformHead },\n` +
     // src/server.ts is optional too: its handle() runs once per request, before any page loads (cookies, locals); handleError() hears server errors.

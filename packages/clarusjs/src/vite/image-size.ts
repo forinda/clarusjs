@@ -43,17 +43,21 @@ export function imageSize(bytes: Uint8Array): { width: number; height: number } 
 
 /**
  * The site options as the server gets them: site.image with the width and height of its file in public/ filled in
- * when they're left out. A full URL, a file that isn't there or isn't an image, and set values stay as they are.
+ * when they're left out (a path under `base` reads the file without it). A full URL, a file that isn't there or isn't
+ * an image, and set values stay as they are.
  */
-export function siteImage(site: SiteOptions | undefined, publicDir: string | false | undefined): SiteOptions | undefined {
+export function siteImage(site: SiteOptions | undefined, publicDir: string | false | undefined, base = '/'): SiteOptions | undefined {
   const image = site?.image
   if (!site || !image || !publicDir) return site
   const given = typeof image === 'string' ? { url: image } : image
   if ((given.width && given.height) || !/^\/(?!\/)/.test(given.url)) return site
-  const file = resolve(publicDir, given.url.replace(/[?#].*$/, '').slice(1))
+  // A URL under the site's base, as templates write it, is the file without it (#1872 review)
+  const path = given.url.replace(/[?#].*$/, ''), prefix = base.replace(/\/$/, '')
+  const file = resolve(publicDir, (prefix && path.startsWith(prefix + '/') ? path.slice(prefix.length) : path).slice(1))
   const inside = relative(publicDir, file)
   if (!inside || inside.startsWith('..') || isAbsolute(inside)) return site
   let size: ReturnType<typeof imageSize>
   try { size = imageSize(readFileSync(file)) } catch { return site }
-  return size ? { ...site, image: { ...given, ...size } } : site
+  // each one left out, filled in (a set width or height stays)
+  return size ? { ...site, image: { ...given, width: given.width ?? size.width, height: given.height ?? size.height } } : site
 }

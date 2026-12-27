@@ -57,4 +57,9 @@ test('siteImage: a public/ file\'s size fills in what site.image leaves out; set
   // a path that climbs out of public/ reads nothing
   expect(siteImage({ ...site, image: '/../../etc/passwd' }, pub)!.image).toBe('/../../etc/passwd')
   expect(siteImage(undefined, pub)).toBeUndefined()
+  // #1872 review: a set width or height stays, the other filled in; a URL under the base reads the file without it
+  expect(siteImage({ ...site, image: { url: '/img/og.gif', width: 10 } }, pub)!.image).toEqual({ url: '/img/og.gif', width: 10, height: 630 })
+  expect(siteImage({ ...site, image: { url: '/img/og.gif', height: 5 } }, pub)!.image).toEqual({ url: '/img/og.gif', width: 1200, height: 5 })
+  expect(siteImage({ ...site, image: '/docs/img/og.gif' }, pub, '/docs/')!.image).toEqual({ url: '/docs/img/og.gif', width: 1200, height: 630 })
+  expect(siteImage({ ...site, image: '/img/og.gif' }, pub, '/docs/')!.image).toEqual({ url: '/img/og.gif', width: 1200, height: 630 })
 })

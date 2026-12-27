@@ -144,7 +144,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   // #852·4: the card image's object form, checked here rather than written into every page as a broken tag
   const card = options.site?.image
   if (card && typeof card === 'object') {
-    if (typeof card.url !== 'string' || !card.url) throw new Error('clarusjs: site.image.url must be a URL or a path from the site\'s root')
+    // one with a scheme is a full URL with a host (#1872 review: 'https://' alone isn't)
+    if (typeof card.url !== 'string' || !card.url || (/^[a-z][\w+.-]*:/i.test(card.url) && !(URL.canParse(card.url) && new URL(card.url).host))) throw new Error('clarusjs: site.image.url must be a URL or a path from the site\'s root')
     for (const k of ['width', 'height'] as const) if (card[k] !== undefined && !(Number.isInteger(card[k]) && card[k]! > 0)) throw new Error(`clarusjs: site.image.${k} must be a whole number of pixels, got ${card[k]}`)
   }
   const extensions = ['.tscl', ...sources.map((src) => src.extension)]

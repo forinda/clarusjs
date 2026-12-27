@@ -22,6 +22,9 @@ test('head option and src/head.ts transformHead apply to built pages', async () 
 
 test('site: an invalid url is a config error; a valid one gives built pages canonical URLs', async () => {
   expect(() => clarusjs({ site: { url: 'example.com' } })).toThrow(/site\.url must be an absolute http\(s\) URL/)
+  // #1872 review: the image's object form takes a full URL only if it is one; paths from the root or the page stay fine
+  expect(() => clarusjs({ site: { url: 'https://x.test', image: { url: 'https://' } } })).toThrow(/site\.image\.url must be/)
+  expect(() => clarusjs({ site: { url: 'https://x.test', image: { url: 'og.png' } } })).not.toThrow()
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-site-'))
   const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
   w('src/pages/about.tscl', '<html><head><title>About</title></head><body><a href="https://example.com/">home</a></body></html>')
