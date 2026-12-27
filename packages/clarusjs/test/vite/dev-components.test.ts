@@ -69,7 +69,8 @@ test('dev server: a component added sends the browser a full reload', async () =
 
 // #1873: clarusjs check writes .clarusjs/virtual/<file>.tscl?render.ts next to a running dev server. A file path has no
 // query: that name isn't a component, and its arrival must not recompile and reload the pages (it closed the devtools).
-test('dev server: a file whose name has .tscl? in it (check\'s ?render declarations) reloads nothing', async () => {
+// Not on Windows, where a file name can't hold a ? (check doesn't write these there).
+test.skipIf(process.platform === 'win32')('dev server: a file whose name has .tscl? in it (check\'s ?render declarations) reloads nothing', async () => {
   await dev({ 'src/pages/index.tscl': '<h1>Home</h1>\n' }, async ({ w, get, server }) => {
     await get('/')
     const sent: unknown[] = []
