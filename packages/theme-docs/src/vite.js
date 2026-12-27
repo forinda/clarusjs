@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'clarusjs/compiler'
 import { gitDates } from 'clarusjs/vite'
-import { CHUNK, termFile, tokens } from './search.js'
+import { CHUNK, termFile, terms } from './search.js'
 import { plan } from './versions.js'
 
 const ID = 'virtual:theme-docs/pages'
@@ -329,10 +329,12 @@ export function buildIndex(sections) {
     const weights = new Map()
     /** @type {Map<string, number>} */
     const uses = new Map()
-    for (const word of tokens(section.t)) uses.set(word, (uses.get(word) ?? 0) + 1)
+    for (const word of terms(section.t)) uses.set(word, (uses.get(word) ?? 0) + 1)
     // In the text a word counts at most 3 times: a long page repeating it doesn't outrank a heading.
     for (const [word, n] of uses) weights.set(word, Math.min(n, 3))
-    for (const word of tokens(section.h)) weights.set(word, (weights.get(word) ?? 0) + 10)
+    for (const word of terms(section.h)) weights.set(word, (weights.get(word) ?? 0) + 10)
+    // A word in the page's title ranks every section of the page (#914·13)
+    for (const word of new Set(terms(section.p))) weights.set(word, (weights.get(word) ?? 0) + 5)
     for (const [word, weight] of weights) {
       // No prototype: words like constructor and __proto__ are terms like any other.
       const shard = shards.get(termFile(word)) ?? shards.set(termFile(word), Object.create(null)).get(termFile(word))
