@@ -10,6 +10,16 @@ import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
 import { analyzeScript, checkServerGlobals, importedAs, lensesOfState, sharedStore, exprKind, firstStatement, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, useIds, type Signals } from './script.ts'
 import { propLocal } from './shared.ts'
 
+/** The first @for in a row's nodes (its branches, awaited content and slot fills too, not a nested @for's own rows). */
+const forIn = (nodes: TemplateNode[]): Extract<TemplateNode, { type: 'for' }> | null => {
+  for (const n of nodes) {
+    if (n.type === 'for') return n
+    const kids = n.type === 'element' || n.type === 'fill' ? [n.children] : n.type === 'if' ? n.branches.map((b) => b.children) : n.type === 'await' ? awaitLists(n) : []
+    for (const k of kids) { const f = forIn(k); if (f) return f }
+  }
+  return null
+}
+
 export type IRNode =
   | { kind: 'static'; html: string; /** The server leaves it out when a parent passed this attribute (#830 P3). */ unless?: string }
   | { kind: 'hole'; expr: string; reactive: boolean; index: number; json?: true; /** @internal Where it's written (its {{), for the source map (#884). */ at?: number } // index = -1 when not reactive; json: JSON-LD
@@ -635,6 +645,15 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         }
       }
       if (block >= 0 && node.track === null) warnings.push(new ClarusError('@for without track: rows are matched by position, so a row\'s state moves to another item when the list changes order; add track item.id (or another unique key)', file, source, node.start))
+      // #845 N4: kept by position, an outer row gets another item when the list changes order, and its inner @for finds
+      // none of its keys: every inner row is rebuilt (reverse 100 groups of 100: 50,000 nodes added and 50,000 removed).
+      if (block >= 0 && node.track !== null && ['$index', ...node.aliases.filter((x) => x.of === '$index').map((x) => x.name)].includes(node.track.trim())) {
+        const inner = forIn(node.children)
+        if (inner) {
+          const item = node.item.trim()
+          warnings.push(new ClarusError(`@for tracked by $index keeps rows by position: when ${node.list.trim()} changes order, each row gets another ${item}, and its inner @for (over ${inner.list.trim()}) rebuilds every row it holds; track ${item} by a key of its own, track ${item}.id`, file, source, node.start))
+        }
+      }
       loops.push({ item: node.item.trim(), list: node.list, index: node.aliases.find((a) => a.of === '$index')?.name, track: node.track, aliases: node.aliases })
       const nodes = lowerInto(node.children, `f${block}`, new Set([...parentLoop, node.item, ...FOR_IMPLICIT, ...node.aliases.map((a) => a.name)]))
       loops.pop()

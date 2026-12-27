@@ -672,6 +672,8 @@ test('#585: @for let aliases are typed as what they name; an inner $index on an 
 `,
   })
   expect(check({ root, typescript }).diagnostics).toEqual([
+    // #845 N4: the outer rows, kept by position, rebuild their inner rows on a reorder
+    expect.objectContaining({ line: 4, code: 'clarus', severity: 'warning', message: expect.stringContaining('@for tracked by $index keeps rows by position') }),
     expect.objectContaining({ line: 7, code: 'TS2339', message: expect.stringContaining("'length' does not exist on type 'number'") }),
   ])
   const wrong = project({
