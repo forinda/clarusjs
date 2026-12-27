@@ -6,6 +6,8 @@
 // line of the component.
 // ponytail: a handler written over several lines maps its first line only.
 
+import { MARK } from './shared.ts'
+
 /**
  * A version 3 source map, as Vite and browsers read it: `compile()`'s `map`, the script's lines and the template's
  * expressions mapped to the .tscl.
@@ -64,11 +66,13 @@ export function scriptSegments(source: string, code: string, track: { script: st
 /** A mapping: [generated line, generated column, source line, source column] (0-based); source line -1: maps to nothing. */
 export type Segment = [number, number, number, number]
 
-const MARK = /\/\*__cl_(?:at:(\d+)|end)\*\//g
 
 /** `code` without the emitters' markers (shared.ts mark()), and a segment for each: its expression, then nothing. */
 export function templateMarks(code: string, source: string): { code: string; segments: Segment[] } {
-  if (!code.includes('/*__cl_')) return { code, segments: [] }
+  MARK.lastIndex = 0
+  const any = MARK.test(code)
+  MARK.lastIndex = 0
+  if (!any) return { code, segments: [] }
   const starts = [0]
   for (let i = source.indexOf('\n'); i >= 0; i = source.indexOf('\n', i + 1)) starts.push(i + 1)
   const lineOf = (offset: number) => { let lo = 0, hi = starts.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid]! <= offset) lo = mid; else hi = mid - 1 } return lo }

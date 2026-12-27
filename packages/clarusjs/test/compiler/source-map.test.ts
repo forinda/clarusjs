@@ -200,3 +200,15 @@ test('#884: a fill\'s browser map leaves out the page\'s <script server> block; 
   expect(fill).toContain('{{ option * 2 }}')
   expect(compile(src, { file: 'page.tscl', target: 'server' }).map?.sourcesContent[0] ?? src).toContain('API_KEY')
 })
+
+// #1874 review: the markers are the compiler's own (a nonce no source can know): text shaped like one, written in the
+// template or in an expression's string, is kept as written.
+test('#1874 review: marker-shaped text in the template or in a string is kept', async () => {
+  const src = "<script>\n  let n = state(0)\n</script>\n<div><p>/*__cl_end*/ and /*__cl_at:3*/</p><button (click)=\"n++\">{{ '/*__cl_at:1*/' + n }}</button></div>\n"
+  for (const target of ['server', 'client'] as const) {
+    const out = compile(src, { file: 'm.tscl', target, clientUrl: '/m.js' })
+    if (target === 'server') expect(out.code).toContain('/*__cl_end*/ and /*__cl_at:3*/')
+    expect(out.code).toContain("'/*__cl_at:1*/' +")
+  }
+  expect(compile('<p>/*__cl_end*/</p>', { file: 's.tscl', target: 'server' }).code).toContain('/*__cl_end*/')
+})

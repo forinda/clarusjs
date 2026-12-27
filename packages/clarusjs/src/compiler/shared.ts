@@ -88,10 +88,16 @@ export function contextLines(ir: ComponentIR, incoming: string): string {
   return out
 }
 
+// The markers' nonce (#1874 review): chosen when the compiler loads, so no source holds one; text shaped like a marker
+// (in the template, in a string) stays as written.
+const NONCE = Math.random().toString(36).slice(2, 10)
+/** What marks a template expression for the source map, matched as a regex: `at:N` (where it's written) or `end`. */
+export const MARK = new RegExp(`\\/\\*__cl_${NONCE}_(?:at:(\\d+)|end)\\*\\/`, 'g')
+
 /**
  * `code` (a template expression as emitted) between the source map's markers (#884): `at` is where it's written in the
  * .tscl. compile() turns them into mappings and takes them out (source-map.ts, templateMarks), so no output keeps them.
  */
-export const mark = (at: number | undefined, code: string) => (at === undefined ? code : `/*__cl_at:${at}*/${code}/*__cl_end*/`)
+export const mark = (at: number | undefined, code: string) => (at === undefined ? code : `/*__cl_${NONCE}_at:${at}*/${code}/*__cl_${NONCE}_end*/`)
 /** `code` without mark()'s markers: for an emitter that reads its own output (emit-client.ts lazyRow). */
-export const unmark = (code: string) => code.replace(/\/\*__cl_(?:at:\d+|end)\*\//g, '')
+export const unmark = (code: string) => code.replace(MARK, '')
