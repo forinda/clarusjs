@@ -97,6 +97,11 @@ export type ThemeConfig = {
   brand: { text: string; accent?: string; logo?: string }
   /** The site's public address, for structured data (no trailing slash). */
   siteUrl?: string
+  /**
+   * The site's social card picture, a full URL or a path from the site's root (as the clarusjs plugin's `site.image`):
+   * each page's TechArticle JSON-LD says it as its image.
+   */
+  image?: string
   /** The pages' language, as `<html lang>` (default 'en'). */
   lang?: string
   /**

@@ -22,6 +22,7 @@ beforeAll(async () => {
   w('src/config.ts', `export const config = {
   brand: { text: 'acme', accent: '.dev' },
   siteUrl: 'https://acme.test',
+  image: '/og.png',
   lang: 'en-GB',
   learn: { section: 'learn', progress: '/learn/progress', layout: 'stacked' },
   codeGroups: 'scroll',
@@ -98,6 +99,12 @@ test('#852·12: the TechArticle has dateModified from the page\'s last commit, a
   // no commit known (outside git): no date rather than a wrong one
   expect(ld('guide/next')).not.toHaveProperty('dateModified')
   expect(ld('learn/one')).toMatchObject({ author: { '@type': 'Organization', name: 'acme' } })
+})
+
+// #852·4: config.image, the site's card picture, is the TechArticle's image too (absolute, as JSON-LD wants it)
+test('#852·4: the TechArticle\'s image is config.image, made absolute', () => {
+  const ld = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(readFileSync(resolve(root, 'dist/client/guide/start/index.html'), 'utf8'))![1]!)
+  expect(ld.image).toBe('https://acme.test/og.png')
 })
 
 test('header: brand, section links with the current one marked, social icon links, ⋯ menu, ☰ for the drawer', () => {

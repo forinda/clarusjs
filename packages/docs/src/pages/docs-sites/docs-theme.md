@@ -126,6 +126,7 @@ What the layout's `config` input takes (`import type { ThemeConfig } from '@clar
 | `brand` | `{ text, accent?, logo? }` | | The name in the header; `accent` is shown in the brand colour, `logo` before it |
 | `sections` | `Section[]` | | The header's sections, each with its sidebar `groups`; `menu` groups sections under one header button, `switch: false` leaves one out of the drawer's switch ([Sidebar](/docs-sites/sidebar)) |
 | `siteUrl` | `string` | | The public address, for each page's structured data (no trailing slash) |
+| `image` {since=0.19.0} | `string` | | The site's social card picture (a full URL, or a path from the site's root), as each page's structured data's `image`. Give it the plugin's `site.image` |
 | `lang` {since=0.13.0} | `string` | `'en'` | The pages' language, as `<html lang>` (`'en-GB'`, `'fr'`) |
 | `labels` {since=0.15.0} | `Partial<Labels>` | English | The theme's own text in the site's language: see [Translating the theme](#translating-the-theme) |
 | `social` | `{ label, href, icon }[]` | `[]` | Icon links at the right of the header and the bottom of the drawer; `icon` is `'github'`, `'npm'` or `'link'` |
