@@ -3226,6 +3226,25 @@ test('#370: the phone drawer as designed: Menu, a Learn / Guide switch, groups, 
   await expect(page).toHaveURL(/\/learn\//)
 })
 
+// The section switch wraps onto more rows when a site has more sections than fit: one row of eight pushed the drawer
+// (and the page) wider than a phone.
+test('the drawer\'s section switch wraps many sections instead of widening the drawer', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.goto('/guide/islands')
+  await page.locator('.td-menu-button').click()
+  const drawer = page.locator('#sidebar')
+  const sw = drawer.locator('.td-sidebar-switch')
+  await sw.evaluate((el) => { for (const t of ['Components', 'Reference', 'Deployment guides', 'API', 'Releases', 'Examples']) el.insertAdjacentHTML('beforeend', `<a href="/">${t}</a>`) })
+  expect(await drawer.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  const box = (await sw.boundingBox())!
+  for (const link of await sw.locator('a').all()) {
+    const b = (await link.boundingBox())!
+    expect(b.x).toBeGreaterThanOrEqual(box.x - 0.5)
+    expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 0.5)
+  }
+})
+
 test('#916: the phone drawer is modal: the page behind is inert, Tab stays in it, Escape returns to ☰', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/guide/islands')

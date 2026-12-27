@@ -41,12 +41,12 @@
       </svg>
     </button>
   </div>
-  <div class="td-sidebar-switch mb-3 auto-cols-fr grid-flow-col gap-1 rounded-[var(--ui-radius-lg,12px)] bg-surface p-1">
+  <div class="td-sidebar-switch mb-3 gap-1 rounded-[var(--ui-radius-lg,12px)] bg-surface p-1">
     @for (s of props.config.sections.filter((s) => s.switch !== false); track s.key) {
       <a
         [href]="s.href"
         [aria-current]="s.key === sectionKey(props.config.sections, props.path) ? 'true' : false"
-        class="rounded-[var(--ui-radius-md,8px)] py-2 text-center text-[length:var(--text-md)] font-semibold text-muted no-underline aria-[current=true]:bg-bg aria-[current=true]:text-accent aria-[current=true]:shadow-sm"
+        class="min-w-0 rounded-[var(--ui-radius-md,8px)] px-1 py-2 text-center text-[length:var(--text-md)] [overflow-wrap:anywhere] font-semibold text-muted no-underline aria-[current=true]:bg-bg aria-[current=true]:text-accent aria-[current=true]:shadow-sm"
         >{{ s.title }}</a
       >
     }

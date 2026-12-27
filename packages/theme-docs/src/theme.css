@@ -110,12 +110,6 @@
   .list-none {
     list-style-type: none;
   }
-  .auto-cols-fr {
-    grid-auto-columns: minmax(0, 1fr);
-  }
-  .grid-flow-col {
-    grid-auto-flow: column;
-  }
   .flex-col {
     flex-direction: column;
   }
@@ -219,6 +213,9 @@
   .p-3 {
     padding: calc(var(--spacing) * 3);
   }
+  .px-1 {
+    padding-inline: var(--spacing);
+  }
   .px-1\.5 {
     padding-inline: calc(var(--spacing) * 1.5);
   }
@@ -307,6 +304,9 @@
   .tracking-wider {
     --tw-tracking: var(--tracking-wider);
     letter-spacing: var(--tracking-wider);
+  }
+  .\[overflow-wrap\:anywhere\] {
+    overflow-wrap: anywhere;
   }
   .text-accent {
     color: var(--td-accent);
@@ -1401,6 +1401,7 @@
     }
     .td-sidebar-switch {
       display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 88px), 1fr));
     }
     .td-sidebar .td-group-icon {
       display: none;

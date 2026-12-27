@@ -438,7 +438,8 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--td-
   .td-sidebar-head button { @apply border-0 bg-transparent text-muted cursor-pointer; width: 44px; height: 44px; border-radius: var(--ui-radius-md, 8px); }
   /* Pinned to the bottom of the drawer, over the list as it scrolls (the drawer's 16px bottom padding included). */
   .td-sidebar-links { display: flex; flex-wrap: wrap; position: sticky; bottom: -16px; margin: auto -12px -16px; padding: 12px 16px 16px; background: var(--td-sidebar-bg); }
-  .td-sidebar-switch { display: grid; }
+  /* Two sections share one row; more wrap onto further rows, never wider than the drawer */
+  .td-sidebar-switch { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 88px), 1fr)); }
   /* The drawer (#370): no search box (the header's button is there) or icons; taller rows, the same 14px text. */
   .td-sidebar .td-group-icon { display: none; }
   .td-sidebar summary { padding-block: 10px; }
