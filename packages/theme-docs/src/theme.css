@@ -854,7 +854,7 @@
     max-width: var(--td-wide-width);
   }
   .td-docs .td-content :is(p, ul, ol, blockquote) {
-    max-width: 70ch;
+    max-width: var(--content-measure, 70ch);
   }
   .td-sidebar {
     position: sticky;
