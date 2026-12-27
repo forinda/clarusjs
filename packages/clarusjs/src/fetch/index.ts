@@ -149,8 +149,12 @@ type Fetcher<T> = (ctx: { signal: AbortSignal }) => T | Promise<T> | undefined |
  * @see https://clarusjs.com/reference/fetch#resource
  */
 export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {}): Resource<T> {
-  const value = state<T | undefined>(options.initial)
-  const loading = state(!browser && options.initial === undefined)
+  // #838: on the server, a key this render seeded (seed() in load(), a loader or <script server>) renders the seed, as
+  // the browser starts from it
+  let start = options.initial
+  if (!browser && options.key && start === undefined) try { start = (globalThis as { __clScope?: { seeded?(key: unknown, hash: (k: unknown) => string): T | undefined } }).__clScope?.seeded?.(untrack(options.key), hash) } catch {} // a key that throws: loading
+  const value = state<T | undefined>(start)
+  const loading = state(!browser && start === undefined)
   const error = state<unknown>(undefined)
   const tick = state(0) // refetch(): makes the effect run again, so the fetcher's signals are tracked anew
   let controller: AbortController | undefined
