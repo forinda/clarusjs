@@ -98,7 +98,11 @@ test('#915·6: an ejected part builds; a changed theme part is reported until th
   writeFileSync(resolve(s.root, file), text.replace(/\(([0-9a-f]{12})\)/, '(000000000000)'))
   await build()
   expect(warnings.filter((w) => w.includes('changed since'))).toEqual([expect.stringMatching(/src\/theme\/header\.tscl was copied from the theme's parts\/header\.tscl/)])
-  restamp(resolve(s.root, file))
+  // #1872 review: the warning names the revision to compare with, and --stamp takes it: another one marks nothing
+  const revision = /--revision ([0-9a-f]{12})/.exec(warnings.find((w) => w.includes('changed since'))!)![1]!
+  expect(() => restamp(resolve(s.root, file), 'ffffffffffff')).toThrow(/is revision [0-9a-f]{12} now, not ffffffffffff/)
+  expect(readFileSync(resolve(s.root, file), 'utf8')).toContain('(000000000000)')
+  restamp(resolve(s.root, file), revision)
   warnings.length = 0
   await build()
   expect(warnings.filter((w) => w.includes('changed since'))).toEqual([])

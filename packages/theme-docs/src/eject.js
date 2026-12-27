@@ -59,8 +59,10 @@ export function staleCopies(overrides, root) {
     const m = STAMP.exec(readFileSync(file, 'utf8'))
     if (!m) continue
     const now = join(PARTS_DIR, m[2])
-    if (existsSync(now) && hashOf(readFileSync(now, 'utf8')) !== m[3]) {
-      out.push(`themeDocs: ${relative(root, file)} was copied from the theme's parts/${m[2]} in ${m[1]}, which has changed since (now ${version()}): compare the two (node_modules/@clarusjs/theme-docs/src/parts/${m[2]}), then update the stamp's first line with clarusjs-docs-eject --stamp`)
+    const revision = existsSync(now) && hashOf(readFileSync(now, 'utf8'))
+    if (revision && revision !== m[3]) {
+      // the revision it names is the one to compare with: --stamp takes it, so a theme changed again since isn't marked seen
+      out.push(`themeDocs: ${relative(root, file)} was copied from the theme's parts/${m[2]} in ${m[1]}, which has changed since (now ${version()}, revision ${revision}): compare the two (node_modules/@clarusjs/theme-docs/src/parts/${m[2]}), then mark the copy current with clarusjs-docs-eject --stamp ${relative(root, file)} --revision ${revision}`)
     }
   }
   return out
@@ -69,13 +71,17 @@ export function staleCopies(overrides, root) {
 /**
  * Marks a copied part as up to date with the installed theme, once you've compared it with the theme's part: its
  * first line gets the current version and the part's current text. Returns the part's file name.
+ * `revision` is the one you compared with, as the build's warning names it (#1872 review): if the installed part is
+ * another by now, nothing is marked.
  * @param {string} file the copy
+ * @param {string} revision
  */
-export function restamp(file) {
+export function restamp(file, revision) {
   const text = readFileSync(file, 'utf8')
   const m = STAMP.exec(text)
   if (!m) throw new Error(`clarusjs-docs-eject: ${file} has no stamp (its first line says which part it was copied from)`)
   const now = readFileSync(join(PARTS_DIR, m[2]), 'utf8')
+  if (revision !== hashOf(now)) throw new Error(`clarusjs-docs-eject: the theme's parts/${m[2]} is revision ${hashOf(now)} now, not ${revision}: compare the copy with it again, then --stamp it with that revision`)
   writeFileSync(file, text.replace(/^[^\n]*/, `{{-- ejected from @clarusjs/theme-docs ${version()}, parts/${m[2]} (${hashOf(now)}): yours to edit; the build says when the theme's part changes --}}`))
   return m[2]
 }

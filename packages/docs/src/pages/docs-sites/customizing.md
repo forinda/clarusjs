@@ -91,13 +91,13 @@ The names are `header`, `sidebar`, `contents`, `pageFooter` and `footer`. Your f
 npx clarusjs-docs-eject header          # to src/theme/header.tscl; --to <path> for another place
 ```
 
-The copy's imports point at the package (`@clarusjs/theme-docs/search.tscl`), so it builds as it is, and the command prints the `components` line to add. Its first line records the theme's version and the part as it was. When an upgrade changes that part, `vite build` and the dev server warn, naming the file to compare yours with. Once you've brought over what you want, mark the copy current:
+The copy's imports point at the package (`@clarusjs/theme-docs/search.tscl`), so it builds as it is, and the command prints the `components` line to add. Its first line records the theme's version and the part as it was. When an upgrade changes that part, `vite build` and the dev server warn, naming the file to compare yours with and its revision. Once you've brought over what you want, mark the copy current with that revision:
 
 ```sh
-npx clarusjs-docs-eject --stamp src/theme/header.tscl
+npx clarusjs-docs-eject --stamp src/theme/header.tscl --revision 3f2a9c01b7de
 ```
 
-A copy uses the theme's internals (its other files and class names), which can change in any release: the warning is your cue to look. To add to a part rather than change it, a slot is lighter: nothing to keep up to date.
+If the theme changed again in between (another upgrade), the revision no longer matches and nothing is marked: compare again. A copy uses the theme's internals (its other files and class names), which can change in any release: the warning is your cue to look. To add to a part rather than change it, a slot is lighter: nothing to keep up to date.
 
 ## Tokens
 

@@ -3,7 +3,9 @@
 //
 //   clarusjs-docs-eject <part> [--to <path>]   copy the part (header, sidebar, contents, pageFooter, footer) to
 //                                              src/theme/<file>.tscl, its imports pointed at the package
-//   clarusjs-docs-eject --stamp <file>         after comparing a copy with the theme's changed part: mark it current
+//   clarusjs-docs-eject --stamp <file> --revision <hash>
+//                                              after comparing a copy with the theme's changed part (the revision
+//                                              the build's warning names): mark it current
 // @see https://clarusjs.com/docs-sites/customizing#replacing-a-part
 import { eject, PARTS, restamp } from './eject.js'
 
@@ -12,10 +14,12 @@ const value = (/** @type {string} */ name) => (args.includes(name) ? args[args.i
 try {
   const stamp = value('--stamp')
   if (stamp) {
-    console.log(`${stamp}: marked current with the theme's parts/${restamp(stamp)}`)
+    const revision = value('--revision')
+    if (!revision) throw new Error('clarusjs-docs-eject --stamp: say which revision you compared the copy with, --revision <hash>, as the build\'s warning names it')
+    console.log(`${stamp}: marked current with revision ${revision} of the theme's parts/${restamp(stamp, revision)}`)
   } else {
     const key = args.find((a) => !a.startsWith('--') && a !== value('--to'))
-    if (!key) throw new Error(`usage: clarusjs-docs-eject <part> [--to <path>] | --stamp <file>; the parts are ${Object.keys(PARTS).join(', ')}`)
+    if (!key) throw new Error(`usage: clarusjs-docs-eject <part> [--to <path>] | --stamp <file> --revision <hash>; the parts are ${Object.keys(PARTS).join(', ')}`)
     const file = eject(key, process.cwd(), value('--to'))
     console.log(`Copied the ${key} part to ${file}. Use it in vite.config.ts:\n\n  themeDocs({ components: { ${key}: '/${file}' } })`)
   }
