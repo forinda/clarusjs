@@ -43,7 +43,18 @@ function* expressions(nodes: TemplateNode[]): Generator<string> {
     else if (n.type === 'for') { if (n.transition?.name) yield n.transition.name; if (n.transition?.options) yield n.transition.options; yield n.list; if (n.track) yield n.track; yield* expressions(n.children); if (n.empty) yield* expressions(n.empty) }
     else if (n.type === 'fill') yield* expressions(n.children)
     else if (n.type === 'await') { yield n.expr; for (const kids of [n.pending, ...(n.then ? [n.then.children] : []), ...(n.catch ? [n.catch.children] : [])]) yield* expressions(kids) }
+    else if (n.type !== 'text' && n.type !== 'raw') yield* unknown(n)
   }
+}
+
+/**
+ * A node type from a newer clarusjs minor (#1043: the syntax tree grows additively): every text field may be an
+ * expression, and arrays hold its child nodes. Reading too much only keeps a name from being reported as unused.
+ */
+function* unknown(value: unknown): Generator<string> {
+  if (typeof value === 'string') yield value
+  else if (Array.isArray(value)) for (const v of value) yield* (v && typeof v === 'object' && 'type' in v ? expressions([v as TemplateNode]) : unknown(v))
+  else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) if (k !== 'type') yield* unknown(v)
 }
 
 /** The text ESLint parses: the script where it is, everything else spaces (line breaks kept). */
