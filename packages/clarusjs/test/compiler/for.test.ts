@@ -200,6 +200,10 @@ test('#845 N4: an island @for tracked by $index whose rows hold a @for warns tha
   expect(warn('<ul>@for (g of groups; track $index) { <li><ol>@for (it of g.items; track it.id) { <li>{{ it.id }}</li> }</ol></li> }</ul>')).toEqual([
     'x.tscl:4:5 @for tracked by $index keeps rows by position: when groups changes order, each row gets another g, and its inner @for (over g.items) rebuilds every row it holds; track g by a key of its own, track g.id',
   ])
+  // #1878 review: in parentheses, the same key
+  expect(warn('<ul>@for (g of groups; track ($index)) { <ol>@for (it of g.items; track it.id) { <li></li> }</ol> }</ul>')).toHaveLength(1)
+  expect(warn('<ul>@for (g of groups; track ( (i) ); let i = $index) { <ol>@for (it of g.items; track it.id) { <li></li> }</ol> }</ul>')).toHaveLength(1)
+  expect(warn('<ul>@for (g of groups; track ($index) + g.id; let i = $index) { <ol>@for (it of g.items; track it.id) { <li></li> }</ol> }</ul>')).toEqual([])
   // an alias of $index is the same key; an inner @for in a branch counts
   expect(warn('<ul>@for (g of groups; track i; let i = $index) { @if (g.items.length) { <ol>@for (it of g.items; track it.id) { <li></li> }</ol> } }</ul>')).toHaveLength(1)
   // keyed by the item, a flat list, or a loop that renders only on the server: nothing

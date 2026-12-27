@@ -10,6 +10,13 @@ import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
 import { analyzeScript, checkServerGlobals, importedAs, lensesOfState, sharedStore, exprKind, firstStatement, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, useIds, type Signals } from './script.ts'
 import { propLocal } from './shared.ts'
 
+/** An expression without the parentheses around it: `( (i) )` is `i` (a name in parentheses is the same key). */
+const unwrapped = (e: string): string => {
+  let t = e.trim()
+  while (t.startsWith('(') && t.endsWith(')')) t = t.slice(1, -1).trim() // `(a) + (b)` gives no name: never a match
+  return t
+}
+
 /** The first @for in a row's nodes (its branches, awaited content and slot fills too, not a nested @for's own rows). */
 const forIn = (nodes: TemplateNode[]): Extract<TemplateNode, { type: 'for' }> | null => {
   for (const n of nodes) {
@@ -647,7 +654,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       if (block >= 0 && node.track === null) warnings.push(new ClarusError('@for without track: rows are matched by position, so a row\'s state moves to another item when the list changes order; add track item.id (or another unique key)', file, source, node.start))
       // #845 N4: kept by position, an outer row gets another item when the list changes order, and its inner @for finds
       // none of its keys: every inner row is rebuilt (reverse 100 groups of 100: 50,000 nodes added and 50,000 removed).
-      if (block >= 0 && node.track !== null && ['$index', ...node.aliases.filter((x) => x.of === '$index').map((x) => x.name)].includes(node.track.trim())) {
+      if (block >= 0 && node.track !== null && ['$index', ...node.aliases.filter((x) => x.of === '$index').map((x) => x.name)].includes(unwrapped(node.track))) {
         const inner = forIn(node.children)
         if (inner) {
           const item = node.item.trim()
