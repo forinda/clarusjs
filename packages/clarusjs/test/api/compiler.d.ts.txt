@@ -80,6 +80,7 @@ export type CompileResult = {
     stateful: boolean;
     css: string;
     warnings: ClarusError[];
+    map?: SourceMap;
 };
 
 // COMPONENT_DIRS
@@ -209,6 +210,10 @@ export declare function parse(source: string, file: string): ParsedFile;
 
 // ParsedFile
 export type ParsedFile = {
+    comments?: [
+        number,
+        number
+    ][];
     inputs: InputDecl[];
     events: EventDecl[];
     contexts: InputDecl[];
@@ -254,6 +259,15 @@ export type ParsedFile = {
         tagStart?: number;
     };
     nodes: TemplateNode[];
+};
+
+// SourceMap
+export type SourceMap = {
+    version: 3;
+    sources: string[];
+    sourcesContent: string[];
+    names: string[];
+    mappings: string;
 };
 
 // TemplateNode

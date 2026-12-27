@@ -74,7 +74,7 @@ A small `mount` helper does the same for one island, without the loader: it puts
 
 - **Interact** with the DOM: `button.click()`, or Testing Library and `user-event` if you use them.
 - **`unmount()`** removes the island and stops its effects (the attach runs inside `scope()`), so tests don't leak into each other.
-- **Slots and render options** go after the props, as `render` takes them: `mount(server, client, { title: 'Billing' }, { default: '<p>Due</p>' }, { class: 'wide' })`.
+- **Slots and render options** go after the props, as `render` takes them, and are typed by it (`Parameters<S['render']>`), so a wrong prop is a `clarusjs check` error: `mount(server, client, { title: 'Billing' }, { default: '<p>Due</p>' }, { class: 'wide' })`.
 - **`update?.(props)`** gives the island new props, as a parent re-rendering it would. It's `undefined` when the island's attach returns none.
 - `mount` attaches right away: an island's attach mode (`visible`, `interaction`) and its `data-cl-ready` attribute belong to the page's loader, which it skips.
 
@@ -150,7 +150,7 @@ jobs:
 
 `pnpm/action-setup` fails when `package.json` has no `packageManager` field (`"packageManager": "pnpm@10.0.0"`); without one, give the version in the step: `with: { version: 10 }`.
 
-`clarusjs check` type-checks the tests in `src/` as well: a `render()` called with a prop the component doesn't take is an error. Props passed to an `x.tscl?render` import aren't checked, so test what a component renders in a `node` test, which imports `x.tscl`. For your editor, add `.clarusjs/render.d.ts` (written by `clarusjs check`) to your tsconfig's `include`, next to `views.d.ts`.
+`clarusjs check` type-checks the tests in `src/` as well: a `render()` called with a prop the component doesn't take is an error. So are props passed to an `x.tscl?render` import {since=0.43.0}, except on Windows, where a file name can't hold the `?` the check needs, and under `"moduleResolution": "NodeNext"`, which adds no extension to look it up: there they aren't checked, so test what a component renders in a `node` test, which imports `x.tscl`. For your editor, add `.clarusjs/render.d.ts` (written by `clarusjs check`) to your tsconfig's `include`, next to `views.d.ts`.
 
 Run `clarusjs check` rather than plain `tsc`: `tsc` can't resolve a test's `.tscl` imports (TS2307) unless TypeScript 7.1's content mapper is set up. See [plain tsc](./type-checking.md#plain-tsc).
 

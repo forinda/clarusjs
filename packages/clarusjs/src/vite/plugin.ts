@@ -737,7 +737,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           if (command === 'build' && consumer === 'server' && !renderQuery && inPages(rel) && isPageFile(`/${rel}`)) {
             (compiling ??= progress('compiling pages', files.pages(root).length, { logger: this.environment.logger, live: false })).tick(rel)
           }
-          return { code: out.code, map: null, moduleType: 'js' }
+          // #884 P2: the script's lines map to the .tscl (stack traces, DevTools); the rest maps to nothing
+          return { code: out.code, map: out.map ?? null, moduleType: 'js' }
         } catch (err) {
           if (err instanceof ClarusError) this.error(err.message)
           throw err

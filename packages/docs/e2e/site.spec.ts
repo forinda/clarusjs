@@ -358,10 +358,13 @@ test('#1380: the theme toggle has two states, light and dark: it starts from the
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/guide/islands')
   await expect(island).toHaveAttribute('data-cl-ready', '')
-  await expect(toggle).toHaveAccessibleName('Light theme (switch to dark)')
+  // #916·9: one name, "Dark theme"; whether it's on is the button's pressed state
+  await expect(toggle).toHaveAccessibleName('Dark theme')
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   await expect(html).not.toHaveAttribute('data-theme', /.+/)
   await page.emulateMedia({ colorScheme: 'dark' })
-  await expect(toggle).toHaveAccessibleName('Dark theme (switch to light)')
+  await expect(toggle).toHaveAccessibleName('Dark theme')
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await page.emulateMedia({ colorScheme: 'light' })
   // A click flips it, there and back: never a third state
   await toggle.click()
@@ -377,13 +380,13 @@ test('#1380: the theme toggle has two states, light and dark: it starts from the
   await expect(island).toHaveAttribute('data-cl-ready', '')
   await expect(html).toHaveAttribute('data-theme', 'dark')
   await page.emulateMedia({ colorScheme: 'light' })
-  await expect(toggle).toHaveAccessibleName('Dark theme (switch to light)')
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   // A choice saved by the old three-state toggle ("system") counts as no choice
   await page.evaluate(() => localStorage.setItem('clarusjs-theme', 'system'))
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.reload()
   await expect(island).toHaveAttribute('data-cl-ready', '')
-  await expect(toggle).toHaveAccessibleName('Dark theme (switch to light)')
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await toggle.click()
   await expect(html).toHaveAttribute('data-theme', 'light')
 })
@@ -627,7 +630,7 @@ test('the generated Netlify function serves only the server routes', async () =>
   const fn = readFileSync(new URL('../.netlify/v1/functions/clarusjs-server.mjs', import.meta.url), 'utf8')
   expect(fn).toContain('import handler from "../../../dist/server/index.mjs"')
   // The pages and endpoints, each with its fragment path (endpoints have none: a 404).
-  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-bucket/:key","/api/demo-bucket/:key/","/api/demo-bucket/:key/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-events","/api/demo-events/","/api/demo-events/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-file","/api/demo-file/","/api/demo-file/index.frag.html","/api/demo-greet","/api/demo-greet/","/api/demo-greet/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-order","/api/demo-order/","/api/demo-order/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-presign","/api/demo-presign/","/api/demo-presign/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-report-run","/api/demo-report-run/","/api/demo-report-run/index.frag.html","/api/demo-rest/:path+","/api/demo-rest/:path+/","/api/demo-rest/:path+/index.frag.html","/api/demo-rows","/api/demo-rows/","/api/demo-rows/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-team","/api/demo-team/","/api/demo-team/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/demos/client-members/__data.json","/demos/page-data","/demos/page-data/","/demos/page-data/index.frag.html","/demos/persist","/demos/persist/","/demos/persist/index.frag.html","/demos/sign-in-elsewhere","/demos/sign-in-elsewhere/","/demos/sign-in-elsewhere/index.frag.html","/demos/signup","/demos/signup/","/demos/signup/index.frag.html","/demos/slow-report","/demos/slow-report/","/demos/slow-report/index.frag.html","/members","/members/","/members/index.frag.html","/server-demo","/server-demo/","/server-demo/index.frag.html"],"preferStatic":true}')
+  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-bucket/:key","/api/demo-bucket/:key/","/api/demo-bucket/:key/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-events","/api/demo-events/","/api/demo-events/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-file","/api/demo-file/","/api/demo-file/index.frag.html","/api/demo-greet","/api/demo-greet/","/api/demo-greet/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-order","/api/demo-order/","/api/demo-order/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-presign","/api/demo-presign/","/api/demo-presign/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-report-run","/api/demo-report-run/","/api/demo-report-run/index.frag.html","/api/demo-rest/:path+","/api/demo-rest/:path+/","/api/demo-rest/:path+/index.frag.html","/api/demo-rows","/api/demo-rows/","/api/demo-rows/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-team","/api/demo-team/","/api/demo-team/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/demos/client-members/__data.json","/demos/offline/me","/demos/offline/me/","/demos/offline/me/index.frag.html","/demos/page-data","/demos/page-data/","/demos/page-data/index.frag.html","/demos/persist","/demos/persist/","/demos/persist/index.frag.html","/demos/sign-in-elsewhere","/demos/sign-in-elsewhere/","/demos/sign-in-elsewhere/index.frag.html","/demos/signup","/demos/signup/","/demos/signup/index.frag.html","/demos/slow-report","/demos/slow-report/","/demos/slow-report/index.frag.html","/members","/members/","/members/index.frag.html","/server-demo","/server-demo/","/server-demo/index.frag.html"],"preferStatic":true}')
 })
 
 test('client tour: rendered in the browser, navigated without reloads, islands attached', async ({ page }) => {
@@ -692,7 +695,7 @@ test('fragment navigation: no reloads, title and sidebar follow, the theme toggl
   await page.goto('/guide/holes')
   const toggle = page.locator('[data-cl-persist="theme"] cl-island')
   await expect(toggle).toHaveAttribute('data-cl-ready', '')
-  await toggle.locator('button').click() // system → light
+  await toggle.locator('button').click() // the system's light → dark
   await page.evaluate(() => { (window as { __kept?: Element | null }).__kept = document.querySelector('[data-cl-persist="theme"] cl-island') })
 
   await page.locator('.td-sidebar a[href="/guide/lists"]').click()
@@ -700,9 +703,9 @@ test('fragment navigation: no reloads, title and sidebar follow, the theme toggl
   await expect(page.locator('h1')).toHaveText('Lists')
   await expect(page).toHaveTitle('Lists · clarusjs')
   await expect(page.locator('.td-sidebar a[aria-current="page"]')).toHaveText('Lists')
-  // The same toggle element, still on "light".
+  // The same toggle element, still on dark.
   expect(await page.evaluate(() => (window as { __kept?: Element | null }).__kept === document.querySelector('[data-cl-persist="theme"] cl-island'))).toBe(true)
-  await expect(toggle.locator('button')).toHaveAccessibleName(/light/)
+  await expect(toggle.locator('button')).toHaveAttribute('aria-pressed', 'true')
 
   // Islands on the new page attach: the package-manager tabs on Getting started.
   await page.locator('.td-sidebar a[href="/guide/getting-started"]').click()
@@ -5733,6 +5736,21 @@ test('#921 offline: the demo service worker saves its pages; offline, a link swa
   await context.setOffline(false)
   await page.goto('/guide/offline')
   expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull()
+})
+
+// #923·4: a page rendered for the visitor (it reads a cookie) is sent private, no-store, and the worker never keeps it:
+// signed out and offline, nobody opens it with the last visitor's name on it
+test('#923·4 offline: the worker never keeps a personal page; signed out and offline, it isn\'t there', async ({ page, context, baseURL }) => {
+  await page.goto('/demos/offline/one')
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  await context.addCookies([{ name: 'offline-demo-name', value: 'alice', url: baseURL! }])
+  const answer = await page.goto('/demos/offline/me')
+  expect(answer!.headers()['cache-control']).toBe('private, no-store')
+  await expect(page.locator('.who')).toHaveText('Signed in as alice.')
+  await context.clearCookies()
+  await context.setOffline(true)
+  await expect(page.goto('/demos/offline/me')).rejects.toThrow()
+  await context.setOffline(false)
 })
 
 test('#921 offline: arrived by a link from the guide (a swapped-in page), the demo still ends up saved and controlled', async ({ page, context }) => {

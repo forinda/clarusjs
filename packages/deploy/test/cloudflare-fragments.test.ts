@@ -27,11 +27,14 @@ async function get(client: string, path: string, mode: 'auto-trailing-slash' | '
   } finally { await mf.dispose() }
 }
 
-test('without the rules, Cloudflare redirects a fragment file (what broke fragment navigation)', async () => {
+// Each get() boots a Miniflare: three in one test passed 5 s on a Windows runner (#1873), so these get a limit sized for a hang
+const boots = { timeout: 60_000 }
+
+test('without the rules, Cloudflare redirects a fragment file (what broke fragment navigation)', boots, async () => {
   expect(await get(site(), '/blog/post/index.frag.html')).toEqual([307, '/blog/post/index.frag'])
 })
 
-test('with fragments on, index.frag.html is served as it is, at the root and below; pages still redirect as before', async () => {
+test('with fragments on, index.frag.html is served as it is, at the root and below; pages still redirect as before', boots, async () => {
   const client = site('/old /new 301\n/* /index.html 200\n')
   writeCloudflareWorker(client, client, [], '/', true)
   writeCloudflareWorker(client, client, [], '/', true) // a second build adds nothing

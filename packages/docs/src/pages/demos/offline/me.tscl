@@ -1,0 +1,15 @@
+@import docsLayout from '~/layouts/docs.tscl'
+<script lang="ts">
+  const { name } = defProps<{ name?: string }>(() => ({ name: '' }))
+</script>
+
+<docs-layout [title]="'Offline demo, your page'" [path]="'/demos/offline/me'" [description]="'A personal page the offline demo\'s service worker never keeps.'">
+  <cl-head><meta name="robots" content="noindex"></cl-head>
+  <h1>Offline demo, your page</h1>
+  <p class="td-lead">Rendered for you on the server, so the service worker never keeps it: offline, this page isn't there.</p>
+  @if (name) {
+    <p class="who">Signed in as {{ name }}.</p>
+  } @else {
+    <p class="who">Not signed in.</p>
+  }
+</docs-layout>

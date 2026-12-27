@@ -5,7 +5,7 @@ import { valueClause } from './parse.ts'
 import { rewriteServer, serverModels, useIdNames } from './script.ts'
 import { contextLines, contextName, indentScript, inputsLine, propKey, propLocal, renderName } from './shared.ts'
 
-export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = false, loader?: string, classMerge = false, fillUrl?: (index: number) => string | undefined): string {
+export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = false, loader?: string, classMerge = false, fillUrl?: (index: number) => string | undefined, track: { script: string; emitted: string } = { script: '', emitted: '' }): string {
   // A folder layout's fills for the layouts around it (#850 P2): its `fills` export, by each layout's specifier.
   const given = ir.nodes.filter((n): n is Extract<typeof n, { kind: 'component' }> => n.kind === 'component' && n.name.startsWith('__cl_fills_'))
   if (given.length) ir = { ...ir, nodes: ir.nodes.filter((n) => !given.includes(n as never)), imports: ir.imports.filter((i) => !i.name.startsWith('__cl_fills_')) }
@@ -107,7 +107,8 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   if (used.includes('d: __cl_d')) pre += `  const __cl_d = __cl_depth(__cl_opts, ${JSON.stringify(ir.name)});\n`
   // #833: no parent island on the server: emit() does nothing.
   if (ir.sends) pre += `  const emit = () => true;\n`
-  if (ir.script) pre += indentScript(script)
+  // the script's copy, for its source map (#884 P2)
+  if (ir.script) { track.script = script; track.emitted = indentScript(script); pre += track.emitted }
   for (const l of kept) pre += `  ${l} = __cl_s_${l}.get();\n` // what the template reads: the model's value now
   if (ir.server) pre += indentScript(ir.server.body)
   out += head + checks + pre

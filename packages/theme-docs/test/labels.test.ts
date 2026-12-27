@@ -87,7 +87,8 @@ test('#1671: the theme toggle\'s title and name each carry their own language', 
   const button = /<button[^>]*class="td-theme-toggle[^"]*"[^>]*>[\s\S]*?<\/button>/.exec(html)![0]
   expect(button).toMatch(/title="Thème clair"/)
   expect(button).not.toMatch(/<button[^>]*lang="en"/) // the button (its title) is the site's language
-  expect(button).toMatch(/<span class="td-visually-hidden" lang="en">Light theme \(switch to dark\)<\/span>/)
+  expect(button).toMatch(/<span class="td-visually-hidden" lang="en">Dark theme<\/span>/) // #916·9: its name; pressed is its state
+  expect(button).toMatch(/aria-pressed="false"/)
 })
 
 test("#1727: a lesson's controls say the site's labels; what it leaves out stays English, marked lang=\"en\"", () => {

@@ -64,6 +64,10 @@ export type ComponentIR = {
   passedBound?: string[] | '*'
   imports: ImportDecl[]
   script?: string // without its import statements, which are in scriptImports
+  /** Where the script's code starts in the .tscl (#884 P2: its source map). */
+  scriptStart?: number
+  /** @internal The template's `{{-- --}}` comments (ParsedFile.comments), blanked in the source map's copy of the source. */
+  comments?: [number, number][]
   scriptImports: string[]
   /** The script calls effect() without importing it. */
   effect?: true
@@ -1166,6 +1170,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     ...(options.passedBound ? { passedBound: options.passedBound } : {}),
     imports: parsed.imports,
     script: parsed.script ? split.body : undefined,
+    ...(parsed.script ? { scriptStart: parsed.script.start } : {}),
+    ...(parsed.comments ? { comments: parsed.comments } : {}),
     scriptImports: split.imports.map((imp) => imp.text),
     // effect() without an import (like state() and derived()): the client imports it, the server makes it a no-op
     ...(parsed.script && usesRuntime(split.body, split.imports.map((imp) => imp.text), 'effect') ? { effect: true as const } : {}),

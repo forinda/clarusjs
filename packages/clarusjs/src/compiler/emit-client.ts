@@ -13,7 +13,7 @@ const atPlace = (nodes: IRNode[], params: string, body: string, cx = places(node
 const placed = (all: IRNode[]) => all.some((x) => (x.kind === 'for' || x.kind === 'if' || x.kind === 'await') && x.block >= 0 && places([x]))
 
 /** `hot`: in dev, the module that swaps a changed island in place (#53); its updates are accepted. */
-export function emitClient(ir: ComponentIR, hot?: string): string {
+export function emitClient(ir: ComponentIR, hot?: string, track: { script: string; emitted: string } = { script: '', emitted: '' }): string {
   if (!ir.stateful) return 'export {}\n'
   const kinds = new Set(ir.signals.values())
   const signals = ir.signals // #830: defProps<T>() inputs under their __cl_ locals (ir.ts keys them so)
@@ -136,7 +136,8 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   out += inputsLine({ ...ir, inputs: ir.inputs.filter((i) => !inputs.includes(i)) })
   // defProps<T>(): an object of getters, so props.name reads the input's current value (and tracks it in effects)
   if (ir.props) out += `  const ${ir.props.name} = { ${ir.props.keys.map((k) => `get ${propKey(k)}() { return ${rewriteClientExpr(propLocal(ir, k), signals)} }`).join(', ')} };\n`
-  if (ir.script) out += indentScript(script)
+  // the script's copy, for its source map (#884 P2)
+  if (ir.script) { track.script = script; track.emitted = indentScript(script); out += track.emitted }
   const lines = wiring(ir, ir.nodes, undefined, '__cl_root', signals, 0)
   if (lines.length) out += '\n' + lines.map((l) => `  ${l};\n`).join('')
   // New props from a parent island: each input follows (the loader keeps this, and the parent calls it in place).
