@@ -2,6 +2,7 @@
 <script lang="ts">
   import type { ThemeConfig } from './nav.ts'
   import { isHome } from './keys.ts'
+  import { updatedOf } from './nav.ts'
   const props = defProps<{
     config: ThemeConfig
     title: string
@@ -9,6 +10,8 @@
     url?: string
     /** A tool page (the layout's `app`): a website to social cards, not an article. */
     app?: boolean
+    /** The page's route in `config.pages`, when it isn't `url` (a Markdown page's source), for its last commit. */
+    source?: string
   }>(() => ({ description: '', url: '/' }))
 </script>
 
@@ -41,8 +44,13 @@
   home page puts website back (#1844 review).
 --}}
 <meta property="og:type" content="{{ props.app || isHome(props.url ?? '/') || props.url === '/404' || props.url === '/500' ? 'website' : 'article' }}" />
+{{--
+  #852·12: when the page last changed (its last commit, as "Last updated" shows; none outside git) and who wrote it:
+  the site, as an Organization. No image: the social image is the clarusjs plugin's site.image, which a page can't see.
+  In the template: a function in the script would make this an island.
+--}}
 @if (props.config.siteUrl) {
   <script type="application/ld+json">
-    {{ { '@context': 'https://schema.org', '@type': 'TechArticle', headline: props.title, description: props.description, url: `${props.config.siteUrl}${props.url === '/' ? '' : props.url}` } }}
+    {{ { '@context': 'https://schema.org', '@type': 'TechArticle', headline: props.title, description: props.description, url: `${props.config.siteUrl}${props.url === '/' ? '' : props.url}`, ...(updatedOf(props.config, props.source || props.url || '/') ? { dateModified: updatedOf(props.config, props.source || props.url || '/')!.iso } : {}), author: { '@type': 'Organization', name: props.config.brand.text, url: props.config.siteUrl } } }}
   </script>
 }

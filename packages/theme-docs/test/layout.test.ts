@@ -21,6 +21,7 @@ beforeAll(async () => {
   symlinkSync(resolve(import.meta.dirname, '../node_modules/clarusjs'), resolve(root, 'node_modules/clarusjs'), 'junction')
   w('src/config.ts', `export const config = {
   brand: { text: 'acme', accent: '.dev' },
+  siteUrl: 'https://acme.test',
   lang: 'en-GB',
   learn: { section: 'learn', progress: '/learn/progress', layout: 'stacked' },
   codeGroups: 'scroll',
@@ -87,6 +88,16 @@ test('#852·3: a page or lesson is an article to social cards (og:type), as its 
     const built = readFileSync(resolve(root, `dist/client/${page}`), 'utf8')
     expect(built.match(/<meta property="og:type" content="[^"]*">/g), page).toEqual(['<meta property="og:type" content="website">'])
   }
+})
+
+// #852·12: the TechArticle says when the page last changed (its last commit, as "Last updated" shows) and who wrote it
+// (the site, as an Organization: the brand's name at the site's address).
+test('#852·12: the TechArticle has dateModified from the page\'s last commit, and the site as its author', () => {
+  const ld = (page: string) => JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(readFileSync(resolve(root, `dist/client/${page}/index.html`), 'utf8'))![1]!)
+  expect(ld('guide/start')).toMatchObject({ '@type': 'TechArticle', headline: 'Start', url: 'https://acme.test/guide/start', dateModified: '2023-11-14T22:13:20.000Z', author: { '@type': 'Organization', name: 'acme', url: 'https://acme.test' } })
+  // no commit known (outside git): no date rather than a wrong one
+  expect(ld('guide/next')).not.toHaveProperty('dateModified')
+  expect(ld('learn/one')).toMatchObject({ author: { '@type': 'Organization', name: 'acme' } })
 })
 
 test('header: brand, section links with the current one marked, social icon links, ⋯ menu, ☰ for the drawer', () => {
