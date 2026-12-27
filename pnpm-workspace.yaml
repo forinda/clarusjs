@@ -26,6 +26,13 @@ overrides:
   'miniflare>undici': ^7.30.1
   'miniflare>sharp': ^0.35.5
   'miniflare>ws': ^8.23.0
+  # domutils ≤ 4.0.2 has CPU and stack advisories on deeply nested documents (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr
+  # and four more), fixed in 4.1.0 with no 3.x release. It comes in through @clarusjs/editor's linkedom: css-select 7
+  # (^4.0.2, which a fresh install resolves to a fixed one anyway) and htmlparser2 10 (^3.2.2). linkedom calls none of
+  # its functions (it gives css-select its own adapter and uses htmlparser2's Parser only), so this only clears the
+  # lockfile; packages/editor/test/server.test.ts pins what deeply nested HTML does. Remove when linkedom moves to
+  # htmlparser2 11 or later.
+  'domutils@<4.1.0': ^4.1.2
 
 patchedDependencies:
   vscode-languageclient@11.0.0: patches/vscode-languageclient@11.0.0.patch
