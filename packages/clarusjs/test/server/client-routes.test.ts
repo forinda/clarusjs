@@ -42,8 +42,8 @@ test('its data is served as <path>/__data.json: params plus load(), JSON with ta
   expect(res.headers.get('content-type')).toBe('application/json; charset=utf-8')
   const text = await res.text()
   expect(text).not.toContain('</script>')
-  expect(parse(text)).toEqual({ id: '1', when: new Date(0), tag: '</script>1' })
-  expect((await (await handler().fetch(new Request('http://x/app/__data.json'))).text())).toBe('{}')
+  expect(parse(text)).toEqual([null, { id: '1', when: new Date(0), tag: '</script>1' }]) // [build id, props]: no build here (#1043)
+  expect((await (await handler().fetch(new Request('http://x/app/__data.json'))).text())).toBe('[null,{}]')
   expect((await handler().fetch(new Request('http://x/index/__data.json'))).status).toBe(404) // only client routes
 })
 
@@ -140,9 +140,9 @@ test("review: a client page's shell and its __data.json share one load() when pr
         data: { '/src/pages/app/index.load.ts': async () => ({ load: () => ({ n: ++calls }) }) },
       })
       await h.fetch(new Request('http://x/app'))
-      expect(parse(await (await h.fetch(new Request('http://x/app/__data.json'))).text())).toEqual({ n: prerender ? 1 : 2 })
+      expect(parse(await (await h.fetch(new Request('http://x/app/__data.json'))).text())).toEqual([null, { n: prerender ? 1 : 2 }])
       // The next data request loads again.
-      expect(parse(await (await h.fetch(new Request('http://x/app/__data.json'))).text())).toEqual({ n: prerender ? 2 : 3 })
+      expect(parse(await (await h.fetch(new Request('http://x/app/__data.json'))).text())).toEqual([null, { n: prerender ? 2 : 3 }])
     } finally {
       delete g.__clPrerender
     }
