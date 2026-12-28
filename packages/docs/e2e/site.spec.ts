@@ -2873,7 +2873,11 @@ test('#153: code in .tscl pages is highlighted like Markdown, and passes the con
     await page.goto(path)
     const block = page.locator('.code-block.language-tscl pre.shiki').first()
     await expect(block, path).toBeVisible()
-    expect(await block.locator('span[style*="--shiki-light"]').count(), path).toBeGreaterThan(3)
+    if (path === '/guide/verbatim') {
+      // The sample is a <code verbatim> element: its tags are coloured, its content is text, as in the editor (#880·9).
+      await expect(block.locator('span[style*="--shiki-light"]').filter({ hasText: 'code' }).first()).toBeVisible()
+      await expect(block.locator('.line').nth(1).locator('span[style*="--shiki-light"]')).toHaveCount(0)
+    } else expect(await block.locator('span[style*="--shiki-light"]').count(), path).toBeGreaterThan(3)
     // The text is the code as written: holes and directives shown, not run.
     if (path === '/') await expect(block).toContainText('@input start: number = 0')
     if (path === '/') await expect(block).toContainText('Clicked {{ count }} times')
