@@ -16,8 +16,6 @@ Write components once in a familiar template language. clarusjs compiles them to
 JavaScript only for the parts that are actually interactive. Static sites, server rendering and client apps share one
 component model, and you can always see where each line runs.
 
-> Status: **1.0, stable.** clarusjs follows semver: what is stable, and what may still change, is on the website's [stability](https://clarusjs.com/guide/stability) page. The design lives in [docs/architecture.md](docs/architecture.md).
-
 ## The name
 
 **clarus** is Latin for *clear, bright, plain to see* (***clārus***). Clarity is the promise: templates that are clear

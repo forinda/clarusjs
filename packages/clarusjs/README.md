@@ -14,8 +14,6 @@ Write components in a familiar template language. clarusjs compiles them to plai
 only for the parts that are interactive. Static sites, server rendering and client apps share one component model,
 and you can always see where each line runs.
 
-> Status: **1.0, stable.** clarusjs follows semver: what is stable, and what may still change, is on the website's [stability](https://clarusjs.com/guide/stability) page.
-
 ## Install
 
 ```sh
