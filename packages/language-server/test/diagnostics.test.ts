@@ -160,3 +160,13 @@ test('#877: lint runs once per text, not again for each code action request on t
   diagnosticsFor(project, file, `${text}<p>c</p>\n`)
   expect(runs()).toBe(2)
 })
+
+test('#877 review: a removed file\'s lint findings are dropped with it', async () => {
+  const { project, file } = await setup()
+  const spy = vi.spyOn(project.compiler, 'lint')
+  const text = '<img src="/a.png" />\n'
+  diagnosticsFor(project, file, text)
+  project.remove(file)
+  diagnosticsFor(project, file, text)
+  expect(spy.mock.calls.length).toBe(2)
+})

@@ -120,15 +120,23 @@ export function createTsclCompletionPlugin(projectFor: (path: string) => Project
         isAdditionalCompletion: true,
         provideCompletionItems(document, position) {
           const embedded = context.decodeEmbeddedDocumentUri?.(URI.parse(document.uri))
-          if (embedded ? embedded[1] !== 'html' : document.languageId !== 'tscl') return undefined
+          if (embedded ? embedded[1] !== 'html' && embedded[1] !== 'root' : document.languageId !== 'tscl') return undefined
           const source = embedded?.[0] ?? URI.parse(document.uri)
-          const snapshot = embedded && context.language.scripts.get(source)?.snapshot
+          const script = embedded && context.language.scripts.get(source)
+          const snapshot = script && script.snapshot
           const text = snapshot ? snapshot.getText(0, snapshot.getLength()) : embedded ? undefined : document.getText()
-          if (text === undefined || (embedded && context.language.scripts.get(source)?.languageId !== 'tscl')) return undefined
+          if (text === undefined || (embedded && script?.languageId !== 'tscl')) return undefined
+          const offset = offsetAt(text, position)
+          // The .tscl's own view answers only where the HTML view doesn't reach (template syntax it blanks: import
+          // paths, block keywords), so an offset both views map isn't answered twice (#1884 review).
+          if (embedded?.[1] === 'root') {
+            const html = script?.generated?.embeddedCodes.get('html')
+            if (html?.mappings.some((m) => m.sourceOffsets[0] <= offset && offset <= m.sourceOffsets[0] + m.lengths[0])) return undefined
+          }
           const path = source.fsPath
           const project = projectFor(path)
           project.update(path, text)
-          return completions(project, path, text, offsetAt(text, position))
+          return completions(project, path, text, offset)
         },
       }
     },

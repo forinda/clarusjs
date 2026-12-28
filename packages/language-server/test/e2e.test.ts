@@ -85,6 +85,9 @@ test('#878 P2, #879·1: a component tag completes over LSP, with the HTML elemen
   writeFileSync(tags, '<p>x</p>\n<us')
   const props = resolve(app, 'src/pages/props.tscl')
   writeFileSync(props, '<user-card ')
+  // Blanked in the HTML view: an import path and a block keyword are answered on the .tscl's own view (#1884 review).
+  const imp = resolve(app, 'src/pages/imp.tscl')
+  writeFileSync(imp, "@import card from '../components/'\n<p>x</p>\n@i")
   const own = startLanguageServer(BIN, app)
   try {
     await own.initialize(URI.file(app).toString(), { trusted: false }, {})
@@ -93,5 +96,10 @@ test('#878 P2, #879·1: a component tag completes over LSP, with the HTML elemen
     expect(labels).toContain('ul')
     const attrs = (await own.sendCompletionRequest((await own.openTextDocument(props, 'tscl')).uri, { line: 0, character: 11 }))?.items.map((i) => i.label) ?? []
     expect(attrs.filter((l) => l === '[name]')).toHaveLength(1)
+    const impUri = (await own.openTextDocument(imp, 'tscl')).uri
+    const paths = (await own.sendCompletionRequest(impUri, { line: 0, character: 33 }))?.items.map((i) => i.label) ?? []
+    expect(paths.filter((l) => l === '../components/user-card.tscl')).toHaveLength(1)
+    const blocks = (await own.sendCompletionRequest(impUri, { line: 2, character: 2 }))?.items.map((i) => i.label) ?? []
+    expect(blocks.filter((l) => l === '@if')).toHaveLength(1)
   } finally { own.connection.dispose() }
 }, 60_000)

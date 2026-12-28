@@ -56,21 +56,17 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
 }
 
 type Findings = ReturnType<NonNullable<Project['compiler']['lint']>>
-const lintRuns = new WeakMap<Project, Map<string, { text: string; lint: unknown; found: Findings }>>()
-
 /**
  * The file's lint findings, from the last run while its text and the project's lint are the same (#877): code actions
- * ask on every cursor move, and diagnostics again for the same text. One entry per file.
+ * ask on every cursor move, and diagnostics again for the same text. One entry per file, on the project.
  */
 function lintOf(project: Project, path: string, text: string): Findings {
   const lint = project.compiler.lint
   if (!lint) return []
-  let files = lintRuns.get(project)
-  if (!files) lintRuns.set(project, (files = new Map()))
-  const last = files.get(path)
-  if (last && last.text === text && last.lint === lint) return last.found
+  const last = project.linted.get(path)
+  if (last && last.text === text && last.lint === lint) return last.found as Findings
   const found = lint(text, path)
-  files.set(path, { text, lint, found })
+  project.linted.set(path, { text, lint, found })
   return found
 }
 

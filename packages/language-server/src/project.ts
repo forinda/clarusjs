@@ -37,6 +37,8 @@ export class Project {
   private texts = new Map<string, string>()
   private imports = new Map<string, Import[]>()
   private parsed = new Map<string, ParsedFile>()
+  /** @internal The last lint run per file (plugin/diagnostics.ts, #877), dropped with the file. */
+  readonly linted = new Map<string, { text: string; lint: unknown; found: unknown[] }>()
   private aliases: Alias[] | undefined
   private mapperCache = new Map<string, boolean>()
   // componentNames(), until a .tscl file is added or removed or the config changes (#1453)
@@ -121,6 +123,7 @@ export class Project {
     if (this.texts.delete(path)) this.names = undefined
     this.imports.delete(path)
     this.parsed.delete(path)
+    this.linted.delete(path)
   }
 
   /** Explicit @imports, then the components a template can use by name (#458) that the file doesn't import itself. */
