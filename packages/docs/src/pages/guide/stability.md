@@ -2,35 +2,30 @@
 title: "Stability"
 group: "Introduction"
 order: 7
-description: "What is stable in clarusjs before 1.0, what can still change, how deprecations work, and what 1.0 will freeze."
+description: "What clarusjs 1.0 keeps stable under semver, what can still change in a minor, and how deprecations work."
 ---
 
 # Stability
 
-<p class="td-lead">clarusjs is at 0.x. The way you write components is stable now. The rest of the public API can still change until 1.0, and each such change is announced.</p>
+<p class="td-lead">clarusjs is at 1.0 and follows semver: what's listed below changes only in a major version. A minor version only adds, or deprecates with a warning first.</p>
 
-## Stable now
+## Stable under semver
 
 - **The template syntax**: holes, `@if`, `@for`, `(event)`, `[prop]` and the rest of the [template syntax](/reference/template-syntax).
-- **The script form**: `defProps()`, `defModel()`, `defEvents()` and `defContext()` in a `<script lang="ts">`. See [inputs](/guide/inputs).
-- **The API directives**: `@input`, `@model`, `@event` and `@context`, which declare the same API without a script. They stay supported as the alternative to the script form.
-
-These change only by adding, or through a deprecation (below).
-
-## Can change until 1.0
-
+- **The script form**: `defProps()`, `defModel()`, `defEvents()`, `defContext()` and `defAttrs()` in a `<script lang="ts">`. See [inputs](/guide/inputs) and [placing passed attributes](/guide/components#placing-passed-attributes-defattrs).
+- **The API directives**: `@input`, `@model`, `@event`, `@context` and `@attrs`, which declare the same API without a script. They stay supported as the alternative to the script form.
 - **The Vite plugin's options**: `clarusjs({ ... })`. See [the Vite plugin](/reference/vite-plugin).
-- **The documented exports**: `clarusjs/runtime`, `clarusjs/forms`, `clarusjs/fetch`, `clarusjs/navigation` and the others on the reference pages.
-- **The CLI**: its commands and flags. See [the CLI](/reference/cli).
-- **The HTML contract**: the markers and attributes in the server's HTML (`<cl-island>`, `data-cl-e` and the others) that the browser runtime reads.
+- **The documented exports**, of `clarusjs` (`clarusjs/runtime`, `clarusjs/forms`, `clarusjs/fetch`, `clarusjs/navigation` and the others on the reference pages) and of the content, theme and ui packages, except those marked experimental (below).
+- **The CLI**: its documented commands, flags and exit codes. See [the CLI](/reference/cli).
+- **The HTML contract's author-facing part**: the attributes and elements you write or style, such as `data-cl-swap`, `data-cl-persist`, `data-cl-reload`, `<cl-head>`, `data-cl-ready` and `data-cl-navigating`, the reserved `cl-c-` class prefix, and `<cl-island>` with its `a` attribute. A minor only adds to it.
 
-A change to one of these comes with a changeset that says so, in the [release notes](/releases) for that version.
+A change to any of them comes with a changeset that says so, in the [release notes](/releases) for that version.
 
 ### Stable and experimental exports {since=0.32.0}
 
 Each documented export carries a `@stability` tag in its JSDoc, which your editor shows on hover: `stable` for one that follows the rules above, `experimental` for one that can still change in a minor version.
 
-1.0 is the first stable release, so every export that works ships `stable` {since=0.43.0}: typed endpoints, the plugin API, env contracts, `clarusjs/node`'s middleware, the testing helpers, `clarusjs/fetch/cache` and the rest. Experimental is for what comes after 1.0, each such export marked so on its reference page. Only the compiler's component and icon helpers stay experimental: `componentIndex()`, `COMPONENT_DIRS`, `libraryNames()`, `withLibraries()` and `checkIcons()` in `clarusjs/compiler`. `compile()`, `lint()`, `applyFixes()`, `ClarusError` and `parse()` are stable, `parse()`'s syntax tree [additively](#the-syntax-tree-grows-additively). See [Compiler](/reference/compiler).
+Every documented export ships `stable` {since=0.43.0}: typed endpoints, the plugin API, env contracts, `clarusjs/node`'s middleware, the testing helpers, `clarusjs/fetch/cache` and the rest. Experimental is for what comes after 1.0, each such export marked so on its reference page. Only the compiler's component and icon helpers stay experimental: `componentIndex()`, `COMPONENT_DIRS`, `libraryNames()`, `withLibraries()` and `checkIcons()` in `clarusjs/compiler`. `compile()`, `lint()`, `applyFixes()`, `ClarusError` and `parse()` are stable, `parse()`'s syntax tree [additively](#the-syntax-tree-grows-additively). See [Compiler](/reference/compiler).
 
 ### The syntax tree grows additively {since=0.43.0}
 
@@ -40,7 +35,7 @@ So a tool that walks the tree (a formatter, a linter, a docs generator) handles 
 
 ### For compiled output only
 
-`clarusjs/runtime/server` and the functions of `clarusjs/motion` are what the compiler's output imports: escaping and islands on the server, transitions in the browser. They are exported so compiled components can reach them, not for your own code: `classValue()` and `styleValue()` are in `clarusjs/runtime` too, and transitions are written as `@transition`. They change with the compiler, and aren't part of what 1.0 freezes. The `TransitionOptions` type from `clarusjs/motion`, for an options object you declare yourself, is stable.
+`clarusjs/runtime/server` and the functions of `clarusjs/motion` are what the compiler's output imports: escaping and islands on the server, transitions in the browser. They are exported so compiled components can reach them, not for your own code: `classValue()` and `styleValue()` are in `clarusjs/runtime` too, and transitions are written as `@transition`. They change with the compiler, and aren't covered by semver. The `TransitionOptions` type from `clarusjs/motion`, for an options object you declare yourself, is stable.
 
 ## Deprecations
 
@@ -52,14 +47,6 @@ A stable part is renamed or removed in steps:
 
 For example, `props()`, `model()`, `events()` and `context()` were renamed `defProps()`, `defModel()`, `defEvents()` and `defContext()` in 0.25. They kept working with a warning through 0.37, and are an error since 0.38; `clarusjs migrate --write` renames the calls.
 
-## What 1.0 will freeze
+## What can change in a minor
 
-From 1.0, under semver, these change only in a major version:
-
-- the template syntax and the script form;
-- the Vite plugin's options;
-- the documented exports, of `clarusjs` and of the content, theme and ui packages;
-- the CLI's documented commands, flags and exit codes;
-- the HTML contract's author-facing part: the attributes and elements you write or style, such as `data-cl-swap`, `data-cl-persist`, `data-cl-reload`, `<cl-head>`, `data-cl-ready` and `data-cl-navigating`, the reserved `cl-c-` class prefix, and `<cl-island>` with its `a` attribute. A minor only adds to it. The markers between the server and the browser runtime (holes, `data-cl-e`, serialized props, the data and fragment files) can change in a minor: a page and its runtime always come from the same build, and a navigation to a page from another build loads it normally, so no version marker is needed in the page.
-
-Not frozen: the runtime's internals, `clarusjs/runtime/server` and the functions of `clarusjs/motion` (above), anything marked `@internal`, generated names (they start with `__cl_`), the exact text of compiled output, and the size budgets.
+The markers between the server and the browser runtime (holes, `data-cl-e`, serialized props, the data and fragment files): a page and its runtime always come from the same build, and a navigation to a page from another build loads it normally, so no version marker is needed in the page. Also the runtime's internals, `clarusjs/runtime/server` and the functions of `clarusjs/motion` (above), anything marked `@internal`, generated names (they start with `__cl_`), the exact text of compiled output, and the size budgets.

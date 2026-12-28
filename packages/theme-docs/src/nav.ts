@@ -332,6 +332,22 @@ export function crumb(sections: readonly Section[], path: string): string {
   return group.title === section.title ? section.title : `${section.title} › ${group.title}` // once when they match (#1354)
 }
 
+/**
+ * The crumb as links, for a BreadcrumbList (`breadcrumbs()` from `clarusjs/seo`): the section, its group (at the
+ * group's first page: a group has no page of its own; left out when it's named as its section, as in the crumb, or
+ * starts at the section's page), and
+ * the page. One link per address, so the section's own page has none (a trail of one isn't one).
+ */
+export function trail(sections: readonly Section[], path: string, title: string): { name: string; href: string }[] {
+  const section = sections.find((s) => s.key === sectionKey(sections, path))
+  const group = section?.groups.find((g) => holds(g, path))
+  if (!section || !group || path === section.href) return []
+  const first = (g: Group): string => pagesIn(g.items)[0]?.href ?? ''
+  const steps = [{ name: section.title, href: section.href }, ...(group.title === section.title || first(group) === section.href ? [] : [{ name: group.title, href: first(group) }]), { name: title, href: path }]
+  const kept = steps.filter((step, i) => step.href && !steps.slice(i + 1).some((later) => later.href === step.href))
+  return kept.length > 1 ? kept : []
+}
+
 /** Previous and next pages in sidebar order; an empty item (href '') when there is none. */
 export function pager(sections: readonly Section[], path: string): { prev: Item; next: Item } {
   const section = sections.find((s) => s.key === sectionKey(sections, path))

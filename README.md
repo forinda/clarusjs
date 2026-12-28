@@ -16,8 +16,6 @@ Write components once in a familiar template language. clarusjs compiles them to
 JavaScript only for the parts that are actually interactive. Static sites, server rendering and client apps share one
 component model, and you can always see where each line runs.
 
-> Status: **1.0, stable.** clarusjs follows semver. The template syntax and the script form (`defProps()`, `defModel()`, `defEvents()`, `defContext()`), the Vite plugin's options, the documented exports, the CLI and the frozen tier of the HTML contract change only in a major. A minor only adds, or deprecates with a warning and `clarusjs migrate` support lasting at least one minor. Every documented export is `@stability stable`, except the compiler's component and icon helpers, which stay experimental and may change in a minor, marked **Breaking (experimental)** in the changelog ([stability](https://clarusjs.com/guide/stability)). Runtime internals and anything marked `@internal` stay free to change. The design lives in [docs/architecture.md](docs/architecture.md).
-
 ## The name
 
 **clarus** is Latin for *clear, bright, plain to see* (***clārus***). Clarity is the promise: templates that are clear

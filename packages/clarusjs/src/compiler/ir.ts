@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, checkServerGlobals, importedAs, lensesOfState, sharedStore, exprKind, firstStatement, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, useIds, type Signals } from './script.ts'
+import { analyzeScript, parseScript, scriptDeclarations, checkServerGlobals, importedAs, lensesOfState, sharedStore, exprKind, firstStatement, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, useIds, type Signals } from './script.ts'
 import { propLocal } from './shared.ts'
 
 /** An expression without the parentheses around it: `( (i) )` is `i` (a name in parentheses is the same key). */
@@ -75,6 +75,8 @@ export type ComponentIR = {
   rowSlots?: string[]
   /** `@extends tag`: the attribute names passed through to the root besides the usual ones. */
   extends?: string[]
+  /** `defAttrs()`: every name that isn't an input passes (attribute values only), not a list. */
+  passAll?: boolean
   /** `const attrs = defAttrs()` (#825 P5): the variable the passed attributes are. */
   attrs?: string
   /** @internal The passed attributes an island ships for its root's own bindings (#830 P3), see ParsedFile. */
@@ -227,6 +229,14 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // Vite's base for root-relative URL attributes; none at '/' (the output is then exactly as without one).
   const base = options.base && options.base !== '/' ? options.base : undefined
   const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
+  // $attrs is @attrs's own name: a top-level binding of it in the script (an import too) would be declared twice
+  if (parsed.attrs?.name === '$attrs' && parsed.script) {
+    let declared: ReturnType<typeof scriptDeclarations> = []
+    try { declared = scriptDeclarations(parsed.script.code) } catch { /* the script's own error comes later, located */ }
+    // a var in a block or a loop head is hoisted to the component's scope too (not one inside a nested function)
+    const at = declared.find((d) => d.name === '$attrs')?.start ?? hoistedVar(parsed.script.code, '$attrs')
+    if (at !== undefined) fail('$attrs is the attributes @attrs takes: name this binding otherwise', parsed.script.start + at)
+  }
   preloadAssets(parsed)
   // An inner @for's $index on an outer loop's list (#585): the wrong row, silently.
   const outer = outerIndexIn(parsed.nodes)
@@ -278,6 +288,11 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // #1131: the script's own state, derived or shared where the compiler needs the runtime's
   const shadow = parsed.script ? runtimeShadow(parsed.script.code, split.imports, inputNames.size > 0) : undefined
   if (shadow) fail(shadow.message, parsed.script!.start + shadow.start)
+  // defAttrs()'s variable (or $attrs) in an island: an input too, set again when a parent re-renders it.
+  if (stateful && !server && parsed.attrs && !signals.has(parsed.attrs.name)) {
+    signals.set(parsed.attrs.name, 'input')
+    scriptScope.add(parsed.attrs.name)
+  }
   // @model inputs may be written: the write goes to the parent island (or, with none, stays here).
   for (const i of stateful ? parsed.inputs.filter((x) => x.model && !signals.has(local(x.name))) : []) {
     signals.set(local(i.name), 'model')
@@ -1199,6 +1214,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     ...(parsed.props ? { props: parsed.props } : {}),
     ...(rowSlots.size ? { rowSlots: [...rowSlots] } : {}),
     ...(parsed.extends ? { extends: Object.keys(extendedAttrs(parsed.extends.tag)) } : parsed.attrs?.tag ? { extends: Object.keys(extendedAttrs(parsed.attrs.tag)) } : {}),
+    ...(parsed.attrs ? { passAll: true } : {}),
     ...(parsed.attrs ? { attrs: parsed.attrs.name } : {}),
     ...(options.passedBound ? { passedBound: options.passedBound } : {}),
     imports: parsed.imports,
@@ -1383,4 +1399,39 @@ function templateReadsSlots(nodes: IRNode[]): boolean {
     return []
   })
   return exprs.some((e) => e.includes('$slots') && referencesNames(e, SLOTS))
+}
+
+// Where a `var` binds `name` in the script's own function scope, inside a block or a loop head (top-level declarations
+// are scriptDeclarations'); nested functions have their own scope and are skipped. undefined: none (or the script
+// doesn't parse: its own error comes later, located).
+function hoistedVar(code: string, name: string): number | undefined {
+  let ast: { body: unknown[] }
+  try { ast = parseScript(code) as unknown as { body: unknown[] } } catch { return undefined }
+  type Nd = { type?: string; kind?: string; start: number; declarations?: { id: Nd }[]; name?: string; [k: string]: unknown }
+  const ids = (p: Nd | null | undefined, out: Nd[]): Nd[] => {
+    if (!p) return out
+    if (p.type === 'Identifier') out.push(p)
+    else if (p.type === 'ObjectPattern') for (const q of p.properties as Nd[]) ids((q.type === 'RestElement' ? q.argument : q.value) as Nd, out)
+    else if (p.type === 'ArrayPattern') for (const q of p.elements as Nd[]) ids(q, out)
+    else if (p.type === 'AssignmentPattern') ids(p.left as Nd, out)
+    else if (p.type === 'RestElement') ids(p.argument as Nd, out)
+    return out
+  }
+  let found: number | undefined
+  const walk = (n: unknown): void => {
+    if (found !== undefined || !n || typeof n !== 'object') return
+    if (Array.isArray(n)) { for (const x of n) walk(x); return }
+    const node = n as Nd
+    if (/Function/.test(node.type ?? '') || node.type === 'ClassBody') return
+    if (node.type === 'VariableDeclaration' && node.kind === 'var') {
+      for (const d of node.declarations ?? []) for (const id of ids(d.id, [])) if (id.name === name) { found = id.start; return }
+    }
+    for (const k of Object.keys(node)) if (k !== 'type' && k !== 'start' && k !== 'end') walk(node[k])
+  }
+  for (const stmt of ast.body) {
+    const st = stmt as Nd
+    if (st.type === 'VariableDeclaration') continue // top level: scriptDeclarations'
+    walk(st)
+  }
+  return found
 }

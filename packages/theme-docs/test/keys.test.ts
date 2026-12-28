@@ -60,3 +60,23 @@ test('#1844 review: the home page is / or the base, as the browser router passes
   const { isHome } = await import('../src/keys.ts')
   expect([isHome('/'), isHome('/docs/'), isHome('/docs'), isHome('/docs/guide')]).toEqual([true, true, true, false])
 })
+
+test('siteAddress: a page at the site\'s address, under its base too (#1886 review), never twice', async () => {
+  vi.stubEnv('BASE_URL', '/docs/')
+  const { siteAddress } = await import('../src/keys.ts')
+  expect(siteAddress('https://acme.test', '/guide/next')).toBe('https://acme.test/docs/guide/next')
+  expect(siteAddress('https://acme.test/', '/')).toBe('https://acme.test/docs/')
+  expect(siteAddress('https://acme.test', '/docs/guide/next')).toBe('https://acme.test/docs/guide/next')
+  vi.stubEnv('BASE_URL', '/')
+  vi.resetModules()
+  const root = await import('../src/keys.ts')
+  expect(root.siteAddress('https://acme.test', '/guide/next')).toBe('https://acme.test/guide/next')
+  expect(root.siteAddress('https://acme.test', '/')).toBe('https://acme.test')
+})
+
+test('siteAddress: an asset base that is a URL (a CDN) moves no page: pages stay at the site\'s root (#1886 review)', async () => {
+  vi.stubEnv('BASE_URL', 'https://cdn.example.com/docs/')
+  vi.resetModules()
+  const { siteAddress } = await import('../src/keys.ts')
+  expect(siteAddress('https://acme.test', '/guide/next')).toBe('https://acme.test/guide/next')
+})

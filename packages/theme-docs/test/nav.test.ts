@@ -1,6 +1,6 @@
 // The lesson helpers in nav.ts.
 import { expect, test } from 'vitest'
-import { crumb, groupOf, groupsOf, holds, isGroup, lessonOf, lessonLayoutOf, pager, sectionKey, topNav, type Section, type ThemeConfig, en, enWithin, say } from '../src/nav.ts'
+import { crumb, trail, groupOf, groupsOf, holds, isGroup, lessonOf, lessonLayoutOf, pager, sectionKey, topNav, type Section, type ThemeConfig, en, enWithin, say } from '../src/nav.ts'
 
 test("#168: leave goes to the section's own page, or home when the section's link is one of its lessons", () => {
   const lessons = [{ title: 'A', href: '/learn/a' }, { title: 'B', href: '/learn/b' }]
@@ -134,4 +134,25 @@ test('#1671: enWithin() gives a translated label inside an English-marked elemen
   expect(enWithin({ lang: 'fr', labels: { lightTheme: 'Thème clair' } }, 'lightThemeSwitch', 'lightTheme')).toBe('en')
   expect(enWithin({ lang: 'fr', labels: { lightTheme: 'a', lightThemeSwitch: 'b' } }, 'lightThemeSwitch', 'lightTheme')).toBeUndefined() // inherits French
   expect(enWithin(undefined, 'lightThemeSwitch', 'lightTheme')).toBeUndefined()
+})
+
+test('trail: the crumb as links for a BreadcrumbList: the section, the group (at its first page), the page; one link per address', () => {
+  const sections: Section[] = [
+    { key: 'guide', title: 'Guide', href: '/guide', groups: [{ title: 'Templates', items: [{ title: 'Lists', href: '/guide/lists' }, { title: 'Slots', href: '/guide/slots' }] }] },
+    { key: 'components', title: 'Components', href: '/components/dialog', groups: [{ title: 'Components', items: [{ title: 'Dialog', href: '/components/dialog' }, { title: 'Menu', href: '/components/menu' }] }] },
+  ]
+  expect(trail(sections, '/guide/slots', 'Slots')).toEqual([{ name: 'Guide', href: '/guide' }, { name: 'Templates', href: '/guide/lists' }, { name: 'Slots', href: '/guide/slots' }])
+  // The group's first page is this page: it's named once, as the page
+  expect(trail(sections, '/guide/lists', 'Lists')).toEqual([{ name: 'Guide', href: '/guide' }, { name: 'Lists', href: '/guide/lists' }])
+  // A group named as its section is left out, as in the crumb; the section's own page has no trail
+  expect(trail(sections, '/components/menu', 'Menu')).toEqual([{ name: 'Components', href: '/components/dialog' }, { name: 'Menu', href: '/components/menu' }])
+  expect(trail(sections, '/components/dialog', 'Dialog')).toEqual([])
+  expect(trail(sections, '/elsewhere', 'X')).toEqual([])
+  // The section's own page, wherever the sidebar lists it, has none; a group's first page is past empty groups (#1886 review)
+  const home: Section[] = [{ key: 'g', title: 'Guide', href: '/g/home', groups: [{ title: 'Start', items: [{ title: 'Intro', href: '/g/intro' }, { title: 'Home', href: '/g/home' }] }] }]
+  expect(trail(home, '/g/home', 'Home')).toEqual([])
+  const nested: Section[] = [{ key: 'g', title: 'Guide', href: '/g', groups: [{ title: 'Start', items: [{ title: 'Empty', items: [] }, { title: 'Intro', href: '/g/intro' }, { title: 'End', href: '/g/end' }] }] }]
+  expect(trail(nested, '/g/end', 'End')).toEqual([{ name: 'Guide', href: '/g' }, { name: 'Start', href: '/g/intro' }, { name: 'End', href: '/g/end' }])
+  // A group starting at the section's page: the section stands for it
+  expect(trail([{ key: 'g', title: 'Guide', href: '/g/a', groups: [{ title: 'Basics', items: [{ title: 'A', href: '/g/a' }, { title: 'B', href: '/g/b' }] }] }], '/g/b', 'B')).toEqual([{ name: 'Guide', href: '/g/a' }, { name: 'B', href: '/g/b' }])
 })

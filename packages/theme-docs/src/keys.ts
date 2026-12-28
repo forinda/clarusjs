@@ -17,3 +17,14 @@ export function readKey(storage: Pick<Storage, 'getItem'>, key: string): string 
   const own = siteKey(key)
   return storage.getItem(own) ?? (own === key ? null : storage.getItem(key))
 }
+
+/**
+ * A page's address on the site, for structured data: `siteUrl`, the base, then the path (a path already under the base
+ * keeps it once). The home page at the root is `siteUrl` itself, as the TechArticle always wrote it.
+ */
+export function siteAddress(siteUrl: string, path: string): string {
+  // An http(s) base moves the assets only: pages stay at the site's root (as the server's canonical URLs do)
+  const b = /^https?:/i.test(base()) ? '' : base().replace(/\/$/, '')
+  const within = b && (path === b || path.startsWith(`${b}/`)) ? path : `${b}${path}`
+  return `${siteUrl.replace(/\/$/, '')}${within === '/' ? '' : within}`
+}

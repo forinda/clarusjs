@@ -262,6 +262,8 @@ export type ParsedFile = {
         start: number;
         tag?: string;
         tagStart?: number;
+        type?: string;
+        typeStart?: number;
     };
     nodes: TemplateNode[];
 };

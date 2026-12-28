@@ -90,6 +90,8 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   // What render and fills both run first: the inputs, the script.
   let pre = ''
   // A component loader (#97): the data it loaded for this render fills the inputs; the parent's props win.
+  // defAttrs() reads what the parent wrote, from before the loader's data (that never becomes an attribute).
+  if (loader && ir.passAll) pre += '  const __cl_given = __cl_props;\n'
   if (loader) pre += `  __cl_props = { ...__cl_loaded(${JSON.stringify(loader)}), ...__cl_props };\n`
   pre += inputsLine(ir)
   if (ir.props) pre += `  const ${ir.props.name} = { ${ir.props.keys.map((k) => (propLocal(ir, k) === k ? k : `${propKey(k)}: ${propLocal(ir, k)}`)).join(', ')} };\n` // defProps<T>(): read as props.name
@@ -98,7 +100,9 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   // An island's data-cl-persist goes on its <cl-island> instead (#783): a swap keeps the island whole, wiring and all.
   const notPassed = [...ir.inputs.map((i) => i.name), ...(ir.stateful ? ['data-cl-persist'] : [])]
   // The data-cl- attributes authors write (TAG_MARKS in ir.ts), written on this component's tag, come in the options (__cl_opts.marks), never from props.
-  if (used.includes('__cl_attrs') || ir.attrs) pre += `  const __cl_attrs = { ...__cl_passed(__cl_props, ${JSON.stringify(notPassed)}${ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''}), ...__cl_opts?.marks };\n`
+  // defAttrs() takes every name only from a parent's tag (every compiled call passes cx; a page's layout call adds l): a page's route data, or a
+  // view's props, pass by the usual names, as a root's do.
+  if (used.includes('__cl_attrs') || ir.attrs) pre += `  const __cl_attrs = { ...__cl_passed(${loader && ir.passAll ? '__cl_given' : '__cl_props'}, ${JSON.stringify(notPassed)}${ir.passAll ? `, !!__cl_opts && 'cx' in __cl_opts && !__cl_opts.l || ${JSON.stringify(ir.extends ?? [])}` : ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''}), ...__cl_opts?.marks };\n`
   if (ir.attrs) pre += `  const ${ir.attrs} = __cl_attrs;\n` // defAttrs() (#825 P5)
   pre += contextLines(ir, '__cl_opts?.cx')
   // $slots: which of its slots were given content, fixed for this render. An island sends it with its state.

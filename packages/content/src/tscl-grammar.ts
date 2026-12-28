@@ -179,6 +179,25 @@ export const template = {
               "include": "source.ts"
             }
           ]
+        },
+        {
+          "comment": "@attrs [tag | type]: the passed attributes, placed with [...]=\"$attrs\". Not a line of text with HTML in it (#1886 review): a < only as a generic, right after a name",
+          "match": "^\\s*(@)(attrs)\\b((?:[^<\\s]|\\s(?!<)|(?<=[\\w$])<)*)$",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.keyword.tscl"
+            },
+            "2": {
+              "name": "storage.type.tscl"
+            },
+            "3": {
+              "patterns": [
+                {
+                  "include": "source.ts#type"
+                }
+              ]
+            }
+          }
         }
       ]
     },

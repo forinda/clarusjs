@@ -352,7 +352,6 @@ function checkExtends(parsed: ReturnType<typeof parse>, file: string, source: st
   const ext = parsed.extends
   const da = parsed.attrs
   if (da && ext) throw new ClarusError('@extends puts the attributes on the root, defAttrs() where you place them: use one', file, source, ext.start)
-  if (da?.tag && !knownElement(da.tag)) throw new ClarusError(`defAttrs<'${da.tag}'>(): clarusjs knows the attributes of ${Object.keys(ELEMENT_ATTRS).join(', ')}`, file, source, da.tagStart ?? da.start)
   if (!ext) return
   const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
   if (!knownElement(ext.tag)) fail(`@extends ${ext.tag}: clarusjs knows the attributes of ${Object.keys(ELEMENT_ATTRS).join(', ')}`, ext.start)
@@ -596,7 +595,7 @@ function wrapInLayouts(parsed: ReturnType<typeof parse>, layouts: string[], slot
       { kind: 'prop', name: 'params', expr: '__cl_opts?.route?.params ?? {}', start: 0 },
     ]
     // The fills the layouts inside it give it (#850 P2), by its specifier; the page's own come after, so they win.
-    const given = layouts.flatMap((_, j) => (j > k && fills?.[j] ? [`__cl_fills___cl_layout_${j}({ path: __cl_opts?.route?.path ?? '', params: __cl_opts?.route?.params ?? {} }, undefined, { cx: __cl_cx })?.[${JSON.stringify(layouts[k])}]`] : []))
+    const given = layouts.flatMap((_, j) => (j > k && fills?.[j] ? [`__cl_fills___cl_layout_${j}({ path: __cl_opts?.route?.path ?? '', params: __cl_opts?.route?.params ?? {} }, undefined, { cx: __cl_cx, l: 1 })?.[${JSON.stringify(layouts[k])}]`] : []))
     if (given.length) attrs.push({ kind: 'prop', name: '__cl_fills', expr: given.length > 1 ? `{ ${given.map((g) => `...${g}`).join(', ')} }` : given[0]!, start: 0 })
     nodes = [{ type: 'element', tag: name, attrs, children: [...nodes, ...[...at].filter(([, i]) => i === k).map(([n]) => n)], start: 0 }]
   }

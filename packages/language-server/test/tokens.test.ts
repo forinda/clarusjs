@@ -89,3 +89,7 @@ test('#880: after an unclosed {{ a later <script> and directive are still found'
 test('#1766: a component\'s kebab-case tag is coloured too (<info-card> for InfoCard), as hover reads it', () => {
   expect(show('<info-card></info-card>\n<InfoCard />\n<infocard />\n', ['InfoCard'])).toEqual(['0:1 info-card type', '0:13 info-card type', '1:1 InfoCard type'])
 })
+
+test('@attrs is a keyword, with or without its type', () => {
+  expect(show('@attrs\n@attrs Field\n<div [...]="$attrs"></div>\n').filter((t) => t.endsWith('keyword'))).toEqual(['0:0 @attrs keyword', '1:0 @attrs keyword'])
+})

@@ -131,7 +131,7 @@ export type ParsedFile = {
   /** `@extends button`: the native element this component stands for; it takes all of that element's attributes. */
   extends?: { tag: string; start: number }
   /** `const attrs = defAttrs<'tag'>()` (#825 P5): the variable the passed attributes are, placed by `[...]`; `tag` decides which names pass. */
-  attrs?: { name: string; nameStart: number; start: number; tag?: string; tagStart?: number }
+  attrs?: { name: string; nameStart: number; start: number; tag?: string; tagStart?: number; type?: string; typeStart?: number }
   nodes: TemplateNode[]
 }
 
@@ -217,7 +217,8 @@ export function parse(source: string, file: string): ParsedFile {
     for (const e of made.events) out.events.push({ ...e, start: start + e.start, nameStart: start + e.nameStart, typeStart: start + e.typeStart })
     if (made.props) out.props = { ...made.props, nameStart: start + made.props.nameStart }
     if (made.emitStart !== undefined) out.emitStart = start + made.emitStart
-    if (made.attrs) out.attrs = { ...made.attrs, nameStart: start + made.attrs.nameStart, start: start + made.attrs.start, ...(made.attrs.tagStart !== undefined ? { tagStart: start + made.attrs.tagStart } : {}) }
+    if (made.attrs && out.attrs) throw new ClarusError('@attrs and defAttrs() both take the passed attributes: use one', file, source, start + made.attrs.start)
+    if (made.attrs) out.attrs = { ...made.attrs, nameStart: start + made.attrs.nameStart, start: start + made.attrs.start, ...(made.attrs.tagStart !== undefined ? { tagStart: start + made.attrs.tagStart } : {}), ...(made.attrs.typeStart !== undefined ? { typeStart: start + made.attrs.typeStart } : {}) }
   }
   const old = (made: ReturnType<typeof factories>, start: number) => (made.old.length ? { oldFactories: made.old.map((o) => ({ name: o.name, start: start + o.start })) } : {})
   const blanked = (code: string, made: ReturnType<typeof factories>) => {
@@ -237,6 +238,7 @@ export function parse(source: string, file: string): ParsedFile {
         return { code: blanked(code, made), start, factories: made.blank, factoryRefs: made.refs, factoryCalls: made.calls, ...old(made, start) }
       } catch (e) {
         if (e instanceof StripError) fail(e.message, start + e.pos)
+        if (e instanceof ClarusError) throw e // a declaration conflict (@attrs with defAttrs()), as in TypeScript
         // not JavaScript the factories' reader parses: left to the compiler's own errors, as before
         return { code, start }
       }
@@ -310,6 +312,13 @@ export function parse(source: string, file: string): ParsedFile {
       const nameStart = lineStart + line.indexOf(d![1]!, 6)
       const typeStart = d![2] ? lineStart + line.lastIndexOf(d![2]!) : nameStart
       out.events.push({ name: d![1]!, type: d![2] ?? 'void', start: i, nameStart, typeStart })
+    }
+    else if ((m = /^@attrs(?:\s+(\S[\s\S]*?))?\s*$/.exec(line))) {
+      // @attrs [tag | type]: defAttrs() without a script; the template places them with [...]="$attrs"
+      if (out.attrs) fail(out.attrs.name === '$attrs' ? 'a component has one @attrs' : '@attrs and defAttrs() both take the passed attributes: use one', i)
+      const t = m[1]
+      const at = t ? lineStart + line.indexOf(t, 6) : i
+      out.attrs = { name: '$attrs', nameStart: i, start: i, ...(t && /^[a-z][a-z0-9-]*$/.test(t) ? { tag: t, tagStart: at } : t ? { type: t, typeStart: at } : {}) }
     }
     else if ((m = /^@extends(?:\s+(\S+))?\s*$/.exec(line))) {
       if (out.extends) fail('a component has one @extends', i)
@@ -965,6 +974,17 @@ export function parse(source: string, file: string): ParsedFile {
   // #830: an @input (or a destructured prop) is a local, so class or 'data-x' can't be one. const props = defProps<T>()
   // reads props.class: the compiler binds such a prop to a __cl_ local (propLocal).
   for (const i of out.inputs) if (!bindable(i.name) && !out.props?.keys.includes(i.name)) fail(unbindable(i.name), i.nameStart)
+  if (out.attrs?.name === '$attrs') {
+    // @attrs fields: a type when the file declares or imports one of that name (before or after it), else a tag
+    const a = out.attrs
+    if (a.tag && (out.types.some((t) => t.name === a.tag) || out.typeImports.some((t) => typeNames(t.clause).includes(a.tag!)))) {
+      out.attrs = { name: a.name, nameStart: a.nameStart, start: a.start, type: a.tag, typeStart: a.tagStart }
+    }
+    // $attrs is the directive's own name: an input or a script binding of it would be declared twice
+    const input = out.inputs.find((x) => x.name === '$attrs')
+    if (input) fail('$attrs is the attributes @attrs takes: name this input otherwise', input.nameStart)
+    // (a script binding of it: ir.ts, which reads the script's top-level declarations)
+  }
   return out
 }
 

@@ -29,7 +29,9 @@ test('every .tscl snippet compiles: whole files on their own, template pieces in
     // Pieces get what they need around them: the names they use, and an island to live in.
     const source = snippet.isFileTemplate
       ? text
-      : name.startsWith('@input') || name.startsWith('@model') || name.startsWith('@type') || name.startsWith('@interface') || name.startsWith('@import')
+      : name === '@attrs'
+        ? `${text}\n<div><input [...]="$attrs" /></div>\n`
+        : name.startsWith('@input') || name.startsWith('@model') || name.startsWith('@type') || name.startsWith('@interface') || name.startsWith('@import')
         ? `${text}\n<p>x</p>\n`
         : `@import card from './card.tscl'\n<script>\n  let condition = state(true)\n  let items = state([{ id: 1 }])\n  let value = state(1)\n  let form = state({ name: '' })\n  function handler() {}\n</script>\n<div>\n<card>${text}</card>\n<input ${name === 'binding' || name === 'event' || name === 'two-way binding' ? text : ''}>\n</div>\n`
     for (const target of ['server', 'client'] as const) {

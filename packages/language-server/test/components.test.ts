@@ -74,7 +74,7 @@ test('completion: component tags, then their inputs, models and events as bindin
 
 test('#1452: completion offers @event, @layout, @extends and @transition', async () => {
   const { at } = await setup()
-  for (const d of ['@event', '@layout', '@extends', '@transition']) expect(labels(at(`<p>\n${d.slice(0, 3)}§`, completions))).toContain(d)
+  for (const d of ['@event', '@layout', '@extends', '@attrs', '@transition']) expect(labels(at(`<p>\n${d.slice(0, 3)}§`, completions))).toContain(d)
 })
 
 test('#1475: completion offers no [class] or [style] for a component\'s class or style prop (the attributes go to its root)', async () => {

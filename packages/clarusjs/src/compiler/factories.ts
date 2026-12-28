@@ -20,7 +20,7 @@ const TS = Parser.extend(tsPlugin() as never)
 export type FactoryInput = { name: string; type: string; nameStart: number; typeStart: number; /** Destructured, const { name } = defProps<T>(): where the pattern names it. */ bindingStart?: number; default?: string; /** The default as written (TypeScript), for type checking. */ defaultTs?: string; defaultStart?: number; /** defModel()'s { get, set }: as compiled, as written, and where. */ options?: string; optionsTs?: string; optionsStart?: number; model?: true; optional?: true; doc?: string; start: number }
 export type FactoryEvent = { name: string; type: string; nameStart: number; typeStart: number; start: number; doc?: string }
 export type FactoryContext = Omit<FactoryInput, 'model'> & { key?: string }
-export type Factories = { /** const attrs = defAttrs<'tag'>() (#825 P5) */ attrs?: { name: string; nameStart: number; start: number; tag?: string; tagStart?: number }; inputs: FactoryInput[]; events: FactoryEvent[]; contexts: FactoryContext[]; props?: { name: string; keys: string[]; nameStart: number }; /** Where const emit = defEvents<T>() names emit. */ emitStart?: number; blank: [number, number][]; /** Each factory call's name, where it is, and where its type argument list is (for check's hovers, and so the types it names count as used, #1715). */ calls: { name: string; start: number; typeArgs?: [number, number] }[]; /** The names their arguments use at runtime (a key, a default's import): not type members. */ refs: string[]; /** Old-name calls (#944) */ old: { name: string; start: number }[] }
+export type Factories = { /** const attrs = defAttrs<'tag'>() (#825 P5) */ attrs?: { name: string; nameStart: number; start: number; tag?: string; tagStart?: number; type?: string; typeStart?: number }; inputs: FactoryInput[]; events: FactoryEvent[]; contexts: FactoryContext[]; props?: { name: string; keys: string[]; nameStart: number }; /** Where const emit = defEvents<T>() names emit. */ emitStart?: number; blank: [number, number][]; /** Each factory call's name, where it is, and where its type argument list is (for check's hovers, and so the types it names count as used, #1715). */ calls: { name: string; start: number; typeArgs?: [number, number] }[]; /** The names their arguments use at runtime (a key, a default's import): not type members. */ refs: string[]; /** Old-name calls (#944) */ old: { name: string; start: number }[] }
 
 // #944: each factory by its name, the old ones (an error since 0.38; clarusjs migrate renames them) by the new name they stand for.
 export const OLD: Record<string, 'defProps' | 'defModel' | 'defEvents' | 'defContext'> = { props: 'defProps', model: 'defModel', events: 'defEvents', context: 'defContext' }
@@ -317,9 +317,10 @@ export function factories(code: string, js: string = code, options: { js?: boole
       // #825 P5: const attrs = defAttrs<'input'>(): the tag decides which names pass, as @extends does
       if (stmt.kind !== 'const' || d.id.type !== 'Identifier' || call.arguments.length) fail("defAttrs(): const attrs = defAttrs<'input'>(), then <input [...]=\"attrs\" />", stmt.start)
       if (out.attrs) fail('a component has one defAttrs()', stmt.start)
+      // The type argument is check's alone: a tag ('input'), an element interface, an alias or an imported type. A tag
+      // names the element for tooling; whatever it is, every name that isn't a prop passes.
       const lit = t?.type === 'TSLiteralType' && typeof t.literal?.value === 'string' ? t.literal : undefined
-      if (t && !lit) fail("defAttrs<'tag'>(): the element the attributes are for, as a string: defAttrs<'input'>()", t.start)
-      out.attrs = { name: d.id.name, nameStart: d.id.start, start: stmt.start, ...(lit ? { tag: lit.value as string, tagStart: lit.start } : {}) }
+      out.attrs = { name: d.id.name, nameStart: d.id.start, start: stmt.start, ...(lit ? { tag: lit.value as string, tagStart: lit.start } : t ? { type: typeText(t), typeStart: t.start } : {}) }
     } else {
       if (d.id.type !== 'Identifier' || d.id.name !== 'emit') fail('defEvents(): const emit = defEvents<{ name: Type }>(), then emit(\'name\', value)', d.id.start)
       out.emitStart = d.id.start

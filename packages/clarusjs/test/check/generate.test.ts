@@ -49,7 +49,7 @@ function check(files: Record<string, string>): string[] {
     const m = /^(.+?)\((\d+),(\d+)\): error TS\d+: (.*)$/.exec(line.trim())
     if (!m) continue
     const g = generated.get(resolve(root, m[1]!))
-    if (!g) { errors.push(`${relative(root, resolve(root, m[1]!))}:${m[2]}:${m[3]} ${m[4]}`); continue }
+    if (!g) { errors.push(`${relative(root, resolve(root, m[1]!)).replace(/\\/g, '/')}:${m[2]}:${m[3]} ${m[4]}`); continue } // posix on Windows too
     const lines = g.code.split('\n')
     const vOffset = lines.slice(0, Number(m[2]) - 1).reduce((n, l) => n + l.length + 1, 0) + Number(m[3]) - 1
     const s = toSourceOffset(g.mappings, vOffset)
@@ -1373,4 +1373,128 @@ test('#1875 review: a spread literal\'s numeric keys name inputs, and a computed
 `,
   })
   expect(errors).toEqual([expect.stringMatching(/^src\/a\.tscl:7:\d+ .*tittle is not an input of <num-x>/)])
+})
+
+test('defAttrs<T>() with an element interface, an imported alias and extra members: the parent\'s side and the component\'s are typed by T', () => {
+  const types = 'export type Field = HTMLInputElement & { subs: number; tone?: \'plain\' | \'accent\' }\nexport type Bad = HTMLDivElement & { onPick: () => void }\n'
+  const field = `<script lang="ts">
+  import type { Field } from './types.ts'
+  const { label = '' } = defProps<{ label?: string }>()
+  const attrs = defAttrs<Field>()
+</script>
+<div class="field"><b>{{ label }} {{ attrs.subs.toFixed(0) }} {{ attrs.nope }}</b><input [...]="attrs" /></div>
+`
+  const box = `<script lang="ts">
+  const attrs = defAttrs<HTMLDivElement>()
+</script>
+<section><div [...]="attrs"></div></section>
+`
+  const bad = `<script lang="ts">
+  import type { Bad } from './types.ts'
+  const attrs = defAttrs<Bad>()
+</script>
+<section><div [...]="attrs"></div></section>
+`
+  const page = `@import field from '../components/field.tscl'
+@import box from '../components/box.tscl'
+@import bad from '../components/bad.tscl'
+<main>
+  <field label="L" placeholder="p" maxlength="4" [subs]="3" tone="accent" data-x="1" />
+  <field [subs]="'x'" />
+  <field placeholder="p" />
+  <box title="t" data-x="1" hidden />
+  <box [subs]="1" />
+  <bad [onPick]="() => {}" />
+</main>
+`
+  const errors = check({ 'src/components/types.ts': types, 'src/components/field.tscl': field, 'src/components/box.tscl': box, 'src/components/bad.tscl': bad, 'src/pages/index.tscl': page })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/components\/field\.tscl:6:\d+ .*'nope' does not exist/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:6:\d+ .*'string' is not assignable to type 'number'/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:7:\d+ .*'subs' is missing/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:9:\d+ .*'subs' does not exist/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:10:\d+ .*not assignable to type 'never'/),
+  ])
+})
+
+test('@attrs T without a script: typed as defAttrs<T>() is, and $attrs only where it\'s declared', () => {
+  const types = 'export type Field = HTMLInputElement & { subs: number }\n'
+  const field = `@import type { Field } from './types.ts'\n@input label: string = ''\n@attrs Field\n<div><b>{{ label }} {{ $attrs.subs.toFixed(0) }} {{ $attrs.nope }}</b><input [...]="$attrs" /></div>\n`
+  const plain = '<div [...]="$attrs"></div>\n'
+  const page = `@import field from '../components/field.tscl'\n<main>\n  <field label="L" placeholder="p" [subs]="3" />\n  <field [subs]="'x'" />\n</main>\n`
+  const errors = check({ 'src/components/types.ts': types, 'src/components/field.tscl': field, 'src/components/plain.tscl': plain, 'src/pages/index.tscl': page })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/components\/field\.tscl:4:\d+ .*'nope' does not exist/),
+    expect.stringMatching(/^src\/components\/plain\.tscl:1:\d+ .*'\$attrs'/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:4:\d+ .*'string' is not assignable to type 'number'/),
+  ])
+})
+
+test('defAttrs<T>() review cases (#1886): structural matches, style objects, aliased tags, own members over the usual ones, untyped, located types, shadowing, render()', () => {
+  const comp = (body: string, tpl = '<div><input [...]="attrs" /></div>') => `<script lang="ts">\n${body}\n</script>\n${tpl}\n`
+  const files = {
+    // HTMLDivElement & { value } is structurally an HTMLDataElement too: value stays, as an attribute
+    'src/components/a.tscl': comp(`  const attrs = defAttrs<HTMLDivElement & { value: string }>()\n  __cl_x(attrs.value ?? '')\n  function __cl_x(v: string) { return v }`),
+    'src/components/b.tscl': comp(`  const attrs = defAttrs<{ style?: { color: string } }>()`),
+    'src/components/c.tscl': comp(`  type Tag = 'input'\n  const attrs = defAttrs<Tag>()`),
+    'src/components/d.tscl': comp(`  const attrs = defAttrs<{ id: number }>()\n  const n: number = attrs.id\n  __cl_y(n)\n  function __cl_y(v: number) { return v }`),
+    'src/components/e.tscl': comp(`  const attrs = defAttrs()`),
+    'src/components/f.tscl': comp(`  const attrs = defAttrs<Missing>()`),
+    'src/components/g.tscl': comp(`  const attrs = defAttrs<{ title?: string }>()\n  const rows = [{ disabled: 'false' }]`, '<div>@for (attrs of rows; track $index) { <input [...]="attrs" /> }<p [...]="attrs"></p></div>'),
+    'src/components/h.tscl': comp(`  const attrs = defAttrs<{ subs: number }>()`),
+    'src/pages/index.tscl': [
+      "@import a from '../components/a.tscl'", "@import b from '../components/b.tscl'", "@import c from '../components/c.tscl'",
+      "@import d from '../components/d.tscl'", "@import e from '../components/e.tscl'", "@import h from '../components/h.tscl'",
+      '<main>', '  <a value="v" />', `  <b [style]="{ color: 'red' }" />`, '  <c placeholder="hint" />', '  <d [id]="3" />',
+      '  <e title="t" anything="x" />', '  <h />', '</main>', '',
+    ].join('\n'),
+    'src/use.ts': "import { render } from './components/h.tscl'\nexport const html = render()\n",
+  }
+  expect(check(files)).toEqual([
+    expect.stringMatching(/^src\/components\/f\.tscl:2:\d+ .*Cannot find name 'Missing'/),
+    expect.stringMatching(/^src\/components\/g\.tscl:5:\d+ .*disabled/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:13:\d+ .*'subs' is missing/),
+    expect.stringMatching(/^src\/use\.ts:2:\d+ /),
+  ])
+})
+
+test('defAttrs<T>() review cases, second round (#1886): index signatures beside props, script values, function styles, camel-case properties, slot parameters', () => {
+  const comp = (body: string, tpl = '<div><input [...]="attrs" /></div>') => `<script lang="ts">\n${body}\n</script>\n${tpl}\n`
+  const files = {
+    'src/components/a.tscl': comp(`  const { count } = defProps<{ count: number }>()\n  const attrs = defAttrs<Record<string, string>>()\n  __cl_n(count)\n  function __cl_n(v: number) { return v }`),
+    'src/components/b.tscl': comp(`  const config = { sub: '' }\n  const attrs = defAttrs<typeof config>()\n  const s: string = attrs.sub\n  __cl_s(s)\n  function __cl_s(v: string) { return v }`),
+    'src/components/c.tscl': comp(`  const attrs = defAttrs<{ style?: () => string }>()`),
+    'src/components/d.tscl': comp(`  const attrs = defAttrs<HTMLVideoElement>()`, '<video [...]="attrs"></video>'),
+    'src/components/e.tscl': `@import box from './box.tscl'\n<script lang="ts">\n  const attrs = defAttrs<{ title?: string }>()\n</script>\n<box>@slot('row', attrs) { <input [...]="attrs" /> }</box>\n`,
+    'src/components/box.tscl': `@input x: string = 'false'\n<ul><slot name="row" [disabled]="x" /></ul>\n`,
+    'src/pages/index.tscl': [
+      "@import a from '../components/a.tscl'", "@import b from '../components/b.tscl'", "@import c from '../components/c.tscl'", "@import d from '../components/d.tscl'",
+      '<main>', '  <a [count]="3" title="hint" />', '  <b sub="x" anything="y" />', `  <c [style]="() => 'color:red'" />`, '  <d playsinline crossorigin="anonymous" />', '</main>', '',
+    ].join('\n'),
+  }
+  const errors = check(files)
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/components\/e\.tscl:5:\d+ /),
+    expect.stringMatching(/^src\/pages\/index\.tscl:8:\d+ /),
+  ])
+})
+
+test('defAttrs<T>() with a type imported by default or inline is checked on the parent, as with import type { T } (#1886 review)', () => {
+  const types = 'type Field = { subs: number }\nexport default Field\nexport type { Field }\n'
+  const comp = (imp: string) => `<script lang="ts">\n  ${imp}\n  const attrs = defAttrs<Field>()\n</script>\n<div [...]="attrs"></div>\n`
+  const errors = check({
+    'src/components/types.ts': types,
+    'src/components/a.tscl': comp("import type Field from './types.ts'"),
+    'src/components/b.tscl': comp("import { type Field } from './types.ts'"),
+    'src/pages/index.tscl': "@import a from '../components/a.tscl'\n@import b from '../components/b.tscl'\n<main>\n  <a [subs]=\"'bad'\" />\n  <b />\n</main>\n",
+  })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/pages\/index\.tscl:4:\d+ .*'string' is not assignable to type 'number'/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:5:\d+ .*'subs' is missing/),
+  ])
+})
+
+test('defAttrs<T>() with a script type after a comment on its line stays in the script (#1886 review)', () => {
+  const comp = `<script lang="ts">\n  const config = { tone: 'calm' }\n  /* doc */ type Field = typeof config\n  const attrs = defAttrs<Field>()\n</script>\n<div [...]="attrs"></div>\n`
+  expect(check({ 'src/components/f.tscl': comp, 'src/pages/index.tscl': "@import f from '../components/f.tscl'\n<f tone=\"x\" />\n" })).toEqual([])
 })

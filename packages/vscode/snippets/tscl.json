@@ -221,5 +221,12 @@
     "body": [
       "{{-- $0 --}}"
     ]
+  },
+  "@attrs": {
+    "prefix": "@attrs",
+    "description": "The passed attributes that aren't inputs, placed where you spread $attrs: @attrs input, an element type, or nothing",
+    "body": [
+      "@attrs ${1:input}$0"
+    ]
   }
 }

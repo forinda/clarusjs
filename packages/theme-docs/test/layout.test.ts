@@ -114,6 +114,19 @@ test('#852·12: the TechArticle has dateModified from the page\'s last commit, a
   expect(ld('learn/one')).toMatchObject({ author: { '@type': 'Organization', name: 'acme' } })
 })
 
+// The crumb as structured data: a BreadcrumbList beside the TechArticle, with absolute addresses
+test('a page in a section has a BreadcrumbList: section, page, at the site\'s address; the section\'s own page has none', () => {
+  const lds = (page: string) => [...readFileSync(resolve(root, `dist/client/${page}/index.html`), 'utf8').matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]!))
+  expect(lds('guide/next').find((l) => l['@type'] === 'BreadcrumbList')).toEqual({
+    '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Guide', item: 'https://acme.test/guide/start' },
+      { '@type': 'ListItem', position: 2, name: 'Next', item: 'https://acme.test/guide/next' },
+    ],
+  })
+  expect(lds('guide/start').some((l) => l['@type'] === 'BreadcrumbList')).toBe(false)
+})
+
 // #852·4: config.image, the site's card picture, is the TechArticle's image too (absolute, as JSON-LD wants it)
 test('#852·4: the TechArticle\'s image is config.image, made absolute', () => {
   const ld = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(readFileSync(resolve(root, 'dist/client/guide/start/index.html'), 'utf8'))![1]!)
