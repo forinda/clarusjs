@@ -62,7 +62,7 @@ import { routeEndpointFiles, segmentWarnings, serverEntry } from './server-entry
 import { appRoutes, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths } from './option-checks.ts'
 import { hotUpdate, styleEdits } from './hmr.ts'
 import { buildApp } from './build-app.ts'
-import { legacyAdapter, setupPlugins, type PluginState } from '../plugin.ts'
+import { setupPlugins, type PluginState } from '../plugin.ts'
 import { frozenCopy, mergeOptions } from './merge-options.ts'
 import { configurePreview } from './preview.ts'
 import { configureDev, devManifest } from './dev-server.ts'
@@ -246,8 +246,13 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   let styleRe = new RegExp(`\\.(${extensions.map((e) => e.slice(1)).join('|')})\\.css(\\?|$)`)
   // Each component's source when it was last compiled, to tell an edit that only changed its styles (#728)
   const edits = styleEdits()
-  if (options.adapter !== undefined && !['netlify', 'vercel', 'cloudflare'].includes(options.adapter)) {
-    throw new Error(`clarusjs: adapter "${options.adapter}" is not supported; use 'netlify', 'vercel' or 'cloudflare'`)
+  // The adapter option, removed after its deprecation (0.34 to 0.43): migrate-config.ts rewrites it.
+  const removed = (options as { adapter?: unknown }).adapter
+  if (removed !== undefined) {
+    const name = String(removed)
+    throw new Error(['netlify', 'vercel', 'cloudflare'].includes(name)
+      ? `clarusjs: the adapter option was removed: import ${name} from '@clarusjs/deploy/${name}' and add ${name}() to plugins (clarusjs migrate --write does it)`
+      : 'clarusjs: the adapter option was removed: add a deploy adapter from @clarusjs/deploy to plugins, such as netlify()')
   }
   // What the plugins' setup registered (an adapter), filled in the config hook.
   const pluginState: PluginState = {}
@@ -324,10 +329,6 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         const ctx = { root: resolve(userConfig.root ?? process.cwd()), command: env.command, mode: env.mode }
         await setupPlugins(userConfig.plugins, ctx, pluginState, userConfig, env)
         if (!env.isPreview) writePluginTypes(ctx.root, pluginState.provides)
-        if (options.adapter) {
-          const logger = createLogger(userConfig.logLevel, { customLogger: userConfig.customLogger, allowClearScreen: false })
-          await legacyAdapter(options.adapter, ctx, pluginState, (m) => logger.warn(m))
-        }
         // Plugins' options under the app's (ctx.extend), checked as the app's are; then the config hooks read them.
         if (pluginState.extensions?.length) {
           Object.assign(options, mergeOptions(app, pluginState.extensions))

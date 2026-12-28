@@ -69,11 +69,6 @@ test('vite preview serves server routes through the built handler', async () => 
   }
 })
 
-test('#32: the adapter config is checked', async () => {
-  const { default: clarusjs } = await import('../src/vite/plugin.ts')
-  expect(() => clarusjs({ adapter: 'heroku' as 'netlify' })).toThrow(`clarusjs: adapter "heroku" is not supported; use 'netlify', 'vercel' or 'cloudflare'`)
-})
-
 test('#33: client routes are prerendered as shells, with their data files and render modules', async () => {
   const shell = readFileSync(resolve(root, 'dist/client/app/one/index.html'), 'utf8')
   expect(unscoped(shell)).not.toContain('<h1>')
