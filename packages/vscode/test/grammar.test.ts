@@ -290,3 +290,10 @@ test('review: verbatim inside <svg> keeps its content as text', () => {
   const list = tokens('<svg><text verbatim>{{ x }}</text></svg>\n')
   expect(list.filter((t) => t.scopes.includes('meta.embedded.expression.tscl'))).toEqual([])
 })
+
+test('@attrs: the directive, and its type as TypeScript', () => {
+  const src = '@attrs HTMLInputElement & { subs: number }\n<div [...]="$attrs"></div>\n'
+  expect(scopesOf(src, 'attrs')).toContain('storage.type.tscl')
+  expect(scopesOf(src, 'HTMLInputElement')).toContain('entity.name.type')
+  expect(scopesOf('@attrs\n<p></p>\n', 'attrs')).toContain('storage.type.tscl')
+})
