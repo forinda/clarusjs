@@ -86,6 +86,16 @@ Nothing here has a date. Order within a section is rough priority.
 - **Chat on the client:** an adapter package for the Vercel AI SDK's chat, safe streaming Markdown (escaped HTML on the server, the same tokens in the browser), an AI chat block on ui.clarusjs.com (#875 P5, P6, P7).
 - **Streamed components:** tool calls that stream server-rendered component HTML into an island (#875 P9).
 - **A check for streams that never stop:** `clarusjs check` warns about an endpoint's `ReadableStream` whose `start()` loop never checks for cancel (#875 P10).
+- **Agent-facing endpoints:** a per-endpoint cross-origin opt-in (public APIs, MCP clients, browser agents), a core `llms` option (llms.txt from every page's title and description), robots rules for AI crawlers, MCP sessions that survive serverless, and ui.clarusjs.com's registry as JSON (#872 P3, P8, P10, P11, problem 9).
+- **An app's own MCP server:** `createMcpServer()`, `mcpEndpoint()` and `defineTool()`, and a recipe with an e2e test (#1342, #872 P6, P14).
+- **The clarusjs MCP tools:** `compile` and `check` from the project's own clarusjs, better `docs_search` ranking, capped output, `check` on chosen files, new `routes`, `ships`, `component_api` and `migrate` tools, a dev-server bridge, Markdown for each docs page, and a test that the installed guidance keeps up with each minor (#873 P2, P3, P5–P7, P9–P17).
+
+## Devtools
+
+- **Live state:** editing an island's state from the panel, a dev-only registry of signals and effects with who wrote each value, effect run counts and a timeline of attaches, effects and navigations (#855 P2, #853 phase 5).
+- **Precise picking:** each element's own source line on demand, and a wrapper component shown apart from the component it renders (#855 P4).
+- **Requests:** saved requests, a guard tracer, a `load()` data viewer and "copy as a Vitest test" (#854 P3).
+- **SEO:** the checks as build warnings and a `clarusjs seo` command for CI, a whole-site tab, and previews for each social site with its crop (#852 phases 1, 2, 4, 5).
 
 ## Tooling
 
