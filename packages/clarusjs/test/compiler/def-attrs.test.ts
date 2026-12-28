@@ -145,3 +145,12 @@ test('the same attrs may be spread on two elements', async () => {
   expect(html).toContain('<input title="t">')
   expect(html).toContain('<output title="t"></output>')
 })
+
+test('a layout with defAttrs() takes nothing from the page it wraps: path and params are the framework\'s, not a parent\'s tag', async () => {
+  const layout = `<script lang="ts">\n  const attrs = defAttrs()\n</script>\n<div [...]="attrs"><slot /></div>\n`
+  const deps = { './l.tscl': compile(layout, { file: 'l.tscl', target: 'server', scope: 's' }).code }
+  const page = await importCode(compile('<h1>x</h1>\n', { file: 'src/pages/a.tscl', target: 'server', clientUrl: '/x.js', scope: 's', layouts: ['./l.tscl'] }).code, `da${n++}`, deps)
+  const html = await page.render({ slug: 'secret-slug' }, undefined, { route: { path: '/a', params: {} } })
+  expect(html).not.toContain('path=')
+  expect(html).not.toContain('secret-slug')
+})
