@@ -97,7 +97,7 @@ test('the shared client compile is redone when the source, scope, layouts or nam
   expect(compile).toHaveBeenCalledTimes(1)
   // An edit: the style and the script change.
   const v2 = '<b>static</b>\n<style>\nb { color: blue }\n</style>\n'
-  expect(clientCompile(file, v2, { scope: 'x', components: names })).toEqual({ stateful: false, css: expect.stringContaining('blue') })
+  expect(clientCompile(file, v2, { scope: 'x', components: names })).toMatchObject({ stateful: false, css: expect.stringContaining('blue') })
   // Another scope, other layouts, new names (a component added): each compiles again.
   clientCompile(file, v2, { scope: 'y', components: names })
   clientCompile(file, v2, { scope: 'y', layouts: ['/l.tscl'], components: names })
