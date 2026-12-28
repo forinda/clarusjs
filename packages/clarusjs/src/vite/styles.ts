@@ -109,8 +109,8 @@ const NEW_SELECTORS = /^(?:\S*\s)?\[lightningcss minify\] '(?:target-current|tar
 const quieted = new WeakSet<object>()
 
 /** Leaves out the minifier's warnings about NEW_SELECTORS, once per logger (configResolved runs per environment). */
-export function quietNewSelectors(logger: { warn(msg: string, options?: unknown): void }): void {
-  if (quieted.has(logger)) return
+export function quietNewSelectors(logger: { warn(msg: string, options?: unknown): void } | undefined): void {
+  if (!logger || quieted.has(logger)) return
   quieted.add(logger)
   const warn = logger.warn.bind(logger)
   logger.warn = (msg, options) => { if (!NEW_SELECTORS.test(msg.replace(/\x1b\[[0-9;]*m/g, ''))) warn(msg, options) }
