@@ -29,7 +29,9 @@ From 1.0, semver:
 - **major:** removals and changes to anything 1.0 froze (the template syntax and script form, the plugin's options,
   the documented exports, the CLI's commands, flags and exit codes, the HTML contract in `docs/architecture.md` §5).
 
-Exports tagged `@stability experimental` may change in a minor even after 1.0, marked **Breaking** in the changeset.
+Exports tagged `@stability experimental` may change in a minor even after 1.0, marked **Breaking (experimental)** in the
+changeset. `pnpm test` checks the bump (`test/changesets.test.ts`): a changeset marked **Breaking** is at least a minor
+before 1.0 and a major from 1.0; **Breaking (experimental)** is at least a minor.
 Internals, `@internal` exports, generated `__cl_` names, compiled output's text and the size budgets aren't covered.
 
 The archived docs follow the same lines: `packages/docs/versions.json` keeps the default `lines: 'auto'`, so each 0.x
