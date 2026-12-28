@@ -118,10 +118,7 @@ export type CompileResult = {
   warnings: ClarusError[]
   /** The script's lines mapped to the .tscl (#884 P2), for stack traces and DevTools; none without a script. */
   map?: SourceMap
-  /**
-   * @internal Where `css` comes from (#824 P5): `[cssLine, sourceLine]` pairs, 1-based, one where each <style> block
-   * (or its moved @import and @reference statements) starts. Lines within a block keep their order and count.
-   */
+  /** @internal `[cssLine, sourceLine]` where each <style> block starts (#824 P5). */
   cssLines?: [number, number][]
 }
 

@@ -105,17 +105,16 @@ export function writeStyles(root: string, files: Files, sheets: Map<string, stri
  * their rules but warns on every build. These warnings are left out; any other unknown pseudo-class (a typo) still warns.
  * ponytail: a fixed list; take a name out once lightningcss parses it.
  */
-const NEW_SELECTORS = /^(?:\S*\s)?\[lightningcss minify\] '(?:(?:target-current|target-before|target-after)' is not recognized as a valid pseudo-class|(?:scroll-button|scroll-marker|scroll-marker-group|column)' is not recognized as a valid pseudo-element)/
-const QUIET = Symbol('clarusjs.quiet')
+const NEW_SELECTORS = /\[lightningcss minify\] '(?:target-(?:current|before|after)' is not recognized as a valid pseudo-class|(?:scroll-(?:button|marker(?:-group)?)|column)' is not recognized as a valid pseudo-element)/
 
 /**
  * The logger Vite should use: `logger` with the minifier's warnings about NEW_SELECTORS left out. A new object that
- * delegates to it, so the app's own logger (frozen, or shared with another build) is never changed.
+ * delegates to it, so the app's own logger (frozen, or shared with another build) is never changed. Wrapped again
+ * when Vite resolves the config again, which only filters twice.
  */
 export function quietLogger<L extends { warn(msg: string, options?: never): void }>(logger: L): L {
-  if ((logger as { [QUIET]?: true })[QUIET]) return logger
-  const warn = (msg: string, options?: never) => { if (!NEW_SELECTORS.test(msg.replace(/\x1b\[[0-9;]*m/g, ''))) logger.warn(msg, options) }
-  return Object.create(logger, { warn: { value: warn }, [QUIET]: { value: true } }) as L
+  const warn = (msg: string, options?: never) => { if (!NEW_SELECTORS.test(msg)) logger.warn(msg, options) }
+  return Object.create(logger, { warn: { value: warn } }) as L
 }
 
 /** A component's leading @reference and @import statements, which a sheet gathers at its top. */
