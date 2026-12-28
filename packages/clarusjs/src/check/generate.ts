@@ -359,10 +359,11 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // values only (style may be an object), and win over the usual names' types (#1886 review).
     emit('type __cl_DomKeys<T> = { [K in keyof HTMLElementTagNameMap]: T extends HTMLElementTagNameMap[K] ? keyof HTMLElementTagNameMap[K] : never }[keyof HTMLElementTagNameMap]\n')
     emit("type __cl_AttrValue<K, V> = K extends 'style' ? V : V extends string | number | boolean | null | undefined ? V : never\n")
-    emit('type __cl_Own<T> = T extends string ? {} : { [K in keyof T as K extends __cl_DomKeys<T> ? never : K]: __cl_AttrValue<K, T[K]> }\n')
-    emit('type __cl_FromDom<T> = { [K in keyof T as K extends __cl_DomKeys<T> ? K extends string ? K extends Lowercase<K> ? T[K] extends string | number | boolean | null | undefined ? K : never : never : never : never]?: T[K] }\n')
+    emit('type __cl_Own<T, D = __cl_DomKeys<T>> = T extends string ? {} : { [K in keyof T as K extends D ? never : K]: __cl_AttrValue<K, T[K]> }\n')
+    emit('type __cl_FromDom<T, D> = { [K in keyof T as K extends D ? K extends string ? K extends Lowercase<K> ? T[K] extends string | number | boolean | null | undefined ? K : never : never : never : never]?: T[K] }\n')
     emit(`type __cl_Known<T> = ${record(extendedAttrs('div'))} & ${Object.entries(ELEMENT_ATTRS).map(([tag, r]) => `(T extends HTMLElementTagNameMap[${JSON.stringify(tag)}] ? ${record(r)} : {})`).join(' & ')}\n`)
-    emit('type __cl_AttrsOf<T> = 0 extends 1 & T ? { [name: string]: unknown } : T extends keyof HTMLElementTagNameMap ? __cl_AttrsOf<HTMLElementTagNameMap[T]> : T extends string ? __cl_Known<T> : Omit<__cl_Known<T>, keyof __cl_Own<T>> & Omit<__cl_FromDom<T>, keyof __cl_Known<T> | keyof __cl_Own<T>> & __cl_Own<T>\n')
+    emit('type __cl_AttrsOf<T> = 0 extends 1 & T ? { [name: string]: unknown } : T extends keyof HTMLElementTagNameMap ? __cl_AttrsOf<HTMLElementTagNameMap[T]> : T extends string ? __cl_Known<T> : __cl_Parts<T, __cl_DomKeys<T>>\n')
+    emit('type __cl_Parts<T, D, O = __cl_Own<T, D>, N = __cl_Known<T>> = Omit<N, keyof O> & Omit<__cl_FromDom<T, D>, keyof N | keyof O> & O\n')
   }
   // A declared input wins over a passed attribute of the same name (#870: an `id: number` input met `id?: string`); so
   // does a member of defAttrs<T>()'s own type.
