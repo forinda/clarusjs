@@ -279,6 +279,13 @@ function hoistedVars(node: unknown, names: Set<string>): void {
   for (const k in n) if (k !== 'type' && k !== 'start' && k !== 'end' && k !== 'loc') hoistedVars(n[k], names)
 }
 
+/** Whether a `var` in a block or loop head of the script (not a nested function) binds `name`: hoisted to its scope. */
+export function hoistsVar(code: string, name: string): boolean {
+  const names = new Set<string>()
+  try { for (const s of parseScript(code).body as N[]) if (s.type !== 'VariableDeclaration') hoistedVars(s, names) } catch { /* located later */ }
+  return names.has(name)
+}
+
 /** [start, end] ranges of template literals in `code`, so formatting never touches their contents. */
 export function templateRanges(code: string): [number, number][] {
   const ranges: [number, number][] = []
