@@ -173,3 +173,13 @@ test('an island\'s attrs signal is the runtime\'s, whatever the script names sta
 test('@attrs with defAttrs() is refused in a plain JavaScript script too', () => {
   expect(() => compile('@attrs\n<script>\n  const a = defAttrs()\n</script>\n<div [...]="a"></div>\n', { file: 'f.tscl', target: 'server', clientUrl: '/f.js' })).toThrow(/@attrs and defAttrs\(\)/)
 })
+
+test('@attrs with a lowercase name declared as a type is that type, wherever it is declared; $attrs is its own name (#1886 review)', async () => {
+  const { parse } = await import('../../src/compiler/parse.ts')
+  expect(parse('@attrs fields\n@type fields = { custom: string }\n<div [...]="$attrs"></div>\n', 'f.tscl').attrs).toMatchObject({ type: 'fields' })
+  expect(parse("@import type { fields } from './t.ts'\n@attrs fields\n<div [...]=\"$attrs\"></div>\n", 'f.tscl').attrs).toMatchObject({ type: 'fields' })
+  expect(parse('@attrs input\n<div [...]="$attrs"></div>\n', 'f.tscl').attrs).toMatchObject({ tag: 'input' })
+  const err = (src: string) => { try { compile(src, { file: 'f.tscl', target: 'server', clientUrl: '/f.js' }) } catch (e) { return String(e) } }
+  expect(err('@attrs\n@input $attrs: string\n<div [...]="$attrs"></div>\n')).toMatch(/f\.tscl:2:\d+ .*\$attrs/)
+  expect(err('@attrs\n<script>\n  const $attrs = 1\n</script>\n<div [...]="$attrs"></div>\n')).toMatch(/f\.tscl:3:\d+ .*\$attrs/)
+})

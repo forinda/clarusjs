@@ -974,6 +974,18 @@ export function parse(source: string, file: string): ParsedFile {
   // #830: an @input (or a destructured prop) is a local, so class or 'data-x' can't be one. const props = defProps<T>()
   // reads props.class: the compiler binds such a prop to a __cl_ local (propLocal).
   for (const i of out.inputs) if (!bindable(i.name) && !out.props?.keys.includes(i.name)) fail(unbindable(i.name), i.nameStart)
+  if (out.attrs?.name === '$attrs') {
+    // @attrs fields: a type when the file declares or imports one of that name (before or after it), else a tag
+    const a = out.attrs
+    if (a.tag && (out.types.some((t) => t.name === a.tag) || out.typeImports.some((t) => typeNames(t.clause).includes(a.tag!)))) {
+      out.attrs = { name: a.name, nameStart: a.nameStart, start: a.start, type: a.tag, typeStart: a.tagStart }
+    }
+    // $attrs is the directive's own name: an input or a script binding of it would be declared twice
+    const input = out.inputs.find((x) => x.name === '$attrs')
+    if (input) fail('$attrs is the attributes @attrs takes: name this input otherwise', input.nameStart)
+    const bound = out.script && /(?:^|[^\w$.])(?:const|let|var|function|class)\s+(?:\{[^}]*)?\$attrs(?![\w$])/.exec(out.script.code)
+    if (bound) fail('$attrs is the attributes @attrs takes: name this binding otherwise', out.script!.start + bound.index + bound[0].lastIndexOf('$attrs'))
+  }
   return out
 }
 
