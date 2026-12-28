@@ -280,6 +280,8 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   const lines = (text: string) => text.split('\n').length - 1
   const lineAt = (at: number) => 1 + lines(source.slice(0, at))
   for (const s of parsed.styles) {
+    // Each block starts on a line of its own, so its lines map back on their own (#1882 review)
+    if (css && !css.endsWith('\n')) css += '\n'
     if (s.mode !== 'scoped') { cssLines.push([1 + lines(css), lineAt(s.start)]); css += s.css; continue }
     // Native @scope: rules apply to the component's top-level elements and inside them (scopeCss lets `.card` match a
     // root), and to the top-level elements of the components it renders, not inside those.

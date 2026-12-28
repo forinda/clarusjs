@@ -47,3 +47,40 @@ test("standard selectors the minifier doesn't know yet don't warn; a misspelt on
   expect(heads).not.toMatch(/'(?:target-current|scroll-button)'/)
   expect(heads).toMatch(/'hovr' is not recognized/)
 }, 120_000)
+
+// #1882 review
+test('a one-line <style> and two blocks: the error is at its own line and column', async () => {
+  const root = site({
+    'src/pages/index.tscl': '<p>x</p>\n<style>.a > {color:red}</style>\n\n<style>.b {color:blue}</style>\n',
+  })
+  await expect(build(root)).rejects.toThrow(/^src\/pages\/index\.tscl:2:12 Invalid dangling combinator/)
+}, 120_000)
+
+test("an error in a component after one whose CSS doesn't end its line names the right component", async () => {
+  const root = site({
+    'src/pages/index.tscl': '<div><a-one /><b-two /></div>\n',
+    'src/components/a-one.tscl': '<p class="a">a</p>\n<style>.a{color:red}</style>',
+    'src/components/b-two.tscl': '<p class="b">b</p>\n\n<style>\n.b > {\n  color: blue;\n}\n</style>\n',
+  })
+  await expect(build(root)).rejects.toThrow(/^src\/components\/b-two\.tscl:4:/)
+}, 120_000)
+
+test("a new selector written with the wrong colons still warns", async () => {
+  const root = site({ 'src/pages/index.tscl': '<p class="t">x</p>\n\n<style>\n.t a::target-current { color: red; }\n.t:scroll-marker { color: red; }\n</style>\n' })
+  const warned: string[] = []
+  const logger = { ...quiet, warn: (m: string) => { warned.push(m) }, warnOnce: (m: string) => { warned.push(m) } }
+  await (await createBuilder({ root, configFile: false, customLogger: logger, plugins: [clarusjs()] })).buildApp()
+  const heads = warned.map((w) => w.split('\n')[0]).join('\n')
+  expect(heads).toMatch(/'target-current' is not recognized as a valid pseudo-element/)
+  expect(heads).toMatch(/'scroll-marker' is not recognized as a valid pseudo-class/)
+}, 120_000)
+
+test("the app's own logger is used as given: a frozen one works, and it isn't changed", async () => {
+  const root = site({ 'src/pages/index.tscl': '<nav class="toc"><a href="#a">A</a></nav>\n\n<style>\n.toc a:target-current { color: red; }\n</style>\n' })
+  const warned: string[] = []
+  const warn = (m: string) => { warned.push(m) }
+  const logger = Object.freeze({ ...quiet, warn, warnOnce: warn })
+  await (await createBuilder({ root, configFile: false, customLogger: logger, plugins: [clarusjs()] })).buildApp()
+  expect(logger.warn).toBe(warn)
+  expect(warned.map((w) => w.split('\n')[0]).join('\n')).not.toMatch(/target-current/)
+}, 120_000)

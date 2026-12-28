@@ -105,15 +105,17 @@ export function writeStyles(root: string, files: Files, sheets: Map<string, stri
  * their rules but warns on every build. These warnings are left out; any other unknown pseudo-class (a typo) still warns.
  * ponytail: a fixed list; take a name out once lightningcss parses it.
  */
-const NEW_SELECTORS = /^(?:\S*\s)?\[lightningcss minify\] '(?:target-current|target-before|target-after|scroll-button|scroll-marker|scroll-marker-group|column)' is not recognized as a valid pseudo-/
-const quieted = new WeakSet<object>()
+const NEW_SELECTORS = /^(?:\S*\s)?\[lightningcss minify\] '(?:(?:target-current|target-before|target-after)' is not recognized as a valid pseudo-class|(?:scroll-button|scroll-marker|scroll-marker-group|column)' is not recognized as a valid pseudo-element)/
+const QUIET = Symbol('clarusjs.quiet')
 
-/** Leaves out the minifier's warnings about NEW_SELECTORS, once per logger (configResolved runs per environment). */
-export function quietNewSelectors(logger: { warn(msg: string, options?: unknown): void } | undefined): void {
-  if (!logger || quieted.has(logger)) return
-  quieted.add(logger)
-  const warn = logger.warn.bind(logger)
-  logger.warn = (msg, options) => { if (!NEW_SELECTORS.test(msg.replace(/\x1b\[[0-9;]*m/g, ''))) warn(msg, options) }
+/**
+ * The logger Vite should use: `logger` with the minifier's warnings about NEW_SELECTORS left out. A new object that
+ * delegates to it, so the app's own logger (frozen, or shared with another build) is never changed.
+ */
+export function quietLogger<L extends { warn(msg: string, options?: never): void }>(logger: L): L {
+  if ((logger as { [QUIET]?: true })[QUIET]) return logger
+  const warn = (msg: string, options?: never) => { if (!NEW_SELECTORS.test(msg.replace(/\x1b\[[0-9;]*m/g, ''))) logger.warn(msg, options) }
+  return Object.create(logger, { warn: { value: warn }, [QUIET]: { value: true } }) as L
 }
 
 /** A component's leading @reference and @import statements, which a sheet gathers at its top. */
@@ -143,7 +145,8 @@ export function locateCssError(root: string, files: Files, err: unknown): Error 
       const cssLine = c.loc.line - (i + 1) + count(STATEMENTS.exec(compiled.css)?.[0] ?? '')
       const [from, to] = compiled.cssLines.filter(([l]) => l <= cssLine).at(-1) ?? [1, 1]
       const line = to + cssLine - from
-      const ours = compiled.css.split('\n')[cssLine - 1] ?? '', theirs = text.split('\n')[line - 1] ?? ''
+      // The source line up to its </style> (a one-line block), as the CSS line ends there
+      const ours = compiled.css.split('\n')[cssLine - 1] ?? '', theirs = (text.split('\n')[line - 1] ?? '').replace(/<\/style[\s>].*$/i, '')
       const back = ours.length - c.loc.column
       const column = back >= 0 && back < theirs.length && ours.slice(c.loc.column - 1) === theirs.slice(theirs.length - back - 1) ? theirs.length - back : 1
       const reason = c.message.split('\n')[0]!.replace(/^\[[^\]]*\]\s*/, '')
@@ -173,7 +176,8 @@ function writeSheet(root: string, files: Files, list: string[], target: string):
         }
         return ''
       })
-      if (out) css += `/* ${relative(root, file).split(sep).join('/')} */\n${out}`
+      // On a line of its own, after CSS that may not end its line: locateCssError() finds components by it
+      if (out) css += `${css && !css.endsWith('\n') ? '\n' : ''}/* ${relative(root, file).split(sep).join('/')} */\n${out}`
     } catch {} // compile errors are reported when the component itself is compiled
   }
   css = [...head].map((x) => `${x}\n`).join('') + css
