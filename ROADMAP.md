@@ -100,6 +100,10 @@ Nothing here has a date. Order within a section is rough priority.
 ## Tooling
 
 - **Editor support:** icon themes upstream and GitHub highlighting (#45, #48).
+- **Editor speed on large components:** diagnostics without code generation, in a worker, incremental virtual code, block-level caching and lazy start-up indexing (#877 P1, P3–P9).
+- **Editor refactors:** renaming an event, a component by renaming its file, slot names and context keys; code actions that honour their kind, "Convert to script form", "Wrap in element" and "Extract component"; range formatting; commands for compiled output and restarting the server (#878 P5–P13).
+- **Editor language features:** whole-node diagnostic ranges, navigation for events, slot fills and CSS classes, an outline of the component's API and blocks, scoped-class completion, generated names (`__cl_…`) kept out of TypeScript's completions, island cost as a CodeLens or inlay hint, and workspace symbols for components (#879·7–10, P8–P16).
+- **Highlighting details:** names declared in block headers (`@for (x of …)`, `let i = $index`), `@input` defaults and JSON-LD holes (#880·7, ·8, ·17, ·18).
 - **Type-aware linting on TypeScript 7.1**, once typescript-eslint supports it (#342).
 - **Flow trace:** the docs playground and the dev recorder (#1546 steps 2 and 3).
 - **clarus-bot:** PR checks for AGENTS.md rules (#937).
