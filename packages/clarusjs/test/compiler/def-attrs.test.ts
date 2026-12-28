@@ -192,3 +192,10 @@ test('the $attrs clash is a real top-level binding only: not a comment, a string
   expect(() => ok('import { $attrs } from "./x.js"\nfunction go() {}')).toThrow(/f\.tscl:3:\d+ .*\$attrs/)
   expect(() => ok('const $attrs = 1\nfunction go() {}')).toThrow(/f\.tscl:3:7 .*\$attrs/)
 })
+
+test('a hoisted var $attrs in a block or a loop head clashes too, located; block let/const do not (#1886 review)', () => {
+  const ok = (script: string) => compile(`@attrs\n<script>\n${script}\n</script>\n<div [...]="$attrs"><button (click)="go()">b</button></div>\n`, { file: 'f.tscl', target: 'server', clientUrl: '/f.js' })
+  expect(() => ok('{ var $attrs = 1 }\nfunction go() {}')).toThrow(/f\.tscl:3:\d+ .*\$attrs/)
+  expect(() => ok('for (var $attrs of []) {}\nfunction go() {}')).toThrow(/f\.tscl:3:\d+ .*\$attrs/)
+  expect(() => ok('{ const $attrs = 1; void $attrs }\nfunction go() { var $attrs = 2; return $attrs }')).not.toThrow()
+})

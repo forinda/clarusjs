@@ -79,8 +79,9 @@ Vite runs it (`vite`, `vite build`).
 - `<slot />` and `<slot name="x">` receive content; `@slot('x') { … }` fills a named one.
 - `{{-- … --}}` is a template comment.
 - A component renders one root element: what a parent passes (attributes, `class`, `(event)`) lands on it. When the
-  root is a wrapper (an `<input>` inside a `<div>` with its label), take them with `const attrs = defAttrs<'input'>()`
-  and place them with `<input [...]="attrs" />`. Every name the parent writes that isn't a prop passes, attribute
+  root is a wrapper (an `<input>` inside a `<div>` with its label), take its attributes with
+  `const attrs = defAttrs<'input'>()` and place them with `<input [...]="attrs" />`; a passed `class` and `(event)`
+  bindings still land on the root. Every name the parent writes that isn't a prop passes, attribute
   values only (a string, number or boolean; `style` may be an object): a value the component reads, or an object or a
   function, is a prop. The type argument (a tag, `HTMLInputElement`, or any type, imported too) types the parent's tag
   for `clarusjs check`. Without a script: `@attrs input` and `[...]="$attrs"`. To group

@@ -1493,3 +1493,8 @@ test('defAttrs<T>() with a type imported by default or inline is checked on the 
     expect.stringMatching(/^src\/pages\/index\.tscl:5:\d+ .*'subs' is missing/),
   ])
 })
+
+test('defAttrs<T>() with a script type after a comment on its line stays in the script (#1886 review)', () => {
+  const comp = `<script lang="ts">\n  const config = { tone: 'calm' }\n  /* doc */ type Field = typeof config\n  const attrs = defAttrs<Field>()\n</script>\n<div [...]="attrs"></div>\n`
+  expect(check({ 'src/components/f.tscl': comp, 'src/pages/index.tscl': "@import f from '../components/f.tscl'\n<f tone=\"x\" />\n" })).toEqual([])
+})
