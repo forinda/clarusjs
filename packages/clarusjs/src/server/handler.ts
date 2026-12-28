@@ -21,6 +21,9 @@ type PageModule = { render(props?: object, slots?: undefined, opts?: { route: { 
  * as the stores below: a built server bundles this module, and an app's own import of clarusjs/server loads a second
  * copy from node_modules, which must not take loaded()'s store away from the renders (#1816).
  */
+// What escape() wrote, back (an attribute's value read from the server's own HTML)
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }
+const unescapeAttr = (value: string) => value.replace(/&(amp|lt|gt|quot|#39);/g, (_, e: string) => ENTITIES[e]!)
 const loadedStore = ((globalThis as { __clLoadedStore?: AsyncLocalStorage<Map<string, object>> }).__clLoadedStore ??= new AsyncLocalStorage())
 /** Each request's site base, for h() (server/views.ts): per handler, across awaits. */
 const viewBase = ((globalThis as { __clViewBase?: AsyncLocalStorage<string> }).__clViewBase ??= new AsyncLocalStorage<string>())
@@ -809,7 +812,8 @@ export function createHandler(
   const buildMeta = options.build && options.fragments ? `<meta name="cl-build" content="${escape(options.build)}">` : ''
   // #906: what the fragment's islands that attach at once import, so the navigator loads it with them (navigate.ts
   // preload()) rather than one level per round trip. Its page needs none: the browser reads the imports as it parses.
-  const attachNow = (visible: string) => [...visible.matchAll(/<cl-island\b([^>]*)>/g)].filter((m) => !/\sa="/.test(m[1]!)).map((m) => /\ssrc="([^"]+)"/.exec(m[1]!)?.[1] ?? '')
+  // Their src as the island imports it: the server wrote it escaped (#1879 review: a base with an &)
+  const attachNow = (visible: string) => [...visible.matchAll(/<cl-island\b([^>]*)>/g)].filter((m) => !/\sa="/.test(m[1]!)).map((m) => unescapeAttr(/\ssrc="([^"]+)"/.exec(m[1]!)?.[1] ?? ''))
   const preloadTags = (urls: string[]) => [...new Set(urls)].map((d) => `<link rel="modulepreload" href="${escape(d)}">`).join('')
   const preloadLinks = (visible: string) => {
     const srcs = attachNow(visible)
