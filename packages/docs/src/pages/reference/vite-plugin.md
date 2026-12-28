@@ -66,17 +66,11 @@ clarusjs({ components: { dirs: ['src/components', 'src/ui'], libraries: ['@claru
 
 ## adapter
 
-**Type:** `'netlify' | 'vercel' | 'cloudflare'` · **Default:** none · **Deprecated** {since=0.34.0}
+**Removed** {since=0.43.0}
 
-::: warning Deprecated
-The adapters are now plugins in `@clarusjs/deploy`: `import netlify from '@clarusjs/deploy/netlify'`, then `plugins: [clarusjs(), netlify()]` (see [Adapters](/guide/deploy#adapters)). The option still works with `@clarusjs/deploy` installed, and warns; it goes in 1.0.
+::: warning Removed
+Deprecated in 0.34, removed in 0.43: setting `adapter` is an error. The adapters are plugins in `@clarusjs/deploy`: `import netlify from '@clarusjs/deploy/netlify'`, then `plugins: [clarusjs(), netlify()]` (see [Adapters](/guide/deploy#adapters)). `clarusjs migrate --write` rewrites a literal `adapter: 'netlify'` in `clarusjs({ ... })` for you; one that comes from a spread or a variable you move by hand ([CLI](/reference/cli)).
 :::
-
-Where server routes deploy. With `'netlify'`, `vite build` writes `.netlify/v1/functions/clarusjs-server.mjs` (Netlify's Frameworks API, read from the site's package directory: in a monorepo, set Netlify's package directory to the folder with `vite.config.ts`, and don't also set `base` to it): a function that calls `dist/server/index.mjs` for the server routes' paths, with static files served first. Netlify applies `_headers` to static files only, so the function applies them to its own responses. With no server routes, no function is written.
-
-With `'vercel'` {since=0.17.0}, `vite build` writes `.vercel/output` in Vercel's [Build Output API](https://vercel.com/docs/build-output-api/v3). `static/` holds `dist/client`, served under the base. Pages answer without the trailing slash, and the slash form is a 308 to them {since=0.42.0} (it used to be rewritten, a second URL for each page). Each page's `<path>.html` copy is left out. `config.json` routes carry your [headers](#headers), [redirects](/guide/routing) and the 404 page. Server routes and endpoints go to one Node function (`functions/clarusjs-server.func`) that calls the same handler. The server build is bundled with its dependencies, so the function needs nothing installed. Vercel deploys `.vercel/output` as it finds it after the build command: set the build command to `vite build`, or run `vercel deploy --prebuilt`.
-
-With `'cloudflare'` {since=0.17.0}, `vite build` writes a worker to `dist/client/_worker.js/`, running the same handler for server routes and endpoints, bundled with its dependencies. It also writes `_routes.json`, so Cloudflare Pages sends only those routes to the worker. Static files are served first, with your `_headers`, `_redirects` and `404.html`, which Pages reads itself. The worker applies `_headers` to its own responses too. An `.assetsignore` keeps the worker out of the static files, so the same folder also deploys as a Worker with static assets. Under a base, or with more server routes (or longer rules) than Pages' limits of 100 rules of 100 characters, the worker takes every request and serves static files from the folder's root. On Workers, list the base in `run_worker_first` (`["/docs", "/docs/*"]`), since Workers serve a matching file before the worker. With no server routes and no base, none of these files is written.
 
 ## fragments
 
@@ -374,4 +368,4 @@ Types these entry points export for your own code to use, beside the ones above.
 | `HeadTag` | `clarusjs/vite` | A head tag as data: ['meta', { name: 'theme-color', content: '#fff' }], ['script', { src }, '']. |
 | `LinkLevel` | `clarusjs/vite` | How a build reports a broken link: fail (`'error'`), print a warning, or skip the check. |
 | `PagesFolder` | `clarusjs/vite` | A folder of pages, under `pages` in the plugin's options. |
-| `ClarusOptions` | `clarusjs/vite` | The plugin's options: when routes render, the deploy adapter, fragment navigation, link checks, head tags, the site's address, sitemap and robots, redirects, and page sources. |
+| `ClarusOptions` | `clarusjs/vite` | The plugin's options: when routes render, fragment navigation, link checks, head tags, the site's address, sitemap and robots, redirects, and page sources. |

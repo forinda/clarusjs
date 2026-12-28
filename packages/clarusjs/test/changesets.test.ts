@@ -29,3 +29,52 @@ test('every pending changeset names a published workspace package', () => {
   }
   expect(problems).toEqual([])
 })
+
+// RELEASE.md, Versioning: a breaking change is a minor before 1.0 and a major from 1.0, never a patch; one to an
+// experimental export, marked **Breaking (experimental)**, may be a minor after 1.0.
+function breakingProblems(files: [string, string][], versions: Map<string, string>): string[] {
+  const problems: string[] = []
+  for (const [file, text] of files) {
+    const [, front = '', body = ''] = text.replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? []
+    // A stable **Breaking** (not "**Breaking (experimental)**") needs a major from 1.0, even next to an experimental one.
+    const stable = /\*\*Breaking(?! \(experimental\))\b/.test(body)
+    if (!stable && !/\*\*Breaking \(experimental\)/.test(body)) continue
+    for (const [, name, bump] of front.matchAll(/^\s*['"]?([^'":]+)['"]?\s*:\s*['"]?(\w+)['"]?/gm)) {
+      const major = Number(versions.get(name!)?.split('.')[0] ?? 0)
+      const need = major >= 1 && stable ? 'major' : 'minor'
+      if (need === 'major' ? bump !== 'major' : bump === 'patch') problems.push(`${file}: a Breaking change to ${name} ${versions.get(name!)} is a ${need}, not a ${bump}`)
+    }
+  }
+  return problems
+}
+
+test('a Breaking changeset bumps minor before 1.0 and major from 1.0', () => {
+  const versions = new Map<string, string>()
+  for (const dir of ['packages', 'examples']) {
+    for (const name of readdirSync(resolve(root, dir))) {
+      try {
+        const pkg = JSON.parse(readFileSync(resolve(root, dir, name, 'package.json'), 'utf8')) as { name: string; version: string }
+        versions.set(pkg.name, pkg.version)
+      } catch {
+        // not a package
+      }
+    }
+  }
+  const files = readdirSync(resolve(root, '.changeset')).filter((f) => f.endsWith('.md') && f !== 'README.md')
+    .map((f): [string, string] => [f, readFileSync(resolve(root, '.changeset', f), 'utf8')])
+  expect(breakingProblems(files, versions)).toEqual([])
+  const one = (bump: string) => [['x.md', `---\n'clarusjs': ${bump}\n---\n\n**Breaking:** gone.\n`]] as [string, string][]
+  expect(breakingProblems(one('patch'), new Map([['clarusjs', '0.42.0']]))).toEqual(['x.md: a Breaking change to clarusjs 0.42.0 is a minor, not a patch'])
+  expect(breakingProblems(one('minor'), new Map([['clarusjs', '0.42.0']]))).toEqual([])
+  expect(breakingProblems(one('minor'), new Map([['clarusjs', '1.0.0']]))).toEqual(['x.md: a Breaking change to clarusjs 1.0.0 is a major, not a minor'])
+  expect(breakingProblems(one('major'), new Map([['clarusjs', '1.2.0']]))).toEqual([])
+  const exp = (bump: string) => [['y.md', `---\n'clarusjs': ${bump}\n---\n\n**Breaking (experimental):** changed.\n`]] as [string, string][]
+  expect(breakingProblems(exp('minor'), new Map([['clarusjs', '1.2.0']]))).toEqual([])
+  expect(breakingProblems(exp('patch'), new Map([['clarusjs', '1.2.0']]))).toEqual(['y.md: a Breaking change to clarusjs 1.2.0 is a minor, not a patch'])
+  // #1881 review: what @changesets/parse also reads: CRLF lines and quoted YAML values; and a stable Breaking marker
+  // next to an experimental one still needs a major.
+  const v = new Map([['clarusjs', '1.2.0']])
+  expect(breakingProblems([['crlf.md', "---\r\n'clarusjs': minor\r\n---\r\n\r\n**Breaking:** gone.\r\n"]], v)).toEqual(['crlf.md: a Breaking change to clarusjs 1.2.0 is a major, not a minor'])
+  expect(breakingProblems([['q.md', `---\n"clarusjs": "minor"\n---\n\n**Breaking:** gone.\n`]], v)).toEqual(['q.md: a Breaking change to clarusjs 1.2.0 is a major, not a minor'])
+  expect(breakingProblems([['both.md', `---\n'clarusjs': minor\n---\n\n**Breaking (experimental):** a.\n\n**Breaking:** b.\n`]], v)).toEqual(['both.md: a Breaking change to clarusjs 1.2.0 is a major, not a minor'])
+})

@@ -2,9 +2,8 @@
 // one's setup in its `config` hook, in vite.config order; what setup registers is kept on the plugin's state.
 // Node only: plugins run at build and dev time, never in a browser.
 import { realpathSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { basename, dirname, join, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { segmentParam } from './server/handler.ts'
 import type { ParsedRule } from './vite/headers.ts'
@@ -267,19 +266,3 @@ export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'a
 }
 const STEPS: readonly BuildStep[] = ['pages', 'package']
 
-/**
- * @internal The deprecated `adapter: 'netlify'` option: the same adapter, from @clarusjs/deploy as the app installed
- * it. ponytail: goes when the option does (1.0); `clarusjs migrate` doesn't rewrite vite.config, the warning says how.
- */
-export async function legacyAdapter(name: string, ctx: Omit<PluginContext, 'adapter' | 'hook' | 'extend' | 'provide' | 'env' | 'devtools'>, state: PluginState, warn: (message: string) => void): Promise<void> {
-  const id = `@clarusjs/deploy/${name}`
-  let file: string
-  try {
-    file = createRequire(resolve(ctx.root, 'package.json')).resolve(id)
-  } catch {
-    throw new Error(`clarusjs: adapter '${name}' is now in @clarusjs/deploy: install it (pnpm add -D @clarusjs/deploy), then import ${name} from '${id}' and add ${name}() to plugins`)
-  }
-  warn(`clarusjs: the adapter option is deprecated: import ${name} from '${id}' and add ${name}() to plugins (clarusjs migrate --write does it)`)
-  const make = (await import(pathToFileURL(file).href) as { default: () => unknown }).default
-  await setupPlugins([make()], ctx, state)
-}

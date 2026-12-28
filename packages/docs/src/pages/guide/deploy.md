@@ -66,7 +66,7 @@ import netlify from '@clarusjs/deploy/netlify'
 export default defineConfig({ plugins: [clarusjs({ routes: { '/account/*': 'server' } }), netlify()] })
 ```
 
-Before 0.34 an adapter was the plugin's `adapter` option (`adapter: 'netlify'`). That option still works with `@clarusjs/deploy` installed, and the build warns with the line to write instead. It goes in 1.0. Adapters are built on clarusjs's plugin API: a host can ship its own adapter the same way (see [Plugins](/reference/plugins)).
+Before 0.34 an adapter was the plugin's `adapter` option (`adapter: 'netlify'`). It was deprecated in 0.34 and removed in 0.43 {since=0.43.0}: setting it is an error naming the plugin to add, and `clarusjs migrate --write` rewrites a literal one in `vite.config` for you. Adapters are built on clarusjs's plugin API: a host can ship its own adapter the same way (see [Plugins](/reference/plugins)).
 
 ## Any static host
 
@@ -157,7 +157,7 @@ Netlify sends `/404.html`, with status 404, for any address with no file and no 
 
 ## Vercel {since=0.17.0}
 
-Add `vercel()` from `@clarusjs/deploy/vercel` to `plugins`. The build writes Vercel's Build Output API to `.vercel/output`: static files, one function for server routes, and routes for your headers, redirects and 404 page.
+Add `vercel()` from `@clarusjs/deploy/vercel` to `plugins`. The build writes Vercel's Build Output API to `.vercel/output`: static files, one function for server routes, and routes for your headers, redirects and 404 page. Pages answer without the trailing slash, and the slash form is a 308 to them {since=0.42.0}.
 
 ```ts [vite.config.ts]
 import vercel from '@clarusjs/deploy/vercel'

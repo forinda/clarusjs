@@ -1,4 +1,4 @@
-// clarusjs migrate for vite.config (#1689): the deprecated `adapter: 'netlify' | 'vercel' | 'cloudflare'` option of
+// clarusjs migrate for vite.config (#1689): the removed `adapter: 'netlify' | 'vercel' | 'cloudflare'` option of
 // clarusjs() becomes the @clarusjs/deploy plugin: the option goes, the plugin is imported and called right after
 // clarusjs() in `plugins`. A config it can't be sure of (the option computed, repeated or maybe in a spread, clarusjs()
 // shadowed or not in a plugins list, the adapter's name taken) is left as it is, with a note; so is one whose rewrite

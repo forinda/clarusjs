@@ -1320,6 +1320,65 @@ test('transitions: beforeSwap holds the page change, the navigating store shows 
   await expect(page.locator('html')).not.toHaveAttribute('data-cl-navigating')
 })
 
+// #1043: a client route's data names its build. After a deploy, the open page's render modules are the old build's:
+// a navigation to data from another build loads the page normally (a window marker doesn't survive), and the same
+// build's data swaps in place (it does).
+test('#1043: a client-route navigation to data from another deploy loads the page normally', async ({ page }) => {
+  const go = async () => {
+    await page.goto('/tour/1')
+    await expect(page.locator('cl-island[c="tour-keys"]')).toHaveAttribute('data-cl-ready', '')
+    await page.evaluate(() => { (window as { __stay?: number }).__stay = 1 })
+    await page.keyboard.press('ArrowRight')
+    await expect(page.locator('h1')).toHaveText('The router renders')
+    return page.evaluate(() => (window as { __stay?: number }).__stay)
+  }
+  expect(await go()).toBe(1) // same build: swapped in place
+  await page.route('**/tour/2/__data.json', async (route) => {
+    const res = await route.fetch()
+    const body = await res.text()
+    expect(body).toMatch(/^\["[\w-]{12}",/)
+    await route.fulfill({ response: res, body: body.replace(/^\["[\w-]{12}"/, '["otherbuild00"') })
+  })
+  expect(await go()).toBeUndefined() // another build: loaded normally
+  expect(page.url()).toMatch(/\/tour\/2\/?$/)
+})
+
+// A Markdown image (![alt](src): no width or height) wider than the column fits it, keeping its aspect ratio, on a
+// desktop and a phone; the page never scrolls sideways.
+test('a wide image in a docs page fits the content column', async ({ page }) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/guide/lists')
+    const box = await page.evaluate(async () => {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="600"><rect width="2400" height="600" fill="teal"/></svg>`
+      const p = document.createElement('p')
+      const img = Object.assign(document.createElement('img'), { alt: 'wide', src: `data:image/svg+xml,${encodeURIComponent(svg)}` })
+      p.append(img)
+      document.querySelector('.td-content h2')!.before(p)
+      await img.decode()
+      const content = document.querySelector('.td-content')!.getBoundingClientRect()
+      const r = img.getBoundingClientRect()
+      return { right: r.right, contentRight: content.right, ratio: r.width / r.height, scroll: document.documentElement.scrollWidth - innerWidth }
+    })
+    expect(box.right, `${width}px`).toBeLessThanOrEqual(box.contentRight + 0.5)
+    expect(box.ratio).toBeCloseTo(4, 1)
+    expect(box.scroll, `${width}px`).toBeLessThanOrEqual(0)
+  }
+  // #1881 review: an image given only a height keeps it; a canvas sized in CSS isn't squeezed (it isn't limited).
+  const sized = await page.evaluate(async () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="teal"/></svg>`
+    const img = Object.assign(document.createElement('img'), { alt: '', height: 40, src: `data:image/svg+xml,${encodeURIComponent(svg)}` })
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1200, height: 600 })
+    canvas.style.cssText = 'width: 1200px; height: 600px'
+    document.querySelector('.td-content h2')!.before(img, canvas)
+    await img.decode()
+    const i = img.getBoundingClientRect(), c = canvas.getBoundingClientRect()
+    return { imgHeight: i.height, canvasRatio: c.width / c.height }
+  })
+  expect(sized.imgHeight).toBe(40)
+  expect(sized.canvasRatio).toBeCloseTo(2, 1)
+})
+
 test('#1354: "Playground" is one page (/repl); the server demo is /server-demo', async ({ page }) => {
   await page.goto('/')
   const links = await page.locator('header nav a', { hasText: 'Playground' }).evaluateAll((as) => as.map((a) => a.getAttribute('href')))
@@ -5683,7 +5742,8 @@ test('#1545: a guarded client route sends signed-out visitors to sign in, and re
   await demo.getByRole('button', { name: 'Sign in' }).click()
   await expect(demo.locator('.signed-in')).toHaveText('Signed in as Ada.')
   const data = await page.request.get('/demos/client-members/__data.json')
-  expect([data.status(), (await data.text()).slice(0, 80)]).toEqual([200, '{"name":"Ada"}'])
+  // [build id, props] (#1043): the router loads the page normally for data from another deploy
+  expect([data.status(), (await data.text()).replace(/^\["[\w-]{12}",/, '[ID,').slice(0, 80)]).toEqual([200, '[ID,{"name":"Ada"}]'])
   expect(data.headers()['cache-control']).toBe('private, no-store')
   await page.goto('/demos/client-members')
   await expect(page.locator('.client-members')).toContainText('Hello, Ada.')

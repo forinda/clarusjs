@@ -115,7 +115,7 @@ clarusjs migrate [paths...] [--write]
 
 It also wraps a component's several root elements in a `<div>` (a root `<fragment>` becomes one), since a component has [one root element](/guide/components#one-root-element). It prints a note for each thing it leaves (an `@context`, an island's data `@import`), for each script that became TypeScript, and for each `<div>` it added (check the layout).
 
-In the folder it runs in, it also rewrites `vite.config` {since=0.36.0}: the deprecated `adapter: 'netlify'` (or `'vercel'`, `'cloudflare'`) option of `clarusjs()` becomes the plugin from `@clarusjs/deploy`, imported and added after `clarusjs()` in `plugins`. A config it can't rewrite safely (the option computed, `clarusjs()` not in a `plugins: [...]` list) is left as it is, with a note.
+In the folder it runs in, it also rewrites `vite.config` {since=0.36.0}: the removed `adapter: 'netlify'` (or `'vercel'`, `'cloudflare'`) option of `clarusjs()` becomes the plugin from `@clarusjs/deploy`, imported and added after `clarusjs()` in `plugins`. A config it can't rewrite safely (the option computed, `clarusjs()` not in a `plugins: [...]` list) is left as it is, with a note. An `adapter` that only comes from a spread (`clarusjs({ ...shared })`) isn't seen: the file stays as it is with no note, and the build's error names the plugin to add by hand.
 
 ## clarusjs serve {since=0.17.0}
 

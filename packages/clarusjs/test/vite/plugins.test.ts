@@ -5,7 +5,6 @@ import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createBuilder, createServer, type Plugin } from 'vite'
-import Module from 'node:module'
 import { expect, onTestFinished, test } from 'vitest'
 import clarusjs from '../../src/vite/plugin.ts'
 import type { ClarusOptions } from '../../src/vite/options.ts'
@@ -127,29 +126,10 @@ test('ssrNoExternal bundles every dependency into the server', async () => {
   expect(noExternal).toBe(true)
 }, 120_000)
 
-// The `adapter` option (deprecated): the same adapter, from @clarusjs/deploy installed in the app.
-const stub = (name: string) => ({
-  'node_modules/@clarusjs/deploy/package.json': JSON.stringify({ name: '@clarusjs/deploy', type: 'module', exports: { [`./${name}`]: `./${name}.js` } }),
-  [`node_modules/@clarusjs/deploy/${name}.js`]: `export default () => ({ name: 'stub', clarusjs: { setup(ctx) { ctx.adapter({ id: '@clarusjs/deploy/${name}', pages(build) { build.writeFile('stub.txt', '${name}') } }) } } })`,
-})
-
-test("adapter: 'netlify' (deprecated) loads @clarusjs/deploy/netlify, with a warning naming the replacement", async () => {
-  const root = site({ ...pages, ...stub('netlify') })
-  const warned: string[] = []
-  await (await createBuilder({ root, configFile: false, customLogger: { ...quiet, warn: (m: string) => warned.push(m) }, plugins: [clarusjs({ adapter: 'netlify', routes: { '/docs/*': 'server' } })] })).buildApp()
-  expect(readFileSync(resolve(root, 'dist/client/stub.txt'), 'utf8')).toBe('netlify')
-  expect(warned).toContain("clarusjs: the adapter option is deprecated: import netlify from '@clarusjs/deploy/netlify' and add netlify() to plugins (clarusjs migrate --write does it)")
-}, 120_000)
-
-test("adapter: 'vercel' without @clarusjs/deploy installed: an error with the install line", async () => {
-  const root = site(pages)
-  // pnpm's scripts set NODE_PATH to the workspace's hoisted packages, where @clarusjs/deploy is: not an app's view.
-  const saved = process.env.NODE_PATH
-  delete process.env.NODE_PATH
-  ;(Module as unknown as { _initPaths(): void })._initPaths()
-  onTestFinished(() => { process.env.NODE_PATH = saved; (Module as unknown as { _initPaths(): void })._initPaths() })
-  await expect(async () => (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ adapter: 'vercel', routes: { '/docs/*': 'server' } })] })).buildApp())
-    .rejects.toThrow("clarusjs: adapter 'vercel' is now in @clarusjs/deploy: install it (pnpm add -D @clarusjs/deploy), then import vercel from '@clarusjs/deploy/vercel' and add vercel() to plugins")
+// The `adapter` option, removed after its deprecation (0.34): an error naming the plugin that replaces it.
+test("adapter: 'netlify' is an error naming the @clarusjs/deploy plugin and the migrate command", () => {
+  expect(() => clarusjs({ adapter: 'netlify' } as never)).toThrow("clarusjs: the adapter option was removed: import netlify from '@clarusjs/deploy/netlify' and add netlify() to plugins (clarusjs migrate --write does it)")
+  expect(() => clarusjs({ adapter: 'heroku' } as never)).toThrow('clarusjs: the adapter option was removed: add a deploy adapter from @clarusjs/deploy to plugins, such as netlify()')
 })
 
 test('setup: an unknown step is an error, naming the plugin and the steps', async () => {

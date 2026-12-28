@@ -949,6 +949,12 @@
     display: block;
     overflow-x: auto;
   }
+  .td-content :is(img, video, iframe, svg) {
+    max-width: 100%;
+  }
+  .td-content :is(img, video):is(:not([height]), [width]) {
+    height: auto;
+  }
   .td-content table code {
     white-space: var(--table-code-wrap, normal);
   }

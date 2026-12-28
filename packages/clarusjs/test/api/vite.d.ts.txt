@@ -30,7 +30,6 @@ export type ClarusOptions = {
         auto?: boolean;
         libraries?: LibraryOption[];
     };
-    adapter?: 'netlify' | 'vercel' | 'cloudflare';
     fragments?: boolean;
     sources?: Source[];
     links?: {

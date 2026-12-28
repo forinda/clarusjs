@@ -126,7 +126,7 @@ test('a guarded client route: the shell is public, its data runs the guards and 
   const out = await site.fetch(new Request('https://x.test/app/1/__data.json'))
   expect([out.status, out.headers.get('location')]).toEqual([303, '/login'])
   const ok = await site.fetch(new Request('https://x.test/app/1/__data.json', { headers: { cookie: 'user=ada' } }))
-  expect(await ok.json()).toEqual({ id: '1', who: 'ada 1' })
+  expect(await ok.json()).toEqual([null, { id: '1', who: 'ada 1' }])
   expect(ok.headers.get('cache-control')).toBe('private, no-store')
   expect(ran).toEqual(['guard /app/1', 'guard /app/1', 'load'])
   // What a host sends to the handler, and what the build writes.

@@ -311,6 +311,11 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--td-
 .table-wrap { overflow-x: auto; margin: 0 0 16px; }
 .table-wrap > table { margin: 0; }
 .td-content table:not(.table-wrap > table) { display: block; overflow-x: auto; }
+/* Media wider than the column shrinks to fit it, keeping its aspect ratio (a Markdown image has no width or height;
+   one with both keeps their ratio too). A height given alone stays as written. A canvas isn't limited: its drawing
+   would be squeezed when its height is set too. */
+.td-content :is(img, video, iframe, svg) { max-width: 100%; }
+.td-content :is(img, video):is(:not([height]), [width]) { height: auto; }
 /* Code in a table wraps like prose; --table-code-wrap: nowrap keeps it on one line site-wide, a td-nowrap wrapper for
    one table (the table scrolls instead, above). */
 .td-content table code { white-space: var(--table-code-wrap, normal); }

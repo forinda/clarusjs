@@ -62,13 +62,19 @@ export async function show(
     fetch(url.pathname.replace(/[/]*$/, '/__data.json'), { signal, redirect: 'manual' }).then((res) => (res.ok ? res.text() : Promise.reject(res.status))),
   ])
   // Awaited: a page with @await outside islands renders asynchronously (#838)
-  const doc = new DOMParser().parseFromString(await page.render(parse(props) as object, undefined, { route: { path: url.pathname, params: found.params } }), 'text/html')
+  // The data is [build id, props] (#1043; null in dev). A navigation to data from another deploy (this page's render
+  // modules are its own build's) loads the page normally, as a fragment from another build does; the first render
+  // takes it as it is (a cached shell with newer data would otherwise reload forever).
+  const [b, data] = parse(props) as [string, object]
+  const shell = document.getElementById('cl-routes')!.dataset
+  if (id && b != shell.build) throw 200
+  const doc = new DOMParser().parseFromString(await page.render(data, undefined, { route: { path: url.pathname, params: found.params } }), 'text/html')
   preload(doc, url)
   if (!(await isCurrent())) return false
   // The head stays (its stylesheets are every client page's, linked by the shell); the title gets the site's
   // titleTemplate, from the shell (always set: '%s' without one).
   // After its sheets load, a check without the gate's side effects (#1711 review: the gate runs beforeSwap once)
-  await swapIn(doc, document.getElementById('cl-routes')!.dataset.title, () => latest == id && !signal?.aborted)
+  await swapIn(doc, shell.title, () => latest == id && !signal?.aborted)
   return true
 }
 

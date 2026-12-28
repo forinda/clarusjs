@@ -8,7 +8,7 @@ import type { HeaderRules } from './headers.ts'
 import type { CspOption } from './csp.ts'
 
 /**
- * The Vite plugin's options: when routes render, the deploy adapter, fragment navigation, link checks, head tags, the
+ * The Vite plugin's options: when routes render, fragment navigation, link checks, head tags, the
  * site's address, sitemap and robots, redirects, and page sources.
  * @stability stable
  * @see https://clarusjs.com/reference/vite-plugin#clarusjs
@@ -51,16 +51,6 @@ export type ClarusOptions = {
     /** Installed component libraries used the same way: `['@clarusjs/ui-primitives']`, or `{ from, prefix }` for another tag prefix. */
     libraries?: LibraryOption[]
   }
-  /**
-   * Where server routes deploy. 'netlify': a Netlify Function (Frameworks API) next to the static files. 'vercel': the
-   * Build Output API in .vercel/output (static files, one Node function, routes), with the server bundled.
-   * 'cloudflare': a worker in dist/client/_worker.js/ and _routes.json (Pages, or a Worker with static assets).
-   * Needs `@clarusjs/deploy` installed.
-   * @deprecated Add the adapter to `plugins` instead: `import netlify from '@clarusjs/deploy/netlify'`, then
-   * `plugins: [clarusjs(), netlify()]`. The option goes in 1.0.
-   * @see https://clarusjs.com/guide/deploy
-   */
-  adapter?: 'netlify' | 'vercel' | 'cloudflare'
   /** Fragment navigation: each static and server page also answers at <path>/index.frag.html. */
   fragments?: boolean
   /** Page sources for other file types, such as Markdown from @clarusjs/content: `sources: [markdown()]`. */
