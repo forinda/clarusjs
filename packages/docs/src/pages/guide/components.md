@@ -174,7 +174,7 @@ By default the attributes a parent writes on a component's tag land on its root.
 
 `defProps()` declares the values the component reads; `defAttrs()` collects everything else the parent writes on its tag. Every name on the tag goes to exactly one of them.
 
-| | `defProps()` | `defAttrs()` |
+| What | `defProps()` | `defAttrs()` |
 |---|---|---|
 | Holds | the values the component reads and renders with | the attributes it only forwards to an element |
 | Names | the ones it declares | every other name on the tag |
