@@ -36,3 +36,39 @@ test('#906: a fragment navigation requests its islands\' imports while their chu
   expect(gaveUp, 'the imports were asked for while their islands\' chunks were held').toBe(false)
   expect(await page.evaluate(() => (window as { __same?: boolean }).__same)).toBe(true) // swapped in, not loaded
 })
+
+// #834 P2: a page's own load lists the same in its head, with the islands' chunks: they download while the navigation
+// script is still on its way, not one round trip after each other. An island that waits (attach="visible") isn't listed.
+test('#834 P2: a first load requests its islands\' chunks and their imports while the navigation script is held', async ({ page }) => {
+  const target = '/guide/lazy-attach' // islands that attach at once (the header's) and one attach="visible"
+  const html = await (await page.request.get(target)).text()
+  const head = html.slice(0, html.indexOf('</head>'))
+  const listed = [...head.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]!)
+  const now = [...new Set([...html.matchAll(/<cl-island\b(?![^>]*\sa=")[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]!))]
+  const later = [...new Set([...html.matchAll(/<cl-island\b(?=[^>]*\sa=")[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]!))].filter((s) => !now.includes(s))
+  const nav = /<script type="module" src="([^"]+)"><\/script>/.exec(html)![1]!
+  expect(now.length).toBeGreaterThan(0)
+  expect(later.length, 'an island that waits').toBeGreaterThan(0)
+  for (const src of now) expect(listed).toContain(src)
+  for (const src of later) expect(listed).not.toContain(src)
+
+  // the navigation script held until every listed module was asked for: only the links can ask for them then
+  const asked = new Set<string>()
+  let release!: () => void
+  let freed = false
+  let early: string[] = [] // what was asked for by the time the script is let go: later ones may load after it
+  const held = new Promise<void>((done) => (release = () => { freed = true; early = [...asked]; done() }))
+  let gaveUp = false
+  page.on('request', (r) => {
+    asked.add(new URL(r.url()).pathname)
+    if (!freed && listed.every((l) => asked.has(l))) release()
+  })
+  await page.route(`**${nav}`, async (route) => {
+    await Promise.race([held, new Promise((r) => setTimeout(r, 10_000)).then(() => { if (!freed) gaveUp = true })])
+    await route.continue()
+  })
+  await page.goto(target)
+  await expect.poll(() => listed.filter((l) => !asked.has(l)), { timeout: 12_000 }).toEqual([])
+  expect(gaveUp, 'the modules were asked for while the navigation script was held').toBe(false)
+  for (const src of later) expect(early, `${src} waits for its island`).not.toContain(src)
+})
