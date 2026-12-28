@@ -96,6 +96,20 @@ Nothing here has a date. Order within a section is rough priority.
 - **Fewer repeated runs:** the config analysis once per build, and an incremental page graph in dev (#887 P7, P8).
 - **Edits without reloads:** a stateless component, page or layout edit re-renders in place (server fragment HMR), `+layout.load.ts`, guards and loaders re-render instead of reloading, and page-level form values and scroll survive an edit (#889 P7, P8, P12).
 - **A prebundled client runtime** when clarusjs comes from npm (#889 P9).
+- **A native compiler**, measured in two prototypes: Zig (about 20× faster, blocked on a mature TypeScript parser) and Rust with oxc (8–24× faster, byte-identical on its subset). Worth it only once builds are bound by compile time and `check`'s readers of the tree can follow (#924, #926).
+
+## Offline and installable
+
+- **A built-in service worker:** `clarusjs/service-worker`, written after prerender with the URL shapes clarusjs serves (fragments, `__data.json`, trailing slashes), a manifest and registration injected, Workbox-free (#921 P3, #923 P3, P4).
+- **A vite-plugin-pwa recipe** for those who prefer Workbox, and precache size advice for large sites (#921 P1, #923·9).
+
+## Without a build
+
+- **A CDN recipe:** a single-file browser build of the loader and runtime, with an import map entry, and a warning when two runtime copies load (#919 P1).
+- **Directives for pages without a compiler:** `cl-text`, `cl-show`, `cl-on`, `cl-model` and the rest as a separate package, CSP-safe, about 3.5 KB (#919 P2).
+- **Other backends:** the island markup and serializer documented for servers that aren't JavaScript (#919·6).
+- **Compiling in the browser:** an opt-in `clarusjs/browser` entry for `<script type="text/tscl">`, and a lean JavaScript-only compiler (#920 P2, P3).
+- **Playground:** located errors and warnings in the editor, the preview on its own origin or thread, and state kept between runs (#920 P1, ·3–·9).
 
 ## Testing
 
