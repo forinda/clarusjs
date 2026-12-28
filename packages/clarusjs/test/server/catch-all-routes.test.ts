@@ -111,5 +111,5 @@ test('#1530: a client catch-all is allowed; the route table lists it after the r
   const html = await (await h.fetch(new Request('http://x/app/a/b'))).text()
   expect(JSON.parse(/id="cl-routes"[^>]*>(.*?)<\/script>/.exec(html)![1]!)).toEqual([{ p: '/app/[id]', r: '/i.js' }, { p: '/app/[...view]', r: '/v.js' }, { p: '/app/[[...all]]', r: '/a.js' }])
   // its data: <path>/__data.json, with the rest as its param
-  expect(await (await h.fetch(new Request('http://x/app/a/b/__data.json'))).text()).toBe('{"view":"a/b"}')
+  expect(await (await h.fetch(new Request('http://x/app/a/b/__data.json'))).text()).toBe('[null,{"view":"a/b"}]')
 })

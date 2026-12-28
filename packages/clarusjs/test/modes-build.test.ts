@@ -42,7 +42,7 @@ test('a guarded client route: shell written, data answered per request, marked i
   const { default: handler } = await import(`${pathToFileURL(resolve(root, 'dist/server/index.mjs')).href}?t=${Date.now()}`)
   expect((await handler.fetch(new Request('http://x/app/vault/__data.json'))).status).toBe(303)
   const res = await handler.fetch(new Request('http://x/app/vault/__data.json', { headers: { cookie: 'user=ada' } }))
-  expect([await res.json(), res.headers.get('cache-control')]).toEqual([{ who: 'ada' }, 'private, no-store'])
+  expect([await res.json(), res.headers.get('cache-control')]).toEqual([[expect.any(String), { who: 'ada' }], 'private, no-store'])
   const manifest = JSON.parse(readFileSync(resolve(root, 'dist/clarusjs-manifest.json'), 'utf8'))
   expect(manifest.routes['/app/vault']).toMatchObject({ mode: 'client', guards: ['src/pages/app/vault/+guard.ts'] })
   expect(manifest.routes['/app/vault/__data.json']).toMatchObject({ mode: 'server', loader: 'request', cookies: true })
@@ -78,11 +78,14 @@ test('#33: client routes are prerendered as shells, with their data files and re
   expect(existsSync(resolve(root, 'dist/client', router.slice(1)))).toBe(true)
   // The render module renders the page in the browser from the data file.
   const { parse } = await import('../src/runtime/serialize.ts')
-  const props = parse(readFileSync(resolve(root, 'dist/client/app/one/__data.json'), 'utf8')) as object
+  // [build id, props] (#1043): the router compares the id with its shell's, so data from a later deploy loads the page.
+  const [build, props] = parse(readFileSync(resolve(root, 'dist/client/app/one/__data.json'), 'utf8')) as [string, object]
   expect(props).toEqual({ id: 'one', label: 'Item one' })
+  expect(build).toMatch(/^[\w-]{12}$/)
+  expect(shell).toContain(`data-build="${build}"`)
   const mod = await import(pathToFileURL(resolve(root, 'dist/client', table[2]!.r.slice(1))).href)
   expect(unscoped(mod.render(props))).toContain('<h1>Item one</h1>')
-  expect(JSON.parse(readFileSync(resolve(root, 'dist/client/app/__data.json'), 'utf8'))).toEqual({})
+  expect(JSON.parse(readFileSync(resolve(root, 'dist/client/app/__data.json'), 'utf8'))).toEqual([build, {}])
 })
 
 test('#33: the manifest marks client routes and leaves data files out', () => {

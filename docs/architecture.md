@@ -451,7 +451,7 @@ page in the browser:
 | Part | Meaning |
 |---|---|
 | `#cl-routes` | the client routes in matching order: `p` is the route as its file names it (`[param]` segments), `r` the URL of the page's browser render module (`render(props)`). `<` is escaped, so the JSON can't close the script |
-| `<path>/__data.json` | the page's props (params plus `load()`), in the island serializer's format. Written next to the shell at build; served by the handler in dev and on a server |
+| `<path>/__data.json` | `[build, props]`: the build's id (as `<meta name="cl-build">` has it; `null` in dev) and the page's props (params plus `load()`), in the island serializer's format. The shell's `#cl-routes` has the same id in `data-build`; a navigation to data of another build loads the page normally (the first render takes it as it is: a cached shell would otherwise reload forever). Written next to the shell at build; served by the handler in dev and on a server |
 
 The router swaps `<body>`, the title and `<html>`'s attributes for the rendered
 page (the head and its stylesheets stay), sets the page's own viewport (the

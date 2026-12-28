@@ -2,7 +2,7 @@
 // @vitest-environment-options {"settings":{"disableCSSFileLoading":true,"handleDisabledFileLoadingAsSuccess":true}}
 // (a <link> fires load there, as in a browser: the router waits for new sheets, #1678 review)
 // #33: the client router renders client routes in the browser.
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 // happy-dom has no HTMLElement#nonce, which every browser has (the router reads it, scripts.ts)
 if (!('nonce' in HTMLElement.prototype)) Object.defineProperty(HTMLElement.prototype, 'nonce', { get() { return (this as Element).getAttribute('nonce') ?? '' }, set(v: string) { (this as Element).setAttribute('nonce', v) } })
 import { matchRoute, show, swapIn } from '../../src/runtime/router.ts'
@@ -21,7 +21,9 @@ const now = () => true // isCurrent: no newer navigation
 const table = [{ p: '/app', r: '/render/app.js' }, { p: '/app/[id]', r: '/render/app-id.js' }]
 // show()'s URL and its match in the route table (the router matches before it shows)
 const at = (href: string, routes = table) => [new URL(href), matchRoute(routes, new URL(href).pathname)!] as const
-beforeEach(() => { vi.stubGlobal('fetch', async () => new Response('{}')) })
+// The data file: [build id, props], null with no build (dev)
+const data = (props: object) => `[null,${stringify(props)}]`
+beforeEach(() => { vi.stubGlobal('fetch', async () => new Response(data({}))) })
 afterEach(() => { vi.unstubAllGlobals(); document.head.innerHTML = ''; document.head.append(shell); document.body.innerHTML = ''; delete (globalThis as { __clAttach?: unknown }).__clAttach })
 
 test('matchRoute: same grammar as the server; trailing slash and %-escapes handled', () => {
@@ -68,7 +70,7 @@ test('show() loads the render module and the data, swaps the document, and attac
   const attach = vi.fn()
   ;(globalThis as { __clAttach?: unknown }).__clAttach = attach
   const load = vi.fn(async () => ({ render: (p: { id: string; when: Date }) => `<!doctype html><html><head><title>Item ${p.id}</title></head><body><h1>${p.id} ${p.when.getUTCFullYear()}</h1><cl-island c="x"></cl-island></body></html>` }))
-  const get = vi.fn(async () => new Response(stringify({ id: '7', when: new Date(0) })))
+  const get = vi.fn(async () => new Response(data({ id: '7', when: new Date(0) })))
   vi.stubGlobal('fetch', get)
   expect(await show(...at('http://x/app/7/'), now, undefined, load)).toBe(true)
   expect(load).toHaveBeenCalledWith('/render/app-id.js')
@@ -76,6 +78,17 @@ test('show() loads the render module and the data, swaps the document, and attac
   expect(document.title).toBe('Item 7')
   expect(document.body.querySelector('h1')!.textContent).toBe('7 1970')
   expect(attach).toHaveBeenCalledWith(document.body, 0) // the first render: not a navigation (see #905 below)
+})
+
+// #1043: a built site's data is [build id, props]. The first render takes it whatever the id (a cached shell with
+// newer data would otherwise reload forever); see "from another build" below for navigations.
+test('the first render takes [build, props] data, whatever its build', async () => {
+  shell.dataset.build = 'A'
+  onTestFinished(() => { delete shell.dataset.build })
+  vi.stubGlobal('fetch', async () => new Response(`["B",${stringify({ n: 1, when: new Date(0) })}]`))
+  const load = async () => ({ render: (p: { n: number; when: Date }) => `<html><body><h1>${p.n} ${p.when.getUTCFullYear()}</h1></body></html>` })
+  expect(await show(...at('http://x/app'), now, undefined, load)).toBe(true)
+  expect(document.body.querySelector('h1')!.textContent).toBe('1 1970')
 })
 
 test('#838: show() awaits an async render (a page with @await outside islands)', async () => {
@@ -222,7 +235,7 @@ test('#1545: a first-render redirect found after a newer navigation started is d
 
 test('review: under a base, the route table holds browser paths and data stays under the base', async () => {
   const based = [{ p: '/docs/app/[id]', r: '/docs/r.js' }]
-  const get = vi.fn(async () => new Response('{}'))
+  const get = vi.fn(async () => new Response(data({})))
   vi.stubGlobal('fetch', get)
   expect(await show(...at('http://x/docs/app/7', based), now, undefined, async () => ({ render: () => '<p>ok</p>' }))).toBe(true)
   expect(get).toHaveBeenCalledWith('/docs/app/7/__data.json', { signal: undefined, redirect: 'manual' })
@@ -404,6 +417,26 @@ test('a client route scrolls into place as it is swapped in, before its islands 
   loaded()
   await done
   expect(seen).toEqual(['scroll App', 'attach'])
+})
+
+// #1043: a navigation whose data comes from another build (a deploy since this page loaded: its render modules are
+// this build's) throws 200, so the navigator loads the page normally, as for a fragment from another build. The same
+// build's data, or a site with no build id (dev: null), is swapped in.
+test('a navigation to a client route whose data is from another build loads normally', async () => {
+  document.body.innerHTML = '<h1>Old</h1>'
+  shell.dataset.build = 'A'
+  onTestFinished(() => { delete shell.dataset.build })
+  const load = async () => ({ render: (p: { n: number }) => `<html><body><h1>${p.n}</h1></body></html>` })
+  vi.stubGlobal('fetch', async () => new Response(`["B",${stringify({ n: 1 })}]`))
+  await expect(show(...at('http://x/app'), now, undefined, load)).rejects.toBe(200)
+  expect(document.body.querySelector('h1')!.textContent).toBe('Old')
+  vi.stubGlobal('fetch', async () => new Response(`["A",${stringify({ n: 2 })}]`))
+  expect(await show(...at('http://x/app'), now, undefined, load)).toBe(true)
+  expect(document.body.querySelector('h1')!.textContent).toBe('2')
+  delete shell.dataset.build
+  vi.stubGlobal('fetch', async () => new Response(`[null,${stringify({ n: 3 })}]`))
+  expect(await show(...at('http://x/app'), now, undefined, load)).toBe(true)
+  expect(document.body.querySelector('h1')!.textContent).toBe('3')
 })
 
 // See fragments.test.ts: only from the page's own origin (happy-dom's: http://localhost:3000).

@@ -1402,7 +1402,8 @@ export function createHandler(
       if (wantsData) {
         const data = toBrowser(props)
         checkData(`${found.route.path} data`, props, data)
-        return new Response(head ? null : safeJson(data), { headers: { 'content-type': 'application/json; charset=utf-8' } })
+        // [build id, props] (#1043; null in dev): the router loads the page normally for data from another deploy.
+        return new Response(head ? null : safeJson(`[${JSON.stringify(options.build ?? null)},${data}]`), { headers: { 'content-type': 'application/json; charset=utf-8' } })
       }
       // Every component loader the page uses, side by side; then a synchronous render that reads their results.
       let componentData = new Map<string, object>()
@@ -1474,7 +1475,7 @@ export function createHandler(
           // Every client page's stylesheets: the router keeps the head, so this is all they get.
           // ...and the 404 and 500 pages', which the router shows when a first render fails (data-base: where they are).
           links(routes.filter((r) => client[r.path] || r.path === '/404' || r.path === '/500').flatMap((r) => options.css?.[r.path] ?? [])) +
-          `<style>cl-island{display:contents}</style><script type="application/json" id="cl-routes" data-title="${escape(options.head?.titleTemplate ?? '%s')}" data-base="${escape(options.base ?? '/')}">${safeJson(JSON.stringify(table))}</script>` +
+          `<style>cl-island{display:contents}</style><script type="application/json" id="cl-routes" data-title="${escape(options.head?.titleTemplate ?? '%s')}"${options.build ? ` data-build="${escape(options.build)}"` : ''} data-base="${escape(options.base ?? '/')}">${safeJson(JSON.stringify(table))}</script>` +
           `<script type="module" src="${loaderUrl}"></script><script type="module" src="${options.routerUrl ?? '/cl-router.js'}"></script>` +
           '</head><body><noscript>This page is rendered in the browser and needs JavaScript.</noscript></body></html>'
         // Site tags and transformHead apply to the shell; then its page's tags (titled already) replace the same keys.
