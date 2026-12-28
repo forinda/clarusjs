@@ -29,11 +29,33 @@ test('#825 P5: the passed attributes land where the component places them, not o
   expect(html).not.toMatch(/<div[^>]*data-test/)
 })
 
-test('#825 P5: defAttrs() without a tag passes the usual names only; a declared prop is never one', async () => {
+test('defAttrs() without a tag takes every name that isn\'t a prop, as Vue\'s $attrs does; a declared prop is never one', async () => {
   const plain = field.replace("defAttrs<'input'>()", 'defAttrs()')
-  const html = await render(plain, '<my-field label="L" autocomplete="email" data-test="e" />')
-  expect(html.match(/<input[^>]*>/)![0]).toBe('<input id="f" data-test="e">')
+  const html = await render(plain, '<my-field label="L" autocomplete="email" data-test="e" subs="3" />')
+  expect(html.match(/<input[^>]*>/)![0]).toBe('<input id="f" autocomplete="email" data-test="e" subs="3">')
   expect(html).not.toContain('label="L"')
+})
+
+test('defAttrs takes any element, an element interface, an alias or an imported type: the type is check\'s, the names are every one passed', async () => {
+  const forms = ["'div'", "'marquee'", 'HTMLDivElement', 'HTMLInputElement & { subs: number }', 'Box', 'Field<"x">']
+  for (const t of forms) {
+    const src = `<script lang="ts">\n  import type { Box, Field } from './types.ts'\n  const { label = '' } = defProps<{ label?: string }>()\n  const attrs = defAttrs<${t}>()\n</script>\n<section><b>{{ label }}</b><div class="in" [...]="attrs"></div></section>\n`
+    const html = await render(src, '<my-field label="L" placeholder="p" subs="3" data-x="1" tone="accent" />')
+    expect(html, t).toContain('<div placeholder="p" subs="3" data-x="1" tone="accent" class="in"></div>')
+  }
+})
+
+test('defAttrs holds attribute values only: an object or a function is a prop, and clarusjs\'s markers never pass', async () => {
+  const plain = field.replace("defAttrs<'input'>()", 'defAttrs()')
+  const html = await render(plain, '<my-field [cfg]="{ a: 1 }" [pick]="() => 1" [n]="3" [hidden]="true" data-cl-e="9" title="t" />')
+  expect(html.match(/<input[^>]*>/)![0]).toBe('<input id="f" n="3" hidden title="t">')
+})
+
+test('a spread on the component\'s tag splits as written keys do: a prop\'s name is the prop, the rest attributes', async () => {
+  const plain = field.replace("defAttrs<'input'>()", 'defAttrs()')
+  const html = await render(plain, '<my-field [...]="{ label: \'Email\', placeholder: \'you\', subs: 3, cfg: { a: 1 } }" />')
+  expect(html).toContain('<label for="f">Email</label>')
+  expect(html.match(/<input[^>]*>/)![0]).toBe('<input id="f" placeholder="you" subs="3">')
 })
 
 test('#825 P5: in an island the passed attributes reach the element in the branches the browser renders', async () => {
@@ -61,5 +83,4 @@ test('#825 P5: defAttrs is one per component, a const, with no arguments, and no
   expect(String(err('<script lang="ts">\n  const attrs = defAttrs(1)\n</script>\n<div [...]="attrs"></div>\n'))).toMatch(/f\.tscl:2:\d+ defAttrs\(\)/)
   expect(String(err('<script lang="ts">\n  const a = defAttrs()\n  const b = defAttrs()\n</script>\n<div [...]="a"></div>\n'))).toMatch(/one defAttrs\(\)/)
   expect(String(err('@extends button\n<script lang="ts">\n  const a = defAttrs<\'button\'>()\n</script>\n<button [...]="a"></button>\n'))).toMatch(/@extends.*defAttrs|defAttrs.*@extends/)
-  expect(String(err('<script lang="ts">\n  const a = defAttrs<\'marquee\'>()\n</script>\n<div [...]="a"></div>\n'))).toMatch(/defAttrs<'marquee'>/)
 })

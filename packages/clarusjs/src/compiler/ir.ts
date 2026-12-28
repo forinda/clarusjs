@@ -75,6 +75,8 @@ export type ComponentIR = {
   rowSlots?: string[]
   /** `@extends tag`: the attribute names passed through to the root besides the usual ones. */
   extends?: string[]
+  /** `defAttrs()`: every name that isn't an input passes (attribute values only), not a list. */
+  passAll?: boolean
   /** `const attrs = defAttrs()` (#825 P5): the variable the passed attributes are. */
   attrs?: string
   /** @internal The passed attributes an island ships for its root's own bindings (#830 P3), see ParsedFile. */
@@ -1199,6 +1201,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     ...(parsed.props ? { props: parsed.props } : {}),
     ...(rowSlots.size ? { rowSlots: [...rowSlots] } : {}),
     ...(parsed.extends ? { extends: Object.keys(extendedAttrs(parsed.extends.tag)) } : parsed.attrs?.tag ? { extends: Object.keys(extendedAttrs(parsed.attrs.tag)) } : {}),
+    ...(parsed.attrs ? { passAll: true } : {}),
     ...(parsed.attrs ? { attrs: parsed.attrs.name } : {}),
     ...(options.passedBound ? { passedBound: options.passedBound } : {}),
     imports: parsed.imports,

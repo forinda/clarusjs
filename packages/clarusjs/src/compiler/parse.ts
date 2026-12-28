@@ -131,7 +131,7 @@ export type ParsedFile = {
   /** `@extends button`: the native element this component stands for; it takes all of that element's attributes. */
   extends?: { tag: string; start: number }
   /** `const attrs = defAttrs<'tag'>()` (#825 P5): the variable the passed attributes are, placed by `[...]`; `tag` decides which names pass. */
-  attrs?: { name: string; nameStart: number; start: number; tag?: string; tagStart?: number }
+  attrs?: { name: string; nameStart: number; start: number; tag?: string; tagStart?: number; type?: string; typeStart?: number }
   nodes: TemplateNode[]
 }
 
@@ -217,7 +217,7 @@ export function parse(source: string, file: string): ParsedFile {
     for (const e of made.events) out.events.push({ ...e, start: start + e.start, nameStart: start + e.nameStart, typeStart: start + e.typeStart })
     if (made.props) out.props = { ...made.props, nameStart: start + made.props.nameStart }
     if (made.emitStart !== undefined) out.emitStart = start + made.emitStart
-    if (made.attrs) out.attrs = { ...made.attrs, nameStart: start + made.attrs.nameStart, start: start + made.attrs.start, ...(made.attrs.tagStart !== undefined ? { tagStart: start + made.attrs.tagStart } : {}) }
+    if (made.attrs) out.attrs = { ...made.attrs, nameStart: start + made.attrs.nameStart, start: start + made.attrs.start, ...(made.attrs.tagStart !== undefined ? { tagStart: start + made.attrs.tagStart } : {}), ...(made.attrs.typeStart !== undefined ? { typeStart: start + made.attrs.typeStart } : {}) }
   }
   const old = (made: ReturnType<typeof factories>, start: number) => (made.old.length ? { oldFactories: made.old.map((o) => ({ name: o.name, start: start + o.start })) } : {})
   const blanked = (code: string, made: ReturnType<typeof factories>) => {

@@ -352,7 +352,6 @@ function checkExtends(parsed: ReturnType<typeof parse>, file: string, source: st
   const ext = parsed.extends
   const da = parsed.attrs
   if (da && ext) throw new ClarusError('@extends puts the attributes on the root, defAttrs() where you place them: use one', file, source, ext.start)
-  if (da?.tag && !knownElement(da.tag)) throw new ClarusError(`defAttrs<'${da.tag}'>(): clarusjs knows the attributes of ${Object.keys(ELEMENT_ATTRS).join(', ')}`, file, source, da.tagStart ?? da.start)
   if (!ext) return
   const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
   if (!knownElement(ext.tag)) fail(`@extends ${ext.tag}: clarusjs knows the attributes of ${Object.keys(ELEMENT_ATTRS).join(', ')}`, ext.start)
