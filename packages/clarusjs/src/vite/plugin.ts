@@ -56,7 +56,7 @@ import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, CHUNK_TOKEN, CLIENT_OUT, 
 const APP = real(here('../runtime/app')).replace(/\\/g, '/')
 import { clientPages, componentLoaderOf, id as fileId, isStateful, layoutFillsOf, layoutsFor, layoutSlotsOf, layoutWarnings, parentLayoutsFor, pageGraph, parseFile, rowFills, type Files } from './graph.ts'
 import { isIsland } from '../compiler/ir.ts'
-import { componentCss, STYLE_SUFFIX, styleGroups, writeStyles } from './styles.ts'
+import { componentCss, STYLE_SUFFIX, styleGroups, writeStyles, quietNewSelectors } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
 import { routeEndpointFiles, segmentWarnings, serverEntry } from './server-entry.ts'
 import { appRoutes, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths } from './option-checks.ts'
@@ -508,6 +508,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       }
     },
     configResolved(config) {
+      quietNewSelectors(config.logger)
       if (envWarning) config.logger.warn(envWarning)
       root = config.root
       command = config.command

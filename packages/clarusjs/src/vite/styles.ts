@@ -100,6 +100,22 @@ export function writeStyles(root: string, files: Files, sheets: Map<string, stri
   return out
 }
 
+/**
+ * Standard selectors (CSS Overflow 5's scroll buttons and markers) the minifier, lightningcss, doesn't know yet: it keeps
+ * their rules but warns on every build. These warnings are left out; any other unknown pseudo-class (a typo) still warns.
+ * ponytail: a fixed list; take a name out once lightningcss parses it.
+ */
+const NEW_SELECTORS = /^(?:\S*\s)?\[lightningcss minify\] '(?:target-current|target-before|target-after|scroll-button|scroll-marker|scroll-marker-group|column)' is not recognized as a valid pseudo-/
+const quieted = new WeakSet<object>()
+
+/** Leaves out the minifier's warnings about NEW_SELECTORS, once per logger (configResolved runs per environment). */
+export function quietNewSelectors(logger: { warn(msg: string, options?: unknown): void }): void {
+  if (quieted.has(logger)) return
+  quieted.add(logger)
+  const warn = logger.warn.bind(logger)
+  logger.warn = (msg, options) => { if (!NEW_SELECTORS.test(msg.replace(/\x1b\[[0-9;]*m/g, ''))) warn(msg, options) }
+}
+
 /** A component's leading @reference and @import statements, which a sheet gathers at its top. */
 const STATEMENTS = /^(?:[ \t]*@(?:reference|import)\b[^;{]*;[ \t]*\n?)+/
 

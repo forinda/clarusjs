@@ -35,3 +35,15 @@ test('a second <style> block and a plain <style> are located too', async () => {
   })
   await expect(build(root)).rejects.toThrow(/^src\/components\/y\.tscl:9:5 Invalid dangling combinator in selector/)
 }, 120_000)
+
+test("standard selectors the minifier doesn't know yet don't warn; a misspelt one still does", async () => {
+  const root = site({
+    'src/pages/index.tscl': '<nav class="toc"><a href="#a">A</a></nav>\n\n<style>\n.toc a:target-current { color: red; }\n.toc::scroll-button(*) { color: red; }\n.toc a:hovr { color: blue; }\n</style>\n',
+  })
+  const warned: string[] = []
+  const logger = { ...quiet, warn: (m: string) => { warned.push(m) }, warnOnce: (m: string) => { warned.push(m) } }
+  await (await createBuilder({ root, configFile: false, customLogger: logger, plugins: [clarusjs()] })).buildApp()
+  const heads = warned.map((w) => w.split('\n')[0]).join('\n')
+  expect(heads).not.toMatch(/'(?:target-current|scroll-button)'/)
+  expect(heads).toMatch(/'hovr' is not recognized/)
+}, 120_000)
