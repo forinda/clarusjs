@@ -2,7 +2,7 @@
 // TypeScript that has the same meaning (@if → if, @for → for…of, a component → an object typed as its Inputs), and
 // every copied span is recorded so tsc's errors can be mapped back to the template. Pure: string in, string out.
 import { bindable, fragmentRoot, rootNodes } from '../compiler/parse.ts'
-import { ARIA, extendedAttrs, HTML_ATTRS, knownElement, propertyOf, ROLES } from '../compiler/element-attrs.ts'
+import { ARIA, ELEMENT_ATTRS, extendedAttrs, HTML_ATTRS, knownElement, propertyOf, ROLES } from '../compiler/element-attrs.ts'
 import { autoImport, type ComponentNames } from '../compiler/components.ts'
 import { parseExpressionAt } from 'acorn'
 import { routeFromFile } from '../server/handler.ts'
@@ -340,8 +340,18 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // @extends tag: that element's attributes too, typed (a declared input of the same name wins).
   // defAttrs<'tag'>() (#825 P5) the same, where the component places them
   const extTag = parsed.extends?.tag ?? parsed.attrs?.tag
-  const ext = extTag && knownElement(extTag) ? extendedAttrs(extTag) : null
-  const own = ext ? ` & Omit<{ ${Object.entries(ext).map(([k, t]) => `${JSON.stringify(k)}?: ${t}`).join('; ')} }, keyof Inputs>` : ''
+  const record = (r: Record<string, string>) => `{ ${Object.entries(r).map(([k, t]) => `${JSON.stringify(k)}?: ${t}`).join('; ')} }`
+  const ext = extTag && (parsed.attrs || knownElement(extTag)) ? extendedAttrs(extTag) : null
+  // defAttrs<T>() with a type (an element interface, an alias, an imported type): TypeScript reads it, through
+  // __cl_AttrsOf (below), since the compiler can't. Any tag defAttrs<'div'>() takes is the global attributes at least.
+  const own = parsed.attrs?.type ? ` & Omit<__cl_AttrsOf<${parsed.attrs.type}>, keyof Inputs>` : ext ? ` & Omit<${record(ext)}, keyof Inputs>` : ''
+  if (parsed.attrs?.type) {
+    // The global attributes, those of each element clarusjs knows that T is (structurally, as TypeScript sees it), and
+    // T's own members beyond the element's: attribute values only, an object or a function being a prop.
+    emit(`type __cl_DomKeys<T> = { [K in keyof HTMLElementTagNameMap]: T extends HTMLElementTagNameMap[K] ? keyof HTMLElementTagNameMap[K] : never }[keyof HTMLElementTagNameMap]\n`)
+    emit(`type __cl_AttrValues<E> = { [K in keyof E]: E[K] extends string | number | boolean | null | undefined ? E[K] : never }\n`)
+    emit(`type __cl_AttrsOf<T> = ${record(extendedAttrs('div'))} & ${Object.entries(ELEMENT_ATTRS).map(([tag, r]) => `(T extends HTMLElementTagNameMap[${JSON.stringify(tag)}] ? ${record(r)} : {})`).join(' & ')} & __cl_AttrValues<Omit<T, __cl_DomKeys<T>>>\n`)
+  }
   // A declared input wins over a passed attribute of the same name (#870: an `id: number` input met `id?: string`).
   emit(`export type Attrs = ${fragment && !parsed.attrs ? '{ __cl_fragment_root_takes_no_attributes?: never }' : `Omit<__cl_Passed, keyof Inputs>${own}`}\n`)
   // #1737: the root element's own event map (a <video>'s enterpictureinpicture), as an element's events are typed (#832 P10)
@@ -466,7 +476,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // defAttrs() (#825 P5): what the parent passed, as its tag types it
     emit('  const ')
     copy(parsed.attrs.name, parsed.attrs.nameStart)
-    emit(`: Readonly<Record<string, any>> = __cl_props as any;\n  __cl_use(${parsed.attrs.name});\n`)
+    // Typed by its tag or type when it has one; defAttrs() alone stays open.
+    emit(`: ${parsed.attrs.type || parsed.attrs.tag ? 'Readonly<Attrs>' : 'Readonly<Record<string, any>>'} = __cl_props as any;\n  __cl_use(${parsed.attrs.name});\n`)
   }
   // @context (#465): typed like an input, read from the components around this one.
   // An island reads context only through a public key (its value is written into the page): a type error at the key.
@@ -918,7 +929,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
               point(JSON.stringify(a.name.slice(6)), a.start + 7, a.name.length - 6)
               emit(');\n')
             }
-            emit(`  __cl_attr<${JSON.stringify(node.tag.toLowerCase())}, ${JSON.stringify(ENUMERATED.has(a.name.toLowerCase()) ? '' : PROPERTY[a.name.toLowerCase()] ?? a.name.toLowerCase())}>((`)
+            // defAttrs()'s variable spread whole: attribute values already, typed by the parent's side, so it goes anywhere.
+            if (a.name === '...' && parsed.attrs && a.expr.trim() === parsed.attrs.name) emit('  __cl_use((')
+            else emit(`  __cl_attr<${JSON.stringify(node.tag.toLowerCase())}, ${JSON.stringify(ENUMERATED.has(a.name.toLowerCase()) ? '' : PROPERTY[a.name.toLowerCase()] ?? a.name.toLowerCase())}>((`)
             copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('));\n')
           }

@@ -101,3 +101,10 @@ test('defAttrs takes only what a parent wrote on the tag: never a loader\'s data
   expect(out).not.toContain('s3cret')
   expect(out).toContain('data-x="1"')
 })
+
+test('in a plain JavaScript script, the names defProps() destructures are the props, every other name an attribute', async () => {
+  const js = `<script>\n  const { label = '', subs = 0 } = defProps()\n  const attrs = defAttrs()\n</script>\n<div class="field"><label>{{ label }} {{ subs }}</label><input [...]="attrs" /></div>\n`
+  const html = await render(js, '<my-field label="L" [subs]="3" placeholder="p" data-x="1" />')
+  expect(html).toContain('<label>L 3</label>')
+  expect(html.match(/<input[^>]*>/)![0]).toBe('<input placeholder="p" data-x="1">')
+})

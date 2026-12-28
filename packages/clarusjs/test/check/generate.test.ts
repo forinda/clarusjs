@@ -1374,3 +1374,45 @@ test('#1875 review: a spread literal\'s numeric keys name inputs, and a computed
   })
   expect(errors).toEqual([expect.stringMatching(/^src\/a\.tscl:7:\d+ .*tittle is not an input of <num-x>/)])
 })
+
+test('defAttrs<T>() with an element interface, an imported alias and extra members: the parent\'s side and the component\'s are typed by T', () => {
+  const types = 'export type Field = HTMLInputElement & { subs: number; tone?: \'plain\' | \'accent\' }\nexport type Bad = HTMLDivElement & { onPick: () => void }\n'
+  const field = `<script lang="ts">
+  import type { Field } from './types.ts'
+  const { label = '' } = defProps<{ label?: string }>()
+  const attrs = defAttrs<Field>()
+</script>
+<div class="field"><b>{{ label }} {{ attrs.subs.toFixed(0) }} {{ attrs.nope }}</b><input [...]="attrs" /></div>
+`
+  const box = `<script lang="ts">
+  const attrs = defAttrs<HTMLDivElement>()
+</script>
+<section><div [...]="attrs"></div></section>
+`
+  const bad = `<script lang="ts">
+  import type { Bad } from './types.ts'
+  const attrs = defAttrs<Bad>()
+</script>
+<section><div [...]="attrs"></div></section>
+`
+  const page = `@import field from '../components/field.tscl'
+@import box from '../components/box.tscl'
+@import bad from '../components/bad.tscl'
+<main>
+  <field label="L" placeholder="p" maxlength="4" [subs]="3" tone="accent" data-x="1" />
+  <field [subs]="'x'" />
+  <field placeholder="p" />
+  <box title="t" data-x="1" hidden />
+  <box [subs]="1" />
+  <bad [onPick]="() => {}" />
+</main>
+`
+  const errors = check({ 'src/components/types.ts': types, 'src/components/field.tscl': field, 'src/components/box.tscl': box, 'src/components/bad.tscl': bad, 'src/pages/index.tscl': page })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/components\/field\.tscl:6:\d+ .*'nope' does not exist/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:6:\d+ .*'string' is not assignable to type 'number'/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:7:\d+ .*'subs' is missing/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:9:\d+ .*'subs' does not exist/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:10:\d+ .*not assignable to type 'never'/),
+  ])
+})
