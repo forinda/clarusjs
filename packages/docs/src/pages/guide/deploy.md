@@ -66,7 +66,7 @@ import netlify from '@clarusjs/deploy/netlify'
 export default defineConfig({ plugins: [clarusjs({ routes: { '/account/*': 'server' } }), netlify()] })
 ```
 
-Before 0.34 an adapter was the plugin's `adapter` option (`adapter: 'netlify'`). It was deprecated in 0.34 and removed in 0.43 {since=0.43.0}: setting it is an error naming the plugin to add, and `clarusjs migrate --write` rewrites `vite.config` for you. Adapters are built on clarusjs's plugin API: a host can ship its own adapter the same way (see [Plugins](/reference/plugins)).
+Before 0.34 an adapter was the plugin's `adapter` option (`adapter: 'netlify'`). It was deprecated in 0.34 and removed in 0.43 {since=0.43.0}: setting it is an error naming the plugin to add, and `clarusjs migrate --write` rewrites a literal one in `vite.config` for you. Adapters are built on clarusjs's plugin API: a host can ship its own adapter the same way (see [Plugins](/reference/plugins)).
 
 ## Any static host
 

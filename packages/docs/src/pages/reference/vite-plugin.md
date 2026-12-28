@@ -69,7 +69,7 @@ clarusjs({ components: { dirs: ['src/components', 'src/ui'], libraries: ['@claru
 **Removed** {since=0.43.0}
 
 ::: warning Removed
-Deprecated in 0.34, removed in 0.43: setting `adapter` is an error. The adapters are plugins in `@clarusjs/deploy`: `import netlify from '@clarusjs/deploy/netlify'`, then `plugins: [clarusjs(), netlify()]` (see [Adapters](/guide/deploy#adapters)). `clarusjs migrate --write` rewrites `vite.config` for you ([CLI](/reference/cli)).
+Deprecated in 0.34, removed in 0.43: setting `adapter` is an error. The adapters are plugins in `@clarusjs/deploy`: `import netlify from '@clarusjs/deploy/netlify'`, then `plugins: [clarusjs(), netlify()]` (see [Adapters](/guide/deploy#adapters)). `clarusjs migrate --write` rewrites a literal `adapter: 'netlify'` in `clarusjs({ ... })` for you; one that comes from a spread or a variable you move by hand ([CLI](/reference/cli)).
 :::
 
 ## fragments
