@@ -1,5 +1,29 @@
 # @clarusjs/language-server
 
+## 0.12.0
+
+### Minor Changes
+
+- [#1886](https://github.com/forinda/clarusjs/pull/1886) [`c84517a`](https://github.com/forinda/clarusjs/commit/c84517ae07abd2c0ad98b507345f762a0c1709b6) Thanks [@forinda](https://github.com/forinda)! - `defAttrs()` takes every name a parent writes that isn't a prop, and any type.
+
+  - **Every name passes.** `defAttrs<'input'>()` and `defAttrs()` now take every name on the parent's tag that the component doesn't declare as a prop, attribute values only (a string, a number, a boolean; `style` may be an object). Before, only the names that tag took passed, and `defAttrs()` alone took only the usual names (`id`, `role`, `tabindex`, `hidden`, `lang`, `dir`, `style`, `data-*` and `aria-*`). An object or a function is never an attribute: declare it as a prop. A spread on the tag splits the same way, key by key. Every name comes only from a parent's tag: a component loader's data never becomes an attribute, nor what a layout gets from its page; a page's own route data passes only by the usual names, as before.
+  - **Any type.** The type argument is for `clarusjs check` only, and may be a tag (now any element, `defAttrs<'marquee'>()` included), an element type (`HTMLInputElement`), or your own type, written there, as an alias or imported: `defAttrs<HTMLInputElement & { subs: number }>()`. It types the parent's tag (a required member is required there) and the variable inside the component.
+  - **`@attrs`**, the form without a script: `@attrs input` (or a type, or nothing), placed with `[...]="$attrs"`. The component stays stateless.
+  - **In an island,** the attributes follow a parent that re-renders it with new ones, in the template and in the script.
+  - The language server completes and highlights `@attrs`, and blanks it in the HTML view; `@clarusjs/content`'s `.tscl` highlighting knows it too.
+
+  **Upgrading:** a component with `defAttrs()` that relied on a name not passing now receives it where it spreads `attrs`. Declare that name as a prop to keep it off the element.
+
+### Patch Changes
+
+- [#1879](https://github.com/forinda/clarusjs/pull/1879) [`98b1be7`](https://github.com/forinda/clarusjs/commit/98b1be7600e1ee86ea628d8664a15132f292961f) Thanks [@forinda](https://github.com/forinda)! - The package lists what `dist/server.js` bundles (Volar, its HTML, CSS and Emmet services, the clarusjs compiler and their dependencies) in `dist/bundled.json`: each package's name, version and license ([#897](https://github.com/forinda/clarusjs/issues/897)). The server declares no dependencies, so `npm audit` couldn't see them.
+
+- [#1884](https://github.com/forinda/clarusjs/pull/1884) [`6b2ff66`](https://github.com/forinda/clarusjs/commit/6b2ff663173e5efcdfb66aa7f239da2f7010e5ea) Thanks [@forinda](https://github.com/forinda)! - Lint runs once per version of a file: code actions, asked for on every cursor move, and diagnostics reuse the findings while the text is the same. On a large component each request ran the whole lint again.
+
+- [#1884](https://github.com/forinda/clarusjs/pull/1884) [`88ad801`](https://github.com/forinda/clarusjs/commit/88ad801bc4137d6f1b0a333b4ce1f49f8e53a63e) Thanks [@forinda](https://github.com/forinda)! - A template syntax error (an unclosed `@if`) is reported unless the editor says TypeScript 7 runs clarusjs's content mapper (`initializationOptions.tsMapper`, which the VS Code extension sets). Before, a tsconfig that named the mapper was enough to hide it, so in any other editor, with VS Code's own TypeScript or in an untrusted folder it showed nowhere.
+
+- [#1884](https://github.com/forinda/clarusjs/pull/1884) [`d6115b2`](https://github.com/forinda/clarusjs/commit/d6115b2a5f0f00b1240537a93856413119a97e9c) Thanks [@forinda](https://github.com/forinda)! - Component tags complete as you type them (`<us` offers `<user-card>`), alongside the HTML elements. Over the language server protocol only the HTML elements were offered: the HTML view's answer replaced clarusjs's.
+
 ## 0.11.0
 
 ### Minor Changes
