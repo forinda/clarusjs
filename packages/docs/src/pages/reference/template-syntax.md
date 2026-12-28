@@ -21,6 +21,7 @@ description: "Every directive and binding in .tscl templates, on one page."
 | `@event name: Type` | an event, without a script (sent with `emit()` from a JavaScript `<script>`) | [Events](/guide/events#without-a-script) |
 | `@context name: Type = default` | read a context by name, without a script (not in islands) | [Context](/guide/context#without-a-script) |
 | `@extends input` {since=0.16.0} | the component stands for that element: its attributes, typed, land on its root (a declared input takes its name instead; the one passed wins over the root's own {since=0.38.0}) | [Components](/guide/components#a-component-that-stands-for-an-element-extends) |
+| `@attrs input` {since=1.0.0} | `defAttrs()` without a script: every name passed that isn't an `@input`, placed with `[...]="$attrs"`; a tag, an element type, any type or nothing after it | [Components](/guide/components#without-a-script-attrs) |
 | `@layout none` | a page without its folder and config layouts | [Layouts](/guide/layouts#folder-layouts) |
 | `@import name from './x.tscl'` | use a component | [Components](/guide/components) |
 | `@import { a } from './x.ts'` | import data | [Components](/guide/components) |

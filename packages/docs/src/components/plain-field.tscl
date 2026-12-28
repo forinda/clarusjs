@@ -1,0 +1,10 @@
+@input label: string = ''
+@attrs input
+<div class="labeled-input">
+  <label for="pf-field">{{ label }}</label>
+  <input id="pf-field" [...]="$attrs" />
+</div>
+
+<style scoped>
+  :scope { display: grid; gap: 0.25rem; max-width: 22rem; }
+</style>

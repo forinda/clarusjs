@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // #825 P5: const attrs = defAttrs<'input'>() takes what a parent passes and places it where the component says
-// (<input [...]="attrs" />), not on its root. The tag decides which names pass: the element's attributes (as @extends),
-// and the usual id, role, data-*, aria-*. defAttrs() without one keeps the usual names.
+// (<input [...]="attrs" />), not on its root. Since 1.0 every name that isn't a prop passes (attribute values only),
+// whatever the type argument (a tag, an element type, any type: check's alone); @attrs is the form without a script.
 import { afterEach, expect, test } from 'vitest'
 import { compile, ClarusError } from '../../src/compiler/index.ts'
 import { attachAll } from '../../src/runtime/loader.ts'

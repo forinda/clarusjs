@@ -169,10 +169,38 @@ A component whose root isn't where the attributes belong (a field wrapped in a `
 
 <div class="demo" id="def-attrs-demo"><labeled-input label="Email" hint="We never share it." type="email" autocomplete="email" placeholder="you@example.com" required /></div>
 
-- **The tag decides which names pass:** `defAttrs<'input'>()` takes every attribute an `<input>` takes, as `@extends` does, plus `id`, `role`, `data-*` and `aria-*`; `clarusjs check` types them on the parent's tag. `defAttrs()` without a tag takes only those usual names.
+#### Props or attributes?
+
+`defProps()` declares what the component reads; `defAttrs()` takes everything else the parent writes on its tag. The split is by name, so it works the same in plain JavaScript: a name the component declares is a prop, any other is an attribute.
+
+| | `defProps()` | `defAttrs()` |
+|---|---|---|
+| Holds | the values the component reads and renders with | the attributes it only forwards to an element |
+| Names | the ones it declares | every other name on the tag |
+| Values | anything: objects, functions, arrays | attribute values: strings, numbers, booleans (`style` takes an object) |
+| Typed by | its type, `defProps<T>()` | its tag or type, `defAttrs<'input'>()` or `defAttrs<T>()` |
+
+If the component reads it, it's a prop; if it only passes it on, it's an attribute. A spread on the tag (`<labeled-input [...]="field" />`) splits the same way, key by key.
+
+- **Every name that isn't a prop passes** (since 1.0; before, only the names the tag took): `defAttrs<'input'>()` and `defAttrs()` alike. An object or a function is never an attribute: pass it as a prop. A loader's data and a page's route data never become attributes; only what a parent writes on the tag does.
+- **The type argument is for `clarusjs check`:** a tag (`'input'`, `'marquee'`, any element), an element type (`HTMLInputElement`), or your own, written there, as an alias or imported: `defAttrs<HTMLInputElement & { subs: number }>()`. The parent's tag is typed by it (a required member is required there), and so is `attrs` inside the component. `defAttrs()` alone takes anything.
 - **Where you spread them,** the element's own attributes win, as with any `[...]`: the `id` written on the `<input>` above stays.
 - **One per component,** and not with `@extends`, which puts them on the root.
-- **In an island,** the attributes passed when it attaches reach the elements it renders in the browser too.
+- **In an island,** the attributes reach the elements it renders in the browser too, and follow a parent that re-renders it with new ones.
+
+#### Without a script: `@attrs` {since=1.0.0}
+
+`@attrs` is `defAttrs()` for a component without a script, with the same tag or type after it; the template places them with `$attrs`:
+
+```tscl
+@input label: string = ''
+@attrs input
+<div class="labeled-input"><label>{{ label }}</label><input [...]="$attrs" /></div>
+```
+
+<div class="demo" id="at-attrs-demo"><plain-field label="Code" inputmode="numeric" maxlength="6" data-kind="otp" /></div>
+
+The component stays stateless (it ships nothing). Use one of `@attrs` or `defAttrs()`, not both.
 
 ## Importing data
 
