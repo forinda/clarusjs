@@ -269,6 +269,10 @@ with.
 <script type="module" src="/assets/cl-loader-9c1e.js"></script>  <!-- only if page has islands -->
 ```
 
+In a build, the page's `<head>` also has a `<link rel="modulepreload">` for the loader, for each island that attaches
+at once (no `a`), and for everything those import (#834 P2). The loader finds islands at run time, so without them
+each level would wait for the one above. Islands with an `a` mode aren't listed: they may never attach.
+
 | Marker | Meaning |
 |---|---|
 | `<cl-island c src p s a>` | stateful component boundary: name, its JS chunk, its serialized props (`p`), the `state()` values it rendered with (`s`, omitted when it has none) and when to attach (`a`: `idle`, `visible` or `interaction`; omitted for the default, on load). `display: contents`, so it doesn't affect layout |
