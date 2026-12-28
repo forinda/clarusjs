@@ -108,7 +108,7 @@
     "@volar/test-utils": "~2.4.36",
     "@vscode/vsce": "^4.1.1",
     "clarusjs": "workspace:*",
-    "shiki": "^4.7.0",
+    "shiki": "^4.8.2",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2",
