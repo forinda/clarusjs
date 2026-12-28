@@ -170,7 +170,7 @@ export function rowTemplates(source: string, options: CompileOptions): { rowSlot
 }
 
 /** A file lowered, before a target's emit: the IR, its stylesheet and warnings. */
-type Lowered = { ir: ComponentIR; css: string; cssLines: [number, number][]; warnings: ClarusError[]; source: string; serverScript?: number; serverEnd?: number }
+type Lowered = { ir: ComponentIR; css: string; cssLines?: [number, number][]; warnings: ClarusError[]; source: string; serverScript?: number; serverEnd?: number }
 /** What compile() emits from: the component, and for an island page with layouts, the module around it. */
 type Front = { page: Lowered; wrapper?: Lowered }
 
@@ -301,7 +301,7 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   if (parentFills) parsed.nodes.push(...parentFills)
   const ir = lower(parsed, options.file, source, { collapseWhitespace: options.collapseWhitespace, icon: options.icon, base: options.base, passedBound: shipping.get(parsed), passable })
   warnings.push(...ir.warnings)
-  return { ir, css, cssLines, warnings, source, ...(parsed.serverScript ? { serverScript: parsed.serverScript.tag, serverEnd: parsed.serverScript.end } : {}) }
+  return { ir, css, ...(css && { cssLines }), warnings, source, ...(parsed.serverScript ? { serverScript: parsed.serverScript.tag, serverEnd: parsed.serverScript.end } : {}) }
 }
 
 /** 'src/components/card.tscl' → 'card-<short hash of the path>'. @internal */
