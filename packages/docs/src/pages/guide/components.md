@@ -203,9 +203,9 @@ A spread on the tag splits the same way, key by key, so ten values can come from
 
 #### Which names and values pass {since=1.0.0}
 
-- **Every name that isn't a prop**, whatever the type argument. Before 1.0 only the names that tag took passed, and `defAttrs()` alone took only `id`, `role`, `data-*` and `aria-*`.
-- **Attribute values only.** An object or a function (`[onPick]="fn"`, `[item]="row"`) is never written as an attribute: declare it as a prop. `null` and `false` leave the attribute out, `true` writes it empty, as on any element.
-- **Only what the parent wrote on the tag.** A component loader's data and a page's route or `load()` data never become attributes, so a field the server reads can't leak into the HTML.
+- **Every name that isn't a prop**, whatever the type argument. Before 1.0 only the names that tag took passed, and `defAttrs()` alone took only the usual names: `id`, `role`, `tabindex`, `hidden`, `lang`, `dir`, `style`, `data-*` and `aria-*`.
+- **Attribute values only.** An object or a function (`[onPick]="fn"`, `[item]="row"`) is never written as an attribute: declare it as a prop. Values are written as on any element: `null` and `undefined` leave the attribute out; `false` does too and `true` writes it empty, except on `contenteditable`, `draggable`, `spellcheck`, `aria-expanded`, `aria-pressed`, `aria-checked` and `aria-selected` (`"true"` or `"false"`), `translate` (`yes` or `no`) and other `aria-*` (`true` writes `"true"`).
+- **Every name only from a parent's tag.** A component loader's data never becomes an attribute, and neither does what a layout gets from the page it wraps. A page's own props (its route and `load()` data) aren't collected by every name: they pass only by the usual names above, as on any component's root, so a route field named `data-x` or `id` still reaches the element.
 - **Never the framework's markers** (`data-cl-*`), except `data-cl-persist`.
 
 #### Typing them
@@ -217,7 +217,7 @@ const attrs = defAttrs<'input'>()                               // any element's
 const attrs = defAttrs<HTMLInputElement>()                      // an element type
 const attrs = defAttrs<HTMLInputElement & { subs: number }>()   // an element plus attributes of your own
 const attrs = defAttrs<Field>()                                 // an alias, written in the file or imported
-const attrs = defAttrs()                                        // untyped: anything passes
+const attrs = defAttrs()                                        // untyped: any name passes
 ```
 
 `check` uses it on both sides. On the parent's tag, the element's attributes are typed as on that element, your own members as declared (a required one is required on the tag), and a name neither takes is reported. Inside the component, `attrs` has that type:
@@ -238,6 +238,12 @@ const attrs = defAttrs()                                        // untyped: anyt
 ```
 
 A member whose type is an object or a function can't be an attribute, so `check` types it `never`: move it to `defProps()`.
+
+- **Your members win** over the usual names' types: `defAttrs<{ id: number }>()` takes `[id]="3"`.
+- **A member a DOM element also has is optional.** TypeScript matches types by shape, so `HTMLDivElement & { value: string }` is also an `HTMLDataElement`, whose `value` it is: `value` is then taken, but not required, and `attrs.value` may be `undefined`. A member of a name no element has keeps whether it's required.
+- **`style` may be an object** (`{ style?: { color: string } }`), as `[style]` takes one.
+- **A tag through an alias** (`type Tag = 'input'`, then `defAttrs<Tag>()`) is that element's.
+- **Without a type,** `defAttrs()` takes any name on the parent's tag, and `attrs` is a `Record<string, any>`.
 
 #### Where you spread them
 
