@@ -188,3 +188,43 @@ test('20,000 nested brackets on one line tokenize in well under a second, with t
   // An ordinary line with brackets keeps its highlighting.
   expect(scopesOf('<p [x]="{ a: [1, (2)] }"></p>\n', 'a')).toContain('meta.embedded.expression.tscl')
 }, 120_000)
+
+// #880: the rest of the audit's mis-highlighting
+test('#880·5: <script> attributes are attributes with string values', () => {
+  const src = '<script lang="ts" server>\n  let x = 1\n</script>\n<p></p>\n'
+  expect(scopesOf(src, 'lang')).toContain('entity.other.attribute-name')
+  expect(scopesOf(src, 'ts')).toContain('string.quoted.double')
+  expect(scopesOf(src, 'server')).toContain('entity.other.attribute-name')
+})
+
+test('#880·12: an object literal first in a hole or a binding is an object, not a block', () => {
+  expect(scopesOf("<p [format]=\"{ style: 'currency' }\"></p>\n", 'style')).toContain('meta.objectliteral.ts')
+  expect(scopesOf("<p>{{ { a: 1 }.a }}</p>\n", 'a')).toContain('meta.objectliteral.ts')
+})
+
+test('#880·13: @empty and @else in prose stay text', () => {
+  expect(tokens('<p>write to user@empty.com</p>\n').filter((t) => t.scopes.includes('keyword.control'))).toEqual([])
+  expect(scopesOf('@for (x of xs; track x) {\n  <p></p>\n} @empty {\n  <p>none</p>\n}\n', 'empty')).toContain('keyword.control')
+})
+
+test('#880·9: a verbatim element shows its content as text', () => {
+  const src = '<pre verbatim>\n@if (x) { {{ y }} }\n</pre>\n<p>{{ z }}</p>\n'
+  expect(scopesOf(src, '@if (x) { {{ y }} }')).toBe('text.html.tscl meta.element.verbatim.tscl')
+  expect(scopesOf(src, 'z')).toContain('meta.embedded.expression.tscl')
+})
+
+test('#880·6: template syntax inside <svg> and <math> is highlighted as elsewhere', () => {
+  const src = '<svg viewBox="0 0 10 10">\n  @for (p of points; track p.x) {\n    <circle [attr.cx]="p.x" (click)="pick(p)" />\n  }\n  <text>{{ label }}</text>\n</svg>\n'
+  expect(scopesOf(src, 'for')).toContain('keyword.control')
+  expect(scopesOf(src, 'label')).toContain('meta.embedded.expression.tscl')
+  expect(scopesOf(src, 'click')).toContain('entity.other.attribute-name')
+})
+
+test('#880·2: a ```tscl fence in Markdown is highlighted with the template grammar', async () => {
+  const md = { ...read('syntaxes/tscl-markdown.tmLanguage.json'), name: 'tscl-markdown', injectTo: ['text.html.markdown'] } as LanguageRegistration
+  await highlighter.loadLanguage('markdown', md)
+  const out = highlighter.codeToTokens('# Title\n\n```tscl\n@if (open) {\n  <p>{{ name }}</p>\n}\n```\n', { lang: 'markdown', theme: 'github-dark', includeExplanation: true, tokenizeTimeLimit: 0 })
+  const scopes = out.tokens.flat().flatMap((t) => (t.explanation ?? []).map((e) => ({ text: e.content.trim(), scopes: e.scopes.map((s) => s.scopeName).join(' ') })))
+  expect(scopes.find((t) => t.text === 'if')?.scopes).toContain('keyword.control.flow.tscl')
+  expect(scopes.find((t) => t.text === 'name')?.scopes).toContain('meta.embedded.expression.tscl')
+})

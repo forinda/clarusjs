@@ -10,6 +10,9 @@
       "include": "#comment"
     },
     {
+      "include": "#verbatim"
+    },
+    {
       "include": "#directive"
     },
     {
@@ -83,21 +86,39 @@
           "begin": "^\\s*(@)(event)\\s+([A-Za-z_$][\\w$-]*)\\s*(:)?",
           "end": "$",
           "beginCaptures": {
-            "1": { "name": "punctuation.definition.keyword.tscl" },
-            "2": { "name": "storage.type.tscl" },
-            "3": { "name": "variable.parameter.tscl" },
-            "4": { "name": "punctuation.separator.key-value.tscl" }
+            "1": {
+              "name": "punctuation.definition.keyword.tscl"
+            },
+            "2": {
+              "name": "storage.type.tscl"
+            },
+            "3": {
+              "name": "variable.parameter.tscl"
+            },
+            "4": {
+              "name": "punctuation.separator.key-value.tscl"
+            }
           },
           "contentName": "meta.type.annotation.tscl",
-          "patterns": [{ "include": "source.ts#type" }]
+          "patterns": [
+            {
+              "include": "source.ts#type"
+            }
+          ]
         },
         {
           "comment": "@layout none (#456): the page renders without its folder and config layouts",
           "match": "^\\s*(@)(layout)\\s+(none)\\s*$",
           "captures": {
-            "1": { "name": "punctuation.definition.keyword.tscl" },
-            "2": { "name": "storage.type.tscl" },
-            "3": { "name": "constant.language.tscl" }
+            "1": {
+              "name": "punctuation.definition.keyword.tscl"
+            },
+            "2": {
+              "name": "storage.type.tscl"
+            },
+            "3": {
+              "name": "constant.language.tscl"
+            }
           }
         },
         {
@@ -236,7 +257,7 @@
         },
         {
           "comment": "@else, @empty",
-          "match": "(@)(else|empty|placeholder|transition)\\b",
+          "match": "(?:(?<=[\\s}])|^)(@)(else|empty|placeholder|transition)(?=\\s*\\{)",
           "captures": {
             "1": {
               "name": "punctuation.definition.keyword.tscl"
@@ -321,7 +342,7 @@
       "contentName": "source.ts",
       "patterns": [
         {
-          "include": "source.ts"
+          "include": "source.ts#expression"
         }
       ]
     },
@@ -346,6 +367,63 @@
       "patterns": [
         {
           "include": "text.html.basic#attribute"
+        }
+      ]
+    },
+    "verbatim": {
+      "comment": "<tag verbatim>\u2026</tag>: its content as written, not template syntax",
+      "name": "meta.element.verbatim.tscl",
+      "begin": "(<)([A-Za-z][\\w-]*)(?=[^>]*\\sverbatim[\\s/>])",
+      "end": "(</)(\\2)\\s*(>)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.begin.html"
+        },
+        "2": {
+          "name": "entity.name.tag.html"
+        }
+      },
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.begin.html"
+        },
+        "2": {
+          "name": "entity.name.tag.html"
+        },
+        "3": {
+          "name": "punctuation.definition.tag.end.html"
+        }
+      },
+      "patterns": [
+        {
+          "name": "meta.tag.verbatim.tscl",
+          "begin": "\\G",
+          "end": ">",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.tag.end.html"
+            }
+          },
+          "patterns": [
+            {
+              "include": "text.html.basic#attribute"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "injections": {
+    "L:text.html.tscl (meta.element.structure.svg.html | meta.element.structure.math.html) -meta.tag -meta.attribute -comment -meta.embedded.expression.tscl -string": {
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#block"
+        },
+        {
+          "include": "#hole"
         }
       ]
     }

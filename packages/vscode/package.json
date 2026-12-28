@@ -68,6 +68,16 @@
         "embeddedLanguages": {
           "meta.embedded.expression.tscl": "typescript"
         }
+      },
+      {
+        "scopeName": "markdown.tscl.codeblock",
+        "path": "./syntaxes/tscl-markdown.tmLanguage.json",
+        "injectTo": [
+          "text.html.markdown"
+        ],
+        "embeddedLanguages": {
+          "meta.embedded.block.tscl": "tscl"
+        }
       }
     ],
     "snippets": [

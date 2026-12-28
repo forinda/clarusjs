@@ -15,6 +15,9 @@ export const template = {
       "include": "#comment"
     },
     {
+      "include": "#verbatim"
+    },
+    {
       "include": "#directive"
     },
     {
@@ -259,7 +262,7 @@ export const template = {
         },
         {
           "comment": "@else, @empty",
-          "match": "(@)(else|empty|placeholder|transition)\\b",
+          "match": "(?:(?<=[\\s}])|^)(@)(else|empty|placeholder|transition)(?=\\s*\\{)",
           "captures": {
             "1": {
               "name": "punctuation.definition.keyword.tscl"
@@ -344,7 +347,7 @@ export const template = {
       "contentName": "source.ts",
       "patterns": [
         {
-          "include": "source.ts"
+          "include": "source.ts#expression"
         }
       ]
     },
@@ -371,6 +374,63 @@ export const template = {
           "include": "text.html.basic#attribute"
         }
       ]
+    },
+    "verbatim": {
+      "comment": "<tag verbatim>…</tag>: its content as written, not template syntax",
+      "name": "meta.element.verbatim.tscl",
+      "begin": "(<)([A-Za-z][\\w-]*)(?=[^>]*\\sverbatim[\\s/>])",
+      "end": "(</)(\\2)\\s*(>)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.begin.html"
+        },
+        "2": {
+          "name": "entity.name.tag.html"
+        }
+      },
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.begin.html"
+        },
+        "2": {
+          "name": "entity.name.tag.html"
+        },
+        "3": {
+          "name": "punctuation.definition.tag.end.html"
+        }
+      },
+      "patterns": [
+        {
+          "name": "meta.tag.verbatim.tscl",
+          "begin": "\\G",
+          "end": ">",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.tag.end.html"
+            }
+          },
+          "patterns": [
+            {
+              "include": "text.html.basic#attribute"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "injections": {
+    "L:text.html.tscl (meta.element.structure.svg.html | meta.element.structure.math.html) -meta.tag -meta.attribute -comment -meta.embedded.expression.tscl -string": {
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#block"
+        },
+        {
+          "include": "#hole"
+        }
+      ]
     }
   }
 }
@@ -379,7 +439,7 @@ export const bindings = {
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "name": "clarusjs template bindings",
   "scopeName": "text.html.tscl.bindings",
-  "injectionSelector": "L:text.html.tscl meta.tag -comment -meta.embedded.expression.tscl",
+  "injectionSelector": "L:text.html.tscl meta.tag -comment -meta.embedded.expression.tscl, L:text.html.tscl meta.element -meta.attribute -comment -meta.embedded.expression.tscl -meta.element.verbatim.tscl",
   "patterns": [
     {
       "name": "meta.attribute.model.tscl",
@@ -410,7 +470,7 @@ export const bindings = {
       "contentName": "meta.embedded.expression.tscl",
       "patterns": [
         {
-          "include": "source.ts"
+          "include": "source.ts#expression"
         }
       ]
     },
@@ -443,7 +503,7 @@ export const bindings = {
       "contentName": "meta.embedded.expression.tscl",
       "patterns": [
         {
-          "include": "source.ts"
+          "include": "source.ts#expression"
         }
       ]
     },
