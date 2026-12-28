@@ -280,6 +280,11 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // #1131: the script's own state, derived or shared where the compiler needs the runtime's
   const shadow = parsed.script ? runtimeShadow(parsed.script.code, split.imports, inputNames.size > 0) : undefined
   if (shadow) fail(shadow.message, parsed.script!.start + shadow.start)
+  // defAttrs()'s variable (or $attrs) in an island: an input too, set again when a parent re-renders it.
+  if (stateful && !server && parsed.attrs && !signals.has(parsed.attrs.name)) {
+    signals.set(parsed.attrs.name, 'input')
+    scriptScope.add(parsed.attrs.name)
+  }
   // @model inputs may be written: the write goes to the parent island (or, with none, stays here).
   for (const i of stateful ? parsed.inputs.filter((x) => x.model && !signals.has(local(x.name))) : []) {
     signals.set(local(i.name), 'model')

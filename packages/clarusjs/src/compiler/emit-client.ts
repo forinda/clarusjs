@@ -103,8 +103,8 @@ export function emitClient(ir: ComponentIR, hot?: string, track: { script: strin
   out += `  const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";\n`
   // The passed attributes its root's own bindings would overwrite (#830 P3): the server ships them for this.
   if (ir.passedBound) out += `  let __cl_attrs = __cl_props.__cl_attrs ?? {};\n`
-  // ponytail: defAttrs() (#825 P5) is the attributes passed at attach; an update of them from a parent re-render isn't followed
-  if (ir.attrs) out += `  const ${ir.attrs} = __cl_props.__cl_attrs ?? {};\n`
+  // defAttrs() (#825 P5): a read-only signal of the passed attributes, set again by the update below.
+  if (ir.attrs) out += `  const ${ir.attrs} = state(__cl_props.__cl_attrs ?? {});\n`
   // ponytail: the data-cl- marks written on this island's tag reach a component root on the server only (the browser
   // doesn't have them when it re-renders it); upgrade path: ship them with __cl_attrs.
   if (all.some((n) => n.kind === 'component' && n.marks?.some((m) => m.expr.includes('__cl_opts')))) out += `  const __cl_opts = undefined;\n`
@@ -145,7 +145,7 @@ export function emitClient(ir: ComponentIR, hot?: string, track: { script: strin
   // Dev (#53): the island's state, read by the next version of this module when the file changes (runtime/hot.ts).
   if (hot) out += `  __cl_root.__cl_hot = () => ({ ${[...ir.signals].filter(([, kind]) => kind === 'state').map(([name]) => `${name}: ${name}.get()`).join(', ')} });\n`
   // The passed attributes too (#830 P3): the loader has set the new ones on the root; the bindings write them from now.
-  const passed = ir.passedBound ? '    __cl_attrs = __cl_p.__cl_attrs ?? {};\n' : ''
+  const passed = (ir.passedBound ? '    __cl_attrs = __cl_p.__cl_attrs ?? {};\n' : '') + (ir.attrs ? `    ${ir.attrs}.set(__cl_p.__cl_attrs ?? {});\n` : '')
   if (inputs.length || passed) out += `  return (__cl_p) => __cl_batch(() => {\n${passed}${inputs.map((i) => `    ${propLocal(ir, i.name)}.${i.model ? 'own' : 'set'}(${value(i, '__cl_p')});\n`).join('')}  });\n`
   out += '}\nexport { __cl_attach as attach }\n'
   // Accepts its own updates: the new version swaps the island in place, keeping its state (one line, dev only).

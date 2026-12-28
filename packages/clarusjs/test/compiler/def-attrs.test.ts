@@ -126,3 +126,15 @@ test('@attrs is one per component, and not with defAttrs() or @extends', () => {
   expect(err('@attrs\n<script lang="ts">\n  const a = defAttrs()\n</script>\n<div [...]="a"></div>\n')).toMatch(/@attrs.*defAttrs\(\)|defAttrs\(\).*@attrs/)
   expect(err('@extends button\n@attrs\n<button [...]="$attrs"></button>\n')).toMatch(/@extends/)
 })
+
+test('in an island, the attributes follow the parent\'s re-render, in the template and in the script', async () => {
+  const island = `<script lang="ts">\n  const attrs = defAttrs()\n  let k = state(0)\n  const hint = derived(() => String(attrs.placeholder ?? ''))\n</script>\n<div><input [...]="attrs" /><b>{{ hint }}</b><button type="button" (click)="k = k + 1">{{ k }}</button></div>\n`
+  const c = await importCode(compile(island, { file: 'field.tscl', target: 'client', scope: 'fi' }).code, `da${n++}`)
+  const s = await importCode(server(island, 'field.tscl'), `da${n++}`)
+  document.body.innerHTML = s.render({ placeholder: 'a' }, undefined, { cx: undefined })
+  const root = document.body.firstElementChild as HTMLElement
+  const update = c.attach(root, { __cl_attrs: { placeholder: 'a' } })
+  update({ __cl_attrs: { placeholder: 'b', 'data-x': '1' } })
+  const input = root.querySelector('input')!
+  expect([input.getAttribute('placeholder'), input.getAttribute('data-x'), root.querySelector('b')!.textContent]).toEqual(['b', '1', 'b'])
+})
