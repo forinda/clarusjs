@@ -69,12 +69,17 @@ Vite runs it (`vite`, `vite build`).
   checkbox). A component's own two-way input is `let open = defModel<boolean>(() => false)`, bound by its parent with
   `[(open)]`. What it tells its parent: `const emit = defEvents<{ pick: string }>()`, then `emit('pick', id)`, heard
   with `(pick)="…"`.
-- Without a script, `@input name: Type` and `@model name: Type` lines declare the same things. Write the script form;
-  `clarusjs migrate` converts old components.
+- Without a script, `@input name: Type`, `@model name: Type` and `@attrs input` lines declare the same things. Write the
+  script form; `clarusjs migrate` converts old components.
 - `@for (item of items; track item.id) { … } @empty { … }`: always `track` a unique key.
 - `<slot />` and `<slot name="x">` receive content; `@slot('x') { … }` fills a named one.
 - `{{-- … --}}` is a template comment.
-- A component renders one root element: what a parent passes (attributes, `class`, `(event)`) lands on it. To group
+- A component renders one root element: what a parent passes (attributes, `class`, `(event)`) lands on it. When the
+  root is a wrapper (an `<input>` inside a `<div>` with its label), take them with `const attrs = defAttrs<'input'>()`
+  and place them with `<input [...]="attrs" />`. Every name the parent writes that isn't a prop passes, attribute
+  values only (a string, number or boolean; `style` may be an object): a value the component reads, or an object or a
+  function, is a prop. The type argument (a tag, `HTMLInputElement`, or any type, imported too) types the parent's tag
+  for `clarusjs check`. Without a script: `@attrs input` and `[...]="$attrs"`. To group
   several without an element, wrap them in `<fragment>` (it renders only its children and takes no attributes). A
   component whose root is a `<fragment>` takes nothing from its parent: `clarusjs check` reports any attribute, `class`
   or `(event)` written on its tag.
@@ -86,7 +91,7 @@ the template with `{{ }}`. It's server only: not in island scripts, not in an is
 ### Islands and state
 
 - A component is an island (it ships JavaScript and runs in the browser) when its `<script>` runs code: `state()`, or
-  any statement besides imports, types, `defProps()` and `defContext()` (even `const x = 42`). Browser work in the
+  any statement besides imports, types, `defProps()`, `defContext()` and `defAttrs()` (even `const x = 42`). Browser work in the
   template makes one too (an event handler, a two-way binding, `[use]`), and needs a `<script>`: an empty one, or one
   with only imports, is enough; without one it's a compile error. `defModel()` always makes an island. A script that
   only declares, with no browser work, ships nothing. Keep state to the components that need it.
