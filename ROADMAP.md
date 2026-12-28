@@ -65,7 +65,7 @@ Nothing here has a date. Order within a section is rough priority.
 ## Styling
 
 - **Ideas beyond Vue and Svelte:** per-page CSS, layers, parts, variants, typed tokens (#823).
-- **CSS pipeline:** cascade order by dependency with opt-in layers, fewer render-blocking requests (#824 P7, P8).
+- **CSS pipeline:** cascade order by dependency with opt-in layers, fewer render-blocking requests, source maps for component styles in dev (#824 P5's dev part, P7, P8).
 - **Scoped CSS:** `:global()` syntax and the rest of the compiler audit (#826).
 - **Third-party styling:** Sass, CSS Modules and the other tools beyond the located errors and warnings shipped (#827).
 
