@@ -49,7 +49,7 @@ export type FrontOptions = Partial<Pick<CompileOptions, 'file'>> & Pick<CompileO
 const parses = new Map<string, { text: string; names: ComponentNames | undefined; parsed: ReturnType<typeof parse> }>()
 // One client compile per file, source and options, for both its stylesheet (componentCss) and the stateful check: an
 // island with a <style> was compiled for each (#887). The scope doesn't change whether it's an island.
-const clientCompiles = new Map<string, { text: string; key: string; names: ComponentNames | undefined; out: { stateful: boolean; css: string } }>()
+const clientCompiles = new Map<string, { text: string; key: string; names: ComponentNames | undefined; out: { stateful: boolean; css: string; cssLines?: [number, number][] } }>()
 // One entry per file, however it's named: the disk walk keeps the project's path as given (a symlink, a Windows short
 // name, backslashes) while Vite's ids are real forward-slash paths. Also the name compile() gets (compileOptions): the
 // two builds and the graph may reach one island by different spellings, and compile's lowering is cached by it (#1742).
@@ -67,15 +67,16 @@ export function parseFile(file: string, text: string, names: ComponentNames | un
 }
 
 /** A component's client compile (whether it's an island, its CSS), once per source and options (files.compileOptions). */
-export function clientCompile(file: string, text: string, options: FrontOptions): { stateful: boolean; css: string } {
+export function clientCompile(file: string, text: string, options: FrontOptions): { stateful: boolean; css: string; cssLines?: [number, number][] } {
   const key = JSON.stringify({ ...options, components: undefined })
   const known = clientCompiles.get(id(file))
   if (known?.text === text && known.key === key && known.names === options.components) return known.out
   // The path as options names it (asRoot: the transform's spelling), else as given with forward slashes: compile's front
   // cache is keyed by it, so the graph's compile and the transform's share one lowering (#1745, #1742).
-  const { stateful, css } = compile(text, { file: sep === '\\' ? file.replace(/\\/g, '/') : file, ...options, target: 'client', icon: iconsFor(file) })
-  clientCompiles.set(id(file), { text, key, names: options.components, out: { stateful, css } })
-  return { stateful, css }
+  const { stateful, css, cssLines } = compile(text, { file: sep === '\\' ? file.replace(/\\/g, '/') : file, ...options, target: 'client', icon: iconsFor(file) })
+  const out = { stateful, css, ...(cssLines && { cssLines }) }
+  clientCompiles.set(id(file), { text, key, names: options.components, out })
+  return out
 }
 
 /** Whether a component is an island, from one client compile per source and options. */

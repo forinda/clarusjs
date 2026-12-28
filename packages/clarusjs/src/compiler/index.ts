@@ -118,6 +118,11 @@ export type CompileResult = {
   warnings: ClarusError[]
   /** The script's lines mapped to the .tscl (#884 P2), for stack traces and DevTools; none without a script. */
   map?: SourceMap
+  /**
+   * @internal Where `css` comes from (#824 P5): `[cssLine, sourceLine]` pairs, 1-based, one where each <style> block
+   * (or its moved @import and @reference statements) starts. Lines within a block keep their order and count.
+   */
+  cssLines?: [number, number][]
 }
 
 /**
@@ -149,7 +154,7 @@ export function compile(source: string, options: CompileOptions): CompileResult 
   const self = /render as (\w+)/.exec(outerRest[selfImport]!)![1]
   outerRest.splice(selfImport, 1, `const ${self} = __cl_page_render`)
   // The page's lines keep their numbers (its import line is swapped for one, the export taken out is after them): its map holds (#1873 review)
-  return { code: [runtime, ...innerRest, ...outerRest].join('\n'), stateful: page.stateful, css: page.css, warnings: [...page.warnings, ...wrapper.warnings], ...(page.map ? { map: page.map } : {}) }
+  return { code: [runtime, ...innerRest, ...outerRest].join('\n'), stateful: page.stateful, css: page.css, ...(page.cssLines && { cssLines: page.cssLines }), warnings: [...page.warnings, ...wrapper.warnings], ...(page.map ? { map: page.map } : {}) }
 }
 
 /**
@@ -165,7 +170,7 @@ export function rowTemplates(source: string, options: CompileOptions): { rowSlot
 }
 
 /** A file lowered, before a target's emit: the IR, its stylesheet and warnings. */
-type Lowered = { ir: ComponentIR; css: string; warnings: ClarusError[]; source: string; serverScript?: number; serverEnd?: number }
+type Lowered = { ir: ComponentIR; css: string; cssLines: [number, number][]; warnings: ClarusError[]; source: string; serverScript?: number; serverEnd?: number }
 /** What compile() emits from: the component, and for an island page with layouts, the module around it. */
 type Front = { page: Lowered; wrapper?: Lowered }
 
@@ -193,7 +198,7 @@ function frontOf(source: string, options: CompileOptions): Front {
 }
 
 /** A target's module from the lowered file. */
-function emitLowered({ ir, css, warnings, source, serverScript, serverEnd }: Lowered, options: CompileOptions): CompileResult {
+function emitLowered({ ir, css, cssLines, warnings, source, serverScript, serverEnd }: Lowered, options: CompileOptions): CompileResult {
   const track = { script: '', emitted: '' }
   // the script's lines and the template's expressions, mapped to the .tscl (#884), the markers taken out
   // A module the browser loads (a fill, a render module, an island) carries its map there: its copy of the source leaves
@@ -210,9 +215,9 @@ function emitLowered({ ir, css, warnings, source, serverScript, serverEnd }: Low
   if (options.fill !== undefined) return { ...mapped(emitFill(ir, options.fill, source)), stateful: false, css: '', warnings: [] }
   // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
   if (options.renderImports && serverScript !== undefined) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, serverScript)
-  if (options.target === 'client') return { ...mapped(emitClient(ir, options.hot, track)), stateful: ir.stateful, css, warnings: [...warnings] }
+  if (options.target === 'client') return { ...mapped(emitClient(ir, options.hot, track)), stateful: ir.stateful, css, ...(css && { cssLines }), warnings: [...warnings] }
   if (ir.stateful && !options.clientUrl) throw new Error(`[clarusjs] ${options.file}: clientUrl is required to compile a stateful component for the server`)
-  return { ...mapped(emitServer(ir, options.clientUrl ?? '', options.renderImports, options.loader, options.classMerge, options.fillUrl, track)), stateful: ir.stateful, css, warnings: [...warnings] }
+  return { ...mapped(emitServer(ir, options.clientUrl ?? '', options.renderImports, options.loader, options.classMerge, options.fillUrl, track)), stateful: ir.stateful, css, ...(css && { cssLines }), warnings: [...warnings] }
 }
 
 function lowerFront(source: string, options: CompileOptions): Front {
@@ -271,8 +276,11 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   const htmlRoot = parsed.nodes.some((n) => n.type === 'element' && n.tag === 'html')
   const scoped = parsed.styles.find((st) => st.mode === 'scoped')
   if (htmlRoot && scoped) warnings.push(new ClarusError("<style scoped> matches nothing here: this component's top-level element is <html>, which (and everything in it) doesn't get the component's scope class. Use <style global> for a full-document layout's styles", options.file, source, scoped.tag))
+  const cssLines: [number, number][] = []
+  const lines = (text: string) => text.split('\n').length - 1
+  const lineAt = (at: number) => 1 + lines(source.slice(0, at))
   for (const s of parsed.styles) {
-    if (s.mode !== 'scoped') { css += s.css; continue }
+    if (s.mode !== 'scoped') { cssLines.push([1 + lines(css), lineAt(s.start)]); css += s.css; continue }
     // Native @scope: rules apply to the component's top-level elements and inside them (scopeCss lets `.card` match a
     // root), and to the top-level elements of the components it renders, not inside those.
     // Statements that must be top-level (@reference for Tailwind's @apply, @import) go before the @scope block.
@@ -285,13 +293,15 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
     // selector is matched only strictly inside the root.
     const roots = rootComponent ? `:is(.cl-c-${id}, .cl-c-${id}-r)` : `.cl-c-${id}`
     const limit = `:is([class^="cl-c-"], [class*=" cl-c-"]):not(.cl-c-${id}) > *${rootComponent ? `, :scope:is(.cl-c-${id}-r) > *` : ''}`
+    if (statements) cssLines.push([1 + lines(css), lineAt(s.start)])
+    cssLines.push([1 + lines(css) + lines(statements), lineAt(s.start + head.length)])
     css += `${statements}@scope (${roots}) to (${limit}) {${scopeCss(s.css.slice(head.length), id, names, vars, warn).replace(/\s*$/, '')}\n}\n`
   }
   // Lowered as components (__cl_fills_k) after the rest, so nothing above takes them for the layout's own markup.
   if (parentFills) parsed.nodes.push(...parentFills)
   const ir = lower(parsed, options.file, source, { collapseWhitespace: options.collapseWhitespace, icon: options.icon, base: options.base, passedBound: shipping.get(parsed), passable })
   warnings.push(...ir.warnings)
-  return { ir, css, warnings, source, ...(parsed.serverScript ? { serverScript: parsed.serverScript.tag, serverEnd: parsed.serverScript.end } : {}) }
+  return { ir, css, cssLines, warnings, source, ...(parsed.serverScript ? { serverScript: parsed.serverScript.tag, serverEnd: parsed.serverScript.end } : {}) }
 }
 
 /** 'src/components/card.tscl' → 'card-<short hash of the path>'. @internal */

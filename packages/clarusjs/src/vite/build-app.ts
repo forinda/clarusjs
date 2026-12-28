@@ -23,6 +23,7 @@ import { checkRouteClash, endpointFiles } from './server-entry.ts'
 import type { ClarusOptions } from './options.ts'
 import { duration, fingerprint, lastmodTime, metaAttr, precompress, progress, watchApp } from './output.ts'
 import { CLIENT_OUT, SERVER_OUT } from './shared.ts'
+import { locateCssError } from './styles.ts'
 
 /**
  * The plugin's buildApp: the whole build, in order (the server build needs the client's hashed URLs, prerendering the
@@ -55,7 +56,8 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     const headersFile = resolve(builder.config.root, CLIENT_OUT, '_headers')
     const publicHeaders = client.config.build.copyPublicDir && client.config.publicDir ? resolve(client.config.publicDir, '_headers') : ''
     if (options.headers !== false) rmSync(headersFile, { force: true })
-    await builder.build(client)
+    // #824 P5: a CSS error in a gathered component sheet, at the component's own line
+    await builder.build(client).catch((err: unknown) => { throw locateCssError(builder.config.root, files, err) ?? err })
     if (options.headers !== false && publicHeaders && existsSync(publicHeaders) && !existsSync(headersFile)) copyFileSync(publicHeaders, headersFile)
     const clientMs = lap()
     await builder.build(ssr)
