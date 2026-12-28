@@ -211,7 +211,7 @@ const read = (n: Node, v?: unknown) => { if (current && current.f < 3) { (n.s ||
 // On the server, each request's own store values (server/handler.ts sets it); in the browser, nothing.
 // A browser build drops this (Vite sets import.meta.env.SSR to false there); anywhere else it is on.
 const server = (import.meta as { env?: { SSR?: boolean } }).env?.SSR !== false
-const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown; set(s: object, v: unknown): boolean; busy(): boolean; id(): string; written?(s: object): { v: unknown } | undefined }; __clSent?: Record<string, unknown> }
+const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown; set(s: object, v: unknown): boolean; busy(): boolean; own?(): object | undefined; copy?(v: unknown): unknown; id(): string; written?(s: object): { v: unknown } | undefined }; __clSent?: Record<string, unknown> }
 
 /**
  * Resolves once the writes made so far are on the page: an event's update is applied after all its handlers
@@ -306,22 +306,36 @@ const freeze = <T>(v: T, seen = new Set<object>()): T => {
 export function state<T>(initial: T, options?: { key?: string }): Signal<T> {
   if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) freeze(initial)
   const key = options?.key, sent = g.__clSent // the page's sent stores, in the browser (runtime/loader.ts)
-  // A store (made outside any request: a module's top level) is scoped per request on the server; state made while
-  // answering one (a component's) is that request's own already, and keeps its identity.
-  const scope = server && !g.__clScope?.busy() ? g.__clScope : undefined
+  // On the server every request has its own value of a store (#1891): the scope is looked up when the store is read or
+  // written, not when it's made, so a store made before the request handler loaded (src/server.ts, a plugin's module)
+  // is scoped too. State made while answering a request (a component's, or a store module first run inside it) keeps
+  // its identity in that request; any other request reads its starting value, never what that request wrote.
+  const made = server ? g.__clScope?.own?.() : undefined
+  // What other requests start from, for state one request made: its own copy, so the request changing its value in
+  // place (list.get().push(x)) changes nothing another request sees (#1891 review)
+  const keep = (v: T) => (g.__clScope?.copy?.(v) ?? v) as T
+  const start = made ? keep(initial) : initial // the starting value shared() and persist() take, never one it changed
+  let base = start
+  const request = () => {
+    const sc = server ? g.__clScope : undefined
+    return sc?.busy() && !(made && sc.own?.() === made) ? sc : undefined
+  }
   // The signal is its own node (#1301 P4: one object a state, not two): a source only, nothing marks or updates it;
   // v is its value, s what reads it
   const s: Signal<T> & Node = {
     s: undefined,
     v: key && sent && Object.hasOwn(sent, key) ? sent[key] as T : initial, // #836 P2: a keyed store starts from the page's value
-    initial, // what the server renders for a shared store: never a value another request set
+    initial: start, // what the server renders for a shared store: never a value another request set
     get() {
       read(s, s.v)
-      return (scope ? scope.get(s, s.v) : s.v) as T
+      const sc = request()
+      return (sc ? sc.get(s, made ? base : s.v) : made && server && !g.__clScope?.busy() ? base : s.v) as T
     },
     set(v) {
       if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) freeze(v)
-      if (scope?.set(s, v) || Object.is(v, s.v)) return
+      if (request()?.set(s, v)) return
+      if (made && server && !g.__clScope?.busy()) base = keep(v) // written outside any request: every request's start
+      if (Object.is(v, s.v)) return
       s.v = v
       // Its effects run once the batch (this one, or the one running) ends; one running now that has read it already
       // runs again after (#885 review), and one that read it only last run, not (mark() asks its d, this run's). They're
@@ -339,16 +353,17 @@ export function state<T>(initial: T, options?: { key?: string }): Signal<T> {
     let told = false
     Object.defineProperty(s, 'initial', {
       get: () => {
-        const set = scope?.written?.(s)
-        if (!told && set && !Object.is(set.v, initial)) {
+        const set = request()?.written?.(s)
+        if (!told && set && !Object.is(set.v, start)) {
           told = true
           console.warn("[clarusjs] an island renders a store without a key that was set in this request: shared() on the server renders the store's starting value, so the page shows that until an island changes it. To render and send the request's value, give the store a key: state(initial, { key: '…' }) (https://clarusjs.com/guide/stores#sending-a-store-to-the-browser)")
         }
-        return initial
+        return start
       },
       configurable: true,
     })
   }
+  if (server) Object.defineProperty(s, '__cl_start', { value: start }) // persist()'s, for a keyed store too (#1891)
   return s
 }
 
@@ -432,7 +447,9 @@ export function derived<T>(fn: () => T): ReadSignal<T> {
   try { n.r!() } catch { n.f = 2 }
   onDispose(() => drop(n))
   // read before up: if computing throws, the reader still depends on n, so fixing n's input runs it again.
-  return { get: () => (read(n), up(n), value) }
+  // #1891: one made before the request handler loaded (a module src/server.ts imports) is read in requests too: there
+  // it's computed from the request's values, never a cached value another request's could be.
+  return { get: () => (server && g.__clScope?.busy() ? fn() : (read(n), up(n), value)) }
 }
 
 /**

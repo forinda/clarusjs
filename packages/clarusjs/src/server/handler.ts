@@ -114,6 +114,8 @@ const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
     return (own?.get(WRITTEN) as Set<object> | undefined)?.has(s) ? { v: own!.get(s) } : undefined
   },
   busy: () => !!stores.getStore(),
+  own: () => stores.getStore(), // the request's map, so state() knows the request that made it (#1891)
+  copy, // state() keeps its own copy of what other requests start from (#1891)
   data: () => pageData.getStore(), // #837 P1: only in a page render (not a view's, which has no block)
   // #838 P4: seed(): a query's answer for the page's data block, in a page render only
   seed: (key: unknown[], value: unknown) => void pageData.getStore()?.c.push([key, value]),

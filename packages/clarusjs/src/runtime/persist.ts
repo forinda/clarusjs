@@ -56,7 +56,7 @@ export function persist<T>(store: Signal<T>, key: string, options: PersistOption
     // shared(store) renders `initial` on the server: here, that request's cookie too, as the browser restores it.
     if (jar) {
       const seed = (h: string | null | undefined) => read(cookie(h, key), version)
-      const base = store.initial
+      const base = (store as { __cl_start?: T }).__cl_start ?? store.initial // the starting value, never a request's (#1891)
       const g = globalThis as { __clScope?: { cookie?(): string | null | undefined } }
       ;(store as { __cl_seed?: typeof seed }).__cl_seed = seed
       Object.defineProperty(store, 'initial', { get: () => (seed(g.__clScope?.cookie?.()) ?? { v: base }).v, configurable: true })
