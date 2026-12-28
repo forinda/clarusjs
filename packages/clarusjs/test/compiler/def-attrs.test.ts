@@ -138,3 +138,10 @@ test('in an island, the attributes follow the parent\'s re-render, in the templa
   const input = root.querySelector('input')!
   expect([input.getAttribute('placeholder'), input.getAttribute('data-x'), root.querySelector('b')!.textContent]).toEqual(['b', '1', 'b'])
 })
+
+test('the same attrs may be spread on two elements', async () => {
+  const src = `<script lang="ts">\n  const attrs = defAttrs()\n</script>\n<div><input [...]="attrs" /><output [...]="attrs"></output></div>\n`
+  const html = await render(src, '<my-field title="t" />')
+  expect(html).toContain('<input title="t">')
+  expect(html).toContain('<output title="t"></output>')
+})
