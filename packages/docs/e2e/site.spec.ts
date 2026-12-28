@@ -1343,6 +1343,29 @@ test('#1043: a client-route navigation to data from another deploy loads the pag
   expect(page.url()).toMatch(/\/tour\/2\/?$/)
 })
 
+// A Markdown image (![alt](src): no width or height) wider than the column fits it, keeping its aspect ratio, on a
+// desktop and a phone; the page never scrolls sideways.
+test('a wide image in a docs page fits the content column', async ({ page }) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/guide/lists')
+    const box = await page.evaluate(async () => {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="600"><rect width="2400" height="600" fill="teal"/></svg>`
+      const p = document.createElement('p')
+      const img = Object.assign(document.createElement('img'), { alt: 'wide', src: `data:image/svg+xml,${encodeURIComponent(svg)}` })
+      p.append(img)
+      document.querySelector('.td-content h2')!.before(p)
+      await img.decode()
+      const content = document.querySelector('.td-content')!.getBoundingClientRect()
+      const r = img.getBoundingClientRect()
+      return { right: r.right, contentRight: content.right, ratio: r.width / r.height, scroll: document.documentElement.scrollWidth - innerWidth }
+    })
+    expect(box.right, `${width}px`).toBeLessThanOrEqual(box.contentRight + 0.5)
+    expect(box.ratio).toBeCloseTo(4, 1)
+    expect(box.scroll, `${width}px`).toBeLessThanOrEqual(0)
+  }
+})
+
 test('#1354: "Playground" is one page (/repl); the server demo is /server-demo', async ({ page }) => {
   await page.goto('/')
   const links = await page.locator('header nav a', { hasText: 'Playground' }).evaluateAll((as) => as.map((a) => a.getAttribute('href')))
