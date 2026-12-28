@@ -175,3 +175,33 @@ test('#875·4: a response body that fails mid-stream is logged with the request;
     await new Promise((done) => server.close(done))
   }
 })
+
+test('a client that goes away before the body starts is not logged, and the body is cancelled', async () => {
+  const { vi } = await import('vitest')
+  const { createServer, request: send } = await import('node:http')
+  const { sendResponse } = await import('../../src/vite/node.ts')
+  const errors: string[] = []
+  const spy = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => void errors.push(args.map(String).join(' ')))
+  let cancelled = false
+  const server = createServer((req, res) => {
+    // A slow load(): the response is ready only after the client has closed the connection.
+    req.socket.once('close', () => setTimeout(() => {
+      const body = new ReadableStream<Uint8Array>({ pull(c) { c.enqueue(new TextEncoder().encode('late\n')) }, cancel() { cancelled = true } })
+      void sendResponse(res, new Response(body))
+    }, 20))
+  })
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  const { port } = server.address() as import('node:net').AddressInfo
+  try {
+    const early = send({ port, host: '127.0.0.1', path: '/early' }).on('error', () => {})
+    early.end()
+    setTimeout(() => early.destroy(), 20)
+    await expect.poll(() => cancelled).toBe(true)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(errors.filter((e) => e.includes('/early'))).toEqual([])
+  } finally {
+    spy.mockRestore()
+    server.closeAllConnections()
+    await new Promise((done) => server.close(done))
+  }
+})

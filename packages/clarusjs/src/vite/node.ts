@@ -140,6 +140,8 @@ export async function sendResponse(res: ServerResponse, response: Response): Pro
   const cookies = response.headers.getSetCookie()
   if (cookies.length) res.setHeader('set-cookie', [...before('set-cookie'), ...cookies])
   if (!response.body) return void res.end()
+  // The client left while the response was being made (a slow load()): its close event has passed, so stop here.
+  if (res.destroyed) return void response.body.cancel().catch(() => {})
   const body = Readable.fromWeb(response.body as import('node:stream/web').ReadableStream)
   // Which side ended it first (#875·4 review): the connection closing, or the body failing. Listened to before the
   // pipeline's own listeners, so each is seen before the pipeline tears the other side down. An error's name or code
