@@ -2,9 +2,9 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { loadCompiler } from '../src/compiler.ts'
-import { diagnosticsFor } from '../src/plugin/diagnostics.ts'
+import { diagnosticsFor, quickFixes } from '../src/plugin/diagnostics.ts'
 import { Project } from '../src/project.ts'
 
 async function setup(tsconfig?: object) {
@@ -147,4 +147,16 @@ test('#1746 review: with layouts set in the Vite config (which the editor doesn\
   const text = `<section><slot /></section>\n@slot('aside') {\n  <p>docs nav</p>\n}\n`
   writeFileSync(layout, text)
   expect(diagnosticsFor(project, layout, text)).toEqual([])
+})
+
+test('#877: lint runs once per text, not again for each code action request on the same text', async () => {
+  const { project, file } = await setup()
+  const spy = vi.spyOn(project.compiler, 'lint')
+  const runs = () => spy.mock.calls.length
+  const text = '<img src="/a.png" />\n<p>b</p>\n'
+  diagnosticsFor(project, file, text)
+  for (let i = 0; i < 5; i++) quickFixes(project, file, text, { start: { line: 0, character: i }, end: { line: 0, character: i } })
+  expect(runs()).toBe(1)
+  diagnosticsFor(project, file, `${text}<p>c</p>\n`)
+  expect(runs()).toBe(2)
 })

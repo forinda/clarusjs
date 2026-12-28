@@ -10,7 +10,7 @@ import { fromLineColumn, positionAt } from '../positions.ts'
 import type { Project } from '../project.ts'
 
 export function diagnosticsFor(project: Project, path: string, text: string): Diagnostic[] {
-  const { compile, parse, ClarusError, lint } = project.compiler
+  const { compile, parse, ClarusError } = project.compiler
   try {
     // Warnings: things that compile but likely aren't meant. (A project's older clarusjs has none.)
     // Components used by name (#458, and libraries'): without their names, <ui-field [(value)]> is checked as an HTML
@@ -35,7 +35,7 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
     // Lint (#304), once the template compiles: the built-in rules at their default levels.
     // ponytail: the editor doesn't read the Vite config (its `lint` levels, `lintRules`); `clarusjs check` does.
     // Upgrade path: the trusted project's levels and rules, loaded as check loads them.
-    const linted = (lint?.(text, path) ?? []).map((m) => ({ ...lintDiagnostic(m), code: m.rule }))
+    const linted = lintOf(project, path, text).map((m) => ({ ...lintDiagnostic(m), code: m.rule }))
     // A warning lint also reports once, as lint's: that one has the rule's name and its quick fix.
     return [...warnings.filter((w) => !linted.some((l) => sameAt(w, l))), ...linted]
   } catch (err) {
@@ -50,9 +50,28 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
     // shown with lint's other findings (the template parses).
     const error = diagnostic(err, 1)
     let linted: Diagnostic[] = []
-    try { linted = (lint?.(text, path) ?? []).map((m) => ({ ...lintDiagnostic(m), code: m.rule })) } catch {}
+    try { linted = lintOf(project, path, text).map((m) => ({ ...lintDiagnostic(m), code: m.rule })) } catch {}
     return linted.some((l) => sameAt(error, l)) ? linted : [error]
   }
+}
+
+type Findings = ReturnType<NonNullable<Project['compiler']['lint']>>
+const lintRuns = new WeakMap<Project, Map<string, { text: string; lint: unknown; found: Findings }>>()
+
+/**
+ * The file's lint findings, from the last run while its text and the project's lint are the same (#877): code actions
+ * ask on every cursor move, and diagnostics again for the same text. One entry per file.
+ */
+function lintOf(project: Project, path: string, text: string): Findings {
+  const lint = project.compiler.lint
+  if (!lint) return []
+  let files = lintRuns.get(project)
+  if (!files) lintRuns.set(project, (files = new Map()))
+  const last = files.get(path)
+  if (last && last.text === text && last.lint === lint) return last.found
+  const found = lint(text, path)
+  files.set(path, { text, lint, found })
+  return found
 }
 
 /** The same message at the same place. */
@@ -61,7 +80,7 @@ const sameAt = (a: Diagnostic, b: Diagnostic): boolean => a.message === b.messag
 /** The lint findings on the lines of `range` that have a fix, as quick fixes. */
 export function quickFixes(project: Project, path: string, text: string, range: Range): CodeAction[] {
   let found
-  try { found = project.compiler.lint?.(text, path) ?? [] } catch { return [] }
+  try { found = lintOf(project, path, text) } catch { return [] }
   return found.flatMap((m) => {
     const fix = (m as { fix?: { start: number; end: number; text: string } }).fix
     if (!fix || m.line - 1 < range.start.line || m.line - 1 > range.end.line) return []

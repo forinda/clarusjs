@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Moving the cursor in a large component no longer runs the whole lint again for its quick fixes: findings are reused while the text is the same (#877).
 - Semantic tokens fall back to the template grammar's colours (`semanticTokenScopes`): a binding's name keeps the attribute colour and `{{ }}` the embedded colour in themes without their own semantic rules, instead of a variable's and a macro's (#880).
 - Highlighting: a ```` ```tscl ```` code block in a Markdown file is coloured as a template; template syntax inside `<svg>` and `<math>` (`@for`, `{{ }}`, `[attr.x]`, `(click)`) is coloured as elsewhere; an object literal first in a hole or a binding (`[format]="{ style: 'currency' }"`) is an object; a `verbatim` element's content is plain text; and `@empty` or `@else` in prose (`user@empty.com`) is no longer a keyword (#880).
 - A template syntax error (an unclosed `@if`) shows even when the tsconfig names the content mapper but TypeScript 7 isn't running it: without the TypeScript 7 extension switched on, or in an untrusted folder, it showed nowhere (#879).
