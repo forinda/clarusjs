@@ -9,7 +9,7 @@ import { URI } from 'vscode-uri'
 import { bindingsProvider } from './bindings.ts'
 import { loadCompiler, type Compiler } from './compiler.ts'
 import { loadFormatter } from './format.ts'
-import { createTsclServicePlugin } from './plugin/index.ts'
+import { createTsclCompletionPlugin, createTsclServicePlugin } from './plugin/index.ts'
 import { projectRoots, pickProject, Project } from './project.ts'
 import { fileRenameEdits } from './references.ts'
 import { tsclLanguagePlugin } from './virtual-code.ts'
@@ -55,6 +55,7 @@ export function startServer(): void {
     // clarusjs first: where one answer wins (hover, rename), a component tag is ours, not the HTML service's.
     const result = await server.initialize(params, createSimpleProject([tsclLanguagePlugin]), [
       createTsclServicePlugin(projectFor, () => projects),
+      createTsclCompletionPlugin(projectFor),
       // The binding forms of HTML attributes ([disabled], (click), [(value)]) as extra HTML data.
       createHtmlService({ getCustomData: () => [bindingsProvider()] }),
       createCssService(),

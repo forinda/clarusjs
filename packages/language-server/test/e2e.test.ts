@@ -74,3 +74,24 @@ test('#879: folding over LSP: template blocks and comments, and the HTML service
   expect(has(2, 5)).toBe(true) // @if, to the line before its brace
   expect(ranges.some((r) => r.startLine === 3)).toBe(true) // <ul>, from the HTML service
 }, 60_000)
+
+test('#878 P2, #879·1: a component tag completes over LSP, with the HTML elements, and its props after it', async () => {
+  const app = mkdtempSync(resolve(tmpdir(), 'cl-ls-tags-'))
+  mkdirSync(resolve(app, 'src/components'), { recursive: true })
+  mkdirSync(resolve(app, 'src/pages'), { recursive: true })
+  writeFileSync(resolve(app, 'package.json'), '{"name":"app"}')
+  writeFileSync(resolve(app, 'src/components/user-card.tscl'), '<script lang="ts">\n  const { name } = defProps<{ name: string }>()\n</script>\n\n<p>{{ name }}</p>\n')
+  const tags = resolve(app, 'src/pages/tags.tscl')
+  writeFileSync(tags, '<p>x</p>\n<us')
+  const props = resolve(app, 'src/pages/props.tscl')
+  writeFileSync(props, '<user-card ')
+  const own = startLanguageServer(BIN, app)
+  try {
+    await own.initialize(URI.file(app).toString(), { trusted: false }, {})
+    const labels = (await own.sendCompletionRequest((await own.openTextDocument(tags, 'tscl')).uri, { line: 1, character: 3 }))?.items.map((i) => i.label) ?? []
+    expect(labels.filter((l) => l === 'user-card')).toHaveLength(1)
+    expect(labels).toContain('ul')
+    const attrs = (await own.sendCompletionRequest((await own.openTextDocument(props, 'tscl')).uri, { line: 0, character: 11 }))?.items.map((i) => i.label) ?? []
+    expect(attrs.filter((l) => l === '[name]')).toHaveLength(1)
+  } finally { own.connection.dispose() }
+}, 60_000)

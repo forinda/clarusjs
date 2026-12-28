@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Component tags complete as you type them (`<us` offers `<user-card>`), alongside the HTML elements. They were dropped over the language server protocol, so only HTML tags were offered (#878, #879).
 - The extension lists the packages bundled into it, with their versions and licenses, in `dist/extension.bundled.json` and `dist/server.bundled.json` (#897).
 - An interactive component's `@for` tracked by `$index` whose rows hold another `@for` is a warning: a reorder rebuilds every inner row; key the outer rows by their item (#845).
 - A key in a component spread written as an object literal (`<card [...]="{ tittle: 1 }" />`) that the component doesn't take, neither an input nor an attribute it passes to its root, is an error at the key, as it is written on the tag (#830).
