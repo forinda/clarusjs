@@ -1457,3 +1457,24 @@ test('defAttrs<T>() review cases (#1886): structural matches, style objects, ali
     expect.stringMatching(/^src\/use\.ts:2:\d+ /),
   ])
 })
+
+test('defAttrs<T>() review cases, second round (#1886): index signatures beside props, script values, function styles, camel-case properties, slot parameters', () => {
+  const comp = (body: string, tpl = '<div><input [...]="attrs" /></div>') => `<script lang="ts">\n${body}\n</script>\n${tpl}\n`
+  const files = {
+    'src/components/a.tscl': comp(`  const { count } = defProps<{ count: number }>()\n  const attrs = defAttrs<Record<string, string>>()\n  __cl_n(count)\n  function __cl_n(v: number) { return v }`),
+    'src/components/b.tscl': comp(`  const config = { sub: '' }\n  const attrs = defAttrs<typeof config>()\n  const s: string = attrs.sub\n  __cl_s(s)\n  function __cl_s(v: string) { return v }`),
+    'src/components/c.tscl': comp(`  const attrs = defAttrs<{ style?: () => string }>()`),
+    'src/components/d.tscl': comp(`  const attrs = defAttrs<HTMLVideoElement>()`, '<video [...]="attrs"></video>'),
+    'src/components/e.tscl': `@import box from './box.tscl'\n<script lang="ts">\n  const attrs = defAttrs<{ title?: string }>()\n</script>\n<box>@slot('row', attrs) { <input [...]="attrs" /> }</box>\n`,
+    'src/components/box.tscl': `@input x: string = 'false'\n<ul><slot name="row" [disabled]="x" /></ul>\n`,
+    'src/pages/index.tscl': [
+      "@import a from '../components/a.tscl'", "@import b from '../components/b.tscl'", "@import c from '../components/c.tscl'", "@import d from '../components/d.tscl'",
+      '<main>', '  <a [count]="3" title="hint" />', '  <b sub="x" anything="y" />', `  <c [style]="() => 'color:red'" />`, '  <d playsinline crossorigin="anonymous" />', '</main>', '',
+    ].join('\n'),
+  }
+  const errors = check(files)
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/components\/e\.tscl:5:\d+ /),
+    expect.stringMatching(/^src\/pages\/index\.tscl:8:\d+ /),
+  ])
+})

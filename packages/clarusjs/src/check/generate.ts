@@ -344,13 +344,20 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const ext = extTag && (parsed.attrs || knownElement(extTag)) ? extendedAttrs(extTag) : null
   // defAttrs<T>() with a type (an element interface, an alias, an imported type): TypeScript reads it, through
   // __cl_AttrsOf (below), since the compiler can't. Any tag defAttrs<'div'>() takes is the global attributes at least.
-  const typed = parsed.attrs?.type
-  const own = typed ? ' & Omit<__cl_AttrsOf<__cl_AttrsT>, keyof Inputs>' : ext ? ` & Omit<${record(ext)}, keyof Inputs>` : parsed.attrs ? ' & { [name: string]: unknown }' : ''
+  // A type that reads a script value (typeof config, or a script type that does: those stay in the script) can't be
+  // read out here: the parent's tag is open, as defAttrs()'s alone, and the component's variable is typed by it inside.
+  const scriptTypes = parsed.script?.ts ? [...parsed.script.ts.matchAll(/\b(?:type|interface)\s+([\w$]+)/g)].map((m) => m[1]!) : []
+  const hoisted = new Set((parsed.script?.typeDecls ?? []).map((d) => /\b(?:type|interface)\s+([\w$]+)/.exec(d.text)?.[1]))
+  const inScript = !!parsed.attrs?.type && (/\btypeof\b/.test(parsed.attrs.type) || scriptTypes.some((n) => !hoisted.has(n) && new RegExp(`(^|[^\\w$])${n.replace(/\$/g, '\\$')}([^\\w$]|$)`).test(parsed.attrs!.type!)))
+  const typed = inScript ? undefined : parsed.attrs?.type
+  const own = typed ? ' & Omit<__cl_AttrsOf<__cl_AttrsT, Inputs>, keyof Inputs>' : ext ? ` & Omit<${record(ext)}, keyof Inputs>` : parsed.attrs ? ' & { [name: string]: unknown }' : ''
   if (typed) {
     // The type as written, mapped to its place (an unknown name is reported there).
     emit('type __cl_AttrsT = ')
     point(typed, parsed.attrs!.typeStart ?? 0, typed.length)
     emit('\n')
+  }
+  if (parsed.attrs?.type) {
     // defAttrs<T>() with a type (an element interface, an alias, an imported type): TypeScript reads it, as the
     // compiler can't. A tag name, aliased or not, is that element's. Otherwise: the global attributes and those of each
     // element clarusjs knows that T is (structurally), then T's members. A member of a DOM element T matches is
@@ -358,12 +365,16 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // attribute's (lowercase, an attribute value); T's own keep their type and whether they're required, attribute
     // values only (style may be an object), and win over the usual names' types (#1886 review).
     emit('type __cl_DomKeys<T> = { [K in keyof HTMLElementTagNameMap]: T extends HTMLElementTagNameMap[K] ? keyof HTMLElementTagNameMap[K] : never }[keyof HTMLElementTagNameMap]\n')
-    emit("type __cl_AttrValue<K, V> = K extends 'style' ? V : V extends string | number | boolean | null | undefined ? V : never\n")
-    emit('type __cl_Own<T, D = __cl_DomKeys<T>> = T extends string ? {} : { [K in keyof T as K extends D ? never : K]: __cl_AttrValue<K, T[K]> }\n')
-    emit('type __cl_FromDom<T, D> = { [K in keyof T as K extends D ? K extends string ? K extends Lowercase<K> ? T[K] extends string | number | boolean | null | undefined ? K : never : never : never : never]?: T[K] }\n')
+    emit("type __cl_AttrValue<K, V> = K extends 'style' ? V extends (...args: never[]) => unknown ? never : V : V extends string | number | boolean | null | undefined ? V : never\n")
+    emit('type __cl_Own<T, D = __cl_DomKeys<T>> = T extends string ? {} : { [K in keyof T as string extends K ? never : number extends K ? never : K extends D ? never : K]: __cl_AttrValue<K, T[K]> }\n')
+    // An index signature (Record<string, string>): what it takes, or a declared prop's value (Omit can't take one name
+    // out of an index signature, so a prop's would have to be a string too)
+    emit('type __cl_Index<T, I> = T extends string ? {} : string extends keyof T ? { [name: string]: __cl_AttrValue<string, T[string & keyof T]> | I[keyof I] } : {}\n')
+    // (a camel-case property under its attribute's name: playsInline is playsinline)
+    emit('type __cl_FromDom<T, D> = { [K in keyof T as K extends D ? K extends string ? T[K] extends string | number | boolean | null | undefined ? K extends Lowercase<K> ? K : Lowercase<K> extends __cl_HtmlAttr ? Lowercase<K> : never : never : never : never]?: T[K] }\n')
     emit(`type __cl_Known<T> = ${record(extendedAttrs('div'))} & ${Object.entries(ELEMENT_ATTRS).map(([tag, r]) => `(T extends HTMLElementTagNameMap[${JSON.stringify(tag)}] ? ${record(r)} : {})`).join(' & ')}\n`)
-    emit('type __cl_AttrsOf<T> = 0 extends 1 & T ? { [name: string]: unknown } : T extends keyof HTMLElementTagNameMap ? __cl_AttrsOf<HTMLElementTagNameMap[T]> : T extends string ? __cl_Known<T> : __cl_Parts<T, __cl_DomKeys<T>>\n')
-    emit('type __cl_Parts<T, D, O = __cl_Own<T, D>, N = __cl_Known<T>> = Omit<N, keyof O> & Omit<__cl_FromDom<T, D>, keyof N | keyof O> & O\n')
+    emit('type __cl_AttrsOf<T, I = {}> = 0 extends 1 & T ? { [name: string]: unknown } : T extends keyof HTMLElementTagNameMap ? __cl_AttrsOf<HTMLElementTagNameMap[T], I> : T extends string ? __cl_Known<T> : __cl_Parts<T, __cl_DomKeys<T>, I>\n')
+    emit('type __cl_Parts<T, D, I, O = __cl_Own<T, D>, N = __cl_Known<T>> = Omit<N, keyof O> & Omit<__cl_FromDom<T, D>, keyof N | keyof O> & O & __cl_Index<T, I>\n')
   }
   // A declared input wins over a passed attribute of the same name (#870: an `id: number` input met `id?: string`); so
   // does a member of defAttrs<T>()'s own type.
@@ -491,7 +502,11 @@ export function generateTs(source: string, file: string, options: { loader?: str
     emit('  const ')
     copy(parsed.attrs.name, parsed.attrs.nameStart)
     // Typed by its tag or type when it has one; defAttrs() alone stays open.
-    emit(`: ${parsed.attrs.type || parsed.attrs.tag ? 'Readonly<Attrs>' : 'Readonly<Record<string, any>>'} = __cl_props as any;\n  __cl_use(${parsed.attrs.name});\n`)
+    if (inScript) {
+      emit(': Readonly<Omit<__cl_Passed, keyof Inputs> & Omit<__cl_AttrsOf<')
+      copy(parsed.attrs.type!, parsed.attrs.typeStart ?? 0)
+      emit(`, Inputs>, keyof Inputs>> = __cl_props as any;\n  __cl_use(${parsed.attrs.name});\n`)
+    } else emit(`: ${parsed.attrs.type || parsed.attrs.tag ? 'Readonly<Attrs>' : 'Readonly<Record<string, any>>'} = __cl_props as any;\n  __cl_use(${parsed.attrs.name});\n`)
   }
   // @context (#465): typed like an input, read from the components around this one.
   // An island reads context only through a public key (its value is written into the page): a type error at the key.
@@ -706,7 +721,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
           emit('  { const [')
           copy(node.params, node.paramsStart!) // mapped: an error in a parameter (a default that doesn't fit) lands on it
           emit(`]: [${data}, ...any[]] = null!; __cl_use([${patternNames(node.params).join(', ')}])\n`)
+          const hides = hidesAttrs(patternNames(node.params))
+          if (hides) attrsHidden++
           node.children.forEach(visit)
+          if (hides) attrsHidden--
           emit('  }\n')
         } else node.children.forEach(visit)
         owner = of
