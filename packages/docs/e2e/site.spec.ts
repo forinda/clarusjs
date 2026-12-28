@@ -199,14 +199,16 @@ test('a server-side @if in the layout: docs pages get the sidebar and breadcrumb
 })
 
 test('the crumb is structured data too: a BreadcrumbList from the section to the page, at the site\'s address', async ({ page }) => {
-  await page.goto('/guide/islands')
+  // State is the group's second page (Islands, its first, stands for the group: one entry per address)
+  await page.goto('/guide/state')
   const lists = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((t) => JSON.parse(t)).filter((l) => l['@type'] === 'BreadcrumbList')
   expect(lists).toHaveLength(1)
   const items = lists[0].itemListElement as { position: number; name: string; item: string }[]
   expect(items.slice(0, 2).map((i) => i.name)).toEqual(['Guide', 'Interactivity'])
   expect(items[2]!.name).toBeTruthy()
   expect(items.map((i) => i.position)).toEqual([1, 2, 3])
-  expect(items.at(-1)!.item).toMatch(/^https:\/\/[^/]+\/guide\/islands$/)
+  expect(items[1]!.item).toMatch(/^https:\/\/[^/]+\/guide\/islands$/)
+  expect(items.at(-1)!.item).toMatch(/^https:\/\/[^/]+\/guide\/state$/)
 })
 
 test('home: the list island adds and removes rows by key, with @empty', async ({ page }) => {
