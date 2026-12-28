@@ -2,28 +2,140 @@
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "name": "clarusjs code blocks in Markdown",
   "scopeName": "markdown.tscl.codeblock",
-  "injectionSelector": "L:text.html.markdown",
+  "injectionSelector": "L:text.html.markdown -markup.fenced_code.block.markdown",
   "patterns": [
     {
-      "begin": "(^|\\G)(\\s*)(`{3,}|~{3,})\\s*(?i:(tscl)(\\s+[^`~]*)?$)",
+      "begin": "(^|\\G)(\\s*)(`{4,})\\s*(?i:(tscl)(\\s+[^`~]*)?$)",
       "beginCaptures": {
-        "3": { "name": "punctuation.definition.markdown" },
-        "4": { "name": "fenced_code.block.language.markdown" },
-        "5": { "name": "fenced_code.block.language.attributes.markdown" }
+        "3": {
+          "name": "punctuation.definition.markdown"
+        },
+        "4": {
+          "name": "fenced_code.block.language.markdown"
+        },
+        "5": {
+          "name": "fenced_code.block.language.attributes.markdown"
+        }
       },
       "end": "(^|\\G)(\\2|\\s{0,3})(\\3)\\s*$",
       "endCaptures": {
-        "3": { "name": "punctuation.definition.markdown" }
+        "3": {
+          "name": "punctuation.definition.markdown"
+        }
       },
       "name": "markup.fenced_code.block.markdown",
       "patterns": [
         {
           "begin": "(^|\\G)(\\s*)(.*)",
-          "while": "(^|\\G)(?!\\s*([`~]{3,})\\s*$)",
-          "contentName": "meta.embedded.block.tscl",
-          "patterns": [{ "include": "text.html.tscl" }]
+          "while": "(^|\\G)(?!\\s*`{4,}\\s*$)",
+          "contentName": "meta.embedded.block.tscl text.html.tscl",
+          "patterns": [
+            {
+              "include": "text.html.tscl"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "begin": "(^|\\G)(\\s*)(`{3})\\s*(?i:(tscl)(\\s+[^`~]*)?$)",
+      "beginCaptures": {
+        "3": {
+          "name": "punctuation.definition.markdown"
+        },
+        "4": {
+          "name": "fenced_code.block.language.markdown"
+        },
+        "5": {
+          "name": "fenced_code.block.language.attributes.markdown"
+        }
+      },
+      "end": "(^|\\G)(\\2|\\s{0,3})(\\3)\\s*$",
+      "endCaptures": {
+        "3": {
+          "name": "punctuation.definition.markdown"
+        }
+      },
+      "name": "markup.fenced_code.block.markdown",
+      "patterns": [
+        {
+          "begin": "(^|\\G)(\\s*)(.*)",
+          "while": "(^|\\G)(?!\\s*`{3,}\\s*$)",
+          "contentName": "meta.embedded.block.tscl text.html.tscl",
+          "patterns": [
+            {
+              "include": "text.html.tscl"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "begin": "(^|\\G)(\\s*)(~{4,})\\s*(?i:(tscl)(\\s+[^`~]*)?$)",
+      "beginCaptures": {
+        "3": {
+          "name": "punctuation.definition.markdown"
+        },
+        "4": {
+          "name": "fenced_code.block.language.markdown"
+        },
+        "5": {
+          "name": "fenced_code.block.language.attributes.markdown"
+        }
+      },
+      "end": "(^|\\G)(\\2|\\s{0,3})(\\3)\\s*$",
+      "endCaptures": {
+        "3": {
+          "name": "punctuation.definition.markdown"
+        }
+      },
+      "name": "markup.fenced_code.block.markdown",
+      "patterns": [
+        {
+          "begin": "(^|\\G)(\\s*)(.*)",
+          "while": "(^|\\G)(?!\\s*~{4,}\\s*$)",
+          "contentName": "meta.embedded.block.tscl text.html.tscl",
+          "patterns": [
+            {
+              "include": "text.html.tscl"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "begin": "(^|\\G)(\\s*)(~{3})\\s*(?i:(tscl)(\\s+[^`~]*)?$)",
+      "beginCaptures": {
+        "3": {
+          "name": "punctuation.definition.markdown"
+        },
+        "4": {
+          "name": "fenced_code.block.language.markdown"
+        },
+        "5": {
+          "name": "fenced_code.block.language.attributes.markdown"
+        }
+      },
+      "end": "(^|\\G)(\\2|\\s{0,3})(\\3)\\s*$",
+      "endCaptures": {
+        "3": {
+          "name": "punctuation.definition.markdown"
+        }
+      },
+      "name": "markup.fenced_code.block.markdown",
+      "patterns": [
+        {
+          "begin": "(^|\\G)(\\s*)(.*)",
+          "while": "(^|\\G)(?!\\s*~{3,}\\s*$)",
+          "contentName": "meta.embedded.block.tscl text.html.tscl",
+          "patterns": [
+            {
+              "include": "text.html.tscl"
+            }
+          ]
         }
       ]
     }
-  ]
+  ],
+  "comment": "A fence closes only on its own character, at least as long as it opened (4 or more counted as 4)."
 }

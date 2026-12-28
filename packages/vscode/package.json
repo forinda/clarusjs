@@ -63,7 +63,8 @@
         "scopeName": "text.html.tscl.bindings",
         "path": "./syntaxes/tscl-bindings.tmLanguage.json",
         "injectTo": [
-          "text.html.tscl"
+          "text.html.tscl",
+          "text.html.markdown"
         ],
         "embeddedLanguages": {
           "meta.embedded.expression.tscl": "typescript"
