@@ -56,7 +56,7 @@ import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, CHUNK_TOKEN, CLIENT_OUT, 
 const APP = real(here('../runtime/app')).replace(/\\/g, '/')
 import { clientPages, componentLoaderOf, id as fileId, isStateful, layoutFillsOf, layoutsFor, layoutSlotsOf, layoutWarnings, parentLayoutsFor, pageGraph, parseFile, rowFills, type Files } from './graph.ts'
 import { isIsland } from '../compiler/ir.ts'
-import { componentCss, STYLE_SUFFIX, styleGroups, writeStyles } from './styles.ts'
+import { componentCss, STYLE_SUFFIX, styleGroups, writeStyles, quietLogger } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
 import { routeEndpointFiles, segmentWarnings, serverEntry } from './server-entry.ts'
 import { appRoutes, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths } from './option-checks.ts'
@@ -323,6 +323,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     // For clarusjs check (src/cli/project.ts): the page sources it should type-check too.
     api: { sources, get lint() { return options.lint }, get lintRules() { return options.lintRules }, get components() { return options.components }, get env() { return options.env }, envModule, app, get routes() { return options.routes }, get layouts() { return options.layouts }, folders, endpoints, devtools },
     async config(userConfig, env) {
+      // Vite makes its logger from customLogger after the config hooks: ours leaves out the minifier's warnings about
+      // standard selectors it doesn't know yet (styles.ts), and delegates to the app's logger without changing it.
+      userConfig.customLogger = quietLogger(userConfig.customLogger ?? createLogger(userConfig.logLevel, { allowClearScreen: userConfig.clearScreen }))
       // Plugins first (a `clarusjs` key on any Vite plugin): what they register shapes the rest. Once per instance:
       // Vite resolves the config again for each environment.
       plugins ??= (async () => {

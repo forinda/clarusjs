@@ -100,6 +100,61 @@ export function writeStyles(root: string, files: Files, sheets: Map<string, stri
   return out
 }
 
+/**
+ * Standard selectors (CSS Overflow 5's scroll buttons and markers) the minifier, lightningcss, doesn't know yet: it keeps
+ * their rules but warns on every build. These warnings are left out; any other unknown pseudo-class (a typo) still warns.
+ * ponytail: a fixed list; take a name out once lightningcss parses it.
+ */
+const NEW_SELECTORS = /\[lightningcss minify\] '(?:target-(?:current|before|after)' is not recognized as a valid pseudo-class|(?:scroll-(?:button|marker(?:-group)?)|column)' is not recognized as a valid pseudo-element)/
+
+/**
+ * The logger Vite should use: `logger` with the minifier's warnings about NEW_SELECTORS left out. A new object that
+ * delegates to it, so the app's own logger (frozen, or shared with another build) is never changed. Wrapped again
+ * when Vite resolves the config again, which only filters twice.
+ */
+export function quietLogger<L extends { warn(msg: string, options?: never): void }>(logger: L): L {
+  const warn = (msg: string, options?: never) => { if (!NEW_SELECTORS.test(msg)) logger.warn(msg, options) }
+  return Object.create(logger, { warn: { value: warn } }) as L
+}
+
+/** A component's leading @reference and @import statements, which a sheet gathers at its top. */
+const STATEMENTS = /^(?:[ \t]*@(?:reference|import)\b[^;{]*;[ \t]*\n?)+/
+
+/**
+ * #824 P5: a CSS error the build reports in a gathered sheet (lightningcss's, while minifying), as an error at the
+ * component's own file, line and column: the sheet's `/* src/x.tscl *\/` banner names the component, its compile's
+ * cssLines map the line, and the column is counted back from the line's end (scoping rewrites a selector's start, not
+ * its end). Undefined for any other error.
+ * ponytail: the column is the line's start when the error is inside what scoping rewrote; a column map per selector
+ * would place it there too.
+ */
+export function locateCssError(root: string, files: Files, err: unknown): Error | undefined {
+  const count = (text: string) => text.split('\n').length - 1
+  for (const e of [err, ...((err as { errors?: unknown[] } | undefined)?.errors ?? [])]) {
+    const c = ((e as { cause?: unknown } | undefined)?.cause ?? e) as { loc?: { line: number; column: number }; source?: unknown; message?: unknown }
+    if (!c?.loc || typeof c.source !== 'string' || typeof c.message !== 'string') continue
+    const sheet = c.source.split('\n')
+    for (let i = c.loc.line - 2; i >= 0; i--) {
+      const banner = /^\/\* (.+) \*\/$/.exec(sheet[i]!)?.[1]
+      if (!banner) continue
+      const file = resolve(root, banner)
+      let text: string, compiled: ReturnType<typeof clientCompile>
+      try { text = files.read(file, root); compiled = clientCompile(file, text, files.compileOptions(file, root)) } catch { continue }
+      if (!compiled.css || !compiled.cssLines) continue
+      const cssLine = c.loc.line - (i + 1) + count(STATEMENTS.exec(compiled.css)?.[0] ?? '')
+      const [from, to] = compiled.cssLines.filter(([l]) => l <= cssLine).at(-1) ?? [1, 1]
+      const line = to + cssLine - from
+      // The source line up to its </style> (a one-line block), as the CSS line ends there
+      const ours = compiled.css.split('\n')[cssLine - 1] ?? '', theirs = (text.split('\n')[line - 1] ?? '').replace(/<\/style[\s>].*$/i, '')
+      const back = ours.length - c.loc.column
+      const column = back >= 0 && back < theirs.length && ours.slice(c.loc.column - 1) === theirs.slice(theirs.length - back - 1) ? theirs.length - back : 1
+      const reason = c.message.split('\n')[0]!.replace(/^\[[^\]]*\]\s*/, '')
+      return new Error(`${banner}:${line}:${column} ${reason}`, { cause: err })
+    }
+  }
+  return undefined
+}
+
 /** One sheet: the components' CSS in the order given, their @reference and @import statements at the top. */
 function writeSheet(root: string, files: Files, list: string[], target: string): string {
   let css = ''
@@ -111,7 +166,7 @@ function writeSheet(root: string, files: Files, list: string[], target: string):
     try {
       let out = componentCss(root, files, file)
       if (!out) continue
-      out = out.replace(/^(?:[ \t]*@(?:reference|import)\b[^;{]*;[ \t]*\n?)+/, (statements) => {
+      out = out.replace(STATEMENTS, (statements) => {
         for (const statement of statements.split(';').map((x) => x.trim()).filter(Boolean)) {
           head.add(statement.replace(/(["'])(\.{1,2}\/[^"']*)\1/, (_, q: string, spec: string) => {
             const target = relative(outDir, resolve(file, '..', spec)).split(sep).join('/')
@@ -120,7 +175,8 @@ function writeSheet(root: string, files: Files, list: string[], target: string):
         }
         return ''
       })
-      if (out) css += `/* ${relative(root, file).split(sep).join('/')} */\n${out}`
+      // On a line of its own, after CSS that may not end its line: locateCssError() finds components by it
+      if (out) css += `${css && !css.endsWith('\n') ? '\n' : ''}/* ${relative(root, file).split(sep).join('/')} */\n${out}`
     } catch {} // compile errors are reported when the component itself is compiled
   }
   css = [...head].map((x) => `${x}\n`).join('') + css

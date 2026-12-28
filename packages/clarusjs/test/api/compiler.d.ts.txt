@@ -81,6 +81,10 @@ export type CompileResult = {
     css: string;
     warnings: ClarusError[];
     map?: SourceMap;
+    cssLines?: [
+        number,
+        number
+    ][];
 };
 
 // COMPONENT_DIRS

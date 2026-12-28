@@ -1,0 +1,99 @@
+# Roadmap
+
+What's planned after 1.0. Each entry is new API, a design question, performance work or a feature, not a bug: bugs
+stay open as issues and are fixed before 1.0. An entry links the issue that holds its research, measurements and
+proposals; that issue is closed, and work on an entry starts with a new issue (or the old one reopened).
+
+Nothing here has a date. Order within a section is rough priority.
+
+## Compiler and templates
+
+- **Polymorphic components** and **`@extends` in the script form** (#830 P8, P10).
+- **Callback props across islands**: sugar for passing a function to an island; `clarusjs check` already reports one (#833·4).
+- **Destructuring in the `@for` head** (#842 P9).
+- **Events and bindings inside a fill that receives data** in an island (#1263 part 3); today a located error.
+- **Recursive and nested trees:** C1, N7, C8, and the nesting depth past which Chromium's DOM breaks the markers (~170 levels) (#845).
+
+## State and data
+
+- **Lenses across islands:** a `lens()` passed to a child island's model, serialised as a path (#833, with the model rework; design in #1299).
+- **Send only the props the browser reads**, and share one part of a value between islands (#837 P6).
+- **Mutations:** rollback and `pendingMutations`, page actions with `refresh()`, per-request data for client routes, loaders alongside `load()` (#838 P2b, P3).
+- **Field-level reads and writes across islands** (#836 P3).
+- **Fetching:** streaming `@await` outside islands (an HTML contract addition), `fetch` in `LoadContext`, timeouts, error boundaries, nested `<script server>` waterfalls (#867).
+- **Search-as-you-type cancellation** helpers (#868·2).
+- **Page caching:** cache headers per page, validators, freshness, tags, ISR (#869).
+- **Reactivity DX:** named signals (with devtools), signals read from outside code (#884 P6, P8).
+
+## Lists
+
+- **Large lists:** filtering and virtualisation at 10k–100k rows (#843 P2, P3, P5–P8).
+
+## Layouts, guards and routing
+
+- **Layout composition:** where config layouts go, per-layer opt-out, named stacks (#847 2/P5, 6/P6, P7).
+- **Guards:** typed guard context, memoised guards (#848 P3, P7, P9).
+- **Layout data:** re-rendering only inner layers, render-from-region for fragments (#849 P1, P4–P7).
+- **Layout authoring:** typed params end to end, per-level error and loading pages, island pages filling slots (#850 4, 6, 8).
+
+## Forms and submission
+
+- **Page actions**, one endpoint for no-JS and JS submits, pending state without the engine, method override, focus after a submit, optimistic updates (#859 2, 4, 6).
+- **Turbo-style POST form swaps** (#859·5; documented as a full load today).
+- **Native constraints rendered on the server from a schema** (#1108).
+
+## Islands and attach
+
+- **Clicks before the loader runs:** an early inline script that replays them (#834 P1).
+- **Progressive forms on page routes** (#834 P6, fixes 6 and 7).
+
+## Navigation and motion
+
+- **Ending a view transition at the swap** (#903·1; navigation-script bytes).
+- **Transitions:** reversing an interrupted keyframe enter, where focus goes during a leave, steps in hidden tabs (#909·4, 5, 8).
+- **Tween and spring signals**, a reduced-motion signal (#911·5).
+- **`sortable-list` animating while dragging**, not only on drop (#912).
+
+## Components and UI
+
+- **Overlays:** browser-support docs, the tooltip's bytes, dialog results, server-opened and controlled dialogs, `confirm()` (#863·6–9).
+- **Compound components:** typed-key readers, interactive parts, an item registry, `uid()`, `generic="T"`, a server-side collection (#864).
+- **Styling compound components:** `::part()`, part classes, variants, a token tier (#865).
+- **Base colour tokens in `oklch()` with `light-dark()`** (#1209).
+- **ui.clarusjs.com:** a CLI to add registry components (#781); prompt-template and chat-composer blocks (#1178, #1180, #1181).
+
+## Styling
+
+- **Ideas beyond Vue and Svelte:** per-page CSS, layers, parts, variants, typed tokens (#823).
+- **CSS pipeline:** cascade order by dependency with opt-in layers, fewer render-blocking requests, source maps for component styles in dev (#824 P5's dev part, P7, P8).
+- **Scoped CSS:** `:global()` syntax and the rest of the compiler audit (#826).
+- **Third-party styling:** Sass, CSS Modules and the other tools beyond the located errors and warnings shipped (#827).
+
+## Images
+
+- **`<image>` with good defaults**, **providers chosen by URL**, **`@clarusjs/image`** for build-time resizing, **resizing before upload** (#815: #811–#814).
+
+## Docs and docs theme
+
+- **Content features:** more callout kinds, collapsible callouts, cards and badges in Markdown, a word-wrap toggle, twoslash (#914).
+- **Theming:** a brand colour on `:root` in dark mode, archived versions' menus (#915·2, 5).
+- **First load:** the theme's critical CSS inlined, or its three sheets merged (#916·8).
+- **Docs in several languages** (#128).
+- **Build:** output size by section, build time (#917·5–8).
+
+## AI apps
+
+- **Chat on the client:** an adapter package for the Vercel AI SDK's chat, safe streaming Markdown (escaped HTML on the server, the same tokens in the browser), an AI chat block on ui.clarusjs.com (#875 P5, P6, P7).
+- **Streamed components:** tool calls that stream server-rendered component HTML into an island (#875 P9).
+- **A check for streams that never stop:** `clarusjs check` warns about an endpoint's `ReadableStream` whose `start()` loop never checks for cancel (#875 P10).
+
+## Tooling
+
+- **Editor support:** icon themes upstream and GitHub highlighting (#45, #48).
+- **Type-aware linting on TypeScript 7.1**, once typescript-eslint supports it (#342).
+- **Flow trace:** the docs playground and the dev recorder (#1546 steps 2 and 3).
+- **clarus-bot:** PR checks for AGENTS.md rules (#937).
+
+## Security
+
+- **Trusted Types** (#898, #899·4) and **security lint rules** (#899·5).
