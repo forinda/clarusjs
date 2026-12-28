@@ -5,7 +5,7 @@ function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
   if (__cl_opts?.attach) throw new Error("[clarusjs] <def-attrs> only declares, so attach=\"" + __cl_opts.attach + '" does nothing');
   const { label = '' } = __cl_props;
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
-  const __cl_attrs = { ...__cl_passed(__cl_props, ["label"], true), ...__cl_opts?.marks };
+  const __cl_attrs = { ...__cl_passed(__cl_props, ["label"], !!__cl_opts && 'cx' in __cl_opts || ["title","accesskey","autofocus","inert","popover","spellcheck","translate","draggable","contenteditable","enterkeyhint","inputmode","autocapitalize","disabled","form","name","formaction","formenctype","formmethod","formnovalidate","formtarget","type","value","checked","placeholder","required","readonly","multiple","min","max","step","minlength","maxlength","pattern","size","accept","alt","src","width","height","list","autocomplete","dirname","capture","popovertarget","popovertargetaction"]), ...__cl_opts?.marks };
   const attrs = __cl_attrs;
   
   return "<div" + __cl_attrHtml("class", ["field cl-c-def-attrs-n0w81", (__cl_class)].join("")) + ">\n  <label for=\"f\">" + __cl_escape(label) + "</label>\n  <input id=\"f\"" + __cl_spreadHtml((attrs), ["id","style","class"], "input", "src/components/def-attrs.tscl:7:17") + __cl_attrHtml("style", (__cl_styleValue([((attrs) || {}).style]))) + __cl_attrHtml("class", (__cl_classValue([((attrs) || {}).class]))) + ">\n</div>";

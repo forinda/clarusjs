@@ -84,3 +84,20 @@ test('#825 P5: defAttrs is one per component, a const, with no arguments, and no
   expect(String(err('<script lang="ts">\n  const a = defAttrs()\n  const b = defAttrs()\n</script>\n<div [...]="a"></div>\n'))).toMatch(/one defAttrs\(\)/)
   expect(String(err('@extends button\n<script lang="ts">\n  const a = defAttrs<\'button\'>()\n</script>\n<button [...]="a"></button>\n'))).toMatch(/@extends.*defAttrs|defAttrs.*@extends/)
 })
+
+test('defAttrs takes only what a parent wrote on the tag: never a loader\'s data, and a page\'s route data only by the usual names', async () => {
+  const { withLoaded } = await import('../../src/runtime/server.ts')
+  const box = `<script lang="ts">\n  const attrs = defAttrs()\n</script>\n<section><div [...]="attrs"></div></section>\n`
+  const loaded = compile(box, { file: 'src/components/box.tscl', target: 'server', loader: 'src/components/box.tscl' }).code
+  const { render } = await importCode(loaded, `da${n++}`)
+  const data = new Map([['src/components/box.tscl', { token: 's3cret', title: 'leak' }]])
+  const html = withLoaded(data, () => render({ placeholder: 'p' }, undefined, { cx: undefined }))
+  expect(html).toContain('placeholder="p"')
+  expect(html).not.toContain('s3cret')
+  expect(html).not.toContain('leak')
+  // A page rendered by the server handler (its props are route data, not a parent's tag): the usual names only.
+  const page = await importCode(compile(box, { file: 'src/pages/p.tscl', target: 'server' }).code, `da${n++}`)
+  const out = page.render({ token: 's3cret', 'data-x': '1' }, undefined, { route: { path: '/p', params: {} } })
+  expect(out).not.toContain('s3cret')
+  expect(out).toContain('data-x="1"')
+})
