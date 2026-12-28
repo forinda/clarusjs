@@ -49,7 +49,7 @@ function check(files: Record<string, string>): string[] {
     const m = /^(.+?)\((\d+),(\d+)\): error TS\d+: (.*)$/.exec(line.trim())
     if (!m) continue
     const g = generated.get(resolve(root, m[1]!))
-    if (!g) { errors.push(`${relative(root, resolve(root, m[1]!))}:${m[2]}:${m[3]} ${m[4]}`); continue }
+    if (!g) { errors.push(`${relative(root, resolve(root, m[1]!)).replace(/\\/g, '/')}:${m[2]}:${m[3]} ${m[4]}`); continue } // posix on Windows too
     const lines = g.code.split('\n')
     const vOffset = lines.slice(0, Number(m[2]) - 1).reduce((n, l) => n + l.length + 1, 0) + Number(m[3]) - 1
     const s = toSourceOffset(g.mappings, vOffset)
