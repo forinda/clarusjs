@@ -297,3 +297,10 @@ test('@attrs: the directive, and its type as TypeScript', () => {
   expect(scopesOf(src, 'HTMLInputElement')).toContain('entity.name.type')
   expect(scopesOf('@attrs\n<p></p>\n', 'attrs')).toContain('storage.type.tscl')
 })
+
+test('@attrs is not the directive in text with HTML in it (#1886 review), but its generic type still is', () => {
+  const text = '<p>\n@attrs <strong>Hello</strong>\n</p>\n'
+  expect(scopesOf(text, 'strong')).not.toContain('entity.name.type')
+  expect(scopesOf(text, 'strong')).toMatch(/entity\.name\.tag/)
+  expect(scopesOf('@attrs Field<"x">\n<p></p>\n', 'attrs')).toContain('storage.type.tscl')
+})
