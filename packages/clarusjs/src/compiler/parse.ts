@@ -238,6 +238,7 @@ export function parse(source: string, file: string): ParsedFile {
         return { code: blanked(code, made), start, factories: made.blank, factoryRefs: made.refs, factoryCalls: made.calls, ...old(made, start) }
       } catch (e) {
         if (e instanceof StripError) fail(e.message, start + e.pos)
+        if (e instanceof ClarusError) throw e // a declaration conflict (@attrs with defAttrs()), as in TypeScript
         // not JavaScript the factories' reader parses: left to the compiler's own errors, as before
         return { code, start }
       }

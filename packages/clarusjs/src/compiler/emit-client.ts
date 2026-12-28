@@ -27,6 +27,8 @@ export function emitClient(ir: ComponentIR, hot?: string, track: { script: strin
   const own = new Set(ir.scriptImports.flatMap((line) => importedAs(line, 'clarusjs/runtime').map((x) => x.name)))
   const used = [
     (kinds.has('state') || kinds.has('input')) && 'state',
+    // defAttrs()'s signal under the compiler's own name: the script may name something else state (#1886 review)
+    ir.attrs && 'state as __cl_signal',
     kinds.has('derived') && 'derived',
     kinds.has('shared') && 'shared',
     ir.effect && 'effect',
@@ -104,7 +106,7 @@ export function emitClient(ir: ComponentIR, hot?: string, track: { script: strin
   // The passed attributes its root's own bindings would overwrite (#830 P3): the server ships them for this.
   if (ir.passedBound) out += `  let __cl_attrs = __cl_props.__cl_attrs ?? {};\n`
   // defAttrs() (#825 P5): a read-only signal of the passed attributes, set again by the update below.
-  if (ir.attrs) out += `  const ${ir.attrs} = state(__cl_props.__cl_attrs ?? {});\n`
+  if (ir.attrs) out += `  const ${ir.attrs} = __cl_signal(__cl_props.__cl_attrs ?? {});\n`
   // ponytail: the data-cl- marks written on this island's tag reach a component root on the server only (the browser
   // doesn't have them when it re-renders it); upgrade path: ship them with __cl_attrs.
   if (all.some((n) => n.kind === 'component' && n.marks?.some((m) => m.expr.includes('__cl_opts')))) out += `  const __cl_opts = undefined;\n`

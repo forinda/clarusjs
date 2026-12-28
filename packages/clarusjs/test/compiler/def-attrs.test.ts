@@ -154,3 +154,22 @@ test('a layout with defAttrs() takes nothing from the page it wraps: path and pa
   expect(html).not.toContain('path=')
   expect(html).not.toContain('secret-slug')
 })
+
+test('an island\'s attrs signal is the runtime\'s, whatever the script names state', async () => {
+  for (const src of [
+    `<script>\n  const state = (x) => x\n  const attrs = defAttrs()\n</script>\n<div><input [...]="attrs" /><button (click)="console.log(1)">b</button></div>\n`,
+    `<script>\n  const state = defAttrs()\n</script>\n<div><input [...]="state" /><button (click)="console.log(1)">b</button></div>\n`,
+  ]) {
+    const c = await importCode(compile(src, { file: 'field.tscl', target: 'client', scope: 'fi' }).code, `da${n++}`)
+    const s = await importCode(server(src, 'field.tscl'), `da${n++}`)
+    document.body.innerHTML = s.render({ placeholder: 'a' }, undefined, { cx: undefined })
+    const root = document.body.firstElementChild as HTMLElement
+    const update = c.attach(root, { __cl_attrs: { placeholder: 'a' } })
+    update({ __cl_attrs: { placeholder: 'b' } })
+    expect(root.querySelector('input')!.getAttribute('placeholder')).toBe('b')
+  }
+})
+
+test('@attrs with defAttrs() is refused in a plain JavaScript script too', () => {
+  expect(() => compile('@attrs\n<script>\n  const a = defAttrs()\n</script>\n<div [...]="a"></div>\n', { file: 'f.tscl', target: 'server', clientUrl: '/f.js' })).toThrow(/@attrs and defAttrs\(\)/)
+})
