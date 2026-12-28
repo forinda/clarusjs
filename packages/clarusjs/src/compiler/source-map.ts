@@ -1,7 +1,7 @@
 // #884: a v3 source map for a compiled module. The script's statements are copied one line per line (its rewrites never
 // add or take a line, splitImports blanks the imports in place), so each of its lines in the module maps to its line in
 // the .tscl, at the column the statement starts. A template expression ({{ }}, an (event)'s handler, a reactive
-// attribute) maps to where it's written: the emitters put it between markers (shared.ts mark()) that compile() turns
+// attribute, an @if condition, an @for list and track key, an @await promise) maps to where it's written: the emitters put it between markers (shared.ts mark()) that compile() turns
 // into mappings and takes out. Everything else the compiler wrote maps to nothing, so a stack trace never names a wrong
 // line of the component.
 // ponytail: a handler written over several lines maps its first line only.

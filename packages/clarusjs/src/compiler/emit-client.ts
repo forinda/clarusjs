@@ -298,7 +298,7 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
       const wired = n.branches.map((b, i) => wiring(ir, b.nodes, `${n.fixed}.${i}`, ctx, signals, depth))
       if (wired.some((w) => w.length)) lines.push(n.branches.map((b, i) => {
         const body = `{\n${wired[i]!.map((l) => `      ${l};`).join('\n')}\n    }`
-        return b.cond === null ? body : `if (${wrapExpr(rw.expr(b.cond))}) ${body}`
+        return b.cond === null ? body : `if (${mark(b.at, wrapExpr(rw.expr(b.cond)))}) ${body}`
       }).join(' else '))
     }
     if (n.kind === 'if' && n.block >= 0) {
@@ -313,7 +313,7 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
     if (n.kind === 'await' && n.block >= 0) {
       // The promise's state (0 pending, 1 then, 2 catch) drives an ordinary block; @then / @catch get the value.
       const a = `__cl_a${n.block}`
-      lines.push(`const ${a} = __cl_awaited(() => ${wrapExpr(rw.expr(n.expr))}${n.catch ? '' : `, ${ctx}`})`)
+      lines.push(`const ${a} = __cl_awaited(() => ${mark(n.at, wrapExpr(rw.expr(n.expr)))}${n.catch ? '' : `, ${ctx}`})`)
       const named = (b: { name: string; nodes: IRNode[] } | null, k: number) => {
         if (!b) return `    { html: () => "", wire: () => {} },`
         const plain = rw.without([b.name])
@@ -338,7 +338,7 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
       const aliasKind = (of: string) => (of === '$index' || of === '$count' ? 'state' as const : 'derived' as const)
       const rowSignals: Signals = new Map([...signals, ...loop.map((name) => [name, name === n.item ? 'derived' : 'state'] as const), ...derivedNames.map((name) => [name, 'derived'] as const), ...n.aliases.map((a) => [a.name, aliasKind(a.of)] as const)])
       const plain = rw.without([n.item, ...FOR_IMPLICIT, ...n.aliases.map((a) => a.name)])
-      const key = n.track === null ? '$index' : wrapExpr(plain.expr(n.track))
+      const key = n.track === null ? '$index' : mark(n.trackAt, wrapExpr(plain.expr(n.track)))
       const wire = [...rowDerived(n, ir.events), ...wiring(ir, n.nodes, `f${n.block}`, rowCtx, rowSignals, depth + 1)].map((l) => selects(l, n.item.trim(), signals))
       const cx = places(n.nodes)
       const later = n.transition ? null : lazyRow(wire, n.item.trim(), new Set([...rowSignals.keys()].filter((x) => !signals.has(x) || loop.includes(x) || derivedNames.includes(x))), signals)
@@ -350,8 +350,8 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
       const keyParams = [n.item, '$index', ...n.aliases.filter((a) => a.of === '$index').map((a) => `${a.name} = $index`)].join(', ')
       if (n.transition) {
         const arg = (x: string | null, none: string) => (x === null ? none : wrapExpr(rw.expr(x)))
-        lines.push(`__cl_tf(${ctx}, ${n.block}, () => ${wrapExpr(rw.expr(n.list))}, (${keyParams}) => ${key}, ${row}, ${empty}, ${arg(n.transition.name, '"cl"')}, ${arg(n.transition.options, 'undefined')})`)
-      } else lines.push(`__cl_for(${ctx}, ${n.block}, () => ${wrapExpr(rw.expr(n.list))}, (${keyParams}) => ${key}, ${row}, ${empty})`)
+        lines.push(`__cl_tf(${ctx}, ${n.block}, () => ${mark(n.listAt, wrapExpr(rw.expr(n.list)))}, (${keyParams}) => ${key}, ${row}, ${empty}, ${arg(n.transition.name, '"cl"')}, ${arg(n.transition.options, 'undefined')})`)
+      } else lines.push(`__cl_for(${ctx}, ${n.block}, () => ${mark(n.listAt, wrapExpr(rw.expr(n.list)))}, (${keyParams}) => ${key}, ${row}, ${empty})`)
     }
   }
   return lines
