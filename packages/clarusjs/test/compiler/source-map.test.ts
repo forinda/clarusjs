@@ -212,3 +212,56 @@ test('#1874 review: marker-shaped text in the template or in a string is kept', 
   }
   expect(compile('<p>/*__cl_end*/</p>', { file: 's.tscl', target: 'server' }).code).toContain('/*__cl_end*/')
 })
+
+// #884: an @if condition and an @for's list map to where they're written, so a throw in one names its line.
+test('#884: an @if condition, an @else if and an @for list map to where they are written, in both modules', () => {
+  const src = '<script>\n  let n = state(0)\n  const big = (x) => x > 2\n  const rows = (x) => [x]\n</script>\n\n<div>\n<button (click)="n++">add</button>\n@if (big(n)) {\n  <p>big</p>\n} @else if ( n === 1 ) {\n  <p>one</p>\n}\n<ul>\n  @for (r of rows(n); track r) {\n    <li>{{ r }}</li>\n  }\n</ul>\n</div>\n'
+  for (const target of ['server', 'client'] as const) {
+    const out = compile(src, { file: 'c.tscl', target, clientUrl: '/c.js' })
+    expect(out.code, 'no markers left').not.toMatch(/__cl_(at|end)\b/)
+    const read = target === 'client' ? 'n.get()' : 'n'
+    const [il, ic] = where(out.code, `big(${read})`)
+    expect(lookup(out.map!.mappings, il, ic), `${target} @if`).toEqual(pos(src, 'big(n)) {'))
+    const [el, ec] = where(out.code, `${read} === 1`)
+    expect(lookup(out.map!.mappings, el, ec), `${target} @else if`).toEqual(pos(src, 'n === 1'))
+    const [fl, fc] = where(out.code, `rows(${read})`)
+    expect(lookup(out.map!.mappings, fl, fc), `${target} @for`).toEqual(pos(src, 'rows(n);'))
+  }
+})
+
+test('#884: an @await promise and an @for track key map to where they are written, in both modules', () => {
+  const src = '<script>\n  let n = state(0)\n  const load = (x) => Promise.resolve(x)\n  const keyOf = (r) => r\n</script>\n\n<div>\n<button (click)="n++">add</button>\n@await ( load(n) ) {\n  <p>wait</p>\n} @then (v) {\n  <p>{{ v }}</p>\n}\n<ul>\n  @for (r of [n]; track keyOf(r)) {\n    <li>{{ r }}</li>\n  }\n</ul>\n</div>\n'
+  for (const target of ['server', 'client'] as const) {
+    const out = compile(src, { file: 'a.tscl', target, clientUrl: '/a.js' })
+    expect(out.code, 'no markers left').not.toMatch(/__cl_(at|end)\b/)
+    if (target === 'client') { // the server renders an island's @await pending, without the promise
+      const [al, ac] = where(out.code, 'load(n.get())')
+      expect(lookup(out.map!.mappings, al, ac), 'client @await').toEqual(pos(src, 'load(n) )'))
+    }
+    const [tl, tc] = where(out.code, 'keyOf(r)')
+    expect(lookup(out.map!.mappings, tl, tc), `${target} track`).toEqual(pos(src, 'keyOf(r))'))
+  }
+  // outside an island the server awaits the promise
+  const plain = '<div>\n@await ( Promise.resolve(props.x) ) {\n  <p>wait</p>\n} @then (v) {\n  <p>{{ v }}</p>\n}\n</div>\n'
+  const out = compile(plain, { file: 'p.tscl', target: 'server' })
+  const [l, c] = where(out.code, 'Promise.resolve(props.x)')
+  expect(lookup(out.map!.mappings, l, c)).toEqual(pos(plain, 'Promise.resolve(props.x) )'))
+})
+
+// #1879 review: an expression written over several lines maps each of its lines, not only its first.
+test('#1879 review: a block expression over several lines maps each line to its own', () => {
+  const src = '<script>\n  let n = state(0)\n  const big = (x) => x > 2\n  const keyOf = (r) => r\n  const load = (x) => Promise.resolve(x)\n</script>\n\n<div>\n<button (click)="n++">add</button>\n@if (n > 1 &&\n    big(n)) {\n  <p>big</p>\n}\n<ul>\n  @for (r of [n]; track keyOf(\n    r)) {\n    <li>{{ r }}</li>\n  }\n</ul>\n@await (load(\n  n)) {\n  <p>wait</p>\n} @then (v) {\n  <p>{{ v }}</p>\n}\n</div>\n'
+  const at = (text: string) => { const i = src.indexOf(text); const before = src.slice(0, i).split('\n'); return [before.length - 1, before.at(-1)!.length] }
+  for (const target of ['server', 'client'] as const) {
+    const out = compile(src, { file: 'm.tscl', target, clientUrl: '/m.js' })
+    const read = target === 'client' ? 'n.get()' : 'n'
+    const [il, ic] = where(out.code, `big(${read}) ?`)
+    expect(lookup(out.map!.mappings, il, ic), `${target} @if second line`).toEqual(at('big(n)) {'))
+    const [tl, tc] = where(out.code, '\n    r)').map((v, i) => (i ? 4 : v + 1))
+    expect(lookup(out.map!.mappings, tl!, tc!), `${target} track second line`).toEqual(at('r)) {'))
+    if (target === 'client') {
+      const [al, ac] = where(out.code, `\n  ${read})`).map((v, i) => (i ? 2 : v + 1))
+      expect(lookup(out.map!.mappings, al!, ac!), 'client @await second line').toEqual([at('\n  n)) {')[0]! + 1, 2])
+    }
+  }
+})

@@ -25,6 +25,8 @@ description: "Load an island's code when the browser is idle, when it is visible
 <comments attach="visible" [post]="post.id" />
 ```
 
+In a build, a page's `<head>` lists the code of its islands that load at once, with everything that code imports, as `<link rel="modulepreload">` {since=0.43.0}: the browser downloads it all together while it reads the page, rather than one level after another. Islands with another `attach` aren't listed, since they may never load.
+
 This counter is `attach="visible"`: its code loads as it scrolls into view (open the network panel to watch).
 
 <div class="demo" id="visible-demo"><counter attach="visible" /></div>

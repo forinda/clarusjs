@@ -56,12 +56,12 @@ export type IRNode =
   // @if / @else. block = -1 outside islands (plain server-side choice); inside an island, the block's marker index.
   // fixed: in an island, an @if that reads only $slots (fixed for a render): chosen on the server, no markers; the
   // browser wires the branch it was given (`fixed` is its events' scope prefix, `s<n>`).
-  | { kind: 'if'; branches: { cond: string | null; nodes: IRNode[] }[]; block: number; /** #1315: shown in the browser while a branch's lazy children load */ placeholder?: IRNode[]; transition?: { name: string | null; options: string | null }; fixed?: string }
+  | { kind: 'if'; branches: { cond: string | null; nodes: IRNode[]; /** @internal Where the condition is written, for the source map (#884). */ at?: number }[]; block: number; /** #1315: shown in the browser while a branch's lazy children load */ placeholder?: IRNode[]; transition?: { name: string | null; options: string | null }; fixed?: string }
   // @await (#430): `block` shares @if's markers (<!--[bN:K-->, K = 0 pending, 1 then, 2 catch); -1 outside islands.
-  | { kind: 'await'; expr: string; pending: IRNode[]; then: { name: string; nodes: IRNode[] } | null; catch: { name: string; nodes: IRNode[] } | null; block: number; transition?: { name: string | null; options: string | null } }
+  | { kind: 'await'; expr: string; /** @internal Where the promise is written, for the source map (#884). */ at?: number; pending: IRNode[]; then: { name: string; nodes: IRNode[] } | null; catch: { name: string; nodes: IRNode[] } | null; block: number; transition?: { name: string | null; options: string | null } }
   // @for / @empty. block = -1 outside islands; inside an island, the list's marker index. `item` and `$index` are in
   // scope in `nodes`; `track` (or the index) keys rows.
-  | { kind: 'for'; item: string; list: string; /** file:line:col: @for (item of list), for the server's errors (#842 P7) */ at: string; track: string | null; aliases: { name: string; of: string }[]; nodes: IRNode[]; empty: IRNode[] | null; block: number; transition?: { name: string | null; options: string | null } }
+  | { kind: 'for'; item: string; list: string; /** file:line:col: @for (item of list), for the server's errors (#842 P7) */ at: string; /** @internal Where the list and the track key are written, for the source map (#884). */ listAt?: number; trackAt?: number; track: string | null; aliases: { name: string; of: string }[]; nodes: IRNode[]; empty: IRNode[] | null; block: number; transition?: { name: string | null; options: string | null } }
 // scope: which @if branch the element is in ("block.branch"); undefined at the top level.
 /** An element's (type.mods)="handler"; mods are #444's modifiers, as written. */
 export type IREvent = { index: number; type: string; handler: string; scope?: string; mods?: string[]; /** @internal Where its attribute is written, for the source map (#884). */ at?: number }
@@ -560,7 +560,10 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         out = branchNodes
         if (stateful) scopeKey = fixed ? `${fixed}.${i}` : `${block}.${i}`
         b.children.forEach((child) => visit(child, rawText))
-        return { cond: b.cond === null ? null : rowReadsFor(b.cond), nodes: branchNodes }
+        if (b.cond === null) return { cond: null, nodes: branchNodes }
+        let at = b.condStart // its first character, past the spaces after the parenthesis
+        while (/\s/.test(source[at] ?? '')) at++
+        return { cond: rowReadsFor(b.cond), nodes: branchNodes, at }
       })
       // #1315: @placeholder is a branch only the browser renders, while a branch's lazy children load
       let placeholder: IRNode[] | undefined
@@ -608,7 +611,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const caught = node.catch ? { name: node.catch.name, nodes: lowerBranch(node.catch.children, 2) } : null
       out = parent
       scopeKey = parentScope
-      out.push({ kind: 'await', expr: node.expr, pending, then, catch: caught, block, ...(tr ? { transition: { name: tr.name, options: tr.options } } : {}) })
+      let exprAt = node.exprStart // past the spaces after the parenthesis, as an @if's condition
+      while (/\s/.test(source[exprAt] ?? '')) exprAt++
+      out.push({ kind: 'await', expr: node.expr, at: exprAt, pending, then, catch: caught, block, ...(tr ? { transition: { name: tr.name, options: tr.options } } : {}) })
       return
     }
     if (node.type === 'for') {
@@ -669,7 +674,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       scopeKey = parentScope
       loopNames = parentLoop
       const where = new ClarusError('', file, source, node.listStart)
-      out.push({ kind: 'for', item: node.item, list: node.list, at: `${shortFile(file)}:${where.line}:${where.column}: @for (${node.item} of ${node.list.replace(/\s+/g, ' ')})`, track: node.track, aliases: node.aliases.map(({ name, of }) => ({ name, of })), nodes, empty, block, ...(tr ? { transition: { name: tr.name, options: tr.options } } : {}) })
+      out.push({ kind: 'for', item: node.item, list: node.list, at: `${shortFile(file)}:${where.line}:${where.column}: @for (${node.item} of ${node.list.replace(/\s+/g, ' ')})`, listAt: node.listStart, ...(node.track !== null ? { trackAt: node.trackStart } : {}), track: node.track, aliases: node.aliases.map(({ name, of }) => ({ name, of })), nodes, empty, block, ...(tr ? { transition: { name: tr.name, options: tr.options } } : {}) })
       return
     }
     if (node.type === 'raw') return emitStatic(node.value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))

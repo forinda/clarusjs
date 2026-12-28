@@ -46,6 +46,17 @@ test('size budget: the two bundles stay within 3.15 MB', async () => {
   expect(total, `${total} B`).toBeLessThanOrEqual(3.15 * 1024 * 1024) // 3.15 MB (was 3.1), batch 86 (#884 P2: the bundled compiler's source maps), approved by the maintainer, 2026-12-27: measures 3,250,851 B
 })
 
+// #897·6: each bundle's packages, listed beside it (the .vsix ships dist/), since the extension declares no dependencies
+test('#897·6: the build lists the packages in each bundle, with version and license', () => {
+  const list = (f: string) => JSON.parse(readFileSync(resolve(pkg, 'dist', f), 'utf8')) as { name: string; version: string; license: string }[]
+  const client = list('extension.bundled.json').map((p) => p.name)
+  const server = list('server.bundled.json').map((p) => p.name)
+  expect(client).toContain('vscode-languageclient')
+  expect(server).toEqual(expect.arrayContaining(['@clarusjs/language-server', '@volar/language-server', 'clarusjs']))
+  expect(client).not.toContain('clarusjs-vscode')
+  for (const p of [...list('extension.bundled.json'), ...list('server.bundled.json')]) expect(p.version, p.name).toMatch(/^\d+\.\d+\.\d+/)
+})
+
 test('the extension declares limited support for untrusted workspaces (the server then uses its bundled compiler)', () => {
   const manifest = JSON.parse(readFileSync(resolve(pkg, 'package.json'), 'utf8'))
   expect(manifest.capabilities?.untrustedWorkspaces?.supported).toBe('limited')

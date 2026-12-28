@@ -1,10 +1,10 @@
 // #884: a v3 source map for a compiled module. The script's statements are copied one line per line (its rewrites never
 // add or take a line, splitImports blanks the imports in place), so each of its lines in the module maps to its line in
 // the .tscl, at the column the statement starts. A template expression ({{ }}, an (event)'s handler, a reactive
-// attribute) maps to where it's written: the emitters put it between markers (shared.ts mark()) that compile() turns
+// attribute, an @if condition, an @for list and track key, an @await promise) maps to where it's written: the emitters put it between markers (shared.ts mark()) that compile() turns
 // into mappings and takes out. Everything else the compiler wrote maps to nothing, so a stack trace never names a wrong
 // line of the component.
-// ponytail: a handler written over several lines maps its first line only.
+// An expression over several lines maps each line's first token to its source line's (the emitters keep its line breaks).
 
 import { MARK } from './shared.ts'
 
@@ -78,14 +78,25 @@ export function templateMarks(code: string, source: string): { code: string; seg
   const lineOf = (offset: number) => { let lo = 0, hi = starts.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid]! <= offset) lo = mid; else hi = mid - 1 } return lo }
   const segments: Segment[] = []
   let out = '', last = 0, line = 0, lineStart = 0
+  // The source line of the expression being copied (between its markers), else -1: each line it goes on to maps its
+  // first token to the first token of the next source line (#1879 review), as the emitters keep its line breaks.
+  let open = -1
   for (const m of code.matchAll(MARK)) {
     const chunk = code.slice(last, m.index)
-    for (let i = chunk.indexOf('\n'); i >= 0; i = chunk.indexOf('\n', i + 1)) { line++; lineStart = out.length + i + 1 }
+    for (let i = chunk.indexOf('\n'); i >= 0; i = chunk.indexOf('\n', i + 1)) {
+      line++
+      lineStart = out.length + i + 1
+      if (open >= 0 && ++open < starts.length) {
+        const text = source.slice(starts[open], starts[open + 1] ?? source.length)
+        segments.push([line, chunk.slice(i + 1).search(/\S|$/), open, text.search(/\S|$/)])
+      }
+    }
     out += chunk
     last = m.index + m[0].length
     const col = out.length - lineStart
-    if (m[1] === undefined) { segments.push([line, col, -1, 0]); continue }
+    if (m[1] === undefined) { open = -1; segments.push([line, col, -1, 0]); continue }
     const offset = Number(m[1]), at = lineOf(offset)
+    open = at
     segments.push([line, col, at, offset - starts[at]!])
   }
   return { code: out + code.slice(last), segments }

@@ -223,8 +223,27 @@ test('#906: a fragment with islands lists their chunks\' imports as modulepreloa
   const files = (JSON.parse(readFileSync(resolve(root, 'dist/clarusjs-manifest.json'), 'utf8')) as { routes: Record<string, { js: { files: string[] } }> }).routes['/tally']!.js.files
   for (const l of links) expect(files).toContain(l)
   expect(frag.indexOf('rel="modulepreload"')).toBeGreaterThan(frag.indexOf('name="cl-build"'))
-  // the page itself loads them as it always has; only fragments carry the list
-  expect(readFileSync(resolve(root, 'dist/client/tally/index.html'), 'utf8')).not.toContain('modulepreload')
+})
+
+// #834 P2: a page's islands are found by the loader at run time (import() of a URL in the HTML), so the browser can't
+// see them while it parses: without links, each level (navigation script, loader, runtime, island, its imports) waits
+// for the one above. The page lists them all in its head, so they download together.
+test('#834 P2: a page lists, in its head, the loader, its islands that attach at once and everything they import', () => {
+  const html = readFileSync(resolve(root, 'dist/client/tally/index.html'), 'utf8')
+  const head = html.slice(0, html.indexOf('</head>'))
+  const src = /<cl-island [^>]*src="\/([^"]+)"/.exec(html)![1]!
+  const nav = /<script type="module" src="\/([^"]+)"><\/script>/.exec(html)![1]!
+  const links = [...head.matchAll(/<link rel="modulepreload" href="\/([^"]+)">/g)].map((m) => m[1]!)
+  const imports = (f: string) => [...readFileSync(resolve(root, 'dist/client', f), 'utf8').matchAll(/(?:^|[;\n])\s*import\s*(?:[^'"]*?from\s*)?["']([^"']+)["']/g)].map((m) => posix.join(posix.dirname(f), m[1]!))
+  expect(links).toContain(src) // the island's own chunk: only the loader's import() names it
+  expect(links.some((l) => /cl-loader-/.test(l))).toBe(true)
+  for (const f of [src, nav, ...links]) for (const d of imports(f)) expect([nav, ...links]).toContain(d)
+  expect(new Set(links).size).toBe(links.length)
+  expect(links).not.toContain(nav) // the script tag loads it already
+  // a page without islands lists only what its navigation script imports
+  const plain = readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')
+  expect(plain.match(/<cl-island /)).toBeNull()
+  expect([...plain.matchAll(/<link rel="modulepreload" href="\/([^"]+)">/g)].map((m) => m[1]!).some((l) => /\/src\/components\//.test(l))).toBe(false)
 })
 
 // #906: a server route's fragment, rendered per request, lists the same imports: the built handler has each island
@@ -237,8 +256,8 @@ test('#906: a server route\'s fragment lists its islands\' imports as the preren
   expect(built.length).toBeGreaterThan(0)
   expect(links(served)).toEqual(built)
   expect(served.indexOf('rel="modulepreload"')).toBeGreaterThan(served.indexOf('name="cl-build"'))
-  // a full page carries none: the browser finds its imports itself
-  expect(await (await handler.fetch(new Request('http://x/account/tally'))).text()).not.toContain('modulepreload')
+  // a server route's full page lists them too, as a prerendered page does (#834 P2)
+  expect(await (await handler.fetch(new Request('http://x/account/tally'))).text()).toContain('modulepreload')
 })
 
 // #1315: a child imported with ?lazy is its own chunk, import()ed by the island's: never in the island's chunk.

@@ -520,7 +520,7 @@ test('size budget: clarusjs/persist stays within 1,000 B gzip on its own (#836 P
   expect(size, `clarusjs/persist: ${size} B gzip`).toBeLessThanOrEqual(1000) // 1,000 B (was 960): batch 77 review (#1855), expiring another version's cookie, another tab's changes and clear() not written back, measured at 997 B
 }, 60_000)
 
-// 2,976 B (was 2,960): batch 60 second review (approved by the maintainer, 2026-12-24), an onEnterCancelled that throws is reported and what cancels it still goes (#912): 2,967 B.
+// 2,992 B (was 2,976): batch 93 (#912 P8: only a row's latest move takes its -move class off), approved by the maintainer, 2026-12-28: measures 2,992 B. 2,976 B (was 2,960): batch 60 second review (approved by the maintainer, 2026-12-24), an onEnterCancelled that throws is reported and what cancels it still goes (#912): 2,967 B.
 // 2,960 B (was 2,896): batch 60 (approved by the maintainer, 2026-12-24), rows a virtual list recycles come and go at once under data-cl-still (#912 P6): 2,948 B.
 // 2,896 B (was 2,880): batch 53 (approved by the maintainer, 2026-12-23), focus leaves a leaving branch at once (#909 item 5): 2,886 B.
 // 2,880 B (was 2,776): batch 41 (approved by the maintainer, 2026-12-19), a moved row keeps its inline transform (#911·4) and --cl-enter for staggers (#912 P5): 2,846 B.
@@ -528,9 +528,9 @@ test('size budget: clarusjs/persist stays within 1,000 B gzip on its own (#836 P
 // @transition (#1559): 2,767 B.
 // 2,760 B (was 2,736; #1346 review, approved by the maintainer, 2026-12-12): an animated @if swapped at attach
 // releases the server branch's child island: 2,754 B.
-test('size budget: clarusjs/motion stays within 2,976 B gzip on its own, and a site without @transition ships none of it', async () => {
+test('size budget: clarusjs/motion stays within 2,992 B gzip on its own, and a site without @transition ships none of it', async () => {
   const size = await moduleSize('motion.ts')
-  expect(size, `clarusjs/motion: ${size} B gzip`).toBeLessThanOrEqual(2976)
+  expect(size, `clarusjs/motion: ${size} B gzip`).toBeLessThanOrEqual(2992)
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   for (const f of assets) expect(read(`assets/${f}`), f).not.toContain('getAnimations')
 }, 60_000)

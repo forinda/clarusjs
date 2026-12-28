@@ -61,7 +61,7 @@ export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: Server
         const last = n.branches[n.branches.length - 1]!
         let expr = last.cond === null ? `(${htmlExpr(last.nodes, rw, ctx)})` : '""'
         const conditional = last.cond === null ? n.branches.slice(0, -1) : n.branches
-        for (const b of [...conditional].reverse()) expr = `(${wrapExpr(rw.expr(b.cond!))} ? (${htmlExpr(b.nodes, rw, ctx)}) : ${expr})`
+        for (const b of [...conditional].reverse()) expr = `(${mark(b.at, wrapExpr(rw.expr(b.cond!)))} ? (${htmlExpr(b.nodes, rw, ctx)}) : ${expr})`
         return expr
       }
       const branches = n.branches.map((b) => `() => ${htmlExpr(b.nodes, rw, ctx)}`).join(', ')
@@ -72,20 +72,20 @@ export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: Server
       if (n.block >= 0) return `__cl_blockHtml(${n.block}, 0, [() => ${htmlExpr(n.pending, rw, ctx)}])`
       // Outside islands the server awaits it: @then's HTML with the value, or @catch's with the error.
       const branch = (b: { name: string; nodes: IRNode[] } | null) => (b ? `(${b.name}) => ${htmlExpr(b.nodes, rw.without([b.name]), ctx)}` : 'null')
-      return `__cl_awaitHtml(${wrapExpr(rw.expr(n.expr))}, ${branch(n.then)}, ${branch(n.catch)})`
+      return `__cl_awaitHtml(${mark(n.at, wrapExpr(rw.expr(n.expr)))}, ${branch(n.then)}, ${branch(n.catch)})`
     }
     if (n.kind === 'for') {
       // On the server, a list that isn't one and an error in a row say where the @for is (#842 P7); the browser's
       // runtime stays as it is (its bytes are counted).
       const at = JSON.stringify(n.at)
       const located = !!ctx && !ctx.browser
-      const list = located ? `__cl_rows(${wrapExpr(rw.expr(n.list))}, ${at})` : wrapExpr(rw.expr(n.list))
+      const list = located ? `__cl_rows(${mark(n.listAt, wrapExpr(rw.expr(n.list)))}, ${at})` : mark(n.listAt, wrapExpr(rw.expr(n.list)))
       const plain = `(${rowParams(n)}) => ${htmlExpr(n.nodes, rw.without([n.item, ...FOR_IMPLICIT, ...n.aliases.map((a) => a.name)]), ctx)}`
       const row = located ? `__cl_row(${at}, ${plain})` : plain
       const empty = n.empty ? `() => ${htmlExpr(n.empty, rw, ctx)}` : 'null'
       // With track, each row's marker carries its key, for the browser to adopt rows by (#1753).
       const keyParams = [n.item, '$index', ...n.aliases.filter((a) => a.of === '$index').map((a) => `${a.name} = $index`)].join(', ')
-      const keyFn = n.track === null ? '' : `(${keyParams}) => ${wrapExpr(rw.without([n.item, ...FOR_IMPLICIT, ...n.aliases.map((a) => a.name)]).expr(n.track))}`
+      const keyFn = n.track === null ? '' : `(${keyParams}) => ${mark(n.trackAt, wrapExpr(rw.without([n.item, ...FOR_IMPLICIT, ...n.aliases.map((a) => a.name)]).expr(n.track)))}`
       const key = n.track === null ? '' : `, ${located ? `__cl_row(${at}, ${keyFn})` : keyFn}` // its track key runs first
       if (n.block >= 0) return `__cl_forHtml(${n.block}, ${list}, ${row}, ${empty}${key})`
       // Outside islands: a plain loop, no markers. Rows that may await are joined (a promise if one does).
@@ -160,8 +160,8 @@ const filled = (n: IRNode) => n.kind !== 'static' || !!n.html.trim()
 export function whichExpr(n: Extract<IRNode, { kind: 'if' }>, rw: Rewriter): string {
   let expr = n.branches[n.branches.length - 1]!.cond === null ? String(n.branches.length - 1) : '-1'
   for (let i = n.branches.length - 1; i >= 0; i--) {
-    const cond = n.branches[i]!.cond
-    if (cond !== null) expr = `${wrapExpr(rw.expr(cond))} ? ${i} : ${expr}`
+    const { cond, at } = n.branches[i]!
+    if (cond !== null) expr = `${mark(at, wrapExpr(rw.expr(cond)))} ? ${i} : ${expr}`
   }
   return `(${expr})`
 }

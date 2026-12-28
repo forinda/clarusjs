@@ -21,6 +21,9 @@ type PageModule = { render(props?: object, slots?: undefined, opts?: { route: { 
  * as the stores below: a built server bundles this module, and an app's own import of clarusjs/server loads a second
  * copy from node_modules, which must not take loaded()'s store away from the renders (#1816).
  */
+// What escape() wrote, back (an attribute's value read from the server's own HTML)
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }
+const unescapeAttr = (value: string) => value.replace(/&(amp|lt|gt|quot|#39);/g, (_, e: string) => ENTITIES[e]!)
 const loadedStore = ((globalThis as { __clLoadedStore?: AsyncLocalStorage<Map<string, object>> }).__clLoadedStore ??= new AsyncLocalStorage())
 /** Each request's site base, for h() (server/views.ts): per handler, across awaits. */
 const viewBase = ((globalThis as { __clViewBase?: AsyncLocalStorage<string> }).__clViewBase ??= new AsyncLocalStorage<string>())
@@ -809,10 +812,21 @@ export function createHandler(
   const buildMeta = options.build && options.fragments ? `<meta name="cl-build" content="${escape(options.build)}">` : ''
   // #906: what the fragment's islands that attach at once import, so the navigator loads it with them (navigate.ts
   // preload()) rather than one level per round trip. Its page needs none: the browser reads the imports as it parses.
+  // Their src as the island imports it: the server wrote it escaped (#1879 review: a base with an &)
+  const attachNow = (visible: string) => [...visible.matchAll(/<cl-island\b([^>]*)>/g)].filter((m) => !/\sa="/.test(m[1]!)).map((m) => unescapeAttr(/\ssrc="([^"]+)"/.exec(m[1]!)?.[1] ?? ''))
+  const preloadTags = (urls: string[]) => [...new Set(urls)].map((d) => `<link rel="modulepreload" href="${escape(d)}">`).join('')
   const preloadLinks = (visible: string) => {
-    const srcs = [...visible.matchAll(/<cl-island\b([^>]*)>/g)].filter((m) => !/\sa="/.test(m[1]!)).map((m) => /\ssrc="([^"]+)"/.exec(m[1]!)?.[1] ?? '')
-    const deps = [...new Set(srcs.flatMap((src) => options.preloads?.[src] ?? []))].filter((d) => !srcs.includes(d))
-    return deps.map((d) => `<link rel="modulepreload" href="${escape(d)}">`).join('')
+    const srcs = attachNow(visible)
+    return preloadTags(srcs.flatMap((src) => options.preloads?.[src] ?? []).filter((d) => !srcs.includes(d)))
+  }
+  // #834 P2: a full page's too, with the islands' own chunks and the loader: the loader finds islands at run time
+  // (import() of a URL in the HTML), so the browser can't see them as it parses, and each level would wait for the one
+  // above (navigation script, loader, runtime, island, its imports). Listed, they download together. Islands that wait
+  // (a="idle" and the others) aren't: they may never attach. `script`: the page's script, which its tag loads already.
+  const pagePreloads = (visible: string, script: string | undefined, islands: boolean) => {
+    if (!options.preloads || !script) return ''
+    const roots = [...(islands ? [loaderUrl] : []), ...attachNow(visible)]
+    return preloadTags([...roots, ...[script, ...roots].flatMap((u) => options.preloads?.[u] ?? [])].filter((u) => u !== script))
   }
 
   function match(pathname: string): { route: Route; params: Params } | null {
@@ -1486,10 +1500,9 @@ export function createHandler(
       const nav = options.fragments === true
       const sheet = pageLinks(found.route)
       const style = sheet + buildMeta + (hasIslands || nav ? '<style>cl-island{display:contents}</style>' : '') // islands never affect layout
-      const script = nav
-        ? `<script type="module" src="${options.navUrl ?? '/cl-nav.js'}"></script>`
-        : hasIslands ? `<script type="module" src="${loaderUrl}"></script>` : ''
-      const body = fullDocument(html, style, script, mask)
+      const scriptUrl = nav ? options.navUrl ?? '/cl-nav.js' : hasIslands ? loaderUrl : undefined
+      const script = scriptUrl ? `<script type="module" src="${scriptUrl}"></script>` : ''
+      const body = fullDocument(html, style + pagePreloads(mask(html), scriptUrl, hasIslands), script, mask)
       return new Response(head ? null : body, { status, headers: { 'content-type': 'text/html; charset=utf-8' } })
     }
   }
