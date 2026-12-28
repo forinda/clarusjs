@@ -1364,6 +1364,19 @@ test('a wide image in a docs page fits the content column', async ({ page }) => 
     expect(box.ratio).toBeCloseTo(4, 1)
     expect(box.scroll, `${width}px`).toBeLessThanOrEqual(0)
   }
+  // #1881 review: an image given only a height keeps it; a canvas sized in CSS isn't squeezed (it isn't limited).
+  const sized = await page.evaluate(async () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="teal"/></svg>`
+    const img = Object.assign(document.createElement('img'), { alt: '', height: 40, src: `data:image/svg+xml,${encodeURIComponent(svg)}` })
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1200, height: 600 })
+    canvas.style.cssText = 'width: 1200px; height: 600px'
+    document.querySelector('.td-content h2')!.before(img, canvas)
+    await img.decode()
+    const i = img.getBoundingClientRect(), c = canvas.getBoundingClientRect()
+    return { imgHeight: i.height, canvasRatio: c.width / c.height }
+  })
+  expect(sized.imgHeight).toBe(40)
+  expect(sized.canvasRatio).toBeCloseTo(2, 1)
 })
 
 test('#1354: "Playground" is one page (/repl); the server demo is /server-demo', async ({ page }) => {
