@@ -426,17 +426,30 @@ test('a navigation to a client route whose data is from another build loads norm
   document.body.innerHTML = '<h1>Old</h1>'
   shell.dataset.build = 'A'
   onTestFinished(() => { delete shell.dataset.build })
+  const assign = vi.fn()
+  vi.stubGlobal('location', { href: 'http://x/old', reload: vi.fn(), assign })
   const load = async () => ({ render: (p: { n: number }) => `<html><body><h1>${p.n}</h1></body></html>` })
-  vi.stubGlobal('fetch', async () => new Response(`["B",${stringify({ n: 1 })}]`))
-  await expect(show(...at('http://x/app'), now, undefined, load)).rejects.toBe(200)
+  // A navigation, as the Navigation API starts one (so this test doesn't depend on others having navigated).
+  const go = async (url: string, body: string) => {
+    vi.stubGlobal('fetch', async () => new Response(body))
+    let handler!: () => Promise<void>
+    const e = {
+      canIntercept: true, hashChange: false, downloadRequest: null, formData: null, navigationType: 'push',
+      destination: { url, sameDocument: false }, signal: new AbortController().signal, scroll: () => {},
+      intercept: (options: { handler(): Promise<void> }) => { handler = options.handler },
+    }
+    onNavigate(e as never, () => (url, gate, signal) => show(...at(url.href), gate, signal, load))
+    await handler().catch(() => {})
+  }
+  await go('http://x/app/1', `["B",${stringify({ n: 1 })}]`)
+  await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('http://x/app/1')) // loaded normally
   expect(document.body.querySelector('h1')!.textContent).toBe('Old')
-  vi.stubGlobal('fetch', async () => new Response(`["A",${stringify({ n: 2 })}]`))
-  expect(await show(...at('http://x/app'), now, undefined, load)).toBe(true)
+  await go('http://x/app/2', `["A",${stringify({ n: 2 })}]`)
   expect(document.body.querySelector('h1')!.textContent).toBe('2')
   delete shell.dataset.build
-  vi.stubGlobal('fetch', async () => new Response(`[null,${stringify({ n: 3 })}]`))
-  expect(await show(...at('http://x/app'), now, undefined, load)).toBe(true)
+  await go('http://x/app/3', `[null,${stringify({ n: 3 })}]`)
   expect(document.body.querySelector('h1')!.textContent).toBe('3')
+  expect(assign).toHaveBeenCalledTimes(1)
 })
 
 // See fragments.test.ts: only from the page's own origin (happy-dom's: http://localhost:3000).
