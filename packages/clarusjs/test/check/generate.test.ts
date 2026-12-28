@@ -1429,3 +1429,31 @@ test('@attrs T without a script: typed as defAttrs<T>() is, and $attrs only wher
     expect.stringMatching(/^src\/pages\/index\.tscl:4:\d+ .*'string' is not assignable to type 'number'/),
   ])
 })
+
+test('defAttrs<T>() review cases (#1886): structural matches, style objects, aliased tags, own members over the usual ones, untyped, located types, shadowing, render()', () => {
+  const comp = (body: string, tpl = '<div><input [...]="attrs" /></div>') => `<script lang="ts">\n${body}\n</script>\n${tpl}\n`
+  const files = {
+    // HTMLDivElement & { value } is structurally an HTMLDataElement too: value stays, as an attribute
+    'src/components/a.tscl': comp(`  const attrs = defAttrs<HTMLDivElement & { value: string }>()\n  __cl_x(attrs.value ?? '')\n  function __cl_x(v: string) { return v }`),
+    'src/components/b.tscl': comp(`  const attrs = defAttrs<{ style?: { color: string } }>()`),
+    'src/components/c.tscl': comp(`  type Tag = 'input'\n  const attrs = defAttrs<Tag>()`),
+    'src/components/d.tscl': comp(`  const attrs = defAttrs<{ id: number }>()\n  const n: number = attrs.id\n  __cl_y(n)\n  function __cl_y(v: number) { return v }`),
+    'src/components/e.tscl': comp(`  const attrs = defAttrs()`),
+    'src/components/f.tscl': comp(`  const attrs = defAttrs<Missing>()`),
+    'src/components/g.tscl': comp(`  const attrs = defAttrs<{ title?: string }>()\n  const rows = [{ disabled: 'false' }]`, '<div>@for (attrs of rows; track $index) { <input [...]="attrs" /> }<p [...]="attrs"></p></div>'),
+    'src/components/h.tscl': comp(`  const attrs = defAttrs<{ subs: number }>()`),
+    'src/pages/index.tscl': [
+      "@import a from '../components/a.tscl'", "@import b from '../components/b.tscl'", "@import c from '../components/c.tscl'",
+      "@import d from '../components/d.tscl'", "@import e from '../components/e.tscl'", "@import h from '../components/h.tscl'",
+      '<main>', '  <a value="v" />', `  <b [style]="{ color: 'red' }" />`, '  <c placeholder="hint" />', '  <d [id]="3" />',
+      '  <e title="t" anything="x" />', '  <h />', '</main>', '',
+    ].join('\n'),
+    'src/use.ts': "import { render } from './components/h.tscl'\nexport const html = render()\n",
+  }
+  expect(check(files)).toEqual([
+    expect.stringMatching(/^src\/components\/f\.tscl:2:\d+ .*Cannot find name 'Missing'/),
+    expect.stringMatching(/^src\/components\/g\.tscl:5:\d+ .*disabled/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:13:\d+ .*'subs' is missing/),
+    expect.stringMatching(/^src\/use\.ts:2:\d+ /),
+  ])
+})

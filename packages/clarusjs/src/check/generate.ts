@@ -344,16 +344,29 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const ext = extTag && (parsed.attrs || knownElement(extTag)) ? extendedAttrs(extTag) : null
   // defAttrs<T>() with a type (an element interface, an alias, an imported type): TypeScript reads it, through
   // __cl_AttrsOf (below), since the compiler can't. Any tag defAttrs<'div'>() takes is the global attributes at least.
-  const own = parsed.attrs?.type ? ` & Omit<__cl_AttrsOf<${parsed.attrs.type}>, keyof Inputs>` : ext ? ` & Omit<${record(ext)}, keyof Inputs>` : ''
-  if (parsed.attrs?.type) {
-    // The global attributes, those of each element clarusjs knows that T is (structurally, as TypeScript sees it), and
-    // T's own members beyond the element's: attribute values only, an object or a function being a prop.
-    emit(`type __cl_DomKeys<T> = { [K in keyof HTMLElementTagNameMap]: T extends HTMLElementTagNameMap[K] ? keyof HTMLElementTagNameMap[K] : never }[keyof HTMLElementTagNameMap]\n`)
-    emit(`type __cl_AttrValues<E> = { [K in keyof E]: E[K] extends string | number | boolean | null | undefined ? E[K] : never }\n`)
-    emit(`type __cl_AttrsOf<T> = ${record(extendedAttrs('div'))} & ${Object.entries(ELEMENT_ATTRS).map(([tag, r]) => `(T extends HTMLElementTagNameMap[${JSON.stringify(tag)}] ? ${record(r)} : {})`).join(' & ')} & __cl_AttrValues<Omit<T, __cl_DomKeys<T>>>\n`)
+  const typed = parsed.attrs?.type
+  const own = typed ? ' & Omit<__cl_AttrsOf<__cl_AttrsT>, keyof Inputs>' : ext ? ` & Omit<${record(ext)}, keyof Inputs>` : parsed.attrs ? ' & { [name: string]: unknown }' : ''
+  if (typed) {
+    // The type as written, mapped to its place (an unknown name is reported there).
+    emit('type __cl_AttrsT = ')
+    point(typed, parsed.attrs!.typeStart ?? 0, typed.length)
+    emit('\n')
+    // defAttrs<T>() with a type (an element interface, an alias, an imported type): TypeScript reads it, as the
+    // compiler can't. A tag name, aliased or not, is that element's. Otherwise: the global attributes and those of each
+    // element clarusjs knows that T is (structurally), then T's members. A member of a DOM element T matches is
+    // optional (T may match one it doesn't mean: HTMLDivElement & { value } is an HTMLDataElement too), and only an
+    // attribute's (lowercase, an attribute value); T's own keep their type and whether they're required, attribute
+    // values only (style may be an object), and win over the usual names' types (#1886 review).
+    emit('type __cl_DomKeys<T> = { [K in keyof HTMLElementTagNameMap]: T extends HTMLElementTagNameMap[K] ? keyof HTMLElementTagNameMap[K] : never }[keyof HTMLElementTagNameMap]\n')
+    emit("type __cl_AttrValue<K, V> = K extends 'style' ? V : V extends string | number | boolean | null | undefined ? V : never\n")
+    emit('type __cl_Own<T> = T extends string ? {} : { [K in keyof T as K extends __cl_DomKeys<T> ? never : K]: __cl_AttrValue<K, T[K]> }\n')
+    emit('type __cl_FromDom<T> = { [K in keyof T as K extends __cl_DomKeys<T> ? K extends string ? K extends Lowercase<K> ? T[K] extends string | number | boolean | null | undefined ? K : never : never : never : never]?: T[K] }\n')
+    emit(`type __cl_Known<T> = ${record(extendedAttrs('div'))} & ${Object.entries(ELEMENT_ATTRS).map(([tag, r]) => `(T extends HTMLElementTagNameMap[${JSON.stringify(tag)}] ? ${record(r)} : {})`).join(' & ')}\n`)
+    emit('type __cl_AttrsOf<T> = 0 extends 1 & T ? { [name: string]: unknown } : T extends keyof HTMLElementTagNameMap ? __cl_AttrsOf<HTMLElementTagNameMap[T]> : T extends string ? __cl_Known<T> : Omit<__cl_Known<T>, keyof __cl_Own<T>> & Omit<__cl_FromDom<T>, keyof __cl_Known<T> | keyof __cl_Own<T>> & __cl_Own<T>\n')
   }
-  // A declared input wins over a passed attribute of the same name (#870: an `id: number` input met `id?: string`).
-  emit(`export type Attrs = ${fragment && !parsed.attrs ? '{ __cl_fragment_root_takes_no_attributes?: never }' : `Omit<__cl_Passed, keyof Inputs>${own}`}\n`)
+  // A declared input wins over a passed attribute of the same name (#870: an `id: number` input met `id?: string`); so
+  // does a member of defAttrs<T>()'s own type.
+  emit(`export type Attrs = ${fragment && !parsed.attrs ? '{ __cl_fragment_root_takes_no_attributes?: never }' : `Omit<__cl_Passed, keyof Inputs${typed ? ' | keyof __cl_Own<__cl_AttrsT>' : ''}>${own}`}\n`)
   // #1737: the root element's own event map (a <video>'s enterpictureinpicture), as an element's events are typed (#832 P10)
   const top = rootNodes(parsed.nodes)
   const rootTag = top.length === 1 && top[0]!.type === 'element' ? top[0]!.tag.toLowerCase() : ''
@@ -423,7 +436,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // What a test imports from this component (#894): its server side's render (x.tscl in node, x.tscl?render), its
   // browser side's attach (x.tscl in a DOM environment). Declared under generated names: a script may import its own.
   // props may be left out when none is required, as the runtime defaults them to {} (#1873 review)
-  emit('declare function __cl_render(...args: [...({} extends Inputs ? [props?: Inputs & Attrs] : [props: Inputs & Attrs]), slots?: { [name: string]: string | ((data: any, cx?: any) => string) }, options?: { class?: string }]): string | Promise<string>\n')
+  emit('declare function __cl_render(...args: [...({} extends Inputs & Attrs ? [props?: Inputs & Attrs] : [props: Inputs & Attrs]), slots?: { [name: string]: string | ((data: any, cx?: any) => string) }, options?: { class?: string }]): string | Promise<string>\n')
   emit('declare function __cl_attach(root: Element, props: object, state?: object): ((props: object) => void) | void\n')
   emit('export { __cl_render as render, __cl_attach as attach }\n')
   // A <script server> may await at the top level: the check function is async then, as render is.
@@ -563,7 +576,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
         copy(cut.factory.name, from.start + cut.factory.at) // verbatim: it hovers (and renames) as written
         // its type argument as written (#1715): what it names is used, and hovers there
         const ta = cut.factory.typeArgs
-        if (ta && from.ts) copy(from.ts.slice(ta[0], ta[1]), from.start + ta[0])
+        // (defAttrs<T>()'s is __cl_AttrsT's, mapped there: one report of a name it can't find)
+        if (ta && from.ts && !(cut.factory.name === 'defAttrs' && parsed.attrs?.type)) copy(from.ts.slice(ta[0], ta[1]), from.start + ta[0])
         emit('; }')
       }
       emit(cut.text)
@@ -613,6 +627,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // back copy-on-write, with that field changed, so a binding may write inside a model; a script's value.street = …
   // stays an error (#219), and so does a read-only input's inside.
   const modelRoots = new Set(parsed.inputs.filter((i) => i.model).map((i) => i.name))
+  // A @for item or @await name hiding defAttrs()'s variable: a spread of it is then checked as any (#1886 review)
+  let attrsHidden = 0
+  const hidesAttrs = (names: string[]) => !!parsed.attrs && names.some((t) => new RegExp(`(^|[^\\w$])${parsed.attrs!.name.replace(/\$/g, '\\$')}([^\\w$]|$)`).test(t))
   const rootOf = (expr: string) => /^\s*([A-Za-z_$][\w$]*)/.exec(expr)
   // `value`: what the binding writes, when it's known here (a radio's static value, #267); else itself (writable?).
   // A binding's path, written: inside a model (value.street) through a mutable view of it, the write going to the parent
@@ -730,7 +747,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
           const outer = guards.splice(0) // inside, its name shadows outer ones (as a @for item does)
           guards.push(...outer.filter((g) => !referencesNames(g, new Set([b.name]))))
           const hadModel = modelRoots.delete(b.name) // and a model's: writing inside it is no model write
+          const hides = hidesAttrs([b.name])
+          if (hides) attrsHidden++
           b.children.forEach(visit)
+          if (hides) attrsHidden--
           if (hadModel) modelRoots.add(b.name)
           guards.splice(0, guards.length, ...outer)
           emit('  }\n')
@@ -758,7 +778,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
         // The item hides a model of the same name (the compiler binds rows by index: value[$index].street).
         const item = node.item.trim()
         const hadItem = modelRoots.delete(item)
+        const hides = hidesAttrs([node.item, ...node.aliases.map((a) => a.name)])
+        if (hides) attrsHidden++
         node.children.forEach(visit)
+        if (hides) attrsHidden--
         if (hadItem) modelRoots.add(item)
         guards.splice(0, guards.length, ...outer)
         emit('  }\n')
@@ -930,7 +953,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
               emit(');\n')
             }
             // defAttrs()'s variable spread whole: attribute values already, typed by the parent's side, so it goes anywhere.
-            if (a.name === '...' && parsed.attrs && a.expr.trim() === parsed.attrs.name) emit('  __cl_use((')
+            if (a.name === '...' && parsed.attrs && !attrsHidden && a.expr.trim() === parsed.attrs.name) emit('  __cl_use((')
             else emit(`  __cl_attr<${JSON.stringify(node.tag.toLowerCase())}, ${JSON.stringify(ENUMERATED.has(a.name.toLowerCase()) ? '' : PROPERTY[a.name.toLowerCase()] ?? a.name.toLowerCase())}>((`)
             copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('));\n')
