@@ -154,7 +154,7 @@ export function compile(source: string, options: CompileOptions): CompileResult 
   const self = /render as (\w+)/.exec(outerRest[selfImport]!)![1]
   outerRest.splice(selfImport, 1, `const ${self} = __cl_page_render`)
   // The page's lines keep their numbers (its import line is swapped for one, the export taken out is after them): its map holds (#1873 review)
-  return { code: [runtime, ...innerRest, ...outerRest].join('\n'), stateful: page.stateful, css: page.css, ...(page.cssLines && { cssLines: page.cssLines }), warnings: [...page.warnings, ...wrapper.warnings], ...(page.map ? { map: page.map } : {}) }
+  return { code: [runtime, ...innerRest, ...outerRest].join('\n'), stateful: page.stateful, css: page.css, cssLines: page.cssLines, warnings: [...page.warnings, ...wrapper.warnings], ...(page.map ? { map: page.map } : {}) }
 }
 
 /**
@@ -215,9 +215,9 @@ function emitLowered({ ir, css, cssLines, warnings, source, serverScript, server
   if (options.fill !== undefined) return { ...mapped(emitFill(ir, options.fill, source)), stateful: false, css: '', warnings: [] }
   // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
   if (options.renderImports && serverScript !== undefined) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, serverScript)
-  if (options.target === 'client') return { ...mapped(emitClient(ir, options.hot, track)), stateful: ir.stateful, css, ...(css && { cssLines }), warnings: [...warnings] }
+  if (options.target === 'client') return { ...mapped(emitClient(ir, options.hot, track)), stateful: ir.stateful, css, cssLines, warnings: [...warnings] }
   if (ir.stateful && !options.clientUrl) throw new Error(`[clarusjs] ${options.file}: clientUrl is required to compile a stateful component for the server`)
-  return { ...mapped(emitServer(ir, options.clientUrl ?? '', options.renderImports, options.loader, options.classMerge, options.fillUrl, track)), stateful: ir.stateful, css, ...(css && { cssLines }), warnings: [...warnings] }
+  return { ...mapped(emitServer(ir, options.clientUrl ?? '', options.renderImports, options.loader, options.classMerge, options.fillUrl, track)), stateful: ir.stateful, css, cssLines, warnings: [...warnings] }
 }
 
 function lowerFront(source: string, options: CompileOptions): Front {
