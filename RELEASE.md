@@ -27,7 +27,7 @@ From 1.0, semver:
 - **minor:** additions only: a new export, option, flag or HTML contract part that older code and older pages ignore;
   a deprecation, with a warning and `clarusjs migrate` support, lasting at least one minor;
 - **major:** removals and changes to anything 1.0 froze (the template syntax and script form, the plugin's options,
-  the documented exports, the CLI's commands, flags and exit codes, the HTML contract in `docs/architecture.md` §5).
+  the documented exports, the CLI's commands, flags and exit codes, the frozen tier of the HTML contract in `docs/architecture.md` §5; its build tier may change in a minor).
 
 Exports tagged `@stability experimental` may change in a minor even after 1.0, marked **Breaking (experimental)** in the
 changeset. `pnpm test` checks the bump (`test/changesets.test.ts`): a changeset marked **Breaking** is at least a minor
@@ -102,7 +102,7 @@ looks up pull requests on GitHub. CI provides one automatically.
 
 ## VS Code extension
 
-`packages/vscode` (`clarusjs-vscode`, publisher `forinda`: `forinda.clarusjs-vscode` on the Marketplace) is private to the workspace: it has no changesets (a changeset naming it would never be consumed and would stop the release workflow from publishing, so `pnpm test` fails on one), and the npm release workflow doesn't touch it. It bundles the language server (`@clarusjs/language-server`, which bundles the `clarusjs` compiler and checker), so a change to any of them reaches VS Code only with the extension's next release. Type checking inside templates comes from the `clarusjs` package in the user's project (the content mapper), released as usual.
+`packages/vscode` (`clarusjs-vscode`, publisher `forinda`: `forinda.clarusjs-vscode` on the Marketplace) is versioned on its own, before and after clarusjs 1.0 (decided for #1043), and private to the workspace: it has no changesets (a changeset naming it would never be consumed and would stop the release workflow from publishing, so `pnpm test` fails on one), and the npm release workflow doesn't touch it. It bundles the language server (`@clarusjs/language-server`, which bundles the `clarusjs` compiler and checker), so a change to any of them reaches VS Code only with the extension's next release. Type checking inside templates comes from the `clarusjs` package in the user's project (the content mapper), released as usual.
 
 **Between releases**, a PR that changes what the editor shows adds a line for users under `## Unreleased` at the top of `packages/vscode/CHANGELOG.md`. CI's "VS Code extension notes" job fails a PR that changes `packages/clarusjs/src/compiler`, `src/check`, `packages/language-server/src` or the extension's `src`, `syntaxes` or `snippets` without touching that file; label the PR `no-editor-change` when the editor shows nothing new. (0.4.0 shipped the day before #670 and nothing flagged that the extension then reported every `<script lang="ts">` component as an error.)
 

@@ -247,15 +247,20 @@ without a script, `@context tabs: { id: string; value: string }`).
 What the server writes, and what the client reads. This is the hardest thing
 to change later, so it's fixed now.
 
-From 1.0 the contract is frozen for the major version: a minor may add a part
-(a new attribute, marker or file the older runtime ignores), never change or
-remove one; that waits for the next major. The HTML carries no contract
-version: a page and its scripts come from one build, and a fragment whose
-`cl-build` id differs from the page's is refused (below). The id follows the
-client build, so a fragment that passes (one from a deploy that changed only
-server-rendered text, or with no id on either side, as in dev) was made for the
-same runtime, and there is no older runtime reading newer markup to negotiate
-with.
+From 1.0 the contract has two tiers (decided for #1043; see Stability at the end of this section):
+
+- **Frozen for the major version:** what authors and hosts write or read. These are the page and author attributes
+  (table below), `data-cl-swap`, `data-cl-persist`, `data-cl-reload` and `rel="external"`, `<cl-head>`, the reserved
+  `cl-c-` class prefix, and `<cl-island>` with its `a` attribute. A minor may add one, never change or remove one.
+- **Free within a build:** the markers between one build's server and its runtime. These are holes, blocks and rows,
+  `data-cl-e`/`-a`/`-u`/`-form`/`-path`, the `p`, `s`, `f` and `src` values, `#cl-data`, `#cl-routes`,
+  `__data.json` and the `.frag.html` format. A minor may change them. Server and runtime always come from the same
+  build: a page loads its own hashed chunks, and a fragment or client-route data from another build (its `cl-build` id
+  differs) loads the page normally instead.
+
+The HTML carries no contract version. The id follows the client build, so a fragment that passes (one from a deploy
+that changed only server-rendered text, or with no id on either side, as in dev) was made for the same runtime.
+There is never an older runtime reading newer markup to negotiate with.
 
 ```html
 <h1>Ada Lovelace</h1>                         <!-- static: no markers, no JS -->
@@ -498,10 +503,11 @@ of the contract like the markers above.
 
 ### Stability
 
-From 1.0, this section changes only additively within a major: a marker or attribute is added, never renamed or given a
-new meaning. HTML and the runtime that reads it ship from the same build, and `<meta name="cl-build">` already stops a
-page from swapping in a fragment with a different build ID (the ID follows the client build, so a deploy that changes
-only server-rendered text keeps it, and its fragments still fit), so there is no per-island version marker.
+From 1.0, the frozen tier above changes only additively within a major: a part is added, never renamed or given a new
+meaning. The build tier changes in any minor, with a changeset. HTML and the runtime that reads it ship from the same
+build. `<meta name="cl-build">` already stops a page from swapping in a fragment with a different build ID (the ID
+follows the client build, so a deploy that changes only server-rendered text keeps it, and its fragments still fit).
+The router does the same for a client route's `__data.json`. So there is no per-island version marker.
 
 ## 6. The runtime
 

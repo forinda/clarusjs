@@ -60,6 +60,6 @@ From 1.0, under semver, these change only in a major version:
 - the Vite plugin's options;
 - the documented exports, of `clarusjs` and of the content, theme and ui packages;
 - the CLI's documented commands, flags and exit codes;
-- the HTML contract: server HTML from one 1.x release keeps working with the runtime of a later 1.x release, and a minor only adds to it (no version marker is needed in the page).
+- the HTML contract's author-facing part: the attributes and elements you write or style, such as `data-cl-swap`, `data-cl-persist`, `data-cl-reload`, `<cl-head>`, `data-cl-ready` and `data-cl-navigating`, the reserved `cl-c-` class prefix, and `<cl-island>` with its `a` attribute. A minor only adds to it. The markers between the server and the browser runtime (holes, `data-cl-e`, serialized props, the data and fragment files) can change in a minor: a page and its runtime always come from the same build, and a navigation to a page from another build loads it normally, so no version marker is needed in the page.
 
 Not frozen: the runtime's internals, `clarusjs/runtime/server` and the functions of `clarusjs/motion` (above), anything marked `@internal`, generated names (they start with `__cl_`), the exact text of compiled output, and the size budgets.

@@ -10,4 +10,6 @@ Support for [clarusjs](https://clarusjs.com) `.tscl` templates.
 
 Type errors, hover and completion inside expressions come from TypeScript 7.1 with clarusjs's content mapper (one `contentMappers` line in `tsconfig.json`).
 
+**Versions:** the extension has its own version number, not clarusjs's. Each release bundles the clarusjs compiler of its day, so it reads that clarusjs release's syntax and every earlier one's: the template syntax only grows. Type checking inside templates uses the clarusjs installed in your project.
+
 Setup and details: [Editor setup](https://clarusjs.com/guide/editor).
