@@ -102,7 +102,30 @@
           "strings": "on"
         }
       }
-    }
+    },
+    "semanticTokenScopes": [
+      {
+        "language": "tscl",
+        "scopes": {
+          "variable": [
+            "entity.other.attribute-name.tscl"
+          ],
+          "operator": [
+            "punctuation.definition.attribute.tscl"
+          ],
+          "macro": [
+            "punctuation.section.embedded.tscl"
+          ],
+          "keyword": [
+            "keyword.control.flow.tscl"
+          ],
+          "type": [
+            "support.class.component.tscl",
+            "entity.name.tag.component.tscl"
+          ]
+        }
+      }
+    ]
   },
   "scripts": {
     "test": "vitest run",
