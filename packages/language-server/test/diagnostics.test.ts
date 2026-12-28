@@ -22,11 +22,15 @@ test('a compiler rule is reported at its place, with the compiler\'s message', a
   expect(d).toMatchObject({ message: expect.stringMatching(/^\[engine\] needs a <script>/), source: 'clarusjs', range: { start: { line: 0, character: 6 } } })
 })
 
-test('a syntax error: reported without the mapper, left to it with one', async () => {
+test('a syntax error: reported without the mapper, left to it with one the editor says TypeScript 7 runs', async () => {
   const broken = '<p>\n  @if (x {\n'
   const plain = await setup()
   expect(diagnosticsFor(plain.project, plain.file, broken)).toHaveLength(1)
   const mapped = await setup({ contentMappers: [{ package: 'clarusjs', extensions: ['.tscl'] }] })
+  // #879·3: the tsconfig names the mapper, but nothing says TypeScript 7 runs it (another editor, VS Code's own
+  // TypeScript, an untrusted folder): the error is the server's
+  expect(diagnosticsFor(mapped.project, mapped.file, broken)).toHaveLength(1)
+  mapped.project.mapperServing = true
   expect(diagnosticsFor(mapped.project, mapped.file, broken)).toEqual([])
   // A compiler rule (not a syntax error) is still the server's with the mapper.
   expect(diagnosticsFor(mapped.project, mapped.file, '<form [engine]="f"></form>\n')).toHaveLength(1)

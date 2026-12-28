@@ -16,7 +16,8 @@ import { tsclLanguagePlugin } from './virtual-code.ts'
 import { sep } from 'node:path'
 
 /** `initializationOptions`: whether the editor trusts the workspace (so the project's own clarusjs may load). */
-export type ServerOptions = { trusted?: boolean }
+/** `tsMapper`: the editor runs TypeScript 7 with clarusjs's content mapper on .tscl files (#879·3). */
+export type ServerOptions = { trusted?: boolean; tsMapper?: boolean }
 
 export function startServer(): void {
   const connection = createConnection()
@@ -24,6 +25,7 @@ export function startServer(): void {
   const projects: Project[] = []
   let loose: Project | undefined // files outside every workspace folder (or with none open)
   let trusted = false
+  let tsMapper = false
   let folders: string[] = []
   let watchFolders = false // the editor sends folder changes (asking for them otherwise throws, ending the server)
   const log = (message: string) => connection.console.info(message)
@@ -40,6 +42,7 @@ export function startServer(): void {
       // Tools hoisted to the folder count (#879·2 review).
       const project = new Project(dir, await loadCompiler(dir, trusted && mayTrust, log, root), apps)
       project.format = await loadFormatter(dir, trusted && mayTrust, log, root)
+      project.mapperServing = tsMapper
       projects.push(project)
       await project.load()
     }
@@ -48,10 +51,12 @@ export function startServer(): void {
   connection.listen()
   connection.onInitialize(async (params) => {
     trusted = (params.initializationOptions as ServerOptions | undefined)?.trusted === true
+    tsMapper = (params.initializationOptions as ServerOptions | undefined)?.tsMapper === true
     watchFolders = params.capabilities.workspace?.workspaceFolders === true
     folders = params.workspaceFolders?.map((f) => URI.parse(f.uri).fsPath) ?? (params.rootUri ? [URI.parse(params.rootUri).fsPath] : [])
     const compiler: Compiler = await loadCompiler(folders[0] ?? process.cwd(), trusted && folders.length > 0, () => {})
     loose = new Project(process.cwd(), compiler)
+    loose.mapperServing = tsMapper
     // clarusjs first: where one answer wins (hover, rename), a component tag is ours, not the HTML service's.
     const result = await server.initialize(params, createSimpleProject([tsclLanguagePlugin]), [
       createTsclServicePlugin(projectFor, () => projects),

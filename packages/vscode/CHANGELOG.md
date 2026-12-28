@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A template syntax error (an unclosed `@if`) shows even when the tsconfig names the content mapper but TypeScript 7 isn't running it: without the TypeScript 7 extension switched on, or in an untrusted folder, it showed nowhere (#879).
 - Component tags complete as you type them (`<us` offers `<user-card>`), alongside the HTML elements. They were dropped over the language server protocol, so only HTML tags were offered (#878, #879).
 - The extension lists the packages bundled into it, with their versions and licenses, in `dist/extension.bundled.json` and `dist/server.bundled.json` (#897).
 - An interactive component's `@for` tracked by `$index` whose rows hold another `@for` is a warning: a reorder rebuilds every inner row; key the outer rows by their item (#845).

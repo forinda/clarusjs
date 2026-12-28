@@ -1,5 +1,5 @@
 // Template errors: the compiler's, for the open file, at their place. A syntax error is left to the TypeScript 7.1
-// content mapper when the project runs it (it reports them too, also for `tsc`), so one mistake isn't two errors.
+// content mapper when the editor runs it (it reports them too, also for `tsc`), so one mistake isn't two errors.
 import type { CodeAction, Diagnostic, Range } from '@volar/language-service'
 import { URI } from 'vscode-uri'
 import { resolveIcon } from 'clarusjs/icons'
@@ -43,7 +43,7 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
     // An icon error stops the compile at the first; checkIcons finds the rest, as clarusjs check reports them.
     const icons = iconErrors(project, path, text)
     if (icons.some((e) => e.line === err.line && e.column === err.column && e.message === err.message)) return icons.map((e) => diagnostic(e, 1))
-    if (project.mapperConfigured(path)) {
+    if (project.mapperServing && project.mapperConfigured(path)) {
       try { parse(text, path) } catch { return [] } // a syntax error: the mapper's
     }
     // An error lint also reports (one-root, an error since 0.38) is lint's, with the rule's name and its quick fix,

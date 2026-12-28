@@ -183,6 +183,13 @@ export class Project {
   }
 
   /** Does the nearest tsconfig.json (up to the root) run the clarusjs content mapper? */
+  /**
+   * Whether the editor runs TypeScript 7 with the content mapper on .tscl files (the client says so, #879·3): then a
+   * syntax error is the mapper's to report. Off by default, so another editor, VS Code's own TypeScript or an
+   * untrusted folder still shows it.
+   */
+  mapperServing = false
+
   mapperConfigured(path: string): boolean {
     const start = dirname(path)
     const cached = this.mapperCache.get(start)
