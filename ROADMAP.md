@@ -81,6 +81,12 @@ Nothing here has a date. Order within a section is rough priority.
 - **Docs in several languages** (#128).
 - **Build:** output size by section, build time (#917·5–8).
 
+## AI apps
+
+- **Chat on the client:** an adapter package for the Vercel AI SDK's chat, safe streaming Markdown (escaped HTML on the server, the same tokens in the browser), an AI chat block on ui.clarusjs.com (#875 P5, P6, P7).
+- **Streamed components:** tool calls that stream server-rendered component HTML into an island (#875 P9).
+- **A check for streams that never stop:** `clarusjs check` warns about an endpoint's `ReadableStream` whose `start()` loop never checks for cancel (#875 P10).
+
 ## Tooling
 
 - **Editor support:** icon themes upstream and GitHub highlighting (#45, #48).
