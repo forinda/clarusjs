@@ -15,6 +15,9 @@ export const template = {
       "include": "#comment"
     },
     {
+      "include": "#verbatim"
+    },
+    {
       "include": "#directive"
     },
     {
@@ -259,7 +262,7 @@ export const template = {
         },
         {
           "comment": "@else, @empty",
-          "match": "(@)(else|empty|placeholder|transition)\\b",
+          "match": "(?:(?<=[\\s}])|^)(@)(else|empty|placeholder|transition)(?=\\s*(?:\\{|$))",
           "captures": {
             "1": {
               "name": "punctuation.definition.keyword.tscl"
@@ -344,7 +347,7 @@ export const template = {
       "contentName": "source.ts",
       "patterns": [
         {
-          "include": "source.ts"
+          "include": "source.ts#expression"
         }
       ]
     },
@@ -369,6 +372,164 @@ export const template = {
       "patterns": [
         {
           "include": "text.html.basic#attribute"
+        }
+      ]
+    },
+    "verbatim": {
+      "comment": "<tag verbatim>…</tag>: its content as written, not template syntax. A void or self-closing element has no body.",
+      "name": "meta.element.verbatim.tscl",
+      "begin": "(<)(?!(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)\\b)([A-Za-z][\\w-]*)(?=(?:[^>\"']|\"[^\"]*\"|'[^']*')*?\\sverbatim(?=[\\s/>]))((?:[^>\"']|\"[^\"]*\"|'[^']*')*)(?<!/)(>)",
+      "end": "(</)(\\2)\\s*(>)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.begin.html"
+        },
+        "2": {
+          "name": "entity.name.tag.html"
+        },
+        "3": {
+          "name": "meta.tag.verbatim.tscl",
+          "patterns": [
+            {
+              "include": "text.html.basic#attribute"
+            }
+          ]
+        },
+        "4": {
+          "name": "punctuation.definition.tag.end.html"
+        }
+      },
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.begin.html"
+        },
+        "2": {
+          "name": "entity.name.tag.html"
+        },
+        "3": {
+          "name": "punctuation.definition.tag.end.html"
+        }
+      }
+    },
+    "svg-binding": {
+      "comment": "Bindings on svg and math elements, whose attributes the HTML grammar scopes like their text: one line each, so text that looks like one can't run past its line (#1884 review).",
+      "patterns": [
+        {
+          "name": "meta.attribute.model.tscl",
+          "match": "(\\[\\()([\\w.:-]+)(\\)\\])\\s*(=)\\s*(\")([^\"]*)(\")",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.attribute.tscl"
+            },
+            "2": {
+              "name": "entity.other.attribute-name.tscl"
+            },
+            "3": {
+              "name": "punctuation.definition.attribute.tscl"
+            },
+            "4": {
+              "name": "punctuation.separator.key-value.html"
+            },
+            "5": {
+              "name": "punctuation.definition.string.begin.html"
+            },
+            "6": {
+              "name": "meta.embedded.expression.tscl",
+              "patterns": [
+                {
+                  "include": "source.ts#expression"
+                }
+              ]
+            },
+            "7": {
+              "name": "punctuation.definition.string.end.html"
+            }
+          }
+        },
+        {
+          "name": "meta.attribute.property.tscl",
+          "match": "(\\[)([\\w.:-]+)(\\])\\s*(=)\\s*(\")([^\"]*)(\")",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.attribute.tscl"
+            },
+            "2": {
+              "name": "entity.other.attribute-name.tscl"
+            },
+            "3": {
+              "name": "punctuation.definition.attribute.tscl"
+            },
+            "4": {
+              "name": "punctuation.separator.key-value.html"
+            },
+            "5": {
+              "name": "punctuation.definition.string.begin.html"
+            },
+            "6": {
+              "name": "meta.embedded.expression.tscl",
+              "patterns": [
+                {
+                  "include": "source.ts#expression"
+                }
+              ]
+            },
+            "7": {
+              "name": "punctuation.definition.string.end.html"
+            }
+          }
+        },
+        {
+          "name": "meta.attribute.event.tscl",
+          "match": "(\\()([\\w.:-]+)(\\))\\s*(=)\\s*(\")([^\"]*)(\")",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.attribute.tscl"
+            },
+            "2": {
+              "name": "entity.other.attribute-name.tscl"
+            },
+            "3": {
+              "name": "punctuation.definition.attribute.tscl"
+            },
+            "4": {
+              "name": "punctuation.separator.key-value.html"
+            },
+            "5": {
+              "name": "punctuation.definition.string.begin.html"
+            },
+            "6": {
+              "name": "meta.embedded.expression.tscl",
+              "patterns": [
+                {
+                  "include": "source.ts"
+                }
+              ]
+            },
+            "7": {
+              "name": "punctuation.definition.string.end.html"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "injections": {
+    "L:text.html.tscl (meta.element.structure.svg.html | meta.element.structure.math.html) -meta.tag -meta.attribute -comment -meta.embedded.expression.tscl -string -meta.element.verbatim.tscl": {
+      "patterns": [
+        {
+          "include": "#verbatim"
+        },
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#block"
+        },
+        {
+          "include": "#hole"
+        },
+        {
+          "include": "#svg-binding"
         }
       ]
     }
@@ -410,7 +571,7 @@ export const bindings = {
       "contentName": "meta.embedded.expression.tscl",
       "patterns": [
         {
-          "include": "source.ts"
+          "include": "source.ts#expression"
         }
       ]
     },
@@ -443,7 +604,7 @@ export const bindings = {
       "contentName": "meta.embedded.expression.tscl",
       "patterns": [
         {
-          "include": "source.ts"
+          "include": "source.ts#expression"
         }
       ]
     },

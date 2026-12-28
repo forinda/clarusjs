@@ -2,9 +2,9 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { loadCompiler } from '../src/compiler.ts'
-import { diagnosticsFor } from '../src/plugin/diagnostics.ts'
+import { diagnosticsFor, quickFixes } from '../src/plugin/diagnostics.ts'
 import { Project } from '../src/project.ts'
 
 async function setup(tsconfig?: object) {
@@ -22,11 +22,15 @@ test('a compiler rule is reported at its place, with the compiler\'s message', a
   expect(d).toMatchObject({ message: expect.stringMatching(/^\[engine\] needs a <script>/), source: 'clarusjs', range: { start: { line: 0, character: 6 } } })
 })
 
-test('a syntax error: reported without the mapper, left to it with one', async () => {
+test('a syntax error: reported without the mapper, left to it with one the editor says TypeScript 7 runs', async () => {
   const broken = '<p>\n  @if (x {\n'
   const plain = await setup()
   expect(diagnosticsFor(plain.project, plain.file, broken)).toHaveLength(1)
   const mapped = await setup({ contentMappers: [{ package: 'clarusjs', extensions: ['.tscl'] }] })
+  // #879·3: the tsconfig names the mapper, but nothing says TypeScript 7 runs it (another editor, VS Code's own
+  // TypeScript, an untrusted folder): the error is the server's
+  expect(diagnosticsFor(mapped.project, mapped.file, broken)).toHaveLength(1)
+  mapped.project.mapperServing = true
   expect(diagnosticsFor(mapped.project, mapped.file, broken)).toEqual([])
   // A compiler rule (not a syntax error) is still the server's with the mapper.
   expect(diagnosticsFor(mapped.project, mapped.file, '<form [engine]="f"></form>\n')).toHaveLength(1)
@@ -143,4 +147,26 @@ test('#1746 review: with layouts set in the Vite config (which the editor doesn\
   const text = `<section><slot /></section>\n@slot('aside') {\n  <p>docs nav</p>\n}\n`
   writeFileSync(layout, text)
   expect(diagnosticsFor(project, layout, text)).toEqual([])
+})
+
+test('#877: lint runs once per text, not again for each code action request on the same text', async () => {
+  const { project, file } = await setup()
+  const spy = vi.spyOn(project.compiler, 'lint')
+  const runs = () => spy.mock.calls.length
+  const text = '<img src="/a.png" />\n<p>b</p>\n'
+  diagnosticsFor(project, file, text)
+  for (let i = 0; i < 5; i++) quickFixes(project, file, text, { start: { line: 0, character: i }, end: { line: 0, character: i } })
+  expect(runs()).toBe(1)
+  diagnosticsFor(project, file, `${text}<p>c</p>\n`)
+  expect(runs()).toBe(2)
+})
+
+test('#877 review: a removed file\'s lint findings are dropped with it', async () => {
+  const { project, file } = await setup()
+  const spy = vi.spyOn(project.compiler, 'lint')
+  const text = '<img src="/a.png" />\n'
+  diagnosticsFor(project, file, text)
+  project.remove(file)
+  diagnosticsFor(project, file, text)
+  expect(spy.mock.calls.length).toBe(2)
 })

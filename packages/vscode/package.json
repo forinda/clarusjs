@@ -63,10 +63,21 @@
         "scopeName": "text.html.tscl.bindings",
         "path": "./syntaxes/tscl-bindings.tmLanguage.json",
         "injectTo": [
-          "text.html.tscl"
+          "text.html.tscl",
+          "text.html.markdown"
         ],
         "embeddedLanguages": {
           "meta.embedded.expression.tscl": "typescript"
+        }
+      },
+      {
+        "scopeName": "markdown.tscl.codeblock",
+        "path": "./syntaxes/tscl-markdown.tmLanguage.json",
+        "injectTo": [
+          "text.html.markdown"
+        ],
+        "embeddedLanguages": {
+          "meta.embedded.block.tscl": "tscl"
         }
       }
     ],
@@ -92,7 +103,30 @@
           "strings": "on"
         }
       }
-    }
+    },
+    "semanticTokenScopes": [
+      {
+        "language": "tscl",
+        "scopes": {
+          "variable": [
+            "entity.other.attribute-name.tscl"
+          ],
+          "operator": [
+            "punctuation.definition.attribute.tscl"
+          ],
+          "macro": [
+            "punctuation.section.embedded.tscl"
+          ],
+          "keyword": [
+            "keyword.control.flow.tscl"
+          ],
+          "type": [
+            "support.class.component.tscl",
+            "entity.name.tag.component.tscl"
+          ]
+        }
+      }
+    ]
   },
   "scripts": {
     "test": "vitest run",

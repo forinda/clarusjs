@@ -188,3 +188,105 @@ test('20,000 nested brackets on one line tokenize in well under a second, with t
   // An ordinary line with brackets keeps its highlighting.
   expect(scopesOf('<p [x]="{ a: [1, (2)] }"></p>\n', 'a')).toContain('meta.embedded.expression.tscl')
 }, 120_000)
+
+// #880: the rest of the audit's mis-highlighting
+test('#880·5: <script> attributes are attributes with string values', () => {
+  const src = '<script lang="ts" server>\n  let x = 1\n</script>\n<p></p>\n'
+  expect(scopesOf(src, 'lang')).toContain('entity.other.attribute-name')
+  expect(scopesOf(src, 'ts')).toContain('string.quoted.double')
+  expect(scopesOf(src, 'server')).toContain('entity.other.attribute-name')
+})
+
+test('#880·12: an object literal first in a hole or a binding is an object, not a block', () => {
+  expect(scopesOf("<p [format]=\"{ style: 'currency' }\"></p>\n", 'style')).toContain('meta.objectliteral.ts')
+  expect(scopesOf("<p>{{ { a: 1 }.a }}</p>\n", 'a')).toContain('meta.objectliteral.ts')
+})
+
+test('#880·13: @empty and @else in prose stay text', () => {
+  expect(tokens('<p>write to user@empty.com</p>\n').filter((t) => t.scopes.includes('keyword.control'))).toEqual([])
+  expect(scopesOf('@for (x of xs; track x) {\n  <p></p>\n} @empty {\n  <p>none</p>\n}\n', 'empty')).toContain('keyword.control')
+})
+
+test('#880·9: a verbatim element shows its content as text', () => {
+  const src = '<pre verbatim>\n@if (x) { {{ y }} }\n</pre>\n<p>{{ z }}</p>\n'
+  expect(scopesOf(src, '@if (x) { {{ y }} }')).toBe('text.html.tscl meta.element.verbatim.tscl')
+  expect(scopesOf(src, 'z')).toContain('meta.embedded.expression.tscl')
+})
+
+test('#880·6: template syntax inside <svg> and <math> is highlighted as elsewhere', () => {
+  const src = '<svg viewBox="0 0 10 10">\n  @for (p of points; track p.x) {\n    <circle [attr.cx]="p.x" (click)="pick(p)" />\n  }\n  <text>{{ label }}</text>\n</svg>\n'
+  expect(scopesOf(src, 'for')).toContain('keyword.control')
+  expect(scopesOf(src, 'label')).toContain('meta.embedded.expression.tscl')
+  expect(scopesOf(src, 'click')).toContain('entity.other.attribute-name')
+})
+
+test('#880·2: a ```tscl fence in Markdown is highlighted with the template grammar', async () => {
+  const md = { ...read('syntaxes/tscl-markdown.tmLanguage.json'), name: 'tscl-markdown', injectTo: ['text.html.markdown'] } as LanguageRegistration
+  await highlighter.loadLanguage('markdown', md)
+  const out = highlighter.codeToTokens('# Title\n\n```tscl\n@if (open) {\n  <p>{{ name }}</p>\n}\n```\n', { lang: 'markdown', theme: 'github-dark', includeExplanation: true, tokenizeTimeLimit: 0 })
+  const scopes = out.tokens.flat().flatMap((t) => (t.explanation ?? []).map((e) => ({ text: e.content.trim(), scopes: e.scopes.map((s) => s.scopeName).join(' ') })))
+  expect(scopes.find((t) => t.text === 'if')?.scopes).toContain('keyword.control.flow.tscl')
+  expect(scopes.find((t) => t.text === 'name')?.scopes).toContain('meta.embedded.expression.tscl')
+})
+
+// #1884 review: edge cases of the #880 grammar changes
+async function markdown(code: string, withBindings = false) {
+  const md = { ...read('syntaxes/tscl-markdown.tmLanguage.json'), name: 'tscl-markdown', injectTo: ['text.html.markdown'] } as LanguageRegistration
+  const pkg = read('package.json') as { contributes: { grammars: { scopeName: string; injectTo?: string[] }[] } }
+  const injectTo = pkg.contributes.grammars.find((g) => g.scopeName === 'text.html.tscl.bindings')!.injectTo!
+  const hl = await createHighlighter({ themes: ['github-dark'], langs: ['html', 'typescript', 'css', main, ...(withBindings ? [{ ...bindings, injectTo }] : []), 'markdown', md] })
+  return hl.codeToTokens(code, { lang: 'markdown', theme: 'github-dark', includeExplanation: true, tokenizeTimeLimit: 0 }).tokens.flat()
+    .flatMap((t) => (t.explanation ?? []).map((e) => ({ text: e.content.trim(), scopes: e.scopes.map((s) => s.scopeName).join(' ') })))
+}
+
+test('review: binding text inside <svg> content stays text and ends there', () => {
+  const src = '<svg><text>Use [x]=" here</text></svg>\n<p>{{ y }}</p>\n'
+  expect(tokens(src).filter((t) => t.scopes.includes('meta.attribute.property.tscl'))).toEqual([])
+  expect(scopesOf(src, 'y')).toContain('meta.embedded.expression.tscl')
+  // A real binding on an svg child stays one.
+  expect(scopesOf('<svg><circle [attr.cx]="p.x" /></svg>\n', 'attr.cx')).toContain('entity.other.attribute-name.tscl')
+  expect(scopesOf('<svg><g (click)="a()"><text [attr.y]="2">t</text></g></svg>\n', 'attr.y')).toContain('entity.other.attribute-name.tscl')
+  expect(scopesOf('<svg><g (click)="a()"><text [attr.y]="2">t</text></g></svg>\n', 'click')).toContain('entity.other.attribute-name.tscl')
+})
+
+test('review: a ```tscl line inside another fence is code, not a new fence', async () => {
+  const list = await markdown('```text\n```tscl\n<p></p>\n```\n\n# After\n')
+  expect(list.find((t) => t.text === 'After')?.scopes).toContain('markup.heading')
+})
+
+test('review: a shorter or other-character fence line inside a tscl fence keeps it open', async () => {
+  const list = await markdown('````tscl\n{{-- a\n```\n@if (x) { }\n--}}\n````\n')
+  expect(list.find((t) => t.text.startsWith('@if') || t.text === 'if')?.scopes).toContain('comment.block.tscl')
+  const tilde = await markdown('```tscl\n{{-- a\n~~~\n@if (x) { }\n--}}\n```\n')
+  expect(tilde.find((t) => t.text.startsWith('@if') || t.text === 'if')?.scopes).toContain('comment.block.tscl')
+})
+
+test('review: bindings are scoped inside a Markdown tscl fence', async () => {
+  const list = await markdown('```tscl\n<button [disabled]="!ok" (click)="save($event)">x</button>\n```\n', true)
+  expect(list.find((t) => t.text === 'disabled')?.scopes).toContain('entity.other.attribute-name.tscl')
+  expect(list.find((t) => t.text === 'save')?.scopes).toContain('meta.embedded.expression.tscl')
+})
+
+test('review: @else and @empty with the brace on the next line', () => {
+  expect(scopesOf('@if (a) {\n  <p></p>\n} @else\n{\n  <p></p>\n}\n', 'else')).toContain('keyword.control')
+  expect(scopesOf('@for (x of xs; track x) {\n  <p></p>\n} @empty\n{\n  <p></p>\n}\n', 'empty')).toContain('keyword.control')
+})
+
+test('review: verbatim in a quoted value is not the attribute', () => {
+  expect(scopesOf('<div title="a verbatim b">{{ x }}</div>\n', 'x')).toContain('meta.embedded.expression.tscl')
+})
+
+test('review: a void or self-closing verbatim element has no body', () => {
+  expect(scopesOf('<input verbatim>\n<p>{{ y }}</p>\n', 'y')).toContain('meta.embedded.expression.tscl')
+  expect(scopesOf('<pre verbatim />\n<p>{{ y }}</p>\n', 'y')).toContain('meta.embedded.expression.tscl')
+})
+
+test('review: a verbatim element in a Markdown fence keeps its lines as text', async () => {
+  const list = await markdown('```tscl\n<pre verbatim>\nplain\n@if (x) { hi }\n</pre>\n```\n')
+  for (const word of ['plain', '@if (x) { hi }']) expect(list.find((t) => t.text === word)?.scopes ?? word).not.toContain('meta.tag')
+})
+
+test('review: verbatim inside <svg> keeps its content as text', () => {
+  const list = tokens('<svg><text verbatim>{{ x }}</text></svg>\n')
+  expect(list.filter((t) => t.scopes.includes('meta.embedded.expression.tscl'))).toEqual([])
+})

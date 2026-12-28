@@ -22,7 +22,6 @@ export function createTsclServicePlugin(projectFor: (path: string) => Project, a
     capabilities: {
       // Only what compile() sees in one file: other files' changes don't change these.
       diagnosticProvider: { interFileDependencies: false, workspaceDiagnostics: false },
-      completionProvider: { triggerCharacters: ['@', '<', ' ', '[', '(', "'", '"', '/'] },
       hoverProvider: true,
       definitionProvider: true,
       semanticTokensProvider: { legend: { tokenTypes: [...TOKEN_TYPES], tokenModifiers: [] } },
@@ -64,10 +63,6 @@ export function createTsclServicePlugin(projectFor: (path: string) => Project, a
           const doc = open(document)
           return doc && diagnosticsFor(doc.project, doc.path, doc.text)
         },
-        provideCompletionItems(document, position) {
-          const doc = open(document)
-          return doc && completions(doc.project, doc.path, doc.text, offsetAt(doc.text, position))
-        },
         provideHover(document, position) {
           const doc = open(document)
           return doc && hover(doc.project, doc.path, doc.text, offsetAt(doc.text, position))
@@ -104,6 +99,44 @@ export function createTsclServicePlugin(projectFor: (path: string) => Project, a
           return tokensOf(doc.text, components)
             .filter((t) => t.line >= range.start.line && t.line <= range.end.line)
             .map((t) => [t.line, t.character, t.length, legend.tokenTypes.indexOf(TOKEN_TYPES[t.type]!), 0])
+        },
+      }
+    },
+  }
+}
+
+/**
+ * Completion (component tags and their props, directives, icons, import paths) as an additional plugin (#878 P2,
+ * #879·1). Volar keeps one document's items: the embedded HTML view answers a tag name first, and a plugin on the
+ * .tscl itself was dropped. An additional plugin's items join the HTML service's, so this one answers on the HTML view
+ * too, from the source's text (the view keeps every offset).
+ */
+export function createTsclCompletionPlugin(projectFor: (path: string) => Project): LanguageServicePlugin {
+  return {
+    name: 'clarusjs-completion',
+    capabilities: { completionProvider: { triggerCharacters: ['@', '<', ' ', '[', '(', "'", '"', '/'] } },
+    create(context) {
+      return {
+        isAdditionalCompletion: true,
+        provideCompletionItems(document, position) {
+          const embedded = context.decodeEmbeddedDocumentUri?.(URI.parse(document.uri))
+          if (embedded ? embedded[1] !== 'html' && embedded[1] !== 'root' : document.languageId !== 'tscl') return undefined
+          const source = embedded?.[0] ?? URI.parse(document.uri)
+          const script = embedded && context.language.scripts.get(source)
+          const snapshot = script && script.snapshot
+          const text = snapshot ? snapshot.getText(0, snapshot.getLength()) : embedded ? undefined : document.getText()
+          if (text === undefined || (embedded && script?.languageId !== 'tscl')) return undefined
+          const offset = offsetAt(text, position)
+          // The .tscl's own view answers only where the HTML view doesn't reach (template syntax it blanks: import
+          // paths, block keywords), so an offset both views map isn't answered twice (#1884 review).
+          if (embedded?.[1] === 'root') {
+            const html = script?.generated?.embeddedCodes.get('html')
+            if (html?.mappings.some((m) => m.sourceOffsets[0] <= offset && offset <= m.sourceOffsets[0] + m.lengths[0])) return undefined
+          }
+          const path = source.fsPath
+          const project = projectFor(path)
+          project.update(path, text)
+          return completions(project, path, text, offset)
         },
       }
     },

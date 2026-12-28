@@ -1,5 +1,5 @@
 // Template errors: the compiler's, for the open file, at their place. A syntax error is left to the TypeScript 7.1
-// content mapper when the project runs it (it reports them too, also for `tsc`), so one mistake isn't two errors.
+// content mapper when the editor runs it (it reports them too, also for `tsc`), so one mistake isn't two errors.
 import type { CodeAction, Diagnostic, Range } from '@volar/language-service'
 import { URI } from 'vscode-uri'
 import { resolveIcon } from 'clarusjs/icons'
@@ -10,7 +10,7 @@ import { fromLineColumn, positionAt } from '../positions.ts'
 import type { Project } from '../project.ts'
 
 export function diagnosticsFor(project: Project, path: string, text: string): Diagnostic[] {
-  const { compile, parse, ClarusError, lint } = project.compiler
+  const { compile, parse, ClarusError } = project.compiler
   try {
     // Warnings: things that compile but likely aren't meant. (A project's older clarusjs has none.)
     // Components used by name (#458, and libraries'): without their names, <ui-field [(value)]> is checked as an HTML
@@ -35,7 +35,7 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
     // Lint (#304), once the template compiles: the built-in rules at their default levels.
     // ponytail: the editor doesn't read the Vite config (its `lint` levels, `lintRules`); `clarusjs check` does.
     // Upgrade path: the trusted project's levels and rules, loaded as check loads them.
-    const linted = (lint?.(text, path) ?? []).map((m) => ({ ...lintDiagnostic(m), code: m.rule }))
+    const linted = lintOf(project, path, text).map((m) => ({ ...lintDiagnostic(m), code: m.rule }))
     // A warning lint also reports once, as lint's: that one has the rule's name and its quick fix.
     return [...warnings.filter((w) => !linted.some((l) => sameAt(w, l))), ...linted]
   } catch (err) {
@@ -43,16 +43,31 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
     // An icon error stops the compile at the first; checkIcons finds the rest, as clarusjs check reports them.
     const icons = iconErrors(project, path, text)
     if (icons.some((e) => e.line === err.line && e.column === err.column && e.message === err.message)) return icons.map((e) => diagnostic(e, 1))
-    if (project.mapperConfigured(path)) {
+    if (project.mapperServing && project.mapperConfigured(path)) {
       try { parse(text, path) } catch { return [] } // a syntax error: the mapper's
     }
     // An error lint also reports (one-root, an error since 0.38) is lint's, with the rule's name and its quick fix,
     // shown with lint's other findings (the template parses).
     const error = diagnostic(err, 1)
     let linted: Diagnostic[] = []
-    try { linted = (lint?.(text, path) ?? []).map((m) => ({ ...lintDiagnostic(m), code: m.rule })) } catch {}
+    try { linted = lintOf(project, path, text).map((m) => ({ ...lintDiagnostic(m), code: m.rule })) } catch {}
     return linted.some((l) => sameAt(error, l)) ? linted : [error]
   }
+}
+
+type Findings = ReturnType<NonNullable<Project['compiler']['lint']>>
+/**
+ * The file's lint findings, from the last run while its text and the project's lint are the same (#877): code actions
+ * ask on every cursor move, and diagnostics again for the same text. One entry per file, on the project.
+ */
+function lintOf(project: Project, path: string, text: string): Findings {
+  const lint = project.compiler.lint
+  if (!lint) return []
+  const last = project.linted.get(path)
+  if (last && last.text === text && last.lint === lint) return last.found as Findings
+  const found = lint(text, path)
+  project.linted.set(path, { text, lint, found })
+  return found
 }
 
 /** The same message at the same place. */
@@ -61,7 +76,7 @@ const sameAt = (a: Diagnostic, b: Diagnostic): boolean => a.message === b.messag
 /** The lint findings on the lines of `range` that have a fix, as quick fixes. */
 export function quickFixes(project: Project, path: string, text: string, range: Range): CodeAction[] {
   let found
-  try { found = project.compiler.lint?.(text, path) ?? [] } catch { return [] }
+  try { found = lintOf(project, path, text) } catch { return [] }
   return found.flatMap((m) => {
     const fix = (m as { fix?: { start: number; end: number; text: string } }).fix
     if (!fix || m.line - 1 < range.start.line || m.line - 1 > range.end.line) return []

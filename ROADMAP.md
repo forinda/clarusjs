@@ -86,13 +86,57 @@ Nothing here has a date. Order within a section is rough priority.
 - **Chat on the client:** an adapter package for the Vercel AI SDK's chat, safe streaming Markdown (escaped HTML on the server, the same tokens in the browser), an AI chat block on ui.clarusjs.com (#875 P5, P6, P7).
 - **Streamed components:** tool calls that stream server-rendered component HTML into an island (#875 P9).
 - **A check for streams that never stop:** `clarusjs check` warns about an endpoint's `ReadableStream` whose `start()` loop never checks for cancel (#875 P10).
+- **Agent-facing endpoints:** a per-endpoint cross-origin opt-in (public APIs, MCP clients, browser agents), a core `llms` option (llms.txt from every page's title and description), robots rules for AI crawlers, MCP sessions that survive serverless, and ui.clarusjs.com's registry as JSON (#872 P3, P8, P10, P11, problem 9).
+- **An app's own MCP server:** `createMcpServer()`, `mcpEndpoint()` and `defineTool()`, and a recipe with an e2e test (#1342, #872 P6, P14).
+- **The clarusjs MCP tools:** `compile` and `check` from the project's own clarusjs, better `docs_search` ranking, capped output, `check` on chosen files, new `routes`, `ships`, `component_api` and `migrate` tools, a dev-server bridge, Markdown for each docs page, and a test that the installed guidance keeps up with each minor (#873 P2, P3, P5–P7, P9–P17).
+
+## Build and dev speed
+
+- **A persistent cache** for compiles and Markdown conversions between runs, keyed by content and options (#887 P5, #889 P6).
+- **Fewer repeated runs:** the config analysis once per build, and an incremental page graph in dev (#887 P7, P8).
+- **Edits without reloads:** a stateless component, page or layout edit re-renders in place (server fragment HMR), `+layout.load.ts`, guards and loaders re-render instead of reloading, and page-level form values and scroll survive an edit (#889 P7, P8, P12).
+- **A prebundled client runtime** when clarusjs comes from npm (#889 P9).
+- **A native compiler**, measured in two prototypes: Zig (about 20× faster, blocked on a mature TypeScript parser) and Rust with oxc (8–24× faster, byte-identical on its subset). Worth it only once builds are bound by compile time and `check`'s readers of the tree can follow (#924, #926).
+
+## Offline and installable
+
+- **A built-in service worker:** `clarusjs/service-worker`, written after prerender with the URL shapes clarusjs serves (fragments, `__data.json`, trailing slashes), a manifest and registration injected, Workbox-free (#921 P3, #923 P3, P4).
+- **A vite-plugin-pwa recipe** for those who prefer Workbox, and precache size advice for large sites (#921 P1, #923·9).
+
+## Without a build
+
+- **A CDN recipe:** a single-file browser build of the loader and runtime, with an import map entry, and a warning when two runtime copies load (#919 P1).
+- **Directives for pages without a compiler:** `cl-text`, `cl-show`, `cl-on`, `cl-model` and the rest as a separate package, CSP-safe, about 3.5 KB (#919 P2).
+- **Other backends:** the island markup and serializer documented for servers that aren't JavaScript (#919·6).
+- **Compiling in the browser:** an opt-in `clarusjs/browser` entry for `<script type="text/tscl">`, and a lean JavaScript-only compiler (#920 P2, P3).
+- **Playground:** located errors and warnings in the editor, the preview on its own origin or thread, and state kept between runs (#920 P1, ·3–·9).
+
+## Testing
+
+- **Testing routes:** `createTestApp()` for requesting a route in process, context factories for unit tests, `app.render(page, { params, data })`, prerender assertions and an adapter smoke helper (#892 P1–P5).
+- **In a real browser:** mounting a component in Vitest browser mode with its scoped CSS, a Playwright component-testing adapter, stories, and axe scoped to the component (#900).
+- **Template lines in traces and coverage:** holes and `@if`/`@for` branches mapped to their template lines, like scripts already are (#894·1, ·3).
+- **A project scaffolder** with a component test, a Playwright spec and a CI file (#894·6).
+- **A Testing Library adapter** for `clarusjs/testing`, if asked for (#893 P4).
+
+## Devtools
+
+- **Live state:** editing an island's state from the panel, a dev-only registry of signals and effects with who wrote each value, effect run counts and a timeline of attaches, effects and navigations (#855 P2, #853 phase 5).
+- **Precise picking:** each element's own source line on demand, and a wrapper component shown apart from the component it renders (#855 P4).
+- **Requests:** saved requests, a guard tracer, a `load()` data viewer and "copy as a Vitest test" (#854 P3).
+- **SEO:** the checks as build warnings and a `clarusjs seo` command for CI, a whole-site tab, and previews for each social site with its crop (#852 phases 1, 2, 4, 5).
 
 ## Tooling
 
 - **Editor support:** icon themes upstream and GitHub highlighting (#45, #48).
+- **Editor speed on large components:** diagnostics without code generation, in a worker, incremental virtual code, block-level caching and lazy start-up indexing (#877 P1, P3–P9).
+- **Editor refactors:** renaming an event, a component by renaming its file, slot names and context keys; code actions that honour their kind, "Convert to script form", "Wrap in element" and "Extract component"; range formatting; commands for compiled output and restarting the server (#878 P5–P13).
+- **Editor language features:** whole-node diagnostic ranges, navigation for events, slot fills and CSS classes, an outline of the component's API and blocks, scoped-class completion, generated names (`__cl_…`) kept out of TypeScript's completions, island cost as a CodeLens or inlay hint, and workspace symbols for components (#879·7–10, P8–P16).
+- **Highlighting details:** names declared in block headers (`@for (x of …)`, `let i = $index`), `@input` defaults and JSON-LD holes (#880·7, ·8, ·17, ·18).
 - **Type-aware linting on TypeScript 7.1**, once typescript-eslint supports it (#342).
 - **Flow trace:** the docs playground and the dev recorder (#1546 steps 2 and 3).
 - **clarus-bot:** PR checks for AGENTS.md rules (#937).
+- **Faster CI:** more Playwright workers (measured first), path filters for site-only changes, the release job reusing CI's checks, one root Vitest run, the slowest test files split, a lighter Node 22 leg and cached browsers (#891 P3, P5–P8, P10, P11).
 
 ## Security
 
