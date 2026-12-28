@@ -4704,6 +4704,25 @@ test('animations guide: @transition on a list: rows enter, leave before they go,
   await expect(demo.locator('li.list-move')).toHaveCount(0)
 })
 
+// #912 P8: a row moved again while it's still moving slides to its new place. The first move's end used to take the
+// -move class off once the second move cancelled its transition, so the row jumped there (Chromium and Firefox alike).
+test('#912 P8: a row moved again while it is still moving slides again: the first move\'s end leaves the second\'s class on', async ({ page }) => {
+  await page.goto('/guide/animations')
+  const demo = page.locator('cl-island[c="transition-demo"]')
+  await expect(demo).toHaveAttribute('data-cl-ready', '')
+  await page.addStyleTag({ content: '.list-move { transition-duration: 3s !important }' }) // slow: no timing is tight
+  const reverse = demo.getByRole('button', { name: 'Reverse' })
+  const apple = demo.locator('li[data-fruit="Apple"]')
+  await reverse.click()
+  await expect(apple).toHaveClass(/list-move/)
+  await reverse.click() // Apple back to the top, from wherever it got to
+  // past the first move's end (its transition is cancelled by the second), the second is still running
+  await page.waitForTimeout(500)
+  await expect(apple).toHaveClass(/list-move/)
+  expect(await apple.evaluate((e) => e.getAnimations().length)).toBe(1)
+  expect(await apple.evaluate((e) => getComputedStyle(e).transform)).not.toBe('none')
+})
+
 test('#912 P6: with data-cl-still on the list, rows come and go at once; a row still entering when it goes has its enter cancelled', async ({ page }) => {
   await page.goto('/guide/animations')
   const demo = page.locator('cl-island[c="transition-demo"]')
