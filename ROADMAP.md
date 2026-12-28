@@ -77,6 +77,7 @@ Nothing here has a date. Order within a section is rough priority.
 
 - **Content features:** more callout kinds, collapsible callouts, cards and badges in Markdown, a word-wrap toggle, twoslash (#914).
 - **Theming:** a brand colour on `:root` in dark mode, archived versions' menus (#915·2, 5).
+- **First load:** the theme's critical CSS inlined, or its three sheets merged (#916·8).
 - **Docs in several languages** (#128).
 - **Build:** output size by section, build time (#917·5–8).
 
