@@ -166,10 +166,10 @@ test('files pasted or dropped go to onFiles, not into the document; the state si
   const onFiles = vi.fn()
   const ed = createEditor({ element: mount(), extensions: composerExtensions(), format: 'json', onFiles })
   const file = new File(['x'], 'a.png', { type: 'image/png' })
-  expect(ed.view.someProp('handlePaste', (f) => f(ed.view, { clipboardData: { files: [file] } } as any, Slice.empty))).toBe(true)
+  expect(ed.view.someProp('handlePaste', (f) => f(ed.view, { clipboardData: { files: [file] } } as any, Slice.empty, false))).toBe(true)
   expect(ed.view.someProp('handleDrop', (f) => f(ed.view, { dataTransfer: { files: [file] }, preventDefault() {} } as any, Slice.empty, false))).toBe(true)
   expect(onFiles.mock.calls).toEqual([[[file]], [[file]]])
-  expect(ed.view.someProp('handlePaste', (f) => f(ed.view, { clipboardData: { files: [] } } as any, Slice.empty)) ?? false).toBe(false)
+  expect(ed.view.someProp('handlePaste', (f) => f(ed.view, { clipboardData: { files: [] } } as any, Slice.empty, false)) ?? false).toBe(false)
   const seen: number[] = []
   const { effect } = await import('clarusjs/runtime')
   const stop = effect(() => { seen.push(ed.state.get().selection.from) })
