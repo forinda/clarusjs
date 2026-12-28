@@ -983,8 +983,7 @@ export function parse(source: string, file: string): ParsedFile {
     // $attrs is the directive's own name: an input or a script binding of it would be declared twice
     const input = out.inputs.find((x) => x.name === '$attrs')
     if (input) fail('$attrs is the attributes @attrs takes: name this input otherwise', input.nameStart)
-    const bound = out.script && /(?:^|[^\w$.])(?:const|let|var|function|class)\s+(?:\{[^}]*)?\$attrs(?![\w$])/.exec(out.script.code)
-    if (bound) fail('$attrs is the attributes @attrs takes: name this binding otherwise', out.script!.start + bound.index + bound[0].lastIndexOf('$attrs'))
+    // (a script binding of it: ir.ts, which reads the script's top-level declarations)
   }
   return out
 }

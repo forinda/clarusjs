@@ -73,3 +73,10 @@ test('siteAddress: a page at the site\'s address, under its base too (#1886 revi
   expect(root.siteAddress('https://acme.test', '/guide/next')).toBe('https://acme.test/guide/next')
   expect(root.siteAddress('https://acme.test', '/')).toBe('https://acme.test')
 })
+
+test('siteAddress: an asset base that is a URL (a CDN) moves no page: pages stay at the site\'s root (#1886 review)', async () => {
+  vi.stubEnv('BASE_URL', 'https://cdn.example.com/docs/')
+  vi.resetModules()
+  const { siteAddress } = await import('../src/keys.ts')
+  expect(siteAddress('https://acme.test', '/guide/next')).toBe('https://acme.test/guide/next')
+})

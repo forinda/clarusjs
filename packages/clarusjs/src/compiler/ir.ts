@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, checkServerGlobals, importedAs, lensesOfState, sharedStore, exprKind, firstStatement, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, useIds, type Signals } from './script.ts'
+import { analyzeScript, scriptDeclarations, checkServerGlobals, importedAs, lensesOfState, sharedStore, exprKind, firstStatement, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, useIds, type Signals } from './script.ts'
 import { propLocal } from './shared.ts'
 
 /** An expression without the parentheses around it: `( (i) )` is `i` (a name in parentheses is the same key). */
@@ -229,6 +229,13 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // Vite's base for root-relative URL attributes; none at '/' (the output is then exactly as without one).
   const base = options.base && options.base !== '/' ? options.base : undefined
   const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
+  // $attrs is @attrs's own name: a top-level binding of it in the script (an import too) would be declared twice
+  if (parsed.attrs?.name === '$attrs' && parsed.script) {
+    let declared: ReturnType<typeof scriptDeclarations> = []
+    try { declared = scriptDeclarations(parsed.script.code) } catch { /* the script's own error comes later, located */ }
+    const bound = declared.find((d) => d.name === '$attrs')
+    if (bound) fail('$attrs is the attributes @attrs takes: name this binding otherwise', parsed.script.start + bound.start)
+  }
   preloadAssets(parsed)
   // An inner @for's $index on an outer loop's list (#585): the wrong row, silently.
   const outer = outerIndexIn(parsed.nodes)

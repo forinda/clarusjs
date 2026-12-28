@@ -183,3 +183,12 @@ test('@attrs with a lowercase name declared as a type is that type, wherever it 
   expect(err('@attrs\n@input $attrs: string\n<div [...]="$attrs"></div>\n')).toMatch(/f\.tscl:2:\d+ .*\$attrs/)
   expect(err('@attrs\n<script>\n  const $attrs = 1\n</script>\n<div [...]="$attrs"></div>\n')).toMatch(/f\.tscl:3:\d+ .*\$attrs/)
 })
+
+test('the $attrs clash is a real top-level binding only: not a comment, a string or an inner scope (#1886 review)', () => {
+  const ok = (script: string) => compile(`@attrs\n<script>\n${script}\n</script>\n<div [...]="$attrs"><button (click)="go()">b</button></div>\n`, { file: 'f.tscl', target: 'server', clientUrl: '/f.js' })
+  for (const s of ['// const $attrs = 1\nfunction go() {}', 'const text = "const $attrs = 1"\nfunction go() { return text }', 'function label($attrs) { return $attrs }\nfunction go() { const $attrs = 1; return label($attrs) }']) {
+    expect(() => ok(s), s).not.toThrow()
+  }
+  expect(() => ok('import { $attrs } from "./x.js"\nfunction go() {}')).toThrow(/f\.tscl:3:\d+ .*\$attrs/)
+  expect(() => ok('const $attrs = 1\nfunction go() {}')).toThrow(/f\.tscl:3:7 .*\$attrs/)
+})

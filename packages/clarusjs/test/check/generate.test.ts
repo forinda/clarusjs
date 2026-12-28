@@ -1478,3 +1478,18 @@ test('defAttrs<T>() review cases, second round (#1886): index signatures beside 
     expect.stringMatching(/^src\/pages\/index\.tscl:8:\d+ /),
   ])
 })
+
+test('defAttrs<T>() with a type imported by default or inline is checked on the parent, as with import type { T } (#1886 review)', () => {
+  const types = 'type Field = { subs: number }\nexport default Field\nexport type { Field }\n'
+  const comp = (imp: string) => `<script lang="ts">\n  ${imp}\n  const attrs = defAttrs<Field>()\n</script>\n<div [...]="attrs"></div>\n`
+  const errors = check({
+    'src/components/types.ts': types,
+    'src/components/a.tscl': comp("import type Field from './types.ts'"),
+    'src/components/b.tscl': comp("import { type Field } from './types.ts'"),
+    'src/pages/index.tscl': "@import a from '../components/a.tscl'\n@import b from '../components/b.tscl'\n<main>\n  <a [subs]=\"'bad'\" />\n  <b />\n</main>\n",
+  })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/pages\/index\.tscl:4:\d+ .*'string' is not assignable to type 'number'/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:5:\d+ .*'subs' is missing/),
+  ])
+})

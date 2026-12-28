@@ -346,7 +346,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // __cl_AttrsOf (below), since the compiler can't. Any tag defAttrs<'div'>() takes is the global attributes at least.
   // A type that reads a script value (typeof config, or a script type that does: those stay in the script) can't be
   // read out here: the parent's tag is open, as defAttrs()'s alone, and the component's variable is typed by it inside.
-  const scriptTypes = parsed.script?.ts ? [...parsed.script.ts.matchAll(/\b(?:type|interface)\s+([\w$]+)/g)].map((m) => m[1]!) : []
+  // (declarations only, at a statement's start and followed by = < or {: not `import type T` or `{ type T }`)
+  const scriptTypes = parsed.script?.ts ? [...parsed.script.ts.matchAll(/(?:^|[;{}\n])\s*(?:export\s+)?(?:declare\s+)?(?:type|interface)\s+([\w$]+)\s*(?:[=<{]|extends\b)/g)].map((m) => m[1]!) : []
   const hoisted = new Set((parsed.script?.typeDecls ?? []).map((d) => /\b(?:type|interface)\s+([\w$]+)/.exec(d.text)?.[1]))
   const inScript = !!parsed.attrs?.type && (/\btypeof\b/.test(parsed.attrs.type) || scriptTypes.some((n) => !hoisted.has(n) && new RegExp(`(^|[^\\w$])${n.replace(/\$/g, '\\$')}([^\\w$]|$)`).test(parsed.attrs!.type!)))
   const typed = inScript ? undefined : parsed.attrs?.type

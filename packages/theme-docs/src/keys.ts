@@ -23,7 +23,8 @@ export function readKey(storage: Pick<Storage, 'getItem'>, key: string): string 
  * keeps it once). The home page at the root is `siteUrl` itself, as the TechArticle always wrote it.
  */
 export function siteAddress(siteUrl: string, path: string): string {
-  const b = base().replace(/\/$/, '')
+  // An http(s) base moves the assets only: pages stay at the site's root (as the server's canonical URLs do)
+  const b = /^https?:/i.test(base()) ? '' : base().replace(/\/$/, '')
   const within = b && (path === b || path.startsWith(`${b}/`)) ? path : `${b}${path}`
   return `${siteUrl.replace(/\/$/, '')}${within === '/' ? '' : within}`
 }
