@@ -1416,3 +1416,16 @@ test('defAttrs<T>() with an element interface, an imported alias and extra membe
     expect.stringMatching(/^src\/pages\/index\.tscl:10:\d+ .*not assignable to type 'never'/),
   ])
 })
+
+test('@attrs T without a script: typed as defAttrs<T>() is, and $attrs only where it\'s declared', () => {
+  const types = 'export type Field = HTMLInputElement & { subs: number }\n'
+  const field = `@import type { Field } from './types.ts'\n@input label: string = ''\n@attrs Field\n<div><b>{{ label }} {{ $attrs.subs.toFixed(0) }} {{ $attrs.nope }}</b><input [...]="$attrs" /></div>\n`
+  const plain = '<div [...]="$attrs"></div>\n'
+  const page = `@import field from '../components/field.tscl'\n<main>\n  <field label="L" placeholder="p" [subs]="3" />\n  <field [subs]="'x'" />\n</main>\n`
+  const errors = check({ 'src/components/types.ts': types, 'src/components/field.tscl': field, 'src/components/plain.tscl': plain, 'src/pages/index.tscl': page })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/components\/field\.tscl:4:\d+ .*'nope' does not exist/),
+    expect.stringMatching(/^src\/components\/plain\.tscl:1:\d+ .*'\$attrs'/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:4:\d+ .*'string' is not assignable to type 'number'/),
+  ])
+})

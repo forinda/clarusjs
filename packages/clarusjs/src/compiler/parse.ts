@@ -217,6 +217,7 @@ export function parse(source: string, file: string): ParsedFile {
     for (const e of made.events) out.events.push({ ...e, start: start + e.start, nameStart: start + e.nameStart, typeStart: start + e.typeStart })
     if (made.props) out.props = { ...made.props, nameStart: start + made.props.nameStart }
     if (made.emitStart !== undefined) out.emitStart = start + made.emitStart
+    if (made.attrs && out.attrs) throw new ClarusError('@attrs and defAttrs() both take the passed attributes: use one', file, source, start + made.attrs.start)
     if (made.attrs) out.attrs = { ...made.attrs, nameStart: start + made.attrs.nameStart, start: start + made.attrs.start, ...(made.attrs.tagStart !== undefined ? { tagStart: start + made.attrs.tagStart } : {}), ...(made.attrs.typeStart !== undefined ? { typeStart: start + made.attrs.typeStart } : {}) }
   }
   const old = (made: ReturnType<typeof factories>, start: number) => (made.old.length ? { oldFactories: made.old.map((o) => ({ name: o.name, start: start + o.start })) } : {})
@@ -310,6 +311,13 @@ export function parse(source: string, file: string): ParsedFile {
       const nameStart = lineStart + line.indexOf(d![1]!, 6)
       const typeStart = d![2] ? lineStart + line.lastIndexOf(d![2]!) : nameStart
       out.events.push({ name: d![1]!, type: d![2] ?? 'void', start: i, nameStart, typeStart })
+    }
+    else if ((m = /^@attrs(?:\s+(\S[\s\S]*?))?\s*$/.exec(line))) {
+      // @attrs [tag | type]: defAttrs() without a script; the template places them with [...]="$attrs"
+      if (out.attrs) fail(out.attrs.name === '$attrs' ? 'a component has one @attrs' : '@attrs and defAttrs() both take the passed attributes: use one', i)
+      const t = m[1]
+      const at = t ? lineStart + line.indexOf(t, 6) : i
+      out.attrs = { name: '$attrs', nameStart: i, start: i, ...(t && /^[a-z][a-z0-9-]*$/.test(t) ? { tag: t, tagStart: at } : t ? { type: t, typeStart: at } : {}) }
     }
     else if ((m = /^@extends(?:\s+(\S+))?\s*$/.exec(line))) {
       if (out.extends) fail('a component has one @extends', i)

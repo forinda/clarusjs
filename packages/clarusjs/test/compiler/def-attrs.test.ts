@@ -108,3 +108,21 @@ test('in a plain JavaScript script, the names defProps() destructures are the pr
   expect(html).toContain('<label>L 3</label>')
   expect(html.match(/<input[^>]*>/)![0]).toBe('<input placeholder="p" data-x="1">')
 })
+
+test('@attrs, without a script: every name that isn\'t an @input, placed by [...]="$attrs", with a tag, a type or nothing', async () => {
+  for (const t of ['', ' input', ' HTMLInputElement & { subs: number }', ' Field']) {
+    const src = `@import type { Field } from './types.ts'\n@input label: string = ''\n@attrs${t}\n<div class="field"><label>{{ label }}</label><input [...]="$attrs" /></div>\n`
+    const html = await render(src, '<my-field label="L" placeholder="p" subs="3" data-x="1" />')
+    expect(html, t).toContain('<label>L</label>')
+    expect(html.match(/<input[^>]*>/)![0], t).toBe('<input placeholder="p" subs="3" data-x="1">')
+    // Still stateless: nothing ships.
+    expect(compile(src, { file: 'field.tscl', target: 'client' }).code.trim(), t).toBe('export {}')
+  }
+})
+
+test('@attrs is one per component, and not with defAttrs() or @extends', () => {
+  const err = (src: string) => { try { compile(src, { file: 'f.tscl', target: 'server', clientUrl: '/f.js' }) } catch (e) { return String(e) } }
+  expect(err('@attrs\n@attrs\n<div [...]="$attrs"></div>\n')).toMatch(/f\.tscl:2:1 .*one @attrs/)
+  expect(err('@attrs\n<script lang="ts">\n  const a = defAttrs()\n</script>\n<div [...]="a"></div>\n')).toMatch(/@attrs.*defAttrs\(\)|defAttrs\(\).*@attrs/)
+  expect(err('@extends button\n@attrs\n<button [...]="$attrs"></button>\n')).toMatch(/@extends/)
+})
