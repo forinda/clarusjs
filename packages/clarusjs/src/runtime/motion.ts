@@ -378,14 +378,18 @@ export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyO
       }
       void document.body.offsetHeight // the inverse transforms take effect before the move starts
       const cls = `${name}-move`
-      for (const [el, , , t, d] of moved) {
+      for (const m of moved) {
+        const [el, , , t, d] = m
         el.classList.add(cls)
         el.style.transform = t!
         el.style.transitionDuration = d!
+        // #912 P8: a move started while this one runs cancels its transition, ending the wait below: only the row's
+        // latest move (its entry here) takes the class off, else the newer move would jump to its end.
+        ;(el as { __cl_m?: object }).__cl_m = m
         void (async () => {
           await nextFrame()
           await capped(settled(el), 5000)
-          el.classList.remove(cls)
+          if ((el as { __cl_m?: object }).__cl_m == m) el.classList.remove(cls)
         })()
       }
     },
