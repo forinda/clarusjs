@@ -326,8 +326,7 @@ attribute-like props a component doesn't declare (`id`, `role`, `tabindex`, `hid
 by the server (`passed()`, `passedHtml()`). Since 0.38 a passed attribute wins over the one the root writes itself and
 is added after the root's own `[...]` (#830 P3/P4); `style` and ARIA id lists merge. An island ships the passed values
 its root's own bindings would overwrite in its props as `__cl_attrs` (`shipAttrs()`), so the browser keeps them. A plain
-`<style>` and `<style global>` are global, plain CSS
-(a plain one warns, for one minor version, since it used to be scoped). In a
+`<style>` and `<style global>` are global, plain CSS (a plain one used to be scoped; it gives no warning). In a
 build, a page links one stylesheet with the styles of the components it uses (its layouts', and everything they
 reach), in the order dev links them one by one, plus those of components no page reaches (views for `render(name)`);
 pages that use the same components share it (#824 P1); client routes share one (their shell links every one's), and the
