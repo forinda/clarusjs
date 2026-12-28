@@ -90,6 +90,21 @@ Nothing here has a date. Order within a section is rough priority.
 - **An app's own MCP server:** `createMcpServer()`, `mcpEndpoint()` and `defineTool()`, and a recipe with an e2e test (#1342, #872 P6, P14).
 - **The clarusjs MCP tools:** `compile` and `check` from the project's own clarusjs, better `docs_search` ranking, capped output, `check` on chosen files, new `routes`, `ships`, `component_api` and `migrate` tools, a dev-server bridge, Markdown for each docs page, and a test that the installed guidance keeps up with each minor (#873 P2, P3, P5–P7, P9–P17).
 
+## Build and dev speed
+
+- **A persistent cache** for compiles and Markdown conversions between runs, keyed by content and options (#887 P5, #889 P6).
+- **Fewer repeated runs:** the config analysis once per build, and an incremental page graph in dev (#887 P7, P8).
+- **Edits without reloads:** a stateless component, page or layout edit re-renders in place (server fragment HMR), `+layout.load.ts`, guards and loaders re-render instead of reloading, and page-level form values and scroll survive an edit (#889 P7, P8, P12).
+- **A prebundled client runtime** when clarusjs comes from npm (#889 P9).
+
+## Testing
+
+- **Testing routes:** `createTestApp()` for requesting a route in process, context factories for unit tests, `app.render(page, { params, data })`, prerender assertions and an adapter smoke helper (#892 P1–P5).
+- **In a real browser:** mounting a component in Vitest browser mode with its scoped CSS, a Playwright component-testing adapter, stories, and axe scoped to the component (#900).
+- **Template lines in traces and coverage:** holes and `@if`/`@for` branches mapped to their template lines, like scripts already are (#894·1, ·3).
+- **A project scaffolder** with a component test, a Playwright spec and a CI file (#894·6).
+- **A Testing Library adapter** for `clarusjs/testing`, if asked for (#893 P4).
+
 ## Devtools
 
 - **Live state:** editing an island's state from the panel, a dev-only registry of signals and effects with who wrote each value, effect run counts and a timeline of attaches, effects and navigations (#855 P2, #853 phase 5).
@@ -107,6 +122,7 @@ Nothing here has a date. Order within a section is rough priority.
 - **Type-aware linting on TypeScript 7.1**, once typescript-eslint supports it (#342).
 - **Flow trace:** the docs playground and the dev recorder (#1546 steps 2 and 3).
 - **clarus-bot:** PR checks for AGENTS.md rules (#937).
+- **Faster CI:** more Playwright workers (measured first), path filters for site-only changes, the release job reusing CI's checks, one root Vitest run, the slowest test files split, a lighter Node 22 leg and cached browsers (#891 P3, P5–P8, P10, P11).
 
 ## Security
 
