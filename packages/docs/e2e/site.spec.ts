@@ -198,6 +198,17 @@ test('a server-side @if in the layout: docs pages get the sidebar and breadcrumb
   await expect(page.locator('main.td-home')).toHaveCount(1)
 })
 
+test('the crumb is structured data too: a BreadcrumbList from the section to the page, at the site\'s address', async ({ page }) => {
+  await page.goto('/guide/islands')
+  const lists = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((t) => JSON.parse(t)).filter((l) => l['@type'] === 'BreadcrumbList')
+  expect(lists).toHaveLength(1)
+  const items = lists[0].itemListElement as { position: number; name: string; item: string }[]
+  expect(items.slice(0, 2).map((i) => i.name)).toEqual(['Guide', 'Interactivity'])
+  expect(items[2]!.name).toBeTruthy()
+  expect(items.map((i) => i.position)).toEqual([1, 2, 3])
+  expect(items.at(-1)!.item).toMatch(/^https:\/\/[^/]+\/guide\/islands$/)
+})
+
 test('home: the list island adds and removes rows by key, with @empty', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (err) => errors.push(err.message))
