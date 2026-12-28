@@ -148,6 +148,11 @@ test('trail: the crumb as links for a BreadcrumbList: the section, the group (at
   expect(trail(sections, '/components/menu', 'Menu')).toEqual([{ name: 'Components', href: '/components/dialog' }, { name: 'Menu', href: '/components/menu' }])
   expect(trail(sections, '/components/dialog', 'Dialog')).toEqual([])
   expect(trail(sections, '/elsewhere', 'X')).toEqual([])
+  // The section's own page, wherever the sidebar lists it, has none; a group's first page is past empty groups (#1886 review)
+  const home: Section[] = [{ key: 'g', title: 'Guide', href: '/g/home', groups: [{ title: 'Start', items: [{ title: 'Intro', href: '/g/intro' }, { title: 'Home', href: '/g/home' }] }] }]
+  expect(trail(home, '/g/home', 'Home')).toEqual([])
+  const nested: Section[] = [{ key: 'g', title: 'Guide', href: '/g', groups: [{ title: 'Start', items: [{ title: 'Empty', items: [] }, { title: 'Intro', href: '/g/intro' }, { title: 'End', href: '/g/end' }] }] }]
+  expect(trail(nested, '/g/end', 'End')).toEqual([{ name: 'Guide', href: '/g' }, { name: 'Start', href: '/g/intro' }, { name: 'End', href: '/g/end' }])
   // A group starting at the section's page: the section stands for it
   expect(trail([{ key: 'g', title: 'Guide', href: '/g/a', groups: [{ title: 'Basics', items: [{ title: 'A', href: '/g/a' }, { title: 'B', href: '/g/b' }] }] }], '/g/b', 'B')).toEqual([{ name: 'Guide', href: '/g/a' }, { name: 'B', href: '/g/b' }])
 })

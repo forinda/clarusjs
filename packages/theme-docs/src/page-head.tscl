@@ -1,7 +1,7 @@
 {{-- The <head> of every theme page: the saved theme before the first paint, the title and description, JSON-LD. --}}
 <script lang="ts">
   import type { ThemeConfig } from './nav.ts'
-  import { isHome } from './keys.ts'
+  import { isHome, siteAddress } from './keys.ts'
   import { updatedOf, trail } from './nav.ts'
   import { breadcrumbs } from 'clarusjs/seo'
   const props = defProps<{
@@ -52,12 +52,12 @@
 --}}
 @if (props.config.siteUrl) {
   <script type="application/ld+json">
-    {{ { '@context': 'https://schema.org', '@type': 'TechArticle', headline: props.title, description: props.description, url: `${props.config.siteUrl}${props.url === '/' ? '' : props.url}`, ...(updatedOf(props.config, props.source || props.url || '/') ? { dateModified: updatedOf(props.config, props.source || props.url || '/')!.iso } : {}), author: { '@type': 'Organization', name: props.config.brand.text, url: props.config.siteUrl }, ...(props.config.image ? { image: /^\/(?!\/)/.test(props.config.image) ? `${props.config.siteUrl}${props.config.image}` : props.config.image } : {}) } }}
+    {{ { '@context': 'https://schema.org', '@type': 'TechArticle', headline: props.title, description: props.description, url: siteAddress(props.config.siteUrl, props.url ?? '/'), ...(updatedOf(props.config, props.source || props.url || '/') ? { dateModified: updatedOf(props.config, props.source || props.url || '/')!.iso } : {}), author: { '@type': 'Organization', name: props.config.brand.text, url: props.config.siteUrl }, ...(props.config.image ? { image: /^\/(?!\/)/.test(props.config.image) ? `${props.config.siteUrl}${props.config.image}` : props.config.image } : {}) } }}
   </script>
 }
 {{-- The crumb as a BreadcrumbList (section, group, page), at the site's address: none on a section's own page. --}}
 @if (props.config.siteUrl && trail(props.config.sections, props.url ?? '/', props.title).length) {
   <script type="application/ld+json">
-    {{ breadcrumbs(trail(props.config.sections, props.url ?? '/', props.title).map((s) => ({ name: s.name, url: `${props.config.siteUrl}${s.href}` }))) }}
+    {{ breadcrumbs(trail(props.config.sections, props.url ?? '/', props.title).map((s) => ({ name: s.name, url: siteAddress(props.config.siteUrl!, s.href) }))) }}
   </script>
 }

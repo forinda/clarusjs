@@ -341,8 +341,8 @@ export function crumb(sections: readonly Section[], path: string): string {
 export function trail(sections: readonly Section[], path: string, title: string): { name: string; href: string }[] {
   const section = sections.find((s) => s.key === sectionKey(sections, path))
   const group = section?.groups.find((g) => holds(g, path))
-  if (!section || !group) return []
-  const first = (g: Group): string => { const i = g.items[0]; return !i ? '' : isGroup(i) ? first(i) : i.href }
+  if (!section || !group || path === section.href) return []
+  const first = (g: Group): string => pagesIn(g.items)[0]?.href ?? ''
   const steps = [{ name: section.title, href: section.href }, ...(group.title === section.title || first(group) === section.href ? [] : [{ name: group.title, href: first(group) }]), { name: title, href: path }]
   const kept = steps.filter((step, i) => step.href && !steps.slice(i + 1).some((later) => later.href === step.href))
   return kept.length > 1 ? kept : []
