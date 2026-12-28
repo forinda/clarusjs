@@ -67,7 +67,7 @@ Releases are automated from `main` (see RELEASE.md): never run `npm publish` or 
 
 ## Rules
 
-- **Stable syntax.** The template syntax and the script form (`defProps()`, `defModel()`, `defEvents()`, `defContext()`) change only additively, or with `clarusjs migrate` support and a deprecation lasting at least one minor version, marked **Breaking** in the changeset. The script form is primary: docs, examples and new parts declare a component's API in `<script lang="ts">`; the API directives (`@input`, `@model`, `@event`, `@context`) stay supported as the alternative.
+- **Stable syntax.** The template syntax and the script form (`defProps()`, `defModel()`, `defEvents()`, `defContext()`, `defAttrs()`) change only additively, or with `clarusjs migrate` support and a deprecation lasting at least one minor version, marked **Breaking** in the changeset. The script form is primary: docs, examples and new parts declare a component's API in `<script lang="ts">`; the API directives (`@input`, `@model`, `@event`, `@context`, `@attrs`) stay supported as the alternative.
 - **Compiler is pure.** `src/compiler/` takes strings and returns strings: no `fs`, no Vite imports.
 - **ESTree only.** Treat acorn output as plain ESTree so the parser can be swapped (e.g. `oxc-parser`).
 - **Server code never reaches the client.** Client modules must not import `render`, `clarusjs/runtime/server` or loaders.
