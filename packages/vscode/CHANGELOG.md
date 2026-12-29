@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A component imported by a relative path from outside `src/` is type-checked, not reported as a missing module (#2022).
 - A `verbatim` element's closing tag may have space before its `>` (as Format Document lays it out), so formatting no longer changes what follows a code sample (#2020).
 - A file saved with a UTF-8 byte order mark reads as without one: its first line's directive is highlighted and checked, not a false "one root element" error (#2019).
 - A `<cl-head>` inside an interactive component's `@if`, `@for` or `@await` is a warning at the tag: when the browser renders that block again, its tags land in the body, not `<head>` (#1955).

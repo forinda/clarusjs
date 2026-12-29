@@ -90,7 +90,7 @@ type N = { type: string; start: number; end: number; [key: string]: any }
  * `layouts`: a page's folder and config layouts (#847), outermost first, as import specifiers (the plugin's root paths):
  * each top-level @slot fill is the innermost one's with its slot, as the build wraps it (#850).
  */
-export function generateTs(source: string, file: string, options: { loader?: string; componentSuffix?: string; components?: ComponentNames; layouts?: string[]; parsed?: ParsedFile } = {}): { code: string; mappings: Mapping[]; loaderSpan?: [number, number]; fills: Fill[]; events: Fill[] } {
+export function generateTs(source: string, file: string, options: { loader?: string; componentSuffix?: string; components?: ComponentNames; layouts?: string[]; parsed?: ParsedFile; /** @internal check: the specifier a component import is typed from, when not its own (#2022) */ importOf?: (from: string) => string | undefined } = {}): { code: string; mappings: Mapping[]; loaderSpan?: [number, number]; fills: Fill[]; events: Fill[] } {
   const parsed = options.parsed ?? parse(source, file)
   const outer = outerIndexIn(parsed.nodes) // an inner @for's $index on an outer list (#585), as the compiler reports it
   if (outer) throw new ClarusError(outer.message, file, source, outer.start)
@@ -255,7 +255,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // default stays the innermost layout's alone (the build never routes it outward: #1732 review)
   // exported: only a page with a top-level @slot fill reads it, and noUnusedLocals never reports an export (#1858)
   if (chain.length) emit(`export type ${alias(LAYOUT)}_S = ${chain.reduce((m, _, k) => (k ? `Omit<${m}, keyof ${alias(LAYOUT)}${k}_S | 'default'> & ${alias(LAYOUT)}${k}_S` : `${alias(LAYOUT)}0_S`), '')}\n`)
-  for (const imp of parsed.imports) emit(`import type { Inputs as ${alias(imp.name)}, Island as ${alias(imp.name)}_Is, Models as ${alias(imp.name)}_M, Events as ${alias(imp.name)}_E, Attrs as ${alias(imp.name)}_A, DomEvents as ${alias(imp.name)}_D, DomEventMap as ${alias(imp.name)}_DM, Slots as ${alias(imp.name)}_S } from ${JSON.stringify(`${imp.from}${options.componentSuffix ?? '.ts'}`)}\n`)
+  for (const imp of parsed.imports) emit(`import type { Inputs as ${alias(imp.name)}, Island as ${alias(imp.name)}_Is, Models as ${alias(imp.name)}_M, Events as ${alias(imp.name)}_E, Attrs as ${alias(imp.name)}_A, DomEvents as ${alias(imp.name)}_D, DomEventMap as ${alias(imp.name)}_DM, Slots as ${alias(imp.name)}_S } from ${JSON.stringify(options.importOf?.(imp.from) ?? `${imp.from}${options.componentSuffix ?? '.ts'}`)}\n`)
   for (const d of parsed.dataImports) {
     emit('import ')
     copy(d.clause, d.clauseStart)
