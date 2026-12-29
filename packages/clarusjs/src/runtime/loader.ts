@@ -81,8 +81,9 @@ function replay(recorded: ReturnType<typeof record>): void {
 function schedule(el: Element, go: () => void): void {
   const mode = el.getAttribute('a') ?? 'load'
   if (mode === 'idle') {
-    const idle = (globalThis as { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback
-    if (idle) idle(go)
+    const idle = (globalThis as { requestIdleCallback?: (cb: () => void, o: { timeout: number }) => number }).requestIdleCallback
+    // At most 2 s later (#1971): a page that is never idle (an animation, a busy main thread) still attaches it
+    if (idle) idle(go, { timeout: 2000 })
     else setTimeout(go, 200)
   } else if (mode === 'visible' && typeof IntersectionObserver === 'function') {
     const io = new IntersectionObserver((entries) => {

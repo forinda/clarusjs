@@ -232,3 +232,15 @@ test('#1857 review: a kept island whose import failed retries with the new page\
   expect(attach.mock.calls[0]![2]).toEqual({ rows: ['old'] }) // fragment navigation keeps its s
   error.mockRestore()
 })
+
+test('#1971: attach="idle" asks for idle time with a 2 s cap, so a page that is never idle still attaches it', async () => {
+  const calls: unknown[] = []
+  vi.stubGlobal('requestIdleCallback', (cb: () => void, o: unknown) => { calls.push(o); cb() })
+  try {
+    document.body.innerHTML = '<cl-island c="later" src="/later.js" p="{}" a="idle"></cl-island>'
+    const attach = vi.fn()
+    attachAll(document, async () => ({ attach }))
+    await vi.waitFor(() => expect(attach).toHaveBeenCalledOnce())
+    expect(calls).toEqual([{ timeout: 2000 }])
+  } finally { vi.unstubAllGlobals() }
+})
