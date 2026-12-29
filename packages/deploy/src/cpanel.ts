@@ -83,7 +83,7 @@ export function htaccess({ client, base, readHeaders }: Pick<SiteBuild, 'client'
   for (const line of existsSync(redirects) ? readFileSync(redirects, 'utf8').split('\n') : []) {
     const [from, to, status = '301'] = line.trim().split(/\s+/)
     if (!from?.startsWith('/') || !to || /[*:]/.test(from) || !/^30[1278]$/.test(status)) continue
-    out.push(`RewriteCond %{REQUEST_URI} ^${escape(from.replace(/\/$/, '') || '/')}/?$`, `RewriteRule ^ ${to} [R=${status},L]`)
+    out.push(`RewriteCond %{REQUEST_URI} ^${escape(from.replace(/\/$/, '') || '/')}/?$`, `RewriteRule ^ ${to.replace(/[%$]/g, '\\$&')} [R=${status},NE,L]`)
   }
   out.push(
     // /x/ → /x (the base's own / stays), then /x serves x/index.html, and the base without its slash its index
