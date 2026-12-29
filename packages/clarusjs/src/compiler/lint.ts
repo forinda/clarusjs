@@ -376,11 +376,17 @@ export const lintRules: LintRuleDef[] = [
         const is = (i: number, label: string, value?: string) => tokens[i]?.type.label === label && (value === undefined || tokens[i]!.value === value)
         const dot = (i: number) => is(i, '.') || is(i, '?.')
         for (let i = 0; i < tokens.length; i++) {
-          // process.env[.NAME], not obj.process.env
-          if (is(i, 'name', 'process') && !dot(i - 1) && dot(i + 1) && is(i + 2, 'name', 'env')) {
-            const name = dot(i + 3) && is(i + 4, 'name') ? String(tokens[i + 4]!.value) : undefined
+          // process.env[.NAME], also through globalThis (window, self, global), as process['env'], or the whole process
+          // taken (const { env } = process): not obj.process.env, typeof process or process.versions (#1948)
+          const global = dot(i - 1) && is(i - 2, 'name') && /^(globalThis|window|self|global)$/.test(String(tokens[i - 2]!.value)) && !dot(i - 3)
+          if (is(i, 'name', 'process') && (!dot(i - 1) || global)) {
+            const from = global ? i - 2 : i
+            const bracket = (j: number) => is(j, '[') && is(j + 1, 'string', 'env') && is(j + 2, ']') ? j + 3 : 0
+            const after = dot(i + 1) && is(i + 2, 'name', 'env') ? i + 3 : bracket(i + 1) || (is(i + 1, '?.') && bracket(i + 2))
+            if (!after && !(is(from - 1, '=') && !dot(i + 1) && !is(i + 1, '['))) continue
+            const name = after && dot(after) && is(after + 1, 'name') ? String(tokens[after + 1]!.value) : undefined
             if (name === 'NODE_ENV') continue // Vite replaces it
-            report(start + tokens[i]!.start, `process.env runs in the browser here, where it doesn't exist: read ${name ?? 'it'} in <script server> or a load(), or name it ${envPrefix[0]}${name ?? 'NAME'} to send it to the browser`)
+            report(start + tokens[from]!.start, `process.env runs in the browser here, where it doesn't exist: read ${name ?? 'it'} in <script server> or a load(), or name it ${envPrefix[0]}${name ?? 'NAME'} to send it to the browser`)
           }
           // import.meta.env.NAME
           if (is(i, 'import') && dot(i + 1) && is(i + 2, 'name', 'meta') && dot(i + 3) && is(i + 4, 'name', 'env') && dot(i + 5) && is(i + 6, 'name')) {

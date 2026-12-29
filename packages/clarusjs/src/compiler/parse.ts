@@ -971,6 +971,23 @@ export function parse(source: string, file: string): ParsedFile {
   // takes an HTML element's name.
   const kebab = new Map(out.imports.map((imp): [string, string] => [kebabOf(imp.name), imp.name]).filter(([k, name]) => k !== name && k.includes('-')))
   if (kebab.size) renameTags(out.nodes, kebab)
+  // #1915: a name declared twice (two @inputs, an @input and an @model or @context, an @input and a defProps() prop)
+  // would be declared twice in the compiled code; an @event twice is ambiguous. #1916: a __cl_ name is the compiler's.
+  const line = (at: number) => source.slice(0, at).split('\n').length
+  const declaredAt = new Map<string, number>()
+  for (const d of [...out.inputs, ...out.contexts].sort((x, y) => x.nameStart - y.nameStart)) {
+    // (a prop read as props.name is no local of its own: any name, #1474)
+    if (d.name.startsWith('__cl_') && !out.props?.keys.includes(d.name)) fail(`"${d.name}": names starting with __cl_ are the compiler's: rename it`, d.nameStart)
+    const was = declaredAt.get(d.name)
+    if (was !== undefined) fail(`"${d.name}" is declared twice: also at line ${line(was)}`, d.nameStart)
+    declaredAt.set(d.name, d.nameStart)
+  }
+  const sent = new Map<string, number>()
+  for (const e of [...out.events].sort((x, y) => x.nameStart - y.nameStart)) {
+    const was = sent.get(e.name)
+    if (was !== undefined) fail(`@event "${e.name}" is declared twice: also at line ${line(was)}`, e.nameStart)
+    sent.set(e.name, e.nameStart)
+  }
   // #830: an @input (or a destructured prop) is a local, so class or 'data-x' can't be one. const props = defProps<T>()
   // reads props.class: the compiler binds such a prop to a __cl_ local (propLocal).
   for (const i of out.inputs) if (!bindable(i.name) && !out.props?.keys.includes(i.name)) fail(unbindable(i.name), i.nameStart)

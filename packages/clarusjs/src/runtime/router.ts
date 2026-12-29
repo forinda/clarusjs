@@ -7,7 +7,7 @@ import { latest, newRoot, preload, swapped, takeOver } from './navigate.ts'
 import { runScripts } from './scripts.ts'
 
 export type Entry = { p: string; r: string }
-type Page = { render(props: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> } }): string | Promise<string> }
+type Page = { render(props: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> }; l?: 1 }): string | Promise<string> }
 
 /**
  * The route a path belongs to, with its decoded params. Same grammar as the server: whole [param] segments, and a last
@@ -24,7 +24,9 @@ export function matchRoute(table: Entry[], pathname: string): { r: string; param
       // and '/'-joined: one or more non-empty segments, or none for [[...k]] (''); anything else must be equal.
       const hit = want.every((w, i) => {
         const [, all, rest, key = all] = /^\[(?:\[\.{3}([A-Za-z_$][\w$]*)]|(\.{3})?([A-Za-z_$][\w$]*))]$/.exec(w) ?? []
-        if (!key) return w == got[i]
+        // café as /caf%C3%A9 (#1938): as the URL parser writes it, escapes in either case; an escape it doesn't write
+        // (%40 for @) names no page, as on the server
+        if (!key) return w == got[i] || new URL('http://x/' + w).pathname.slice(1) == got[i]?.replace(/%[\da-f]{2}/gi, (m) => m.toUpperCase())
         const tail = got.slice(i, all ?? rest ? (n = got.length) : i + 1)
         // as the server: an escaped slash, backslash or NUL names no route (#896·9): '%%' never decodes, so it throws
         params[key] = decodeURIComponent(tail.join('/').replace(/%(2f|5c|00)/i, '%%'))
@@ -59,7 +61,8 @@ export async function show(
   const [page, props] = await Promise.all([
     load(found.r),
     // <path>/ and <path> both ask for <path>/__data.json. A redirect isn't followed (#1543): it's another page's data.
-    fetch(url.pathname.replace(/[/]*$/, '/__data.json'), { signal, redirect: 'manual' }).then((res) => (res.ok ? res.text() : Promise.reject(res.status))),
+    // The query goes with it (#1935): a guarded route's load() reads it (a prerendered file ignores it)
+    fetch(url.pathname.replace(/[/]*$/, '/__data.json') + url.search, { signal, redirect: 'manual' }).then((res) => (res.ok ? res.text() : Promise.reject(res.status))),
   ])
   // Awaited: a page with @await outside islands renders asynchronously (#838)
   // The data is [build id, props] (#1043; null in dev). A navigation to data from another deploy (this page's render
@@ -68,7 +71,10 @@ export async function show(
   const [b, data] = parse(props) as [string, object]
   const shell = document.getElementById('cl-routes')!.dataset
   if (id && b != shell.build) throw 200
-  const doc = new DOMParser().parseFromString(await page.render(data, undefined, { route: { path: url.pathname, params: found.params } }), 'text/html')
+  // The layouts' path as the server gives it (#1966): without the base or a trailing slash
+  const base = /^https?:/i.test(shell.base ??= '/') ? '' : shell.base.replace(/\/$/, '')
+  const path = (url.pathname == base || url.pathname.startsWith(base + '/') ? url.pathname.slice(base.length) : url.pathname).replace(/(.)\/+$/, '$1') || '/'
+  const doc = new DOMParser().parseFromString(await page.render(data, undefined, { route: { path, params: found.params }, l: 1 }), 'text/html')
   preload(doc, url)
   if (!(await isCurrent())) return false
   // The head stays (its stylesheets are every client page's, linked by the shell); the title gets the site's
@@ -87,8 +93,9 @@ export async function show(
 // added: what swaps put in, committed or not; cur: the committed page's; busy: swaps waiting on their sheets
 let added: Element[] = [], cur: Element[] = [], busy = 0
 // A head tag's key (server/head.ts): two tags with the same one are the same tag. False: never replaced. A meta's media
-// is part of its key: a light and a dark theme-color are two tags (#1188).
-const key = (e: Element) => ((e as HTMLMetaElement).name && (e as HTMLMetaElement).name + e.getAttribute('media')) || e.getAttribute('property') || (e as HTMLLinkElement).rel == 'canonical'
+// is part of its key: a light and a dark theme-color are two tags (#1188); a property a page may repeat (article:tag,
+// og:locale:alternate: head.ts's MANY) has its content in it, so three tags stay three (#1944).
+const key = (e: Element, p = e.getAttribute('property')) => ((e as HTMLMetaElement).name && (e as HTMLMetaElement).name + e.getAttribute('media')) || (p && (/:(tag|author|alternate|actor|director|writer|song|album|musician)$/.test(p) ? p + e.getAttribute('content') : p)) || (e as HTMLLinkElement).rel == 'canonical'
 
 export async function swapIn(doc: Document, template = '%s', isCurrent: () => Promise<boolean> | boolean = () => true): Promise<void> {
   // The page's own tags (data-cl-page) last, so they win over its layouts' whatever the order, as on the server (#850·5)
@@ -115,7 +122,8 @@ export async function swapIn(doc: Document, template = '%s', isCurrent: () => Pr
   busy--
   if (!now) return void (busy || (added.map((e) => cur.includes(e) || e.remove()), (added = [...cur])))
   const root = document.documentElement
-  for (const { name } of [...root.attributes]) root.removeAttribute(name)
+  // the navigation's phase stays on until it ends (#1945): islands still attach after this
+  for (const { name } of [...root.attributes]) name != 'data-cl-navigating' && root.removeAttribute(name)
   for (const { name, value } of [...doc.documentElement.attributes]) root.setAttribute(name, value)
   newRoot(root)
   // its own <title> gets the template (since 0.38, #850·5), but for template="false"; else the document's title does. An empty template is none, as on the server
@@ -182,10 +190,11 @@ if (routes) {
     // A redirect (a guard's, #1545): the data's address, opened, so the browser follows it where a full load of the
     // page would go, to any origin (fetching the target would need CORS from it).
     // ponytail: signed in between the two requests, the visitor sees the data itself; rare, and a reload shows the page.
-    if (!status) return location.replace(location.pathname.replace(/[/]*$/, '/__data.json'))
-    // The site's 404 or 500 page, at this same URL (its title as written); plain text when the site has none.
-    fetch(routes.dataset.base! + (status == 404 ? 404 : 500))
-      .then((res) => (res.ok ? res.text() : Promise.reject()))
+    if (!status) return location.replace(location.pathname.replace(/[/]*$/, '/__data.json') + location.search)
+    // The site's page for the status (404, a guard's 403 or 410: #1949), else its 500 page, at this same URL (its title
+    // as written); plain text when the site has neither.
+    const page = (code: number): Promise<string> => fetch(routes.dataset.base! + code).then((res) => (res.ok ? res.text() : code != 500 ? page(500) : Promise.reject()))
+    page(status > 399 && status < 600 ? status : 500)
       .then((html) => swapIn(new DOMParser().parseFromString(html, 'text/html')), () => { document.body.textContent = 'Could not load page.' })
   })
   // Later navigations to client routes.

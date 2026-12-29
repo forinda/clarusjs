@@ -600,14 +600,17 @@ function renderer(options: MarkdownOptions): Md {
   // Headings get an id and an anchor link; ids are unique within the page.
   md.core.ruler.push('cl_anchors', (state) => {
     const used = new Set<string>()
+    // #1970: ids written out ({#intro-1}) are reserved first, so a made one never takes one and pushes it to -1-1
+    const written = new Set(state.tokens.flatMap((t) => (t.type === 'heading_open' && (t.meta as { id?: string } | null)?.id ? [(t.meta as { id: string }).id] : [])))
     const wraps: [(typeof state.tokens)[number], (typeof state.tokens)[number]][] = []
     state.tokens.forEach((token, i) => {
       if (token.type !== 'heading_open') return
       const inline = state.tokens[i + 1]!
       const text = textOf(inline.children).trim()
-      const base = (token.meta as { id?: string } | null)?.id ?? (options.slugify ?? slugify)(text)
+      const own = (token.meta as { id?: string } | null)?.id
+      const base = own ?? (options.slugify ?? slugify)(text)
       let id = base
-      for (let n = 1; used.has(id); n++) id = `${base}-${n}`
+      for (let n = 1; used.has(id) || (!own && written.has(id)); n++) id = `${base}-${n}`
       used.add(id)
       token.attrSet('id', id)
       token.attrSet('tabindex', '-1')
@@ -766,8 +769,10 @@ export default function markdown(options: MarkdownOptions = {}): Source & Clarus
     toTscl(code, file, context) {
       const { route } = context
       // ---\nyaml\n---: the page's frontmatter.
-      const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(code)
-      const data = validateFrontmatter((front ? parseYaml(front[1]!) : null) ?? {}, options.schema, file, context.root)
+      // #1970: a byte-order mark first (some editors on Windows save one) is no text; an empty block (---\n---) is none
+      if (code.charCodeAt(0) === 0xfeff) code = code.slice(1)
+      const front = /^---\r?\n(?:([\s\S]*?)\r?\n)?---(?:\r?\n|$)/.exec(code)
+      const data = validateFrontmatter((front?.[1] ? parseYaml(front[1]) : null) ?? {}, options.schema, file, context.root)
       // Snippets and includes first: what they bring in is Markdown like the rest of the page.
       let body = expand(front ? code.slice(front[0].length) : code, file, context)
       // @import lines at the top pass through, so components can be used in the Markdown.

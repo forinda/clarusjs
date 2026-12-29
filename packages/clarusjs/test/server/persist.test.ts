@@ -42,3 +42,13 @@ test('shared(store) in an island renders the cookie value too: the browser resto
   expect(await r()).toContain('<i>light</i>')
   expect(theme.initial).toBe('light') // outside a request: the store's own
 })
+
+test("#1903: persist(from(store, { get, set })) in a cookie renders the request's cookie value", async () => {
+  const { from } = await import('../../src/runtime/interop.ts')
+  let v = 'light'
+  const store = { subscribe: () => () => {} }
+  const mode = persist(from(store, { get: () => v, set: (x: string) => { v = x } }), 'mode', { storage: 'cookie' })
+  const s = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => `<i>${mode.get()}</i>` }) }, { modes: { '/': 'server' } })
+  const r = await s.fetch(new Request('https://x.test/', { headers: { cookie: `mode=${encodeURIComponent('[0,"dark"]')}` } }))
+  expect(await r.text()).toContain('<i>dark</i>')
+})

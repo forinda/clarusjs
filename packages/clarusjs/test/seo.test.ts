@@ -92,3 +92,10 @@ test('in a page: the JSON-LD script holds the builder\'s object, written safely 
   expect(data).not.toContain('</script')
   expect(JSON.parse(data)).toEqual({ '@context': 'https://schema.org', '@type': 'Article', headline: 'Closing </script> tags', datePublished: '2026-11-27', author: { '@type': 'Person', name: 'Ada' } })
 }, 120_000)
+
+test('#1958: breadcrumbs([]) is refused; an invalid Date names its field; HTTPS:// in capitals is absolute', async () => {
+  const { article, breadcrumbs, organization } = await import('../src/seo.ts')
+  expect(() => breadcrumbs([])).toThrow(/breadcrumbs\(\[\]\) has no steps/)
+  expect(() => article({ headline: 'H', datePublished: new Date('nope') })).toThrow(/datePublished is an invalid Date/)
+  expect(organization({ name: 'A', url: 'HTTPS://A.EXAMPLE/' }).url).toBe('HTTPS://A.EXAMPLE/')
+})

@@ -40,8 +40,12 @@ function urlMeets(pattern: string, route: string): boolean {
 }
 
 /** `routes` and `headers` patterns that nothing matches: warnings on the config file. */
-export function optionWarnings(o: { file: string; routes?: ModeTable; headers?: Record<string, unknown> | false; routeList: string[]; publicFiles?: string[]; assetsDir?: string }): OptionProblem[] {
+export function optionWarnings(o: { file: string; routes?: ModeTable; headers?: Record<string, unknown> | false; routeList: string[]; publicFiles?: string[]; assetsDir?: string; siteUrl?: string }): OptionProblem[] {
   const out: OptionProblem[] = []
+  // #1958: site.url is the site's origin; a path in it is left out of every URL made from it (canonical, sitemap)
+  let sitePath = '/'
+  try { sitePath = o.siteUrl ? new URL(o.siteUrl).pathname : '/' } catch {}
+  if (sitePath.replace(/\/+$/, '')) out.push({ file: o.file, severity: 'warning', message: `site.url: its path ('${sitePath}') is left out of the URLs made from it: give site.url as the origin ('${new URL(o.siteUrl!).origin}') and the path as Vite's base ('${sitePath.replace(/\/?$/, '/')}')` })
   if (!o.routeList.length) return out
   for (const pattern of Object.keys(o.routes ?? {})) {
     if (!o.routeList.some((r) => routeMatches(r, pattern))) out.push({ file: o.file, severity: 'warning', message: `routes: '${pattern}' matches no page or endpoint (patterns are routes as their files name them: '/blog/*', '/account/[id]')` })
@@ -53,6 +57,23 @@ export function optionWarnings(o: { file: string; routes?: ModeTable; headers?: 
       || (o.publicFiles ?? []).some((f) => (folder ? f.startsWith(folder) : f === pattern))
       || (folder ? folder.startsWith(assets) || assets.startsWith(folder) : pattern.startsWith(assets))
     if (!met) out.push({ file: o.file, severity: 'warning', message: `headers: '${pattern}' matches no page, endpoint or public/ file` })
+  }
+  return out
+}
+
+/**
+ * #1924: an endpoint a page answers for, which it never is (pages win a shared path, through a [param] or a catch-all
+ * too): a warning on the endpoint. A URL of the endpoint's route (each [param] filled) is tried on each page's.
+ */
+export function sharedPathWarnings(pages: string[], endpoints: string[], folders: Folder[]): OptionProblem[] {
+  const routes = pages.filter((f) => isPageFile(`/${f}`)).map((f) => [f, routeFromFile(`/${f}`, folders)] as const)
+  const out: OptionProblem[] = []
+  for (const file of endpoints) {
+    if (!isPageFile(`/${file}`)) continue
+    const route = routeFromFile(`/${file}`, folders)
+    const url = route.split('/').map((s) => (/^\[\[\.\.\./.test(s) ? '' : /^\[.+\]$/.test(s) ? 'x' : s)).join('/').replace(/\/+$/, '') || '/'
+    const page = routes.find(([, r]) => urlMeets(url, r))
+    if (page) out.push({ file, severity: 'warning', message: `its path ${route} is also ${page[0]}'s, and a page answers first: this endpoint is never reached (move one of them; a page takes a form's POST in its .load.ts)` })
   }
   return out
 }

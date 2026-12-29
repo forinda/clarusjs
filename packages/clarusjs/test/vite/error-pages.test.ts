@@ -31,11 +31,14 @@ test('dev server: a page whose load() throws shows the error itself, with status
 }, 60_000)
 
 test('vite build: the 500 page is also written as 500.html, with links from the site root, and left out of the sitemap', async () => {
-  const root = site({ 'src/pages/index.tscl': '<p>x</p>', 'src/pages/500.tscl': errorPage })
+  const root = site({ 'src/pages/index.tscl': '<p>x</p>', 'src/pages/500.tscl': errorPage, 'src/pages/403.tscl': errorPage })
   const quiet = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
   await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ site: { url: 'https://example.com' } })] })).buildApp()
   const html = readFileSync(resolve(root, 'dist/client/500.html'), 'utf8')
   expect(html).toContain('<h1>Broken (500)</h1>')
   expect(existsSync(resolve(root, 'dist/client/500/index.html'))).toBe(true)
-  expect(readFileSync(resolve(root, 'dist/client/sitemap.xml'), 'utf8')).not.toContain('/500') // an error page, not content
+  const sitemap = readFileSync(resolve(root, 'dist/client/sitemap.xml'), 'utf8')
+  expect(sitemap).not.toContain('/500') // an error page, not content
+  expect(sitemap).not.toContain('/403') // #1954: any status page
+  expect(sitemap).toContain('https://example.com/')
 }, 60_000)

@@ -155,6 +155,14 @@ test('a layout with defAttrs() takes nothing from the page it wraps: path and pa
   expect(html).not.toContain('secret-slug')
 })
 
+test('#1965: the layout call @clarusjs/content writes for a Markdown page (<cl-layout>) is the framework\'s too: title, description and path are no attributes', async () => {
+  const layout = `<script lang="ts">\n  const attrs = defAttrs()\n</script>\n<div [...]="attrs"><slot /></div>\n`
+  const deps = { './l.tscl': compile(layout, { file: 'l.tscl', target: 'server', scope: 's' }).code }
+  const md = "@import cl-layout from './l.tscl'\n<cl-layout [...]=\"({ title: 'Notes', description: 'd', path: '/notes' })\"><p>x</p></cl-layout>\n"
+  const page = await importCode(compile(md, { file: 'src/pages/notes.tscl', target: 'server', scope: 's' }).code, `da${n++}`, deps)
+  expect(unscoped(await page.render({}))).toBe('<div><p>x</p></div>')
+})
+
 test('an island\'s attrs signal is the runtime\'s, whatever the script names state', async () => {
   for (const src of [
     `<script>\n  const state = (x) => x\n  const attrs = defAttrs()\n</script>\n<div><input [...]="attrs" /><button (click)="console.log(1)">b</button></div>\n`,

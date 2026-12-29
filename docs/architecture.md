@@ -308,7 +308,7 @@ the island's module, before attach. Its `render(data)` returns the content's HTM
 island puts it in the row's slot range, so ownership is the same for both kinds of row. A fill module holds the fill
 only: it reads the slot's data, the fill author's imports and module constants, never the page's server values (the
 compiler says so; pass them through the slot), and in this version it binds no events, state or `[use]`, so the HTML
-it returns has no markers to wire. A row slot nobody fills renders its fallback, fixed content, in both kinds of row.
+it returns has no markers to wire. A row slot nobody fills renders its fallback, fixed content, in both kinds of row. The slot range sits in a hole of its own (`<!--[N--><!--[s-->…<!--]s--><!--]-->`, #1961), and the row's wiring renders it again through the fill when the data the slot passes changes (a kept row given a new object), so the fill follows its row.
 
 Every component marks its top-level elements with the class `cl-c-<scope id>`
 (the id from its file path; the `cl-c-` class prefix is reserved), merged with
@@ -380,7 +380,9 @@ whatever the document order. A `<title template>` in it gets the title template;
 applies: `titleTemplate` wraps the document title unless `<cl-head>` set one,
 and site `tags` fill only keys the page left unset. `transformHead(head, page)`
 from `src/head.ts` runs last. Pages without their own document get a minimal one
-first, so every page goes through the same steps. It is not applied inside
+first, so every page goes through the same steps. An island's `<cl-head>` is
+moved like any other, once, as the server rendered it: its holes and bound
+attributes carry no update markers (#1955). It is not applied inside
 islands or to pages on client routes, which render in the browser: their shell
 gets the site tags, and `#cl-routes` carries the template as `data-title` for the
 router to apply to each page's title.
@@ -476,7 +478,7 @@ selects a fragment, so it works on static hosts and caches like any file.
 | Part | Meaning |
 |---|---|
 | `data-cl-swap` | the region a fragment replaces (one per page); without it, the body |
-| `<path>/index.frag.html` | `<title>…</title>` + the page's stylesheet links + `<meta name="cl-build">` (built sites) + `<link rel="modulepreload">` for what its islands that attach at once import (built sites; #906), which the navigator imports with those islands + the page's keyed head tags (`<meta>` by `name`, not its viewport, or by `property`, and `<link rel="canonical">`; #849 P8), which the navigator puts in for the old page's + the swap region's HTML |
+| `<path>/index.frag.html` | `<title>…</title>` + the page's stylesheet links + `<meta name="cl-build">` (built sites) + `<link rel="modulepreload">` for what its islands that attach at once import (built sites; #906), which the navigator imports with those islands + the page's keyed head tags (`<meta>` by `name`, not its viewport, or by `property`, and `<link rel="canonical">`; #849 P8), which the navigator puts in for the old page's + the head's own stylesheet links and `<style>`s (a `<cl-head>`'s; #1968), which it adds once and takes away with the page + the swap region's HTML |
 | `<meta name="cl-build" content="ID">` | in built pages and fragments: the build's id, a hash of the client entries' URLs. A fragment whose id differs from the page's comes from another deploy: the navigator loads the page normally instead of mixing two builds' modules (#923) |
 | `data-cl-persist="key"` | an element kept across swaps: the one already on the page moves into the new region, in place of the new page's element with the same key. Written on a component's tag, it goes on the island's `<cl-island>` (the island moves whole, wiring and all), or on a static component's root element |
 | `data-cl-reload` or `rel="external"` on a link (or around it) | the link loads as the browser loads it: no fragment is asked for, and no client route takes it |

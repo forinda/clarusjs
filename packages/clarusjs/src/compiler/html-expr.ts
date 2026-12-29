@@ -33,11 +33,12 @@ export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: Server
     // The fill (called with what the slot passes, when it takes data: #455), or the fallback.
     if (n.kind === 'slot') {
       // #1263: a row template, in the browser: the fill's module renders it (runtime/row-fills.ts), else the fallback
-      if (n.row && !ctx) return `__cl_rowSlot(__cl_root, ${JSON.stringify(n.name)}, { ${n.props.map((p) => `${p.name === '__proto__' ? '["__proto__"]' : p.name}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }, () => ${n.fallback.length ? htmlExpr(n.fallback, rw) : '""'})`
+      // #1961: in a hole of its own, which the row's wiring re-renders when the data it passes changes
+      if (n.row && !ctx) return `("<!--[${n.index}-->" + __cl_rowSlot(__cl_root, ${JSON.stringify(n.name)}, { ${n.props.map((p) => `${p.name === '__proto__' ? '["__proto__"]' : p.name}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }, () => ${n.fallback.length ? htmlExpr(n.fallback, rw) : '""'}) + "<!--]-->")`
       const data = n.props.length ? `{ ${n.props.map((p) => `${p.name === '__proto__' ? '["__proto__"]' : p.name}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }` : 'undefined'
       const placed = `__cl_slot(__cl_slots?.[${JSON.stringify(n.name)}], ${data}, () => ${n.fallback.length ? htmlExpr(n.fallback, rw, ctx) : '""'}, __cl_cx)`
       // In an island, its slot range (#465): the content in it is the outer island's (runtime/dom.ts owner()).
-      return ctx?.island ? `__cl_join(["<!--[s-->", ${placed}, "<!--]s-->"])` : placed
+      return ctx?.island ? `__cl_join([${n.row ? `"<!--[${n.index}-->", ` : ''}"<!--[s-->", ${placed}, "<!--]s-->"${n.row ? ', "<!--]-->"' : ''}])` : placed
     }
     // #1570: the content's ids in their own space (a persisted element's key, or the swap region); in the browser, as is.
     if (n.kind === 'ids') return idSpace(n.key && wrapExpr(rw.expr(n.key)), htmlExpr(n.nodes, rw, top), ctx) // the same level: top too
@@ -115,8 +116,9 @@ export function componentCall(n: Extract<IRNode, { kind: 'component' }>, rw: Rew
   const slotsArg = slotsObject(n, rw, ctx, capture)
   // Render options: when to attach, and (for the forms engine) the path this component is bound to.
   // l: a call the framework writes, not a parent's tag (#1886 review): a page's layout (path, params), an island page
-  // inside its layouts (its route data). Their props are never attributes a defAttrs() collects by every name.
-  const opts = ['cx: __cl_cx', ...(n.name.startsWith('__cl_layout_') || n.name === '__cl_page' ? ['l: 1'] : []), ...(ctx ? ['d: __cl_d'] : []), ...(n.attach ? [`attach: ${JSON.stringify(n.attach)}`] : []), ...(n.class || n.classExpr || n.passClass ? [`class: ${n.classExpr ? wrapExpr(rw.expr(n.classExpr)) : JSON.stringify(n.class ?? '')}${n.passClass ? ' + __cl_class' : ''}`] : []), ...(n.marks ? [`marks: { ${n.marks.map((m) => (m.name === '...' ? `...${m.expr}` : `${JSON.stringify(m.name)}: ${wrapExpr(rw.expr(m.expr))}`)).join(', ')} }`] : []), ...(n.paths ? [`paths: { ${n.paths.map((p) => `${JSON.stringify(p.name)}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }`] : [])]
+  // inside its layouts (its route data), and the layout call @clarusjs/content writes for a Markdown page, as
+  // <cl-layout> (#1965: its title, description and path). Their props are never attributes a defAttrs() collects by every name.
+  const opts = ['cx: __cl_cx', ...(n.name.startsWith('__cl_layout_') || n.name === '__cl_page' || n.name === 'cl-layout' ? ['l: 1'] : []), ...(ctx ? ['d: __cl_d'] : []), ...(n.attach ? [`attach: ${JSON.stringify(n.attach)}`] : []), ...(n.class || n.classExpr || n.passClass ? [`class: ${n.classExpr ? wrapExpr(rw.expr(n.classExpr)) : JSON.stringify(n.class ?? '')}${n.passClass ? ' + __cl_class' : ''}`] : []), ...(n.marks ? [`marks: { ${n.marks.map((m) => (m.name === '...' ? `...${m.expr}` : `${JSON.stringify(m.name)}: ${wrapExpr(rw.expr(m.expr))}`)).join(', ')} }`] : []), ...(n.paths ? [`paths: { ${n.paths.map((p) => `${JSON.stringify(p.name)}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }`] : [])]
   if (opts.length) return `${renderName(n.name)}({ ${props} }, ${slotsArg ?? 'undefined'}, { ${opts.join(', ')} })`
   return slotsArg ? `${renderName(n.name)}({ ${props} }, ${slotsArg})` : `${renderName(n.name)}({ ${props} })`
 }

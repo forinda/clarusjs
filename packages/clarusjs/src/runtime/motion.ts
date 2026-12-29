@@ -115,20 +115,25 @@ function run(el: Element, dir: Dir, name: string, o: TransitionOptions, appear?:
   // or a CSS transition would animate it toward -from and back (#909).
   if (dir === 'leave' || appear) reflow()
   if (css) appear ? queueMicrotask(() => cancelled || el.classList.add(cls('active'))) : el.classList.add(cls('active'))
+  // The safety net: an animation that never ends (infinite, or never started) can't hold the element, and neither can
+  // frames that don't come (a hidden tab, #1934): the cap counts from the start
+  const end = Date.now() + Math.max(5000, 2 * (ms ?? 0))
   const done = (async () => {
-    await nextFrame()
+    await capped(nextFrame(), end - Date.now())
     if (cancelled) return
     if (css) { el.classList.remove(cls('from')); el.classList.add(cls('to')) }
     const on = hook(dir === 'enter' ? 'Enter' : 'Leave')
     let wait: Promise<unknown>
-    if (on && on.length >= 2) wait = new Promise<void>((resolve) => on(el, resolve))
-    else {
-      on?.(el, () => {})
-      // An explicit duration replaces the animations; under reduced motion (quick) no CSS ran, so nothing is waited for.
-      wait = ms !== undefined && !quick ? sleep(ms) : css ? settled(el) : Promise.resolve()
-    }
-    // The safety net: an animation that never ends (infinite, or never started) can't hold the element.
-    await capped(wait, Math.max(5000, 2 * (ms ?? 0)))
+    // #1933: a hook that throws is reported, and the enter or leave still ends (its classes off, the After hook run)
+    try {
+      if (on && on.length >= 2) wait = new Promise<void>((resolve) => on(el, resolve)).catch(failed)
+      else {
+        on?.(el, () => {})
+        // An explicit duration replaces the animations; under reduced motion (quick) no CSS ran, so nothing is waited for.
+        wait = ms !== undefined && !quick ? sleep(ms) : css ? settled(el) : Promise.resolve()
+      }
+    } catch (err) { failed(err); wait = Promise.resolve() }
+    await capped(wait, end - Date.now())
     if (cancelled) return
     clear()
     hook(dir === 'enter' ? 'AfterEnter' : 'AfterLeave')?.(el, () => {})
@@ -233,7 +238,8 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
   onDispose(() => { alive = false; dispose?.() })
 
   // gone: the branch's entry in `gone` keeps nothing alive (#909 review)
-  const leave = (nodes: Node[]) => out(nodes).then(() => { nodes.length = 0 })
+  // (#1934: a copy removed meanwhile, its branch back, runs no leave hooks)
+  const leave = (nodes: Node[]) => out(nodes.filter((n) => n.isConnected)).then(() => { nodes.length = 0 })
   const insert = (k: number, animate = true): Promise<unknown> => {
     if (!alive || k < 0) return Promise.resolve()
     for (const n of gone[k] ?? []) n.parentNode?.removeChild(n)
@@ -326,7 +332,8 @@ export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyO
       if ((initial && !o.appear) || still(nodes[0])) return
       for (const n of nodes) (n as HTMLElement).style?.setProperty('--cl-enter', '' + entered)
       entered++
-      void enter(nodes, initial)
+      // the row's place in the stagger, gone once it's in (#1934): not left on the row's inline style
+      void enter(nodes, initial).then(() => { for (const n of nodes) (n as HTMLElement).style?.removeProperty('--cl-enter') })
     },
     out(nodes, key) {
       if (still(nodes[0])) {

@@ -77,19 +77,24 @@ export function renderTag([tag, attrs, content]: HeadTag, base = '/'): string {
 /** What makes two head tags the same tag: the page's wins. Tags without a key are never merged. */
 function key(tag: string): string | undefined {
   const name = /^<([a-z]+)/i.exec(tag)?.[1]!.toLowerCase()
+  // Attributes are found with quoted values blanked (same offsets), so `name=x` inside a content="…" is no attribute
+  // (#1953); their values are read from the tag itself.
+  const bare = tag.replace(/"[^"]*"|'[^']*'/g, (q) => q[0] + ' '.repeat(q.length - 2) + q[0])
   const attr = (n: string) => {
-    const m = new RegExp(`\\s${n}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag)
-    return m ? m[1] ?? m[2] ?? m[3] : undefined
+    const m = new RegExp(`\\s${n}\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+)`, 'i').exec(bare)
+    if (!m) return undefined
+    const v = tag.slice(m.index, m.index + m[0].length).replace(/^[^=]*=\s*/, '')
+    return /^["']/.test(v) ? v.slice(1, -1) : v
   }
   if (name === 'title' || name === 'base') return name
   if (name === 'meta') {
     // an attribute named charset, not the word in another's value (content="A charset guide")
-    if (/\scharset\b/i.test(tag.replace(/"[^"]*"|'[^']*'/g, '""'))) return 'meta:charset'
+    if (/\scharset\b/i.test(bare)) return 'meta:charset'
     if (MANY.test(attr('property') ?? '')) return `meta:property:${attr('property')}:${attr('content')}`
     // a meta's media is part of its key: a light and a dark theme-color are two tags (#1188)
     for (const n of ['name', 'property', 'http-equiv']) if (attr(n) !== undefined) return `meta:${n}:${attr(n)}${attr('media') ? ' ' + attr('media') : ''}`
   }
-  if (name === 'link' && attr('rel') === 'canonical') return 'link:canonical'
+  if (name === 'link' && attr('rel')?.toLowerCase() === 'canonical') return 'link:canonical' // rel="Canonical" too (#1953)
   return undefined
 }
 
@@ -110,12 +115,15 @@ function setTag(head: string, tag: string, mask: (html: string) => string): stri
   return same ? head.slice(0, same.at) + tag + head.slice(same.at + same.text.length) : head + tag
 }
 
+/** An error page: a status page's route (/404, /500, /403: #1954), or a page answering with an error status (#1942). */
+const errorPage = (page: { route: string; status?: number }) => /^\/[45]\d\d$/.test(page.route) || (page.status ?? 200) >= 400
+
 /**
  * The full document `html` with its head completed, in order: <cl-head> tags from the page (they win), the title
  * template, site tags for keys the page left unset, canonical and social defaults for keys still unset, JSON-LD,
  * then the transform. `mask` blanks comments (keeping offsets), so tag-shaped text in comments is never used.
  */
-export function completeHead(html: string, mask: (html: string) => string, options: HeadOptions, page: { route: string; path: string }): string {
+export function completeHead(html: string, mask: (html: string) => string, options: HeadOptions, page: { route: string; path: string; status?: number }): string {
   // <cl-head> anywhere in the page: its contents join the head, and it leaves the body. The page's own (marked
   // data-cl-page by the compiler) go last, so they win over its layouts' whatever the document order (#850·5).
   const layouts: string[] = []
@@ -140,7 +148,8 @@ export function completeHead(html: string, mask: (html: string) => string, optio
   const start = open.index + open[0].length
   let head = html.slice(start, close)
   const find = (k: string) => spansOf(head, mask).find((t) => key(t.text) === k)
-  const rawTitle = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(own.find((t) => key(t) === 'title') ?? find('title')?.text ?? '')?.[1] ?? ''
+  // the winning title (#1952): own's last, set last below, the page's over its layouts'
+  const rawTitle = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(own.findLast((t) => key(t) === 'title') ?? find('title')?.text ?? '')?.[1] ?? ''
   const title = find('title')
   // A page's own <title> gets the template too (#850·5, since 0.38), as does a layout's <title template> (or
   // data-cl-template: a Markdown page with no layout to write it); template="false" keeps one as written.
@@ -164,8 +173,9 @@ export function completeHead(html: string, mask: (html: string) => string, optio
     if (key(tag)) fill(tag)
     else head += tag
   }
-  // The 404 and 500 pages, served for any URL that fails, are never indexed (#852): a page's own robots tag wins.
-  if (page.route === '/404' || page.route === '/500') fill('<meta name="robots" content="noindex">')
+  // The status pages (404, 500, 403…), served for any URL that fails, are never indexed (#852, #1954): a page's own robots tag wins. Nor is
+  // a page answering with an error status (status(404) in its load(), #1942).
+  if (errorPage(page)) fill('<meta name="robots" content="noindex">')
   head = social(head, rawTitle, options, page, pageSet, mask)
   for (const data of [options.jsonLd ?? []].flat()) head += `<script type="application/ld+json">${json(data)}</script>`
   if (options.transform) head = options.transform(head, page)
@@ -194,13 +204,19 @@ function headOf(html: string, mask: (html: string) => string): [number, number] 
 
 /**
  * The head tags a page's fragment carries (#849 P8): its meta tags by name (not the viewport, the site's, or cl-build,
- * the fragment's own) or property, and its canonical link. Fragment navigation puts them in for the old page's, so
- * a description, canonical or og:* tag never stays from the page before.
+ * the fragment's own) or property, its canonical link and its hreflang alternates, and its stylesheets and styles.
+ * Fragment navigation puts them in for the old page's, so a description, canonical or og:* tag never stays from the page
+ * before, and a page's own sheet comes with it.
  */
-export function fragmentTags(html: string, mask: (html: string) => string): string {
+export function fragmentTags(html: string, mask: (html: string) => string, sent = ''): string {
   const at = headOf(html, mask)
   if (!at) return ''
-  return spansOf(html.slice(...at), mask).map((t) => t.text).filter((t) => /^(meta:(name|property)|link:canonical)/.test(key(t) ?? '') && !/^meta:name:(viewport|cl-build)( |$)/i.test(key(t)!)).join('')
+  // hreflang alternates too (#1945): the next page's languages, not the last one's
+  const alternate = (t: string) => /^<link\b/i.test(t) && /\srel\s*=\s*["']?alternate\b/i.test(t) && /\shreflang\s*=/i.test(t)
+  // and its stylesheets and <style>s, in order (#1968: a <cl-head> <link rel="stylesheet">), as the router carries them
+  // (#905), but those already `sent` (the page's built CSS links)
+  const sheet = (t: string) => /^<(?:style\b|link\b[^>]*\brel\s*=\s*["']?stylesheet\b)/i.test(t)
+  return spansOf(html.slice(...at), mask).map((t) => t.text).filter((t) => (sheet(t) && !sent.includes(t)) || alternate(t) || (/^(meta:(name|property)|link:canonical)/.test(key(t) ?? '') && !/^meta:name:(viewport|cl-build)( |$)/i.test(key(t)!))).join('')
 }
 
 /**
@@ -236,7 +252,7 @@ export function withPageTags(shell: string, page: string, mask: (html: string) =
  * og:url are made absolute (root-relative: under the base; relative: against the page). Without site.url, a relative
  * og:image or og:url can't be made absolute, so it is an error instead of a card that silently breaks.
  */
-function social(head: string, title: string, options: HeadOptions, page: { route: string; path: string }, pageSet: { image: string; url: string }, mask: (html: string) => string): string {
+function social(head: string, title: string, options: HeadOptions, page: { route: string; path: string; status?: number }, pageSet: { image: string; url: string }, mask: (html: string) => string): string {
   const find = (k: string) => spansOf(head, mask).find((t) => key(t.text) === k)
   const relative = (u: string) => u !== '' && !/^[a-z][\w+.-]*:|^\/\//i.test(u)
   if (!options.site) {
@@ -253,7 +269,7 @@ function social(head: string, title: string, options: HeadOptions, page: { route
   // root-relative: under the site's base (once: one already under it, as templates write it now, stays as it is)
   const absolute = (u: string) => (u.startsWith('/') && !u.startsWith('//')
     ? (prefix && (u === prefix || u.startsWith(prefix + '/')) ? new URL(u, root.origin).href : new URL(u.slice(1), root).href)
-    : new URL(u, url.endsWith('/') ? url : `${url}/`).href)
+    : new URL(u, url).href) // against the page's URL, as the browser resolves it (#1953): img/a.png on /guide/intro is /guide/img/a.png
   for (const [property, value] of [['og:image', pageSet.image], ['og:url', pageSet.url]] as const) {
     if (relative(value)) head = setTag(head, `<meta property="${property}" content="${escape(absolute(value))}">`, mask)
   }
@@ -264,7 +280,7 @@ function social(head: string, title: string, options: HeadOptions, page: { route
   const image = own || site.url
   const description = content(find('meta:name:description')?.text)
   // An error page has no address of its own: no canonical or og:url (#852).
-  const error = page.route === '/404' || page.route === '/500'
+  const error = errorPage(page)
   if (!error) add(`<link rel="canonical" href="${escape(url)}">`)
   if (title.trim()) add(`<meta property="og:title" content="${escape(decode(title))}">`) // none rather than a blank card (#852)
   if (description) add(`<meta property="og:description" content="${escape(description)}">`)

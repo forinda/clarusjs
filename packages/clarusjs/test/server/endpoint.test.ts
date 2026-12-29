@@ -290,3 +290,49 @@ test('#1777 review: a name with hundreds of thousands of dots is answered at onc
   expect(performance.now() - t).toBeLessThan(2000)
   expect(r.body).toEqual({ [deep]: '1', b: { c: '2' } })
 })
+
+test('#1922: a body of a type the schema can\'t read (text/plain, none given) is a 415 naming the types it reads', async () => {
+  for (const headers of [{ origin: 'https://x.test', 'content-type': 'text/plain;charset=UTF-8' }, { origin: 'https://x.test' }] as Record<string, string>[]) {
+    const r = await call('/api/users/7', { method: 'PATCH', headers, body: JSON.stringify({ name: 'a' }) })
+    expect(r.status).toBe(415)
+    expect(await r.json()).toMatchObject({ status: 415, title: 'Unsupported Media Type', accept: ['application/json', 'application/x-www-form-urlencoded', 'multipart/form-data'] })
+  }
+  // no body at all: the schema decides, as before
+  const empty = await call('/api/async', { method: 'POST', headers: { origin: 'https://x.test' } })
+  expect([empty.status, await empty.json()]).toEqual([200, { got: undefined }])
+})
+
+test('#1941: a stream error in a Response from a load() or handle() is reported too, as an endpoint\'s is', async () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const broken = () => new Response(new ReadableStream({ pull(c) { c.error(new Error('source broke')) } }))
+  for (const [where, options] of [
+    ['load', { modes: { '/p': 'server' }, data: { '/src/pages/p.load.ts': async () => ({ load: broken }) } }],
+    ['handle', {}],
+  ] as const) {
+    const reported: unknown[] = []
+    const site = createHandler({ '/src/pages/p.tscl': async () => ({ render: () => '<p>p</p>' }) }, {
+      ...options,
+      hooks: { ...(where === 'handle' && { handle: broken }), handleError: ({ error }: { error: unknown }) => void reported.push(error) },
+    } as never)
+    const res = await site.fetch(new Request('http://x/p'))
+    await expect(res.text()).rejects.toThrow('source broke')
+    expect([where, (reported[0] as Error)?.message]).toEqual([where, 'source broke'])
+  }
+  errors.mockRestore()
+})
+
+test('#1941 CI: the watched Response keeps clarusjs\'s marks only, not a runtime\'s own symbols (Node 22 and 24 keep the body under one)', async () => {
+  const internal = Symbol('runtime state')
+  const site = createHandler({}, {
+    endpoints: { '/src/pages/api/x.ts': async () => ({ GET: () => {
+      const res = new Response('ok')
+      Object.defineProperty(res, internal, { value: 'the old body' })
+      Object.defineProperty(res, Symbol.for('clarusjs.mark-test'), { value: 1 })
+      return res
+    } }) },
+  } as never)
+  const res = await site.fetch(new Request('http://x/api/x'))
+  expect(Object.getOwnPropertySymbols(res)).not.toContain(internal)
+  expect((res as unknown as Record<symbol, unknown>)[Symbol.for('clarusjs.mark-test')]).toBe(1)
+  expect(await res.text()).toBe('ok')
+})

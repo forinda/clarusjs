@@ -17,7 +17,7 @@ type LoadContext = { params: Record<string, string>; request: Request; cookies: 
 
 What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, `url` {since=0.25.0}, `status()` {since=0.28.0}, [`platform`](#platform) {since=0.29.0}, [`fetch`](#fetch) {since=0.41.0} and `posted` {since=0.38.0}: on a server page whose form post failed, what was sent and the errors (see [fail()](#fail)).
 
-`url` is the page's URL, with its query. When [fragment navigation](/guide/fragment-navigation) or the [client router](/guide/client-routes) fetches the page as `/index.frag.html` or `/__data.json`, `url` (and `request.url`) are still the page's, so `url.pathname` is the same either way. A route built once (static, or a client route's data) can read `url.pathname` but not its query: it is built without one, for everyone, so reading `url.search` or `url.searchParams` there is an error naming the route, as cookies and headers are. Make the route `'server'` to read the query.
+`url` is the page's URL, with its query. When [fragment navigation](/guide/fragment-navigation) or the [client router](/guide/client-routes) fetches the page as `/index.frag.html` or `/__data.json`, `url` (and `request.url`) are still the page's, so `url.pathname` is the same either way. A route built once (static, or a client route's data) can read `url.pathname` but not its query: it is built without one, for everyone, so reading `url.search` or `url.searchParams` there is an error naming the route, as cookies and headers are; its `request.url` has no query either, and `request.clone()` is guarded the same way {since=0.43.1}. Make the route `'server'` to read the query. Prerendering asks for each page at the site's address (`site.url`, else `http://localhost`), so `url.origin` there is the site's {since=0.43.1}.
 
 ```ts
 // src/pages/stores/[slug].load.ts (a server route)
@@ -45,7 +45,7 @@ export async function load({ fetch }: LoadContext) {
 }
 ```
 
-`fetch` on a `load()`, guard or endpoint context answers this site's own URLs in process, with no HTTP: the request runs through `handle()`, the guards and the endpoint as a visitor's would, with the visitor's `Cookie` and `Authorization` headers. A relative URL is this site's. Any other origin goes to the global `fetch`. When the request it runs for came from this site, a write through it passes the cross-site check, since it comes from the site itself. When that request came from another site, the inner request carries that request's `Origin` and `Referer` and is marked cross-site, so it can't be used to launder a write. So a loader or a tool can reuse an endpoint without repeating its checks or bypassing them.
+`fetch` on a `load()`, guard or endpoint context answers this site's own URLs in process, with no HTTP: the request runs through `handle()`, the guards and the endpoint as a visitor's would, with the visitor's `Cookie` and `Authorization` headers. A relative URL is this site's; under a [base](/guide/deploy-under-a-path) it may carry the base or not (`/docs/api/me` and `/api/me` are the same endpoint) {since=0.43.1}. Any other origin goes to the global `fetch`. When the request it runs for came from this site, a write through it passes the cross-site check, since it comes from the site itself. When that request came from another site, the inner request carries that request's `Origin` and `Referer` and is marked cross-site, so it can't be used to launder a write. So a loader or a tool can reuse an endpoint without repeating its checks or bypassing them.
 
 - **`Set-Cookie` stays on the inner answer:** a cookie the endpoint sets doesn't reach the visitor. Set it on the outer `cookies` too, if it should.
 - **A page built once fetches without credentials:** on a static page, `fetch` sends no `Cookie` or `Authorization`, in `vite dev` too, as at build time.
@@ -117,7 +117,7 @@ cookies.set(name: string, value: string, options?: CookieOptions): void
 cookies.delete(name: string, options?: Omit<CookieOptions, 'maxAge' | 'expires' | 'signed'>): void
 ```
 
-The request's cookies, read from its `Cookie` header. What `set()` and `delete()` change is sent on the answer as `Set-Cookie`, whatever the answer is: the page, its data or fragment, or a `redirect()`. `get()` sees this request's own changes.
+The request's cookies, read from its `Cookie` header. What `set()` and `delete()` change is sent on the answer as `Set-Cookie`, whatever the answer is: the page, its data or fragment, or a `redirect()`. `get()` sees this request's own changes. Browsers drop a cookie whose name and value (encoded, with its signature when signed) pass 4096 bytes, so `set()` throws for one {since=0.43.1}: keep a key in the cookie and the data on the server.
 
 ### Options
 
@@ -148,6 +148,7 @@ const id = cookies.get('session', { signed: true }) // undefined if it was chang
 ### Caveats
 
 - **Secure by default:** `path: '/'`, `httpOnly: true` (scripts can't read it), `sameSite: 'lax'`, and `secure: true`, so the cookie is only sent over HTTPS. The exception is the Vite dev server, so development over plain http works; browsers also accept secure cookies from `http://localhost`, so `vite preview` works. It's never guessed from the request's address: behind a proxy, production can see `http://localhost` too. Pass an option to change one.
+- **Set before the response goes:** its `Set-Cookie` headers go with the response. Setting or deleting a cookie after it was sent (while a stream's body is written, in an [eventStream()](#eventstream) source) throws {since=0.43.1}.
 - **Only on the server:** a static page's `load()` runs once at build, for everyone, so it has no visitor's cookies or headers to read. Using `cookies` or `request.headers` there fails the build: `"/account reads cookies, but static routes are built once for everyone: make it 'server'"`. The same goes for a client route's data. `handle()` still runs for static pages, with no cookies; in development it runs with them, so `clarusjs dev` warns once per static or client route that `handle()` answers, or sets `locals` for when the route has a `load()` to read them. `clarusjs explain` shows which server routes read cookies.
 - **Names** must be cookie tokens: no spaces or separators. Values are URL-encoded on the way out and decoded on the way in.
 - **Prefixed names** are checked as browsers check them: a `__Secure-` or `__Host-` cookie is always `secure` (in the dev server too), and a `__Host-` one keeps `path: '/'` and no `domain`. Setting one otherwise is an error, rather than a cookie the browser silently drops.
@@ -206,6 +207,8 @@ export const handle: Handle = async ({ cookies, locals }) => {
 }
 ```
 
+`handle()` sees every request as it came, so a page reached by [fragment navigation](/guide/fragment-navigation) arrives as `/account/index.frag.html`, and a [client route](/guide/client-routes)'s data as `/account/__data.json`. A check on the page's own path (`url.pathname === '/account'`) misses those two. To guard a page, use its [`+guard.ts`](/guide/auth#guarding-a-folder), which runs for the page, its fragment and its data alike; in `handle()`, match the path with what may follow it (`/^\/account(\/|$)/`).
+
 If `handle()` throws, the request gets a 500, and the error goes to the server's log.
 
 ### Changing the answer
@@ -233,7 +236,7 @@ export const handle: Handle = async ({ cookies, locals, resolve }) => {
 type HandleError = (context: { error: unknown; request: Request; locals: Locals }) => void | Promise<void>
 ```
 
-An optional `handleError` export in `src/server.ts` hears every unexpected server error: a `load()`, render, guard, endpoint or `handle()` that throws, and an endpoint's streamed response whose source fails after its headers were sent (the answer then ends early; it is logged too). A client that leaves mid-stream is not an error. It gets the error, the request and its [locals](#locals), and is where you report it to an error tracker.
+An optional `handleError` export in `src/server.ts` hears every unexpected server error: a `load()`, render, guard, endpoint or `handle()` that throws, and a streamed response (an endpoint's, or one a `load()` or `handle()` returns {since=0.43.1}) whose source fails after its headers were sent (the answer then ends early; it is logged too). A client that leaves mid-stream is not an error. It gets the error, the request and its [locals](#locals), and is where you report it to an error tracker.
 
 ```ts
 // src/server.ts
@@ -322,14 +325,14 @@ To have the params, query and body checked and typed by a schema first, wrap the
 ### Caveats
 
 - **Endpoints are server routes:** they need a server deploy (an adapter, or `dist/server/index.mjs` in your own server), unless they are [prerendered](#prerender).
-- **Writes from other sites are refused:** a request with any method but `GET`, `HEAD` and `OPTIONS` (`POST`, `PUT`, `PATCH`, `DELETE`, and any other a `fallback` takes) whose `Origin` is neither the request's own nor your `site.url` gets a 403, as does one the browser marks cross-site (`Sec-Fetch-Site`). This blocks cross-site request forgery. Without an `Origin`, the `Referer`'s origin is checked instead. A request with neither, from a server or a script, is allowed when it carries no `Cookie`: then it isn't a browser acting for a visitor. With a `Cookie` and neither header, it's refused. Behind a proxy that ends HTTPS, set the [site's address](/guide/deploy#node), or the request's own origin is `http://…` and every browser's write is refused. In tests, send `Origin` with a request that carries a `Cookie`, as a browser does (see [Testing](/guide/testing#test-pages-and-endpoints)). Other origins of yours that write here (an app on another subdomain) go in the plugin's [`csrf.trustedOrigins`](/reference/vite-plugin#csrf). An endpoint that takes writes from anywhere, such as a webhook (which checks its own signature), exports `csrf = false`:
+- **Writes from other sites are refused:** a request with any method but `GET`, `HEAD` and `OPTIONS` (`POST`, `PUT`, `PATCH`, `DELETE`, and any other a `fallback` takes) whose `Origin` is neither the request's own nor your `site.url` gets a 403, as does one the browser marks cross-site (`Sec-Fetch-Site`). This blocks cross-site request forgery. Without an `Origin`, the `Referer`'s origin is checked instead. A request with neither, from a server or a script, is allowed when it carries no `Cookie`: then it isn't a browser acting for a visitor. With a `Cookie` and neither header, it's refused. An `Origin` of `null` (an opaque origin, such as a sandboxed frame) is refused, unless the browser marks the request `Sec-Fetch-Site: same-origin`, as it does for a page of this site sent with `Referrer-Policy: no-referrer` {since=0.43.1}. Behind a proxy that ends HTTPS, set the [site's address](/guide/deploy#node), or the request's own origin is `http://…` and every browser's write is refused. In tests, send `Origin` with a request that carries a `Cookie`, as a browser does (see [Testing](/guide/testing#test-pages-and-endpoints)). Other origins of yours that write here (an app on another subdomain) go in the plugin's [`csrf.trustedOrigins`](/reference/vite-plugin#csrf). An endpoint that takes writes from anywhere, such as a webhook (which checks its own signature), exports `csrf = false`:
 
 ```ts
 // src/pages/api/webhooks/payments.ts
 export const csrf = false
 export const POST: RequestHandler = async ({ request }) => { /* verify the signature first */ }
 ```
-- **Methods:** `HEAD` uses `GET`'s handler without the body. Any other method a file doesn't export gets 405, with an `Allow` header listing those it does, unless it exports `fallback` (below).
+- **Methods:** `HEAD` uses `GET`'s handler without the body. Any other method a file doesn't export gets 405, with an `Allow` header listing those it does, unless it exports `fallback` (below). `OPTIONS` without a handler of its own gets 204 with the same `Allow` {since=0.43.1}. CORS isn't built in: answer a preflight with an `OPTIONS` export, or in a hook.
 
 ### prerender {since=0.41.0}
 
@@ -357,9 +360,9 @@ export const fallback: RequestHandler = ({ request }) => Response.json({ title: 
 
 `fallback` answers every method the file doesn't export, instead of 405: an answer of your own, a proxy, or an endpoint that takes any method. `HEAD` still goes to `GET` first when there is one. A request through it with any method but `GET`, `HEAD` and `OPTIONS` is a write, and is checked for another site. `api()` types each method the file doesn't export as `fallback`'s handler. OpenAPI lists only the methods the file exports, with a note on the path.
 
-- **Private by default with credentials:** when the request carries a `Cookie` or `Authorization` header and the Response sets no `Cache-Control`, it gets `Cache-Control: private, no-store`, so a shared cache never serves it to someone else. Set `Cache-Control` yourself to cache it.
+- **Private by default with credentials:** when the request carries a `Cookie` or `Authorization` header and the Response sets no `Cache-Control`, it gets `Cache-Control: private, no-store`, so a shared cache never serves it to someone else. Set `Cache-Control` yourself to cache it. An answer that sets a cookie is never cached for others {since=0.43.1}, since a shared cache would hand the cookie to other visitors: its `Cache-Control` becomes `private` (`public` and `s-maxage` dropped, the rest kept) unless it says `private` or `no-store`, and a CDN's own cache header (`CDN-Cache-Control`, `Surrogate-Control`, `Cloudflare-CDN-Cache-Control` and the like) is removed.
 - **`request.signal` aborts when the visitor goes away** before the answer is sent (on `clarusjs serve`, the dev server and `vite preview`; on Cloudflare with the `enable_request_signal` flag, see [Deploying](/guide/deploy#cloudflare)). Pass it to slow work you start, `fetch(url, { signal: request.signal })` or a model SDK's call, so it stops too. A page stops on its own between its steps: once the visitor has gone, its guards, `load()`, component loaders and render that haven't started yet never do. Try it: [a slow report](/demos/slow-report?run=mine) has a guard that waits a second; leave before it answers and [its record](/api/demo-report-run?run=mine) shows the guard but no `load()`. Do costly work in a `POST`, which the cross-site check covers, not a `GET` any page can trigger.
-- **A page wins a shared path,** and a `.ts` file that exports no method isn't an endpoint (it's a 404).
+- **A page wins a shared path** (through a `[param]` or a catch-all too: `clarusjs check` and `vite build` warn on an endpoint a page answers for {since=0.43.1}), and a `.ts` file that exports no method isn't an endpoint (it's a 404).
 - **Body size:** a body over the site's limit ([`api.bodyLimit`](/reference/vite-plugin#apibodylimit), `BODY_LIMIT`, 1 MB by default) gets `413`, with [problem details](https://www.rfc-editor.org/rfc/rfc9457) (`application/problem+json`: `{ type, title, status }`), as `defineHandler()`'s refusals are. An endpoint that takes more sets its own, which may be above the site's: `export const config = { bodyLimit: 50_000_000 }` in its file, or `bodyLimit` in [`defineHandler()`](#definehandler)'s schemas; a whole folder of them, with a [`+config.ts`](#folder-config). A host's own request limit still applies.
 
 ## defineHandler() {since=0.29.0}
@@ -414,7 +417,7 @@ There is no need for an empty schemas object: `defineHandler({}, handler)` is th
 
 - **`params`:** the route's params (`[id]` in the file name), as strings.
 - **`query`:** the query string's values, as strings; a key that appears more than once gives an array.
-- **`body`:** the request's body, read by its `Content-Type`: JSON (`application/json` or `…+json`), or form data (`application/x-www-form-urlencoded`, `multipart/form-data`), where a repeated key gives an array, a file a `File`, and dotted names nested data (`rows.0.name=x` as `{ rows: [{ name: 'x' }] }`: keys `0` to `n-1` make an array, the whole body's too) {since=0.38.0}. A dotted name stays as sent when it collides with another (`a` and `a.b`, or `a.b` and `a.b.c`: both, sent in either order), has an empty part, a `__proto__`, `constructor` or `prototype` part, or more than 32 parts. A `GET` or `HEAD` has no body: its schema sees `undefined`.
+- **`body`:** the request's body, read by its `Content-Type`: JSON (`application/json` or `…+json`), or form data (`application/x-www-form-urlencoded`, `multipart/form-data`), where a repeated key gives an array, a file a `File`, and dotted names nested data (`rows.0.name=x` as `{ rows: [{ name: 'x' }] }`: keys `0` to `n-1` make an array, the whole body's too) {since=0.38.0}. A dotted name stays as sent when it collides with another (`a` and `a.b`, or `a.b` and `a.b.c`: both, sent in either order), has an empty part, a `__proto__`, `constructor` or `prototype` part, or more than 32 parts. A `GET` or `HEAD` has no body: its schema sees `undefined`. A body of another type (`text/plain`, which `fetch()` sends for a string body without a `Content-Type`, or none given) answers 415 problem details listing the types it reads in `accept` {since=0.43.1}; a request with no body at all reaches the schema as `undefined`.
 - **`response`:** what the handler returns. Not checked when the endpoint runs: it types the handler's data, so returning something else is a type error.
 - **`bodyLimit`:** the most bytes a body may have, which may be above the site's limit (the server lets this route's body through); by default the site's limit (`BODY_LIMIT`, else [`api.bodyLimit`](/reference/vite-plugin#apibodylimit), else 1 MB). It applies to a page's own `POST` in its `.load.ts` too, so a form can post a large file to its page.
 - **`files`:** a handler per file field, reading a `multipart/form-data` body's files as they arrive; see [files](#files).
@@ -550,7 +553,7 @@ export const GET: RequestHandler = () =>
 ### Parameters
 
 - **`source`:** sends events with `send()` until it returns (the stream ends) or throws (the stream fails, and it's reported as an endpoint's failed response is, to [`handleError()`](#handleerror)).
-- **`send(event)`:** `data` goes as is when it's a string, otherwise as JSON; each of its lines is a `data:` line. `event`, `id` and `retry` are optional; a line break in `event` or `id` is removed.
+- **`send(event)`:** `data` goes as is when it's a string, otherwise as JSON; each of its lines is a `data:` line. `event`, `id` and `retry` are optional; a line break in `event` or `id` is removed. `data: undefined` is an empty `data:` line, and a `retry` that isn't a finite number is left out {since=0.43.1}.
 - **`signal`:** aborts when the reader goes away (the tab closes, `EventSource.close()`). Stop there, and pass it to work you start. `send()` does nothing after it.
 - **`options.keepAlive`:** a comment line every so many milliseconds while nothing is sent, 15 s by default, so a proxy doesn't close a quiet connection. The stream also opens with one {since=0.32.0}, so the response's headers reach the client at once, before the first event.
 - **`options.headers`:** more headers for the answer.
@@ -567,7 +570,7 @@ fail(status: number, posted: { values?: unknown; errors?: Record<string, string>
 type Posted<Values = unknown> = { values: Values; errors: Record<string, string> }
 ```
 
-A form post that didn't go through. A server page takes a form's `POST` when its `.load.ts` exports one (`export const POST = defineHandler(…)`, or any `RequestHandler`); when that returns `fail()`, the page renders again at `status`, and its `load()` gets `posted`: the `values` and the `errors` by dotted path. A [`defineHandler()`](#definehandler) body that fails its schema does the same at 400 when it came from a form (urlencoded or multipart), with the body as sent as `values` and the schema's first message per path as `errors`. Anything else `POST` returns is the answer, such as `redirect('/done', 303)`. From an endpoint, `fail()` is a `400`-style `application/problem+json` answer with `errors` (not `values`), for a `fetch()`.
+A form post that didn't go through. A server page takes a form's `POST` when its `.load.ts` exports one (`export const POST = defineHandler(…)`, or any `RequestHandler`); when that returns `fail()`, the page renders again at `status` (an error status, 400 to 599: another throws a `RangeError` {since=0.43.1}), and its `load()` gets `posted`: the `values` and the `errors` by dotted path. A [`defineHandler()`](#definehandler) body that fails its schema does the same at 400 when it came from a form (urlencoded or multipart), with the body as sent as `values` and the schema's first message per path as `errors`. Anything else `POST` returns is the answer, such as `redirect('/done', 303)`. From an endpoint, `fail()` is a `400`-style `application/problem+json` answer with `errors` (not `values`), for a `fetch()`.
 
 ```ts
 // src/pages/signup.load.ts (a server route)
@@ -597,7 +600,7 @@ A redirect for a server page's `load()` to return.
 
 ### Parameters
 
-- **`to`**: where to send the visitor: a path or a full URL.
+- **`to`**: where to send the visitor: a path or a full URL, sent as written. Under a [base](/guide/deploy-under-a-path) (`base: '/docs/'`) a path from the site root needs the base too: `redirect('/docs/login')`, or `redirect(import.meta.env.BASE_URL + 'login')`.
 - **`status`** (default `302`):
   - **`301`** or **`308`**: the page moved for good;
   - **`303`**: after a form is posted, so the next request is a GET;
@@ -794,7 +797,7 @@ import handler from './dist/server/index.mjs'
 export default { fetch: (request: Request) => handler.fetch(request) }
 ```
 
-Pages answer `GET` and `HEAD`. Any other method gets 405 with `Allow: GET, HEAD`, and `OPTIONS` gets 204 with the same header.
+Pages answer `GET` and `HEAD`, and `POST` a server page whose `.load.ts` exports it (see [fail()](#fail)). Any other method gets 405 with an `Allow` header listing those (`GET, HEAD`, or `GET, HEAD, POST`), and `OPTIONS` gets 204 with the same header {since=0.43.1}. A path no page or endpoint has is a 404 whatever the method.
 
 With `netlify()` from `@clarusjs/deploy` in `plugins`, the build writes that function for you (see [Deploy](/guide/deploy#netlify)).
 

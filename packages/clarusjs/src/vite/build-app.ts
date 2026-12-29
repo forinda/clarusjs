@@ -277,7 +277,8 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       const images = typeof options.sitemap !== 'object' || options.sitemap.images !== false
       const sitemapMeta = (page: string): { out: boolean; lastmod?: number; images: string[]; alternates: { hreflang: string; href: string }[] } => {
         const file = resolve(out, routeToFile(page))
-        const html = readFileSync(file, 'utf8')
+        // comments left out (#1957): a commented-out noindex doesn't drop the page
+        const html = readFileSync(file, 'utf8').replace(/<!--[\s\S]*?-->/g, '')
         const tags = [...html.matchAll(/<meta\b[^>]*>/gi)].map(([tag]) => tag)
         const attr = metaAttr
         const { out: optOut, lastmod } = markers.get(page) ?? { out: false }
@@ -291,9 +292,10 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
         const alternates = [...html.matchAll(/<link\b[^>]*>/gi)].map(([tag]) => tag)
           .filter((tag) => /(^|\s)alternate(\s|$)/i.test(attr(tag, 'rel') ?? '') && attr(tag, 'hreflang') && attr(tag, 'href'))
           .map((tag) => ({ hreflang: attr(tag, 'hreflang')!, href: decode(attr(tag, 'href')!) }))
-        return { out: optOut || tags.some((tag) => attr(tag, 'name')?.toLowerCase() === 'robots' && /\bnoindex\b/i.test(attr(tag, 'content') ?? '')), ...(lastmod === undefined ? {} : { lastmod }), images: pics, alternates }
+        return { out: optOut || tags.some((tag) => attr(tag, 'name')?.toLowerCase() === 'robots' && /\b(noindex|none)\b/i.test(attr(tag, 'content') ?? '')), ...(lastmod === undefined ? {} : { lastmod }), images: pics, alternates }
       }
-      const pages = pageRoutes.filter((page) => page !== '/404' && page !== '/500' && !clientRoutes.includes(page))
+      // not a status page (/404, /500, /403…: #1954), never indexed
+      const pages = pageRoutes.filter((page) => !/^\/[45]\d\d$/.test(page) && !clientRoutes.includes(page))
         .map((path) => ({ path, meta: sitemapMeta(path) }))
       // Pages kept out (exclude, their own opt-out, noindex): include doesn't bring them back.
       const keptOut = new Set(pages.filter(({ path, meta }) => meta.out || exclude.some((re) => re.test(path))).map((p) => p.path))
@@ -313,7 +315,8 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     }
     // robots.txt: allow everything, and point at the sitemap. A robots.txt in public/ (already copied) wins.
     if (options.site && options.robots !== false && !existsSync(resolve(out, 'robots.txt'))) {
-      const sitemap = options.sitemap !== false ? `\nSitemap: ${new URL('sitemap.xml', new URL(builder.config.base, options.site.url.replace(/\/?$/, '/'))).href}\n` : ''
+      // at the site's address with the base's path (#1957), as the sitemap's own URLs: not a CDN base's host
+      const sitemap = options.sitemap !== false ? `\nSitemap: ${new URL('sitemap.xml', new URL(basePath(builder.config.base), options.site.url.replace(/\/?$/, '/'))).href}\n` : ''
       writeFileSync(resolve(out, 'robots.txt'), `User-agent: *\nAllow: /\n${sitemap}`)
     }
     // Before precompressing, so the copies get their .br/.gz too.

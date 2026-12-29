@@ -56,8 +56,13 @@ function closest(target: string, candidates: Iterable<string>): string | undefin
   return best !== undefined && score <= Math.max(2, Math.floor(target.length / 3)) ? best : undefined
 }
 
-const ids = (html: string) => new Set([...html.matchAll(/\s(?:id|name)="([^"]+)"/g)].map((m) => m[1]!))
-const hrefs = (html: string) => [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<a\b[^>]*?\shref="([^"]*)"/g)].map((m) => m[1]!.replace(/&amp;/g, '&'))
+// The markup only (#1976): comments, and script and style bodies, which may hold "<a href=…>" in a string, left out
+const markup = (html: string) => html.replace(/<!--[\s\S]*?-->|(<(script|style)\b[^>]*>)[\s\S]*?(<\/\2\s*>)/gi, '$1$3')
+// An attribute's value as the browser reads it: the entities attr() writes decoded
+const entities = (v: string) => v.replace(/&(amp|lt|gt|quot|#39|#x27);/g, (_, e: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", '#x27': "'" })[e]!)
+// Anchor targets: any element's id; a name only on <a> (a <meta name> or <input name> is no anchor)
+const ids = (html: string) => new Set([...markup(html).matchAll(/<(\w[\w-]*)\b[^>]*?\s(id|name)="([^"]+)"/g)].filter((m) => m[2] === 'id' || m[1]!.toLowerCase() === 'a').map((m) => entities(m[3]!)))
+const hrefs = (html: string) => [...markup(html).matchAll(/<a\b[^>]*?\shref="([^"]*)"/g)].map((m) => entities(m[1]!))
 
 export function checkLinks(options: Options): LinkIssue[] {
   const { outDir } = options

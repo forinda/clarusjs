@@ -188,3 +188,10 @@ test('#850·5 (0.38): the site template wraps a page\'s own <title> by default, 
     expect(warn.mock.calls.filter(([m]) => /title/.test(String(m)))).toHaveLength(0)
   } finally { warn.mockRestore() }
 })
+
+test("#1956: an inline script holding '<!--' before a <cl-head> doesn't hide it: the head block still moves into <head>", async () => {
+  const h = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => "<html><head><title>A</title></head><body><script>const s = '<!--'</script><cl-head><meta name=\"description\" content=\"moved\"></cl-head><p><!--[0-->x<!--]--></p></body></html>" }) })
+  const html = await (await h.fetch(new Request('http://x/'))).text()
+  expect(html).toMatch(/<head>[\s\S]*<meta name="description" content="moved">[\s\S]*<\/head>/)
+  expect(html).not.toContain('<cl-head>')
+})

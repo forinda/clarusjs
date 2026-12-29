@@ -97,6 +97,30 @@ test('#824 review: the component-style sheets (data-cl-c) the new page doesn\'t 
   expect(on()).toEqual(['/site.css', '/cl-styles-brand.css', '/assets/aa1.css', '/assets/bb2.css off'])
 })
 
+test('#1969: a kept element holding a component the new page doesn\'t render keeps the old page\'s component sheet on', async () => {
+  document.head.innerHTML = '<link rel="stylesheet" href="/assets/aa1.css" data-cl-c>'
+  document.body.innerHTML = '<main data-cl-swap><div data-cl-persist="player"><div class="cl-c-pl">playing</div></div>old</main>'
+  const on = () => [...document.head.querySelectorAll('link')].map((l) => `${l.getAttribute('href')}${(l as HTMLLinkElement).disabled ? ' off' : ''}`)
+  // B's spot is empty: the player's component is nowhere else on B, so only A's sheet styles it
+  await loadAdded(swap(new URL('http://x/b'), async () => new Response('<title>B</title><link rel="stylesheet" href="/assets/bb2.css" data-cl-c><main data-cl-swap><div data-cl-persist="player"></div>new</main>')))
+  expect(document.querySelector('.cl-c-pl')?.textContent).toBe('playing')
+  expect(on()).toEqual(['/assets/aa1.css', '/assets/bb2.css'])
+  // C renders the player's component itself (its sheet styles it): A's goes off
+  await loadAdded(swap(new URL('http://x/c'), async () => new Response('<title>C</title><link rel="stylesheet" href="/assets/cc3.css" data-cl-c><main data-cl-swap><div data-cl-persist="player"></div><p class="cl-c-pl">also</p></main>')))
+  expect(on()).toEqual(['/assets/aa1.css off', '/assets/bb2.css off', '/assets/cc3.css'])
+})
+
+test('#1968: a fragment\'s <style>s join <head> once, and leave with the page that brought them; the first page\'s own stay', async () => {
+  document.head.innerHTML = '<style>.site{}</style>'
+  document.body.innerHTML = '<main data-cl-swap>old</main>'
+  const page = (title: string, css: string) => async () => new Response(`<title>${title}</title><style>.site{}</style>${css}<main data-cl-swap>${title}</main>`)
+  const styles = () => [...document.head.querySelectorAll('style')].map((e) => e.textContent)
+  await swap(new URL('http://x/b'), page('B', '<style>.b{}</style>'))
+  expect(styles()).toEqual(['.site{}', '.b{}'])
+  await swap(new URL('http://x/c'), page('C', ''))
+  expect(styles()).toEqual(['.site{}'])
+})
+
 test('#1017 review: a stylesheet linked only inside the outgoing region is added to <head>: it leaves with the region', async () => {
   document.body.innerHTML = '<main data-cl-swap><link rel="stylesheet" href="/page.css">old</main>'
   const swapping = swap(new URL('http://x/n'), async () => new Response('<title>N</title><link rel="stylesheet" href="/page.css"><main data-cl-swap>new</main>'))
@@ -456,4 +480,29 @@ test('#1857 review: a swap superseded while its stylesheets load or its hooks ru
     // downloaded only: a modulepreload link runs nothing
     expect(document.head.querySelector('link[rel=modulepreload]')?.getAttribute('href')).toBe('http://localhost:3000/assets/x1857.js')
   } finally { delete g.__clData }
+})
+
+test("#1943: an <svg>'s <title> in the swapped region is kept (the icon's accessible name); the fragment's own title is not", async () => {
+  document.body.innerHTML = '<main data-cl-swap>old</main>'
+  const icon = '<svg viewBox="0 0 1 1"><title>Close</title><path d="M0 0"/></svg>'
+  await swap(new URL('http://x/n'), async () => new Response(`<title>N</title><main data-cl-swap><button>${icon}</button></main>`))
+  expect(document.title).toBe('N')
+  expect(document.querySelector('main svg title')?.textContent).toBe('Close')
+  document.body.innerHTML = '<p>old</p>'
+  await swap(new URL('http://x/m'), async () => new Response(`<title>M</title><p>${icon}</p>`))
+  expect([...document.body.querySelectorAll('title')].map((t) => t.textContent)).toEqual(['Close']) // the svg's only
+})
+
+test('#1945: a page with no lang or dir leaves none on <html>, not lang=""; hreflang alternates follow the page', async () => {
+  const root = document.documentElement
+  root.setAttribute('lang', 'en')
+  root.setAttribute('dir', 'ltr')
+  document.head.innerHTML = '<link rel="alternate" hreflang="fr" href="/fr/a"><link rel="icon" href="/i.png">'
+  try {
+    document.body.innerHTML = '<h1>Old</h1>'
+    await swap(new URL('http://x/b'), async () => new Response('<head><title>B</title><link rel="alternate" hreflang="de" href="/de/b"></head><body><h1>B</h1></body>'))
+    expect([root.hasAttribute('lang'), root.hasAttribute('dir')]).toEqual([false, false])
+    expect([...document.head.querySelectorAll('link[hreflang]')].map((l) => l.getAttribute('hreflang'))).toEqual(['de'])
+    expect(document.head.querySelector('link[rel=icon]')).not.toBeNull()
+  } finally { root.removeAttribute('lang'); root.removeAttribute('dir'); document.head.innerHTML = '' }
 })

@@ -196,14 +196,17 @@ export function factories(code: string, js: string = code, options: { js?: boole
   // #833·8: defModel(() => d, { get, set }): an object written there, of get and set only. They run as the model is
   // made, before the script: a let, const or class of the script isn't set yet (a function is: it's hoisted).
   // A name is the script's where no scope inside get or set declares it there (free-names.ts, #1788 review).
-  const tdz = new Set(body.flatMap((s) => (s.type === 'VariableDeclaration' ? (s.declarations as N[]).flatMap((x) => identifiers(x.id)) : s.type === 'ClassDeclaration' && s.id ? [s.id.name] : [])))
+  // The names a pattern binds (not those its defaults read, #1913)
+  const binds = (p: N | null): string[] => !p ? [] : p.type === 'Identifier' ? [p.name] : p.type === 'ObjectPattern' ? (p.properties as N[]).flatMap((x) => binds(x.type === 'RestElement' ? x.argument : x.value))
+    : p.type === 'ArrayPattern' ? (p.elements as N[]).flatMap(binds) : p.type === 'AssignmentPattern' ? binds(p.left) : p.type === 'RestElement' ? binds(p.argument) : []
+  const tdz = new Set(body.flatMap((s) => (s.type === 'VariableDeclaration' ? (s.declarations as N[]).flatMap((x) => binds(x.id)) : s.type === 'ClassDeclaration' && s.id ? [s.id.name] : [])))
   // What get or set reads that isn't set yet: its own reads, and those of the script's functions it calls (hoisted,
   // so callable then), however deep (#1788 review)
   const hoisted = new Map(body.filter((s) => s.type === 'FunctionDeclaration' && s.id).map((s) => [s.id.name as string, s]))
-  const early = (fn: N): N | undefined => {
+  const early = (fn: N, own: ReadonlySet<string> = new Set()): N | undefined => {
     const seen = new Set<N>([fn])
     for (const f of seen) for (const x of freeNames(f)) {
-      if (tdz.has(x.name)) return x
+      if (tdz.has(x.name) && !own.has(x.name)) return x
       const h = hoisted.get(x.name)
       if (h) seen.add(h)
     }
@@ -222,6 +225,20 @@ export function factories(code: string, js: string = code, options: { js?: boole
     }
     return o
   }
+  // #1914: a def*() call anywhere else (in a function, a block, a bare statement) would stay a call to a global that
+  // isn't there. Only the new names: props() or model() there may be the script's own.
+  const placed = new Set(body.flatMap((x) => (x.type === 'VariableDeclaration' ? [x.declarations[0]?.init] : [])))
+  const walk = (n: unknown): void => {
+    if (!n || typeof n !== 'object') return
+    if (Array.isArray(n)) return n.forEach(walk)
+    const x = n as N
+    if (x.type === 'CallExpression' && x.callee.type === 'Identifier' && /^def(Props|Model|Events|Context|Attrs)$/.test(x.callee.name) && !placed.has(x)) {
+      const how = x.callee.name === 'defModel' ? 'let value = defModel<T>()' : x.callee.name === 'defProps' ? 'const props = defProps<T>(), or const { name } = defProps<T>()' : RENAMED[Object.keys(OLD).find((k) => OLD[k] === x.callee.name)!] ?? "const attrs = defAttrs<'input'>()"
+      fail(`${x.callee.name}() is a declaration at the top of the script: ${how}`, x.callee.start)
+    }
+    for (const k in x) if (k !== 'loc' && typeof x[k] === 'object') walk(x[k])
+  }
+  walk(body)
   for (const stmt of body) {
     if (stmt.type !== 'VariableDeclaration') continue
     const d = stmt.declarations[0] as N
@@ -285,6 +302,10 @@ export function factories(code: string, js: string = code, options: { js?: boole
         const decl = named(m, 'defProps')
         const value = given.get(decl.name) ?? bound.get(decl.name)
         if (value && !m.optional) fail(`defProps(): "${decl.name}" is required, so it takes no default (make it optional: ${decl.name}?:)`, value.start)
+        // #1913: the props, and so their defaults, are read before the script: a let, const or class of it isn't set yet
+        // (an earlier prop of the pattern is)
+        const late = value && early(value, new Set(bound.keys()))
+        if (late) fail(`defProps(): a default is read before the script runs: "${late.name}" isn't set yet (use an import, or a value written in the default)`, late.start)
         given.delete(decl.name)
         const doc = m.jsdoc ? m.doc : docBefore(m.start)
         out.inputs.push({ ...decl, ...(bindings.has(decl.name) ? { bindingStart: bindings.get(decl.name)! } : {}), start: m.start, ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : m.optional ? { optional: true as const } : {}), ...(doc ? { doc } : {}) })

@@ -41,7 +41,7 @@ test('route params; HEAD falls back to GET; a method not exported is 405 with Al
   expect(await head.text()).toBe('')
   const put = await call('/api/items', { method: 'PUT', headers: { origin: 'https://x.test' } })
   expect(put.status).toBe(405)
-  expect(put.headers.get('allow')).toBe('GET, HEAD, POST')
+  expect(put.headers.get('allow')).toBe('GET, HEAD, OPTIONS, POST')
 })
 
 test('CSRF: a cross-site write is refused (Origin or Sec-Fetch-Site); the site URL counts as same-origin (behind a proxy)', async () => {
@@ -79,6 +79,15 @@ test('review: a write without Origin is checked by Referer, and refused when it 
   expect((await post({ referer: 'https://x.test/somewhere' })).status).toBe(201)
   expect((await post({ cookie: 'session=1' })).status).toBe(403) // a browser acting for the visitor, unidentified
   expect((await post({})).status).toBe(201) // no cookies: a server or a script, nothing of the visitor's to abuse
+})
+
+test('#1892: Origin null is this site only when the browser says same-origin (a page sent with Referrer-Policy: no-referrer)', async () => {
+  const post = (headers: Record<string, string>) => call('/api/items', { method: 'POST', headers: { 'content-type': 'application/json', cookie: 'session=1', ...headers }, body: '{}' })
+  expect((await post({ origin: 'null', 'sec-fetch-site': 'same-origin' })).status).toBe(201)
+  expect((await post({ origin: 'null', 'sec-fetch-site': 'cross-site' })).status).toBe(403) // a sandboxed frame, a data: page
+  expect((await post({ origin: 'null', 'sec-fetch-site': 'same-site' })).status).toBe(403) // a sibling subdomain
+  expect((await post({ origin: 'null', 'sec-fetch-site': 'none' })).status).toBe(403)
+  expect((await post({ origin: 'null' })).status).toBe(403) // a browser that doesn't say
 })
 
 test('review: a malformed escape in an endpoint path is a 404, not a crash', async () => {
@@ -150,4 +159,9 @@ test('#896 review: a write through fallback is checked whatever the method (one 
 test('#896 review: fallback\'s own body limit is the one the host is told', async () => {
   const h = createHandler({}, { endpoints: { '/src/pages/api/up.ts': async () => ({ fallback: defineHandler({ bodyLimit: 10 }, () => null) }) } })
   expect(await h.routeBodyLimit('https://x.test/api/up', 'PUT')).toBe(10)
+})
+
+test('#1923: OPTIONS on an endpoint without its own handler is 204 with the methods it answers', async () => {
+  const r = await call('/api/items', { method: 'OPTIONS' })
+  expect([r.status, r.headers.get('allow')]).toEqual([204, 'GET, HEAD, OPTIONS, POST'])
 })

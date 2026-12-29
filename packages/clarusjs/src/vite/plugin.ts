@@ -59,7 +59,7 @@ import { isIsland } from '../compiler/ir.ts'
 import { componentCss, STYLE_SUFFIX, styleGroups, writeStyles, quietLogger } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
 import { routeEndpointFiles, segmentWarnings, serverEntry } from './server-entry.ts'
-import { appRoutes, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths } from './option-checks.ts'
+import { appRoutes, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths, sharedPathWarnings } from './option-checks.ts'
 import { hotUpdate, styleEdits } from './hmr.ts'
 import { buildApp } from './build-app.ts'
 import { setupPlugins, type PluginState } from '../plugin.ts'
@@ -548,9 +548,10 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // request under a guard without guard answers 500); in dev it's said, once, and the page shows the failure.
       const configFile = config.configFile ? relative(root, config.configFile).split(sep).join('/') : 'vite.config.ts'
       const noEffect = [
-        ...optionWarnings({ file: configFile, routes: options.routes, headers: options.headers, routeList: appRoutes(files.pages(root).map((f) => relative(root, f).split(sep).join('/')), routeEndpointFiles(root, files.folders), files.folders), publicFiles: config.publicDir ? publicPaths(config.publicDir) : [], assetsDir: config.build?.assetsDir }),
+        ...optionWarnings({ file: configFile, routes: options.routes, headers: options.headers, routeList: appRoutes(files.pages(root).map((f) => relative(root, f).split(sep).join('/')), routeEndpointFiles(root, files.folders), files.folders), publicFiles: config.publicDir ? publicPaths(config.publicDir) : [], assetsDir: config.build?.assetsDir, siteUrl: options.site?.url }),
         ...exportProblems(root, files.folders),
         ...folderLayoutWarnings(root, files.folders, options.layouts ?? [], extensions),
+        ...sharedPathWarnings(pageList, routeEndpointFiles(root, files.folders), files.folders),
       ]
       const errors = noEffect.filter((p) => p.severity === 'error').map((p) => `clarusjs: ${p.file}: ${p.message}`)
       if (errors.length && command === 'build' && !preview) throw new Error(errors.join('\n'))

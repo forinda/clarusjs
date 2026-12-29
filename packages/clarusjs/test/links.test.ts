@@ -131,3 +131,13 @@ test('#1558: links.clientHash pages keep their #hash to themselves: the page is 
     { kind: 'pages', page: '/', href: '/composr#x', message: 'no page at /composr (did you mean /composer?)' },
   ])
 })
+
+test('#1976: links in script and style bodies are skipped; a <meta name> is no anchor; entities in ids are decoded', () => {
+  const out = site({
+    '/': '<script>const t = \'<a href="/nowhere">x</a>\'</script><a href="/guide#q&amp;a">a</a><a href="/guide#description">b</a>',
+    '/guide': '<meta name="description" content="d"><h2 id="q&amp;a">Q&amp;A</h2><a name="old">o</a>',
+  })
+  expect(checkLinks({ outDir: out, routes: ['/', '/guide'], serverRoutes: [], clientRoutes: [], base: '/' })).toEqual([
+    { kind: 'anchors', page: '/', href: '/guide#description', message: 'no #description on /guide' },
+  ])
+})

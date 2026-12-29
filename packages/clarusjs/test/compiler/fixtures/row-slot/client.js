@@ -1,5 +1,5 @@
-import { state, on as __cl_on, attr as __cl_attr, forBlock as __cl_for, contextAt as __cl_cxAt, batch as __cl_batch, escape as __cl_escape, attrHtml as __cl_attrHtml, forHtml as __cl_forHtml } from 'clarusjs/runtime'
-import { loadFills as __cl_loadFills, rowSlot as __cl_rowSlot } from 'clarusjs/runtime'
+import { state, holes as __cl_holes, text as __cl_text, on as __cl_on, attr as __cl_attr, forBlock as __cl_for, contextAt as __cl_cxAt, batch as __cl_batch, escape as __cl_escape, attrHtml as __cl_attrHtml, forHtml as __cl_forHtml } from 'clarusjs/runtime'
+import { loadFills as __cl_loadFills, rowSlot as __cl_rowSlot, rowSlotIn as __cl_rowSlotIn } from 'clarusjs/runtime'
 export { __cl_loadFills as ready }
 
 function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
@@ -22,8 +22,11 @@ function __cl_attach(__cl_root, __cl_props = {}, __cl_state) {
   __cl_on(__cl_root, 0, "compositionend", ($event) => { query.set($event.target.value) });
   __cl_on(__cl_root, 1, "click", ($event) => { add() });
   __cl_for(__cl_root, 0, () => [...props.people, ...added.get()].filter((p) => p.name.toLowerCase().includes(query.get().toLowerCase())), (person, $index) => person.id, {
-    html: (person, $index, __cl_list, __cl_at, __cl_cx = __cl_cxAt(__cl_at, __cl_root, __cl_own)) => "\n      <li>" + __cl_rowSlot(__cl_root, "person", { person: person }, () => "•") + "</li>\n    ",
-    wire: (__cl_c1, person, $index) => {},
+    html: (person, $index, __cl_list, __cl_at, __cl_cx = __cl_cxAt(__cl_at, __cl_root, __cl_own)) => "\n      <li>" + ("<!--[0-->" + __cl_rowSlot(__cl_root, "person", { person: person }, () => "•") + "<!--]-->") + "</li>\n    ",
+    wire: (__cl_c1, person, $index) => {
+      const __cl_h = __cl_holes(__cl_c1);
+      __cl_rowSlotIn(__cl_h[0], () => ("<!--[0-->" + __cl_rowSlot(__cl_root, "person", { person: person.get() }, () => "•") + "<!--]-->"));
+    },
   }, null);
   return (__cl_p) => __cl_batch(() => {
     people.set(__cl_p.people);

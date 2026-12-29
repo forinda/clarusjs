@@ -282,13 +282,15 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
   async function check(): Promise<void> {
     const schema = options.schema
     if (!schema) return
-    const seq = ++checkSeq
+    const seq = ++checkSeq, rev = revision
     try {
       const input = computed([...skipped()].reduce((v, path) => blank(v, path.split('.')), typed(untrack(() => signal.get())) as unknown) as T)
       let result = schema['~standard'].validate(input)
       // A sync schema's result applies now; an async one's when it answers.
       if (result instanceof Promise) { pending.set(true); result = await result }
       if (seq !== checkSeq) return // a newer check started
+      // #1927: the values changed while it ran: its answer is for old ones. Still pending, until the new values' check
+      if (revision !== rev) return checkSoon()
       schemaIssues = none()
       failed = false
       // #857·V5: the schema's output, for submit, with the values it came from (copy-on-write: one object per change)
@@ -520,7 +522,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       return out as FormError<T>[]
     },
     touched(path) { version.get(); return touchedPaths.has(path) },
-    changed(path) { return read(signal.get(), path) !== read(initial, path) },
+    changed(path) { return !same(read(signal.get(), path), read(initial, path)) }, // as dirty compares (#1930)
     get dirty() { return !same(signal.get(), initial) },
     shown(path) { version.get(); return shown(path) },
     get valid() { version.get(); return !Object.keys(errorsNow).length },
@@ -584,6 +586,8 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       touched = new WeakSet(); dirty = new WeakSet(); checked = new WeakSet(); forced.clear(); server = none(); shownAll.on = false
       signal.set(initial)
       refresh()
+      // #1930: a summary a submit showed lists errors that are gone now
+      for (const r of roots.keys()) for (const summary of r.querySelectorAll<HTMLElement>('[data-cl-summary]')) summary.hidden = true, summary.replaceChildren()
     },
     connect(el) {
       // What a connection covers: the <form> around it (or the element itself), once however many connect to it.
@@ -597,16 +601,25 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
         live.style.cssText = 'position:fixed;clip-path:inset(50%)' // unseen, still read
       }
       if (!count) {
+        const was = root instanceof HTMLFormElement && root.noValidate
         if (root instanceof HTMLFormElement) root.noValidate = true
         for (const [type, fn] of listeners) root.addEventListener(type, fn)
-        // Steps: the steps part, loaded if no island brought it (steps from another component's template)
-        if (st) st.connect(root)
-        else if (root.querySelector('[data-cl-step][id]')) {
-          const start = () => { if (!st && kit && roots.size) { st = kit(core); for (const r of roots.keys()) st.connect(r) } }
-          kit ? start() : import('./steps.ts').then(start)
+        try {
+          // Steps: the steps part, loaded if no island brought it (steps from another component's template)
+          if (st) st.connect(root)
+          else if (root.querySelector('[data-cl-step][id]')) {
+            const start = () => { if (!st && kit && roots.size) { st = kit(core); for (const r of roots.keys()) st.connect(r) } }
+            kit ? start() : import('./steps.ts').then(start)
+          }
+          refresh()
+          check()
+        } catch (err) {
+          // #1929: the form stays a plain one (the browser's own checks, its post), not one whose submit is cancelled
+          roots.delete(root)
+          for (const [type, fn] of listeners) root.removeEventListener(type, fn)
+          if (root instanceof HTMLFormElement) root.noValidate = was
+          throw err
         }
-        refresh()
-        check()
       }
       return () => {
         const left = (roots.get(root) ?? 1) - 1
@@ -636,9 +649,15 @@ export function connect(ctx: Ctx, index: number, get: () => Form<any>): void {
   if (el && typeof engine.connect === 'function') onDispose(engine.connect(el))
 }
 
-/** A field's rules, each met or not by the values (#1107). */
+/** A field's rules, each met or not by the values (#1107). One whose test throws isn't met (#1928): its message shows and
+ * the form doesn't submit, as when a schema fails, and the error is logged; the other fields go on. */
 const checklistOf = (options: FormOptions<any, any, any>, values: any, path: string): Check[] =>
-  (options.rules?.[path] ?? []).map(([message, test]) => ({ message, met: test(read(values, path), values) }))
+  (options.rules?.[path] ?? []).map(([message, test]) => {
+    try { return { message, met: test(read(values, path), values) } } catch (err) {
+      console.error(`[clarusjs] the form rule "${message}" on ${path} failed`, err)
+      return { message, met: false }
+    }
+  })
 
 /** A form while rendering on the server: nothing to show yet, but its requirement lists. */
 function inert<T>(checklist: Form<T>['checklist']): Form<T> {

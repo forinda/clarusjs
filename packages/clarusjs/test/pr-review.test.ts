@@ -107,7 +107,8 @@ describe('minor', () => {
   test('multiline template literals in <script> keep their content', async () => {
     const src = '<script>\n  let n = state(0)\n  const message = `first\nsecond`\n</script>\n<pre (click)="n++">{{ message }}</pre>'
     const island = await mount(src)
-    expect(island.querySelector('pre')!.textContent).toBe('first\nsecond')
+    // the line break written after <pre> (#1912) is dropped by a browser's parser, kept by happy-dom's
+    expect(island.querySelector('pre')!.textContent!.replace(/^\n/, '')).toBe('first\nsecond')
   })
 
   test('stopPropagation in an inner handler stops the outer one', async () => {

@@ -91,6 +91,25 @@ test('the first render takes [build, props] data, whatever its build', async () 
   expect(document.body.querySelector('h1')!.textContent).toBe('1 1970')
 })
 
+test('#1893: the router renders a page as the server does, as a page (l: 1), so its props are never attributes', async () => {
+  const opts: unknown[] = []
+  const load = async () => ({ render: (_p: object, _s: undefined, o: unknown) => (opts.push(o), '<html><body><p>x</p></body></html>') })
+  await show(...at('http://x/app'), now, undefined, load)
+  expect(opts).toEqual([expect.objectContaining({ l: 1 })])
+})
+
+test('#1966: the layouts get the path as the server gives it: without the base or a trailing slash', async () => {
+  const opts: { route: { path: string } }[] = []
+  const load = async () => ({ render: (_p: object, _s: undefined, o: { route: { path: string } }) => (opts.push(o), '<html><body><p>x</p></body></html>') })
+  shell.dataset.base = '/docs/'
+  try {
+    const under = [{ p: '/docs/app', r: '/render/app.js' }]
+    await show(...at('http://x/docs/app/', under), now, undefined, load as never)
+    await show(...at('http://x/docs/app', under), now, undefined, load as never)
+  } finally { delete shell.dataset.base }
+  expect(opts.map((o) => o.route.path)).toEqual(['/app', '/app'])
+})
+
 test('#838: show() awaits an async render (a page with @await outside islands)', async () => {
   const load = async () => ({ render: async () => '<html><head><title>t</title></head><body><p>done</p></body></html>' })
   expect(await show(...at('http://x/app'), now, undefined, load)).toBe(true)
@@ -165,6 +184,33 @@ for (const [status, page] of [[404, '404'], [500, '500']] as const) {
       await import('../../src/runtime/router.ts?first=' + status)
       await vi.waitFor(() => expect(document.body.textContent).toBe(`page /${page}`))
       expect(got).toEqual(['/app/9/__data.json', `/${page}`])
+    } finally {
+      routes.remove()
+      history.replaceState(null, '', '/')
+    }
+  })
+}
+
+// #1949: a guard's 403 or 410 shows the site's page for it when there is one, else its 500 page.
+for (const [status, has, shown] of [[403, true, ['403']], [410, false, ['410', '500']]] as const) {
+  test(`#1949: a first render whose data is a ${status} shows ${has ? 'its own' : 'the 500'} page`, async () => {
+    vi.resetModules()
+    history.replaceState(null, '', '/app/9')
+    const routes = Object.assign(document.createElement('script'), { id: 'cl-routes', textContent: JSON.stringify(table) })
+    routes.dataset.title = '%s'
+    routes.dataset.base = '/'
+    shell.remove()
+    document.head.append(routes)
+    const got: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      got.push(url)
+      if (url.endsWith('__data.json')) return new Response('', { status })
+      return url === `/${status}` && !has ? new Response('', { status: 404 }) : new Response(`<html><body><h1>page ${url}</h1></body></html>`)
+    })
+    try {
+      await import('../../src/runtime/router.ts?first=' + status)
+      await vi.waitFor(() => expect(document.body.textContent).toBe(`page /${shown.at(-1)}`))
+      expect(got).toEqual(['/app/9/__data.json', ...shown.map((p) => `/${p}`)])
     } finally {
       routes.remove()
       history.replaceState(null, '', '/')
@@ -637,4 +683,47 @@ test('#1875 review: a swap releases the fills held for islands no longer on the 
   const load = async () => ({ render: () => { const c = held.n++; held.set(k(c), fill); return `<cl-island c="z" src="/z.js" f='{"r":"${k(c)}"}'></cl-island><div data-cl-persist="kept"></div>` } })
   expect(await show(...at('http://x/app'), now, undefined, load)).toBe(true)
   expect([...held.keys()]).toEqual([k(b), k(b + 1)])
+})
+
+test('#1935: the data request keeps the query, for a guarded route whose load() reads it', async () => {
+  ;(globalThis as { __clAttach?: unknown }).__clAttach = vi.fn()
+  const load = vi.fn(async () => ({ render: () => `<!doctype html><html><head><title>S</title></head><body></body></html>` }))
+  const get = vi.fn(async () => new Response(data({})))
+  vi.stubGlobal('fetch', get)
+  await show(...at('http://x/app/7?q=shoes&page=2'), now, undefined, load)
+  expect(get).toHaveBeenCalledWith('/app/7/__data.json?q=shoes&page=2', { signal: undefined, redirect: 'manual' })
+})
+
+test('#1938: matchRoute: a literal segment with non-ASCII characters or a space matches its encoded form', () => {
+  const routes = [{ p: '/café', r: 'cafe' }, { p: '/a b/[id]', r: 'ab' }]
+  expect(matchRoute(routes, '/caf%C3%A9')?.r).toBe('cafe')
+  expect(matchRoute(routes, '/caf%c3%a9')?.r).toBe('cafe')
+  expect(matchRoute(routes, '/a%20b/7')).toEqual({ r: 'ab', params: { id: '7' } })
+  expect(matchRoute(routes, '/cafe')).toBeUndefined()
+})
+
+test('#1938: matchRoute: an escape the URL parser would not write (%40 for @) names no page, as on the server', () => {
+  const routes = [{ p: '/@ada', r: 'ada' }]
+  expect(matchRoute(routes, '/@ada')?.r).toBe('ada')
+  expect(matchRoute(routes, '/%40ada')).toBeUndefined()
+})
+
+test('#1944: swapIn: repeated article:tag metas stay, each one; a single og:title is still replaced', async () => {
+  const tag = (t: string) => `<meta property="article:tag" content="${t}">`
+  const tags = () => [...document.head.querySelectorAll('meta[property="article:tag"]')].map((m) => m.getAttribute('content'))
+  await swapIn(doc(`<html><head><title>A</title></head><body><cl-head data-cl-page>${tag('a')}${tag('b')}${tag('c')}<meta property="og:title" content="A"></cl-head><h1>A</h1></body></html>`))
+  expect(tags()).toEqual(['a', 'b', 'c'])
+  await swapIn(doc(`<html><head><title>B</title></head><body><cl-head data-cl-page>${tag('x')}<meta property="og:title" content="B"></cl-head><h1>B</h1></body></html>`))
+  expect(tags()).toEqual(['x'])
+  expect([...document.head.querySelectorAll('meta[property="og:title"]')].map((m) => m.getAttribute('content'))).toEqual(['B'])
+})
+
+test("#1945: swapIn keeps <html data-cl-navigating> (the navigation's phase lasts until it ends); the page's own attributes replace the rest", async () => {
+  const root = document.documentElement
+  root.setAttribute('data-cl-navigating', 'swapping')
+  root.setAttribute('class', 'old')
+  try {
+    await swapIn(doc('<html lang="fr"><head><title>F</title></head><body><h1>F</h1></body></html>'))
+    expect([root.getAttribute('data-cl-navigating'), root.getAttribute('lang'), root.hasAttribute('class')]).toEqual(['swapping', 'fr', false])
+  } finally { root.removeAttribute('data-cl-navigating'); root.removeAttribute('lang') }
 })

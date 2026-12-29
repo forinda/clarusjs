@@ -221,3 +221,15 @@ test('#832·8: (focus.stop) leaves the target\'s own focus listener running', as
   f.dispatchEvent(new FocusEvent('focus', { bubbles: false }))
   expect(document.querySelector('.log')!.textContent).toBe('use,focus,use,focus')
 })
+
+test('#1962: a slot placed twice by a stateless component: both copies of a text hole update', async () => {
+  const { holes, text } = await import('../../src/runtime/dom.ts')
+  const { scope, state } = await import('../../src/runtime/signals.ts')
+  // As a stateless child placing the parent island's fill twice renders it: one hole number, two copies.
+  document.body.innerHTML = '<cl-island c="p"><div><b><!--[0-->0<!--]--></b><i><!--[0-->0<!--]--></i></div></cl-island>'
+  const m = state(0)
+  const dispose = scope(() => text(holes(document.querySelector('cl-island')!)[0]!, () => m.get()))
+  m.set(2)
+  expect([document.querySelector('b')!.textContent, document.querySelector('i')!.textContent]).toEqual(['2', '2'])
+  dispose()
+})

@@ -3,6 +3,7 @@
 import { expect, test } from 'vitest'
 import { createHandler } from '../../src/server/handler.ts'
 import { derived, state } from '../../src/runtime/signals.ts'
+import { persist } from '../../src/runtime/persist.ts'
 
 const user = state<string | null>(null)
 const cart = state<string[]>([])
@@ -116,4 +117,34 @@ test('state made while answering a request is that request\'s own: read back as 
     }),
   }, { modes: { '/same': 'server' } })
   expect(await (await local.fetch(new Request('https://x.test/same'))).text()).toContain('<b>same</b>')
+})
+
+// #1891: a store made before the request handler loaded (a module src/server.ts imports) is scoped as well.
+test('a store made before the request handler set up its scope is kept per request, and a derived over it', () => {
+  const g = globalThis as { __clScope?: object; __clStores?: { run<T>(m: Map<object, unknown>, f: () => T): T } }
+  const scope = g.__clScope
+  g.__clScope = undefined
+  let early, upper
+  try { early = state('nobody'); upper = derived(() => early!.get().toUpperCase()) } finally { g.__clScope = scope }
+  expect(g.__clStores!.run(new Map(), () => (early!.set('alice'), upper!.get()))).toBe('ALICE')
+  expect(g.__clStores!.run(new Map(), () => [early!.get(), upper!.get()])).toEqual(['nobody', 'NOBODY'])
+})
+
+// #1891 review: a store first made in one request that changes its value in place (a Map's set() even in development,
+// where values are frozen) leaves the starting value shared() renders, and persist()'s, to every other request.
+test('a store made inside a request and changed there in place keeps its starting value for shared() and persist()', () => {
+  const runs = (globalThis as { __clStores?: { run<T>(m: Map<object, unknown>, f: () => T): T } }).__clStores!
+  const [plain, kept] = runs.run(new Map(), () => {
+    const plain = state(new Map<string, string>())
+    const kept = persist(state(new Map<string, string>(), { key: 'prefs' }), 'prefs', { storage: 'cookie' })
+    plain.get().set('who', 'first-request-secret')
+    kept.get().set('who', 'first-request-secret')
+    return [plain, kept]
+  })
+  runs.run(new Map(), () => {
+    expect([...plain.initial]).toEqual([])
+    expect([...plain.get()]).toEqual([])
+    expect([...kept.initial]).toEqual([])
+    expect([...kept.get()]).toEqual([])
+  })
 })

@@ -37,7 +37,7 @@ export type IRNode =
   | { kind: 'component'; name: string; props: { name: string; expr: string }[]; models?: { name: string; set: string }[]; listens?: { name: string; handler: string }[]; children: IRNode[]; fills: { name: string; params?: string; index?: number; nodes: IRNode[] }[]; region: number; attach?: string; paths?: { name: string; expr: string }[]; class?: string; /** a bound class (#825 P1): every class form folded into one expression */ classExpr?: string; /** A root component (#826): it takes this one's __cl_class too. */ passClass?: true; marks?: { name: string; expr: string }[]; given?: string }
   // Where a stateless component renders content it is given ('default' or a name); fallback shows when none is given.
   // props: what the slot passes to the content filling it (#455): <slot name="row" [item]="r" />.
-  | { kind: 'slot'; name: string; props: { name: string; expr: string }[]; fallback: IRNode[]; /** #1263: in an island's @for row */ row?: true }
+  | { kind: 'slot'; name: string; props: { name: string; expr: string }[]; fallback: IRNode[]; /** #1263: in an island's @for row */ row?: true; /** #1961: a row template's hole, re-rendered when its data changes */ index?: number }
   // A dynamic attribute: [name]="expr" (value) or name="a {{ b }}" (parts, joined into a string).
   // name '...': a spread (#405); skip: the names written on the element (lowercase), where: its place, for warnings.
   // content: a textarea's value, written as its text in HTML (a value attribute means nothing there); the browser
@@ -250,7 +250,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // ponytail: lift by serializing the island's incoming context into its props.
   // An island's context is written into the page: only through a public typed key, which says the provider allows it.
   if (stateful) for (const c of parsed.contexts) if (!c.key) fail(`context "${c.name}" is read in an island (a component with a <script> or @model), where its value is written into the page: read it through a typed key made public for that, contextKey<T>('${c.name}', { public: true }), or read it in a component without a script`, c.start)
-  for (const c of parsed.contexts) if (parsed.inputs.some((i) => i.name === c.name)) fail(`"${c.name}" is already an @input`, c.nameStart)
+  // (a context named as an input: parse.ts, with every name declared twice, #1915)
   const warnings: ClarusError[] = []
   const ss = parsed.serverScript
   // ponytail: not in an island yet: its names would be gone when the island re-renders in the browser. Lift it when
@@ -534,6 +534,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // The innermost @for row or @await branch, where a ?lazy child can't go yet (#1315): rows and resolved branches render
   // synchronously in the browser
   let rendersNow: string | null = null
+  // Inside an island's <cl-head> (#1955): its tags go into <head> once, as the server renders them, so they render
+  // once (no update markers, which the island would look for in its own content and not find)
+  let head = false
   const inBlock = <T>(kind: string, start: number, fn: () => T): T => {
     const outer = viaBlock
     const was = rendersNow
@@ -700,12 +703,13 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         out.push({ kind: 'hole', expr: node.expr, reactive: false, index: -1, json: true, at: node.start })
         return
       }
-      const reactive = stateful && (referencesNames(node.expr, scriptScope) || referencesNames(node.expr, loopNames))
+      const reads = stateful && (referencesNames(node.expr, scriptScope) || referencesNames(node.expr, loopNames))
+      const reactive = reads && !head
       // CSS from data: escape() makes it safe for HTML, not for CSS, so no hole in any <style> (a layout's <head>, an
       // <svg>, a branch), as in a component's own.
       if (rawText === 'style') fail(`{{ }} holes are not supported in a <style>: ${RAW_TEXT_INSTEAD.style}`, node.start)
       // Raw text can't hold update markers (#778): say what to write instead.
-      if (reactive && rawText) fail(`reactive {{ }} inside <${rawText}> is not supported in an interactive component (raw text can't hold update markers): ${RAW_TEXT_INSTEAD[rawText] ?? 'compute it on the server'}`, node.start)
+      if (reads && rawText) fail(`reactive {{ }} inside <${rawText}> is not supported in an interactive component (raw text can't hold update markers): ${RAW_TEXT_INSTEAD[rawText] ?? 'compute it on the server'}`, node.start)
       out.push({ kind: 'hole', expr: rowReadsFor(node.expr), reactive, index: reactive ? holeCount++ : -1, at: node.start })
       return
     }
@@ -883,7 +887,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       if (row && !props.length) fail(`a slot in an island's @for is a row template: pass it the row, <slot name="${name}" [item]="…">`, node.start)
       if (row) rowSlots.add(name)
       if (stateful && wired() !== before) fail('in an island, a slot\'s fallback content is rendered once, on the server: it can\'t read state or inputs, or bind events. Keep it to plain content, or show changing content with @if (!$slots.name) { … } beside the slot', node.start)
-      out.push({ kind: 'slot', name, props, fallback, ...(row ? { row } : {}) })
+      out.push({ kind: 'slot', name, props, fallback, ...(row ? { row, index: holeCount++ } : {}) })
       return
     }
     // Tag names are case-insensitive in HTML: <SCRIPT> is a <script>, so the rules below (checked by lowercase name)
@@ -930,7 +934,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       if (a.name === 'value' && tag === 'input' && inputType === 'checkbox') {
         const own = node.attrs.find((x) => x.name === 'value' && (x.kind === 'static' || x.kind === 'prop'))
         if (!own) return fail("a checkbox bound with [(value)] needs a value (value=\"…\" or [value]): it's what goes into the array; for a boolean, use [(checked)]", a.start)
-        const mine = own.kind === 'static' ? JSON.stringify(own.value === true ? '' : own.value) : `(${(own as { expr: string }).expr})`
+        const mine = own.kind === 'static' ? staticValue(own.value) : `(${(own as { expr: string }).expr})`
         // A missing array (undefined, null) is an empty one.
         const next = `($event.target.checked ? [...((${a.expr}) ?? []), ${mine}] : ((${a.expr}) ?? []).filter((__cl_x) => __cl_x !== ${mine}))`
         return [
@@ -944,7 +948,10 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       if (a.name === 'value' && tag === 'select') {
         return [
           { kind: 'prop', name: a.name, expr: a.expr, start: a.start },
-          { kind: 'event', name: 'change', expr: writeBack(a.expr, '($event.target.multiple ? Array.from($event.target.selectedOptions, (__cl_o) => __cl_o.value) : $event.target.value)', a.name, a.start), start: a.start },
+          // A pick is written as the type the bound value (or an array's first item) has (#1909): a number stays a number.
+          // ponytail: numbers only, read off the value now (an empty array's picks are text); writing each option's
+          // own bound value (as Vue keeps it on the element) is the upgrade.
+          { kind: 'event', name: 'change', expr: writeBack(a.expr, `((__cl_n) => $event.target.multiple ? Array.from($event.target.selectedOptions, (__cl_o) => __cl_n(__cl_o.value)) : __cl_n($event.target.value))(((__cl_c) => (__cl_v) => typeof __cl_c == 'number' && __cl_v.trim() && !isNaN(__cl_v) ? +__cl_v : __cl_v)([].concat(${a.expr})[0]))`, a.name, a.start), start: a.start },
           path,
         ]
       }
@@ -969,7 +976,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       if (a.name === 'value' && tag === 'input' && inputType === 'radio') {
         const own = node.attrs.find((x) => x.name === 'value' && (x.kind === 'static' || x.kind === 'prop'))
         if (!own) return fail("a radio bound with [(value)] needs a value (value=\"…\" or [value]): it's what the radio writes when picked", a.start)
-        const mine = own.kind === 'static' ? JSON.stringify(own.value === true ? '' : own.value) : `(${(own as { expr: string }).expr})`
+        const mine = own.kind === 'static' ? staticValue(own.value) : `(${(own as { expr: string }).expr})`
         return [
           { kind: 'prop', name: 'checked', expr: `(${a.expr}) === ${mine}`, start: a.start },
           { kind: 'event', name: 'change', expr: writeBack(a.expr, mine, a.name, a.start), start: a.start },
@@ -1020,7 +1027,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const parts = kids.map((c) => (c.type === 'text' ? decodeText(c.value) : undefined))
       const plain = kids.every((c, i) => (c.type === 'text' && parts[i] !== undefined) || (c.type === 'expr' && !c.json))
       let mine: string | undefined
-      if (own?.kind === 'static') mine = JSON.stringify(own.value === true ? '' : own.value)
+      if (own?.kind === 'static') mine = staticValue(own.value)
       else if (own?.kind === 'prop' || own?.kind === 'interp') {
         const joined = own.kind === 'prop' ? own.expr : `[${own.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')`
         for (const e of own.kind === 'prop' ? [own] : own.parts.filter((p) => typeof p !== 'string')) readExpr(e.expr, e.start)
@@ -1075,12 +1082,17 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         if (found !== -1) rowMutations(a.expr, exprStart)
       } else if (a.kind === 'prop' && a.name === '...') {
         readExpr(a.expr, a.start)
-        const reactive = stateful && (referencesNames(a.expr, scriptScope) || referencesNames(a.expr, loopNames))
+        const reactive = stateful && !head && (referencesNames(a.expr, scriptScope) || referencesNames(a.expr, loopNames))
         // Written attributes win over the spread's (class and style merge, in the fold): their names, lowercase.
         // Not a passable static (#830 P3): the passed value renders in its place.
         const skip = [...new Set(attrs.filter((x) => x !== a && x.kind !== 'event' && !(x.kind === 'static' && !!options.passable?.has(x) && a.kind === 'prop' && a.expr === '__cl_attrs')).map((x) => x.name.toLowerCase()))]
         const at = new ClarusError('', file, source, a.start)
         const node_ = { kind: 'attr' as const, name: '...', value: { expr: a.expr }, reactive, index: -1, tag: node.tag, skip, ...(a.expr === '__cl_attrs' ? {} : { where: `${file}:${at.line}:${at.column}` }), ...(base ? { base } : {}) }
+        // A textarea's value is its content (#1910): the spread's value, when it has one, or the text written in it
+        if (node.tag === 'textarea' && textareaValue === undefined && a.expr !== '__cl_attrs') {
+          const written = node.children.every((c) => c.type === 'text') ? decodeText(node.children.map((c) => (c as { value: string }).value).join('')) : undefined
+          if (written !== undefined || !node.children.length) textareaValue = `((__cl_s) => __cl_s?.value ?? ${JSON.stringify(written ?? '')})(${a.expr})`
+        }
         if (reactive) dynamic.push(node_)
         out.push(node_)
       } else if (a.kind === 'prop' && a.name === 'use') {
@@ -1116,7 +1128,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         const prop = a.kind === 'prop' && !attributeOnly.has(a) ? propertyOf(node.tag, a.name) : undefined
         if (prop?.only && !stateful) warnings.push(new ClarusError(`[${a.name}] is a property with no attribute: only the browser sets it, so it needs a <script> with state (an island)`, file, source, a.start))
         // In an island a property is set once at least, even from a value that never changes.
-        const reactive = stateful && (!!prop || exprs.some((e) => referencesNames(e.expr, scriptScope) || referencesNames(e.expr, loopNames)))
+        const reactive = stateful && !head && (!!prop || exprs.some((e) => referencesNames(e.expr, scriptScope) || referencesNames(e.expr, loopNames)))
         const written = a.kind === 'prop' ? { expr: rowReadsFor(a.expr) } : { parts: a.parts.map((p) => (typeof p === 'string' ? p : { expr: framed ? `encodeURIComponent((${rowReadsFor(p.expr)}) ?? '')` : rowReadsFor(p.expr) })) }
         // Under a base, a URL attribute carries it (the emitters pass its value through baseUrl(): the base once, for a
         // root-relative URL); the value keeps the shape it has without one.
@@ -1179,7 +1191,14 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     inSvg = lower === 'svg' || (inSvg && !['title', 'desc', 'foreignobject'].includes(lower))
     parentTag = lower
     viaBlock = undefined
+    const outerHead = head
+    if (stateful && node.tag === 'cl-head') head = true
+    // The HTML parser drops one line break right after <pre> or <listing> (#1912), as after <textarea>: before content
+    // that starts with a {{ }}, one is written, so a value starting with a line break keeps it. Written text keeps what
+    // the browser makes of it.
+    if ((lower === 'pre' || lower === 'listing') && children[0]?.type === 'expr') emitStatic('\n')
     children.forEach((child) => visit(child, raw ? node.tag : rawText))
+    head = outerHead
     parentTag = outerTag
     viaBlock = outerBlock
     inSvg = outerSvg
@@ -1369,6 +1388,9 @@ function decodeText(text: string): string | undefined {
   })
   return sure ? out : undefined
 }
+
+/** A static value="…" as an expression, as the browser reads it (#1905): its character references decoded. */
+const staticValue = (v: string | true) => JSON.stringify(v === true ? '' : decodeText(v) ?? v)
 
 /** Every node, nested ones included (a local walk: html-expr.ts builds on this module). */
 function everyNode(nodes: IRNode[]): IRNode[] {

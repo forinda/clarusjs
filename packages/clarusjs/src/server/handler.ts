@@ -14,7 +14,7 @@ const safeJson = (json: string) => json.replace(/</g, '\\u003c')
 
 // The fetch handler: Request → Response. Same function for dev, per-request SSR and (later) build-time prerender.
 
-type PageModule = { render(props?: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> } }): string | Promise<string> }
+type PageModule = { render(props?: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> }; l?: 1 }): string | Promise<string> }
 
 /**
  * Each render's component loader data (#97), read by loaded() (runtime/server.ts) across awaits (#430). One per process,
@@ -46,6 +46,10 @@ const since = (t: number) => Math.round((performance.now() - t) * 100) / 100
  * Runs one step of a request; when it is traced, notes how long it took and whether it answered: it returned a
  * Response (but `passed`'s, handle() handing on resolve()'s). A render answers when nothing else did (server/trace.ts).
  */
+/** `run()`'s result, or the Response it threw (#1939): redirect() and error() thrown, as other frameworks have them, answer as returned. */
+async function answered<T>(run: () => T | Promise<T>): Promise<T | Response> {
+  try { return await run() } catch (err) { if (err instanceof Response) return err; throw err }
+}
 async function timed<T>(step: TraceStep['step'], file: string, run: () => T | Promise<T>, passed?: () => unknown): Promise<T> {
   const steps = stores.getStore()?.get(TRACE) as TraceStep[] | undefined
   if (!steps) return run()
@@ -114,6 +118,8 @@ const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
     return (own?.get(WRITTEN) as Set<object> | undefined)?.has(s) ? { v: own!.get(s) } : undefined
   },
   busy: () => !!stores.getStore(),
+  own: () => stores.getStore(), // the request's map, so state() knows the request that made it (#1891)
+  copy, // state() keeps its own copy of what other requests start from (#1891)
   data: () => pageData.getStore(), // #837 P1: only in a page render (not a view's, which has no block)
   // #838 P4: seed(): a query's answer for the page's data block, in a page render only
   seed: (key: unknown[], value: unknown) => void pageData.getStore()?.c.push([key, value]),
@@ -490,6 +496,17 @@ type Route = { path: string; file: string; keys: string[]; regex: RegExp; rest: 
 const PARAM = /^\[([A-Za-z_$][\w$]*)\]$/
 /** A catch-all segment (#1347): [...rest] (group 1: one or more segments) or [[...rest]] (group 2: zero or more). */
 const REST = /^\[(?:\.\.\.([A-Za-z_$][\w$]*)|\[\.\.\.([A-Za-z_$][\w$]*)\])\]$/
+/**
+ * A literal segment as a RegExp source matching it as a pathname has it (#1938): a character the URL parser
+ * percent-encodes in a path (non-ASCII, space, `"#<>?^\`{}`, controls) as itself or encoded (its UTF-8 bytes, hex in either
+ * case), as a browser sends `café` and `a b`. Every other character only as itself: an escape the parser leaves alone
+ * (`%40` for `@`) is another path to a proxy or a host rule matching the path as sent, so it names no page.
+ */
+const literal = (seg: string): string => [...seg].map((c) => {
+  if (c.charCodeAt(0) < 128 && !/[\0-\x20"#<>?^`{}\x7f]/.test(c)) return c.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
+  const hex = [...new TextEncoder().encode(c)].map((b) => '%' + [...b.toString(16).padStart(2, '0')].map((d) => (/\d/.test(d) ? d : `[${d}${d.toUpperCase()}]`)).join('')).join('')
+  return `(?:${c.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}|${hex})`
+}).join('')
 /** One or more non-empty segments: what a catch-all takes. */
 const SEGMENTS = '[^/]+(?:/[^/]+)*'
 
@@ -505,7 +522,7 @@ function compile(path: string, file?: string): { keys: string[]; regex: RegExp; 
   let source = ''
   for (const seg of path.split('/').slice(1)) {
     const param = segmentParam(seg)
-    if (!param) source += `/${seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`
+    if (!param) source += `/${literal(seg)}`
     else {
       keys.push(param.key)
       rest = param.rest
@@ -795,7 +812,8 @@ export function createHandler(
         const mod = await guards[key]!()
         if (context.request.signal.aborted) return gone()
         if (typeof mod.guard !== 'function') throw new Error('it exports no function named guard')
-        const answer: unknown = await timed('guard', key.slice(1), () => mod.guard!({ ...context, url: context.url }))
+        // thrown or returned, a Response is the answer (#1939)
+        const answer: unknown = await answered(() => timed('guard', key.slice(1), () => mod.guard!({ ...context, url: context.url })))
         if (answer instanceof Response) return answer
         if (answer !== undefined) throw new Error(`it returned ${JSON.stringify(answer) ?? typeof answer}: return a Response to answer, or nothing to go on`)
       } catch (err) {
@@ -932,7 +950,11 @@ export function createHandler(
         // another site's, whatever the outer mark said (same-site, or none): a write passes only from a trusted origin
         headers.set('sec-fetch-site', 'cross-site')
       }
-      const request = new Request(inner, { headers, signal })
+      // Routes are base-free: a path under the base (/docs/api/x, as templates write it) is stripped of it, as a server in
+      // front strips it from a visitor's request (#1974)
+      const at = new URL(inner.url), prefix = /^https?:\/\//i.test(options.base ?? '/') ? '' : (options.base ?? '/').replace(/\/$/, '')
+      if (prefix && (at.pathname === prefix || at.pathname.startsWith(prefix + '/'))) at.pathname = at.pathname.slice(prefix.length) || '/'
+      const request = new Request(at.href === inner.url ? inner : new Request(at, inner), { headers, signal })
       depths.set(request, depth)
       // the visitor's platform, but not an adapter's "only the 404 page" mark: the inner request is a request of its own
       const platform = platforms.get(outer) as (Platform & Record<symbol, unknown>) | undefined
@@ -1121,7 +1143,8 @@ export function createHandler(
           if (options.dev && early !== answered) builtOnceWarning(request.url, 'answers')
           if (g.__clPrerender && early !== answered) g.__clAnswered = ['handle() in src/server.ts', routeOf(request.url).path]
           // resolve()'s own answer has had its error() turned into a page already (or left plain): not again.
-          const response = await jar.apply(early === answered ? early : await errorAnswer(early, request, jar.cookies, locals, visitor))
+          const own = early === answered ? early : watched(early, 'src/server.ts: handle()', (err) => report(err, request, locals))
+          const response = await jar.apply(own === answered ? own : await errorAnswer(own, request, jar.cookies, locals, visitor))
           return privately(response, early !== answered || visitor.only || response.headers.has('set-cookie'))
         }
       }
@@ -1235,10 +1258,6 @@ export function createHandler(
       }
     }
     {
-      // Pages answer GET and HEAD; RFC 9110 has a 405 say so in Allow, and OPTIONS asks for just that.
-      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { allow: 'GET, HEAD' } })
-      // POST: a server page whose .load.ts exports it (#1754), below
-      if (request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'POST') return new Response('Method Not Allowed', { status: 405, headers: { allow: 'GET, HEAD' } })
       const pathname = new URL(request.url).pathname
       // '/guide/x/' is the same page as '/guide/x', in dev as on a static host.
       const trim = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path)
@@ -1294,6 +1313,16 @@ export function createHandler(
       }
       const mode = found && modeFor(found.route.path, modes)
       if (!found) return notFound()
+      // Pages answer GET and HEAD, and POST a server page whose .load.ts exports it (#1754, below). RFC 9110 has a 405
+      // say so in Allow, and OPTIONS asks for just that; after the route is found (#1923): a path no page has is a 404.
+      if (!statusPage && request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'POST') {
+        const load = data[`/${found.route.file.replace(/\.[^./]+$/, '.load.ts')}`]
+        let post = false
+        if (mode === 'server' && !wantsData && !wantsFrag && load) try { post = typeof (await load()).POST === 'function' } catch {}
+        const allow = post ? 'GET, HEAD, POST' : 'GET, HEAD'
+        if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { allow } })
+        return new Response('Method Not Allowed', { status: 405, headers: { allow, 'content-type': 'text/plain; charset=utf-8' } })
+      }
       // A server route's page, fragment, redirect or error is rendered for this visitor.
       if (mode === 'server') visitor.only = true
       // A guarded client route (#1545): its data is the visitor's, its shell nobody's (no guards, no load()).
@@ -1377,7 +1406,8 @@ export function createHandler(
           const key = mode === 'client' && g.__clPrerender ? `${found.route.path}\0${JSON.stringify(found.params)}` : undefined
           const shell = key === undefined ? undefined : wantsData ? shellLoads.get(key) : shellLoads.set(key, { p: (async () => run())() }).get(key)
           if (key !== undefined && wantsData) shellLoads.delete(key)
-          loaded = await timed('load', dataFile, () => shell?.p ?? pageData.run(shared, run))
+          // thrown or returned, a Response is the answer (#1939)
+          loaded = await answered(() => timed('load', dataFile, () => shell?.p ?? pageData.run(shared, run)))
           // The shell notes whether its load() read the manifest (readManifest()); the data request that takes it
           // says so again, as prerender resets that per route: the second pass then writes both again.
           if (shell) shell.read = g.__clManifestRead ||= shell.read
@@ -1390,7 +1420,7 @@ export function createHandler(
           // Prerendering, a page that answers with anything but itself fails the build: prerender names who answered.
           const g = globalThis as { __clPrerender?: boolean; __clAnswered?: [string, string] }
           if (g.__clPrerender) g.__clAnswered = [dataFile, found.route.path]
-          return errored(loaded)
+          return errored(watched(loaded, `${dataFile}: load()`, (err) => report(err, request, locals)))
         }
         if (loaded === null || typeof loaded !== 'object' || Array.isArray(loaded)) {
           return fail(`${dataFile}: load() must return an object of page inputs (or a Response, such as redirect()), got ${Array.isArray(loaded) ? 'an array' : loaded === null ? 'null' : typeof loaded}`)
@@ -1400,10 +1430,17 @@ export function createHandler(
       }
       if (request.signal.aborted) return gone()
       if (wantsData) {
-        const data = toBrowser(props)
-        checkData(`${found.route.path} data`, props, data)
+        let data: string
+        // Data the browser can't take (a function, a class instance) is a 500, reported, as island props are (#1936)
+        try {
+          data = toBrowser(props)
+          checkData(`${found.route.path} data`, props, data)
+        } catch (err) {
+          return fail(`${dataFile}: the page's data can't be sent to the browser: ${(err as Error)?.message ?? err}`, err)
+        }
         // [build id, props] (#1043; null in dev): the router loads the page normally for data from another deploy.
-        return new Response(head ? null : safeJson(`[${JSON.stringify(options.build ?? null)},${data}]`), { headers: { 'content-type': 'application/json; charset=utf-8' } })
+        // At the status load() set (#1937): the router shows the site's 404 or 500 page for one that isn't ok.
+        return new Response(head ? null : safeJson(`[${JSON.stringify(options.build ?? null)},${data}]`), { status, headers: { 'content-type': 'application/json; charset=utf-8' } })
       }
       // Every component loader the page uses, side by side; then a synchronous render that reads their results.
       let componentData = new Map<string, object>()
@@ -1440,7 +1477,8 @@ export function createHandler(
         // Awaited: a page or a component in it may await in its <script server> (#430). Component loaders' data is
         // this render's, even while it waits (see loaded() in runtime/server.ts).
         // The route goes to the page's folder and config layouts (#456): their path and params.
-        html = await timed('render', found.route.file, () => pageData.run(shared, () => loadedStore.run(componentData, () => module.render(props, undefined, { route: { path: wantsFrag ? pagePath(pathname, true) : pathname, params: found.params } }))))
+        // l: 1, a page, which takes no attributes from its props (#1893)
+        html = await timed('render', found.route.file, () => pageData.run(shared, () => loadedStore.run(componentData, () => module.render(props, undefined, { route: { path: pagePath(pathname, wantsFrag), params: found.params }, l: 1 }))))
       } catch (err) {
         return fail(`${found.route.file}: render failed: ${(err as Error)?.message ?? err}`, err)
       }
@@ -1456,7 +1494,7 @@ export function createHandler(
       const mask = masker()
       if (!/<html[\s>]/i.test(mask(html))) html = `<!doctype html><html lang="${escape(options.site?.lang ?? 'en')}"><head><meta charset="utf-8">${viewport}<title>clarusjs</title></head><body>${html}</body></html>`
       try {
-        html = completeHead(html, mask, { ...options.head, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, wantsFrag) })
+        html = completeHead(html, mask, { ...options.head, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, wantsFrag), status })
       } catch (err) {
         return fail(`${found.route.file}: ${(err as Error).message}`, err)
       }
@@ -1490,8 +1528,8 @@ export function createHandler(
       }
       if (wantsFrag) {
         // The page's stylesheet links go right after its title, so fragment navigation can load any that are missing;
-        // then its keyed head tags (#849 P8), which it swaps in for the old page's.
-        const fragment = toFragment(html).replace(/^(<title\b[^>]*>[\s\S]*?<\/title\s*>)/i, (t) => t + pageLinks(found.route) + buildMeta + preloadLinks(mask(html)) + fragmentTags(html, mask))
+        // then its keyed head tags (#849 P8), which it swaps in for the old page's, and its head's own sheets (#1968).
+        const fragment = toFragment(html).replace(/^(<title\b[^>]*>[\s\S]*?<\/title\s*>)/i, (t) => { const own = pageLinks(found.route); return t + own + buildMeta + preloadLinks(mask(html)) + fragmentTags(html, mask, own) })
         return new Response(head ? null : fragment, { status, headers: { 'content-type': 'text/html; charset=utf-8' } })
       }
       const visible = mask(html)
@@ -1614,9 +1652,9 @@ export function toFragment(html: string): string {
  * found in it are real tags (not text in a comment or a string in a script) and positions are valid in `html`.
  */
 function maskComments(html: string): string {
-  return html
-    .replace(/<!--[\s\S]*?-->/g, (c) => ' '.repeat(c.length))
-    .replace(/(<(script|style)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)/gi, (_, open: string, _tag: string, body: string, close: string) => open + ' '.repeat(body.length) + close)
+  // One pass, in document order (#1956): a '<!--' in a script's text isn't a comment, and a <script> in a comment isn't one
+  return html.replace(/<!--[\s\S]*?-->|(<(script|style)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)/gi, (c: string, open?: string, _tag?: string, body?: string, close?: string) =>
+    open === undefined ? ' '.repeat(c.length) : open + ' '.repeat(body!.length) + close)
 }
 
 /** maskComments, computed once per string: a response's lookups share one mask per version of its page (#917·6). */
@@ -1659,11 +1697,24 @@ export function rootLinks(html: string, base: string): string {
 // A cookie name: an RFC 6265 token (no spaces, separators or controls).
 const TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
 
-/** `response` with Cache-Control: private, no-store when `personal` and it sets no Cache-Control of its own. */
+/**
+ * `response` with Cache-Control: private, no-store when `personal` and it sets no Cache-Control of its own. One that
+ * sets a cookie is never cached for others (#1947): a shared cache would hand the cookie to other visitors, so its own
+ * Cache-Control becomes `private` (`public` and `s-maxage` dropped, the rest kept) unless it says private or no-store,
+ * and a CDN's own cache header (CDN-Cache-Control, Surrogate-Control, a vendor's …-CDN-Cache-Control), which overrides
+ * Cache-Control there, is removed.
+ */
 function privately(response: Response, personal: boolean): Response {
-  if (!personal || response.headers.has('cache-control')) return response
+  const own = response.headers.get('cache-control')
+  const cookie = response.headers.has('set-cookie')
+  let cc = personal && own === null ? 'private, no-store' : undefined
+  const ds = own?.split(',').map((d) => d.trim()).filter(Boolean) ?? []
+  if (cookie && own !== null && !ds.some((d) => /^(private|no-store)$/i.test(d))) cc = ['private', ...ds.filter((d) => !/^(public|s-maxage\s*=.*)$/i.test(d))].join(', ')
+  const edge = cookie ? [...response.headers.keys()].filter((h) => /^((\w+-)?cdn-cache-control|surrogate-control)$/.test(h)) : []
+  if (cc === undefined && !edge.length) return response
   const headers = new Headers(response.headers) // a redirect's headers are immutable: copy them
-  headers.set('cache-control', 'private, no-store')
+  if (cc !== undefined) headers.set('cache-control', cc)
+  for (const h of edge) headers.delete(h)
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
@@ -1721,7 +1772,9 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: P
   const out = new Map<string, string | Promise<string>>() // name (and path, domain) → Set-Cookie value (a signed one once signed)
   const given = new Map<string, CookieOptions>() // the same key → the options set() gave it, for a delete() after it
   // a signed value: its signature to come (base64url, nothing to encode), after the value encoded here
+  let sent = false // #1925: once the response has its headers, a cookie set after (in a stream) would be lost
   const write = (name: string, value: string, o: CookieOptions, mac?: Promise<string>) => {
+    if (sent) throw new Error(`cookies: ${name} is set after the response was sent (its headers with it): set cookies before returning the response, not while its body streams`)
     if (!TOKEN.test(name)) throw new Error(`cookies.set: ${JSON.stringify(name)} isn't a valid cookie name`)
     const path = o.path ?? '/'
     // Browsers drop a __Secure- cookie without Secure, and a __Host- one that also has a Path other than / or a
@@ -1746,6 +1799,10 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: P
     if (o.priority) header += `; Priority=${({ low: 'Low', medium: 'Medium', high: 'High' } as const)[o.priority]}`
     // encoded now, signed or not: a value that can't be (a lone surrogate) throws in set(), not in a promise
     const encoded = `${name}=${encodeURIComponent(value)}`
+    // #1950: browsers drop a cookie whose name and value pass 4096 bytes (RFC 6265bis), silently: refused here. A
+    // signature adds 44 (a dot, then 43 base64url characters).
+    const size = encoded.length - 1 + (mac ? 44 : 0)
+    if (size > 4096) throw new Error(`cookies.set: ${name} is ${size} bytes (name and value${mac ? ', signed' : ''}, encoded): browsers drop a cookie over 4096 bytes; keep a key in the cookie and the data on the server`)
     const signedHeader = mac?.then((m) => `${encoded}.${m}${header}`)
     signedHeader?.catch(() => {}) // a write replaced before apply() is never awaited: no unhandled rejection
     out.set(`${name};${path};${o.domain ?? ''}`, signedHeader ?? encoded + header)
@@ -1783,6 +1840,7 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: P
     },
     ready,
     async apply(response) {
+      sent = true
       if (!out.size) return response
       const headers = new Headers(response.headers) // a redirect's headers are immutable: copy them
       for (const header of out.values()) headers.append('set-cookie', await header)
@@ -1799,16 +1857,19 @@ function builtOnce(route: string, request: Request, page = new URL(request.url))
   const refuse = (what: string) => () => { throw new Error(`${route} reads ${what}, but static routes are built once for everyone: make it 'server' (routes in vite.config.ts)`) }
   const cookies: Cookies = { get: refuse('cookies'), getAll: refuse('cookies'), set: refuse('cookies'), delete: refuse('cookies') }
   const headers = new Proxy(request.headers, { get: refuse("the request's headers") })
-  const proxied = new Proxy(request, {
+  // Its URL without the query: a visitor's ?tab=2 would otherwise be built into the page everyone gets.
+  const query = refuse('the query')
+  const bare = () => page.origin + page.pathname + page.hash
+  // request.url without the query and a clone() as guarded (#1940): in dev, what the build can't have stays out
+  const proxied: Request = new Proxy(request, {
     get(target, key) {
       if (key === 'headers') return headers
+      if (key === 'url') return bare()
+      if (key === 'clone') return () => builtOnce(route, target.clone(), page).request
       const value = Reflect.get(target, key, target)
       return typeof value === 'function' ? value.bind(target) : value
     },
   })
-  // Its URL without the query: a visitor's ?tab=2 would otherwise be built into the page everyone gets.
-  const query = refuse('the query')
-  const bare = () => page.origin + page.pathname + page.hash
   const url = new Proxy(page, {
     get(target, key) {
       if (key === 'search' || key === 'searchParams') return query()
@@ -1848,15 +1909,19 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
   const method = request.method.toUpperCase()
   const fn = handlerFor(mod, method)
   if (!fn) {
-    const allow = [...new Set(exported.flatMap((m) => (m === 'GET' ? ['GET', 'HEAD'] : [m])))].sort()
-    return new Response('Method Not Allowed', { status: 405, headers: { allow: allow.join(', '), 'content-type': 'text/plain; charset=utf-8' } })
+    // OPTIONS without a handler of its own (#1923): 204 with the endpoint's methods, as a page answers. CORS isn't
+    // built in: an OPTIONS export (or a hook) answers a preflight.
+    const allow = [...new Set([...exported.flatMap((m) => (m === 'GET' ? ['GET', 'HEAD'] : [m])), 'OPTIONS'])].sort().join(', ')
+    if (method === 'OPTIONS') return new Response(null, { status: 204, headers: { allow } })
+    return new Response('Method Not Allowed', { status: 405, headers: { allow, 'content-type': 'text/plain; charset=utf-8' } })
   }
   if (!SAFE.has(method) && mod.csrf !== false && !sameOrigin(request, options.site?.url, options.csrf?.trustedOrigins)) {
     return new Response('Forbidden: cross-site request', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8' } })
   }
   let response: unknown
   try {
-    response = await fn(context)
+    // A thrown Response (redirect(), error(): as other frameworks have them thrown) is the answer, as returned (#1939)
+    response = await answered(() => fn(context))
   } catch (err) {
     // The adapter's body limit, passed while the endpoint read the body (no Content-Length to refuse it by): the
     // client's mistake, answered as defineHandler() answers it (#1608), not a server error.
@@ -1880,8 +1945,15 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
     response.body?.cancel().catch(() => {})
     return new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers })
   }
-  // An error from the body's source after the headers went out (#1607) can't change the answer, which ends early; it's
-  // reported like any other, and logged. A client that leaves cancels the source: no error.
+  return watched(response, `${file}: ${method}`, (err) => options.report(err, context.request, context.locals))
+}
+
+/**
+ * `response` with its body watched (#1607): an error from the body's source after the headers went out can't change
+ * the answer, which ends early; it's reported like any other, and logged. A client that leaves cancels the source: no
+ * error. For an endpoint's answer, and a Response from a load() or handle() (#1941).
+ */
+function watched(response: Response, what: string, report: (err: unknown) => Promise<void>): Response {
   if (!response.body) return response
   const reader = response.body.getReader()
   let cancelled = false // set before the source is cancelled: a read it ends early is not a failure
@@ -1894,8 +1966,8 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
         else controller.enqueue(value)
       } catch (err) {
         if (cancelled) return
-        console.error(`[clarusjs] ${file}: ${method}: the response failed while it was sent`, err)
-        await options.report(err, context.request, context.locals)
+        console.error(`[clarusjs] ${what}: the response failed while it was sent`, err)
+        await report(err)
         controller.error(err)
       }
     },
@@ -1904,7 +1976,11 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
       return reader.cancel(reason)
     },
   })
-  return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers })
+  const out = new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers })
+  // its marks kept (error()'s status, fail()'s values): clarusjs's own only. Node 22 and 24 keep a Response's state (its
+  // body among it) under symbols of their own, which copied would give the new one the old one's locked body.
+  for (const key of Object.getOwnPropertySymbols(response)) if (Symbol.keyFor(key)?.startsWith('clarusjs.')) Object.defineProperty(out, key, { value: (response as unknown as Record<symbol, unknown>)[key] })
+  return out
 }
 
 /**
@@ -1917,7 +1993,10 @@ function sameOrigin(request: Request, site?: string, trusted: string[] = []): bo
   // A browser says cross-site for another registrable domain: only csrf.trustedOrigins may write from there
   const cross = request.headers.get('sec-fetch-site') === 'cross-site'
   let origin = request.headers.get('origin')
-  if (origin === 'null') return false // an opaque origin (a sandboxed frame, a data: page): never this site
+  // Origin null: an opaque origin (a sandboxed frame, a data: page), which the browser never calls same-origin, or a page
+  // of this site sent with Referrer-Policy: no-referrer (helmet's default), which it does (#1892). Sec-Fetch-Site is a
+  // header no script can set; a browser that doesn't send it is refused, as before.
+  if (origin === 'null') return request.headers.get('sec-fetch-site') === 'same-origin'
   if (!origin) {
     const referer = request.headers.get('referer')
     try { origin = referer ? new URL(referer).origin : null } catch { origin = null }

@@ -14,7 +14,7 @@ description: "Load an island's code when the browser is idle, when it is visible
     <thead><tr><th>Value</th><th>Loads</th></tr></thead>
     <tbody>
       <tr><td><code>attach="load"</code></td><td>as soon as the page loads (the default)</td></tr>
-      <tr><td><code>attach="idle"</code></td><td>once the browser has nothing else to do</td></tr>
+      <tr><td><code>attach="idle"</code></td><td>once the browser has nothing else to do, or 2 seconds after the page loads if it stays busy {since=0.43.1}</td></tr>
       <tr><td><code>attach="visible"</code></td><td>when it scrolls into view</td></tr>
       <tr><td><code>attach="interaction"</code></td><td>the first time someone clicks, types or focuses inside it</td></tr>
     </tbody>

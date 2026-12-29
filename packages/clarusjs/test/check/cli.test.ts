@@ -1045,6 +1045,19 @@ test('#862: a fill for a slot the component has no slot for is a located error w
   ])
 })
 
+test('#1964: content in the tag of a component with no default slot is a located error; whitespace and fills alone are fine', () => {
+  const root = project({
+    'src/components/card.tscl': '<div><h2><slot name="title" /></h2></div>\n',
+    'src/components/badge.tscl': '<b>badge</b>\n',
+    'src/components/box.tscl': '<div><slot /></div>\n',
+    'src/pages/index.tscl': "@import card from '../components/card.tscl'\n@import badge from '../components/badge.tscl'\n@import box from '../components/box.tscl'\n<div>\n<card>\n  <p>lost</p>\n</card>\n<badge>new</badge>\n<card>\n  @slot('title') { ok }\n</card>\n<box><p>shown</p></box>\n</div>\n",
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([
+    { file: 'src/pages/index.tscl', line: 6, column: 3, severity: 'error', code: 'clarus', message: "<card> has no default slot, so the content in its tag isn't shown: put it in one of its slots (@slot('title') { … }; its slots: title)" },
+    { file: 'src/pages/index.tscl', line: 8, column: 8, severity: 'error', code: 'clarus', message: "<badge> has no default slot, so the content in its tag isn't shown: it has no slots: remove the content" },
+  ])
+})
+
 test("#862: a page's fill for a slot its folder layout doesn't have is a located error", () => {
   const root = project({
     'src/pages/+layout.tscl': '<div><aside><slot name="sidebar" /></aside><main><slot /></main></div>\n',

@@ -206,10 +206,10 @@ test("#850: a folder layout that fills its parent layouts' slots can't have a <s
   expect(() => compile('<script server>\n  const at = Date.now()\n</script>\n<section>{{ at }}<slot /></section>\n', around)).not.toThrow()
 })
 
-test('#1886 review: an island page with defAttrs() inside its layouts takes its route data by the usual names only, as without layouts', async () => {
+test('an island page with defAttrs() inside its layouts takes none of its route data as attributes (#1893)', async () => {
   const page = '<script>\n  const attrs = defAttrs()\n  let n = state(0)\n</script>\n<button [...]="attrs" (click)="n++">{{ n }}</button>\n'
   const { render } = await load(page)
   const html = unscoped(await render({ slug: 'route-field', 'data-x': '1' }, undefined, { route: { path: '/admin/users', params: {} } }))
   expect(html).not.toContain('route-field')
-  expect(html).toContain('data-x="1"')
+  expect(html).not.toContain('data-x')
 })

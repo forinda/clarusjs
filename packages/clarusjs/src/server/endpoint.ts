@@ -161,6 +161,8 @@ const mark = (response: Response, posted: Posted) => Object.assign(response, { [
  * @see https://clarusjs.com/guide/forms-without-js#errors-on-the-page
  */
 export function fail(status: number, posted: { values?: unknown; errors?: Record<string, string> }): Response {
+  // An error status (#1975), as error() takes: a 200 would read as success, and new Response() throws on others
+  if (!Number.isInteger(status) || status < 400 || status > 599) throw new RangeError(`fail(${status}): the status must be a whole number from 400 to 599 (400, 409, 422…)`)
   const errors = posted.errors ?? {}
   return mark(problem(status, 'Invalid request', { errors }), { values: posted.values ?? {}, errors })
 }
@@ -272,8 +274,13 @@ export function defineHandler(schemas: EndpointSchemas | ((context: never) => un
       const json = mime === 'application/json' || mime.endsWith('+json')
       const files = schemas.files
       // An endpoint that takes files takes them only as multipart: JSON could carry a forged handler's value
-      if (files && request.method !== 'GET' && request.method !== 'HEAD' && mime !== 'multipart/form-data') return problem(415, 'Unsupported Media Type')
-      if (request.method !== 'GET' && request.method !== 'HEAD' && (json || mime === 'application/x-www-form-urlencoded' || mime === 'multipart/form-data')) {
+      const sent = request.method !== 'GET' && request.method !== 'HEAD'
+      if (files && sent && mime !== 'multipart/form-data') return problem(415, 'Unsupported Media Type', { accept: ['multipart/form-data'] })
+      const readable = json || mime === 'application/x-www-form-urlencoded' || mime === 'multipart/form-data'
+      // #1922: a body the schema can't read (text/plain: fetch()'s default for a string, or no type) is a 415 naming the
+      // types it reads, not a schema error about a missing body. No body at all: the schema decides.
+      if (sent && !readable && (mime || request.body)) return problem(415, 'Unsupported Media Type', { accept: ['application/json', 'application/x-www-form-urlencoded', 'multipart/form-data'] })
+      if (sent && readable) {
         const body$ = counted(request, schemas.bodyLimit ?? (context as Record<symbol, number | undefined>)[SITE_LIMIT] ?? DEFAULT_BODY_LIMIT)
         if (body$ === TOO_LARGE) return problem(413, 'Payload too large')
         const { read, over } = body$

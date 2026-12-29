@@ -83,6 +83,7 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
     const readers = []
     const loaded = []
     let written = 0
+    const origin = handler.site ? new URL(handler.site).origin : 'http://localhost'
     // The handler shares a client page's load() between its shell and its __data.json only while prerendering.
     globalThis.__clPrerender = true
     for (const route of routes) {
@@ -91,7 +92,8 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
       globalThis.__clAnswered = undefined
       let response
       try {
-        response = await handler.fetch(new Request('http://localhost' + route))
+        // At the site's address (site.url), so an absolute URL a load() makes from url.origin is the site's (#1940)
+        response = await handler.fetch(new Request(origin + route))
       } catch (err) {
         process.stderr.write('prerender ' + route + ': ' + (err && err.message || err))
         process.exit(1)

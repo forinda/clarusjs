@@ -171,11 +171,15 @@ const up = (n: Node) => {
   try {
     // A source that throws while pulled still leaves n clean (not stuck at check), so the next write marks it again.
     // A state source changed if its value isn't the one n read (a write undone in the meantime is no change).
-    if (n.f == 1) try { for (const [d, seen] of n.d) if (d.r ? (up(d), n.f > 1) : !Object.is(seen, d.v) && (n.f = 2)) break } finally { if (n.f == 1) n.f = 0 }
+    // A derived source that throws while pulled makes n run (#1896): its run reads it and meets the error there, not the
+    // write that set off the check.
+    if (n.f == 1) try { for (const [d, seen] of n.d) if (d.r ? (pull(d, n), n.f > 1) : !Object.is(seen, d.v) && (n.f = 2)) break } finally { if (n.f == 1) n.f = 0 }
     if (n.f == 2) { n.f = 0; n.r!() }
   } catch (x) { if (!e) throw x; report(x) }
   if (e) throw e[0]
 }
+
+const pull = (d: Node, n: Node) => { try { up(d) } catch { n.f = 2 } }
 
 // Run fn as n, recording what it reads; what n read last run and not this one forgets it. A source keeps n in its
 // place in its set, so a signal's effects run in the order they first subscribed (#885).
@@ -206,12 +210,15 @@ const drop = (n: Node) => { n.f = 3; for (const x of n.d.keys()) x.s!.delete(n) 
 // A stopped effect (one that stopped itself mid-run) subscribes to nothing more: it would never run to leave again.
 // A state's set of readers is made when it's first read (#1301 P4): a row's $index nothing reads costs no Set.
 // The first value a run reads is the one it used (#1318 review): read again after a write, it still runs again.
-const read = (n: Node, v?: unknown) => { if (current && current.f < 3) { (n.s ||= new Set()).add(current); current.d.has(n) || current.d.set(n, v) } }
+const read = (n: Node, v?: unknown) => {
+  if (current == n) throw new Error('[clarusjs] a derived() reads itself') // #1895: it would read its last value, then loop
+  if (current && current.f < 3) { (n.s ||= new Set()).add(current); current.d.has(n) || current.d.set(n, v) }
+}
 
 // On the server, each request's own store values (server/handler.ts sets it); in the browser, nothing.
 // A browser build drops this (Vite sets import.meta.env.SSR to false there); anywhere else it is on.
 const server = (import.meta as { env?: { SSR?: boolean } }).env?.SSR !== false
-const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown; set(s: object, v: unknown): boolean; busy(): boolean; id(): string; written?(s: object): { v: unknown } | undefined }; __clSent?: Record<string, unknown> }
+const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown; set(s: object, v: unknown): boolean; busy(): boolean; own?(): object | undefined; copy?(v: unknown): unknown; id(): string; written?(s: object): { v: unknown } | undefined }; __clSent?: Record<string, unknown> }
 
 /**
  * Resolves once the writes made so far are on the page: an event's update is applied after all its handlers
@@ -286,6 +293,11 @@ const freeze = <T>(v: T, seen = new Set<object>()): T => {
   return v
 }
 
+// #1899: from()'s state (interop.ts) holds a library's own objects, which development never freezes
+let thaw = false
+/** @internal Runs fn with the state it makes unfrozen in development: from()'s, whose values a library owns. */
+export const thawed = <T>(fn: () => T): T => { thaw = true; try { return fn() } finally { thaw = false } }
+
 /**
  * A reactive value: what reads it (the template, an effect, a derived value) updates when it changes. In an island's
  * script, `let count = state(0)` is read and written as a plain variable (`count++`); in a `.ts` module (a store),
@@ -304,24 +316,39 @@ const freeze = <T>(v: T, seen = new Set<object>()): T => {
  * @see https://clarusjs.com/reference/runtime#state
  */
 export function state<T>(initial: T, options?: { key?: string }): Signal<T> {
-  if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) freeze(initial)
+  const raw = thaw
+  if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV && !raw) freeze(initial)
   const key = options?.key, sent = g.__clSent // the page's sent stores, in the browser (runtime/loader.ts)
-  // A store (made outside any request: a module's top level) is scoped per request on the server; state made while
-  // answering one (a component's) is that request's own already, and keeps its identity.
-  const scope = server && !g.__clScope?.busy() ? g.__clScope : undefined
+  // On the server every request has its own value of a store (#1891): the scope is looked up when the store is read or
+  // written, not when it's made, so a store made before the request handler loaded (src/server.ts, a plugin's module)
+  // is scoped too. State made while answering a request (a component's, or a store module first run inside it) keeps
+  // its identity in that request; any other request reads its starting value, never what that request wrote.
+  const made = server ? g.__clScope?.own?.() : undefined
+  // What other requests start from, for state one request made: its own copy, so the request changing its value in
+  // place (list.get().push(x)) changes nothing another request sees (#1891 review)
+  const keep = (v: T) => (g.__clScope?.copy?.(v) ?? v) as T
+  const start = made ? keep(initial) : initial // the starting value shared() and persist() take, never one it changed
+  let base = start
+  const request = () => {
+    const sc = server ? g.__clScope : undefined
+    return sc?.busy() && !(made && sc.own?.() === made) ? sc : undefined
+  }
   // The signal is its own node (#1301 P4: one object a state, not two): a source only, nothing marks or updates it;
   // v is its value, s what reads it
   const s: Signal<T> & Node = {
     s: undefined,
     v: key && sent && Object.hasOwn(sent, key) ? sent[key] as T : initial, // #836 P2: a keyed store starts from the page's value
-    initial, // what the server renders for a shared store: never a value another request set
+    initial: start, // what the server renders for a shared store: never a value another request set
     get() {
       read(s, s.v)
-      return (scope ? scope.get(s, s.v) : s.v) as T
+      const sc = request()
+      return (sc ? sc.get(s, made ? base : s.v) : made && server && !g.__clScope?.busy() ? base : s.v) as T
     },
     set(v) {
-      if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) freeze(v)
-      if (scope?.set(s, v) || Object.is(v, s.v)) return
+      if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV && !raw) freeze(v)
+      if (request()?.set(s, v)) return
+      if (made && server && !g.__clScope?.busy()) base = keep(v) // written outside any request: every request's start
+      if (Object.is(v, s.v)) return
       s.v = v
       // Its effects run once the batch (this one, or the one running) ends; one running now that has read it already
       // runs again after (#885 review), and one that read it only last run, not (mark() asks its d, this run's). They're
@@ -339,16 +366,17 @@ export function state<T>(initial: T, options?: { key?: string }): Signal<T> {
     let told = false
     Object.defineProperty(s, 'initial', {
       get: () => {
-        const set = scope?.written?.(s)
-        if (!told && set && !Object.is(set.v, initial)) {
+        const set = request()?.written?.(s)
+        if (!told && set && !Object.is(set.v, start)) {
           told = true
           console.warn("[clarusjs] an island renders a store without a key that was set in this request: shared() on the server renders the store's starting value, so the page shows that until an island changes it. To render and send the request's value, give the store a key: state(initial, { key: '…' }) (https://clarusjs.com/guide/stores#sending-a-store-to-the-browser)")
         }
-        return initial
+        return start
       },
       configurable: true,
     })
   }
+  if (server) Object.defineProperty(s, '__cl_start', { value: start }) // persist()'s, for a keyed store too (#1891)
   return s
 }
 
@@ -397,6 +425,9 @@ export function effect(fn: () => void | (() => void)): () => void {
   // Its first run is a batch of its own: what it writes runs after it, not inside it. One that throws is stopped, and
   // what it created released (#1311 review): nothing could reach them after. The run's error is the one thrown.
   try { batch(e.r!) } catch (x) { try { stop() } catch {} throw x }
+  // #1894: one a request's render made runs that once (state.md): nothing on the server disposes it after, so it's
+  // stopped now, its cleanup run, and no store keeps it as a subscriber for later writes to re-run.
+  if (server && g.__clScope?.busy()) return stop(), stop
   onDispose(stop)
   return stop
 }
@@ -419,11 +450,15 @@ export function derived<T>(fn: () => T): ReadSignal<T> {
   if (server && g.__clScope) return { get: fn } // on the server: computed when read, from the request's values
   // Computed now (it reads what its inputs are when made, #883), then lazily: when read, and only if something it read
   // has changed since; a write only marks it (and what reads it).
-  let value: T
+  let value: T, bad: [unknown] | undefined
   const n: Node = {
     s: new Set(), d: new Map(), f: 0,
     r: () => {
-      const v = track(n, fn)
+      let v: T
+      bad = undefined
+      // Read again before it recomputes: the same error (#1896). Its value is then none it can have, so the next one it
+      // computes is a change: what read it, and threw, runs again.
+      try { v = track(n, fn) } catch (x) { value = (bad = [x]) as T; throw x }
       // Changed: what reads it and was only asked to check must recompute.
       if (!Object.is(v, value)) { value = v; n.s!.forEach((x) => x.f == 1 && (x.f = 2)) }
     },
@@ -432,7 +467,9 @@ export function derived<T>(fn: () => T): ReadSignal<T> {
   try { n.r!() } catch { n.f = 2 }
   onDispose(() => drop(n))
   // read before up: if computing throws, the reader still depends on n, so fixing n's input runs it again.
-  return { get: () => (read(n), up(n), value) }
+  // #1891: one made before the request handler loaded (a module src/server.ts imports) is read in requests too: there
+  // it's computed from the request's values, never a cached value another request's could be.
+  return { get: () => { if (server && g.__clScope?.busy()) return fn(); read(n); up(n); if (bad) throw bad[0]; return value } }
 }
 
 /**

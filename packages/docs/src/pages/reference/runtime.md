@@ -176,6 +176,9 @@ Turns a store from another library into a signal, for `shared()`: `let n = share
 - **On the server** it never subscribes: its value is what `get()` read (or `initial`).
 - **In the browser** it subscribes, and unsubscribes when its scope ends (an island leaving the page). Made in a module, it stays subscribed for the page's life.
 - **A store that calls its listeners when they subscribe**, or that echoes a write back, changes nothing when the value is the same (`Object.is`).
+- **A change is a new value.** A store updated in place that notifies with the same object (a Svelte store's `update((o) => { o.n++; return o })`) changes nothing, as for any signal: update it with a new object (`update((o) => ({ ...o, n: o.n + 1 }))`), or have `get()` return a new one (`get: () => ({ ...store.getState() })`) {since=0.43.1}.
+- **Its values stay the library's**: `from()` never freezes them in development, as `state()` does its own {since=0.43.1}.
+- **An effect that throws on a change is reported** (`reportError`), not thrown into the store's listener loop: the store's other listeners still run {since=0.43.1}.
 
 ## effect()
 
@@ -512,7 +515,7 @@ A value a component around this one provides, read through a [typed key](#contex
 ## defAttrs() {since=0.41.0}
 
 ```ts
-defAttrs<T = unknown>(): Readonly<Record<string, unknown>>
+defAttrs<T = unknown>(): Readonly<Record<string, any>>
 ```
 
 The attributes a parent passes to this component, for it to place with `[...]` instead of on its root: `const attrs = defAttrs<'input'>()`, then `<input [...]="attrs" />`. Every name on the parent's tag that isn't a prop passes, attribute values only (since 1.0). `T` is for `clarusjs check`, which types the result by it instead of the record above: a tag (`'input'`), an element type (`HTMLInputElement`), or any type, aliased or imported (`HTMLInputElement & { subs: number }`); it types the parent's tag and the variable. Compiled away; one per component, not with `@extends` or `@attrs` (its form without a script, placed with `$attrs`). In an island it follows a parent's re-render. See [Placing passed attributes](/guide/components#placing-passed-attributes-defattrs).
@@ -630,7 +633,7 @@ styleValue({ fontSize: '2em', '--accent': 'teal', color: null }) // 'font-size: 
 
 ### Caveats
 
-- **On the server, a value that could reach past its place is left out**: an object's value with a `;`, and a string or value with `{`, `}`, a comment, a `\` escape, an unpaired quote or parenthesis, or a `url()` the URL check refuses (see [`attrValue()`](#attrvalue)). In the browser, values are written as they are.
+- **A value that could reach past its place is left out**, on the server and in the browser {since=0.43.1}: an object's value with a `;`, and a string or value with `{`, `}`, a comment, a `\` escape, an unpaired quote or parenthesis, or a `url()` the URL check refuses (see [`attrValue()`](#attrvalue)).
 
 ## Types
 

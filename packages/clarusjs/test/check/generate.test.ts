@@ -527,7 +527,7 @@ test('#825 P5: defAttrs<\'input\'>(): the parent\'s attributes are typed as the 
 })
 
 test('@extends button: the tag takes every button attribute, typed; others are reported', () => {
-  const btn = '@extends button\n@input value: number = 0\n<button type="button">{{ value }}</button>\n'
+  const btn = '@extends button\n@input value: number = 0\n<button type="button">{{ value }}<slot /></button>\n'
   const page = `@import btn from '../components/btn.tscl'
 <btn disabled form="f" name="n" formmethod="post" title="t" [value]="1">a</btn>
 <btn type="nope">b</btn>
@@ -1497,4 +1497,24 @@ test('defAttrs<T>() with a type imported by default or inline is checked on the 
 test('defAttrs<T>() with a script type after a comment on its line stays in the script (#1886 review)', () => {
   const comp = `<script lang="ts">\n  const config = { tone: 'calm' }\n  /* doc */ type Field = typeof config\n  const attrs = defAttrs<Field>()\n</script>\n<div [...]="attrs"></div>\n`
   expect(check({ 'src/components/f.tscl': comp, 'src/pages/index.tscl': "@import f from '../components/f.tscl'\n<f tone=\"x\" />\n" })).toEqual([])
+})
+
+test("#1917: a default that doesn't match its type is a type error at the default", () => {
+  const errors = check({
+    'src/a.tscl': `<script lang="ts">\n  const { a = 1 } = defProps<{ a?: string }>()\n</script>\n<p>{{ a }}</p>\n`,
+    'src/b.tscl': `<script lang="ts">\n  const p = defProps<{ a?: string }>(() => ({ a: 1 }))\n</script>\n<p>{{ p.a }}</p>\n`,
+    'src/c.tscl': `@input a: string = 1\n<p>{{ a }}</p>\n`,
+    'src/d.tscl': `<script lang="ts">\n  let on = defModel<boolean>(() => 'x')\n</script>\n<p>{{ on }}</p>\n`,
+    'src/e.tscl': `@model on: boolean = 'x'\n<p>{{ on }}</p>\n`,
+    'src/f.tscl': `<script lang="ts">\n  const p = defProps<{ class?: string }>(() => ({ class: 1 }))\n</script>\n<p>{{ p.class }}</p>\n`,
+    'src/ok.tscl': `<script lang="ts">\n  const { a = 'x', b = a, n = 2 } = defProps<{ a?: string; b?: string; n?: number | null }>()\n</script>\n<p>{{ a }}{{ b }}{{ n }}</p>\n`,
+  })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/a\.tscl:2:15 .*'number' is not assignable to parameter of type 'string'/),
+    expect.stringMatching(/^src\/b\.tscl:2:50 .*'number' is not assignable to parameter of type 'string'/),
+    expect.stringMatching(/^src\/c\.tscl:1:20 .*'number' is not assignable to parameter of type 'string'/),
+    expect.stringMatching(/^src\/d\.tscl:2:36 .*'"x"' is not assignable to parameter of type 'boolean \| undefined'/),
+    expect.stringMatching(/^src\/e\.tscl:1:22 .*'"x"' is not assignable to parameter of type 'boolean \| undefined'/),
+    expect.stringMatching(/^src\/f\.tscl:2:58 .*'number' is not assignable to parameter of type 'string'/),
+  ])
 })

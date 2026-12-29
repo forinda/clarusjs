@@ -97,3 +97,21 @@ test('#1818: routeBodyLimit() is the page POST\'s defineHandler({ bodyLimit }) (
   )
   expect(await configured.routeBodyLimit('http://x/signup', 'POST')).toBe(3_000_000)
 })
+
+test('#1923: a server page that takes POST says so in Allow (405 and OPTIONS); a static one, and a path no page has, do not', async () => {
+  const h = app(() => new Response('ok'))
+  const put = await h.fetch(new Request('http://x/signup', { method: 'PUT', headers: { origin: 'http://x' } }))
+  expect([put.status, put.headers.get('allow')]).toEqual([405, 'GET, HEAD, POST'])
+  const options = await h.fetch(new Request('http://x/signup', { method: 'OPTIONS' }))
+  expect([options.status, options.headers.get('allow')]).toEqual([204, 'GET, HEAD, POST'])
+  const built = app(() => new Response('ok'), 'static')
+  expect((await built.fetch(new Request('http://x/signup', { method: 'OPTIONS' }))).headers.get('allow')).toBe('GET, HEAD')
+  // a path no route answers is a 404, whatever the method
+  for (const method of ['OPTIONS', 'PUT', 'DELETE']) expect((await h.fetch(new Request('http://x/nowhere', { method, headers: { origin: 'http://x' } }))).status, method).toBe(404)
+})
+
+test('#1975: fail() takes an error status only, as error() does', async () => {
+  const { fail } = await import('../../src/server/endpoint.ts')
+  for (const bad of [200, 302, 399, 600, 422.5, NaN]) expect(() => fail(bad, {}), String(bad)).toThrow(/fail\(.*\): the status must be a whole number from 400 to 599/)
+  expect(fail(409, { errors: { email: 'taken' } }).status).toBe(409)
+})

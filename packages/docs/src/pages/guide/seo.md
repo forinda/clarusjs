@@ -24,6 +24,8 @@ A page sets its own title and description in `<cl-head>`, anywhere in its templa
 
 The plugin's `head.titleTemplate` wraps the document's title, so `'%s · Acme'` makes it `Pricing · Acme`. A title a page sets in its `<cl-head>` is wrapped too {since=0.38.0}: `<title>Pricing</title>` becomes `Pricing · Acme`, and `<title template="false">` keeps one as written (a home page's, say). Before 0.38 a page's title was used as written unless it had `template`. A layout's `<cl-head>` title is used as written; add `template` to wrap it. Its `head.tags` go on every page unless the page has its own tag with the same key. A Markdown page sets `title` and `description` in its frontmatter. See [the head option](/reference/vite-plugin#head).
 
+The server moves `<cl-head>` into the `<head>` once, as it renders the page. In an interactive component (one with a `<script>` or an `@model`), what's in its `<cl-head>` is rendered then and not updated in the browser: a bound `[content]` gets its first value {since=0.43.1}, and a `{{ }}` from the script in its `<title>` is an error. Keep an island's `<cl-head>` at the top of its template, not in an `@if` or `@for`, whose branches the browser renders again.
+
 ## Canonical URLs and social cards
 
 Give the plugin the site's public address:
@@ -41,13 +43,14 @@ A page's URL has no trailing slash: `/guide/stores`, never `/guide/stores/`. The
 - **Each page is also written as `<path>.html`,** next to `<path>/index.html`. Netlify, Cloudflare Pages and GitHub Pages then serve `/guide/stores` itself and redirect `/guide/stores/` to it, with no host plugin.
 - **[`clarusjs serve`](/guide/deploy#node) and `vite preview` redirect** (301) the slash form, a page's `<path>.html` copy and its own `index.html` to the page. Server routes keep their method: a write isn't redirected.
 - **On [Vercel](/guide/deploy#vercel)**, the slash form is a 308 to the page.
+- **A page answering with an error status** (`status(404)` in its `load()`, or `error()`) gets `<meta name="robots" content="noindex">` and no canonical or `og:url`, as every status page does (`src/pages/404.tscl`, `500.tscl`, `403.tscl`…, which are also left out of the sitemap) {since=0.43.1}.
 - **A page's fragment and a client route's data** (`index.frag.html`, `__data.json`) are sent with `X-Robots-Tag: noindex`, so they're never indexed apart from the page. robots.txt doesn't block them, so crawlers still follow the page's links.
 
 The site's root keeps its slash (`/`, or `/docs/` under a base). Write internal links without the slash, as the build does. A site that used to answer the slash form should resubmit its sitemap in Google Search Console after deploying, so the old URLs are dropped.
 
 ## Sitemap and robots.txt
 
-With `site.url` set, `vite build` writes `sitemap.xml` and `robots.txt` on its own. `robots.txt` allows every crawler and points at the sitemap, unless `public/robots.txt` exists. The sitemap lists every static page, under the site URL and the base.
+With `site.url` set, `vite build` writes `sitemap.xml` and `robots.txt` on its own. `robots.txt` allows every crawler and points at the sitemap, unless `public/robots.txt` exists. Crawlers read `robots.txt` only at the root of a host: under a base such as `/docs/` it's written at `/docs/robots.txt`, so copy it (or its `Sitemap:` line) to the root of the site that serves `/docs/`. A page with `<meta name="robots" content="noindex">` (or `content="none"`) is left out of the sitemap; one in a comment doesn't count {since=0.43.1}. The sitemap lists every static page, under the site URL and the base.
 
 **Dates.** Each page's `lastmod` is its source file's last commit (`.tscl` or Markdown). CI usually clones shallowly, which gives every page the latest commit's date: fetch the full history (`fetch-depth: 0` on GitHub Actions) for exact dates. A page whose content changes without a commit to its file (it reads data, say) sets its own date:
 

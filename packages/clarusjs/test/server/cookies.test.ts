@@ -268,3 +268,35 @@ describe('signed cookies', () => {
     } finally { vi.unstubAllEnvs() }
   })
 })
+
+test('#1925: a cookie set after the response was sent (while its body streams) throws, not lost without a word', async () => {
+  let later: (() => void) | undefined
+  const h = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => '<p>x</p>' }) }, {
+    endpoints: {
+      '/src/pages/api/stream.ts': async () => ({
+        GET: ({ cookies }: any) => {
+          cookies.set('early', '1')
+          later = () => cookies.set('late', '1')
+          return new Response('streamed')
+        },
+      }),
+    },
+  })
+  const r = await h.fetch(new Request('https://x.test/api/stream'))
+  expect(r.headers.get('set-cookie')).toMatch(/^early=1/)
+  expect(later).toThrow('cookies: late is set after the response was sent')
+})
+
+test('#1950: cookies.set() refuses a cookie whose name and value pass 4096 bytes (browsers drop it silently); 4096 is fine', async () => {
+  const errors: string[] = []
+  vi.stubEnv('COOKIE_SECRET', 'k'.repeat(32))
+  const app = (value: string, signed = false) => make(({ cookies }) => { try { cookies.set('s', value, signed ? { signed } : {}) } catch (err) { errors.push((err as Error).message) } return {} })
+  await app('a'.repeat(4094)).fetch(new Request('http://x/account')) // s= and 4094: 4095 bytes
+  await app('a'.repeat(4095)).fetch(new Request('http://x/account')) // 4096
+  expect(errors).toEqual([])
+  await app('a'.repeat(4096)).fetch(new Request('http://x/account'))
+  await app('é'.repeat(1400)).fetch(new Request('http://x/account')) // 6 bytes each, encoded
+  await app('a'.repeat(4060), true).fetch(new Request('http://x/account'))
+  expect(errors.map((e) => /is (\d+) bytes/.exec(e)?.[1])).toEqual(['4097', '8401', '4105'])
+  vi.unstubAllEnvs()
+})

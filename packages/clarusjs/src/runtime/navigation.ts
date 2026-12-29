@@ -88,14 +88,17 @@ effect(() => {
 export function setSearch(changes: Record<string, string | number | null | readonly (string | number)[]>, options: { replace?: boolean; state?: unknown; scroll?: boolean; focus?: boolean } = {}): Promise<void> {
   if (!browser) return Promise.resolve()
   const url = new URL(location.href)
+  // The query's pairs as written (#1972): only the changed keys' are rewritten, so the others keep their encoding
+  // (%20, a,b, an empty value) and order. A changed key takes the place of its first pair.
+  let pairs = url.search.slice(1).split('&').filter(Boolean)
+  const name = (pair: string) => { try { return decodeURIComponent(pair.split('=')[0]!.replace(/\+/g, ' ')) } catch { return pair } }
   for (const [key, value] of Object.entries(changes)) {
-    if (value === null) url.searchParams.delete(key)
-    else if (!Array.isArray(value)) url.searchParams.set(key, String(value)) // keeps its place
-    else {
-      url.searchParams.delete(key)
-      for (const v of value) url.searchParams.append(key, String(v))
-    }
+    const fresh = value === null ? [] : [value].flat().map((v) => new URLSearchParams([[key, String(v)]]).toString())
+    const at = pairs.findIndex((p) => name(p) === key)
+    pairs = pairs.filter((p) => name(p) !== key)
+    pairs.splice(at < 0 ? pairs.length : at, 0, ...fresh)
   }
+  url.search = pairs.join('&')
   return navigate(url, { replace: options.replace ?? true, state: options.state, scroll: options.scroll ?? false, focus: options.focus })
 }
 
@@ -189,6 +192,10 @@ let stateWarned = false
 export async function navigate(to: string | URL, options: { replace?: boolean; state?: unknown; scroll?: boolean; focus?: boolean } = {}): Promise<void> {
   if (!browser) return
   if (typeof to === 'string') to = addBase(siteBase(), to) // a path without the site's base, as everywhere
+  // #1887: an address from a query parameter or a guard never runs script or loads data in the page. The URL parser
+  // drops the tabs, newlines and leading control characters a browser ignores in a scheme, so `java\tscript:` is caught.
+  const { protocol } = new URL(String(to), location.href)
+  if (protocol != 'http:' && protocol != 'https:') throw new TypeError(`navigate(): only http and https addresses, not ${protocol}`)
   const scroll = options.scroll ?? true
   // A #hash in this page scrolls to its target as the URL changes, and no navigator sees it (never a page load):
   // scroll: false makes that scroll a jump (a smooth one can't be cancelled) and puts the position back at once,

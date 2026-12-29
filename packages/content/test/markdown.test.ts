@@ -358,3 +358,11 @@ test('titleSlot: a page\'s leading h1 goes in the layout\'s slot of that name, b
   expect(markdown({ layout: false, titleSlot: 'title' }).toTscl('# T\n', '/app/src/pages/m.md', { route: '/m', root: '/a', addDependency: () => {} })).not.toContain('@slot(') // no layout, no slot
   expect(() => markdown({ titleSlot: 'a b' } as never)).toThrow(/titleSlot/)
 })
+
+test('#1970: frontmatter after a byte-order mark, empty frontmatter, and written ids reserved before made ones', () => {
+  expect(page('\uFEFF---\ntitle: Bom\n---\n# x')).toContain("'Bom'")
+  const empty = page('---\n---\n# Hi')
+  expect(empty).not.toContain('<hr')
+  const ids = [...page('## Intro\n\n## Intro\n\n## Other {#intro-1}\n').matchAll(/<h2 id="([^"]+)"/g)].map((m) => m[1])
+  expect(ids).toEqual(['intro', 'intro-2', 'intro-1'])
+})

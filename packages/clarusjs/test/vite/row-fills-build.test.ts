@@ -50,7 +50,7 @@ test('#1263: the row template\'s fill is built as its own module, named in the i
   const fill = readFileSync(resolve(root, 'dist/client', url.slice(1)), 'utf8')
   expect(fill).toContain('FILL-MARK')
   expect(fill).not.toContain('PLAIN-MARK') // the plain list's fill renders on the server only
-  expect(html).toContain('<li><!--[s--><b class="FILL-MARK">Ada</b><!--]s--></li>')
+  expect(html).toContain('<li><!--[0--><!--[s--><b class="FILL-MARK">Ada</b><!--]s--><!--]--></li>')
 }, 120_000)
 
 test('#1263, vite dev: the page names the fill\'s ?fill= URL, and the dev server serves it as a module', async () => {

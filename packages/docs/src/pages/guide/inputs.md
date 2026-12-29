@@ -43,7 +43,7 @@ description: "Declare what a component receives with defProps<T>() in its script
 - **By name:** `const { user, size = 'sm' } = defProps<T>()` declares the inputs and reads them as `user` and `size`. They stay up to date when the parent passes new values: the compiler binds the names. Each name is the prop's own (no renaming, no `...rest`).
 - **Or as one object:** `const props = defProps<T>(() => ({ size: 'sm' }))` reads them as `props.user` and `props.size`, also always current. The defaults are a function returning them.
 - **Defaults:** only optional members take one, in the pattern or in the callback, not both for one prop. A default for a required prop, or for one that doesn't exist, is an error. An input with a default is optional for the parent.
-- **The type** is written inline or declared in the script, as an `interface` or object type: the compiler reads its members. Its members can use any type, imported ones too (`import type`). The type itself can't be imported, and the error says so.
+- **The type** is written inline or declared in the script, as an `interface` or object type: the compiler reads its members. Its members can use any type, imported ones too (`import type`). An imported type works destructured (`const { name } = defProps<Props>()`: the pattern names the props, each typed as the import's member) {since=0.37.0}; as one object (`const props = defProps<Props>()`), it can't be imported, and the error says so.
 
 `clarusjs check` verifies every use of a component, in `.tscl` and Markdown pages, against its inputs.
 

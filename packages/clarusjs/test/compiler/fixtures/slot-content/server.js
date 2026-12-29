@@ -2,9 +2,9 @@ import { escape as __cl_escape, island as __cl_island, attr as __cl_attrHtml, re
 import { render as __cl_render_info$card } from '/src/components/info-card.tscl'
 
 function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
-  for (const __cl_k in __cl_slots) if (![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <slot-content> has no <slot /> for the content passed to it" : "[clarusjs] <slot-content> has no slot \"" + __cl_k + '"');
+  for (const __cl_k in __cl_slots) if (({}).hasOwnProperty.call(__cl_slots, __cl_k) && ![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <slot-content> has no <slot /> for the content passed to it" : "[clarusjs] <slot-content> has no slot \"" + __cl_k + '"');
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
-  const __cl_attrs = { ...__cl_passed(__cl_props, ["data-cl-persist"]), ...__cl_opts?.marks };
+  const __cl_attrs = { ...!__cl_opts?.l && __cl_passed(__cl_props, ["data-cl-persist"]), ...__cl_opts?.marks };
   const __cl_cx = __cl_opts?.cx;
   const __cl_d = __cl_depth(__cl_opts, "slot-content");
   let email = ('')

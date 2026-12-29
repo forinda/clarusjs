@@ -11,8 +11,8 @@ const root = resolve(import.meta.dirname, '../site')
 beforeAll(async () => { await (await createBuilder({ root, logLevel: 'silent' })).buildApp() }, 120_000)
 
 // Bun and Deno run the recipe as a script (it prints its address); skipped where the runtime isn't installed
-// (CI's hosts job sets REQUIRE_RUNTIMES, so a missing one fails there instead)
-const has = (bin: string) => spawnSync(bin, ['--version']).status === 0 || !!process.env.REQUIRE_RUNTIMES
+// (CI's hosts job sets REQUIRE_RUNTIMES to the ones it installs, bun, so a missing one fails there instead)
+const has = (bin: string) => spawnSync(bin, ['--version']).status === 0 || (process.env.REQUIRE_RUNTIMES ?? '').split(',').includes(bin)
 const script = (bin: string, args: string[]) => async (): Promise<Running> => {
   const child = spawn(bin, [...args, root], { cwd: resolve(import.meta.dirname, '..'), stdio: ['ignore', 'pipe', 'inherit'] })
   const url = await new Promise<string>((done, fail) => {

@@ -52,6 +52,7 @@ These names are taken: an item can't be called `$index`, `$count`, `$first`, `$l
 In an interactive component, the browser finds a list's rows by comment markers around them, so two places are refused at compile time:
 
 - **Rows straight inside `<table>`.** The HTML parser moves `<tr>` rows into a `<tbody>` of its own, away from the markers. Write the `<tbody>`: `<table><tbody>@for (row of rows; track row.id) { <tr>…</tr> }</tbody></table>`. The same goes for an `@if` or `@await` that renders rows.
+- **A row that is an interactive component.** An island sits in a `<cl-island>` wrapper, which the parser won't leave inside a table: a component with browser work whose top-level element is a `<tr>`, `<td>`, `<tbody>` or another table part is a compile error at that element {since=0.43.1}. Put the whole `<table>` in the interactive component, or keep the rows static and make an island of what's inside a cell (`<td><row-actions [id]="row.id" /></td>`).
 - **Inside `<textarea>`, `<title>` or `<style>`.** Their content is raw text, where a marker is only text. Bind a textarea's value instead (`[value]`), and build a title's text in a component with neither a `<script>` nor an `@model`.
 
 A component with neither a `<script>` nor an `@model` renders on the server only and has no markers, so both work there (an `@model` makes a component interactive, script or not).

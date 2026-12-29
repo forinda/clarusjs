@@ -24,6 +24,8 @@ description: "File-based routes in clarusjs, dynamic routes with [param] segment
 
 Two kinds of file in a pages folder aren't routes. A file starting with `+` is part of its folder: `+layout.tscl`, `+guard.ts`, `+config.ts`. A file starting with `_` is private: a draft page or a helper that you keep next to the pages without serving it (since 0.31.0). To publish `_draft.tscl`, rename it.
 
+A file name may hold any character a URL can: `src/pages/café.tscl` answers `/café`, which a browser sends as `/caf%C3%A9`, and `a b.tscl` answers `/a%20b`, on every host {since=0.43.1}.
+
 ## Dynamic routes
 
 A segment in square brackets matches any one segment of the URL. Its value reaches the page as an input with the same name, always a string. The brackets take the whole file or folder name: `[id].task.create.ts` is one literal segment, not a param followed by two more, so write it as folders, `[id]/task/create.ts` (`clarusjs check` and the dev server warn about such a name).
@@ -222,7 +224,7 @@ export async function load({ request }) {
 }
 ```
 
-`load()` can return any `Response` this way. Fragment navigation and the client router follow it: the page loads normally, and the address bar shows where it landed.
+`load()` can return any `Response` this way, or throw it (`throw redirect('/login')`, as other frameworks write it): a thrown `Response` is the answer too, from a `load()`, a guard or an endpoint {since=0.43.1}. Fragment navigation and the client router follow it: the page loads normally, and the address bar shows where it landed.
 
 ## Error pages
 

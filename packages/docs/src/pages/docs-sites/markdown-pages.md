@@ -26,7 +26,7 @@ description: Install clarusjs and write your first page.
 Write **Markdown** as usual.
 ```
 
-`title` (or the first `#` heading) and `description` go to the layout, with the page's route as `path`. Set `layout:` in the frontmatter to use another layout, or `layout: false` for none at all (not even the [folder layouts](/guide/layouts#folder-layouts) that otherwise wrap it).
+The frontmatter is the block between the two `---` lines at the very top (a byte-order mark before it is fine, and `---` then `---` is an empty one {since=0.43.1}). `title` (or the first `#` heading) and `description` go to the layout, with the page's route as `path`. Set `layout:` in the frontmatter to use another layout, or `layout: false` for none at all (not even the [folder layouts](/guide/layouts#folder-layouts) that otherwise wrap it).
 
 With the docs theme, a page's frontmatter turns parts of its page off {since=0.17.0}: `toc: false` leaves out "On this page", `prev: false` and `next: false` a side of the pager, `editLink: false` the edit link, and `lastUpdated: false` the date. `wide: true` gives the page the width beside the sidebar instead of the reading column. Your layout passes `frontmatter` on to the theme's, as in the [Quick start](/docs-sites/quick-start#3-the-layout).
 
@@ -43,7 +43,8 @@ next: false
 
 ## Headings and text
 
-- Every heading gets an `id` and an anchor link, so `#install` links straight to it. [Choose the id](./links.md#heading-ids) with `{#id}` at the end of the heading.
+- Every heading gets an `id` and an anchor link, so `#install` links straight to it. [Choose the id](./links.md#heading-ids) with `{#id}` at the end of the heading. An id you choose is kept as written: two headings with the same text get `intro` and `intro-1`, unless a `{#intro-1}` elsewhere has that one, and then they get `intro` and `intro-2` {since=0.43.1}.
+- Images are written as the browser should fetch them: put the file in `public/` and write `![A chart](/chart.png)`. A relative path (`./chart.png`) isn't resolved or copied, so it points at a file next to the page's URL, which isn't there.
 - Markdown is static: `{{ value }}` and `@if` in your prose are shown as written, never run as template code.
 
 ## Beyond CommonMark

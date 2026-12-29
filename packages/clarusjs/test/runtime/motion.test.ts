@@ -862,3 +862,65 @@ test('#912 P6 review: an onEnterCancelled that throws is reported, and the recyc
     expect(errors).toHaveLength(1)
   } finally { console.error = error }
 })
+
+test('#1933: an onEnter hook that throws is reported, and the enter still ends: classes off, onAfterEnter run', async () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const calls: string[] = []
+  for (const arity of [1, 2]) {
+    calls.length = 0
+    ;(globalThis as Record<string, unknown>).__throws = {
+      onEnter: arity === 1 ? (_el: Element) => { throw new Error('hook broke') } : (_el: Element, _done: () => void) => { throw new Error('hook broke') },
+      onAfterEnter: () => calls.push('after'),
+    }
+    const island = await mount(component("@transition ('fade', globalThis.__throws) { @if (open) { <p class=\"panel\">A</p> } }", false))
+    toggle(island)
+    await frame()
+    await settle()
+    const panel = island.querySelector('.panel')!
+    expect([panel.className, calls]).toEqual(['panel', ['after']])
+  }
+  expect(errors).toHaveBeenCalled()
+  errors.mockRestore()
+})
+
+test('#1934: frames that never come (a hidden tab) still end a leave within the cap', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }) // not queueMicrotask: the frame wait resets on it
+  const island = await mount(fade())
+  toggle(island)
+  await fakeFrame()
+  expect(island.querySelector('.panel')).not.toBeNull()
+  toggle(island) // leaves; from here on no frame runs
+  await after(0)
+  expect(frames.length).toBeGreaterThan(0) // it waits for a frame that never runs
+  expect(island.querySelector('.panel')).not.toBeNull()
+  await after(5000)
+  expect(island.querySelector('.panel')).toBeNull()
+})
+
+test('#1934: a row\'s --cl-enter stagger index is removed once it has entered', async () => {
+  const island = await mount(`<script>let items = state([])</script>
+<div><button type="button" class="toggle" (click)="items = [1, 2]">add</button><ul>@transition ('fade') { @for (i of items; track i) { <li>{{ i }}</li> } }</ul></div>`)
+  toggle(island)
+  await Promise.resolve()
+  const li = island.querySelector('li') as HTMLElement
+  expect(li.style.getPropertyValue('--cl-enter')).toBe('0')
+  await frame()
+  await settle()
+  expect(li.style.getPropertyValue('--cl-enter')).toBe('')
+})
+
+test('#1934: in-out: a copy removed before its turn to leave (its branch came back) runs no leave hooks', async () => {
+  const detached: Element[] = []
+  ;(globalThis as Record<string, unknown>).__io = { mode: 'in-out', onBeforeLeave: (el: Element) => { if (!el.isConnected) detached.push(el) } }
+  const island = await mount(component("@transition ('fade', globalThis.__io) { @if (open) { <p class=\"a\">A</p> } @else { <p class=\"b\">B</p> } }"))
+  toggle(island) // B enters; A waits to leave
+  const b = island.querySelector('p.b')!
+  const entering = animate(b)
+  await frame()
+  toggle(island) // A again: its waiting copy goes at once
+  entering.finish()
+  await settle()
+  await frame()
+  await settle()
+  expect(detached).toEqual([])
+})

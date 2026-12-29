@@ -66,3 +66,35 @@ test('a page built once (not a server route) is unchanged', async () => {
   expect(await cc('/', { cookie: 'user=ada' })).toBe(null)
   expect(await cc('/index.frag.html')).toBe(null)
 })
+
+// #1947: a shared cache keeps Set-Cookie with what it caches, so one visitor's session would reach others.
+test('an answer that sets a cookie is never cached publicly: public and s-maxage give way to private', async () => {
+  const site = createHandler({}, {
+    endpoints: {
+      '/src/pages/api/login.ts': async () => ({
+        GET: ({ cookies }: any) => { cookies.set('session', 's3cret'); return new Response('ok', { headers: { 'cache-control': 'public, max-age=60, s-maxage=600' } }) },
+      }),
+      '/src/pages/api/own.ts': async () => ({
+        GET: () => new Response('ok', { headers: { 'cache-control': 'public, s-maxage=600', 'set-cookie': 'a=1' } }),
+      }),
+      '/src/pages/api/plain.ts': async () => ({ GET: () => new Response('ok', { headers: { 'cache-control': 'public, max-age=60' } }) }),
+      '/src/pages/api/aged.ts': async () => ({ GET: () => new Response('ok', { headers: { 'cache-control': 'max-age=60', 'set-cookie': 'a=1' } }) }),
+      '/src/pages/api/kept.ts': async () => ({ GET: () => new Response('ok', { headers: { 'cache-control': 'no-store', 'set-cookie': 'a=1' } }) }),
+      '/src/pages/api/edge.ts': async () => ({
+        GET: () => new Response('ok', { headers: { 'set-cookie': 'a=1', 'cdn-cache-control': 'max-age=600', 'surrogate-control': 'max-age=600', 'cloudflare-cdn-cache-control': 'max-age=600', 'vercel-cdn-cache-control': 'max-age=600', 'netlify-cdn-cache-control': 'public, max-age=600' } }),
+      }),
+      '/src/pages/api/edge-plain.ts': async () => ({ GET: () => new Response('ok', { headers: { 'cdn-cache-control': 'max-age=600' } }) }),
+    },
+  })
+  const cc = async (path: string) => (await site.fetch(new Request(`http://x${path}`))).headers.get('cache-control')
+  expect(await cc('/api/login')).toBe('private, max-age=60')
+  expect(await cc('/api/own')).toBe('private')
+  expect(await cc('/api/plain')).toBe('public, max-age=60') // no cookie set: the author's, as before
+  expect(await cc('/api/aged')).toBe('private, max-age=60') // a shared cache stores max-age alone too
+  expect(await cc('/api/kept')).toBe('no-store')
+  // A CDN's own header overrides Cache-Control there: dropped with a cookie, kept without one
+  const edge = (await site.fetch(new Request('http://x/api/edge'))).headers
+  expect(edge.get('cache-control')).toBe('private, no-store')
+  for (const h of ['cdn-cache-control', 'surrogate-control', 'cloudflare-cdn-cache-control', 'vercel-cdn-cache-control', 'netlify-cdn-cache-control']) expect(edge.get(h), h).toBe(null)
+  expect((await site.fetch(new Request('http://x/api/edge-plain'))).headers.get('cdn-cache-control')).toBe('max-age=600')
+})

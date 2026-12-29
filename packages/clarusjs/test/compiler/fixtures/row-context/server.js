@@ -3,9 +3,9 @@ import { render as __cl_render_uiMenu } from './menu.tscl'
 import { render as __cl_render_uiItem } from './item.tscl'
 
 function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
-  for (const __cl_k in __cl_slots) if (![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <row-context> has no <slot /> for the content passed to it" : "[clarusjs] <row-context> has no slot \"" + __cl_k + '"');
+  for (const __cl_k in __cl_slots) if (({}).hasOwnProperty.call(__cl_slots, __cl_k) && ![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <row-context> has no <slot /> for the content passed to it" : "[clarusjs] <row-context> has no slot \"" + __cl_k + '"');
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
-  const __cl_attrs = { ...__cl_passed(__cl_props, ["data-cl-persist"]), ...__cl_opts?.marks };
+  const __cl_attrs = { ...!__cl_opts?.l && __cl_passed(__cl_props, ["data-cl-persist"]), ...__cl_opts?.marks };
   const __cl_cx = __cl_opts?.cx;
   const __cl_d = __cl_depth(__cl_opts, "row-context");
   let items = (['a'])

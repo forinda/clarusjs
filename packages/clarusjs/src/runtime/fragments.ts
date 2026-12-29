@@ -30,7 +30,8 @@ export async function swap(
   // reported (#1512 review).
   if (!res.ok || build(doc) != build(document) || (next == doc.body) != (old == document.body)) throw res.status
   preload(doc, url, 1) // its island modules download alongside the stylesheets and the in-between hooks (#903), run below
-  for (const title of next.querySelectorAll('title,meta[name=cl-build]')) title.remove() // some parsers leave the leading <title> (and <meta>) in the body
+  // some parsers leave the leading <title> (and <meta>) in the body: its own children only, not an <svg>'s <title> (#1943)
+  for (const title of next.querySelectorAll(':scope>title,:scope>meta[name=cl-build]')) title.remove()
   // The page's stylesheets: add the ones not loaded yet to <head>, and wait for them, so nothing shows unstyled.
   // A sheet is known by its URL without the dev server's cache-buster: a hot update relinks it as href?t=…, and a
   // second, stale copy added after it would win the cascade on every later update.
@@ -59,7 +60,6 @@ export async function swap(
   // Only once the swap is still current (#1857 review): a superseded one's data never reaches the page shown.
   ;(globalThis as { __clData?: (doc: Document) => void }).__clData?.(doc)
   preload(doc, url) // the region's islands, and the imports the fragment lists before it (#906): downloaded already
-  for (const l of have) if (l.hasAttribute('data-cl-c')) l.disabled = !links.some((n) => sheet(n) == sheet(l))
   // Persisted elements move into the new page as they are, with their state and attached islands: each of the new
   // page's spots takes the first live element with its key, if any. By spot, so a key used twice never swaps out
   // the element just moved in (#903). The spot becomes an empty text node (the page's own copy never connects: its
@@ -91,17 +91,29 @@ export async function swap(
     const live = !n.matches('script,cl-island') && !n.querySelector('script,cl-island') && [...old.children].find((e) => !kept.has(e) && e.isEqualNode(n))
     live && keep(live, n)
   }
+  // Component sheets the new page doesn't list go off, unless a kept element holds a component the new page doesn't
+  // render (#1969: its spot there was empty), whose rules only an old sheet has. ponytail: the old page's sheets all stay
+  // on then (scoped to their components' classes, they style nothing else); turning on only the one with that
+  // component's rules would need the build to say which components each sheet holds.
+  const own = (e: Element) => [...e.querySelectorAll('[class*=cl-c-]'), e].flatMap((n) => [...n.classList].filter((c) => /^cl-c-/.test(c)))
+  const missing = [...kept.keys()].some((e) => own(e).some((c) => !doc.querySelector('.' + CSS.escape(c))))
+  for (const l of have) if (l.hasAttribute('data-cl-c')) l.disabled = !links.some((n) => sheet(n) == sheet(l)) && (l.disabled || !missing)
   // Its scripts, taken now: a kept element's, which come in with it, already ran (#1711 review)
   const scripts = [...next.querySelectorAll('script')]
   document.title = doc.title
   // Its keyed head tags in place of the old page's (#849 P8): description, canonical, og:*… (the site's viewport stays)
-  const HEAD = 'meta[name]:not([name=viewport],[name=cl-build]),meta[property],link[rel=canonical]'
+  // and its hreflang alternates, as canonical is (#1945)
+  const HEAD = 'meta[name]:not([name=viewport],[name=cl-build]),meta[property],link[rel=canonical],link[rel=alternate][hreflang]'
   document.head.querySelectorAll(HEAD).forEach((e) => e.remove())
   document.head.append(...doc.head.querySelectorAll(HEAD))
-  // The new page's language and direction (#904), none if it sets none.
+  // The new page's <style>s (#1968, its <cl-head>'s): one <head> lacks is added, marked, and one added so (never the
+  // first page's own) leaves with the page that brought it. ponytail: added at the end of <head>, after its sheets.
+  const styles = [...doc.querySelectorAll('style')].filter((e) => !next.contains(e)), same = (a: Element) => (b: Element) => a.textContent == b.textContent
+  document.head.querySelectorAll<HTMLStyleElement & { a?: 1 }>('style').forEach((e) => e.a && !styles.some(same(e)) && e.remove())
+  for (const n of styles) [...document.head.querySelectorAll('style')].some(same(n)) || document.head.append(Object.assign(n, { a: 1 }))
+  // The new page's language and direction (#904), none if it sets none: no attribute, not lang="" (#1945).
   const h = document.documentElement
-  h.lang = doc.documentElement.lang
-  h.dir = doc.documentElement.dir
+  for (const a of ['lang', 'dir']) { const v = doc.documentElement.getAttribute(a); v ? h.setAttribute(a, v) : h.removeAttribute(a) }
   old.before(next)
   kept.forEach((at, live) => {
     const p = at.parentNode as Node & { moveBefore?: Node['insertBefore'] }

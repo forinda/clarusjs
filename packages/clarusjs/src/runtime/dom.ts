@@ -9,8 +9,8 @@ import { afterWiring, batch, currentOwner, effect, onDispose, scope, state, untr
 // while it wires (#1301 P5). @internal
 export const detached = (fn: () => void): (() => void) => within(null, () => scope(() => keepSlots(fn)))
 
-/** @internal Compiled components call this; apps don't. */
-export type Hole = { start: Comment; end: Comment }
+/** @internal Compiled components call this; apps don't. A hole's markers; `more`: its other copies (#1962: content a component places at two <slot>s). */
+export type Hole = { start: Comment; end: Comment; more?: Hole[] }
 /** @internal Compiled components call this; apps don't. */
 export type Block = { start: Comment; end: Comment; k: number }
 type Range = { start: Comment; end: Comment }
@@ -140,7 +140,9 @@ function scan(ctx: Ctx): Scan {
     else if (data === ']' && open.length) {
       const o = open.pop()!
       const parent = open[open.length - 1]
-      if (o.kind === '') holes[o.index] = { start: o.start, end: c }
+      // A hole twice (#1962: slot content placed twice): its copies go with the first, so text() updates each.
+      // ponytail: blocks and lists placed twice still wire their last copy only (the copies would each need a scope)
+      if (o.kind === '') { const h = { start: o.start, end: c }; holes[o.index] ? (holes[o.index]!.more ||= []).push(h) : (holes[o.index] = h) }
       else if (o.kind === 'b') blocks[o.index] = { start: o.start, end: c, k: o.k }
       else if (o.kind === 'f') fors[o.index] = { start: o.start, end: c, rows: o.rows, empty: o.empty }
       else if (o.kind === 'c') regions[o.index] = { start: o.start, end: c }
@@ -186,13 +188,23 @@ export function blocks(ctx: Ctx): Block[] {
   return scan(ctx).blocks
 }
 
+// #1897: while the browser renders the HTML of a branch, a row or a child, a child component's from() doesn't subscribe:
+// the island it is, once attached, does (a ?render module's own effect() and browser are the build's, vite/plugin.ts)
+function rendering<T>(fn: () => T): T {
+  const g = globalThis as { __clRender?: number }
+  g.__clRender = (g.__clRender ?? 0) + 1
+  try { return fn() } finally { g.__clRender!-- }
+}
+
 /** `html` parsed as content of `p`: inside <svg>, it only parses as SVG within an <svg> of its own (#831); not in the
- * HTML integration points (<foreignObject>, <desc>, <title>), whose content is HTML. */
+ * HTML integration points (<foreignObject>, <desc>, <title>), whose content is HTML. Inside <math>, as MathML within a
+ * <math> of its own (#1911); not in its text points (<mi>, <mo>, <mn>, <ms>, <mtext>) or <annotation-xml>. */
 function parse(html: string, p: Node): Node {
   const t = document.createElement('template')
-  const svg = p instanceof SVGElement && !/^(foreignObject|desc|title)$/.test(p.localName)
-  t.innerHTML = svg ? '<svg>' + html : html
-  return svg ? t.content.firstChild! : t.content
+  const tag = p instanceof SVGElement ? !/^(foreignObject|desc|title)$/.test(p.localName) && 'svg'
+    : (p as Element).namespaceURI == 'http://www.w3.org/1998/Math/MathML' && !/^(m[ions]|mtext|annotation-xml)$/.test((p as Element).localName) && 'math'
+  t.innerHTML = tag ? `<${tag}>` + html : html
+  return tag ? t.content.firstChild! : t.content
 }
 
 /** Turn HTML into nodes and put them before `end`; returns the first and last inserted node. @internal */
@@ -288,7 +300,7 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
         // An island leaving still calls the loader's hook, which releases islands no longer on the page (#1346 review)
         let gone: unknown, held: unknown
         for (let n; (n = b.start.nextSibling!) != b.end; n.remove()) gone ||= hasIsland(n), held ||= n.contains(document.activeElement)
-        insertHtml(k >= 0 ? branches[k]!.html(b.end) : '', b.end, gone)
+        insertHtml(k >= 0 ? rendering(() => branches[k]!.html(b.end)) : '', b.end, gone)
         refocus(b.start, held)
         current = k
       }
@@ -391,7 +403,7 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
   let last: string
   onDispose(() => dispose?.())
   effect(() => {
-    const next = html(contextAt(r.start, rootOf(ctx), cx))
+    const next = rendering(() => html(contextAt(r.start, rootOf(ctx), cx)))
     untrack(() => {
       if (next == last) return // the same HTML: nothing to do, and its wiring stays (#844)
       last = next
@@ -574,7 +586,7 @@ export function forBlock(
             kept.index.set(i)
             return kept
           }
-          html += `<!--[r-->${row.html(item, i, items, f.end)}<!--]-->`
+          html += `<!--[r-->${rendering(() => row.html(item, i, items, f.end))}<!--]-->`
           return i as unknown as Row // a new row: made below
         })
         // The new rows parsed in one go (#1301 P10: 10,000 rows' parsing 106 ms → 62 ms, Chromium), then split back into
@@ -640,7 +652,7 @@ export function forBlock(
         emptyRange = null
       } else if (!items.length && !emptyRange && empty) {
         // First in the list: rows still leaving (@transition) stay below it, so it doesn't jump once they go (#912 P7)
-        const { first: start, last: end } = insertHtml(`<!--[e-->${empty.html(f.end)}<!--]-->`, f.start.nextSibling!)
+        const { first: start, last: end } = insertHtml(`<!--[e-->${rendering(() => empty.html(f.end))}<!--]-->`, f.start.nextSibling!)
         emptyRange = wireEmpty({ start: start as Comment, end: end as Comment })
       }
     }))
@@ -674,8 +686,8 @@ export function forBlock(
 export type Lazy = { on: string[]; deps: () => void; sel: [ReadSignal<unknown>, (item: any) => unknown][] }
 
 /** Keep exactly one text node between the hole's markers, set to `fn()`. @internal */
-export function text(hole: Hole, fn: () => unknown): void {
-  effect(() => {
+export function text(first: Hole, fn: () => unknown): void {
+  for (const hole of [first, ...(first.more ?? [])]) effect(() => {
     const value = fn()
     const s = display(value)
     const first = hole.start.nextSibling
@@ -844,7 +856,11 @@ export function spread(ctx: Ctx, index: number, fn: () => unknown, skip: readonl
     let first = true
     effect(() => {
       const now = new Set<string>()
-      for (let [name, v] of spreadAttrs(fn(), skip, tag).set) {
+      const o = fn()
+      // A textarea's value (#1910): its property, from the next change on (the server wrote it as its content)
+      const text = tag == 'textarea' && !first && (o as { value?: unknown } | null)?.value
+      if (text != null && text !== false && (el as HTMLTextAreaElement).value !== String(text)) (el as HTMLTextAreaElement).value = String(text)
+      for (let [name, v] of spreadAttrs(o, skip, tag).set) {
         // An HTML element's attribute names are lowercase: `Title` then `title` is one attribute (#830 P7).
         if (el instanceof HTMLElement) name = name.toLowerCase()
         now.add(name)
@@ -870,7 +886,7 @@ function attrOf(el: Element, name: string, fn: () => unknown, tag?: string): voi
     const raw = fn()
     // At attach, a field already typed in (before the island's code loaded) keeps what was typed: the loader's
     // replayed input event then writes it to state. Its value differs from the one the server rendered.
-    const typed = first && name === 'value' && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && (el as HTMLInputElement).value !== (el as HTMLInputElement).defaultValue
+    const typed = first && changed(el, name)
     first = false
     // <select multiple> bound to an array: each option selected when the array has its value.
     if (name === 'value' && Array.isArray(raw) && el.tagName === 'SELECT' && (el as HTMLSelectElement).multiple) {
@@ -880,6 +896,24 @@ function attrOf(el: Element, name: string, fn: () => unknown, tag?: string): voi
     }
     field(el, name, attrValue(name, raw, tag), raw, typed)
   })
+}
+
+/** @internal Whether the user (or the browser's form restore) changed field `el`'s `name` from what the server rendered:
+ * a typed text, a select's pick (#1907, #1908), a checkbox or radio clicked. */
+export const changed = (el: Element, name: string): boolean => {
+  const f = el as HTMLInputElement
+  if (name === 'checked') return el.tagName === 'INPUT' && f.checked !== f.defaultChecked
+  if (name !== 'value') return false
+  if (el.tagName === 'SELECT') {
+    // Against what it showed unpicked: the options with a selected attribute (their defaultSelected); a single select
+    // shows the last of them, or with none its first enabled option
+    const sel = el as HTMLSelectElement, os = [...sel.options]
+    if (sel.multiple) return os.some((o) => o.selected !== o.hasAttribute('selected'))
+    const i = os.findLastIndex((o) => o.hasAttribute('selected'))
+    return sel.selectedIndex >= 0 && sel.selectedIndex !== (i >= 0 ? i : os.findIndex((o) => !o.disabled))
+  }
+  return el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && f.type !== 'checkbox' && f.type !== 'radio') ? f.value !== f.defaultValue
+    : el.tagName === 'INPUT' && f.checked !== f.defaultChecked // a checkbox or radio bound by [(value)]: its checked
 }
 
 /** Attribute `name` set to `v`; a form field shows its property once someone has typed or clicked in it, not the
