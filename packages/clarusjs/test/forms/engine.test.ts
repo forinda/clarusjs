@@ -555,3 +555,16 @@ test('#1928: a rule whose test throws is unmet (its message shows, the form does
   expect(errors).toHaveBeenCalled()
   errors.mockRestore()
 })
+
+test('#1929: an engine that throws while connecting leaves the form a plain one: native checks, its own submit', async () => {
+  document.body.innerHTML = `<form data-cl-form="0"><input required data-cl-path="name"></form>`
+  const f = form(state({ name: '' }))
+  const spy = vi.spyOn(Element.prototype, 'querySelectorAll').mockImplementationOnce(() => { throw new Error('broke') }) // the first refresh
+  expect(() => scope(() => connect(document.body, 0, () => f))).toThrow('broke')
+  spy.mockRestore()
+  const el = document.querySelector('form')!
+  expect(el.noValidate).toBe(false)
+  const submit = new Event('submit', { cancelable: true })
+  el.dispatchEvent(submit)
+  expect(submit.defaultPrevented).toBe(false)
+})

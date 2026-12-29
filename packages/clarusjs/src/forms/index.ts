@@ -599,16 +599,25 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
         live.style.cssText = 'position:fixed;clip-path:inset(50%)' // unseen, still read
       }
       if (!count) {
+        const was = root instanceof HTMLFormElement && root.noValidate
         if (root instanceof HTMLFormElement) root.noValidate = true
         for (const [type, fn] of listeners) root.addEventListener(type, fn)
-        // Steps: the steps part, loaded if no island brought it (steps from another component's template)
-        if (st) st.connect(root)
-        else if (root.querySelector('[data-cl-step][id]')) {
-          const start = () => { if (!st && kit && roots.size) { st = kit(core); for (const r of roots.keys()) st.connect(r) } }
-          kit ? start() : import('./steps.ts').then(start)
+        try {
+          // Steps: the steps part, loaded if no island brought it (steps from another component's template)
+          if (st) st.connect(root)
+          else if (root.querySelector('[data-cl-step][id]')) {
+            const start = () => { if (!st && kit && roots.size) { st = kit(core); for (const r of roots.keys()) st.connect(r) } }
+            kit ? start() : import('./steps.ts').then(start)
+          }
+          refresh()
+          check()
+        } catch (err) {
+          // #1929: the form stays a plain one (the browser's own checks, its post), not one whose submit is cancelled
+          roots.delete(root)
+          for (const [type, fn] of listeners) root.removeEventListener(type, fn)
+          if (root instanceof HTMLFormElement) root.noValidate = was
+          throw err
         }
-        refresh()
-        check()
       }
       return () => {
         const left = (roots.get(root) ?? 1) - 1
