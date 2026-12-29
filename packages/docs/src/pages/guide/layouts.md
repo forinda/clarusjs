@@ -115,7 +115,7 @@ A page can add tags to the `<head>` the layout renders without the layout knowin
 </site>
 ```
 
-A page's tag wins over the layout's and the site's with the same key (the title, a `meta` name or property, the canonical link), wherever the layout puts its `<cl-head>`.
+A page's tag wins over the layout's and the site's with the same key (the title, a `meta` name or property, the canonical link), wherever the layout puts its `<cl-head>`. That's the page file's own `<cl-head>`: one in a component the page uses counts as a layout's, and among those the last in the document wins.
 
 ## Styles
 
