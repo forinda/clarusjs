@@ -128,6 +128,12 @@ test('a page in a section has a BreadcrumbList: section, page, at the site\'s ad
 })
 
 // #852·4: config.image, the site's card picture, is the TechArticle's image too (absolute, as JSON-LD wants it)
+test('#1959: no TechArticle on the home page, an app page or an error page; none with an empty description', () => {
+  const lds = (page: string) => [...readFileSync(resolve(root, `dist/client/${page}`), 'utf8').matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]!))
+  for (const page of ['index.html', 'guide/tool/index.html', '404.html']) expect(lds(page).some((l) => l['@type'] === 'TechArticle'), page).toBe(false)
+  for (const l of lds('guide/start/index.html')) expect(l.description, 'no empty description').not.toBe('')
+})
+
 test('#852·4: the TechArticle\'s image is config.image, made absolute', () => {
   const ld = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(readFileSync(resolve(root, 'dist/client/guide/start/index.html'), 'utf8'))![1]!)
   expect(ld.image).toBe('https://acme.test/og.png')
