@@ -1,7 +1,7 @@
 // The clarusjs language server: Volar's server with the .tscl language plugin, the clarusjs service plugin, and the
 // HTML, CSS and Emmet services, over one project index per workspace folder.
 import { readFileSync } from 'node:fs'
-import { createConnection, createServer, createSimpleProject } from '@volar/language-server/node.js'
+import { createConnection, createServer, createSimpleProject, FileOperationPatternKind, WillRenameFilesRequest, type InitializeParams } from '@volar/language-server/node.js'
 import { create as createCssService } from 'volar-service-css'
 import { create as createEmmetService } from 'volar-service-emmet'
 import { create as createHtmlService } from 'volar-service-html'
@@ -11,7 +11,7 @@ import { loadCompiler, type Compiler } from './compiler.ts'
 import { loadFormatter } from './format.ts'
 import { createTsclCompletionPlugin, createTsclServicePlugin } from './plugin/index.ts'
 import { projectRoots, pickProject, Project } from './project.ts'
-import { fileRenameEdits } from './references.ts'
+import { fileRenameEdits, movedFiles } from './references.ts'
 import { tsclLanguagePlugin } from './virtual-code.ts'
 import { sep } from 'node:path'
 
@@ -23,6 +23,7 @@ export function startServer(): void {
   const connection = createConnection()
   const server = createServer(connection)
   const projects: Project[] = []
+  let initParams: InitializeParams | undefined
   let loose: Project | undefined // files outside every workspace folder (or with none open)
   let trusted = false
   let tsMapper = false
@@ -53,6 +54,7 @@ export function startServer(): void {
 
   connection.listen()
   connection.onInitialize(async (params) => {
+    initParams = params
     trusted = (params.initializationOptions as ServerOptions | undefined)?.trusted === true
     tsMapper = (params.initializationOptions as ServerOptions | undefined)?.tsMapper === true
     watchFolders = params.capabilities.workspace?.workspaceFolders === true
@@ -75,6 +77,9 @@ export function startServer(): void {
   connection.onInitialized(async () => {
     server.initialized()
     void server.fileWatcher.watchFiles(['**/*.tscl', '**/src/pages/**/*.md', '**/tsconfig.json', '**/jsconfig.json', '**/.clarusjs/components.json', '**/package.json'])
+    // Volar asks to hear of moves of the files it watches; a folder's move is asked for here (#2062)
+    const ops = initParams?.capabilities.workspace?.fileOperations
+    if (ops?.dynamicRegistration && ops.willRename) void connection.client.register(WillRenameFilesRequest.type, { filters: [{ pattern: { glob: '**/*', matches: FileOperationPatternKind.folder } }] })
     for (const root of folders) await addFolder(root, true)
     await server.languageFeatures.requestRefresh(false)
     // Folders added later are indexed too; removed ones dropped.
@@ -121,10 +126,12 @@ export function startServer(): void {
   // Several files moved at once (a multi-select drag): one edit set from all their final places, across every workspace
   // project. (No plugin declares file-rename edits, so Volar registers no handler of its own to replace this one.)
   connection.workspace.onWillRenameFiles(({ files }) => {
-    const renames = files.map((f) => [URI.parse(f.oldUri).fsPath, URI.parse(f.newUri).fsPath] as [string, string]).filter(([old]) => old.endsWith('.tscl'))
+    const all = [...everyProject(), loose!]
+    // Folders and Markdown pages too (#2062): each file a folder holds moves with it
+    const renames = movedFiles(all, files.map((f) => [URI.parse(f.oldUri).fsPath, URI.parse(f.newUri).fsPath] as [string, string]))
     if (!renames.length) return null
     // (The connection's LSP types are an older copy of the same WorkspaceEdit shape.)
-    return fileRenameEdits([...everyProject(), loose!], renames) as never
+    return fileRenameEdits(all, renames) as never
   })
   connection.onShutdown(() => server.shutdown())
 }

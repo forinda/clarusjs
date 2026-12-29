@@ -2,6 +2,7 @@
 // each gives it) and those import names. Renaming a tag or import name renames it in that file only (an import name
 // is the file's own). Renaming or moving a .tscl file rewrites every @import that resolves to it, Markdown pages
 // included, and the moved file's own relative imports.
+import { sep } from 'node:path'
 import { dirname, relative, resolve } from 'node:path'
 import type { Location, Range, WorkspaceEdit } from '@volar/language-service'
 import { URI } from 'vscode-uri'
@@ -83,6 +84,22 @@ function specifierFor(project: Project, importer: string, target: string, previo
  * or target moves is rewritten from their final places, so two moved files that import each other stay linked and no
  * two edits touch one specifier. Every workspace project's importers are included.
  */
+/**
+ * The moves an editor reports, as file moves: a folder as each file under it that is indexed or imported (a .json an
+ * indexed file imports moves with it too: #2062 review), else a .tscl file or a Markdown page as is (#2062); other
+ * files dropped. A folder is known by what is under it, whatever its name (a folder components.md).
+ */
+export function movedFiles(projects: Project[], renames: [string, string][]): [string, string][] {
+  const out: [string, string][] = []
+  const known = new Set(projects.flatMap((p) => p.files().flatMap((f) => [f, ...p.importsOf(f).flatMap((i) => (i.target ? [i.target] : []))])))
+  for (const [from, to] of renames) {
+    const under = [...known].filter((f) => f.startsWith(from + sep))
+    if (under.length) for (const f of under) out.push([f, to + f.slice(from.length)])
+    else if (from.endsWith('.tscl') || from.endsWith('.md')) out.push([from, to])
+  }
+  return out
+}
+
 export function fileRenameEdits(projects: Project[], renames: [string, string][]): WorkspaceEdit {
   const moved = new Map(renames)
   const changes: NonNullable<WorkspaceEdit['changes']> = {}

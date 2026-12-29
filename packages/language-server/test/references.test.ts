@@ -8,7 +8,7 @@ import { URI } from 'vscode-uri'
 import { loadCompiler } from '../src/compiler.ts'
 import { Project } from '../src/project.ts'
 import type { Range } from '@volar/language-service'
-import { fileRenameEdits, references, renameEdits, renameRange } from '../src/references.ts'
+import { fileRenameEdits, movedFiles, references, renameEdits, renameRange } from '../src/references.ts'
 
 async function setup(files: Record<string, string>) {
   const root = mkdtempSync(resolve(tmpdir(), 'cl-ls-refs-'))
@@ -158,4 +158,25 @@ test('#879·2 review: references reach every app of a monorepo that imports the 
   const found = references(web, page, text, text.indexOf('<card') + 2, [web, docs])
   expect(new Set(found.map((l) => URI.parse(l.uri).fsPath))).toEqual(new Set([page, resolve(root, 'apps/docs/src/pages/index.tscl')]))
   expect(found).toHaveLength(4) // each app's import name and tag
+})
+
+test('#2062 review: a folder named like a Markdown page (components.md/) moves its files', async () => {
+  const { project, at } = await setup({
+    'src/components.md/card.tscl': '<p>card</p>\n',
+    'src/pages/index.tscl': "@import card from '../components.md/card.tscl'\n<card />\n",
+  })
+  const edit = fileRenameEdits([project], movedFiles([project], [[at('src/components.md'), at('src/ui')]]))
+  expect(apply(project, edit)[at('src/pages/index.tscl')]).toContain("from '../ui/card.tscl'")
+})
+
+test('#2062 review: a file the folder holds that isn\'t indexed (data.json) moves with it: the import into it stays', async () => {
+  const { project, at } = await setup({
+    'src/components/card.tscl': "@import data from './data.json'\n<p>{{ data.x }}</p>\n",
+    'src/components/data.json': '{"x":1}',
+    'src/pages/index.tscl': "@import card from '../components/card.tscl'\n<card />\n",
+  })
+  const edit = fileRenameEdits([project], movedFiles([project], [[at('src/components'), at('src/ui')]]))
+  const out = apply(project, edit)
+  expect(out[at('src/pages/index.tscl')]).toContain("from '../ui/card.tscl'")
+  expect(out[at('src/components/card.tscl')]).toBeUndefined() // ./data.json still reaches it
 })
