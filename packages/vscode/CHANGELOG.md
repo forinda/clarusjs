@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The `attribute-name` quick fix no longer writes an attribute the element already has (`className` beside `class`): the warning says to remove it (#2025).
 - A component imported by a relative path from outside `src/` is type-checked, not reported as a missing module (#2022).
 - A `verbatim` element's closing tag may have space before its `>` (as Format Document lays it out), so formatting no longer changes what follows a code sample (#2020).
 - A file saved with a UTF-8 byte order mark reads as without one: its first line's directive is highlighted and checked, not a false "one root element" error (#2019).

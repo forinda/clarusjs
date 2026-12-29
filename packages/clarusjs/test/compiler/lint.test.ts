@@ -462,6 +462,23 @@ test('#831 attribute-name: xlink:href becomes href (the browser reads only the n
   expect(applyFixes(source, messages)).toBe(`<svg><use href="#a" /><use [href]="'#b'" /></svg>\n`)
 })
 
+test('#2025 attribute-name: no fix when the element has the HTML name already (it would write it twice)', () => {
+  const source = `<p class="a" className="b">x</p><label for="a" htmlFor="b">x</label><svg><a href="/x" xlink:href="/y">x</a></svg>\n`
+  const messages = lint(source, file).filter((m) => m.rule === 'attribute-name')
+  expect(messages.map((m) => m.message)).toEqual([
+    '<p> has no attribute "className", and it has class already: remove it',
+    '<label> has no attribute "htmlFor", and it has for already: remove it',
+    'xlink:href is deprecated, and this element has href already: remove it',
+  ])
+  expect(applyFixes(source, messages)).toBe(source)
+})
+
+test('#2025 review attribute-name: an event named like the attribute is no attribute, so the fix stays', () => {
+  const source = `<script>let n = state(0)</script>\n<p (class)="n++" className="b">x</p><svg><a (href)="n++" xlink:href="/y">x</a></svg>\n`
+  const messages = lint(source, file).filter((m) => m.rule === 'attribute-name')
+  expect(applyFixes(source, messages)).toBe(`<script>let n = state(0)</script>\n<p (class)="n++" class="b">x</p><svg><a (href)="n++" href="/y">x</a></svg>\n`)
+})
+
 test('#831 attribute-name: an aria-* name ARIA doesn\'t have, on any element', () => {
   const source = `<div aria-lable="x" [aria-labeledby]="'a'" aria-label="ok" aria-braillelabel="ok"><my-el aria-hiden="true"></my-el></div>\n`
   expect(lint(source, file).filter((m) => m.rule === 'attribute-name').map((m) => `${m.line}:${m.column} ${m.message}`)).toEqual([
