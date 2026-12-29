@@ -38,7 +38,7 @@ test('a build renders pages from a source next to .tscl pages, with layouts, com
   expect(html).toMatch(/<main data-path="\/guide\/intro" class="cl-c-main-[a-z0-9]+"><p>Hello from a note\.<\/p><\/main>/)
   expect(html).toMatch(/<link rel="stylesheet" href="\/assets\/cl-styles-/)
   expect(unscoped(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8'))).toContain('<h1>Home</h1>')
-  expect(unscoped(readFileSync(resolve(root, 'dist/client/raw/index.html'), 'utf8'))).toContain('<pre>raw text</pre>')
+  expect(unscoped(readFileSync(resolve(root, 'dist/client/raw/index.html'), 'utf8'))).toContain('<pre>\nraw text</pre>') // the line break the parser drops after <pre> (#1912)
   const manifest = JSON.parse(readFileSync(resolve(root, 'dist/clarusjs-manifest.json'), 'utf8'))
   expect(Object.keys(manifest.routes).sort()).toEqual(['/', '/guide/intro', '/raw'])
   const server = readFileSync(resolve(root, 'dist/server/index.mjs'), 'utf8')

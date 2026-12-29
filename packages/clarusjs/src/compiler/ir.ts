@@ -1187,6 +1187,10 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     inSvg = lower === 'svg' || (inSvg && !['title', 'desc', 'foreignobject'].includes(lower))
     parentTag = lower
     viaBlock = undefined
+    // The HTML parser drops one line break right after <pre> or <listing> (#1912), as after <textarea>: before content
+    // that starts with a {{ }}, one is written, so a value starting with a line break keeps it. Written text keeps what
+    // the browser makes of it.
+    if ((lower === 'pre' || lower === 'listing') && children[0]?.type === 'expr') emitStatic('\n')
     children.forEach((child) => visit(child, raw ? node.tag : rawText))
     parentTag = outerTag
     viaBlock = outerBlock
