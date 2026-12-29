@@ -1183,7 +1183,7 @@ test('#916: copy buttons are named by their block, and "Copied" is announced pol
   await expect(button).toHaveAccessibleName('Copy code: vite.config.ts') // the name stays; the region speaks
 })
 
-test('search: the focused input draws one indicator, its accent bottom line, not a square ring inside the rounded dialog', async ({ page }) => {
+test('search: the focused input draws one indicator, its field\'s accent ring (#1984), not a square ring inside the rounded field', async ({ page }) => {
   await page.goto('/guide/holes')
   await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')
   await page.keyboard.press('Control+k')
@@ -1191,11 +1191,12 @@ test('search: the focused input draws one indicator, its accent bottom line, not
   await input.click()
   await expect(input).toBeFocused()
   const style = await input.evaluate((el) => {
-    const s = getComputedStyle(el)
+    const s = { outlineStyle: getComputedStyle(el).outlineStyle, inputShadow: getComputedStyle(el).boxShadow, boxShadow: getComputedStyle(el.closest('.td-search-field')!).boxShadow }
     const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()
-    return { outline: s.outlineStyle, shadow: s.boxShadow, accent: (() => { const p = document.createElement('p'); p.style.color = accent; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c })() }
+    return { outline: s.outlineStyle, inputShadow: s.inputShadow, shadow: s.boxShadow, accent: (() => { const p = document.createElement('p'); p.style.color = accent; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c })() }
   })
   expect(style.outline).toBe('none')
+  expect(style.inputShadow).toBe('none') // no second ring on the input itself
   expect(style.shadow).toContain(style.accent)
 })
 

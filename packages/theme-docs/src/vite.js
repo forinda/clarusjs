@@ -196,11 +196,8 @@ export function themeDocs(options = {}) {
         const base = builder.config.base.replace(/\/$/, '')
         /** @type {import('./search.js').Section[]} */
         const sections = []
-        for (const file of readdirSync(out, { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/')).sort()) {
-          if (!file.endsWith('.html') || file.endsWith('.frag.html') || /^404(\/index)?\.html$/.test(file)) continue
-          const url = base + ('/' + file.replace(/\.html$/, '')).replace(/\/index$/, '') || '/'
-          sections.push(...sectionsOf(readFileSync(join(out, file), 'utf8'), url || '/'))
-        }
+        for (const [file, url] of pageFiles(readdirSync(out, { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/')), base))
+          sections.push(...sectionsOf(readFileSync(join(out, file), 'utf8'), url))
         rmSync(join(out, 'search'), { recursive: true, force: true })
         mkdirSync(join(out, 'search'), { recursive: true })
         for (const [name, json] of buildIndex(sections)) writeFileSync(join(out, 'search', name), json)
@@ -317,6 +314,24 @@ export function sectionsOf(html, url) {
     sections.push({ u: level === '1' ? url : `${url}#${id}`, p: page, h: plain(parts[i]), t: plain(parts[i + 1] ?? '') })
   }
   return sections
+}
+
+/**
+ * The built pages to index, each with its URL, sorted (#1984): HTML files but fragments and the 404 page, and a page once
+ * even though the build writes it twice (`<path>/index.html` and its `<path>.html` copy, for hosts serving the URL
+ * without a slash).
+ * @param {string[]} files paths in the client output, with /
+ * @param {string} base the site's base path, without a trailing slash ('' at the root)
+ * @returns {[file: string, url: string][]}
+ */
+export function pageFiles(files, base) {
+  const all = new Set(files)
+  return files
+    // A flat copy (x.html beside x/index.html) is left out; an index.html never is: it's a page's own file, not a copy
+    // (/ beside a page named /index, /guide beside /guide/index)
+    .filter((f) => f.endsWith('.html') && !f.endsWith('.frag.html') && !/^404(\/index)?\.html$/.test(f) && (/(^|\/)index\.html$/.test(f) || !all.has(f.replace(/\.html$/, '/index.html'))))
+    .sort()
+    .map((f) => [f, base + ('/' + f.replace(/\.html$/, '')).replace(/\/index$/, '') || '/'])
 }
 
 /**

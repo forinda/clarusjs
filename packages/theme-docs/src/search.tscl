@@ -1,19 +1,27 @@
 {{--
   Search: a button in the header (and Ctrl/⌘K or /) opens a modal dialog. A native <dialog>: focus stays inside it,
-  Escape closes it and focus goes back. Arrow keys move through the results, Enter opens one. The index is the one
-  themeDocs() writes at build time; a query fetches only the files it needs.
+  Escape closes it and focus goes back. The results are grouped by page, the words found marked (#1984); arrow keys
+  move through them, Enter opens one. Before typing, the pages last opened from it (kept in this browser; Delete or ✕
+  removes one). The index is the one themeDocs() writes at build time; a query fetches only the files it needs.
 --}}
 
 <script lang="ts">
   import { navigate } from 'clarusjs/navigation'
-  import { base, search } from './search.js'
+  import { base, search, grouped, marks, excerpt, type Section } from './search.js'
   import { browser } from 'clarusjs/runtime'
   import { en, say, type LabelKey, type LabelsOf } from './nav.ts'
   const props = defProps<{ /** The site's language and labels (#1671), as labelsOf(config) gives them; none: English. */ labels?: LabelsOf }>()
+  const RECENT = 'td-search-recent'
   let query = state('')
-  let results = state([])
+  let results = state<Section[]>([])
+  let recent = state<Section[]>([])
   let active = state(0)
   let searched = state(false)
+  let mac = state(true)
+  // What the list shows: the results while there is a query, the recent pages before
+  const typed = derived(() => query.trim() !== '')
+  const items = derived(() => (typed ? results : recent))
+  const groups = derived(() => grouped(results))
   // The status's key: its text and its language come from the same label (#1730 review)
   const statusKey = derived((): LabelKey => (results.length === 0 ? 'noResults' : results.length === 1 ? 'oneResult' : 'results'))
   const status = derived(() => (searched ? say(props.labels, statusKey, { query, n: results.length }) : ''))
@@ -22,9 +30,10 @@
   async function run(value: string) {
     query = value
     const mine = ++latest
-    const found = value.trim() ? await search(value, load, 8) : []
+    const found = value.trim() ? await search(value, load, 10) : []
     if (mine !== latest) return // a newer query already answered
-    results = found
+    // In the order shown: grouped by page, a page where its best section ranks
+    results = grouped(found).flatMap((g) => g.items.map((x) => x.r))
     active = 0
     searched = value.trim() !== ''
   }
@@ -32,15 +41,41 @@
     const d = document.querySelector('.td-search-dialog')
     return d instanceof HTMLDialogElement ? d : null
   }
+  const field = () => dialog()?.querySelector('input') ?? null
+  function remember(r: Section) {
+    // The address, page and heading only: the text isn't shown there, and storage stays small
+    recent = [{ u: r.u, p: r.p, h: r.h, t: '' }, ...recent.filter((x) => x.u !== r.u)].slice(0, 6)
+    try {
+      localStorage.setItem(RECENT, JSON.stringify(recent))
+    } catch {} // storage off: nothing kept, search works the same
+  }
+  function forget(u: string) {
+    recent = recent.filter((x) => x.u !== u)
+    active = Math.min(active, Math.max(recent.length - 1, 0))
+    try {
+      localStorage.setItem(RECENT, JSON.stringify(recent))
+    } catch {}
+  }
   function open() {
     const d = dialog()
     if (!d || d.open) return
     d.showModal()
-    d.querySelector('input')?.select()
+    field()?.select()
+  }
+  function clear() {
+    const f = field()
+    if (f) f.value = ''
+    run('')
+    f?.focus()
+  }
+  function go(r: Section) {
+    remember(r)
+    dialog()?.close()
+    navigate(r.u)
   }
   function move(by: number) {
-    if (!results.length) return
-    active = (active + by + results.length) % results.length
+    if (!items.length) return
+    active = (active + by + items.length) % items.length
     document.getElementById('search-result-' + active)?.scrollIntoView({ block: 'nearest' })
   }
   function key(event: KeyboardEvent) {
@@ -50,10 +85,12 @@
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
       move(-1)
-    } else if (event.key === 'Enter' && results.length) {
+    } else if (event.key === 'Enter' && items.length) {
       event.preventDefault()
-      dialog()?.close()
-      navigate(results[active].u)
+      go(items[active]!)
+    } else if (event.key === 'Delete' && !typed && recent.length) {
+      event.preventDefault()
+      forget(recent[active]!.u)
     }
     // One Escape closes (a search field would only clear itself first).
     else if (event.key === 'Escape') {
@@ -61,7 +98,28 @@
       dialog()?.close()
     }
   }
+  // A click: on the backdrop (the dialog itself, outside its box) closes it; on a result opens it (and keeps it in Recent)
+  function click(event: MouseEvent) {
+    const t = event.target
+    if (!(t instanceof Element)) return
+    const remove = t.closest('[data-forget]')
+    if (remove) {
+      event.preventDefault()
+      forget(remove.getAttribute('data-forget')!)
+      field()?.focus()
+      return
+    }
+    const link = t.closest('a[role="option"]')
+    const r = link && items.find((x) => x.u === link.getAttribute('href'))
+    if (r) remember(r)
+    if (t.matches('dialog') || link) dialog()?.close()
+  }
   if (browser) {
+    mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
+    try {
+      const kept = JSON.parse(localStorage.getItem(RECENT) ?? '[]')
+      if (Array.isArray(kept)) recent = kept.filter((x: Partial<Section> | null): x is Section => !!x && typeof x.u === 'string' && typeof x.h === 'string' && typeof x.p === 'string').slice(0, 6)
+    } catch {}
     document.addEventListener('keydown', (event) => {
       const typing =
         event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')
@@ -79,55 +137,91 @@
 
 <div class="search">
   <button type="button" class="td-search-button" aria-haspopup="dialog" (click)="open()">
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      aria-hidden="true"
-    >
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
       <circle cx="11" cy="11" r="7"></circle>
       <path d="M20 20l-3.5-3.5"></path>
     </svg>
     <span class="td-search-label" [lang]="en(props.labels, 'search')">{{ say(props.labels, 'search') }}</span>
-    <kbd aria-hidden="true">⌘K</kbd>
+    <kbd aria-hidden="true">{{ mac ? '⌘ K' : 'Ctrl K' }}</kbd>
   </button>
-  {{-- A click on the backdrop (the dialog itself, outside its box) closes it; so does choosing a result. --}}
-  <dialog
-    class="td-search-dialog"
-    [aria-label]="say(props.labels, 'searchDocs')"
-    (click)="($event.target.matches('dialog') || $event.target.closest('a')) && dialog()?.close()"
-  >
+  <dialog class="td-search-dialog" [aria-label]="say(props.labels, 'searchDocs')" (click)="click($event)">
     <div class="td-search-box">
-      <input
-        type="search"
-        role="combobox"
-        [aria-label]="say(props.labels, 'searchDocs')"
-        aria-controls="search-results"
-        aria-autocomplete="list"
-        [aria-expanded]="results.length ? 'true' : 'false'"
-        [aria-activedescendant]="results.length ? 'search-result-' + active : false"
-        [placeholder]="say(props.labels, 'searchDocs')"
-        autocomplete="off"
-        spellcheck="false"
-        (input)="run($event.target.value)"
-        (keydown)="key($event)"
-      />
-      <p class="td-search-status" role="status" [lang]="en(props.labels, statusKey)">{{ status }}</p>
-      <ul id="search-results" role="listbox" [aria-label]="say(props.labels, 'searchResults')">
-        @for (r of results; track r.u) {
-          {{-- The link is the option (#916): a link inside an option is interactive content nested in another. --}}
-          <li role="none">
-            <a [href]="r.u" tabindex="-1" [id]="'search-result-' + $index" role="option" [aria-selected]="$index === active ? 'true' : 'false'"
-              ><span class="td-search-heading">{{ r.h }}</span
-              >@if (r.h !== r.p) {<span class="td-search-page">{{ r.p }}</span>}<span class="td-search-text">{{ r.t }}</span></a
-            >
-          </li>
+      <div class="td-search-field">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="M20 20l-3.5-3.5"></path>
+        </svg>
+        <input
+          type="search"
+          role="combobox"
+          [aria-label]="say(props.labels, 'searchDocs')"
+          aria-controls="search-results"
+          aria-autocomplete="list"
+          [aria-expanded]="items.length ? 'true' : 'false'"
+          [aria-activedescendant]="items.length ? 'search-result-' + active : false"
+          [placeholder]="say(props.labels, 'searchDocs')"
+          autocomplete="off"
+          spellcheck="false"
+          enterkeyhint="go"
+          (input)="run($event.target.value)"
+          (keydown)="key($event)"
+        />
+        @if (typed) {
+          <button type="button" class="td-search-clear" [aria-label]="say(props.labels, 'clearSearch')" [lang]="en(props.labels, 'clearSearch')" (click)="clear()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+          </button>
         }
-      </ul>
+        <button type="button" class="td-search-cancel" [lang]="en(props.labels, 'cancel')" (click)="dialog()?.close()">{{ say(props.labels, 'cancel') }}</button>
+      </div>
+      <p class="td-search-status" role="status" [lang]="en(props.labels, statusKey)">{{ status }}</p>
+      <div id="search-results" class="td-search-list" role="listbox" [aria-label]="say(props.labels, typed ? 'searchResults' : 'recentSearches')">
+        @if (typed) {
+          @for (g of groups; track g.key) {
+            <div role="group" [aria-labelledby]="'search-group-' + $index">
+              <div class="td-search-group" [id]="'search-group-' + $index" role="presentation">{{ g.page }}</div>
+              @for (x of g.items; track x.r.u) {
+                {{-- The link is the option (#916): a link inside an option is interactive content nested in another. --}}
+                <a [href]="x.r.u" tabindex="-1" [id]="'search-result-' + x.i" role="option" [aria-selected]="x.i === active ? 'true' : 'false'"
+                  ><span class="td-search-icon" aria-hidden="true">{{ x.r.h === x.r.p ? '' : '#' }}</span
+                  ><span class="td-search-body"
+                    ><span class="td-search-heading">@for (m of marks(x.r.h, query); track $index) {@if (m.m) {<mark>{{ m.t }}</mark>} @else {{{ m.t }}}}</span
+                    >@if (x.r.t) {<span class="td-search-text">@for (m of marks(excerpt(x.r.t, query), query); track $index) {@if (m.m) {<mark>{{ m.t }}</mark>} @else {{{ m.t }}}}</span>}</span
+                  ><span class="td-search-enter" aria-hidden="true">↵</span></a
+                >
+              }
+            </div>
+          }
+        } @else if (recent.length) {
+          <div role="group" aria-labelledby="search-group-recent">
+            <div class="td-search-group" id="search-group-recent" role="presentation" [lang]="en(props.labels, 'recentSearches')">{{ say(props.labels, 'recentSearches') }}</div>
+            @for (r of recent; track r.u) {
+              <a [href]="r.u" tabindex="-1" [id]="'search-result-' + $index" role="option" [aria-selected]="$index === active ? 'true' : 'false'"
+                ><span class="td-search-icon td-search-recent" aria-hidden="true"></span
+                ><span class="td-search-body"
+                  ><span class="td-search-heading">{{ r.h }}</span
+                  >@if (r.h !== r.p) {<span class="td-search-text">{{ r.p }}</span>}</span
+                >{{-- Not a button: an option holds no interactive content (#916); the keyboard's way is Delete. --}}<span
+                  class="td-search-forget"
+                  aria-hidden="true"
+                  [data-forget]="r.u"
+                  [title]="say(props.labels, 'removeRecent')"
+                  ><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></span
+                ></a
+              >
+            }
+          </div>
+        }
+      </div>
+      @if (searched && !results.length) {
+        <p class="td-search-empty" [lang]="en(props.labels, 'noResultsHint')">{{ say(props.labels, 'noResultsHint') }}</p>
+      } @else if (!typed && !recent.length) {
+        <p class="td-search-empty" [lang]="en(props.labels, 'noRecent')">{{ say(props.labels, 'noRecent') }}</p>
+      }
+      <footer class="td-search-foot" aria-hidden="true">
+        <span><kbd>↵</kbd> {{ say(props.labels, 'keySelect') }}</span>
+        <span><kbd>↑</kbd><kbd>↓</kbd> {{ say(props.labels, 'keyMove') }}</span>
+        <span><kbd>esc</kbd> {{ say(props.labels, 'keyClose') }}</span>
+      </footer>
     </div>
   </dialog>
 </div>
