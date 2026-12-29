@@ -93,14 +93,24 @@ export function marks(text, query) {
     if (last && last.m === m) last.t += t
     else out.push({ t, m })
   }
+  // Words where tokens() finds them: runs of characters (each with its combining marks) that fold to a-z or 0-9
   let at = 0
-  for (const found of text.matchAll(/[\p{L}\p{N}]+/gu)) {
-    const w = fold(found[0])
-    const hit = words.some((q) => w.startsWith(q) || stem(w) === stem(q) || w === q + 's' || q === w + 's')
-    push(text.slice(at, found.index), false)
-    push(found[0], hit)
-    at = found.index + found[0].length
+  let from = 0
+  let word = ''
+  const end = () => {
+    if (!word) return
+    const w = fold(word)
+    push(text.slice(at, from), false)
+    push(word, words.some((q) => w.startsWith(q) || stem(w) === stem(q) || w === q + 's' || q === w + 's'))
+    at = from + word.length
+    word = ''
   }
+  for (const c of text.matchAll(/\P{M}\p{M}*/gu)) {
+    if (!/^[a-z0-9]+$/.test(fold(c[0]))) end()
+    else if (word) word += c[0]
+    else { from = c.index; word = c[0] }
+  }
+  end()
   push(text.slice(at), false)
   return out
 }
@@ -113,13 +123,16 @@ export function marks(text, query) {
  */
 export function excerpt(text, query, max = 160) {
   if (text.length <= max) return text
-  const first = marks(text, query).findIndex((s) => s.m)
-  const offset = first < 0 ? 0 : marks(text, query).slice(0, first).reduce((n, s) => n + s.t.length, 0)
+  const parts = marks(text, query)
+  const first = parts.findIndex((s) => s.m)
+  const offset = first < 0 ? 0 : parts.slice(0, first).reduce((n, s) => n + s.t.length, 0)
+  const matched = first < 0 ? 0 : /** @type {{ t: string }} */ (parts[first]).t.length
   let start = Math.max(0, offset - 30)
   // At a word: the next space, if it comes before the match (a later one would cut the match off)
   if (start > 0) { const space = text.indexOf(' ', start); if (space !== -1 && space < offset) start = space + 1 }
   let end = Math.min(text.length, start + max - 2)
-  if (end < text.length) end = text.lastIndexOf(' ', end) > start ? text.lastIndexOf(' ', end) : end
+  // At a word: the space before the cut, unless that would cut the match off (a long word: cut inside it instead)
+  if (end < text.length) { const space = text.lastIndexOf(' ', end); if (space > start && space >= Math.min(offset + matched, end)) end = space }
   return (start > 0 ? '…' : '') + text.slice(start, end).trim() + (end < text.length ? '…' : '')
 }
 

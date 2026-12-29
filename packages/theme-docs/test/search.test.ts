@@ -184,3 +184,13 @@ test('#1987 review: a primary index.html stays beside a page named index (/ and 
     ['index/index.html', '/index'],
   ])
 })
+
+test('#1987 review: marks() splits words where tokens() does: combining accents kept in the word, other scripts apart', () => {
+  expect(marks('My re\u0301sume\u0301 here', 'resume')).toEqual([{ t: 'My ', m: false }, { t: 're\u0301sume\u0301', m: true }, { t: ' here', m: false }])
+  expect(marks('使用resource读取', 'resource')).toEqual([{ t: '使用', m: false }, { t: 'resource', m: true }, { t: '读取', m: false }])
+})
+
+test('#1987 review: an excerpt keeps a long matched word rather than cutting back to the space before it', () => {
+  const text = 'prefix '.repeat(8) + 'islands'.repeat(25)
+  expect(marks(excerpt(text, 'islands'), 'islands').some((s) => s.m)).toBe(true)
+})
