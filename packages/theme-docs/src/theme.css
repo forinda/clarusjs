@@ -1029,6 +1029,9 @@
   .td-top-menu [popover]:popover-open {
     display: grid;
   }
+  .td-top-nav [popover] {
+    white-space: normal;
+  }
   .td-top-menu [popover] a {
     color: var(--td-fg);
     text-decoration-line: none;

@@ -17,13 +17,16 @@ test('#1985: the Docs menu is a panel: titles and descriptions in columns, insid
   const box = (await panel.boundingBox())!
   expect(box.x).toBeGreaterThanOrEqual(0)
   expect(box.x + box.width).toBeLessThanOrEqual(1280)
+  // #1987 review: titles and descriptions wrap (the header's row doesn't, and the panel is inside it)
+  expect(await panel.locator('.td-mega-text').first().evaluate((e) => getComputedStyle(e).whiteSpace)).toBe('normal')
   expect((await (await axe(page)).include('.td-top-menu [popover]').analyze()).violations).toEqual([])
 })
 
 test('#1985: in the panel, arrow keys, Home and End move between its links; Tab out of it closes it', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/guide/getting-started')
-  await expect(page.locator('.td-top-menu [popover] [data-cl-u]')).toBeAttached()
+  // #1987 review: the keys' island attached (data-cl-u is in the server's HTML before it is)
+  await expect(page.locator('.td-top-menu [popover].td-mega cl-island:has([data-cl-u])').first()).toHaveAttribute('data-cl-ready', '')
   const docs = page.getByRole('button', { name: 'Docs' })
   await docs.focus()
   await page.keyboard.press('Enter')

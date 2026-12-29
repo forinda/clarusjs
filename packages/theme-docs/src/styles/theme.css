@@ -342,6 +342,7 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--td-
   .td-top-menu [popover] { top: anchor(bottom); left: anchor(left); margin-top: 8px; position-try-fallbacks: flip-inline; }
 }
 .td-top-menu [popover]:popover-open { display: grid; }
+.td-top-nav [popover] { white-space: normal; } /* a menu's panel wraps its text: the row it is in doesn't (#1987 review) */
 .td-top-menu [popover] a { @apply text-fg no-underline; padding: 8px 10px; border-radius: var(--ui-radius-sm, 4px); }
 .td-top-menu [popover] a:hover { @apply bg-surface; }
 /* #1985: a menu with described sections opens as a wide panel: columns of sections, each with its icon, title and a
