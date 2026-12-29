@@ -66,3 +66,22 @@ test('a page built once (not a server route) is unchanged', async () => {
   expect(await cc('/', { cookie: 'user=ada' })).toBe(null)
   expect(await cc('/index.frag.html')).toBe(null)
 })
+
+// #1947: a shared cache keeps Set-Cookie with what it caches, so one visitor's session would reach others.
+test('an answer that sets a cookie is never cached publicly: public and s-maxage give way to private', async () => {
+  const site = createHandler({}, {
+    endpoints: {
+      '/src/pages/api/login.ts': async () => ({
+        GET: ({ cookies }: any) => { cookies.set('session', 's3cret'); return new Response('ok', { headers: { 'cache-control': 'public, max-age=60, s-maxage=600' } }) },
+      }),
+      '/src/pages/api/own.ts': async () => ({
+        GET: () => new Response('ok', { headers: { 'cache-control': 'public, s-maxage=600', 'set-cookie': 'a=1' } }),
+      }),
+      '/src/pages/api/plain.ts': async () => ({ GET: () => new Response('ok', { headers: { 'cache-control': 'public, max-age=60' } }) }),
+    },
+  })
+  const cc = async (path: string) => (await site.fetch(new Request(`http://x${path}`))).headers.get('cache-control')
+  expect(await cc('/api/login')).toBe('private, max-age=60')
+  expect(await cc('/api/own')).toBe('private')
+  expect(await cc('/api/plain')).toBe('public, max-age=60') // no cookie set: the author's, as before
+})

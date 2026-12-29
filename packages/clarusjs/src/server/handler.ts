@@ -1661,11 +1661,20 @@ export function rootLinks(html: string, base: string): string {
 // A cookie name: an RFC 6265 token (no spaces, separators or controls).
 const TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
 
-/** `response` with Cache-Control: private, no-store when `personal` and it sets no Cache-Control of its own. */
+/**
+ * `response` with Cache-Control: private, no-store when `personal` and it sets no Cache-Control of its own. One that
+ * sets a cookie is never cached publicly (#1947): a shared cache would hand the cookie to other visitors, so its own
+ * `public` and `s-maxage` give way to `private`, and the rest of it stays.
+ */
 function privately(response: Response, personal: boolean): Response {
-  if (!personal || response.headers.has('cache-control')) return response
+  const own = response.headers.get('cache-control')
+  let cc = personal && own === null ? 'private, no-store' : undefined
+  if (own !== null && response.headers.has('set-cookie') && /\b(public|s-maxage)\b/i.test(own)) {
+    cc = ['private', ...own.split(',').map((d) => d.trim()).filter((d) => d && !/^(public|private|s-maxage\s*=.*)$/i.test(d))].join(', ')
+  }
+  if (cc === undefined) return response
   const headers = new Headers(response.headers) // a redirect's headers are immutable: copy them
-  headers.set('cache-control', 'private, no-store')
+  headers.set('cache-control', cc)
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
