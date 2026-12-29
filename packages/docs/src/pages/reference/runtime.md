@@ -630,7 +630,7 @@ styleValue({ fontSize: '2em', '--accent': 'teal', color: null }) // 'font-size: 
 
 ### Caveats
 
-- **On the server, a value that could reach past its place is left out**: an object's value with a `;`, and a string or value with `{`, `}`, a comment, a `\` escape, an unpaired quote or parenthesis, or a `url()` the URL check refuses (see [`attrValue()`](#attrvalue)). In the browser, values are written as they are.
+- **A value that could reach past its place is left out**, on the server and in the browser {since=0.43.1}: an object's value with a `;`, and a string or value with `{`, `}`, a comment, a `\` escape, an unpaired quote or parenthesis, or a `url()` the URL check refuses (see [`attrValue()`](#attrvalue)).
 
 ## Types
 
