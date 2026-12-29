@@ -172,6 +172,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     emit('declare function effect(fn: () => void | (() => void)): () => void\n')
   }
   emit('declare function __cl_use(value: unknown): void\n')
+  emit('declare function __cl_default<T>(value: T): Exclude<T, undefined>\n') // #1917: a default, of its input's type (the error at the value)
   emit('declare function __cl_list<L extends Iterable<unknown> | null | undefined>(list: L): NonNullable<L> | []\n') // []: a null list (#842)
   emit('declare const __cl_bool: boolean\n') // a row's $first…: boolean, not narrowed to false
   // @transition (name, options): typed as clarusjs/motion takes them. Declared only where used, so a file without one
@@ -474,13 +475,21 @@ export function generateTs(source: string, file: string, options: { loader?: str
         point(input.name, input.bindingStart, input.name.length, HOVER)
       }
       if (input.default !== undefined && input.defaultStart !== undefined) {
-        emit(' = ')
+        emit(` = __cl_default<Inputs[${JSON.stringify(input.name)}]>(`) // #1917: of its type, not widening the local's
         copy(input.defaultTs ?? input.default, input.defaultStart) // as written: TypeScript checks it
+        emit(')')
       }
     })
     emit(' } = __cl_props;\n')
     // An input the template doesn't read isn't an unused variable of this generated code.
     emit(`  __cl_use([${list.map((x) => x.name).join(', ')}]);\n`)
+  }
+  // #1917: a prop read only as props.name (no local of its own) has its default checked on its own
+  for (const input of parsed.inputs) {
+    if (inputs.includes(input) || input.default === undefined || input.defaultStart === undefined) continue
+    emit(`  __cl_default<Inputs[${JSON.stringify(input.name)}]>(`)
+    copy(input.defaultTs ?? input.default, input.defaultStart)
+    emit(');\n')
   }
   // defModel(() => d, { get, set }) (#833·8): as written, at its place, each a function of the model's type
   for (const input of parsed.inputs) {
