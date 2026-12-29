@@ -188,9 +188,10 @@ if (routes) {
     // page would go, to any origin (fetching the target would need CORS from it).
     // ponytail: signed in between the two requests, the visitor sees the data itself; rare, and a reload shows the page.
     if (!status) return location.replace(location.pathname.replace(/[/]*$/, '/__data.json') + location.search)
-    // The site's 404 or 500 page, at this same URL (its title as written); plain text when the site has none.
-    fetch(routes.dataset.base! + (status == 404 ? 404 : 500))
-      .then((res) => (res.ok ? res.text() : Promise.reject()))
+    // The site's page for the status (404, a guard's 403 or 410: #1949), else its 500 page, at this same URL (its title
+    // as written); plain text when the site has neither.
+    const page = (code: number): Promise<string> => fetch(routes.dataset.base! + code).then((res) => (res.ok ? res.text() : code != 500 ? page(500) : Promise.reject()))
+    page(status > 399 && status < 600 ? status : 500)
       .then((html) => swapIn(new DOMParser().parseFromString(html, 'text/html')), () => { document.body.textContent = 'Could not load page.' })
   })
   // Later navigations to client routes.

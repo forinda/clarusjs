@@ -179,6 +179,33 @@ for (const [status, page] of [[404, '404'], [500, '500']] as const) {
   })
 }
 
+// #1949: a guard's 403 or 410 shows the site's page for it when there is one, else its 500 page.
+for (const [status, has, shown] of [[403, true, ['403']], [410, false, ['410', '500']]] as const) {
+  test(`#1949: a first render whose data is a ${status} shows ${has ? 'its own' : 'the 500'} page`, async () => {
+    vi.resetModules()
+    history.replaceState(null, '', '/app/9')
+    const routes = Object.assign(document.createElement('script'), { id: 'cl-routes', textContent: JSON.stringify(table) })
+    routes.dataset.title = '%s'
+    routes.dataset.base = '/'
+    shell.remove()
+    document.head.append(routes)
+    const got: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      got.push(url)
+      if (url.endsWith('__data.json')) return new Response('', { status })
+      return url === `/${status}` && !has ? new Response('', { status: 404 }) : new Response(`<html><body><h1>page ${url}</h1></body></html>`)
+    })
+    try {
+      await import('../../src/runtime/router.ts?first=' + status)
+      await vi.waitFor(() => expect(document.body.textContent).toBe(`page /${shown.at(-1)}`))
+      expect(got).toEqual(['/app/9/__data.json', ...shown.map((p) => `/${p}`)])
+    } finally {
+      routes.remove()
+      history.replaceState(null, '', '/')
+    }
+  })
+}
+
 // #1545: a guarded client route's data redirects a visitor who may not see it (a guard's sign-in page). The router
 // doesn't follow it as data (#1543); on the first render, it opens the data's address, so the browser follows the
 // redirect itself: to any origin (an external sign-in page needs no CORS), as a full load would (#1587 review).
