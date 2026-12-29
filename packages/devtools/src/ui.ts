@@ -202,8 +202,10 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
     openInEditor,
     head: async () => { try { return readHead(document, location.href) } catch { return null } },
     navigate(path) {
-      // Only a path on this site
-      if (path.startsWith('/') && !path.startsWith('//') && !path.startsWith('/\\')) location.assign(path)
+      // Only a path on this site, as the browser reads it: a tab or line break in it is dropped, so /\t/host is //host (#1997)
+      let to: URL | undefined
+      try { to = new URL(path, location.href) } catch {}
+      if (path.startsWith('/') && to?.origin === location.origin) location.assign(to.href)
     },
     on(event, listener) {
       const heard = (e: Event) => listener((e as CustomEvent).detail)

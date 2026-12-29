@@ -39,3 +39,20 @@ test('the panel reaches the page only through the bridge: no parent.document, pa
     expect(text.match(/\bparent\.(?!location\b)\w+|\bparent\.location\b/g), file).toBeNull()
   }
 })
+
+test('#1997 navigate() goes only to a path on this site, however the path is written', async () => {
+  const { mount } = await import('../src/ui.ts')
+  mount()
+  const dt = (globalThis as { __clarusjsDevtools?: Bridge }).__clarusjsDevtools!
+  const assign = vi.fn()
+  const real = location.assign
+  Object.defineProperty(location, 'assign', { value: assign, configurable: true })
+  try {
+    for (const path of ['//evil.example/', '/\\evil.example/', '/\t/evil.example/', '/\n/evil.example/', 'https://evil.example/', 'javascript:alert(1)']) dt.navigate(path)
+    expect(assign).not.toHaveBeenCalled()
+    dt.navigate('/guide/?x=1#top')
+    expect(assign).toHaveBeenCalledWith(new URL('/guide/?x=1#top', location.href).href)
+  } finally {
+    Object.defineProperty(location, 'assign', { value: real, configurable: true })
+  }
+})
