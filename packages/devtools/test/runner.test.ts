@@ -91,13 +91,13 @@ test('review: an endpoint\'s header replaces a shared one whatever the case of i
 
 test('review: blocked browser storage reads as the fallback and a failed write is ignored', () => {
   const blocked = { getItem: () => { throw new Error('SecurityError') }, setItem: () => { throw new Error('QuotaExceededError') } }
-  expect(readStore(blocked, 'k', '{}')).toBe('{}')
-  expect(() => writeStore(blocked, 'k', 'v')).not.toThrow()
+  expect(readStore(() => blocked, 'k', '{}')).toBe('{}')
+  expect(() => writeStore(() => blocked, 'k', 'v')).not.toThrow()
   const store = new Map<string, string>()
   const ok = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) }
-  writeStore(ok, 'k', 'v')
-  expect(readStore(ok, 'k', '{}')).toBe('v')
-  expect(readStore(ok, 'none', '{}')).toBe('{}')
+  writeStore(() => ok, 'k', 'v')
+  expect(readStore(() => ok, 'k', '{}')).toBe('v')
+  expect(readStore(() => ok, 'none', '{}')).toBe('{}')
 })
 
 // #1723 review: an object literal's __proto__ key sets the prototype (or, twice, is a syntax error): such a body stays
@@ -211,6 +211,12 @@ test('review: a picked file\'s name can\'t leave the comment it\'s in (fetch) or
   const curl = asCurl({ method: 'POST', url: 'https://x.test/u', headers: {}, form })
   expect(curl).toContain(`-F 'doc=@"a`)
   expect(curl).toContain(`-F 'doc=@"x;type=text/html,\\"q\\\\.txt"'`)
+})
+
+test('#2060 with storage blocked (reading the localStorage global throws), a read falls back and a write is skipped', () => {
+  const blocked = () => { throw new DOMException('Access is denied for this document.', 'SecurityError') }
+  expect(readStore(blocked, 'clarusjs-devtools:shared-headers', '{}')).toBe('{}')
+  expect(() => writeStore(blocked, 'clarusjs-devtools:run:/api/x:GET', '{}')).not.toThrow()
 })
 
 test('#2010 review: file names the dev trace escaped are read back as they are', () => {

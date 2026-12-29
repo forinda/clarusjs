@@ -62,7 +62,18 @@ export const EVENTS = {
   errors: 'clarusjs-devtools:errors',
 } as const
 
+// The listeners the panel added on the page's window, removed when the panel goes (its dock entry closed or reopened):
+// else each panel's stay, and keep its document alive (#2060)
+const added: (() => void)[] = []
+let wrapped: { page: Bridge; panel: Bridge } | undefined
+globalThis.addEventListener?.('pagehide', () => { for (const off of added.splice(0)) off() })
+
 /** The page's bridge, from inside the panel; none when the panel is opened on its own. */
 export const bridge = (): Bridge | undefined => {
-  try { return (parent as unknown as { __clarusjsDevtools?: Bridge }).__clarusjsDevtools } catch { return undefined }
+  let page: Bridge | undefined
+  try { page = (parent as unknown as { __clarusjsDevtools?: Bridge }).__clarusjsDevtools } catch { return undefined }
+  if (!page) return undefined
+  // The page's bridge read through (a method it replaces later is the one called), with on() counted
+  if (wrapped?.page !== page) wrapped = { page, panel: Object.assign(Object.create(page) as Bridge, { on: (event: string, listener: (detail: unknown) => void) => { const off = page.on(event, listener); added.push(off); return off } }) }
+  return wrapped.panel
 }

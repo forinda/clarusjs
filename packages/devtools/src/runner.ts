@@ -137,12 +137,15 @@ export function mergeHeaders(shared: Record<string, string>, own: Record<string,
 
 type Store = { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
-/** localStorage can throw (storage blocked, quota): a read falls back, a write is skipped, the panel keeps working. */
-export function readStore(store: Store, key: string, fallback: string): string {
-  try { return store.getItem(key) ?? fallback } catch { return fallback }
+/**
+ * localStorage can throw (storage blocked, quota): a read falls back, a write is skipped, the panel keeps working. The
+ * store comes as a function: with storage blocked, reading the localStorage global itself throws (#2060).
+ */
+export function readStore(store: () => Store, key: string, fallback: string): string {
+  try { return store().getItem(key) ?? fallback } catch { return fallback }
 }
-export function writeStore(store: Store, key: string, value: string): void {
-  try { store.setItem(key, value) } catch {}
+export function writeStore(store: () => Store, key: string, value: string): void {
+  try { store().setItem(key, value) } catch {}
 }
 
 /** A problem+json answer's issues (defineHandler()'s 400), each by its path in the part: body.items[0].qty. */

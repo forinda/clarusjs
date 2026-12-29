@@ -64,8 +64,8 @@
     answer = null
     problem = ''
     method = '' // Run is off (its !method) until this method's form is ready: never the last row's request (#1726 review)
-    shared = readStore(localStorage, SHARED, '{}')
-    layout = readStore(localStorage, LAYOUT, 'stack') === 'side' ? 'side' : 'stack'
+    shared = readStore(() => localStorage, SHARED, '{}')
+    layout = readStore(() => localStorage, LAYOUT, 'stack') === 'side' ? 'side' : 'stack'
     const entries = await bridge()?.call<EndpointEntry[]>('endpoints').catch(() => [] as EndpointEntry[]) ?? []
     if (pattern !== props.pattern || fixed !== (props.method ?? '')) return
     all.entry = entries.find((e) => e.route === pattern)
@@ -99,12 +99,12 @@
 
   function setLayout(value: 'stack' | 'side') {
     layout = value
-    writeStore(localStorage, LAYOUT, value)
+    writeStore(() => localStorage, LAYOUT, value)
   }
 
   function setShared(value: string) {
     shared = value
-    writeStore(localStorage, SHARED, value)
+    writeStore(() => localStorage, SHARED, value)
   }
 
   function setField(id: number, change: Partial<Field>) {
@@ -183,7 +183,7 @@
       if (kind === 'json') {
         try { parsed = JSON.parse(text); shown = json(parsed) } catch {}
       }
-      writeStore(localStorage, key, JSON.stringify(saved))
+      writeStore(() => localStorage, key, JSON.stringify(saved))
       if (gone || pattern !== props.pattern || sent !== method) return
       forget() // the last answer's bytes, whatever this one is
       answer = {
