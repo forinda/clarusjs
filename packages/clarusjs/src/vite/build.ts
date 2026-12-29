@@ -191,7 +191,7 @@ export function reachableComponents(root: string, start: string[], read: (file: 
 }
 
 // An import's file: relative, root-relative, a path alias or a package.
-function importFile(root: string, file: string, from: string, aliases: Alias[]): string | undefined {
+export function importFile(root: string, file: string, from: string, aliases: Alias[]): string | undefined {
   const spec = from.replace(/\?.*$/, '')
   try {
     const found = spec.startsWith('.') ? resolve(dirname(file), spec) : spec.startsWith('/') ? resolve(root, spec.slice(1)) : resolveAlias(spec, aliases) ?? resolvePackage(root, file, spec)
