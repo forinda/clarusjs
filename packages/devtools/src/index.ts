@@ -130,7 +130,8 @@ export function clarusjsDevtools(options: { /** @internal tests: the built panel
           }
           client.send('clarusjs:devtools:reply', { id, result })
         } catch (err) {
-          client.send('clarusjs:devtools:reply', { id, error: (err as Error).message })
+          // Always a message, whatever was thrown (a string, an Error without one) (#2058)
+          client.send('clarusjs:devtools:reply', { id, error: (err instanceof Error ? err.message || err.name : err == null ? '' : String(err)) || `clarusjs devtools: ${method} failed` })
         }
       })
     },

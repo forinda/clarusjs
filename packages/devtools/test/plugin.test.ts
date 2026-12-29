@@ -219,3 +219,18 @@ test("/__clarusjs/devtools/panel/<id> sends the frame to the page that plugin re
     await s.close()
   }
 })
+
+test('#2058 a call whose server side throws a non-Error, or an Error with no message, still replies with an error', async () => {
+  const plugin = clarusjsDevtools() as unknown as Hooks & { configResolved(c: unknown): void; configureServer(s: unknown): void }
+  let thrown: unknown = 'no routes today'
+  plugin.configResolved({ root: '/app', build: { outDir: 'dist' }, plugins: [{ name: 'clarusjs', api: { devtools: { routes: async () => { throw thrown } } } }] })
+  let handler: (data: unknown, client: { send(e: string, d: unknown): void }) => Promise<void> = async () => {}
+  plugin.configureServer({ middlewares: { use() {} }, environments: { client: { hot: { on: (_: string, h: typeof handler) => { handler = h } } } } })
+  const replies: { error?: string }[] = []
+  const client = { send: (_: string, d: unknown) => void replies.push(d as { error?: string }) }
+  for (const t of ['no routes today', new Error(''), undefined]) {
+    thrown = t
+    await handler({ id: 1, method: 'routes' }, client)
+  }
+  expect(replies.map((r) => r.error)).toEqual(['no routes today', 'Error', 'clarusjs devtools: routes failed'])
+})

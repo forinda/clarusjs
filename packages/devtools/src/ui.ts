@@ -114,14 +114,16 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
   // Escape leaves. Its clicks never reach the page.
   let picking = false
   let scopes: Record<string, string> | undefined
+  // Whether scopes came from the server: a failed ask (the dev server restarting) is asked again by the next page() (#2058)
+  let named = false
+  const askScopes = () => call<Record<string, string>>('components').then((s) => { scopes = s; named = true }, () => { scopes ??= {} })
   // Whether the picker was asked to be on: it turns on once it knows the components (to name what is hovered), unless
   // it was turned off meanwhile.
   let wanted = false
   const setPicking = (on: boolean) => {
     wanted = on
     if (on && !scopes) {
-      const go = (s: Record<string, string>) => { scopes ??= s; if (wanted) setPicking(true) }
-      return void call<Record<string, string>>('components').then(go, () => go({}))
+      return void askScopes().then(() => { if (wanted) setPicking(true) })
     }
     picking = on
     label.hidden = true
@@ -177,8 +179,8 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
   const bridge: Bridge = {
     call,
     async page() {
-      scopes ??= await call<Record<string, string>>('components').catch(() => ({}))
-      const tree = buildTree(document.body, scopes, (el) => el === host)
+      if (!named) await askScopes()
+      const tree = buildTree(document.body, scopes!, (el) => el === host)
       const flat = flatten(tree.roots)
       nodes = flat.map((r) => r.node)
       nearest = tree.nearest
