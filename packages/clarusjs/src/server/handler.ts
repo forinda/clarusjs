@@ -894,7 +894,16 @@ export function createHandler(
       const file = `/${route.file.replace(/\.[^./]+$/, '.load.ts')}`
       const list = (async () => {
         const mod = data[file] ? await data[file]!() : undefined
-        return mod?.entries ? await mod.entries() : null
+        if (!mod?.entries) return null
+        // Named by its file: a build that stops on it says where to look (#2017)
+        let list: unknown
+        try {
+          list = await mod.entries()
+        } catch (err) {
+          throw new Error(`${file.slice(1)}: entries() threw: ${(err as Error)?.message ?? err}`, { cause: err })
+        }
+        if (!Array.isArray(list)) throw new Error(`${file.slice(1)}: entries() gave ${Object.prototype.toString.call(list).slice(8, -1).toLowerCase()}, not a list of params ([{ ${route.keys[0] ?? 'id'}: '…' }])`)
+        return list as Params[]
       })()
       // A failed entries() isn't kept: the next request asks again. (A module that threw while evaluating throws again
       // when imported again: that one needs a restart.)
