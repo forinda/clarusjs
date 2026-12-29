@@ -244,6 +244,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   const split = parsed.script ? splitImports(parsed.script.code, file, source, parsed.script.start) : { imports: [], body: '' }
   // let: off while a fill that receives data inside an island is lowered, as plain server HTML (#472).
   let stateful = isIsland(parsed, file, source)
+  const island = stateful // stateful is off while a fill that receives data is lowered; this stays (#1990 review)
   // A component sends its events from its script (#442).
   if (parsed.events.length && !parsed.script) fail('@event needs a <script> that sends it with emit(\'name\', value)', parsed.events[0]!.start)
   // Context (#465): an island has no incoming context in the browser, so it can't read any yet.
@@ -537,12 +538,15 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // Inside an island's <cl-head> (#1955): its tags go into <head> once, as the server renders them, so they render
   // once (no update markers, which the island would look for in its own content and not find)
   let head = false
+  // The island's blocks around the node lowered, innermost last (a <cl-head> in one is a warning, #1955)
+  const blocks: string[] = []
   const inBlock = <T>(kind: string, start: number, fn: () => T): T => {
     const outer = viaBlock
     const was = rendersNow
     viaBlock ??= { kind, start }
     if (kind !== 'if') rendersNow = kind
-    try { return fn() } finally { viaBlock = outer; rendersNow = was }
+    blocks.push(kind)
+    try { return fn() } finally { viaBlock = outer; rendersNow = was; blocks.pop() }
   }
 
   // A whitespace run (not \u00a0) becomes one character, \n if it had one.
@@ -1199,6 +1203,11 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     viaBlock = undefined
     const outerHead = head
     if (stateful && node.tag === 'cl-head') head = true
+    if (island && lower === 'cl-head') {
+      const kind = blocks.at(-1)
+      // The server moves it into <head>; the browser renders the block again where the block is, in the body
+      if (kind) warnings.push(new ClarusError(`<cl-head> inside an island's @${kind}: the server puts its tags in <head>, but when the browser renders the @${kind} again they land in the body; move it out of the @${kind} (an island's <cl-head> renders once, as the server renders it)`, file, source, node.start))
+    }
     // The HTML parser drops one line break right after <pre> or <listing> (#1912), as after <textarea>: before content
     // that starts with a {{ }}, one is written, so a value starting with a line break keeps it. Written text keeps what
     // the browser makes of it.
