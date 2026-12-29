@@ -190,6 +190,17 @@ test('#602 server-env-in-browser: an error by default, for process.env and unpre
   expect(rules('<script inline>console.log(process.env.TOKEN)</script>')).toEqual(['1:28 error server-env-in-browser'])
 })
 
+test('#1948 server-env-in-browser: every way of reading process.env, not just process.env written out', () => {
+  const at = (line: string) => lint(`<script>\n  ${line}\n  let n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n`, file).filter((m) => m.rule === 'server-env-in-browser').map((m) => m.message.replace(/ in <script server>.*/, ''))
+  for (const read of ['globalThis.process.env.API_KEY', 'globalThis.process?.env?.API_KEY', 'window.process.env.API_KEY', "process['env'].API_KEY", 'process?.["env"]?.API_KEY']) {
+    expect(at(`const k = ${read}`), read).toEqual(["process.env runs in the browser here, where it doesn't exist: read API_KEY"])
+  }
+  expect(at('const { env } = process'), 'destructured').toEqual(["process.env runs in the browser here, where it doesn't exist: read it"])
+  expect(at('const p = globalThis.process'), 'aliased').toEqual(["process.env runs in the browser here, where it doesn't exist: read it"])
+  // Not reads of the environment
+  for (const fine of ["typeof process !== 'undefined'", 'const v = process.versions', 'const x = obj.process.env.Y', "globalThis.process?.env?.NODE_ENV === 'production'", "const s = 'process.env.KEY'"]) expect(at(fine), fine).toEqual([])
+})
+
 test('server-env-in-browser reads code, not comments or text: a mention in a string or comment is fine', () => {
   const source = `<script>
   // set process.env.API_KEY on the server
