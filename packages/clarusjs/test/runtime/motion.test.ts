@@ -862,3 +862,23 @@ test('#912 P6 review: an onEnterCancelled that throws is reported, and the recyc
     expect(errors).toHaveLength(1)
   } finally { console.error = error }
 })
+
+test('#1933: an onEnter hook that throws is reported, and the enter still ends: classes off, onAfterEnter run', async () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const calls: string[] = []
+  for (const arity of [1, 2]) {
+    calls.length = 0
+    ;(globalThis as Record<string, unknown>).__throws = {
+      onEnter: arity === 1 ? (_el: Element) => { throw new Error('hook broke') } : (_el: Element, _done: () => void) => { throw new Error('hook broke') },
+      onAfterEnter: () => calls.push('after'),
+    }
+    const island = await mount(component("@transition ('fade', globalThis.__throws) { @if (open) { <p class=\"panel\">A</p> } }", false))
+    toggle(island)
+    await frame()
+    await settle()
+    const panel = island.querySelector('.panel')!
+    expect([panel.className, calls]).toEqual(['panel', ['after']])
+  }
+  expect(errors).toHaveBeenCalled()
+  errors.mockRestore()
+})
