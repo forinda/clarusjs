@@ -541,3 +541,17 @@ test("#1927: an async check's answer for values that changed meanwhile is droppe
   await tick()
   expect([f.error('name'), f.pending]).toEqual(['', false])
 })
+
+test('#1928: a rule whose test throws is unmet (its message shows, the form does not submit), logged; the other fields still work', async () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const rules = { code: [['A valid code', (v: string) => (v as any).nope.length > 0]] } as any
+  const { el, f } = mount(`<form data-cl-form="0"><input data-cl-path="code"><small class="c" data-cl-message></small><input required data-cl-path="name"><small class="n" data-cl-message></small></form>`, { code: 'x', name: '' }, { rules })
+  leave(el('[data-cl-path="code"]'))
+  leave(el('[data-cl-path="name"]'))
+  await tick()
+  expect([f.error('code'), f.error('name')]).toEqual(['A valid code', 'Constraints not satisfied'])
+  expect(f.checklist('code')).toEqual([{ message: 'A valid code', met: false }])
+  expect(await f.submit()).toBe(false)
+  expect(errors).toHaveBeenCalled()
+  errors.mockRestore()
+})

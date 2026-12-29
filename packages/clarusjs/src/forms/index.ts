@@ -638,9 +638,15 @@ export function connect(ctx: Ctx, index: number, get: () => Form<any>): void {
   if (el && typeof engine.connect === 'function') onDispose(engine.connect(el))
 }
 
-/** A field's rules, each met or not by the values (#1107). */
+/** A field's rules, each met or not by the values (#1107). One whose test throws isn't met (#1928): its message shows and
+ * the form doesn't submit, as when a schema fails, and the error is logged; the other fields go on. */
 const checklistOf = (options: FormOptions<any, any, any>, values: any, path: string): Check[] =>
-  (options.rules?.[path] ?? []).map(([message, test]) => ({ message, met: test(read(values, path), values) }))
+  (options.rules?.[path] ?? []).map(([message, test]) => {
+    try { return { message, met: test(read(values, path), values) } } catch (err) {
+      console.error(`[clarusjs] the form rule "${message}" on ${path} failed`, err)
+      return { message, met: false }
+    }
+  })
 
 /** A form while rendering on the server: nothing to show yet, but its requirement lists. */
 function inert<T>(checklist: Form<T>['checklist']): Form<T> {
