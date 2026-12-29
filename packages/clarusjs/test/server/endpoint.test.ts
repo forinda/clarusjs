@@ -301,3 +301,22 @@ test('#1922: a body of a type the schema can\'t read (text/plain, none given) is
   const empty = await call('/api/async', { method: 'POST', headers: { origin: 'https://x.test' } })
   expect([empty.status, await empty.json()]).toEqual([200, { got: undefined }])
 })
+
+test('#1941: a stream error in a Response from a load() or handle() is reported too, as an endpoint\'s is', async () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const broken = () => new Response(new ReadableStream({ pull(c) { c.error(new Error('source broke')) } }))
+  for (const [where, options] of [
+    ['load', { modes: { '/p': 'server' }, data: { '/src/pages/p.load.ts': async () => ({ load: broken }) } }],
+    ['handle', {}],
+  ] as const) {
+    const reported: unknown[] = []
+    const site = createHandler({ '/src/pages/p.tscl': async () => ({ render: () => '<p>p</p>' }) }, {
+      ...options,
+      hooks: { ...(where === 'handle' && { handle: broken }), handleError: ({ error }: { error: unknown }) => void reported.push(error) },
+    } as never)
+    const res = await site.fetch(new Request('http://x/p'))
+    await expect(res.text()).rejects.toThrow('source broke')
+    expect([where, (reported[0] as Error)?.message]).toEqual([where, 'source broke'])
+  }
+  errors.mockRestore()
+})

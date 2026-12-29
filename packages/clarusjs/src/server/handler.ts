@@ -1139,7 +1139,8 @@ export function createHandler(
           if (options.dev && early !== answered) builtOnceWarning(request.url, 'answers')
           if (g.__clPrerender && early !== answered) g.__clAnswered = ['handle() in src/server.ts', routeOf(request.url).path]
           // resolve()'s own answer has had its error() turned into a page already (or left plain): not again.
-          const response = await jar.apply(early === answered ? early : await errorAnswer(early, request, jar.cookies, locals, visitor))
+          const own = early === answered ? early : watched(early, 'src/server.ts: handle()', (err) => report(err, request, locals))
+          const response = await jar.apply(own === answered ? own : await errorAnswer(own, request, jar.cookies, locals, visitor))
           return privately(response, early !== answered || visitor.only || response.headers.has('set-cookie'))
         }
       }
@@ -1415,7 +1416,7 @@ export function createHandler(
           // Prerendering, a page that answers with anything but itself fails the build: prerender names who answered.
           const g = globalThis as { __clPrerender?: boolean; __clAnswered?: [string, string] }
           if (g.__clPrerender) g.__clAnswered = [dataFile, found.route.path]
-          return errored(loaded)
+          return errored(watched(loaded, `${dataFile}: load()`, (err) => report(err, request, locals)))
         }
         if (loaded === null || typeof loaded !== 'object' || Array.isArray(loaded)) {
           return fail(`${dataFile}: load() must return an object of page inputs (or a Response, such as redirect()), got ${Array.isArray(loaded) ? 'an array' : loaded === null ? 'null' : typeof loaded}`)
@@ -1936,8 +1937,15 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
     response.body?.cancel().catch(() => {})
     return new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers })
   }
-  // An error from the body's source after the headers went out (#1607) can't change the answer, which ends early; it's
-  // reported like any other, and logged. A client that leaves cancels the source: no error.
+  return watched(response, `${file}: ${method}`, (err) => options.report(err, context.request, context.locals))
+}
+
+/**
+ * `response` with its body watched (#1607): an error from the body's source after the headers went out can't change
+ * the answer, which ends early; it's reported like any other, and logged. A client that leaves cancels the source: no
+ * error. For an endpoint's answer, and a Response from a load() or handle() (#1941).
+ */
+function watched(response: Response, what: string, report: (err: unknown) => Promise<void>): Response {
   if (!response.body) return response
   const reader = response.body.getReader()
   let cancelled = false // set before the source is cancelled: a read it ends early is not a failure
@@ -1950,8 +1958,8 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
         else controller.enqueue(value)
       } catch (err) {
         if (cancelled) return
-        console.error(`[clarusjs] ${file}: ${method}: the response failed while it was sent`, err)
-        await options.report(err, context.request, context.locals)
+        console.error(`[clarusjs] ${what}: the response failed while it was sent`, err)
+        await report(err)
         controller.error(err)
       }
     },
@@ -1960,7 +1968,10 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
       return reader.cancel(reason)
     },
   })
-  return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers })
+  const out = new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers })
+  // its marks kept (error()'s status, fail()'s values)
+  for (const key of Object.getOwnPropertySymbols(response)) Object.defineProperty(out, key, { value: (response as unknown as Record<symbol, unknown>)[key] })
+  return out
 }
 
 /**
