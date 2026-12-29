@@ -166,3 +166,21 @@ test("#1749: only clarusjs/runtime's contextKey names a key: a local function ca
   })
   expect(warnings(root)).toEqual([])
 })
+
+test('#2028: the warning names a component by its tag as written (kebab-case), not its import name', () => {
+  const root = project({
+    'src/components/menu-item.tscl': ITEM,
+    'src/components/side-nav.tscl': "@import menuItem from './menu-item.tscl'\n<nav><menu-item /></nav>\n",
+    'src/pages/index.tscl': "@import menuItem from '../components/menu-item.tscl'\n@import sideNav from '../components/side-nav.tscl'\n<div>\n  <menu-item />\n  <side-nav />\n</div>\n",
+  })
+  expect(warnings(root).map((w) => w.message.split(' and nothing')[0])).toEqual(['<menu-item> reads context "menu"', '<side-nav> reads context "menu" (through <menu-item>)'])
+})
+
+test('#2028 review: PascalCase and acronym import names give the tag as written', () => {
+  const root = project({
+    'src/components/menu-item.tscl': ITEM,
+    'src/components/xml-viewer.tscl': "@import MenuItem from './menu-item.tscl'\n<nav><menu-item /></nav>\n",
+    'src/pages/index.tscl': "@import MenuItem from '../components/menu-item.tscl'\n@import XMLViewer from '../components/xml-viewer.tscl'\n<div>\n  <menu-item />\n  <xml-viewer />\n</div>\n",
+  })
+  expect(warnings(root).map((w) => w.message.split(' and nothing')[0])).toEqual(['<menu-item> reads context "menu"', '<xml-viewer> reads context "menu" (through <menu-item>)'])
+})

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { expect, test } from 'vitest'
-import { appRoutes, exportProblems, folderLayoutWarnings, optionWarnings, sharedPathWarnings } from '../../src/vite/option-checks.ts'
+import { appRoutes, componentDirWarnings, exportProblems, folderLayoutWarnings, optionWarnings, sharedPathWarnings } from '../../src/vite/option-checks.ts'
 import { PAGES } from '../../src/server/folders.ts'
 
 function project(files: Record<string, string>): string {
@@ -119,4 +119,11 @@ test('#1958: a path in site.url is reported (it is left out of every URL made fr
   const [w] = optionWarnings({ file: 'vite.config.ts', routeList: [], siteUrl: 'https://example.com/blog' })
   expect(w?.message).toMatch(/site\.url: its path \('\/blog'\) is left out.*'https:\/\/example\.com'.*'\/blog\/'/)
   expect(optionWarnings({ file: 'vite.config.ts', routeList: [], siteUrl: 'https://example.com/' })).toEqual([])
+})
+
+test('#2028: a components.dirs folder outside src/ is reported (components are found under src/ only)', () => {
+  expect(componentDirWarnings('vite.config.ts', ['src/components', './src/ui', 'components']).map((w) => w.message)).toEqual([
+    "components.dirs: 'components' is outside src/, where components are found: it names no component (move the folder under src/)",
+  ])
+  expect(componentDirWarnings('vite.config.ts', undefined)).toEqual([])
 })

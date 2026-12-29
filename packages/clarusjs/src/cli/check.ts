@@ -23,7 +23,7 @@ import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf, PAGES, type Folder } from '../server/folders.ts'
 import { routeEndpointFiles, routeProblems, segmentWarnings } from '../vite/server-entry.ts'
-import { appRoutes, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths, sharedPathWarnings } from '../vite/option-checks.ts'
+import { appRoutes, componentDirWarnings, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths, sharedPathWarnings } from '../vite/option-checks.ts'
 import { modeFor, type ModeTable } from '../server/modes.ts'
 
 /** A type error, a template error, or a lint finding (#304: `code` is the rule, usually a warning). */
@@ -266,6 +266,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   }
   // #1819: an option or export that has no effect where it's written, on the file it's written in
   const noEffect = [
+    ...(options.noEffect ? componentDirWarnings(options.noEffect.configFile, options.components?.dirs) : []),
     ...(options.noEffect ? optionWarnings({ file: options.noEffect.configFile, routes: options.routes, headers: options.noEffect.headers, routeList: appRoutes(pageFiles.filter((f) => inPages(f) && isPageFile(posix(f))).map((f) => posix(relative(root, f))), routeEndpointFiles(root, folders), folders), publicFiles: options.noEffect.publicDir ? publicPaths(options.noEffect.publicDir) : [], assetsDir: options.noEffect.assetsDir, siteUrl: options.noEffect.siteUrl }) : []),
     ...exportProblems(root, folders),
     ...folderLayoutWarnings(root, folders, options.layouts ?? [], exts),
