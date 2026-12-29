@@ -140,3 +140,22 @@ test('#1993 a key can\'t name a page\'s own files (a fragment, a client route\'s
     await expect(files.put(key, 'x'), key).rejects.toThrow(/invalid key/)
   await expect(files.put('u1/index.frag.html.txt', 'x')).resolves.not.toThrow()
 })
+
+test('#1998 a key Windows would read as another file is refused (trailing space or dot, reserved names, streams, its reserved characters)', async () => {
+  const files = diskStorage({ root: root() })
+  for (const key of ['shell.php ', 'shell.php.', 'a /x.txt', 'nul', 'NUL.txt', 'con', 'a/aux.png', 'com1.txt', 'LPT9', 'x.txt:secret', 'a<b.txt', 'a|b', 'a?b', 'a*b', 'a"b', 'a\x01b'])
+    await expect(files.put(key, 'x'), JSON.stringify(key)).rejects.toThrow(/invalid key/)
+  for (const key of ['console.txt', 'nul-report.pdf', 'com10.txt', 'a b.txt', 'v1.2/notes.txt']) await expect(files.put(key, 'x'), key).resolves.not.toThrow()
+})
+test.skipIf(process.platform === 'win32')('#1998 review: a file stored under a key the new rules refuse is still read, listed and deleted, not written', async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-disk-'))
+  mkdirSync(resolve(root, 'media'))
+  writeFileSync(resolve(root, 'media/report?.txt'), 'old') // stored by an earlier version
+  const files = diskStorage({ root, baseUrl: '/files' })
+  expect((await files.list()).files.map((f) => f.key)).toEqual(['media/report?.txt'])
+  expect(new TextDecoder().decode((await files.get('media/report?.txt'))!)).toBe('old')
+  expect(files.url('media/report?.txt')).toBe('/files/media/report%3F.txt')
+  await expect(files.put('media/report?.txt', 'new')).rejects.toThrow(/invalid key/)
+  await files.delete('media/report?.txt')
+  expect(existsSync(resolve(root, 'media/report?.txt'))).toBe(false)
+})
