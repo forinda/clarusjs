@@ -134,3 +134,15 @@ test("#1952: og:title follows the winning title: the page's <cl-head> title over
   expect(head).toContain('<title>Page</title>')
   expect(head).toContain('<meta property="og:title" content="Page">')
 })
+
+test('#1953: keys come from real attributes only; rel="Canonical" is keyed; a relative og:image resolves against the page URL', async () => {
+  const h = createHandler({
+    '/src/pages/guide/intro.tscl': async () => ({ render: () => doc('<title>Intro</title><meta name="description" content="site"><link rel="Canonical" href="https://example.com/old">', '<cl-head><meta property="og:image" content="img/a.png"><meta property="og:see_also" content="a name=description b"><link rel="canonical" href="https://example.com/new"></cl-head>') }),
+  }, { site: { url: 'https://example.com' } })
+  const head = await headOf(h, '/guide/intro')
+  expect(head).toContain('<meta property="og:image" content="https://example.com/guide/img/a.png">')
+  expect(head).toContain('<meta name="description" content="site">') // not replaced by the og:see_also meta
+  expect(head).toContain('<meta property="og:see_also" content="a name=description b">')
+  expect(head.match(/rel="canonical"/gi)).toHaveLength(1)
+  expect(head).toContain('<link rel="canonical" href="https://example.com/new">')
+})

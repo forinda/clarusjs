@@ -77,19 +77,24 @@ export function renderTag([tag, attrs, content]: HeadTag, base = '/'): string {
 /** What makes two head tags the same tag: the page's wins. Tags without a key are never merged. */
 function key(tag: string): string | undefined {
   const name = /^<([a-z]+)/i.exec(tag)?.[1]!.toLowerCase()
+  // Attributes are found with quoted values blanked (same offsets), so `name=x` inside a content="…" is no attribute
+  // (#1953); their values are read from the tag itself.
+  const bare = tag.replace(/"[^"]*"|'[^']*'/g, (q) => q[0] + ' '.repeat(q.length - 2) + q[0])
   const attr = (n: string) => {
-    const m = new RegExp(`\\s${n}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag)
-    return m ? m[1] ?? m[2] ?? m[3] : undefined
+    const m = new RegExp(`\\s${n}\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+)`, 'i').exec(bare)
+    if (!m) return undefined
+    const v = tag.slice(m.index, m.index + m[0].length).replace(/^[^=]*=\s*/, '')
+    return /^["']/.test(v) ? v.slice(1, -1) : v
   }
   if (name === 'title' || name === 'base') return name
   if (name === 'meta') {
     // an attribute named charset, not the word in another's value (content="A charset guide")
-    if (/\scharset\b/i.test(tag.replace(/"[^"]*"|'[^']*'/g, '""'))) return 'meta:charset'
+    if (/\scharset\b/i.test(bare)) return 'meta:charset'
     if (MANY.test(attr('property') ?? '')) return `meta:property:${attr('property')}:${attr('content')}`
     // a meta's media is part of its key: a light and a dark theme-color are two tags (#1188)
     for (const n of ['name', 'property', 'http-equiv']) if (attr(n) !== undefined) return `meta:${n}:${attr(n)}${attr('media') ? ' ' + attr('media') : ''}`
   }
-  if (name === 'link' && attr('rel') === 'canonical') return 'link:canonical'
+  if (name === 'link' && attr('rel')?.toLowerCase() === 'canonical') return 'link:canonical' // rel="Canonical" too (#1953)
   return undefined
 }
 
@@ -260,7 +265,7 @@ function social(head: string, title: string, options: HeadOptions, page: { route
   // root-relative: under the site's base (once: one already under it, as templates write it now, stays as it is)
   const absolute = (u: string) => (u.startsWith('/') && !u.startsWith('//')
     ? (prefix && (u === prefix || u.startsWith(prefix + '/')) ? new URL(u, root.origin).href : new URL(u.slice(1), root).href)
-    : new URL(u, url.endsWith('/') ? url : `${url}/`).href)
+    : new URL(u, url).href) // against the page's URL, as the browser resolves it (#1953): img/a.png on /guide/intro is /guide/img/a.png
   for (const [property, value] of [['og:image', pageSet.image], ['og:url', pageSet.url]] as const) {
     if (relative(value)) head = setTag(head, `<meta property="${property}" content="${escape(absolute(value))}">`, mask)
   }
