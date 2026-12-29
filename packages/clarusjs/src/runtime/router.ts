@@ -59,7 +59,8 @@ export async function show(
   const [page, props] = await Promise.all([
     load(found.r),
     // <path>/ and <path> both ask for <path>/__data.json. A redirect isn't followed (#1543): it's another page's data.
-    fetch(url.pathname.replace(/[/]*$/, '/__data.json'), { signal, redirect: 'manual' }).then((res) => (res.ok ? res.text() : Promise.reject(res.status))),
+    // The query goes with it (#1935): a guarded route's load() reads it (a prerendered file ignores it)
+    fetch(url.pathname.replace(/[/]*$/, '/__data.json') + url.search, { signal, redirect: 'manual' }).then((res) => (res.ok ? res.text() : Promise.reject(res.status))),
   ])
   // Awaited: a page with @await outside islands renders asynchronously (#838)
   // The data is [build id, props] (#1043; null in dev). A navigation to data from another deploy (this page's render
@@ -182,7 +183,7 @@ if (routes) {
     // A redirect (a guard's, #1545): the data's address, opened, so the browser follows it where a full load of the
     // page would go, to any origin (fetching the target would need CORS from it).
     // ponytail: signed in between the two requests, the visitor sees the data itself; rare, and a reload shows the page.
-    if (!status) return location.replace(location.pathname.replace(/[/]*$/, '/__data.json'))
+    if (!status) return location.replace(location.pathname.replace(/[/]*$/, '/__data.json') + location.search)
     // The site's 404 or 500 page, at this same URL (its title as written); plain text when the site has none.
     fetch(routes.dataset.base! + (status == 404 ? 404 : 500))
       .then((res) => (res.ok ? res.text() : Promise.reject()))

@@ -645,3 +645,12 @@ test('#1875 review: a swap releases the fills held for islands no longer on the 
   expect(await show(...at('http://x/app'), now, undefined, load)).toBe(true)
   expect([...held.keys()]).toEqual([k(b), k(b + 1)])
 })
+
+test('#1935: the data request keeps the query, for a guarded route whose load() reads it', async () => {
+  ;(globalThis as { __clAttach?: unknown }).__clAttach = vi.fn()
+  const load = vi.fn(async () => ({ render: () => `<!doctype html><html><head><title>S</title></head><body></body></html>` }))
+  const get = vi.fn(async () => new Response(data({})))
+  vi.stubGlobal('fetch', get)
+  await show(...at('http://x/app/7?q=shoes&page=2'), now, undefined, load)
+  expect(get).toHaveBeenCalledWith('/app/7/__data.json?q=shoes&page=2', { signal: undefined, redirect: 'manual' })
+})
