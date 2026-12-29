@@ -676,20 +676,37 @@ function pageHead(data: Record<string, unknown>, title: string | undefined, bare
 }
 
 /** Markdown output is static HTML: anything a .tscl template would read as syntax ({{ }}, @if …) is escaped. */
+// A style's text as CSS that reads as no template syntax (#2047 review), the same in CSS: each { before another is
+// written {\ (so {{{ is {\{\{), and an @ before a directive's name \40 (CSS's escape for @; a nested <style> is read
+// as template text inside a layout, where @if (…) {…} would run). No CSS at-rule has those names.
+const cssText = (css: string) => css.replace(/\{(?=\{)/g, '{\\').replace(/@(?=(?:if|else|for|empty|await|then|catch|slot|placeholder|transition)\b)/g, '\\40 ')
+
 function staticHtml(html: string): string {
   const inertText = (s: string) => s.replace(/\{\{/g, '&#123;&#123;').replace(/@/g, '&#64;')
   // A verbatim element's content is already shown as text by the compiler: escaping it here would show the entities.
   // Its opening tag is still escaped (attributes can hold holes), and only an attribute named verbatim counts
   // (values are dropped before looking). The content ends at the first </tag>, as in the compiler.
+  // A <style> or <script> is raw text too (#2047): browsers decode no entities there, so &#64;media is broken CSS.
+  // A style's {{ is written {\{ (the same in CSS) so it reads as no hole; a script is an inline script, written out
+  // exactly where it stands (a plain <script> would be the page's component script), JSON-LD static JSON as in the head.
   let out = ''
   let at = 0
   for (const m of html.matchAll(/<([\w-]+)(\s[^>]*)?>/g)) {
+    const tag = m[1]!.toLowerCase()
     const names = (m[2] ?? '').replace(/=\s*("[^"]*"|'[^']*'|[^\s>]*)/g, '')
-    if (m.index < at || !/(^|\s)verbatim(?=[\s/]|$)/.test(names)) continue
+    const verbatim = /(^|\s)verbatim(?=[\s/]|$)/.test(names)
+    if (m.index < at || !(verbatim || tag === 'style' || tag === 'script')) continue
     const start = m.index + m[0].length
     const close = html.indexOf(`</${m[1]}>`, start)
     if (close === -1) continue
-    out += inertText(html.slice(at, start)) + html.slice(start, close)
+    const content = html.slice(start, close)
+    if (verbatim) out += inertText(html.slice(at, start)) + content
+    else if (tag === 'style') out += inertText(html.slice(at, start)) + cssText(content)
+    else {
+      const ld = /\btype\s*=\s*["']?application\/ld\+json\b/i.test(m[2] ?? '')
+      const open = ld || /(^|\s)inline(?=[\s/]|$)/.test(names) ? m[0] : `<${m[1]} inline${m[2] ?? ''}>`
+      out += inertText(html.slice(at, m.index)) + inertText(open) + (ld ? content.replace(/\{\{/g, '{\\u007b') : content)
+    }
     at = close
   }
   return out + inertText(html.slice(at))
