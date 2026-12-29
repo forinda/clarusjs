@@ -122,6 +122,28 @@ export function headersFor(rules: ParsedRule[], pathname: string): Map<string, s
   return out
 }
 
+/**
+ * The cache headers a _headers rule may not add to a personal answer, one that sets a cookie or says private or
+ * no-store (#1995): a CDN obeying them would keep one visitor's answer, its cookie too, and give it to others.
+ * (The handler drops an answer's own; a rule's come after.) The generated withHeaders writes the same test out.
+ */
+export const CACHE_RULE = /^((\w+-)?cdn-cache-control|surrogate-control|cache-control)$/i
+/** True for an answer a _headers cache rule must leave alone (see CACHE_RULE). */
+export const personal = (cookie: boolean, cacheControl: string | null | undefined): boolean => cookie || /private|no-store/i.test(cacheControl ?? '')
+
+/**
+ * Takes the cache rules set on `res` back off when `answer` is personal (see CACHE_RULE): for `vite preview`, which
+ * applies _headers before it knows the answer. The answer's own headers are written after this.
+ * @internal
+ */
+export function dropCacheRules(res: { getHeaderNames(): string[]; getHeader(name: string): unknown; removeHeader(name: string): void }, answer: Response, ruled: Map<string, string>): void {
+  // a cookie set on the Node response itself (a middleware in front, the platform's res) counts too
+  if (!personal(answer.headers.has('set-cookie') || res.getHeaderNames().includes('set-cookie'), answer.headers.get('cache-control'))) return
+  // Only what the rules set, still as they set it: a cache header the endpoint or a middleware wrote on res stays
+  // (Cache-Control: private, no-store) (#1995 review)
+  for (const [name, value] of ruled) if (CACHE_RULE.test(name) && String(res.getHeader(name)) === value) res.removeHeader(name)
+}
+
 /** dist/client/_headers, parsed; none when it doesn't exist. */
 export function readHeaders(dir: string): ParsedRule[] {
   const file = resolve(dir, '_headers')
@@ -141,7 +163,10 @@ export function headersCode(dir: string): string {
     '  let decoded = path',
     '  try { decoded = decodeURIComponent(path) } catch {}',
     '  const headers = new Headers(response.headers)',
-    '  for (const [regex, set] of rules) if (regex.test(decoded) || regex.test(path)) for (const [name, value] of set) if (!response.headers.has(name)) headers.set(name, headers.has(name) ? `${headers.get(name)}, ${value}` : value)',
+    // A personal answer gets no cache rules (#1995)
+    `  const personal = response.headers.has('set-cookie') || /private|no-store/i.test(response.headers.get('cache-control') || '')`,
+    `  const cache = ${CACHE_RULE}`,
+    '  for (const [regex, set] of rules) if (regex.test(decoded) || regex.test(path)) for (const [name, value] of set) if (!response.headers.has(name) && !(personal && cache.test(name))) headers.set(name, headers.has(name) ? `${headers.get(name)}, ${value}` : value)',
     '  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })',
     '}',
   ].join('\n')

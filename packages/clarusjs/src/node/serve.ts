@@ -7,7 +7,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { extname, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { basePath } from '../server/head.ts'
-import { canonical, headersFor, readHeaders } from '../vite/headers.ts'
+import { CACHE_RULE, canonical, headersFor, personal, readHeaders } from '../vite/headers.ts'
 import { alias, aliasTarget, isCopy, type Alias } from '../vite/one-url.ts'
 import { acceptsEncoding, bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from '../vite/node.ts'
 export { sendResponse, toRequest, type ToRequestOptions } from '../vite/node.ts'
@@ -142,8 +142,11 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     if (!copies.has(copy)) copies.set(copy, isCopy(fileFor(copy), pageFile))
     return copies.get(copy)!
   }
-  const withRules = (res: ServerResponse, pathname: string) => {
-    for (const [name, value] of headersFor(rules, pathname)) if (!res.hasHeader(name)) res.setHeader(name, value)
+  // `answer`: a server route's response; a personal one gets no cache rules (#1995)
+  const withRules = (res: ServerResponse, pathname: string, answer?: Response) => {
+    // (a cookie set on the Node response, by a middleware in front or through the platform's res, counts too)
+    const mine = answer && personal(answer.headers.has('set-cookie') || res.hasHeader('set-cookie'), answer.headers.get('cache-control') ?? String(res.getHeader('cache-control') ?? ''))
+    for (const [name, value] of headersFor(rules, pathname)) if (!res.hasHeader(name) && !(mine && CACHE_RULE.test(name))) res.setHeader(name, value)
   }
   // A weak ETag from the content, so replicas built apart agree; hashed once per path until its size or mtime changes.
   // ponytail: one entry per file served, never evicted (dist/client is finite); reads the file whole to hash it.
@@ -291,7 +294,7 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
         if (no) return sendRefusal(res, no)
         // not a route's path: the 404 page itself, without matching a route (a static one's entries() mustn't run)
         const response = await app.fetch(toRequest(req, { origin, limit: most, res }), owned ? { req, res } : { req, res, [Symbol.for('clarusjs.not-found')]: true })
-        withRules(res, pathname)
+        withRules(res, pathname, response)
         return await sendResponse(res, response)
       } catch (err) {
         // A body a parser in front already read and can't be sent on: say so (the message is ours, nothing private)

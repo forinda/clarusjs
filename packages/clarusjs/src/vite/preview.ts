@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { PreviewServer } from 'vite'
-import { canonical, headersFor, readHeaders } from './headers.ts'
+import { canonical, dropCacheRules, headersFor, readHeaders } from './headers.ts'
 import { alias, aliasTarget, isCopy } from './one-url.ts'
 import { acceptsEncoding, bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from './node.ts'
 import { SERVER_OUT } from './shared.ts'
@@ -16,6 +16,8 @@ export function configurePreview(server: PreviewServer): () => void {
   const outDir = resolve(server.config.root, server.config.build.outDir)
   const base = server.config.base // e.g. '/' or '/docs/'; Vite strips it after this middleware
   const rules = readHeaders(outDir)
+  // The _headers rules set on each response, so a personal answer drops those only (#1995 review)
+  const ruled = new WeakMap<object, Map<string, string>>()
   server.middlewares.use((req, res, next) => {
     let url: string
     try {
@@ -58,7 +60,9 @@ export function configurePreview(server: PreviewServer): () => void {
       precompressed(req, res, outDir, base)
     }
     // _headers, as the hosts that read it and `clarusjs serve` apply it.
-    for (const [name, value] of headersFor(rules, canonical(url))) res.setHeader(name, value)
+    const set = headersFor(rules, canonical(url))
+    ruled.set(res, set)
+    for (const [name, value] of set) res.setHeader(name, value)
     next()
   })
   // Server routes go to the built handler, as they would in production; anything else that isn't a file is a 404.
@@ -79,6 +83,7 @@ export function configurePreview(server: PreviewServer): () => void {
         // A server route's 404 is its answer (an endpoint's JSON, #872), as in production
         // not a route's path: the 404 page itself, without matching a route (a static one's entries() mustn't run)
         const response = await app.default.fetch(toRequest(req, { limit: most, res }), owned ? { req, res } : { req, res, [Symbol.for('clarusjs.not-found')]: true })
+        dropCacheRules(res, response, ruled.get(res) ?? new Map()) // a personal answer keeps no _headers cache rules (#1995)
         await sendResponse(res, response)
       } catch (err) {
         next(err)
