@@ -147,6 +147,17 @@ test('#1998 a key Windows would read as another file is refused (trailing space 
     await expect(files.put(key, 'x'), JSON.stringify(key)).rejects.toThrow(/invalid key/)
   for (const key of ['console.txt', 'nul-report.pdf', 'com10.txt', 'a b.txt', 'v1.2/notes.txt']) await expect(files.put(key, 'x'), key).resolves.not.toThrow()
 })
+
+test('#2056 list({ limit: 0 }) answers an empty page; a negative or fractional limit is refused', async () => {
+  const files = diskStorage({ root: mkdtempSync(resolve(tmpdir(), 'clarus-disk-')) })
+  await files.put('a.txt', 'a')
+  await expect(files.list({ limit: 0 })).resolves.toEqual({ files: [] })
+  await expect(files.list({ limit: 0, cursor: 'a' })).resolves.toEqual({ files: [], cursor: 'a' })
+  await expect(files.list({ limit: -1 })).rejects.toThrow(/limit -1/)
+  await expect(files.list({ limit: 1.5 })).rejects.toThrow(/limit 1.5/)
+  await expect(files.list({ limit: 1 })).resolves.toMatchObject({ files: [{ key: 'a.txt' }] })
+})
+
 test.skipIf(process.platform === 'win32')('#1998 review: a file stored under a key the new rules refuse is still read, listed and deleted, not written', async () => {
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-disk-'))
   mkdirSync(resolve(root, 'media'))

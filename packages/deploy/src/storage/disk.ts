@@ -127,6 +127,10 @@ export function diskStorage(options: DiskStorageOptions): Files {
       if (found) await rm(found.path, { force: true })
     },
     async list({ prefix = '', cursor, limit = 1000 } = {}) {
+      // A whole number of files: 0 is an empty page, its cursor where it stands (the next page starts there); a negative
+      // or fractional limit is refused (#2056)
+      if (!Number.isInteger(limit) || limit < 0) throw new RangeError(`clarusjs storage: list() limit ${limit} isn't a whole number of files`)
+      if (limit === 0) return cursor === undefined ? { files: [] } : { files: [], cursor }
       const all: FileInfo[] = []
       // ponytail: walks the whole folder for each page; an index if folders reach hundreds of thousands of files
       const walk = async (dir: string, at: string) => {
