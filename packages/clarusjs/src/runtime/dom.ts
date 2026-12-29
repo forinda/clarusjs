@@ -188,6 +188,14 @@ export function blocks(ctx: Ctx): Block[] {
 
 /** `html` parsed as content of `p`: inside <svg>, it only parses as SVG within an <svg> of its own (#831); not in the
  * HTML integration points (<foreignObject>, <desc>, <title>), whose content is HTML. */
+// #1897: while the browser renders the HTML of a branch, a row or a child, a child component's from() doesn't subscribe:
+// the island it is, once attached, does (a ?render module's own effect() and browser are the build's, vite/plugin.ts)
+function rendering<T>(fn: () => T): T {
+  const g = globalThis as { __clRender?: number }
+  g.__clRender = (g.__clRender ?? 0) + 1
+  try { return fn() } finally { g.__clRender!-- }
+}
+
 function parse(html: string, p: Node): Node {
   const t = document.createElement('template')
   const svg = p instanceof SVGElement && !/^(foreignObject|desc|title)$/.test(p.localName)
@@ -288,7 +296,7 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
         // An island leaving still calls the loader's hook, which releases islands no longer on the page (#1346 review)
         let gone: unknown, held: unknown
         for (let n; (n = b.start.nextSibling!) != b.end; n.remove()) gone ||= hasIsland(n), held ||= n.contains(document.activeElement)
-        insertHtml(k >= 0 ? branches[k]!.html(b.end) : '', b.end, gone)
+        insertHtml(k >= 0 ? rendering(() => branches[k]!.html(b.end)) : '', b.end, gone)
         refocus(b.start, held)
         current = k
       }
@@ -391,7 +399,7 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
   let last: string
   onDispose(() => dispose?.())
   effect(() => {
-    const next = html(contextAt(r.start, rootOf(ctx), cx))
+    const next = rendering(() => html(contextAt(r.start, rootOf(ctx), cx)))
     untrack(() => {
       if (next == last) return // the same HTML: nothing to do, and its wiring stays (#844)
       last = next
@@ -574,7 +582,7 @@ export function forBlock(
             kept.index.set(i)
             return kept
           }
-          html += `<!--[r-->${row.html(item, i, items, f.end)}<!--]-->`
+          html += `<!--[r-->${rendering(() => row.html(item, i, items, f.end))}<!--]-->`
           return i as unknown as Row // a new row: made below
         })
         // The new rows parsed in one go (#1301 P10: 10,000 rows' parsing 106 ms → 62 ms, Chromium), then split back into
@@ -640,7 +648,7 @@ export function forBlock(
         emptyRange = null
       } else if (!items.length && !emptyRange && empty) {
         // First in the list: rows still leaving (@transition) stay below it, so it doesn't jump once they go (#912 P7)
-        const { first: start, last: end } = insertHtml(`<!--[e-->${empty.html(f.end)}<!--]-->`, f.start.nextSibling!)
+        const { first: start, last: end } = insertHtml(`<!--[e-->${rendering(() => empty.html(f.end))}<!--]-->`, f.start.nextSibling!)
         emptyRange = wireEmpty({ start: start as Comment, end: end as Comment })
       }
     }))

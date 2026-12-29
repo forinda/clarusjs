@@ -45,7 +45,8 @@ export function from<T>(source: Source<any> | { subscribe(fn: () => void): Unsub
 export function from<T>(source: Source<any> | { subscribe(fn: () => void): Unsubscribe }, { get, set, initial }: FromOptions<T> = {}): Signal<T> {
   const s = state(get ? get() : initial as T)
   let heard: unknown
-  if (browser) {
+  // Not while an island's parent renders its HTML in the browser (#1897): the island subscribes when it attaches
+  if (browser && !(globalThis as { __clRender?: number }).__clRender) {
     // A store calling back now (or echoing a write) gives the value s has already: Object.is makes it no change.
     const fn = (v?: T) => s.set(get ? get() : heard = v as T)
     const stop = typeof source == 'function' ? source(fn) : source.subscribe(fn)
