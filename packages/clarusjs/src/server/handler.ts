@@ -1237,10 +1237,6 @@ export function createHandler(
       }
     }
     {
-      // Pages answer GET and HEAD; RFC 9110 has a 405 say so in Allow, and OPTIONS asks for just that.
-      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { allow: 'GET, HEAD' } })
-      // POST: a server page whose .load.ts exports it (#1754), below
-      if (request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'POST') return new Response('Method Not Allowed', { status: 405, headers: { allow: 'GET, HEAD' } })
       const pathname = new URL(request.url).pathname
       // '/guide/x/' is the same page as '/guide/x', in dev as on a static host.
       const trim = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path)
@@ -1296,6 +1292,16 @@ export function createHandler(
       }
       const mode = found && modeFor(found.route.path, modes)
       if (!found) return notFound()
+      // Pages answer GET and HEAD, and POST a server page whose .load.ts exports it (#1754, below). RFC 9110 has a 405
+      // say so in Allow, and OPTIONS asks for just that; after the route is found (#1923): a path no page has is a 404.
+      if (!statusPage && request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'POST') {
+        const load = data[`/${found.route.file.replace(/\.[^./]+$/, '.load.ts')}`]
+        let post = false
+        if (mode === 'server' && !wantsData && !wantsFrag && load) try { post = typeof (await load()).POST === 'function' } catch {}
+        const allow = post ? 'GET, HEAD, POST' : 'GET, HEAD'
+        if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { allow } })
+        return new Response('Method Not Allowed', { status: 405, headers: { allow, 'content-type': 'text/plain; charset=utf-8' } })
+      }
       // A server route's page, fragment, redirect or error is rendered for this visitor.
       if (mode === 'server') visitor.only = true
       // A guarded client route (#1545): its data is the visitor's, its shell nobody's (no guards, no load()).
@@ -1864,8 +1870,11 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
   const method = request.method.toUpperCase()
   const fn = handlerFor(mod, method)
   if (!fn) {
-    const allow = [...new Set(exported.flatMap((m) => (m === 'GET' ? ['GET', 'HEAD'] : [m])))].sort()
-    return new Response('Method Not Allowed', { status: 405, headers: { allow: allow.join(', '), 'content-type': 'text/plain; charset=utf-8' } })
+    // OPTIONS without a handler of its own (#1923): 204 with the endpoint's methods, as a page answers. CORS isn't
+    // built in: an OPTIONS export (or a hook) answers a preflight.
+    const allow = [...new Set([...exported.flatMap((m) => (m === 'GET' ? ['GET', 'HEAD'] : [m])), 'OPTIONS'])].sort().join(', ')
+    if (method === 'OPTIONS') return new Response(null, { status: 204, headers: { allow } })
+    return new Response('Method Not Allowed', { status: 405, headers: { allow, 'content-type': 'text/plain; charset=utf-8' } })
   }
   if (!SAFE.has(method) && mod.csrf !== false && !sameOrigin(request, options.site?.url, options.csrf?.trustedOrigins)) {
     return new Response('Forbidden: cross-site request', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8' } })

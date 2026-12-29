@@ -329,7 +329,7 @@ To have the params, query and body checked and typed by a schema first, wrap the
 export const csrf = false
 export const POST: RequestHandler = async ({ request }) => { /* verify the signature first */ }
 ```
-- **Methods:** `HEAD` uses `GET`'s handler without the body. Any other method a file doesn't export gets 405, with an `Allow` header listing those it does, unless it exports `fallback` (below).
+- **Methods:** `HEAD` uses `GET`'s handler without the body. Any other method a file doesn't export gets 405, with an `Allow` header listing those it does, unless it exports `fallback` (below). `OPTIONS` without a handler of its own gets 204 with the same `Allow` {since=0.43.1}. CORS isn't built in: answer a preflight with an `OPTIONS` export, or in a hook.
 
 ### prerender {since=0.41.0}
 
@@ -794,7 +794,7 @@ import handler from './dist/server/index.mjs'
 export default { fetch: (request: Request) => handler.fetch(request) }
 ```
 
-Pages answer `GET` and `HEAD`. Any other method gets 405 with `Allow: GET, HEAD`, and `OPTIONS` gets 204 with the same header.
+Pages answer `GET` and `HEAD`, and `POST` a server page whose `.load.ts` exports it (see [fail()](#fail)). Any other method gets 405 with an `Allow` header listing those (`GET, HEAD`, or `GET, HEAD, POST`), and `OPTIONS` gets 204 with the same header {since=0.43.1}. A path no page or endpoint has is a 404 whatever the method.
 
 With `netlify()` from `@clarusjs/deploy` in `plugins`, the build writes that function for you (see [Deploy](/guide/deploy#netlify)).
 

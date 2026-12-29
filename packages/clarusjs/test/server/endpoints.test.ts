@@ -41,7 +41,7 @@ test('route params; HEAD falls back to GET; a method not exported is 405 with Al
   expect(await head.text()).toBe('')
   const put = await call('/api/items', { method: 'PUT', headers: { origin: 'https://x.test' } })
   expect(put.status).toBe(405)
-  expect(put.headers.get('allow')).toBe('GET, HEAD, POST')
+  expect(put.headers.get('allow')).toBe('GET, HEAD, OPTIONS, POST')
 })
 
 test('CSRF: a cross-site write is refused (Origin or Sec-Fetch-Site); the site URL counts as same-origin (behind a proxy)', async () => {
@@ -159,4 +159,9 @@ test('#896 review: a write through fallback is checked whatever the method (one 
 test('#896 review: fallback\'s own body limit is the one the host is told', async () => {
   const h = createHandler({}, { endpoints: { '/src/pages/api/up.ts': async () => ({ fallback: defineHandler({ bodyLimit: 10 }, () => null) }) } })
   expect(await h.routeBodyLimit('https://x.test/api/up', 'PUT')).toBe(10)
+})
+
+test('#1923: OPTIONS on an endpoint without its own handler is 204 with the methods it answers', async () => {
+  const r = await call('/api/items', { method: 'OPTIONS' })
+  expect([r.status, r.headers.get('allow')]).toEqual([204, 'GET, HEAD, OPTIONS, POST'])
 })
