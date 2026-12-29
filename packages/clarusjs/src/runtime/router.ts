@@ -90,8 +90,9 @@ export async function show(
 // added: what swaps put in, committed or not; cur: the committed page's; busy: swaps waiting on their sheets
 let added: Element[] = [], cur: Element[] = [], busy = 0
 // A head tag's key (server/head.ts): two tags with the same one are the same tag. False: never replaced. A meta's media
-// is part of its key: a light and a dark theme-color are two tags (#1188).
-const key = (e: Element) => ((e as HTMLMetaElement).name && (e as HTMLMetaElement).name + e.getAttribute('media')) || e.getAttribute('property') || (e as HTMLLinkElement).rel == 'canonical'
+// is part of its key: a light and a dark theme-color are two tags (#1188); a property a page may repeat (article:tag,
+// og:locale:alternate: head.ts's MANY) has its content in it, so three tags stay three (#1944).
+const key = (e: Element, p = e.getAttribute('property')) => ((e as HTMLMetaElement).name && (e as HTMLMetaElement).name + e.getAttribute('media')) || (p && (/:(tag|author|alternate|actor|director|writer|song|album|musician)$/.test(p) ? p + e.getAttribute('content') : p)) || (e as HTMLLinkElement).rel == 'canonical'
 
 export async function swapIn(doc: Document, template = '%s', isCurrent: () => Promise<boolean> | boolean = () => true): Promise<void> {
   // The page's own tags (data-cl-page) last, so they win over its layouts' whatever the order, as on the server (#850·5)

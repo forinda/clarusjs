@@ -668,3 +668,13 @@ test('#1938: matchRoute: an escape the URL parser would not write (%40 for @) na
   expect(matchRoute(routes, '/@ada')?.r).toBe('ada')
   expect(matchRoute(routes, '/%40ada')).toBeUndefined()
 })
+
+test('#1944: swapIn: repeated article:tag metas stay, each one; a single og:title is still replaced', async () => {
+  const tag = (t: string) => `<meta property="article:tag" content="${t}">`
+  const tags = () => [...document.head.querySelectorAll('meta[property="article:tag"]')].map((m) => m.getAttribute('content'))
+  await swapIn(doc(`<html><head><title>A</title></head><body><cl-head data-cl-page>${tag('a')}${tag('b')}${tag('c')}<meta property="og:title" content="A"></cl-head><h1>A</h1></body></html>`))
+  expect(tags()).toEqual(['a', 'b', 'c'])
+  await swapIn(doc(`<html><head><title>B</title></head><body><cl-head data-cl-page>${tag('x')}<meta property="og:title" content="B"></cl-head><h1>B</h1></body></html>`))
+  expect(tags()).toEqual(['x'])
+  expect([...document.head.querySelectorAll('meta[property="og:title"]')].map((m) => m.getAttribute('content'))).toEqual(['B'])
+})
