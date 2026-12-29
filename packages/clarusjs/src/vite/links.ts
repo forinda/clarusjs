@@ -71,6 +71,10 @@ export function checkLinks(options: Options): LinkIssue[] {
   const siteRoot = options.site ? new URL(base, options.site.replace(/\/?$/, '/')) : undefined
   const routes = new Set(options.routes.map(trim))
   const client = new Set(options.clientRoutes.map(trim))
+  // A link's path is compared decoded; a dynamic page's route comes encoded (/p/caf%C3%A9, an entries() value with a
+  // space or a letter beyond ASCII): each route by its decoded path, to read its file by (#2013)
+  const byPath = new Map([...routes].map((r) => [trim(decode(r)), r]))
+  const clientPaths = new Set([...client].map((r) => trim(decode(r))))
   const serverPatterns = options.serverRoutes.map(routeRegex)
   const html = new Map<string, string>()
   const read = (route: string) => {
@@ -107,15 +111,15 @@ export function checkLinks(options: Options): LinkIssue[] {
       if (path.endsWith('/index.html')) path = trim(path.slice(0, -'index.html'.length))
       if (options.ignore?.some((p) => path.startsWith(p) || `${path}/` === p)) continue
       const anchor = decode(url.hash.slice(1))
-      const isPage = routes.has(path)
+      const isPage = byPath.has(path)
       const exists = isPage || serverPatterns.some((re) => re.test(path)) || isFile(resolve(outDir, `.${path}`)) // a directory without a page is a 404
       if (!exists) {
-        const guess = closest(path, routes)
+        const guess = closest(path, new Set(byPath.keys()))
         issues.push({ kind: 'pages', page, href, message: `no page at ${path}${guess ? ` (did you mean ${guess}?)` : ''}` })
         continue
       }
-      if (!anchor || !isPage || client.has(path) || options.clientHash?.some((p) => routeMatches(path, p))) continue
-      const targets = targetsOf(path)
+      if (!anchor || !isPage || clientPaths.has(path) || options.clientHash?.some((p) => routeMatches(path, p))) continue
+      const targets = targetsOf(byPath.get(path)!)
       if (targets.has(anchor)) continue
       const guess = closest(anchor, targets)
       issues.push({ kind: 'anchors', page, href, message: `no #${anchor} on ${path}${guess ? ` (did you mean #${guess}?)` : ''}` })
