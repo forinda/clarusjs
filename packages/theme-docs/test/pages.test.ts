@@ -68,3 +68,23 @@ test("#2035 'Last updated' is written in the site's language (config.lang); Engl
   // #2035 review: a well-formed tag no locale supports is English too, not the machine's own locale (seen with LANG=de_DE)
   expect(at('zz-ZZ')).toBe('Nov 14, 2023')
 })
+
+test("#2037 a part name Object.prototype has (toString, constructor) isn't a part: eject and components say so", async () => {
+  const { ejected, eject } = await import('../src/eject.js')
+  const { themeDocs } = await import('../src/vite.js')
+  for (const key of ['toString', 'constructor', '__proto__', 'hasOwnProperty']) {
+    expect(() => ejected(key), key).toThrow(/isn't a part of the theme/)
+    expect(() => eject(key, site({})), key).toThrow(/isn't a part of the theme/)
+    const plugin = themeDocs({ components: JSON.parse(`{"${key}": "/src/x.tscl"}`) }) as any
+    expect(() => plugin.configResolved({ root: process.cwd(), logger: { warn() {} } }), key).toThrow(/isn't a part of the theme/)
+  }
+})
+
+test('#2037 components given as an absolute file path (fileURLToPath(new URL(…, import.meta.url))) is found; /src/… stays the root\'s', async () => {
+  const { themeDocs } = await import('../src/vite.js')
+  const root = site({ 'src/theme/footer.tscl': '<footer><slot /></footer>\n' })
+  const resolved = (footer: string) => themeDocs({ components: { footer } }) as any
+  expect(() => resolved(resolve(root, 'src/theme/footer.tscl')).configResolved({ root, logger: { warn() {} } })).not.toThrow()
+  expect(() => resolved('/src/theme/footer.tscl').configResolved({ root, logger: { warn() {} } })).not.toThrow()
+  expect(() => resolved('/nowhere/footer.tscl').configResolved({ root, logger: { warn() {} } })).toThrow(/no file at \/nowhere\/footer\.tscl/)
+})

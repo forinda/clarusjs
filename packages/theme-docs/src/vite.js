@@ -3,13 +3,13 @@
 // Plain JavaScript: vite.config loads it from node_modules, where Node doesn't strip types. Types are the JSDoc here;
 // vite.d.ts is generated from it (pnpm types; typecheck and prepack run it).
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'clarusjs/compiler'
 import { gitDates } from 'clarusjs/vite'
 import { CHUNK, termFile, terms } from './search.js'
 import { plan } from './versions.js'
-import { PARTS, staleCopies } from './eject.js'
+import { PARTS, partFile, staleCopies } from './eject.js'
 
 const ID = 'virtual:theme-docs/pages'
 const VERSIONS_ID = 'virtual:theme-docs/versions'
@@ -80,10 +80,12 @@ function overridesOf(components, root) {
   /** @type {Map<string, string>} */
   const out = new Map()
   for (const [key, path] of Object.entries(components)) {
-    const part = /** @type {Record<string, string>} */ (PARTS)[key]
+    const part = partFile(key)
     if (!part) throw new Error(`themeDocs: components.${key} isn't a part of the theme; the parts are ${Object.keys(PARTS).join(', ')}`)
     if (!path) continue
-    const file = resolve(root, path.startsWith('/') ? '.' + path : path)
+    // /src/… is the site's (as Vite reads it); an absolute file path (fileURLToPath(new URL(…))) is read as it is (#2037)
+    const inRoot = resolve(root, path.startsWith('/') ? '.' + path : path)
+    const file = !existsSync(inRoot) && isAbsolute(path) && existsSync(path) ? path : inRoot
     if (!existsSync(file)) throw new Error(`themeDocs: components.${key}: no file at ${path}`)
     const theirs = contractOf(join(PARTS_DIR, part))
     const mine = contractOf(file)
