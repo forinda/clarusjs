@@ -84,7 +84,9 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
 <button class="toggle" type="button" aria-label="clarusjs devtools" aria-expanded="false" title="clarusjs devtools (Alt+Shift+D)"><svg viewBox="0 0 128 128" width="26" height="26" aria-hidden="true"><path d="M 25 30 H 103 L 114 44 L 64 116 L 14 44 Z" fill="var(--logo-glass, rgba(11, 110, 112, 0.12))" stroke="var(--logo-deep, #0b6e70)" stroke-width="4.5" stroke-linejoin="round"/><path d="M 26 30 H 102" stroke="var(--logo-deep, #0b6e70)" stroke-width="9" stroke-linecap="round"/><path d="M 64 30 V 108" stroke="var(--logo-deep, #0b6e70)" stroke-width="9" stroke-linecap="round" stroke-opacity="0.4"/><path d="M 74 6 H 93 L 66 48 H 84 L 46 76 L 60 56 H 44 Z" fill="var(--logo-bolt, #f2b705)" stroke="var(--logo-deep, #0b6e70)" stroke-width="2.5" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 68.5 79 A 5.5 5.5 0 1 0 68.5 87 M 60.5 92 V 102.5 H 67.5" stroke="var(--logo-knock, #fbfcfc)" stroke-width="7"/><path d="M 68.5 79 A 5.5 5.5 0 1 0 68.5 87 M 60.5 92 V 102.5 H 67.5" stroke="var(--logo-deep, #0b6e70)" stroke-width="3"/></g></svg></button>
 <aside aria-label="clarusjs devtools" hidden><div class="bar" data-testid="title-bar"><span class="title">clarusjs devtools</span><fieldset><legend hidden>Text size</legend>${Object.entries(SCALES).map(([k, [name]]) => `<label title="${name} text"><input type="radio" name="scale" value="${k}" aria-label="${name}"><span aria-hidden="true">${k.toUpperCase()}</span></label>`).join('')}</fieldset><button type="button" class="close" aria-label="Close the devtools" title="Close (Alt+Shift+D)">×</button></div>${['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((e) => `<div class="edge" data-edge="${e}" aria-hidden="true"></div>`).join('')}</aside>
 <div class="outline" hidden></div><div class="label" hidden></div>`
-  document.body.append(host)
+  // On <html>, after the body: a navigation that puts a new body in (a fragment swap without data-cl-swap, a client
+  // route) leaves it in place (#2057)
+  document.documentElement.append(host)
   const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!
   const toggle = $<HTMLButtonElement>('.toggle'), drawer = $<HTMLElement>('aside'), outline = $<HTMLElement>('.outline'), label = $<HTMLElement>('.label')
   // The hub's dock opens the panel and owns Shift+Alt+D: the picker, its outline and the bridge stay.
@@ -379,8 +381,9 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
     queued = true
     requestAnimationFrame(() => { queued = false; send(EVENTS.changed) })
   })
-  // The head too: a title or meta change alone is a change for the Head tab (review).
-  for (const node of [document.head, document.body]) changes.observe(node, { subtree: true, childList: true, attributes: true, characterData: true })
+  // The whole document: the head too (a title or meta change alone is a change for the Head tab, review), and the body
+  // a navigation puts in, not the one it took out (#2057)
+  changes.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true })
   import.meta.hot?.on('clarusjs:routes', () => send(EVENTS.routes))
   import.meta.hot?.on('vite:afterUpdate', () => send(EVENTS.updated))
   import.meta.hot?.on('clarusjs:trace', (record) => send(EVENTS.trace, record))
