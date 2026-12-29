@@ -225,7 +225,7 @@ export function themeDocs(options = {}) {
  * Every page under `dir` with its source `file`, its last commit time (`updated`, from one `git log`) and its sidebar
  * entry: frontmatter `title` (else the first `# ` heading, or a .tscl page's `[title]="'…'"`, else the file name),
  * `group` (else the subfolder inside its section), `order`. `hidden` (not in the sidebar): `sidebar: false`, a .tscl page's
- * `<meta name="robots" content="noindex">`, and
+ * `<meta name="robots" content="noindex">` (or `none`), and
  * dynamic routes (`[step]`). Files or folders starting with `_` aren't pages.
  * @param {string} dir
  * @returns {import('./nav.ts').PageInfo[]}
@@ -264,14 +264,24 @@ export function readPages(dir) {
     }
     const updated = dates.get(resolve(dir, file))
     if (updated !== undefined) page.updated = updated
-    // Not in the sidebar: asked not to be, a dynamic route, or a .tscl page kept out of search engines (noindex; a Markdown page says sidebar: false).
+    // Not in the sidebar: asked not to be, a dynamic route, or a .tscl page kept out of search engines (noindex or none, not in a comment; a Markdown page says sidebar: false).
     // A Markdown page with layout: false too (#915·11): it has no header or sidebar, so a link to it would strand the reader.
-    const noindex = m[2] === 'tscl' && [...text.matchAll(/<meta\b[^>]*>/gi)].some(([tag]) => /\bname=["']robots["']/i.test(tag) && /\bcontent=["'][^"']*\bnoindex\b/i.test(tag))
+    const noindex = m[2] === 'tscl' && unindexed(text.replace(/\{\{--[\s\S]*?--\}\}/g, ''))
     if (data.sidebar === 'false' || data.layout === 'false' || noindex || parts.some((part) => part.startsWith('['))) page.hidden = true
     pages.push(page)
   }
   return pages
 }
+
+/**
+ * Whether a page asks search engines not to index it, as the sitemap reads it (#2034): a robots meta whose content
+ * has noindex or none, its attributes in any order, quoted or not; one in an HTML comment doesn't count (#1957).
+ * @param {string} html
+ */
+const unindexed = (html) => [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<meta\b[^>]*>/gi)].some(([tag]) =>
+  metaAttr(tag, 'name')?.toLowerCase() === 'robots' && /\b(noindex|none)\b/i.test(metaAttr(tag, 'content') ?? ''))
+/** @param {string} tag @param {string} name @returns {string | undefined} */
+const metaAttr = (tag, name) => { const m = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag); return m ? m[1] ?? m[2] ?? m[3] : undefined }
 
 const BLOCK = /^<\/?(p|div|li|ul|ol|h\d|br|tr|td|th|table|pre|blockquote|section|aside|details|summary|dl|dt|dd|figure|figcaption|hr)\b/i
 // Named character references (#2032): HTML 4's set, the names pages write (&mdash; &rarr; &eacute;…), and &apos;.
@@ -326,7 +336,7 @@ const withClass = (tag, name) => new RegExp(`<${tag}\\b[^>]*\\bclass="(?:[^"]*\\
  * @returns {import('./search.js').Section[]}
  */
 export function sectionsOf(html, url) {
-  if (/<meta\b(?=[^>]*\bname=["']?robots\b)(?=[^>]*noindex)[^>]*>/i.test(html)) return []
+  if (unindexed(html)) return []
   const main = /<main\b[^>]*\sid="(?:td_)?content"[^>]*>([\s\S]*)<\/main>/i.exec(html)?.[1]
   if (main === undefined || /\bdata-search="false"/.test(main)) return []
   const body = main.replace(/<!--[\s\S]*?-->/g, '')
