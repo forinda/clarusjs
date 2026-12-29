@@ -224,7 +224,7 @@ export async function load({ request }) {
 }
 ```
 
-`load()` can return any `Response` this way. Fragment navigation and the client router follow it: the page loads normally, and the address bar shows where it landed.
+`load()` can return any `Response` this way, or throw it (`throw redirect('/login')`, as other frameworks write it): a thrown `Response` is the answer too, from a `load()`, a guard or an endpoint {since=0.43.1}. Fragment navigation and the client router follow it: the page loads normally, and the address bar shows where it landed.
 
 ## Error pages
 

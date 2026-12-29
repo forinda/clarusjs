@@ -46,6 +46,10 @@ const since = (t: number) => Math.round((performance.now() - t) * 100) / 100
  * Runs one step of a request; when it is traced, notes how long it took and whether it answered: it returned a
  * Response (but `passed`'s, handle() handing on resolve()'s). A render answers when nothing else did (server/trace.ts).
  */
+/** `run()`'s result, or the Response it threw (#1939): redirect() and error() thrown, as other frameworks have them, answer as returned. */
+async function answered<T>(run: () => T | Promise<T>): Promise<T | Response> {
+  try { return await run() } catch (err) { if (err instanceof Response) return err; throw err }
+}
 async function timed<T>(step: TraceStep['step'], file: string, run: () => T | Promise<T>, passed?: () => unknown): Promise<T> {
   const steps = stores.getStore()?.get(TRACE) as TraceStep[] | undefined
   if (!steps) return run()
@@ -808,7 +812,8 @@ export function createHandler(
         const mod = await guards[key]!()
         if (context.request.signal.aborted) return gone()
         if (typeof mod.guard !== 'function') throw new Error('it exports no function named guard')
-        const answer: unknown = await timed('guard', key.slice(1), () => mod.guard!({ ...context, url: context.url }))
+        // thrown or returned, a Response is the answer (#1939)
+        const answer: unknown = await answered(() => timed('guard', key.slice(1), () => mod.guard!({ ...context, url: context.url })))
         if (answer instanceof Response) return answer
         if (answer !== undefined) throw new Error(`it returned ${JSON.stringify(answer) ?? typeof answer}: return a Response to answer, or nothing to go on`)
       } catch (err) {
@@ -1396,7 +1401,8 @@ export function createHandler(
           const key = mode === 'client' && g.__clPrerender ? `${found.route.path}\0${JSON.stringify(found.params)}` : undefined
           const shell = key === undefined ? undefined : wantsData ? shellLoads.get(key) : shellLoads.set(key, { p: (async () => run())() }).get(key)
           if (key !== undefined && wantsData) shellLoads.delete(key)
-          loaded = await timed('load', dataFile, () => shell?.p ?? pageData.run(shared, run))
+          // thrown or returned, a Response is the answer (#1939)
+          loaded = await answered(() => timed('load', dataFile, () => shell?.p ?? pageData.run(shared, run)))
           // The shell notes whether its load() read the manifest (readManifest()); the data request that takes it
           // says so again, as prerender resets that per route: the second pass then writes both again.
           if (shell) shell.read = g.__clManifestRead ||= shell.read
@@ -1902,7 +1908,8 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
   }
   let response: unknown
   try {
-    response = await fn(context)
+    // A thrown Response (redirect(), error(): as other frameworks have them thrown) is the answer, as returned (#1939)
+    response = await answered(() => fn(context))
   } catch (err) {
     // The adapter's body limit, passed while the endpoint read the body (no Content-Length to refuse it by): the
     // client's mistake, answered as defineHandler() answers it (#1608), not a server error.
