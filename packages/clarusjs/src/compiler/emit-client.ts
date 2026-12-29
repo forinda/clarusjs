@@ -18,7 +18,7 @@ export function emitClient(ir: ComponentIR, hot?: string, track: { script: strin
   const kinds = new Set(ir.signals.values())
   const signals = ir.signals // #830: defProps<T>() inputs under their __cl_ locals (ir.ts keys them so)
   const all = walk(ir.nodes)
-  const hasHoles = all.some((n) => n.kind === 'hole' && n.reactive)
+  const hasHoles = all.some((n) => (n.kind === 'hole' && n.reactive) || (n.kind === 'slot' && n.row))
   const hasBlocks = all.some((n) => (n.kind === 'if' || n.kind === 'await') && n.block >= 0)
   const hasFors = all.some((n) => n.kind === 'for' && n.block >= 0)
   const hasRegions = all.some((n) => n.kind === 'component' && n.region >= 0)
@@ -92,7 +92,7 @@ export function emitClient(ir: ComponentIR, hot?: string, track: { script: strin
   }
   for (const d of ir.dataImports) { const clause = valueClause(d.clause); if (clause) out += `import ${clause} from '${d.from}'\n` }
   // #1263: row templates: the fills load with the island (the loader waits for ready()), rows render through them
-  if (ir.rowSlots) out += `import { loadFills as __cl_loadFills, rowSlot as __cl_rowSlot } from 'clarusjs/runtime'\nexport { __cl_loadFills as ready }\n`
+  if (ir.rowSlots) out += `import { loadFills as __cl_loadFills, rowSlot as __cl_rowSlot, rowSlotIn as __cl_rowSlotIn } from 'clarusjs/runtime'\nexport { __cl_loadFills as ready }\n`
   if (all.some((n) => n.kind === 'connect')) {
     out += `import { connect as __cl_connect } from 'clarusjs/forms'\n`
     // The steps code with the island, when its template has steps; steps from elsewhere, the engine loads (forms/steps.ts).
@@ -247,8 +247,11 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
   }
   const lines: string[] = lets.map((l) => `const ${l.name} = __cl_derived(() => ${wrapExpr(rw.expr(l.expr))})`)
   const holes = nodes.filter((n) => n.kind === 'hole' && n.reactive) as Extract<IRNode, { kind: 'hole' }>[]
-  if (holes.length) lines.push(`const __cl_h = __cl_holes(${ctx})`)
+  // #1961: a row template's range, in its own hole: rendered again through the fill when the data it passes changes
+  const rowSlots = nodes.filter((n) => n.kind === 'slot' && n.row) as Extract<IRNode, { kind: 'slot' }>[]
+  if (holes.length || rowSlots.length) lines.push(`const __cl_h = __cl_holes(${ctx})`)
   for (const h of [...holes].sort((a, b) => a.index - b.index)) lines.push(`__cl_text(__cl_h[${h.index}], () => ${mark(h.at, wrapExpr(rw.expr(h.expr)))})`)
+  for (const n of rowSlots) lines.push(`__cl_rowSlotIn(__cl_h[${n.index}], () => ${htmlExpr([n], rw)})`)
   for (const a of nodes) {
     if (a.kind === 'attr' && a.reactive && a.name === '...') lines.push(`__cl_spread(${ctx}, ${a.index}, () => ${a.base ? `__cl_baseAttrs(${JSON.stringify(a.base)}, ${attrValueExpr(a.value, rw.expr)})` : attrValueExpr(a.value, rw.expr)}, ${JSON.stringify(a.skip ?? [])}, ${JSON.stringify(a.tag)})`)
     else if (a.kind === 'attr' && a.reactive && a.prop) lines.push(`__cl_prop(${ctx}, ${a.index}, ${JSON.stringify(a.prop.name)}, () => ${mark(a.at, attrValue(a, rw.expr))}${a.prop.custom ? ', 1' : ''})`)

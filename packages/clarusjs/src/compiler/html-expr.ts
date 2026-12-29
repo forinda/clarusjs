@@ -33,11 +33,12 @@ export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: Server
     // The fill (called with what the slot passes, when it takes data: #455), or the fallback.
     if (n.kind === 'slot') {
       // #1263: a row template, in the browser: the fill's module renders it (runtime/row-fills.ts), else the fallback
-      if (n.row && !ctx) return `__cl_rowSlot(__cl_root, ${JSON.stringify(n.name)}, { ${n.props.map((p) => `${p.name === '__proto__' ? '["__proto__"]' : p.name}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }, () => ${n.fallback.length ? htmlExpr(n.fallback, rw) : '""'})`
+      // #1961: in a hole of its own, which the row's wiring re-renders when the data it passes changes
+      if (n.row && !ctx) return `("<!--[${n.index}-->" + __cl_rowSlot(__cl_root, ${JSON.stringify(n.name)}, { ${n.props.map((p) => `${p.name === '__proto__' ? '["__proto__"]' : p.name}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }, () => ${n.fallback.length ? htmlExpr(n.fallback, rw) : '""'}) + "<!--]-->")`
       const data = n.props.length ? `{ ${n.props.map((p) => `${p.name === '__proto__' ? '["__proto__"]' : p.name}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }` : 'undefined'
       const placed = `__cl_slot(__cl_slots?.[${JSON.stringify(n.name)}], ${data}, () => ${n.fallback.length ? htmlExpr(n.fallback, rw, ctx) : '""'}, __cl_cx)`
       // In an island, its slot range (#465): the content in it is the outer island's (runtime/dom.ts owner()).
-      return ctx?.island ? `__cl_join(["<!--[s-->", ${placed}, "<!--]s-->"])` : placed
+      return ctx?.island ? `__cl_join([${n.row ? `"<!--[${n.index}-->", ` : ''}"<!--[s-->", ${placed}, "<!--]s-->"${n.row ? ', "<!--]-->"' : ''}])` : placed
     }
     // #1570: the content's ids in their own space (a persisted element's key, or the swap region); in the browser, as is.
     if (n.kind === 'ids') return idSpace(n.key && wrapExpr(rw.expr(n.key)), htmlExpr(n.nodes, rw, top), ctx) // the same level: top too

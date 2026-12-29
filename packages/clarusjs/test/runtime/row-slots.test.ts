@@ -45,7 +45,7 @@ test('#1263: the server renders the fill in each row; the island names its modul
   await mount()
   const el = document.querySelector('cl-island')!
   expect(JSON.parse(el.getAttribute('f')!)).toEqual({ option: '/page.tscl?fill=0' })
-  expect(document.querySelector('li')!.innerHTML).toBe('<!--[s--><b>Ada</b><!--]s-->')
+  expect(document.querySelector('li')!.innerHTML).toBe('<!--[0--><!--[s--><b>Ada</b><!--]s--><!--]-->')
 })
 
 test('#1263: a row the browser adds renders the fill from its module, escaped, before attach finishes', async () => {
@@ -53,14 +53,14 @@ test('#1263: a row the browser adds renders the fill from its module, escaped, b
   expect(loads).toEqual(['/pick-list.tscl', '/page.tscl?fill=0'])
   document.querySelector('button')!.click(); await tick()
   const rows = [...document.querySelectorAll('li')]
-  expect(rows.map((r) => r.innerHTML)).toEqual(['<!--[s--><b>Ada</b><!--]s-->', '<!--[s--><b>Grace &lt;3</b><!--]s-->'])
+  expect(rows.map((r) => r.innerHTML)).toEqual(['<!--[0--><!--[s--><b>Ada</b><!--]s--><!--]-->', '<!--[0--><!--[s--><b>Grace &lt;3</b><!--]s--><!--]-->'])
 })
 
 test('#1263: unfilled, or a fill with no module, the rows render the slot\'s fallback', async () => {
   await mount(page.replace(/\n    @slot[^\n]*/, ''))
   expect(document.querySelector('cl-island')!.hasAttribute('f')).toBe(false)
   document.querySelector('button')!.click(); await tick()
-  expect([...document.querySelectorAll('li')].map((r) => r.innerHTML)).toEqual(['<!--[s-->•<!--]s-->', '<!--[s-->•<!--]s-->'])
+  expect([...document.querySelectorAll('li')].map((r) => r.innerHTML)).toEqual(['<!--[0--><!--[s-->•<!--]s--><!--]-->', '<!--[0--><!--[s-->•<!--]s--><!--]-->'])
 })
 
 // #1263: a client route renders the page in the browser (?render modules, compiled with renderImports), with no fill
@@ -74,7 +74,7 @@ test('#1263: rendered in the browser (a client route), rows an island adds rende
   await attachAll(document, async (src) => { loads.push(src); return c })
   expect(loads).toEqual(['/pick-list.tscl'])
   document.querySelector('button')!.click(); await tick()
-  expect([...document.querySelectorAll('li')].map((r) => r.innerHTML)).toEqual(['<!--[s--><b>Ada</b><!--]s-->', '<!--[s--><b>Grace &lt;3</b><!--]s-->'])
+  expect([...document.querySelectorAll('li')].map((r) => r.innerHTML)).toEqual(['<!--[0--><!--[s--><b>Ada</b><!--]s--><!--]-->', '<!--[0--><!--[s--><b>Grace &lt;3</b><!--]s--><!--]-->'])
   // Server HTML can't name a held fill the page doesn't hold: an unknown one fails the island's load, as a bad URL does
   document.body.innerHTML = `<cl-island c="pick-list" src="/pick-list.tscl" p="{}" f='{"option":"cl-fill:999"}'></cl-island>`
   await attachAll(document, async () => c).catch(() => {})
@@ -96,5 +96,20 @@ test('#1875 review: a held fill stays the island\'s across a retried load', asyn
   await attachAll(document, async () => c)
   expect(el.hasAttribute('data-cl-ready')).toBe(true)
   document.querySelector('button')!.click(); await tick()
-  expect([...document.querySelectorAll('li')].map((r) => r.innerHTML)).toEqual(['<!--[s--><b>Ada</b><!--]s-->', '<!--[s--><b>Grace &lt;3</b><!--]s-->'])
+  expect([...document.querySelectorAll('li')].map((r) => r.innerHTML)).toEqual(['<!--[0--><!--[s--><b>Ada</b><!--]s--><!--]-->', '<!--[0--><!--[s--><b>Grace &lt;3</b><!--]s--><!--]-->'])
+})
+
+test('#1961: a row\'s fill follows its row: new data for a kept row renders the fill again', async () => {
+  const renaming = island.replace("const add = () =>", "const rename = () => { items = items.map((i) => ({ ...i, name: i.name + '!' })) }\n  const add = () =>").replace('<button type="button" (click)="add()">Add</button>', '<button type="button" (click)="add()">Add</button><button class="rename" type="button" (click)="rename()">Rename</button>')
+  const server = (src: string, file: string) => compile(src, { file, target: 'server', clientUrl: `/${file}`, scope: file.slice(0, 2), fillUrl: (i) => `/page.tscl?fill=${i}` }).code
+  const p = await importCode(server(page, 'page.tscl'), `rs${n++}`, { './pick-list.tscl': server(renaming, 'pick-list.tscl') }, true)
+  const c = await importCode(compile(renaming, { file: 'pick-list.tscl', target: 'client', scope: 'pi' }).code, `rs${n++}`)
+  const fill = await importCode(compile(page, { file: 'page.tscl', target: 'server', renderImports: true, fill: 0 }).code, `rs${n++}`, {}, true)
+  document.body.innerHTML = await p.render({})
+  await attachAll(document, async (src) => (src.includes('?fill=') ? fill : c))
+  const li = document.querySelector('li')!
+  ;(document.querySelector('.rename') as HTMLElement).click()
+  await tick()
+  expect(document.querySelector('li')).toBe(li) // the same row, kept by its id
+  expect(li.innerHTML).toBe('<!--[0--><!--[s--><b>Ada!</b><!--]s--><!--]-->')
 })

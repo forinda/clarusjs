@@ -37,7 +37,7 @@ export type IRNode =
   | { kind: 'component'; name: string; props: { name: string; expr: string }[]; models?: { name: string; set: string }[]; listens?: { name: string; handler: string }[]; children: IRNode[]; fills: { name: string; params?: string; index?: number; nodes: IRNode[] }[]; region: number; attach?: string; paths?: { name: string; expr: string }[]; class?: string; /** a bound class (#825 P1): every class form folded into one expression */ classExpr?: string; /** A root component (#826): it takes this one's __cl_class too. */ passClass?: true; marks?: { name: string; expr: string }[]; given?: string }
   // Where a stateless component renders content it is given ('default' or a name); fallback shows when none is given.
   // props: what the slot passes to the content filling it (#455): <slot name="row" [item]="r" />.
-  | { kind: 'slot'; name: string; props: { name: string; expr: string }[]; fallback: IRNode[]; /** #1263: in an island's @for row */ row?: true }
+  | { kind: 'slot'; name: string; props: { name: string; expr: string }[]; fallback: IRNode[]; /** #1263: in an island's @for row */ row?: true; /** #1961: a row template's hole, re-rendered when its data changes */ index?: number }
   // A dynamic attribute: [name]="expr" (value) or name="a {{ b }}" (parts, joined into a string).
   // name '...': a spread (#405); skip: the names written on the element (lowercase), where: its place, for warnings.
   // content: a textarea's value, written as its text in HTML (a value attribute means nothing there); the browser
@@ -887,7 +887,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       if (row && !props.length) fail(`a slot in an island's @for is a row template: pass it the row, <slot name="${name}" [item]="…">`, node.start)
       if (row) rowSlots.add(name)
       if (stateful && wired() !== before) fail('in an island, a slot\'s fallback content is rendered once, on the server: it can\'t read state or inputs, or bind events. Keep it to plain content, or show changing content with @if (!$slots.name) { … } beside the slot', node.start)
-      out.push({ kind: 'slot', name, props, fallback, ...(row ? { row } : {}) })
+      out.push({ kind: 'slot', name, props, fallback, ...(row ? { row, index: holeCount++ } : {}) })
       return
     }
     // Tag names are case-insensitive in HTML: <SCRIPT> is a <script>, so the rules below (checked by lowercase name)

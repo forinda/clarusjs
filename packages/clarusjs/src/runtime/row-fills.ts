@@ -2,6 +2,7 @@
 // island's `f` attribute), loaded with the island, before attach; the rows the browser adds render through them.
 // Only islands with a row template import this.
 import { parse } from './serialize.ts'
+import { effect } from './signals.ts'
 
 type Fill = (data: object) => string
 const loaded = new WeakMap<Element, Record<string, Fill>>()
@@ -33,4 +34,20 @@ export async function loadFills(el: Element, load: (src: string) => Promise<unkn
 export function rowSlot(root: Element, name: string, data: object, fallback: () => string): string {
   const fill = loaded.get(root)?.[name]
   return `<!--[s-->${fill ? fill(data) : fallback()}<!--]s-->`
+}
+
+/**
+ * #1961: a row template's hole, rendered again as `html()` (the hole's markers and the slot range) when the data it
+ * passes changes; not on attach, where the server's (or the new row's) HTML is already it. @internal
+ */
+export function rowSlotIn(hole: { start: Comment; end: Comment }, html: () => string): void {
+  let first = true
+  effect(() => {
+    const t = document.createElement('template')
+    t.innerHTML = html()
+    if (first) return void (first = false)
+    while (hole.start.nextSibling && hole.start.nextSibling !== hole.end) hole.start.nextSibling.remove()
+    // its own markers dropped: the hole's stay
+    hole.end.before(...[...t.content.childNodes].slice(1, -1))
+  })
 }

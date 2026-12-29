@@ -308,7 +308,7 @@ the island's module, before attach. Its `render(data)` returns the content's HTM
 island puts it in the row's slot range, so ownership is the same for both kinds of row. A fill module holds the fill
 only: it reads the slot's data, the fill author's imports and module constants, never the page's server values (the
 compiler says so; pass them through the slot), and in this version it binds no events, state or `[use]`, so the HTML
-it returns has no markers to wire. A row slot nobody fills renders its fallback, fixed content, in both kinds of row.
+it returns has no markers to wire. A row slot nobody fills renders its fallback, fixed content, in both kinds of row. The slot range sits in a hole of its own (`<!--[N--><!--[s-->…<!--]s--><!--]-->`, #1961), and the row's wiring renders it again through the fill when the data the slot passes changes (a kept row given a new object), so the fill follows its row.
 
 Every component marks its top-level elements with the class `cl-c-<scope id>`
 (the id from its file path; the `cl-c-` class prefix is reserved), merged with
