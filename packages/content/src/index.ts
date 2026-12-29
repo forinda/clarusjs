@@ -553,7 +553,8 @@ function renderer(options: MarkdownOptions): Md {
         if (!m) continue
         const target = resolve(dirname(file), m[1]!)
         if (!target.startsWith(pages)) continue // not a page: left for the link checker
-        const route = `/${relative(pages, target).split(sep).join('/').replace(/\.(md|tscl)$/i, '').replace(/(^|\/)index$/, '')}`
+        // As the router serves it (routeFromFile): a (group) folder (#2048) organises pages and leaves the URL; folders only
+        const route = `/${relative(pages, target).split(sep).join('/').replace(/(?<=^|\/)\([^/()]+\)\//g, '').replace(/\.(md|tscl)$/i, '').replace(/(^|\/)index$/, '')}`
         token.attrSet('href', (route.length > 1 ? route.replace(/\/$/, '') : route) + (m[2] ?? ''))
       }
     }

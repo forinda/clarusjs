@@ -366,3 +366,14 @@ test('#1970: frontmatter after a byte-order mark, empty frontmatter, and written
   const ids = [...page('## Intro\n\n## Intro\n\n## Other {#intro-1}\n').matchAll(/<h2 id="([^"]+)"/g)].map((m) => m[1])
   expect(ids).toEqual(['intro', 'intro-2', 'intro-1'])
 })
+
+test('#2048 a link to a .md page inside a (group) folder is its URL, the group left out, as the router serves it', () => {
+  const at = (file: string, code: string) => md.toTscl(code, file, { route: '/x', root: '/app', addDependency: () => {} })
+  const out = at('/app/src/pages/(docs)/guide/intro.md', '[a](./setup.md) [b](../../index.md) [c](../../(marketing)/(promo)/pricing.md#plans) [d](./(report).md) [e](../index.md)')
+  // Each link by its text (#2048 review: two of them go to /)
+  expect(out).toContain('<a href="/guide/setup">a</a>')
+  expect(out).toContain('<a href="/">b</a>')
+  expect(out).toContain('<a href="/pricing#plans">c</a>')
+  expect(out).toContain('<a href="/guide/(report)">d</a>') // a file named (report) is a page at /(report): folders only
+  expect(out).toContain('<a href="/">e</a>') // (docs)/index.md
+})
