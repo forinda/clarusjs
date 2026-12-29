@@ -1848,16 +1848,19 @@ function builtOnce(route: string, request: Request, page = new URL(request.url))
   const refuse = (what: string) => () => { throw new Error(`${route} reads ${what}, but static routes are built once for everyone: make it 'server' (routes in vite.config.ts)`) }
   const cookies: Cookies = { get: refuse('cookies'), getAll: refuse('cookies'), set: refuse('cookies'), delete: refuse('cookies') }
   const headers = new Proxy(request.headers, { get: refuse("the request's headers") })
-  const proxied = new Proxy(request, {
+  // Its URL without the query: a visitor's ?tab=2 would otherwise be built into the page everyone gets.
+  const query = refuse('the query')
+  const bare = () => page.origin + page.pathname + page.hash
+  // request.url without the query and a clone() as guarded (#1940): in dev, what the build can't have stays out
+  const proxied: Request = new Proxy(request, {
     get(target, key) {
       if (key === 'headers') return headers
+      if (key === 'url') return bare()
+      if (key === 'clone') return () => builtOnce(route, target.clone(), page).request
       const value = Reflect.get(target, key, target)
       return typeof value === 'function' ? value.bind(target) : value
     },
   })
-  // Its URL without the query: a visitor's ?tab=2 would otherwise be built into the page everyone gets.
-  const query = refuse('the query')
-  const bare = () => page.origin + page.pathname + page.hash
   const url = new Proxy(page, {
     get(target, key) {
       if (key === 'search' || key === 'searchParams') return query()

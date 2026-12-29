@@ -62,3 +62,21 @@ test('#782: component loaders get url too', async () => {
   await h.fetch(new Request('http://x/?q=1'))
   expect(got).toBe('/?q=1')
 })
+
+test("#1940: a built-once load() sees no query through request.url either, and request.clone() is as guarded", async () => {
+  const seen: unknown[] = []
+  const h = createHandler(
+    { '/src/pages/p.tscl': async () => ({ render: () => doc('<h1>P</h1>') }) },
+    {
+      dev: true,
+      modes: { '/*': 'static' },
+      data: { '/src/pages/p.load.ts': async () => ({ load: ({ request }: { request: Request }) => {
+        seen.push(new URL(request.url).search)
+        try { request.clone().headers.get('cookie'); seen.push('read') } catch (err) { seen.push((err as Error).message.includes("the request's headers")) }
+        return {}
+      } }) },
+    },
+  )
+  expect((await h.fetch(new Request('http://x/p?tab=2', { headers: { cookie: 'a=1' } }))).status).toBe(200)
+  expect(seen).toEqual(['', true])
+})

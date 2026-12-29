@@ -113,6 +113,15 @@ test('#1525: prerender still reports progress and its result while the handler w
   expect(seen).toEqual([[1, 2, '/'], [2, 2, '/a']])
 })
 
+test("#1940: prerender asks at the site's address (site.url), so a load() building absolute URLs from url.origin gets the site's", async () => {
+  const { prerender } = await import('../src/vite/build.ts')
+  const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-origin-'))
+  const entry = resolve(dir, 'server.mjs')
+  writeFileSync(entry, `export default { routes: [], site: 'https://example.com/docs/', async paths() { return ['/'] }, async fetch(r) { return new Response(r.url) } }`)
+  await prerender(entry, resolve(dir, 'out'), resolve(dir, 'm.json'))
+  expect(readFileSync(resolve(dir, 'out/index.html'), 'utf8')).toBe('https://example.com/')
+})
+
 // #55
 test('the Vite manifest is not published with the site', () => {
   expect(existsSync(resolve(client, '.vite'))).toBe(false)
