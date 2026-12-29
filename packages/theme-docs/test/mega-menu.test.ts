@@ -49,3 +49,14 @@ test('#1985: a menu without descriptions stays the compact list', () => {
   expect(list).not.toContain('td-mega')
   expect(list).toMatch(/<a href="\/faq">FAQ<\/a><a href="\/chat">Chat<\/a>/)
 })
+
+test('#1985 P2: each header entry carries data-fold, and "More" (hidden until the row overflows) holds a hidden copy of each', () => {
+  const nav = html.match(/<nav class="td-top-nav"[\s\S]*?<\/nav>/)![0]
+  expect(nav).toMatch(/<span class="td-top-menu" data-fold="0">/)
+  expect(nav).toMatch(/<span class="td-top-menu" data-fold="1">/)
+  const more = nav.match(/<span class="td-top-menu td-top-more" hidden>[\s\S]*$/)![0]
+  expect(more).toContain('<button type="button" popovertarget="top-more">More</button>')
+  expect(more).toMatch(/<span class="td-top-more-group" data-fold-copy="0" hidden><span class="td-top-more-label">Docs<\/span><a href="\/guide\/start" aria-current="true">Guide<\/a><a href="\/ref\/api">Reference<\/a><\/span>/)
+  expect(more).toMatch(/<span class="td-top-more-group" data-fold-copy="1" hidden><span class="td-top-more-label">Help<\/span>/)
+  expect(more).toMatch(/data-cl-u="\d+"/) // its measuring
+})

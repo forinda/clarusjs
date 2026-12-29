@@ -62,6 +62,7 @@ order: 1
   ```ts
   { key: 'guide', title: 'Guide', href: '/guide/start', menu: 'Docs', icon: 'book', description: 'Build a site, step by step', groups: […] }
   ```
+- **When the header is full** {since=0.20.0}: from 1024px, entries that don't fit the row (long names, a translation) fold into a **More** menu at its end, the last ones first; the current section's entry never folds. A folded menu shows in More as a labelled group. Without JavaScript the row scrolls sideways instead.
 - **Links to your other sites:** `links: [{ label: 'UI', href: 'https://ui.example.com' }]` puts them in the header after the section links, with ↗, from 1024px wide {since=0.20.0}. The header's row never wraps; below 1024px its links move into the drawer.
 - **The drawer** (below 1024px): "Menu", a switch between the sections (leave one out with `switch: false` on it), the groups, and a row of links at the bottom: every header entry the switch doesn't hold (a header menu as a group that opens in place, the current section's open), then the header's `links`, the config's `menuLinks` (`[{ label: 'Releases', href: '/releases' }]`) and its `social` links, each address once {since=0.20.0}. So every header item is reachable from the drawer.
 

@@ -49,3 +49,30 @@ test('#1985: in the panel, arrow keys, Home and End move between its links; Tab 
   await page.keyboard.press('Tab')
   await expect(panel).toBeHidden()
 })
+
+test('#1985 P2: entries that don\'t fit the header row fold into More; the current section stays; room again unfolds them', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/guide/getting-started')
+  const nav = page.locator('header nav.td-top-nav')
+  const more = nav.locator('.td-top-more')
+  await expect(nav.locator('[data-cl-u]').last()).toBeAttached()
+  await expect(more).toBeHidden() // it fits: nothing folded
+  // A narrow header: the row is squeezed (as a translated site's longer labels would)
+  await nav.evaluate((el) => { el.closest('header')!.style.maxWidth = '700px' })
+  await expect(more).toBeVisible()
+  await expect(nav.getByRole('button', { name: 'Docs' })).toBeVisible() // the current section's entry never folds
+  await expect(nav.locator(':scope > a', { hasText: 'Playground' })).toBeHidden()
+  // Every shown entry inside the row once folded: nothing to scroll to
+  expect(await nav.evaluate((el) => { const b = el.getBoundingClientRect(); return [...el.children].filter((c) => c.getBoundingClientRect().width > 0).every((c) => { const r = c.getBoundingClientRect(); return r.left >= b.left - 0.5 && r.right <= b.right + 0.5 }) })).toBe(true)
+  await more.getByRole('button', { name: 'More' }).click()
+  const menu = page.locator('#top-more')
+  await expect(menu).toBeVisible()
+  await expect(menu.getByRole('link', { name: 'Playground' })).toBeVisible()
+  // A copy shows exactly while its entry is folded
+  for (const name of ['Learn', 'Playground']) expect(await menu.getByRole('link', { name, exact: true }).isVisible()).toBe(await nav.locator(':scope > a', { hasText: name }).isHidden())
+  await page.keyboard.press('Escape')
+  // Room again: everything is back in the row, More hidden
+  await nav.evaluate((el) => { el.closest('header')!.style.maxWidth = '' })
+  await expect(more).toBeHidden()
+  await expect(nav.locator(':scope > a', { hasText: 'Playground' })).toBeVisible()
+})

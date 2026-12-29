@@ -47,7 +47,8 @@ test('#1983: from 1024px, a header with more entries than room keeps one row', a
 })
 
 test('#1983: below 1280px "On this page" stays under the header and closes like a menu', async ({ page }) => {
-  await page.setViewportSize({ width: 700, height: 800 })
+  // From 1024px: below, this site's tab bar mode puts "On this page" in the section bar instead (#1985)
+  await page.setViewportSize({ width: 1100, height: 800 })
   await page.goto('/guide/forms')
   const toc = page.locator('details.td-toc-inline')
   await page.evaluate(() => scrollTo(0, 2000))

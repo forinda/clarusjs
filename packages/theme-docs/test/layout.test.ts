@@ -141,7 +141,7 @@ test('#852·4: the TechArticle\'s image is config.image, made absolute', () => {
 
 test('header: brand, section links with the current one marked, social icon links, ⋯ menu, ☰ for the drawer', () => {
   expect(html).toMatch(/<a class="td-brand" href="\/"><span>acme<span class="td-js">\.dev<\/span><\/span><\/a>/)
-  expect(html).toContain('<a href="/guide/start" aria-current="true">Guide</a>')
+  expect(html).toContain('<a data-fold="1" href="/guide/start" aria-current="true">Guide</a>') // data-fold: #1985's More
   expect(html).toMatch(/<a href="https:\/\/github\.com\/acme\/x" aria-label="GitHub" title="GitHub">\s*<svg/)
   expect(html).toContain('popovertarget="more"')
   expect(html).toContain('<button type="button" class="td-menu-button" popovertarget="sidebar" aria-label="Open menu">')
@@ -235,7 +235,7 @@ test('progress: an XP chip (hidden until it knows the XP) in the lesson header a
 
 test('app: the header and a full-height main for a tool (a playground), without sidebar, crumb, pager or footer', () => {
   const tool = unscoped(readFileSync(resolve(root, 'dist/client/guide/tool/index.html'), 'utf8'))
-  expect(tool).toContain('<a href="/guide/start" aria-current="true">Guide</a>') // its section is still current
+  expect(tool).toContain('<a data-fold="1" href="/guide/start" aria-current="true">Guide</a>') // its section is still current
   expect(tool).toMatch(/<main class="td-content td-app" id="content" tabindex="-1">\s*<div class="tool">Tool<\/div>\s*<\/main>/)
   expect(tool).not.toContain('id="sidebar"')
   expect(tool).not.toContain('class="td-crumb"')
@@ -247,7 +247,7 @@ test('app: the header and a full-height main for a tool (a playground), without 
 
 test('#360: the layout is made of public parts, each usable on its own', () => {
   const parts = unscoped(readFileSync(resolve(root, 'dist/client/guide/parts/index.html'), 'utf8'))
-  expect(parts).toMatch(/<header class="td-site-header">[\s\S]*<a href="\/guide\/start" aria-current="true">Guide<\/a>/)
+  expect(parts).toMatch(/<header class="td-site-header">[\s\S]*<a data-fold="1" href="\/guide\/start" aria-current="true">Guide<\/a>/)
   expect(parts).toMatch(/<div id="sidebar" class="td-sidebar" role="navigation" aria-label="Pages" popover>[\s\S]*<p class="top">Top<\/p>[\s\S]*<a [^>]*href="\/guide\/start" aria-current="page"[^>]*>\s*(?:<span[^>]*>)?Start/)
   expect(parts).toMatch(/<details class="td-toc-inline">\s*<summary>On this page<\/summary>[\s\S]*<a href="#a">A<\/a>/)
   expect(parts).toMatch(/<footer class="td-page-footer">[\s\S]*<a class="td-next" href="\/guide\/next">/)
