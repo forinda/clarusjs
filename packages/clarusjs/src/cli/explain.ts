@@ -92,8 +92,9 @@ function lookup(manifest: Manifest, path: string, project?: ProjectFiles): { key
   const page = hit(pages)
   const endpoint = !page && hit(endpoints)
   const source = page || endpoint || undefined
-  if (manifest.routes[path]) return { key: path, file: source?.file, endpoint: !!endpoint }
-  if (source && manifest.routes[source.route]) return { key: source.route, file: source.file, endpoint: !!endpoint }
+  // Own keys only: `explain constructor` is no route (#2027)
+  if (Object.hasOwn(manifest.routes, path)) return { key: path, file: source?.file, endpoint: !!endpoint }
+  if (source && Object.hasOwn(manifest.routes, source.route)) return { key: source.route, file: source.file, endpoint: !!endpoint }
   // Without the sources: the manifest's patterns in the server's order.
   const key = Object.keys(manifest.routes).filter((r) => r.includes('[')).sort(routeOrder).find((r) => routeRegex(r).test(path))
   return key ? { key, endpoint: false } : undefined
@@ -238,7 +239,7 @@ export function explain(options: { root: string; route?: string; flow?: Flow; fo
     return { exitCode: 0, text: table(manifest.routes), json: JSON.stringify(manifest.routes, null, 2) }
   }
   // The path alone: a query or #hash doesn't choose the route.
-  const path = options.route.replace(/[?#].*$/, '').replace(/(.)\/+$/, '$1') || '/'
+  const path = `/${options.route.replace(/[?#].*$/, '').replace(/^\/+/, '')}`.replace(/(.)\/+$/, '$1') // guide/intro is /guide/intro (#2027)
   const project = projectFiles(options.root, options.folders)
   const found = lookup(manifest, path, project)
   const key = found?.key

@@ -436,3 +436,12 @@ test('#854: a server route with only a layout loader: explain names the layouts\
   expect(steps).toContain('layout-load src/pages/admin/+layout.load.ts')
   expect(steps).not.toContain('load src/pages/admin/new.load.ts')
 })
+
+test('#2027: a route named like an object key is no route, and a route without its leading slash is found', () => {
+  const root = project()
+  for (const route of ['constructor', 'toString', '__proto__']) {
+    expect(explain({ root, route }).exitCode).toBe(1)
+    expect(explain({ root, route, flow: 'full' }).exitCode).toBe(1)
+  }
+  expect(explain({ root, route: 'about' }).exitCode).toBe(0)
+})
