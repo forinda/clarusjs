@@ -527,7 +527,7 @@ test('#825 P5: defAttrs<\'input\'>(): the parent\'s attributes are typed as the 
 })
 
 test('@extends button: the tag takes every button attribute, typed; others are reported', () => {
-  const btn = '@extends button\n@input value: number = 0\n<button type="button">{{ value }}</button>\n'
+  const btn = '@extends button\n@input value: number = 0\n<button type="button">{{ value }}<slot /></button>\n'
   const page = `@import btn from '../components/btn.tscl'
 <btn disabled form="f" name="n" formmethod="post" title="t" [value]="1">a</btn>
 <btn type="nope">b</btn>

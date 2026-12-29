@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Content in the tag of a component with no default slot (`<badge>new</badge>`), which fails the render, is an error at the content, naming the slots it has (#1964).
+- An `@input` or `defProps()` default that doesn't match its type is reported at the default (#1917), and an endpoint that a page at the same path answers for is a warning (#1924).
 - New compile errors show where they are written: a name declared twice (two `@input`s, an `@input` and an `@model`, `@context` or `defProps()` prop, an `@event` twice), a declared `__cl_` name, a `def*()` call that isn't a top-level declaration, and a prop default that reads the script before it runs (#1913, #1914, #1915, #1916).
 - `@attrs` and `$attrs`: the directive is completed, highlighted (its type as TypeScript) and has a snippet; `defAttrs()` accepts any element or type.
 - Moving the cursor in a large component no longer runs the whole lint again for its quick fixes: findings are reused while the text is the same (#877).

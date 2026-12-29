@@ -911,6 +911,14 @@ export function generateTs(source: string, file: string, options: { loader?: str
           }
           const outer = owner
           owner = node.tag // its @slot fills are typed by its slots
+          // Content outside any @slot fills its default slot (#1964): one it hasn't is reported, at the content, as a fill is
+          const content = node.children.find((c) => c.type !== 'fill' && (c.type !== 'text' || c.value.trim()))
+          if (content) {
+            emit(`  __cl_fill<${alias(node.tag)}_S>()(`)
+            fills.push({ at: code.length, owner: `<${node.tag}>`, name: 'default', content: true })
+            point('"default"', content.start + (content.type === 'text' ? content.value.length - content.value.trimStart().length : 0), 1)
+            emit(')\n')
+          }
           node.children.forEach(visit)
           owner = outer
           return
@@ -1043,7 +1051,7 @@ export function islandInputMessage(tsMessage: string): string | null {
 }
 
 /** A @slot fill in a generated file (#862): where its name is, and the component (or layout) it fills. */
-export type Fill = { at: number; owner: string; name: string }
+export type Fill = { at: number; owner: string; name: string; content?: true }
 
 /**
  * TypeScript's error on a fill's name (#862: Argument of type '"titel"' is not assignable to parameter of type
@@ -1056,6 +1064,8 @@ export function unknownSlotMessage(fill: Fill, tsMessage: string): string {
   const meant = closest(fill.name, all)
   const several = fill.owner.startsWith('its layouts ') // a page's layouts (#850): their slots together
   const has = several ? 'have' : 'has'
+  // Content in the tag with no default slot to show it (#1964)
+  if (fill.content) return `${fill.owner} has no default slot, so the content in its tag isn't shown: ${slots.length ? `put it in one of its slots (@slot('${slots[0]}') { … }; its slots: ${slots.join(', ')})` : 'it has no slots: remove the content'}`
   if (!slots.length) return `${fill.owner} ${has} no named slots: ${meant ? `did you mean "${meant}"? ` : ''}remove @slot('${fill.name}'), or put its content in the tag itself for the default slot`
   return `${fill.owner} ${has} no slot "${fill.name}": ${meant ? `did you mean "${meant}"? ` : ''}(${several ? 'their' : 'its'} slots: ${slots.join(', ')})`
 }
