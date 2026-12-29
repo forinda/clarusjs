@@ -1,5 +1,5 @@
 // #26: `clarusjs explain [route]` prints where each part of a route runs, from dist/clarusjs-manifest.json.
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -435,4 +435,32 @@ test('#854: a server route with only a layout loader: explain names the layouts\
   const steps = (JSON.parse(explain({ root, route: '/admin/new', flow: 'full' }).json).steps as { kind: string; file: string }[]).map((s) => `${s.kind} ${s.file}`)
   expect(steps).toContain('layout-load src/pages/admin/+layout.load.ts')
   expect(steps).not.toContain('load src/pages/admin/new.load.ts')
+})
+
+test('#2027: a route named like an object key is no route, and a route without its leading slash is found', () => {
+  const root = project()
+  for (const route of ['constructor', 'toString', '__proto__']) {
+    expect(explain({ root, route }).exitCode).toBe(1)
+    expect(explain({ root, route, flow: 'full' }).exitCode).toBe(1)
+  }
+  expect(explain({ root, route: 'about' }).exitCode).toBe(0)
+})
+
+test('#2028: clarusjs check on a folder that doesn\'t exist says so and makes nothing', () => {
+  const cli = resolve(import.meta.dirname, '../../src/cli/index.ts')
+  const missing = resolve(mkdtempSync(resolve(tmpdir(), 'clarus-missing-')), 'nope')
+  const run = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', cli, 'check', missing], { encoding: 'utf8' })
+  expect(run.status).toBe(1)
+  expect(run.stderr).toContain(`no folder ${missing}`)
+  expect(existsSync(missing)).toBe(false)
+})
+
+test('#2028 review: with --json, a missing folder still prints [] on stdout', () => {
+  const cli = resolve(import.meta.dirname, '../../src/cli/index.ts')
+  const missing = resolve(mkdtempSync(resolve(tmpdir(), 'clarus-missing-')), 'nope')
+  const run = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', cli, 'check', missing, '--json'], { encoding: 'utf8' })
+  expect(run.status).toBe(1)
+  expect(JSON.parse(run.stdout)).toEqual([])
+  expect(run.stderr).toContain(`no folder ${missing}`)
+  expect(existsSync(missing)).toBe(false)
 })

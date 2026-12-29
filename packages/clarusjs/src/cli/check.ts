@@ -23,7 +23,7 @@ import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf, PAGES, type Folder } from '../server/folders.ts'
 import { routeEndpointFiles, routeProblems, segmentWarnings } from '../vite/server-entry.ts'
-import { appRoutes, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths, sharedPathWarnings } from '../vite/option-checks.ts'
+import { appRoutes, componentDirWarnings, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths, sharedPathWarnings } from '../vite/option-checks.ts'
 import { modeFor, type ModeTable } from '../server/modes.ts'
 
 /** A type error, a template error, or a lint finding (#304: `code` is the rule, usually a warning). */
@@ -177,6 +177,17 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   const diagnostics: Diagnostic[] = []
   const compilerOnly: Diagnostic[] = []
   // `source`: the .tscl text checked; `original`: the file's own text, when a page source converted it.
+  // A component outside src/ is typed from its own generated file (below, under _pkg/): a relative import of one from
+  // this project's files is pointed there, where its relative specifier wouldn't reach (#2022)
+  const srcRoot = resolve(realpathSync(root), 'src') + sep
+  const outsideVirtual = (path: string) => { const pkg = packageInfo(path); return resolve(virtualRoot, '_pkg', pkg.name, `${relative(pkg.dir, path)}.ts`) }
+  const outsideImport = (importer: string, from: string): string | undefined => {
+    if (!/^\.{1,2}\//.test(from) || !from.endsWith('.tscl')) return undefined
+    let target: string
+    try { target = realpathSync(resolve(dirname(realpathSync(importer)), from)) } catch { return undefined }
+    // A file this check types itself (one in a page folder outside src/) keeps its own virtual file (#2022 review)
+    return target.startsWith(srcRoot) || checked.has(target) ? undefined : posix(outsideVirtual(target))
+  }
   const generated = new Map<string, { file: string; source: string; original?: string; code: string; mappings: Mapping[]; loaderSpan?: [number, number]; fills?: Fill[]; events?: Fill[]; fromPackage?: boolean }>()
   const sources = options.sources ?? []
   const aliases = projectAliases(root, options.viteAliases)
@@ -188,6 +199,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   const exts = ['.tscl', ...sources.map((x) => x.extension)]
   const pageFiles = [...new Set([resolve(root, 'src'), ...pageFolders.map((f) => resolve(root, f.dir))].flatMap((dir) => findClarusFiles(dir, exts)))]
     .filter((f) => f.endsWith('.tscl') || inPages(f))
+  const checked = new Set(pageFiles.map((f) => { try { return realpathSync(f) } catch { return f } }))
   // Nothing to check (#873): a wrong folder fails, rather than passing as "No errors."
   if (!pageFiles.length) {
     // The last page went (#1669 review): the previous run's declarations and generated files go too, or an editor
@@ -254,6 +266,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   }
   // #1819: an option or export that has no effect where it's written, on the file it's written in
   const noEffect = [
+    ...(options.noEffect ? componentDirWarnings(options.noEffect.configFile, options.components?.dirs) : []),
     ...(options.noEffect ? optionWarnings({ file: options.noEffect.configFile, routes: options.routes, headers: options.noEffect.headers, routeList: appRoutes(pageFiles.filter((f) => inPages(f) && isPageFile(posix(f))).map((f) => posix(relative(root, f))), routeEndpointFiles(root, folders), folders), publicFiles: options.noEffect.publicDir ? publicPaths(options.noEffect.publicDir) : [], assetsDir: options.noEffect.assetsDir, siteUrl: options.noEffect.siteUrl }) : []),
     ...exportProblems(root, folders),
     ...folderLayoutWarnings(root, folders, options.layouts ?? [], exts),
@@ -314,7 +327,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     const lintSaid = (w: Diagnostic): boolean => diagnostics.some((d) => d.file === w.file && d.line === w.line && d.column === w.column && d.message === w.message)
     try {
       const loader = loaderOf(path)
-      const { code, mappings, loaderSpan, fills, events } = generateTs(source, file, { ...(loader ? { loader } : {}), components: names, layouts: layouts ?? parentLayouts, ...(parsed ? { parsed } : {}) })
+      const { code, mappings, loaderSpan, fills, events } = generateTs(source, file, { ...(loader ? { loader } : {}), components: names, layouts: layouts ?? parentLayouts, ...(parsed ? { parsed } : {}), importOf: (from) => outsideImport(path, from) })
       const vpath = resolve(virtualRoot, `${file}.ts`)
       put(vpath, code)
       // x.tscl?render (#894·2): the component's own render, typed by its props, where a file name may hold a "?"
@@ -370,8 +383,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   const components = reachableComponents(root, pageFiles, textOf, ['.tscl'], aliases, names)
   for (const path of components.filter((p) => !p.startsWith(resolve(appRoot, 'src') + sep))) {
     touch()
-    const pkg = packageInfo(path)
-    const vpath = resolve(virtualRoot, '_pkg', pkg.name, `${relative(pkg.dir, path)}.ts`)
+    const vpath = outsideVirtual(path)
     virtualOf.set(path, vpath)
     const source = readFileSync(path, 'utf8').replace(/^(@import\b.*?\bfrom\s+)(['"])(\.{1,2}\/[^'"]*)\2/gm, (all, head: string, q: string, spec: string) =>
       spec.endsWith('.tscl') ? all : `${head}${q}${posix(resolve(dirname(path), spec))}${q}`)

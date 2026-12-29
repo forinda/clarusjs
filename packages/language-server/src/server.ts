@@ -1,7 +1,7 @@
 // The clarusjs language server: Volar's server with the .tscl language plugin, the clarusjs service plugin, and the
 // HTML, CSS and Emmet services, over one project index per workspace folder.
 import { readFileSync } from 'node:fs'
-import { createConnection, createServer, createSimpleProject } from '@volar/language-server/node.js'
+import { createConnection, createServer, createSimpleProject, FileOperationPatternKind, WillRenameFilesRequest, type InitializeParams } from '@volar/language-server/node.js'
 import { create as createCssService } from 'volar-service-css'
 import { create as createEmmetService } from 'volar-service-emmet'
 import { create as createHtmlService } from 'volar-service-html'
@@ -11,7 +11,7 @@ import { loadCompiler, type Compiler } from './compiler.ts'
 import { loadFormatter } from './format.ts'
 import { createTsclCompletionPlugin, createTsclServicePlugin } from './plugin/index.ts'
 import { projectRoots, pickProject, Project } from './project.ts'
-import { fileRenameEdits } from './references.ts'
+import { fileRenameEdits, movedFiles } from './references.ts'
 import { tsclLanguagePlugin } from './virtual-code.ts'
 import { sep } from 'node:path'
 
@@ -23,13 +23,17 @@ export function startServer(): void {
   const connection = createConnection()
   const server = createServer(connection)
   const projects: Project[] = []
+  let initParams: InitializeParams | undefined
   let loose: Project | undefined // files outside every workspace folder (or with none open)
   let trusted = false
   let tsMapper = false
   let folders: string[] = []
   let watchFolders = false // the editor sends folder changes (asking for them otherwise throws, ending the server)
   const log = (message: string) => connection.console.info(message)
-  const projectFor = (path: string) => pickProject(projects, path, loose!)
+  const outside = new Map<string, Project>() // files outside every folder, by their own app (#2064)
+  const projectFor = (path: string) => pickProject(projects, path, loose!, outside)
+  // Every project with files in it, the outside apps' too: references, prop renames and config changes reach them (#2064 review)
+  const everyProject = () => [...projects, ...outside.values()]
   /**
    * Index a workspace folder (after `initialize` answers: a big one mustn't hold the editor up). `mayTrust`: the
    * folder was open when the editor told us it trusts the workspace; one added later wasn't part of that, so it gets
@@ -50,6 +54,7 @@ export function startServer(): void {
 
   connection.listen()
   connection.onInitialize(async (params) => {
+    initParams = params
     trusted = (params.initializationOptions as ServerOptions | undefined)?.trusted === true
     tsMapper = (params.initializationOptions as ServerOptions | undefined)?.tsMapper === true
     watchFolders = params.capabilities.workspace?.workspaceFolders === true
@@ -59,7 +64,7 @@ export function startServer(): void {
     loose.mapperServing = tsMapper
     // clarusjs first: where one answer wins (hover, rename), a component tag is ours, not the HTML service's.
     const result = await server.initialize(params, createSimpleProject([tsclLanguagePlugin]), [
-      createTsclServicePlugin(projectFor, () => projects),
+      createTsclServicePlugin(projectFor, everyProject),
       createTsclCompletionPlugin(projectFor),
       // The binding forms of HTML attributes ([disabled], (click), [(value)]) as extra HTML data.
       createHtmlService({ getCustomData: () => [bindingsProvider()] }),
@@ -72,6 +77,9 @@ export function startServer(): void {
   connection.onInitialized(async () => {
     server.initialized()
     void server.fileWatcher.watchFiles(['**/*.tscl', '**/src/pages/**/*.md', '**/tsconfig.json', '**/jsconfig.json', '**/.clarusjs/components.json', '**/package.json'])
+    // Volar asks to hear of moves of the files it watches; a folder's move is asked for here (#2062)
+    const ops = initParams?.capabilities.workspace?.fileOperations
+    if (ops?.dynamicRegistration && ops.willRename) void connection.client.register(WillRenameFilesRequest.type, { filters: [{ pattern: { glob: '**/*', matches: FileOperationPatternKind.folder } }] })
     for (const root of folders) await addFolder(root, true)
     await server.languageFeatures.requestRefresh(false)
     // Folders added later are indexed too; removed ones dropped.
@@ -94,7 +102,7 @@ export function startServer(): void {
     for (const change of changes) {
       const path = URI.parse(change.uri).fsPath
       // A package.json too: before components.json is written, an app's names come from its dependencies (#879·5 review).
-      if (path.endsWith('tsconfig.json') || path.endsWith('jsconfig.json') || /[\\/]\.clarusjs[\\/]components\.json$/.test(path) || /[\\/]package\.json$/.test(path)) { for (const p of projects) p.forgetConfig(); continue }
+      if (path.endsWith('tsconfig.json') || path.endsWith('jsconfig.json') || /[\\/]\.clarusjs[\\/]components\.json$/.test(path) || /[\\/]package\.json$/.test(path)) { for (const p of everyProject()) p.forgetConfig(); continue }
       if (change.type === 3) projectFor(path).remove(path) // deleted
       else {
         // An open buffer is what counts (its unsaved edits); disk only for closed files.
@@ -118,10 +126,12 @@ export function startServer(): void {
   // Several files moved at once (a multi-select drag): one edit set from all their final places, across every workspace
   // project. (No plugin declares file-rename edits, so Volar registers no handler of its own to replace this one.)
   connection.workspace.onWillRenameFiles(({ files }) => {
-    const renames = files.map((f) => [URI.parse(f.oldUri).fsPath, URI.parse(f.newUri).fsPath] as [string, string]).filter(([old]) => old.endsWith('.tscl'))
+    const all = [...everyProject(), loose!]
+    // Folders and Markdown pages too (#2062): each file a folder holds moves with it
+    const renames = movedFiles(all, files.map((f) => [URI.parse(f.oldUri).fsPath, URI.parse(f.newUri).fsPath] as [string, string]))
     if (!renames.length) return null
     // (The connection's LSP types are an older copy of the same WorkspaceEdit shape.)
-    return fileRenameEdits([...projects, loose!], renames) as never
+    return fileRenameEdits(all, renames) as never
   })
   connection.onShutdown(() => server.shutdown())
 }

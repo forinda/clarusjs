@@ -3,7 +3,7 @@
 // context someone below reads is provided by nothing around it. Silent wherever it can't tell.
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import type { parse } from '../compiler/parse.ts'
+import { kebabOf, type parse } from '../compiler/parse.ts'
 import { contextKeyOrigin, providesIn, splitImports } from '../compiler/script.ts'
 import { resolveAlias, type Alias } from '../vite/aliases.ts'
 
@@ -76,7 +76,7 @@ export function missingContexts(root: string, roots: { file: string; around: str
       const here = new Set(around)
       for (const f of u.around) for (const k of provides(f)) here.add(k)
       if (here.has(ANY)) continue
-      for (const [key, via] of requires(u.file)) if (!here.has(key) && !out.has(key)) out.set(key, via || `<${u.tag}>`)
+      for (const [key, via] of requires(u.file)) if (!here.has(key) && !out.has(key)) out.set(key, via || `<${kebab(u.tag)}>`)
     }
     return out
   }
@@ -117,12 +117,15 @@ export function missingContexts(root: string, roots: { file: string; around: str
       for (const [key, via] of requires(u.file)) {
         if (here.has(key) || said.has(`${r.file}:${u.start}:${key}`)) continue
         said.add(`${r.file}:${u.start}:${key}`)
-        out.push({ file: r.file, start: u.start, message: `<${u.tag}> reads context "${key}"${via ? ` (through ${via})` : ''} and nothing around it here provides it: put it inside a component that calls provide('${key}', …), or give the read a default` })
+        out.push({ file: r.file, start: u.start, message: `<${kebab(u.tag)}> reads context "${key}"${via ? ` (through ${via})` : ''} and nothing around it here provides it: put it inside a component that calls provide('${key}', …), or give the read a default` })
       }
     }
   }
   return out
 }
+
+// A component's tag as written: kebab-case, whatever its import name (#2028), as the parser names it
+const kebab = kebabOf
 
 /** The components a file's template renders (its slot content's too), each with the components whose content it's in. */
 function componentUses(root: string, file: string, parsed: Parsed, aliases: Alias[]): Use[] {

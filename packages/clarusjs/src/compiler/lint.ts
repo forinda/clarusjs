@@ -500,7 +500,9 @@ export const lintRules: LintRuleDef[] = [
         const at = a.start + (a.kind === 'prop' ? 1 : 0)
         const fix = (text: string) => ({ start: at, end: at + a.name.length, text })
         const name = a.name.toLowerCase()
-        if (name === 'xlink:href') { report(a.start, 'xlink:href is deprecated: write href (SVG 2), which islands update too', fix('href')); continue }
+        // An element that has the attribute already gets no second one from a fix (#2025): the warning says to remove this
+        const has = (n: string) => el.attrs.some((o) => o !== a && o.kind !== 'event' && o.name.toLowerCase() === n) // (click)-style events are no attribute
+        if (name === 'xlink:href') { report(a.start, has('href') ? 'xlink:href is deprecated, and this element has href already: remove it' : 'xlink:href is deprecated: write href (SVG 2), which islands update too', ...(has('href') ? [] : [fix('href')])); continue }
         if (name.startsWith('aria-') && !Object.hasOwn(ARIA, name.slice(5))) {
           const meant = closest(name.slice(5), Object.keys(ARIA))
           report(a.start, `"${a.name}" is not an ARIA attribute${meant ? `: did you mean aria-${meant}?` : ''}`)
@@ -513,7 +515,7 @@ export const lintRules: LintRuleDef[] = [
         if (el.tag === 'icon' && name === 'map') continue // <icon [map]> (#777)
         if (el.tag === 'title' && name === 'template') continue // the site title template, opted in or out (#850·5)
         const html = a.name === 'className' ? 'class' : a.name === 'htmlFor' ? 'for' : a.name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
-        if (html !== a.name && (HTML_ATTRS.has(html) || /^(data|aria)-/.test(html))) report(a.start, `<${el.tag}> has no attribute "${a.name}": write ${html}`, fix(html))
+        if (html !== a.name && (HTML_ATTRS.has(html) || /^(data|aria)-/.test(html))) report(a.start, has(html) ? `<${el.tag}> has no attribute "${a.name}", and it has ${html} already: remove it` : `<${el.tag}> has no attribute "${a.name}": write ${html}`, ...(has(html) ? [] : [fix(html)]))
         else {
           const meant = closest(name, HTML_ATTRS)
           report(a.start, `<${el.tag}> has no attribute "${a.name}": ${meant ? `did you mean ${meant}? ` : ''}For your own data, use data-${name}`)

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { existsSync } from 'node:fs'
 // The clarusjs command line. Node only: nothing here is reachable from a browser bundle.
 // Each command loads its modules when it runs (#1801): `serve` runs a built site where a production install has no vite,
 // so nothing loaded at startup may import it. test/dist.test.ts walks this file's static imports.
@@ -13,8 +14,11 @@ program
   .argument('[dir]', 'project folder', '.')
   .option('--json', 'print diagnostics as JSON')
   .option('--strict', 'fail on lint warnings too')
-  .option('--fix', 'apply lint fixes to the .tscl files (wrapping a component\'s several roots in <fragment>, …) before checking')
+  .option('--fix', 'apply lint fixes to the .tscl files (wrapping a component\'s several roots in a <div>, …) before checking')
   .action(async (dir: string, options: { json?: boolean; strict?: boolean; fix?: boolean }) => {
+    // A folder that isn't there is said, not made (#2028)
+    // (--json still prints its list, empty: #2028 review)
+    if (!existsSync(dir)) { console.error(`clarusjs check: no folder ${dir}`); if (options.json) console.log('[]'); process.exitCode = 1; return }
     try {
       // The page sources (Markdown, …), Vite aliases and lint settings from the app's Vite config, as the build sees them.
       // With --json, stdout is the diagnostics only: what an imported plugin module logs goes to stderr.

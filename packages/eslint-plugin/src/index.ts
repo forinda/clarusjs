@@ -39,12 +39,35 @@ function* expressions(nodes: TemplateNode[]): Generator<string> {
       if (n.transition?.name) yield n.transition.name
       if (n.transition?.options) yield n.transition.options
       for (const b of n.branches) { if (b.cond) yield b.cond; yield* expressions(b.children) }
+      if (n.placeholder) yield* expressions(n.placeholder.children) // @placeholder { … } (#2069)
     }
     else if (n.type === 'for') { if (n.transition?.name) yield n.transition.name; if (n.transition?.options) yield n.transition.options; yield n.list; if (n.track) yield n.track; yield* expressions(n.children); if (n.empty) yield* expressions(n.empty) }
-    else if (n.type === 'fill') yield* expressions(n.children)
-    else if (n.type === 'await') { yield n.expr; for (const kids of [n.pending, ...(n.then ? [n.then.children] : []), ...(n.catch ? [n.catch.children] : [])]) yield* expressions(kids) }
+    else if (n.type === 'fill') { if (n.params) yield* paramReads(n.params); yield* expressions(n.children) } // a param's default reads names (#2069)
+    else if (n.type === 'await') { if (n.transition?.name) yield n.transition.name; if (n.transition?.options) yield n.transition.options; yield n.expr; for (const kids of [n.pending, ...(n.then ? [n.then.children] : []), ...(n.catch ? [n.catch.children] : [])]) yield* expressions(kids) }
     else if (n.type !== 'text' && n.type !== 'raw') yield* unknown(n)
   }
+}
+
+/**
+ * What a @slot's params read: their defaults and computed keys, not the names they bind (#2069 review). Params that
+ * don't parse are read whole, as before: reading too much only keeps a name from being reported unused.
+ */
+function* paramReads(params: string): Generator<string> {
+  const code = `(${params}) => 0`
+  let ast: { body: { expression: { params: unknown[] } }[] }
+  try { ast = espree.parse(code, { ecmaVersion: 'latest', range: true } as never) as never } catch { yield params; return }
+  type N = { type: string; range: [number, number]; [k: string]: unknown }
+  const walk = function* (n: N | null | undefined): Generator<string> {
+    if (!n) return
+    if (n.type === 'AssignmentPattern') { yield* walk(n.left as N); yield code.slice(...(n.right as N).range) }
+    else if (n.type === 'ObjectPattern') for (const p of n.properties as N[]) {
+      if (p.type === 'RestElement') yield* walk(p.argument as N)
+      else { if (p.computed) yield code.slice(...(p.key as N).range); yield* walk(p.value as N) }
+    }
+    else if (n.type === 'ArrayPattern') for (const e of n.elements as N[]) yield* walk(e)
+    else if (n.type === 'RestElement') yield* walk(n.argument as N)
+  }
+  for (const p of ast.body[0]!.expression.params as N[]) yield* walk(p)
 }
 
 /**
@@ -57,12 +80,16 @@ function* unknown(value: unknown): Generator<string> {
   else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) if (k !== 'type') yield* unknown(v)
 }
 
-/** The text ESLint parses: the script where it is, everything else spaces (line breaks kept). */
-function blank(text: string, script?: { code: string; start: number }): string {
+/** The text ESLint parses: the scripts where they are (<script> and <script server>: #2068), everything else spaces (line breaks kept). */
+function blank(text: string, ...scripts: ({ code: string; start: number } | undefined)[]): string {
   const spaces = (s: string) => s.replace(/[^\r\n]/g, ' ')
-  if (!script) return spaces(text)
-  const end = script.start + script.code.length
-  return spaces(text.slice(0, script.start)) + script.code + spaces(text.slice(end))
+  let out = ''
+  let at = 0
+  for (const script of scripts.filter((x) => x !== undefined).sort((a, b) => a.start - b.start)) {
+    out += spaces(text.slice(at, script.start)) + script.code
+    at = script.start + script.code.length
+  }
+  return out + spaces(text.slice(at))
 }
 
 /** A template syntax error as ESLint reports a parsing error: at its line and column. */
@@ -80,11 +107,20 @@ export const parser = {
     } catch (err) {
       throw err instanceof ClarusError ? parsingError(err) : err
     }
-    const text = blank(code, parsed.script)
     const { parser: delegate, typeAware, typescript, ...rest } = options
     const parserOptions = { ecmaVersion: 'latest', sourceType: 'module', ...rest, range: true, loc: true, tokens: true, comment: true }
-    if (typeAware) return typeAwareParse(code, text, parsed, options.filePath ?? 'file.tscl', delegate, parserOptions, typescript as object | undefined)
-    const result = delegate?.parseForESLint ? delegate.parseForESLint(text, parserOptions) : { ast: (delegate ?? espree).parse!(text, parserOptions) }
+    const parseText = (text: string) => delegate?.parseForESLint ? delegate.parseForESLint(text, parserOptions) : { ast: (delegate ?? espree).parse!(text, parserOptions) }
+    // The server script is linted with the browser's, as one module (#2068). They are two modules to the compiler, so a
+    // name both declare (an import of each) is a redeclaration here: then the browser's alone, as before.
+    // ponytail: one parse of both; two parses with merged reports would lint each on its own.
+    let text = blank(code, parsed.script, parsed.serverScript)
+    let result
+    try { result = typeAware ? undefined : parseText(text) } catch (err) {
+      if (!parsed.serverScript) throw err
+      text = blank(code, parsed.script)
+    }
+    if (typeAware) return typeAwareParse(code, blank(code, parsed.script), parsed, options.filePath ?? 'file.tscl', delegate, parserOptions, typescript as object | undefined)
+    result ??= parseText(text)
     const scopeManager = (result.scopeManager as ScopeManager | undefined) ?? eslintScope.analyze(result.ast, { ecmaVersion: 2022, sourceType: 'module', ...(result.visitorKeys ? { childVisitorKeys: result.visitorKeys } : {}) })
     // ponytail: addGlobals is eslint-scope's (ESLint 9.x late and 10); older ones skip it, so no-undef may report them.
     scopeManager.addGlobals?.(globalsOf(parsed))
@@ -141,9 +177,10 @@ const usesVars: Rule.RuleModule = {
         const factories = [parsed.script, parsed.serverScript].flatMap((s) => s?.factoryRefs ?? [])
         const corpus = [...expressions(parsed.nodes), ...factories].join('\n')
         const scope = sourceCode.getScope(node)
-        // The module scope's names (a script is a module), and the global scope's for scripts parsed as scripts.
+        // The module scope's names (a script is a module), and the global scope's for scripts parsed as scripts. A name
+        // after a single `.` is a member; after `...` it's a spread of the name (#2069).
         for (const variable of [...scope.variables, ...(scope.childScopes[0]?.variables ?? [])]) {
-          if (new RegExp(`(?<![\\w$.])${variable.name.replace(/\$/g, '\\$')}(?![\\w$])`).test(corpus)) sourceCode.markVariableAsUsed(variable.name, node)
+          if (new RegExp(`(?<![\\w$])(?<!(?<!\\.)\\.)${variable.name.replace(/\$/g, '\\$')}(?![\\w$])`).test(corpus)) sourceCode.markVariableAsUsed(variable.name, node)
         }
       },
     }
@@ -177,18 +214,41 @@ const template: Rule.RuleModule = {
 
 // `let x = state(…)` (or shared(store)) is a signal the template assigns (`(click)="x++"`, `[(value)]="x.name"`), where
 // ESLint can't see: prefer-const's report on its declaration is dropped. The file itself is linted as it is.
-const texts = new Map<string, string>()
+// The declarations are read from the scripts' text (comments blanked), so a type (`let open: boolean = state(false)`)
+// or a line break before state( doesn't hide one (#2070); a report is dropped only at a declaration found so, by its
+// line and column, not for every `let` of the same name (#2070 review).
+const signals = new Map<string, Set<string>>()
+const SIGNAL = /\blet\s+([\w$]+)\s*(?::[^=;]*?)?=\s*(?:state|shared)\s*(?:<[^(]*>)?\s*\(/g // state<T>(…) too
+// ponytail: comments blanked by a regex, so `//` in a string blanks the rest of its line (a declaration after it on that
+// line is missed, and reported as before). Upgrade path: the parsed tree's declarators.
+const COMMENT = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g
+function signalsAt(text: string): Set<string> {
+  let parsed
+  try { parsed = parse(text, 'file.tscl') } catch { return new Set() } // the parser reports it
+  const at = new Set<string>()
+  for (const script of [parsed.script, parsed.serverScript]) {
+    if (!script) continue
+    const code = script.code.replace(COMMENT, (c) => c.replace(/[^\n]/g, ' '))
+    for (const m of code.matchAll(SIGNAL)) {
+      const offset = script.start + m.index + m[0].indexOf(m[1]!, 3)
+      const before = text.slice(0, offset)
+      const line = before.split('\n').length
+      at.add(`${line}:${offset - before.lastIndexOf('\n')}`)
+    }
+  }
+  return at
+}
 const processor: Linter.Processor = {
   meta: { name: '@clarusjs/eslint-plugin/tscl' },
   supportsAutofix: true,
   preprocess(text, filename) {
-    texts.set(filename, text)
+    signals.set(filename, signalsAt(text))
     return [text]
   },
   postprocess(messages, filename) {
-    const lines = (texts.get(filename) ?? '').split('\n')
-    texts.delete(filename)
-    return messages.flat().filter((m) => m.ruleId !== 'prefer-const' || !/^[\w$]+\s*=\s*(state|shared)\s*(<.*>)?\s*\(/.test(lines[m.line - 1]?.slice(m.column - 1) ?? '')) // state<T>(…) too
+    const at = signals.get(filename) ?? new Set()
+    signals.delete(filename)
+    return messages.flat().filter((m) => m.ruleId !== 'prefer-const' || !at.has(`${m.line}:${m.column}`))
   },
 }
 

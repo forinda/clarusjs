@@ -5,7 +5,7 @@ import { bindable, fragmentRoot, rootNodes } from '../compiler/parse.ts'
 import { ARIA, ELEMENT_ATTRS, extendedAttrs, HTML_ATTRS, knownElement, propertyOf, ROLES } from '../compiler/element-attrs.ts'
 import { autoImport, type ComponentNames } from '../compiler/components.ts'
 import { parseExpressionAt } from 'acorn'
-import { routeFromFile } from '../server/handler.ts'
+import { routeFromFile, segmentParam } from '../server/handler.ts'
 import { folderOf, PAGES, type Folder } from '../server/folders.ts'
 import { ClarusError } from '../compiler/errors.ts'
 import { TS as tsParser } from '../compiler/strip-types.ts'
@@ -90,7 +90,7 @@ type N = { type: string; start: number; end: number; [key: string]: any }
  * `layouts`: a page's folder and config layouts (#847), outermost first, as import specifiers (the plugin's root paths):
  * each top-level @slot fill is the innermost one's with its slot, as the build wraps it (#850).
  */
-export function generateTs(source: string, file: string, options: { loader?: string; componentSuffix?: string; components?: ComponentNames; layouts?: string[]; parsed?: ParsedFile } = {}): { code: string; mappings: Mapping[]; loaderSpan?: [number, number]; fills: Fill[]; events: Fill[] } {
+export function generateTs(source: string, file: string, options: { loader?: string; componentSuffix?: string; components?: ComponentNames; layouts?: string[]; parsed?: ParsedFile; /** @internal check: the specifier a component import is typed from, when not its own (#2022) */ importOf?: (from: string) => string | undefined } = {}): { code: string; mappings: Mapping[]; loaderSpan?: [number, number]; fills: Fill[]; events: Fill[] } {
   const parsed = options.parsed ?? parse(source, file)
   const outer = outerIndexIn(parsed.nodes) // an inner @for's $index on an outer list (#585), as the compiler reports it
   if (outer) throw new ClarusError(outer.message, file, source, outer.start)
@@ -255,7 +255,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // default stays the innermost layout's alone (the build never routes it outward: #1732 review)
   // exported: only a page with a top-level @slot fill reads it, and noUnusedLocals never reports an export (#1858)
   if (chain.length) emit(`export type ${alias(LAYOUT)}_S = ${chain.reduce((m, _, k) => (k ? `Omit<${m}, keyof ${alias(LAYOUT)}${k}_S | 'default'> & ${alias(LAYOUT)}${k}_S` : `${alias(LAYOUT)}0_S`), '')}\n`)
-  for (const imp of parsed.imports) emit(`import type { Inputs as ${alias(imp.name)}, Island as ${alias(imp.name)}_Is, Models as ${alias(imp.name)}_M, Events as ${alias(imp.name)}_E, Attrs as ${alias(imp.name)}_A, DomEvents as ${alias(imp.name)}_D, DomEventMap as ${alias(imp.name)}_DM, Slots as ${alias(imp.name)}_S } from ${JSON.stringify(`${imp.from}${options.componentSuffix ?? '.ts'}`)}\n`)
+  for (const imp of parsed.imports) emit(`import type { Inputs as ${alias(imp.name)}, Island as ${alias(imp.name)}_Is, Models as ${alias(imp.name)}_M, Events as ${alias(imp.name)}_E, Attrs as ${alias(imp.name)}_A, DomEvents as ${alias(imp.name)}_D, DomEventMap as ${alias(imp.name)}_DM, Slots as ${alias(imp.name)}_S } from ${JSON.stringify(options.importOf?.(imp.from) ?? `${imp.from}${options.componentSuffix ?? '.ts'}`)}\n`)
   for (const d of parsed.dataImports) {
     emit('import ')
     copy(d.clause, d.clauseStart)
@@ -1189,6 +1189,13 @@ export function viewsDeclaration(views: { file: string; source: string; parsed?:
  * under src/pages but scripts (.ts/.js, so .load.ts too), styles and data, and _-prefixed files (partials). Markdown
  * and other page sources count, though check only type-checks .tscl pages (#142).
  */
+// A route's params as the router reads them (#2024): only whole segments that are params ([my-id] and post-[slug] are
+// literal); [[...rest]] may be left out (its empty value is its folder)
+const paramKeys = (route: string): string[] => route.split('/').flatMap((seg) => {
+  const p = segmentParam(seg)
+  return p ? [`${p.key}${p.rest === 2 ? '?' : ''}: string`] : [] // keys are identifiers
+})
+
 export function routesDeclaration(files: string[], folders: Folder[] = PAGES): string {
   // ponytail: page sources are recognised by what they aren't; a stray asset under src/pages would become a route.
   const pageFolders = folders.filter((f) => !f.api)
@@ -1196,8 +1203,8 @@ export function routesDeclaration(files: string[], folders: Folder[] = PAGES): s
   const routes = [...new Set(pages.map((f) => routeFromFile(`/${f}`, folders)))].sort()
   const entries = routes.map((route) => {
     // [id], [...rest]: strings; [[...rest]] may be left out (its empty value is its folder)
-    const keys = [...route.matchAll(/\[(\[)?(?:\.\.\.)?([^\]]+)\]/g)].map((m) => `${m[2]}${m[1] ? '?' : ''}`)
-    return `    ${JSON.stringify(route)}: ${keys.length ? `{ ${keys.map((k) => `${k}: string`).join('; ')} }` : '{}'}`
+    const keys = paramKeys(route)
+    return `    ${JSON.stringify(route)}: ${keys.length ? `{ ${keys.join('; ')} }` : '{}'}`
   })
   return ['// Generated by clarusjs check: every page route → its params, for href() from clarusjs/navigation.', "declare module 'clarusjs/navigation' {", '  interface Routes {', ...entries, '  }', '}', 'export {}', ''].join('\n')
 }
@@ -1217,7 +1224,7 @@ export function routeTypesDeclarations(files: string[], endpoint: (file: string)
     const dir = f.slice(0, f.lastIndexOf('/'))
     const stem = f.slice(dir.length + 1).replace(/\.(load\.)?[^.]+$/, '')
     // [id], [...rest]: strings; [[...rest]] may be missing (its empty value is its folder)
-    const keys = [...`${dir}/${stem === 'index' ? '' : stem}`.matchAll(/\[(\[)?(?:\.\.\.)?([^\]]+)\]/g)].map((m) => `${m[2]}${m[1] ? '?' : ''}: string`)
+    const keys = paramKeys(`${dir}/${stem === 'index' ? '' : stem}`)
     if (!byDir.has(dir)) byDir.set(dir, new Map())
     byDir.get(dir)!.set(stem, keys.length ? `{ ${keys.join('; ')} }` : '{}')
   }

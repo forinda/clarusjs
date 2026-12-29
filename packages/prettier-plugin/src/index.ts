@@ -73,7 +73,8 @@ async function formatOnce(source: string, options: Options, textToDoc: TextToDoc
   // The compiler's reading of the file; one it rejects isn't formatted (its error is the reason).
   const parsed = parse(source, options.filepath ?? 'component.tscl')
   const { head, text, restore } = prepare(source, parsed)
-  const angular = { ...options, parser: 'angular' } as Options
+  // Line ends are the outer printer's (replaceEndOfLine): printed here with \n, or a CRLF file gets \r\r\n (#2066)
+  const angular = { ...options, parser: 'angular', endOfLine: 'lf' } as Options
   const formatted = text.trim()
     ? doc.printer.printDocToString(await textToDoc(text, angular), angular as Parameters<typeof doc.printer.printDocToString>[1]).formatted
     : ''
@@ -303,19 +304,24 @@ function prepare(source: string, parsed: ParsedFile): { head: string; text: stri
         }
         visit(n.children, false, rawText || n.tag === 'script' || n.tag === 'style', BLOCK_TAGS.has(n.tag) || OPTION_LISTS.has(n.tag))
       } else {
-        // @transition (…) { @if … } or { @for … }: Angular has no such block, so its header becomes @if (…) around a saved copy of
-        // it, as @await's do; the @if inside is the block's content.
-        if ((n.type === 'if' || n.type === 'for') && n.transition) {
-          const from = n.transition.start
+        // @transition (…) { @if … }, { @for … } or { @await … } (#2067): Angular has no such block, so its header becomes
+        // @if (…) around a saved copy of it, as @await's do; the block inside is the content.
+        const transition = (n.type === 'if' || n.type === 'for' || n.type === 'await') ? n.transition : undefined
+        const end = blockEnd(n.start)
+        if (!canLayout(n, nodes[k - 1], nodes[k + 1], edgeOk || topLevel) && end !== -1) {
+          // Kept as written; with a @transition around it, the whole wrapper, up to its own } (#2067 review)
+          const close = transition ? end + source.slice(end).search(/\S/) : -1
+          const from = transition && source[close] === '}' ? transition.start : n.start
+          const to = from === n.start ? end : close + 1
+          holds.push({ start: from, end: to, text: `${INLINE}${save(source.slice(from, to))}_` })
+          continue
+        }
+        if (transition) {
+          const from = transition.start
           const word = from + '@transition'.length
           const open = word + source.slice(word).search(/\S/)
           const end = source[open] === '(' ? parenEnd(open) + 1 : word
           edits.push({ start: from, end, text: `@if (${HEAD}${save(source.slice(from, end))}_)` })
-        }
-        const end = blockEnd(n.start)
-        if (!canLayout(n, nodes[k - 1], nodes[k + 1], edgeOk || topLevel) && end !== -1) {
-          holds.push({ start: n.start, end, text: `${INLINE}${save(source.slice(n.start, end))}_` })
-          continue
         }
         if (n.type === 'fill' && /^@slot\s*\(/.test(source.slice(n.start, n.start + 12))) {
           edits.push({ start: n.start, end: source.indexOf('(', n.start) + 1, text: SLOT })

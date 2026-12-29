@@ -235,8 +235,27 @@ export function projectRoots(root: string): { dir: string; apps: string[] }[] {
 }
 
 /** The project a file belongs to: the deepest project root holding it (an app in a folder, the folder), else the loose one. */
-export function pickProject(projects: Project[], path: string, loose: Project): Project {
+export function pickProject(projects: Project[], path: string, loose: Project, outside?: Map<string, Project>): Project {
   let best: Project | undefined
   for (const p of projects) if ((path === p.root || path.startsWith(p.root + sep)) && (!best || p.root.length > best.root.length)) best = p
-  return best ?? loose
+  return best ?? (outside ? outsideProject(path, loose, outside) : loose)
+}
+
+/**
+ * A file outside every workspace folder (VS Code opened on one file): the project of its own app, the nearest folder
+ * up with a package.json, indexed once and kept in `cache` (#2064). Its by-name components, aliases and layouts are
+ * that app's, not the server's working folder's. `loose` when it's in no app.
+ */
+export function outsideProject(path: string, loose: Project, cache: Map<string, Project>): Project {
+  let app: string | undefined
+  for (let dir = dirname(path); dir !== dirname(dir); dir = dirname(dir)) if (existsSync(join(dir, 'package.json'))) { app = dir; break }
+  if (!app) return loose
+  let project = cache.get(app)
+  if (!project) {
+    project = new Project(app, loose.compiler)
+    project.mapperServing = loose.mapperServing
+    void project.load() // reads synchronously: indexed when this returns
+    cache.set(app, project)
+  }
+  return project
 }

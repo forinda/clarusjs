@@ -311,3 +311,11 @@ test('#1918: @input name?: Type (optional without a default) is a directive, its
   expect(scopesOf(src, 'count')).toContain('variable.parameter.tscl')
   expect(scopesOf(src, 'number')).toContain('support.type.primitive')
 })
+
+test('#2019: a byte order mark before the first line\'s directive: still a directive', () => {
+  expect(scopesOf('\uFEFF@input title: string\n<p>{{ title }}</p>\n', 'input')).toContain('storage.type.tscl')
+})
+
+test('#2065: @extends input is a directive, as @layout none and @attrs are', () => {
+  expect(scopesOf('@extends input\n<input />\n', 'extends')).toContain('storage.type.tscl')
+})

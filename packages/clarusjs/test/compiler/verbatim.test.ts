@@ -49,3 +49,11 @@ test('verbatim on a component is a located build error', () => {
 test('an unclosed verbatim element is a located build error', () => {
   expect(compileError('<p>a</p>\n<pre verbatim>{{ x }}').message).toMatch(/^x\.tscl:2:1 .*unclosed <pre verbatim>/)
 })
+
+test('#2020: a verbatim element ends at its closing tag written with space before the > (as a formatter lays it out)', async () => {
+  const html = await render('<div><code verbatim>a &amp; {{ b }}</code\n  ><i>after</i> <code>c</code></div>')
+  expect(html).toContain('<i>after</i>')
+  expect(html).toContain('<code>c</code>')
+  expect(html).toContain('{{ b }}')
+  expect(await render('<div><PRE verbatim>x</Pre ><b>y</b></div>')).toContain('<b>y</b>')
+})

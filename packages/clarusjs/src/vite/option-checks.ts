@@ -121,3 +121,8 @@ export function folderLayoutWarnings(root: string, folders: Folder[], layouts: {
     .filter((f) => !hasLayout(f) && bare(f))
     .map((f) => ({ file: f.dir, severity: 'warning' as const, message: `${f.dir} has no +layout.tscl, unlike ${withLayout.dir}: its pages aren't wrapped by ${withLayout.dir}/+layout.tscl (layouts go by folder, guards by URL). Add ${f.dir}/+layout.tscl, or wrap every page with the layouts option: layouts: [{ layout: '/src/layouts/site.tscl' }]` }))
 }
+
+/** #2028: components.dirs are read under src/ only (the build and check scan src/): a folder elsewhere names nothing. */
+export function componentDirWarnings(file: string, dirs: string[] | undefined): OptionProblem[] {
+  return (dirs ?? []).filter((d) => !/^(\.\/)?src(\/|$)/.test(d.replace(/\\/g, '/'))).map((d) => ({ file, severity: 'warning' as const, message: `components.dirs: '${d}' is outside src/, where components are found: it names no component (move the folder under src/)` }))
+}

@@ -5,10 +5,10 @@
 
 export type Range = [number, number]
 /** folds (#879): each template block, its opener to its closing brace, and each {{-- --}} comment. */
-export type Scan = { blank: Range[]; styles: Range[]; scripts: Range[]; folds: { range: Range; comment?: true }[] }
+export type Scan = { blank: Range[]; styles: Range[]; scripts: Range[]; folds: { range: Range; comment?: true }[]; /** a `verbatim` element's content: text, as the compiler reads it (#2061) */ raw: Range[] }
 
 /** A line-start directive; group 1 is its keyword, `@` included (semantic tokens colour it). */
-export const DIRECTIVE = /^[ \t]*(@(?:import|input|model|event|context|layout|extends|attrs|type|interface))(?![\w$-])/
+export const DIRECTIVE = /^\uFEFF?[ \t]*(@(?:import|input|model|event|context|layout|extends|attrs|type|interface))(?![\w$-])/
 // As the compiler reads them: @if/@for/@slot need a space or `(` after (an email's @if.com isn't one); @else and
 // @empty only follow a block's closing brace.
 export const OPENER = /^@(?:(if|for|slot|await)(?=[\s(])|(transition)(?=[\s({]))/ // @transition { … }: no arguments
@@ -93,6 +93,7 @@ function tag(s: string, i: number, out: Scan): { end: number; depth: number } {
   const closing = m[1] === '/'
   const name = m[2]!.toLowerCase()
   let j = i + m[0].length
+  let verbatim = false
   while (j < s.length && s[j] !== '>') {
     j = skipSpace(s, j)
     if (s[j] === '>' || (s[j] === '/' && s[j + 1] === '>')) break
@@ -100,6 +101,7 @@ function tag(s: string, i: number, out: Scan): { end: number; depth: number } {
     while (j < s.length && !/[\s=>]/.test(s[j]!) && !(s[j] === '/' && s[j + 1] === '>')) j++
     const attr = s.slice(start, j)
     if (j === start) { j++; continue }
+    if (attr === 'verbatim') verbatim = true
     j = skipSpace(s, j)
     if (s[j] !== '=') continue
     j = skipSpace(s, j + 1)
@@ -114,6 +116,14 @@ function tag(s: string, i: number, out: Scan): { end: number; depth: number } {
   j = Math.min(j + 1, s.length)
   const selfClosing = s[j - 2] === '/' || VOID.has(name)
   if (closing) return { end: j, depth: -1 }
+  // A verbatim element's content is text up to its closing tag (any case, space before the >), as the compiler reads it
+  // (<script> and <style> are read as such first, verbatim or not, as the compiler does: #2061 review)
+  if (verbatim && !selfClosing && name !== 'script' && name !== 'style') {
+    const close = new RegExp(`</${name}\\s*>`, 'i').exec(s.slice(j))
+    const bodyEnd = close ? j + close.index : s.length
+    out.raw.push([j, bodyEnd])
+    return { end: bodyEnd, depth: 1 }
+  }
   if ((name !== 'script' && name !== 'style') || selfClosing) return { end: j, depth: selfClosing ? 0 : 1 }
   const close = new RegExp(`</${name}(?=[\\s/>])`, 'i').exec(s.slice(j))
   const bodyEnd = close ? j + close.index : s.length
@@ -138,7 +148,7 @@ function blockHead(s: string, i: number, j: number, condition: boolean): { end: 
 
 /** The ranges to blank, and the `<style>` bodies (for their CSS views). */
 export function scan(s: string): Scan {
-  const out: Scan = { blank: [], styles: [], scripts: [], folds: [] }
+  const out: Scan = { blank: [], styles: [], scripts: [], folds: [], raw: [] }
   const blocks: number[] = [] // open template blocks, each with the element depth it opened at
   const opens: number[] = [] // where each open block starts, for folding
   let depth = 0 // open elements
@@ -254,8 +264,8 @@ export type Tag = { name: string; start: number; end: number }
  */
 export function tagsIn(text: string, markdown = false): Tag[] {
   const source = markdown ? blankFences(text) : text
-  const { blank, styles } = scan(source)
-  const view = blankOut(source, [...blank, ...styles])
+  const { blank, styles, raw } = scan(source)
+  const view = blankOut(source, [...blank, ...styles, ...raw])
   const out: Tag[] = []
   for (let i = view.indexOf('<'); i !== -1; i = view.indexOf('<', i + 1)) {
     if (view.startsWith('<!--', i)) { const e = view.indexOf('-->', i + 4); if (e === -1) break; i = e + 2; continue }

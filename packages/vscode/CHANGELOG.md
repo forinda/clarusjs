@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Format Document on a file with Windows line ends (CRLF) keeps `\r\n` and is stable, and `@transition` around an `@await` formats (#2066, #2067).
+- Moving a folder of components, or a Markdown page, updates the imports that reach it (#2062).
+- A file opened outside the workspace folders gets its own app's components, not false errors (#2064).
+- Format Document in a monorepo app uses the Prettier config at the workspace root (#2063).
+- `@extends input` is highlighted as a directive, and template syntax inside an HTML comment is no longer coloured (#2065).
+- Rename and references leave code samples in `verbatim` elements alone, and their content is no longer coloured as template syntax (#2061).
+- The context warning names a component by its tag as written (`<menu-item>`), and a `components.dirs` folder outside `src/` is reported (#2028).
+- The `attribute-name` quick fix no longer writes an attribute the element already has (`className` beside `class`): the warning says to remove it (#2025).
+- A component imported by a relative path from outside `src/` is type-checked, not reported as a missing module (#2022).
+- A `verbatim` element's closing tag may have space before its `>` (as Format Document lays it out), so formatting no longer changes what follows a code sample (#2020).
+- A file saved with a UTF-8 byte order mark reads as without one: its first line's directive is highlighted and checked, not a false "one root element" error (#2019).
 - A `<cl-head>` inside an interactive component's `@if`, `@for` or `@await` is a warning at the tag: when the browser renders that block again, its tags land in the body, not `<head>` (#1955).
 - `[(value)]` on `<input type="file">` is an error at the binding: a file field's value is a fake path; read its files in `(change)` (#1932).
 - `@input name?: Type` (an optional input without a default) is highlighted as a directive and checked as optional (#1918).
