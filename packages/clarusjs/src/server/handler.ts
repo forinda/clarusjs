@@ -492,6 +492,17 @@ type Route = { path: string; file: string; keys: string[]; regex: RegExp; rest: 
 const PARAM = /^\[([A-Za-z_$][\w$]*)\]$/
 /** A catch-all segment (#1347): [...rest] (group 1: one or more segments) or [[...rest]] (group 2: zero or more). */
 const REST = /^\[(?:\.\.\.([A-Za-z_$][\w$]*)|\[\.\.\.([A-Za-z_$][\w$]*)\])\]$/
+/**
+ * A literal segment as a RegExp source matching it as a pathname has it (#1938): a character the URL parser
+ * percent-encodes in a path (non-ASCII, space, `"#<>?^\`{}`, controls) as itself or encoded (its UTF-8 bytes, hex in either
+ * case), as a browser sends `café` and `a b`. Every other character only as itself: an escape the parser leaves alone
+ * (`%40` for `@`) is another path to a proxy or a host rule matching the path as sent, so it names no page.
+ */
+const literal = (seg: string): string => [...seg].map((c) => {
+  if (c.charCodeAt(0) < 128 && !/[\0-\x20"#<>?^`{}\x7f]/.test(c)) return c.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
+  const hex = [...new TextEncoder().encode(c)].map((b) => '%' + [...b.toString(16).padStart(2, '0')].map((d) => (/\d/.test(d) ? d : `[${d}${d.toUpperCase()}]`)).join('')).join('')
+  return `(?:${c.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}|${hex})`
+}).join('')
 /** One or more non-empty segments: what a catch-all takes. */
 const SEGMENTS = '[^/]+(?:/[^/]+)*'
 
@@ -507,7 +518,7 @@ function compile(path: string, file?: string): { keys: string[]; regex: RegExp; 
   let source = ''
   for (const seg of path.split('/').slice(1)) {
     const param = segmentParam(seg)
-    if (!param) source += `/${seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`
+    if (!param) source += `/${literal(seg)}`
     else {
       keys.push(param.key)
       rest = param.rest

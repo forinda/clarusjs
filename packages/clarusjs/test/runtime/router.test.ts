@@ -654,3 +654,17 @@ test('#1935: the data request keeps the query, for a guarded route whose load() 
   await show(...at('http://x/app/7?q=shoes&page=2'), now, undefined, load)
   expect(get).toHaveBeenCalledWith('/app/7/__data.json?q=shoes&page=2', { signal: undefined, redirect: 'manual' })
 })
+
+test('#1938: matchRoute: a literal segment with non-ASCII characters or a space matches its encoded form', () => {
+  const routes = [{ p: '/café', r: 'cafe' }, { p: '/a b/[id]', r: 'ab' }]
+  expect(matchRoute(routes, '/caf%C3%A9')?.r).toBe('cafe')
+  expect(matchRoute(routes, '/caf%c3%a9')?.r).toBe('cafe')
+  expect(matchRoute(routes, '/a%20b/7')).toEqual({ r: 'ab', params: { id: '7' } })
+  expect(matchRoute(routes, '/cafe')).toBeUndefined()
+})
+
+test('#1938: matchRoute: an escape the URL parser would not write (%40 for @) names no page, as on the server', () => {
+  const routes = [{ p: '/@ada', r: 'ada' }]
+  expect(matchRoute(routes, '/@ada')?.r).toBe('ada')
+  expect(matchRoute(routes, '/%40ada')).toBeUndefined()
+})
