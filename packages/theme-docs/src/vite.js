@@ -152,12 +152,16 @@ export function themeDocs(options = {}) {
     resolveId(id, importer) {
       if (id === ID) return '\0' + ID
       if (id === VERSIONS_ID) return '\0' + VERSIONS_ID
-      // A theme file's import of a part the site replaced (the layout's ./parts/x.tscl, the header's ./mega-menu.tscl):
-      // the site's file. The query (?render: the layout rendered in the browser) stays on the site's file.
-      if (overrides.size && importer && /^\.\.?\//.test(id)) {
+      // An import of a part the site replaced (the layout's ./parts/x.tscl, the header's ./mega-menu.tscl, an ejected
+      // header's @clarusjs/theme-docs/parts/mega-menu.tscl): the site's file, unless it is that file's own import of
+      // the part (a replacement wrapping the theme's). The query (?render: the layout rendered in the browser) stays
+      // on the site's file.
+      const pkg = /^@clarusjs\/theme-docs\/parts\/([\w.-]+\.tscl)(?:\?|$)/.exec(id)
+      if (overrides.size && importer && (pkg || /^\.\.?\//.test(id))) {
         const [path, query] = id.split('?', 2)
-        const file = overrides.get(real(resolve(dirname(importer.replace(/\?.*$/, '')), /** @type {string} */ (path))))
-        if (file) return query === undefined ? file : `${file}?${query}`
+        const from = importer.replace(/\?.*$/, '')
+        const file = overrides.get(real(pkg ? join(PARTS_DIR, /** @type {string} */ (pkg[1])) : resolve(dirname(from), /** @type {string} */ (path))))
+        if (file && real(file) !== real(from)) return query === undefined ? file : `${file}?${query}`
       }
       return undefined
     },
