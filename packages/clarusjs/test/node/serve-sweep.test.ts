@@ -133,3 +133,17 @@ export default { fetch: h.fetch, isServerPath: h.isServerPath, serverRoutes: h.s
   err.mockRestore()
   expect(g.__probeErrors.map(String)).toEqual([])
 })
+
+test('#2003 an ORIGIN that is not a URL stops startup naming it, instead of a 500 on every server route', async () => {
+  const root = dist({ 'index.html': '<p>x</p>' }, appWithCookie)
+  const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+  let failed: unknown
+  let status = 0
+  try {
+    const base = await listen(root, { origin: 'example.com' })
+    status = (await raw(base, '/api/login')).status
+  } catch (e) { failed = e }
+  err.mockRestore()
+  expect(status, 'served').not.toBe(500)
+  expect(String(failed)).toMatch(/origin/i)
+})

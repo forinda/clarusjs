@@ -121,6 +121,12 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
   const rules = readHeaders(client)
   const realClient = realpathSync(client)
   const origin = options.origin ?? process.env.ORIGIN ?? app?.site
+  // Every request URL is built on it: one that isn't a URL (example.com, no scheme) stops startup, not 500s each route (#2003)
+  if (origin) {
+    let ok = false
+    try { ok = /^https?:$/.test(new URL(origin).protocol) } catch {}
+    if (!ok) throw new Error(`clarusjs serve: the origin ${JSON.stringify(origin)} (${options.origin !== undefined ? 'the origin option' : process.env.ORIGIN !== undefined ? 'ORIGIN' : 'site.url'}) is not a URL: write it with its scheme, as https://example.com`)
+  }
   const env = process.env.ALLOWED_HOSTS
   const allowedHosts = options.allowedHosts ?? (env === '*' || env === 'true' ? true : env?.split(',') ?? [])
 
