@@ -113,3 +113,22 @@ test('review: an applied storage event is not written back even when its effects
   await flush()
   expect(localStorage.getItem('p-batch')).toBe('[0,"sepia"]')
 })
+
+test('#1901: a value JSON cannot hold (a BigInt, a cycle) keeps the store working, unsaved, with a warning', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    const big = persist(state(1n), 'p-big')
+    expect(big.get()).toBe(1n)
+    big.set(2n)
+    await flush()
+    expect(big.get()).toBe(2n)
+    expect(localStorage.getItem('p-big')).toBeNull()
+    const loop: { self?: unknown } = {}
+    loop.self = loop
+    const cyc = persist(state<object>({}), 'p-cyc')
+    expect(() => cyc.set(loop)).not.toThrow()
+    await flush()
+    expect(warn.mock.calls.map((c) => String(c[0]))).toEqual(expect.arrayContaining([expect.stringContaining('p-big'), expect.stringContaining('p-cyc')]))
+  } finally { warn.mockRestore() }
+})
+

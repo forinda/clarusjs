@@ -73,12 +73,15 @@ export function persist<T>(store: Signal<T>, key: string, options: PersistOption
   else if (raw != null) try { jar ? (document.cookie = `${key}=; path=/; max-age=0`) : area?.removeItem(key) } catch {} // another version's: dropped
   // The text already in storage, not written again: first the restored (or initial) value, then another tab's change,
   // applied (or its removal). Text, not a flag, so the write is skipped also when the effect runs later (in a batch).
-  let applied: string | undefined = JSON.stringify([version, store.get()])
+  // #1901: a value JSON can't hold (a BigInt, a cycle) stays the store's, unsaved, and development says why
+  const dev = (import.meta as { env?: { DEV?: boolean } }).env?.DEV
+  const json = (v: unknown) => { try { return JSON.stringify([version, v]) } catch (x) { if (dev) console.warn(`[clarusjs] persist(): "${key}" isn't saved: ${(x as Error).message}`) } }
+  let applied: string | undefined = json(store.get())
   effect(() => {
-    const text = JSON.stringify([version, store.get()])
+    const text = json(store.get())
     const echo = text === applied // a stale one (an event that changed nothing) is the current value: a change differs
     applied = undefined
-    if (echo) return
+    if (echo || text === undefined) return
     try {
       if (!jar) area?.setItem(key, text)
       else document.cookie = `${key}=${encodeURIComponent(text)}; path=/; max-age=${options.maxAge ?? 31_536_000}; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`
@@ -88,7 +91,7 @@ export function persist<T>(store: Signal<T>, key: string, options: PersistOption
     // A key of null: the other tab cleared the storage
     if ((e.key === key || e.key === null) && e.storageArea === area) {
       const v = (read(e.newValue, version) ?? { v: initial }).v as T
-      applied = JSON.stringify([version, v])
+      applied = json(v)
       store.set(v)
     }
   })
