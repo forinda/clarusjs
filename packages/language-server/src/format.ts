@@ -41,10 +41,11 @@ export async function loadFormatter(root: string, trusted: boolean, log: (messag
         const info = await prettier.getFileInfo(path, { ignorePath: [join(root, '.gitignore'), join(root, '.prettierignore')], resolveConfig: false })
         if (info?.ignored) return text
         await prettier.clearConfigCache()
-        // Only a config inside the trusted folder: Prettier also looks in parent folders, and a config's plugins run.
+        // Only a config inside the trusted folder (a monorepo's root config too, as `prettier --write` finds it: #2063):
+        // Prettier also looks in parent folders, and a config's plugins run.
         const file: string | null = await prettier.resolveConfigFile(path)
         // No config inside it: an empty one in its place, so .editorconfig still applies but no search reaches parents.
-        const inside = file && file.startsWith(root + sep) ? file : undefined
+        const inside = file && (file.startsWith(root + sep) || file.startsWith(boundary + sep)) ? file : undefined
         const config = (await prettier.resolveConfig(path, { config: inside ?? emptyConfig(), editorconfig: true })) ?? {}
         // Plugins named in the config, from the config's folder (Prettier would look in the server's working folder);
         // the clarusjs plugin is added from the project either way.
