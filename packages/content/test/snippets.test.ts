@@ -99,3 +99,25 @@ test('includes: reference definitions are rebased; links in fenced examples are 
   expect(out).toContain('href="../../parts/target.md"')
   expect(out.replace(/<[^>]+>/g, '')).toContain('[Link](./target.md)')
 })
+
+test('#2049 a CRLF page expands its <<< snippets and <!-- @include: -->s, as an LF one does', () => {
+  const { render } = app({
+    'src/pages/p.md': '# T\r\n\r\n<<< ./a.ts\r\n\r\n<<< ./a.ts#setup{ts} [setup.ts]\r\n\r\n<!-- @include: ./part.md -->\r\n\r\nafter\r\n',
+    'src/pages/a.ts': source,
+    'src/pages/part.md': 'Included text\n',
+  })
+  const out = render('src/pages/p.md')
+  expect(out).not.toContain('&lt;&lt;&lt;')
+  expect(out).not.toContain('@include')
+  expect(out).toContain('setup.ts')
+  expect(out).toContain('Included text')
+  expect(out).toContain('after')
+})
+
+test('#2049 a CRLF snippet file has its #regions found, and its lines come without the \\r', () => {
+  const { render } = app({ 'src/pages/p.md': '<<< ./a.ts#one\n', 'src/pages/a.ts': '// #region one\r\nexport const a = 1\r\n// #endregion\r\nlater()\r\n' })
+  const out = render('src/pages/p.md')
+  expect(out).toContain('export')
+  expect(out).not.toContain('later')
+  expect(out).not.toContain('\r')
+})
