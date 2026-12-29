@@ -47,14 +47,14 @@ Goes to `to`, as a link click would: the page's navigator swaps or renders the n
 
 ### Parameters
 
-- **`to`**: the address. A root-relative path (`/account`) gets the site's [base](/guide/deploy#a-site-under-a-path), unless it's already under it (as `href()`'s are).
+- **`to`**: the address. A root-relative path (`/account`) gets the site's [base](/guide/deploy#a-site-under-a-path), unless it's already under it (as `href()`'s are). It must be an `http:` or `https:` address, or one relative to the page {since=0.43.1}: any other scheme (`javascript:`, `data:`) is refused, so an address taken from a query parameter, such as `?next=`, can't run script in the page.
 - **`options.replace`**: replace the current history entry instead of adding one.
 - **`options.state`**: history state for the new entry, read back with `navigationState()`. It needs the Navigation API: where a browser has none, `navigate()` is a plain page load, which carries no state (development warns once), so keep what the next page must have in the URL.
 - **`options.scroll`**: `false` keeps the scroll position; by default the new page starts at the top (or at its `#hash`), and Back and Forward restore where the visitor was.
 
 ### Returns
 
-A promise that resolves once the new page is shown. It also resolves when the navigation is cancelled, or a newer one replaces it: check `currentUrl` when that matters. It rejects when the navigation fails.
+A promise that resolves once the new page is shown. It also resolves when the navigation is cancelled, or a newer one replaces it: check `currentUrl` when that matters. It rejects when the navigation fails. It rejects with a `TypeError`, going nowhere, when `to` has another scheme.
 
 ### Caveats
 

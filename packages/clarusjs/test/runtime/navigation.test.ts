@@ -674,3 +674,23 @@ test('#903·8: kept elements are named match-element while the transition runs, 
   delete (document as { startViewTransition?: unknown }).startViewTransition
   document.body.innerHTML = ''
 })
+
+// #1887: an address from a query parameter or a guard can't run script or load data in the page.
+test('navigate() goes only to http and https addresses, with the Navigation API and without it', async () => {
+  const navigation = new FakeNavigation()
+  vi.stubGlobal('navigation', navigation)
+  const { navigate } = await import('../../src/runtime/navigation.ts')
+  const refused = ['javascript:alert(1)', ' JavaScript:alert(1)', 'java\tscript:alert(1)', '\u0001javascript:x', 'data:text/html,<b>x</b>', 'vbscript:x', new URL('javascript:x')]
+  for (const to of refused) await expect(navigate(to), String(to)).rejects.toThrow(/only http and https/)
+  await navigate('/ok')
+  await navigate('https://other.test/x')
+  await navigate('?q=1')
+  expect(navigation.calls.map(([url]) => url)).toEqual(['/ok', 'https://other.test/x', '?q=1'])
+  vi.unstubAllGlobals()
+  vi.resetModules()
+  const assign = vi.fn()
+  vi.stubGlobal('location', { href: 'http://localhost:3000/', assign, replace: assign })
+  const plain = await import('../../src/runtime/navigation.ts')
+  await expect(plain.navigate('javascript:alert(1)')).rejects.toThrow(/only http and https/)
+  expect(assign).not.toHaveBeenCalled()
+})

@@ -189,6 +189,10 @@ let stateWarned = false
 export async function navigate(to: string | URL, options: { replace?: boolean; state?: unknown; scroll?: boolean; focus?: boolean } = {}): Promise<void> {
   if (!browser) return
   if (typeof to === 'string') to = addBase(siteBase(), to) // a path without the site's base, as everywhere
+  // #1887: an address from a query parameter or a guard never runs script or loads data in the page. The URL parser
+  // drops the tabs, newlines and leading control characters a browser ignores in a scheme, so `java\tscript:` is caught.
+  const { protocol } = new URL(String(to), location.href)
+  if (protocol != 'http:' && protocol != 'https:') throw new TypeError(`navigate(): only http and https addresses, not ${protocol}`)
   const scroll = options.scroll ?? true
   // A #hash in this page scrolls to its target as the URL changes, and no navigator sees it (never a page load):
   // scroll: false makes that scroll a jump (a smooth one can't be cancelled) and puts the position back at once,
