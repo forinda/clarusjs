@@ -25,7 +25,7 @@ export type Resource<T> = {
   refetch(): Promise<void>
   /** Cancel the run in flight: back to idle, the value kept, no error and no callbacks (a cancel isn't a failure). */
   abort(): void
-  /** Set the shown value (e.g. optimistically, before a POST); the next run overwrites it. Keyed: its cache entry. */
+  /** Set the shown value (e.g. optimistically, before a POST); the next run overwrites it, not one already in flight (the newest write wins). Keyed: its cache entry. */
   mutate(value: T): void
   /** The first answer (`value`), or the first run's error. On the server, `initial`. In handlers, not top level. */
   ready(): Promise<T | undefined>
@@ -161,6 +161,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
   const tick = state(0) // refetch(): makes the effect run again, so the fetcher's signals are tracked anew
   let controller: AbortController | undefined
   let runs = 0
+  let wrote = 0 // the run a mutate() came during: its answer is older than that write (#1921), as a keyed one is
   let pending: Promise<void> = Promise.resolve()
   let stop: (() => void) | undefined
   let disposed = false
@@ -253,7 +254,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
       // comes first; the request itself goes on for the other resources and the cache.
       return (keyed ? Promise.race([out as Promise<T>, aborted(signal)]) : retrying(out, () => fetcher({ signal }), signal)).then(
         // An async "not ready" resolves to undefined: keep the value.
-        (v) => { if (latest()) { if (!keyed && v !== undefined) value.set(v); loading.set(false); busy = false; if (v !== undefined) settled(options, true, v) } },
+        (v) => { if (latest()) { if (!keyed && v !== undefined && wrote !== id) value.set(v); loading.set(false); busy = false; if (v !== undefined) settled(options, true, v) } },
         // Aborted (a timeout here): its reason, whatever the client threw for it (axios: CanceledError).
         (e) => { if (latest()) { const err = signal.aborted ? signal.reason : e; error.set(err); loading.set(false); busy = false; settled(options, false, undefined, err) } },
       )
@@ -311,7 +312,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
       loading.set(false)
     },
     // Server: unchanged. Keyed: writes the entry.
-    mutate(v) { if (browser) { if (entry) store(entry, v, ++entry.seq); else value.set(v) } },
+    mutate(v) { if (browser) { if (entry) store(entry, v, ++entry.seq); else { wrote = runs; value.set(v) } } },
     async ready() {
       for (let p; p !== pending; ) { p = pending; await p } // until no newer run started meanwhile
       const s = SSR ? seeded() : undefined

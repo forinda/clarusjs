@@ -48,7 +48,7 @@ A `Resource<T>`:
 - **`error`**: the last run's error, or `undefined`. It's cleared when a run starts.
 - **`refetch()`**: run now, cancelling a run in flight. Returns a promise that settles when this run ends (with its retries), or when a newer run replaces it.
 - **`abort()`**: cancel the run in flight. `loading` goes back to `false`, `value` stays, `error` stays empty, and no callback runs. A keyed request still fills the cache for other resources.
-- **`mutate(value)`**: show `value` now, for example an optimistic update. The next run replaces it.
+- **`mutate(value)`**: show `value` now, for example an optimistic update. The next run replaces it. The answer to a request already in flight doesn't: it is older than your write, so it is dropped (keyed or not).
 - **`ready()`**: a promise of the first answer. It resolves with `value` once there is one (at once if there already is), or rejects with the first run's error. On the server it resolves with `initial`. Use it in an event handler or an async function: a script's top level can't `await`.
 
 ### Caveats
