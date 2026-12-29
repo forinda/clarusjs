@@ -783,17 +783,22 @@ export function createHandler(
   }
   const data = options.data ?? {}
   const guards = options.guards ?? {}
-  const heard = new WeakSet<object>()
+  // The errors each request reported, by its store (or the request): once per request, not once per error object (#1999)
+  const heard = new WeakMap<object, WeakSet<object>>()
   /** An unexpected error, to handleError() (src/server.ts) when there is one. Never throws: the answer is decided already. */
   async function report(error: unknown, request: Request, locals: Locals): Promise<void> {
     const failed = stores.getStore()
     if (failed?.has(TRACE) && !failed.has(FAILED_WITH)) failed.set(FAILED_WITH, error) // for handleTrace(): the first
     const hook = options.hooks?.handleError
     if (!hook) return
-    // Once per error: in development one thrown under handle()'s resolve() comes up through handle() too.
+    // Once per error and request: in development one thrown under handle()'s resolve() comes up through handle() too;
+    // two requests failing with one error object (a rejected shared promise) are each heard (#1999)
     if (error !== null && typeof error === 'object') {
-      if (heard.has(error)) return
-      heard.add(error)
+      const key: object = failed ?? request
+      const seen = heard.get(key) ?? new WeakSet<object>()
+      heard.set(key, seen)
+      if (seen.has(error)) return
+      seen.add(error)
     }
     try {
       await hook({ error, request, locals })
