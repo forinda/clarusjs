@@ -454,7 +454,7 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
       },
       (e) => {
         const err = signal.aborted ? signal.reason : e // a timeout or cancel, whatever the client threw (axios: CanceledError)
-        done(false)
+        done(signal.aborted) // #1921: cancelled or timed out, it may have reached the server: the key is fetched again
         if (mine()) { end(() => error.set(err)); settled(options, false, undefined, err, input) }
         throw err
       },

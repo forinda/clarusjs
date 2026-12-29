@@ -119,3 +119,16 @@ test("#1920: an update() or key() that throws: run() resolves undefined, error a
   expect(r.value).toBe(10)
   expect(errors.map(String)).toEqual(['Error: bad update', 'Error: bad key', 'Error: server said no'])
 })
+
+test('#1921: a cancelled optimistic call (abort, its island gone) fetches the key again: the server may have applied it', async () => {
+  const { r, like, fetches, setServer } = setup()
+  await flush()
+  const p = like.run(1)
+  expect(r.value).toBe(11)
+  setServer(11) // the request reached the server before the cancel
+  like.abort()
+  await p
+  await flush()
+  expect(r.value).toBe(11)
+  expect(fetches()).toBe(2)
+})
