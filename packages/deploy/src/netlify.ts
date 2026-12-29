@@ -204,5 +204,7 @@ function netlifyConfig(serverRoutes: AdapterRoute[], fragments: boolean, prefix:
   // A redirect's path is left out of the function, so its _redirects rule answers, unless a server route serves it:
   // the function always ran first there, and a conditional rule (Country=us) only covers some of its requests.
   const excluded = redirects.filter((from) => !serverRoutes.some((r) => overlaps(from, r)))
-  return { path: [...path, '/*'], ...(excluded.length ? { excludedPath: excluded } : {}), preferStatic: true }
+  // As URLPatterns: a :name segment and * stay patterns, the rest is literal (/c++, /wiki/Foo_(bar)) (#2055)
+  const patterns = excluded.map((from) => from.split('/').map((seg) => seg === '*' || /^:\w+$/.test(seg) ? seg : literal(seg)).join('/'))
+  return { path: [...path, '/*'], ...(patterns.length ? { excludedPath: patterns } : {}), preferStatic: true }
 }
