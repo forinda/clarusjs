@@ -96,13 +96,13 @@ export async function swap(
   const scripts = [...next.querySelectorAll('script')]
   document.title = doc.title
   // Its keyed head tags in place of the old page's (#849 P8): description, canonical, og:*… (the site's viewport stays)
-  const HEAD = 'meta[name]:not([name=viewport],[name=cl-build]),meta[property],link[rel=canonical]'
+  // and its hreflang alternates, as canonical is (#1945)
+  const HEAD = 'meta[name]:not([name=viewport],[name=cl-build]),meta[property],link[rel=canonical],link[rel=alternate][hreflang]'
   document.head.querySelectorAll(HEAD).forEach((e) => e.remove())
   document.head.append(...doc.head.querySelectorAll(HEAD))
-  // The new page's language and direction (#904), none if it sets none.
+  // The new page's language and direction (#904), none if it sets none: no attribute, not lang="" (#1945).
   const h = document.documentElement
-  h.lang = doc.documentElement.lang
-  h.dir = doc.documentElement.dir
+  for (const a of ['lang', 'dir']) { const v = doc.documentElement.getAttribute(a); v ? h.setAttribute(a, v) : h.removeAttribute(a) }
   old.before(next)
   kept.forEach((at, live) => {
     const p = at.parentNode as Node & { moveBefore?: Node['insertBefore'] }

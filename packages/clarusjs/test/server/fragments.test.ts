@@ -145,3 +145,11 @@ test('#849 P8 review: a description whose text says charset is carried (only a c
   expect(text).toContain('<meta name="description" content="A charset guide">')
   expect(text).not.toContain('utf-8')
 })
+
+test("#1945: a fragment carries the page's hreflang alternates, not its other links", async () => {
+  const html = '<html><head><title>A</title><link rel="alternate" hreflang="fr" href="/fr/a"><link rel="alternate" type="application/rss+xml" href="/feed.xml"><link rel="icon" href="/i.png"></head><body><h1>A</h1></body></html>'
+  const h = createHandler({ '/src/pages/index.tscl': page(html) }, { fragments: true })
+  const text = await (await h.fetch(new Request('http://x/index.frag.html'))).text()
+  expect(text).toContain('<link rel="alternate" hreflang="fr" href="/fr/a">')
+  expect(text).not.toMatch(/feed\.xml|i\.png/)
+})

@@ -198,13 +198,15 @@ function headOf(html: string, mask: (html: string) => string): [number, number] 
 
 /**
  * The head tags a page's fragment carries (#849 P8): its meta tags by name (not the viewport, the site's, or cl-build,
- * the fragment's own) or property, and its canonical link. Fragment navigation puts them in for the old page's, so
+ * the fragment's own) or property, its canonical link and its hreflang alternates. Fragment navigation puts them in for the old page's, so
  * a description, canonical or og:* tag never stays from the page before.
  */
 export function fragmentTags(html: string, mask: (html: string) => string): string {
   const at = headOf(html, mask)
   if (!at) return ''
-  return spansOf(html.slice(...at), mask).map((t) => t.text).filter((t) => /^(meta:(name|property)|link:canonical)/.test(key(t) ?? '') && !/^meta:name:(viewport|cl-build)( |$)/i.test(key(t)!)).join('')
+  // hreflang alternates too (#1945): the next page's languages, not the last one's
+  const alternate = (t: string) => /^<link\b/i.test(t) && /\srel\s*=\s*["']?alternate\b/i.test(t) && /\shreflang\s*=/i.test(t)
+  return spansOf(html.slice(...at), mask).map((t) => t.text).filter((t) => alternate(t) || (/^(meta:(name|property)|link:canonical)/.test(key(t) ?? '') && !/^meta:name:(viewport|cl-build)( |$)/i.test(key(t)!))).join('')
 }
 
 /**

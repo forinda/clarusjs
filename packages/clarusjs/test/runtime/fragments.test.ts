@@ -468,3 +468,17 @@ test("#1943: an <svg>'s <title> in the swapped region is kept (the icon's access
   await swap(new URL('http://x/m'), async () => new Response(`<title>M</title><p>${icon}</p>`))
   expect([...document.body.querySelectorAll('title')].map((t) => t.textContent)).toEqual(['Close']) // the svg's only
 })
+
+test('#1945: a page with no lang or dir leaves none on <html>, not lang=""; hreflang alternates follow the page', async () => {
+  const root = document.documentElement
+  root.setAttribute('lang', 'en')
+  root.setAttribute('dir', 'ltr')
+  document.head.innerHTML = '<link rel="alternate" hreflang="fr" href="/fr/a"><link rel="icon" href="/i.png">'
+  try {
+    document.body.innerHTML = '<h1>Old</h1>'
+    await swap(new URL('http://x/b'), async () => new Response('<head><title>B</title><link rel="alternate" hreflang="de" href="/de/b"></head><body><h1>B</h1></body>'))
+    expect([root.hasAttribute('lang'), root.hasAttribute('dir')]).toEqual([false, false])
+    expect([...document.head.querySelectorAll('link[hreflang]')].map((l) => l.getAttribute('hreflang'))).toEqual(['de'])
+    expect(document.head.querySelector('link[rel=icon]')).not.toBeNull()
+  } finally { root.removeAttribute('lang'); root.removeAttribute('dir'); document.head.innerHTML = '' }
+})

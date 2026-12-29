@@ -678,3 +678,13 @@ test('#1944: swapIn: repeated article:tag metas stay, each one; a single og:titl
   expect(tags()).toEqual(['x'])
   expect([...document.head.querySelectorAll('meta[property="og:title"]')].map((m) => m.getAttribute('content'))).toEqual(['B'])
 })
+
+test("#1945: swapIn keeps <html data-cl-navigating> (the navigation's phase lasts until it ends); the page's own attributes replace the rest", async () => {
+  const root = document.documentElement
+  root.setAttribute('data-cl-navigating', 'swapping')
+  root.setAttribute('class', 'old')
+  try {
+    await swapIn(doc('<html lang="fr"><head><title>F</title></head><body><h1>F</h1></body></html>'))
+    expect([root.getAttribute('data-cl-navigating'), root.getAttribute('lang'), root.hasAttribute('class')]).toEqual(['swapping', 'fr', false])
+  } finally { root.removeAttribute('data-cl-navigating'); root.removeAttribute('lang') }
+})

@@ -119,7 +119,8 @@ export async function swapIn(doc: Document, template = '%s', isCurrent: () => Pr
   busy--
   if (!now) return void (busy || (added.map((e) => cur.includes(e) || e.remove()), (added = [...cur])))
   const root = document.documentElement
-  for (const { name } of [...root.attributes]) root.removeAttribute(name)
+  // the navigation's phase stays on until it ends (#1945): islands still attach after this
+  for (const { name } of [...root.attributes]) name != 'data-cl-navigating' && root.removeAttribute(name)
   for (const { name, value } of [...doc.documentElement.attributes]) root.setAttribute(name, value)
   newRoot(root)
   // its own <title> gets the template (since 0.38, #850·5), but for template="false"; else the document's title does. An empty template is none, as on the server
