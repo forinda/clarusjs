@@ -214,18 +214,41 @@ const template: Rule.RuleModule = {
 
 // `let x = state(…)` (or shared(store)) is a signal the template assigns (`(click)="x++"`, `[(value)]="x.name"`), where
 // ESLint can't see: prefer-const's report on its declaration is dropped. The file itself is linted as it is.
-const texts = new Map<string, string>()
+// The declarations are read from the scripts' text (comments blanked), so a type (`let open: boolean = state(false)`)
+// or a line break before state( doesn't hide one (#2070); a report is dropped only at a declaration found so, by its
+// line and column, not for every `let` of the same name (#2070 review).
+const signals = new Map<string, Set<string>>()
+const SIGNAL = /\blet\s+([\w$]+)\s*(?::[^=;]*?)?=\s*(?:state|shared)\s*(?:<[^(]*>)?\s*\(/g // state<T>(…) too
+// ponytail: comments blanked by a regex, so `//` in a string blanks the rest of its line (a declaration after it on that
+// line is missed, and reported as before). Upgrade path: the parsed tree's declarators.
+const COMMENT = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g
+function signalsAt(text: string): Set<string> {
+  let parsed
+  try { parsed = parse(text, 'file.tscl') } catch { return new Set() } // the parser reports it
+  const at = new Set<string>()
+  for (const script of [parsed.script, parsed.serverScript]) {
+    if (!script) continue
+    const code = script.code.replace(COMMENT, (c) => c.replace(/[^\n]/g, ' '))
+    for (const m of code.matchAll(SIGNAL)) {
+      const offset = script.start + m.index + m[0].indexOf(m[1]!, 3)
+      const before = text.slice(0, offset)
+      const line = before.split('\n').length
+      at.add(`${line}:${offset - before.lastIndexOf('\n')}`)
+    }
+  }
+  return at
+}
 const processor: Linter.Processor = {
   meta: { name: '@clarusjs/eslint-plugin/tscl' },
   supportsAutofix: true,
   preprocess(text, filename) {
-    texts.set(filename, text)
+    signals.set(filename, signalsAt(text))
     return [text]
   },
   postprocess(messages, filename) {
-    const lines = (texts.get(filename) ?? '').split('\n')
-    texts.delete(filename)
-    return messages.flat().filter((m) => m.ruleId !== 'prefer-const' || !/^[\w$]+\s*=\s*(state|shared)\s*(<.*>)?\s*\(/.test(lines[m.line - 1]?.slice(m.column - 1) ?? '')) // state<T>(…) too
+    const at = signals.get(filename) ?? new Set()
+    signals.delete(filename)
+    return messages.flat().filter((m) => m.ruleId !== 'prefer-const' || !at.has(`${m.line}:${m.column}`))
   },
 }
 
