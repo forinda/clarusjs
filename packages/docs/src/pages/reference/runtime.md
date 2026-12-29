@@ -176,6 +176,7 @@ Turns a store from another library into a signal, for `shared()`: `let n = share
 - **On the server** it never subscribes: its value is what `get()` read (or `initial`).
 - **In the browser** it subscribes, and unsubscribes when its scope ends (an island leaving the page). Made in a module, it stays subscribed for the page's life.
 - **A store that calls its listeners when they subscribe**, or that echoes a write back, changes nothing when the value is the same (`Object.is`).
+- **A change is a new value.** A store updated in place that notifies with the same object (a Svelte store's `update((o) => { o.n++; return o })`) changes nothing, as for any signal: update it with a new object (`update((o) => ({ ...o, n: o.n + 1 }))`), or have `get()` return a new one (`get: () => ({ ...store.getState() })`) {since=0.43.1}.
 - **Its values stay the library's**: `from()` never freezes them in development, as `state()` does its own {since=0.43.1}.
 - **An effect that throws on a change is reported** (`reportError`), not thrown into the store's listener loop: the store's other listeners still run {since=0.43.1}.
 
