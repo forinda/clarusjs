@@ -108,8 +108,7 @@ export function moreOf(config: Pick<ThemeConfig, 'sections' | 'links' | 'menuLin
   const links: { label: string; href: string }[] = []
   for (const e of entries) {
     if (e === home) continue
-    const own = e.sections.filter((s) => !seen.has(s.href))
-    for (const s of own) seen.add(s.href)
+    const own = e.sections.filter((s) => !seen.has(s.href) && !!seen.add(s.href))
     if (!own.length) continue
     if (e.menu) panels.push({ key: e.sections[0]!.key, title: e.menu, links: own.map((s) => ({ label: s.title, href: s.href })) })
     else links.push(...own.map((s) => ({ label: s.title, href: s.href })))

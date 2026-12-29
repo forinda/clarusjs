@@ -46,24 +46,28 @@ test('#1985 P5: moreOf: tiles for the menu holding the page, a panel per other m
     panels: [{ key: 'guide', title: 'Docs', links: [{ label: 'Reference', href: '/ref/api' }] }, { key: 'faq', title: 'Help', links: [{ label: 'FAQ', href: '/faq' }, { label: 'Chat', href: '/chat' }] }],
     links: [],
   })
+  // #1987 review: two sections of a menu at one address: listed once
+  const twice = [...sections, { key: 'help', title: 'Help', href: '/help', menu: 'Support', groups: [] }, { key: 'help2', title: 'Help desk', href: '/help', menu: 'Support', groups: [] }]
+  expect(moreOf({ sections: twice as never }, '/learn').panels.at(-1)).toEqual({ key: 'help', title: 'Support', links: [{ label: 'Help', href: '/help' }] })
 })
 
 let tabs = ''
 let drawer = ''
+let panelOnly = ''
 beforeAll(async () => {
-  const build = async (mobileNav: string) => {
+  const build = async (mobileNav: string, list = sections) => {
     const root = mkdtempSync(resolve(tmpdir(), 'theme-tabs-'))
     const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
     mkdirSync(resolve(root, 'node_modules/@clarusjs'), { recursive: true })
     symlinkSync(resolve(import.meta.dirname, '..'), resolve(root, 'node_modules/@clarusjs/theme-docs'), 'junction')
     symlinkSync(resolve(import.meta.dirname, '../node_modules/clarusjs'), resolve(root, 'node_modules/clarusjs'), 'junction')
-    w('src/config.ts', `export const config = { brand: { text: 'acme' }, search: true, mobileNav: '${mobileNav}', sections: ${JSON.stringify(sections)}, menuLinks: ${JSON.stringify(menuLinks)}, footer: 'f' }\n`)
+    w('src/config.ts', `export const config = { brand: { text: 'acme' }, search: true, mobileNav: '${mobileNav}', sections: ${JSON.stringify(list)}, menuLinks: ${JSON.stringify(list === sections ? menuLinks : [])}, footer: 'f' }\n`)
     w('src/pages/guide/start.tscl', "@import layout from '@clarusjs/theme-docs/layout.tscl'\n@import { config } from '../../config.ts'\n<layout [config]=\"config\" [title]=\"'Start'\" [path]=\"'/guide/start'\" [headings]=\"[{ id: 'one', text: 'One', level: 2 }]\"><h1>Start</h1><h2 id=\"one\">One</h2></layout>\n")
     for (const p of ['index', 'learn', 'ref/api', 'faq', 'chat', 'blog']) w(`src/pages/${p}.tscl`, '<h1>Page</h1>\n')
     await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [themeDocs(), clarusjs()] })).buildApp()
     return unscoped(readFileSync(resolve(root, 'dist/client/guide/start/index.html'), 'utf8')).replace(/>\s+</g, '><') // tags only: the parts' line breaks
   }
-  ;[tabs, drawer] = await Promise.all([build('tabs'), build('drawer')])
+  ;[tabs, drawer, panelOnly] = await Promise.all([build('tabs'), build('drawer'), build('tabs', [{ key: 'guide', title: 'Guide', href: '/guide/start', groups: [{ title: 'Basics', items: [{ title: 'Start', href: '/guide/start' }] }] }, { key: 'learn', title: 'Learn', href: '/learn', menu: 'Docs', groups: [] }, { key: 'ref', title: 'Reference', href: '/ref/api', menu: 'Docs', groups: [] }] as never)])
 }, 180_000)
 
 test('#1985: mobileNav: tabs renders the tab bar: tabs, Search (opens the search dialog), More with its sheet', () => {
@@ -93,4 +97,10 @@ test('#1985 P6: with tabs, the section bar: ☰ with the section and page, "On t
   expect(bar).toMatch(/<button type="button" class="td-local-toc" popovertarget="toc-sheet"><span>On this page<\/span>/)
   expect(bar).toMatch(/<nav id="toc-sheet" class="td-tab-sheet td-toc-sheet" popover aria-label="On this page">/)
   expect(drawer).not.toContain('td-local-nav')
+})
+
+test('#1987 review: More shows when the only thing left is another menu\'s panel', () => {
+  // Guide and Docs (at Learn) are the tabs, the page in neither menu: More holds only Docs' panel, for Reference
+  expect(panelOnly).toMatch(/<button type="button" popovertarget="tab-more">/)
+  expect(panelOnly).toContain('<a href="/ref/api">')
 })

@@ -23,7 +23,7 @@
   @if (props.config.search) {
     <button type="button" data-search-open><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span class="td-tab-label" [lang]="en(props.config, 'search')">{{ say(props.config, 'search') }}</span></button>
   }
-  @if (tabsOf(props.config, props.path).more.length || moreOf(props.config, props.path).tiles.length) {
+  @if (moreOf(props.config, props.path).tiles.length || moreOf(props.config, props.path).panels.length || moreOf(props.config, props.path).links.length) {
     <button type="button" popovertarget="tab-more"><td-icon [name]="'grid'" /><span class="td-tab-label" [lang]="en(props.config, 'more')">{{ say(props.config, 'more') }}</span></button>
     {{-- The sheet: the current menu's sections as tiles, each other menu as a row opening its own panel over it
          (a popover inside this one: Back or Escape returns here), then the other links. No JavaScript. --}}
