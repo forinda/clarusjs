@@ -519,3 +519,25 @@ test('#1107 checklist on the server (a plain value): the rules against the start
   const f = form({ password: 'abc1' }, { rules: { password: [['At least 8 characters', (v: string) => v.length >= 8], ['One number', (v: string) => /\d/.test(v)]] } })
   expect(f.checklist('password')).toEqual([{ message: 'At least 8 characters', met: false }, { message: 'One number', met: true }])
 })
+
+test("#1927: an async check's answer for values that changed meanwhile is dropped; the field stays pending until its own check answers", async () => {
+  const answers: ((issues: { message: string; path: string[] }[]) => void)[] = []
+  const { el, f, v } = mount(`<form data-cl-form="0"><input data-cl-path="name"><small data-cl-message></small></form>`, { name: 'admin' }, {
+    show: 'input',
+    schema: schema(() => new Promise((r) => answers.push(r))),
+  })
+  const input = el('input')
+  leave(input) // checks 'admin'
+  const old = answers.length
+  expect(old).toBeGreaterThan(0)
+  v.set({ name: 'ada' }) // changed while the check of 'admin' runs
+  for (const a of answers.slice()) a([{ message: 'Taken.', path: ['name'] }]) // the old value's answers
+  await tick()
+  expect(f.error('name')).toBe('')
+  expect(f.pending).toBe(true)
+  await new Promise((r) => setTimeout(r, 350)) // the new value's check
+  expect(answers.length).toBe(old + 1)
+  answers.at(-1)!([])
+  await tick()
+  expect([f.error('name'), f.pending]).toEqual(['', false])
+})

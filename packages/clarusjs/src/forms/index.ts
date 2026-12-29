@@ -282,13 +282,15 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
   async function check(): Promise<void> {
     const schema = options.schema
     if (!schema) return
-    const seq = ++checkSeq
+    const seq = ++checkSeq, rev = revision
     try {
       const input = computed([...skipped()].reduce((v, path) => blank(v, path.split('.')), typed(untrack(() => signal.get())) as unknown) as T)
       let result = schema['~standard'].validate(input)
       // A sync schema's result applies now; an async one's when it answers.
       if (result instanceof Promise) { pending.set(true); result = await result }
       if (seq !== checkSeq) return // a newer check started
+      // #1927: the values changed while it ran: its answer is for old ones. Still pending, until the new values' check
+      if (revision !== rev) return checkSoon()
       schemaIssues = none()
       failed = false
       // #857·V5: the schema's output, for submit, with the values it came from (copy-on-write: one object per change)
