@@ -354,10 +354,18 @@ export function sectionsOf(html, url) {
   if (plain(parts[0])) sections.push({ u: url, p: page, h: page, t: plain(parts[0]) })
   for (let i = 1; i < parts.length; i += 2) {
     const [, level, id] = /** @type {RegExpExecArray} */ (/<h([1-3])\b[^>]*\bid="([^"]*)"/i.exec(parts[i]))
-    sections.push({ u: level === '1' ? url : `${url}#${id}`, p: page, h: plain(parts[i]), t: plain(parts[i + 1] ?? '') })
+    const u = level === '1' ? url : `${url}#${id}`, h = plain(parts[i]), t = plain(parts[i + 1] ?? '')
+    // One result per address (#2036): text before the h1 (an eyebrow), or a second h1, joins the result already there
+    const at = sections.find((s) => s.u === u)
+    // The h1 names the intro's result; a later h1's heading stays searchable in its text (#2036 review)
+    if (at) Object.assign(at, i === 1 ? { h, t: [at.t, t].filter(Boolean).join(' ') } : { t: [at.t, h, t].filter(Boolean).join(' ') })
+    else sections.push({ u, p: page, h, t })
   }
   return sections
 }
+
+/** @param {string} t at most 240 characters: whole ones (#2036), never half an emoji's surrogate pair */
+const cut = (t) => { const chars = [...t]; return chars.length > 240 ? chars.slice(0, 239).join('') + '…' : t }
 
 /**
  * The built pages to index, each with its URL, sorted (#1984): HTML files but fragments and the 404 page, and a page once
@@ -406,7 +414,7 @@ export function buildIndex(sections) {
   /** @type {Map<string, string>} */
   const files = new Map([...shards].map(([name, terms]) => [name, JSON.stringify(terms)]))
   for (let n = 0; n * CHUNK < sections.length; n++) {
-    const chunk = sections.slice(n * CHUNK, (n + 1) * CHUNK).map((s) => ({ ...s, t: s.t.length > 240 ? s.t.slice(0, 239) + '…' : s.t }))
+    const chunk = sections.slice(n * CHUNK, (n + 1) * CHUNK).map((s) => ({ ...s, t: cut(s.t) }))
     files.set(`s-${n}.json`, JSON.stringify(chunk))
   }
   return files

@@ -261,3 +261,24 @@ test('#2032 a numeric entity past U+10FFFF, a surrogate or NUL is U+FFFD, not a 
   const [s] = sectionsOf(page('<h1 id="a">A</h1><p>bad &#x110000; &#99999999; &#xD800; &#0; ok &#x263A; &#9731;</p>'), '/a')
   expect(s!.t).toBe('bad \uFFFD \uFFFD \uFFFD \uFFFD ok ☺ ☃')
 })
+
+test('#2036 the 240-character cut never leaves half a surrogate pair in s-n.json', () => {
+  const t = 'a'.repeat(238) + '😀' + 'b'.repeat(20) // the emoji at 238-239: a cut at 239 code units splits it
+  const [s] = JSON.parse(buildIndex([{ u: '/e', p: 'E', h: 'E', t }]).get('s-0.json')!)
+  expect(s.t.isWellFormed()).toBe(true)
+  expect(s.t).toBe('a'.repeat(238) + '😀…')
+})
+
+test('#2036 text before a page\'s h1 joins the h1\'s result: one result per address', () => {
+  const sections = sectionsOf(page('<p class="eyebrow">Guide</p><h1 id="start">Start</h1><p>Body</p><h2 id="more">More</h2><p>Rest</p>'), '/start')
+  expect(sections).toEqual([
+    { u: '/start', p: 'Start', h: 'Start', t: 'Guide Body' },
+    { u: '/start#more', p: 'Start', h: 'More', t: 'Rest' },
+  ])
+})
+
+test('#2036 review: a second h1 at the same address keeps its heading searchable in the one result', async () => {
+  const sections = sectionsOf(page('<h1 id="intro">Intro</h1><p>Start</p><h1 id="auth">Authentication</h1><p>Tokens</p>'), '/p')
+  expect(sections).toEqual([{ u: '/p', p: 'Intro', h: 'Intro', t: 'Start Authentication Tokens' }])
+  expect((await search('authentication', fromFiles(buildIndex(sections)))).map((r) => r.u)).toEqual(['/p'])
+})
