@@ -6,6 +6,7 @@ export const sidebar: Section[] = [
   {
     key: 'learn',
     title: 'Learn',
+    icon: 'rocket', // its tab on phones (#1985)
     // #1707: the learning path in the XP gold, light and dark (the theme's --xp values: AA as text on the page)
     accent: { light: '#8a6100', dark: '#ffd23f' },
     // The header's Learn goes to your progress, not the first lesson: a returning reader continues where they left off,

@@ -1076,7 +1076,7 @@ test('#1169: a Markdown table fills the column as a table; its wrapper scrolls i
 })
 
 test('#916: a <summary> gets the focus ring, like links and buttons', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 800 })
+  await page.setViewportSize({ width: 1100, height: 800 })
   await page.goto('/guide/routing')
   const summary = page.locator('.td-toc-inline > summary')
   await summary.focus()
@@ -1098,7 +1098,7 @@ test('#916: fields, selects and tabs get the focus ring too', async ({ page }) =
 })
 
 test("#916: the inline contents' links are 24px targets, the first one too (it sits right under the summary)", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 800 })
+  await page.setViewportSize({ width: 1100, height: 800 })
   await page.goto('/guide/routing')
   await page.locator('.td-toc-inline > summary').click()
   const heights = await page.locator('.td-toc-inline a').evaluateAll((links) => links.map((a) => a.getBoundingClientRect().height))
@@ -2363,7 +2363,8 @@ test('theme regions: header, sidebar, content and "On this page" at desktop, lap
   await page.setViewportSize({ width: 820, height: 1100 })
   await expect(page.getByRole('navigation', { name: 'Pages' })).toBeHidden()
   await expect(page.getByRole('button', { name: 'Open menu' })).toBeVisible()
-  await expect(page.locator('details.td-toc-inline')).toBeVisible()
+  // this site's phones and tablets (mobileNav: 'tabs', #1985): "On this page" is the section bar's sheet
+  await expect(page.locator('.td-local-nav').getByRole('button', { name: 'On this page' })).toBeVisible()
   // The header stays at the top while reading.
   await page.mouse.wheel(0, 2000)
   await expect(page.locator('header.td-site-header')).toBeInViewport()
@@ -3039,7 +3040,7 @@ for (const [label, width] of [['desktop', 1280], ['drawer', 390]] as const) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/docs-sites/sidebar')
     if (width < 1024) {
-      await page.locator('.td-menu-button').focus()
+      await page.locator('.td-local-section').focus()
       await page.keyboard.press('Enter') // by keyboard, so focus stays visible
     }
     // Theme › Lessons: an item of Theme's list holding a <details> and its own list, closed until opened.
@@ -3075,7 +3076,7 @@ for (const [label, width] of [['desktop', 1280], ['drawer', 390]] as const) {
     await expect(lessons).not.toHaveAttribute('open')
     // On one of its pages the chain is open and the page marked; prev/next walk into and out of it.
     await page.goto('/docs-sites/quizzes')
-    if (width < 1024) await page.locator('.td-menu-button').click()
+    if (width < 1024) await page.locator('.td-local-section').click()
     await expect(page.locator('#sidebar details[data-group="Theme"]')).toHaveAttribute('open', '')
     await expect(lessons).toHaveAttribute('open', '')
     await expect(lessons.locator('a[aria-current="page"]')).toHaveText('Quizzes')
@@ -3279,7 +3280,7 @@ for (const [label, width] of [['desktop', 1280], ['drawer', 390]] as const) {
   test(`the sidebar's current page is as tall as its neighbours, so the list doesn't shift (${label})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/reference/template-syntax')
-    if (width < 1024) await page.locator('.td-menu-button').click()
+    if (width < 1024) await page.locator('.td-local-section').click()
     const heights = await page.locator('#sidebar details[data-group="Templates"] ul a').evaluateAll((links) =>
       links.map((a) => ({ current: a.hasAttribute('aria-current'), height: a.getBoundingClientRect().height, size: getComputedStyle(a).fontSize })),
     )
@@ -3292,7 +3293,7 @@ for (const [label, width] of [['desktop', 1280], ['drawer', 390]] as const) {
 test('#370: the phone drawer as designed: Menu, a Learn / Guide switch, groups, and a links row', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto('/guide/islands')
-  await page.locator('.td-menu-button').click()
+  await page.locator('.td-local-section').click()
   const drawer = page.locator('#sidebar')
   await expect(drawer.locator('.td-sidebar-head')).toContainText('Menu')
   await expect(drawer.locator('.td-sidebar-switch a')).toHaveText(['Learn', 'Guide'])
@@ -3313,7 +3314,7 @@ test('#370: the phone drawer as designed: Menu, a Learn / Guide switch, groups, 
 test('the drawer\'s section switch wraps many sections instead of widening the drawer', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 })
   await page.goto('/guide/islands')
-  await page.locator('.td-menu-button').click()
+  await page.locator('.td-local-section').click()
   const drawer = page.locator('#sidebar')
   const sw = drawer.locator('.td-sidebar-switch')
   await sw.evaluate((el) => { for (const t of ['Components', 'Reference', 'Deployment guides', 'API', 'Releases', 'Examples']) el.insertAdjacentHTML('beforeend', `<a href="/">${t}</a>`) })
@@ -5967,12 +5968,12 @@ test('#916·5: the current page is scrolled into view in the sidebar, and in the
   expect(await page.evaluate(() => scrollY)).toBe(0)
   await page.setViewportSize({ width: 375, height: 740 })
   await page.goto('/guide/islands')
-  await page.locator('.td-menu-button').first().click()
+  await page.locator('.td-local-section').first().click()
   await expect.poll(inView).toBe(true)
   // Opened from the keyboard, far down the list: the focused close button stays in view too (the head is sticky)
   await page.keyboard.press('Escape')
   await page.goto('/guide/explained')
-  await page.locator('.td-menu-button').first().focus()
+  await page.locator('.td-local-section').first().focus()
   await page.keyboard.press('Enter')
   await expect.poll(inView).toBe(true)
   expect(await page.evaluate(() => {
@@ -6004,14 +6005,14 @@ test('#1708: opening and closing the phone drawer leaves the page where it was (
   await page.goto('/guide/components')
   await page.evaluate(() => scrollTo(0, 3000))
   await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBe(3000)
-  const box = (await page.locator('.td-menu-button').first().boundingBox())!
+  const box = (await page.locator('.td-local-section').first().boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await expect(page.locator('#sidebar')).toBeVisible()
   expect(await page.evaluate(() => Math.round(scrollY))).toBe(3000)
   await page.keyboard.press('Escape')
   await expect(page.locator('#sidebar')).toBeHidden()
   expect(await page.evaluate(() => Math.round(scrollY))).toBe(3000)
-  await page.evaluate(() => document.querySelector<HTMLElement>('.td-menu-button')!.focus({ preventScroll: true }))
+  await page.evaluate(() => document.querySelector<HTMLElement>('.td-local-section')!.focus({ preventScroll: true }))
   await page.keyboard.press('Enter')
   await expect(page.locator('#sidebar')).toBeVisible()
   expect(await page.evaluate(() => Math.round(scrollY))).toBe(3000)

@@ -55,7 +55,7 @@ test('Bridge: the corner cut never covers Copy, and a clipped link keeps a visib
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Tab')
   expect(await next.evaluate((a) => a.matches(':focus-visible') && parseFloat(getComputedStyle(a).outlineOffset) < 0)).toBe(true)  // Below 1280px "On this page" is a clipped <details>: its summary draws the ring inside too.
-  await page.setViewportSize({ width: 1000, height: 900 })
+  await page.setViewportSize({ width: 1100, height: 900 })
   const summary = page.locator('.td-toc-inline > summary')
   await summary.focus()
   await page.keyboard.press('Shift+Tab')

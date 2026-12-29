@@ -68,6 +68,18 @@ order: 1
 
 Only the titles, groups and orders reach the browser (for pages it renders itself, like client routes), never the files. For the types, add `/// <reference types="@clarusjs/theme-docs/pages.d.ts" />` to a `.d.ts` in your project. This site's sidebar is built that way: [sidebar.ts](https://github.com/forinda/clarusjs/blob/main/packages/docs/src/sidebar.ts).
 
+## Phones
+
+With `mobileNav: 'tabs'` {since=0.20.0}, phones and tablets (below 1024px) get a tab bar at the bottom of the window as well as ☰: the header's first two entries (a menu counts as one and opens its section holding the current page), **Search**, and **More**, a sheet: the sections of the menu holding the current page as tiles (with their icons and descriptions), each other menu as a row that slides in its own panel (‹ Back returns), then the header's other entries and links. A tab's label is its section's title, or its `tab` when that's too long (`tab: 'Docs'` beside `title: 'Documentation'`); a label still too long takes two lines, then ends in …, and the whole title stays its accessible name. Lessons keep their own bar at the bottom instead.
+
+Inside a section, a bar under the header takes the place of ☰ and the compact "On this page": **☰ Section · Page** opens the section's drawer, and **On this page ›** opens the page's headings as a sheet from the bottom (a heading chosen closes it). The bar sticks to the top while the header is hidden; a long section name shortens first, so the page's name stays readable.
+
+```ts
+export const config = { mobileNav: 'tabs', sections: [{ key: 'learn', title: 'Learn', tab: 'Learn', icon: 'rocket', href: '/learn/start', groups: […] }, …] }
+```
+
+The bar sits above the phone's own navigation buttons and gesture bar (a page never reaches under them unless it sets `viewport-fit=cover`), with the safe area as padding where it does, as in an app installed to the home screen. The page keeps room for it at its bottom. Scrolling down hides the header and the tab bar, and scrolling up a little brings them back, so reading gets the whole screen; focus in either bar, or an open drawer or sheet, keeps them shown. While a text field has focus, the tab bar steps aside for the on-screen keyboard. Without `mobileNav`, phones keep ☰ and the drawer only.
+
 ## Edit links and last updated
 
 Give the theme the pages `themeDocs()` read, and each page's footer gets an "Edit this page" link and the date of the last commit that changed its source file:
