@@ -930,7 +930,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       if (a.name === 'value' && tag === 'input' && inputType === 'checkbox') {
         const own = node.attrs.find((x) => x.name === 'value' && (x.kind === 'static' || x.kind === 'prop'))
         if (!own) return fail("a checkbox bound with [(value)] needs a value (value=\"…\" or [value]): it's what goes into the array; for a boolean, use [(checked)]", a.start)
-        const mine = own.kind === 'static' ? JSON.stringify(own.value === true ? '' : own.value) : `(${(own as { expr: string }).expr})`
+        const mine = own.kind === 'static' ? staticValue(own.value) : `(${(own as { expr: string }).expr})`
         // A missing array (undefined, null) is an empty one.
         const next = `($event.target.checked ? [...((${a.expr}) ?? []), ${mine}] : ((${a.expr}) ?? []).filter((__cl_x) => __cl_x !== ${mine}))`
         return [
@@ -969,7 +969,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       if (a.name === 'value' && tag === 'input' && inputType === 'radio') {
         const own = node.attrs.find((x) => x.name === 'value' && (x.kind === 'static' || x.kind === 'prop'))
         if (!own) return fail("a radio bound with [(value)] needs a value (value=\"…\" or [value]): it's what the radio writes when picked", a.start)
-        const mine = own.kind === 'static' ? JSON.stringify(own.value === true ? '' : own.value) : `(${(own as { expr: string }).expr})`
+        const mine = own.kind === 'static' ? staticValue(own.value) : `(${(own as { expr: string }).expr})`
         return [
           { kind: 'prop', name: 'checked', expr: `(${a.expr}) === ${mine}`, start: a.start },
           { kind: 'event', name: 'change', expr: writeBack(a.expr, mine, a.name, a.start), start: a.start },
@@ -1020,7 +1020,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const parts = kids.map((c) => (c.type === 'text' ? decodeText(c.value) : undefined))
       const plain = kids.every((c, i) => (c.type === 'text' && parts[i] !== undefined) || (c.type === 'expr' && !c.json))
       let mine: string | undefined
-      if (own?.kind === 'static') mine = JSON.stringify(own.value === true ? '' : own.value)
+      if (own?.kind === 'static') mine = staticValue(own.value)
       else if (own?.kind === 'prop' || own?.kind === 'interp') {
         const joined = own.kind === 'prop' ? own.expr : `[${own.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')`
         for (const e of own.kind === 'prop' ? [own] : own.parts.filter((p) => typeof p !== 'string')) readExpr(e.expr, e.start)
@@ -1369,6 +1369,9 @@ function decodeText(text: string): string | undefined {
   })
   return sure ? out : undefined
 }
+
+/** A static value="…" as an expression, as the browser reads it (#1905): its character references decoded. */
+const staticValue = (v: string | true) => JSON.stringify(v === true ? '' : decodeText(v) ?? v)
 
 /** Every node, nested ones included (a local walk: html-expr.ts builds on this module). */
 function everyNode(nodes: IRNode[]): IRNode[] {
