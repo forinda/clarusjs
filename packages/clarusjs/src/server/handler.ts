@@ -1977,8 +1977,9 @@ function watched(response: Response, what: string, report: (err: unknown) => Pro
     },
   })
   const out = new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers })
-  // its marks kept (error()'s status, fail()'s values)
-  for (const key of Object.getOwnPropertySymbols(response)) Object.defineProperty(out, key, { value: (response as unknown as Record<symbol, unknown>)[key] })
+  // its marks kept (error()'s status, fail()'s values): clarusjs's own only. Node 22 and 24 keep a Response's state (its
+  // body among it) under symbols of their own, which copied would give the new one the old one's locked body.
+  for (const key of Object.getOwnPropertySymbols(response)) if (Symbol.keyFor(key)?.startsWith('clarusjs.')) Object.defineProperty(out, key, { value: (response as unknown as Record<symbol, unknown>)[key] })
   return out
 }
 

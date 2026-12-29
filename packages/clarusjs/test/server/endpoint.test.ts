@@ -320,3 +320,19 @@ test('#1941: a stream error in a Response from a load() or handle() is reported 
   }
   errors.mockRestore()
 })
+
+test('#1941 CI: the watched Response keeps clarusjs\'s marks only, not a runtime\'s own symbols (Node 22 and 24 keep the body under one)', async () => {
+  const internal = Symbol('runtime state')
+  const site = createHandler({}, {
+    endpoints: { '/src/pages/api/x.ts': async () => ({ GET: () => {
+      const res = new Response('ok')
+      Object.defineProperty(res, internal, { value: 'the old body' })
+      Object.defineProperty(res, Symbol.for('clarusjs.mark-test'), { value: 1 })
+      return res
+    } }) },
+  } as never)
+  const res = await site.fetch(new Request('http://x/api/x'))
+  expect(Object.getOwnPropertySymbols(res)).not.toContain(internal)
+  expect((res as unknown as Record<symbol, unknown>)[Symbol.for('clarusjs.mark-test')]).toBe(1)
+  expect(await res.text()).toBe('ok')
+})
