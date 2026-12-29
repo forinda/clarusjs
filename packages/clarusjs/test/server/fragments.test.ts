@@ -23,8 +23,8 @@ test('with fragments on, <path>/index.frag.html answers with the fragment, for s
   const res = await handler().fetch(new Request('http://x/index.frag.html'))
   expect(res.status).toBe(200)
   expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8')
-  expect(await res.text()).toBe('<title>Home</title><body><h1>Home</h1></body>')
-  expect(await (await handler().fetch(new Request('http://x/account/7/index.frag.html'))).text()).toBe('<title>T</title><body><h1>Acct</h1></body>')
+  expect(await res.text()).toBe('<title>Home</title><link rel="stylesheet" href="/a.css"><body><h1>Home</h1></body>')
+  expect(await (await handler().fetch(new Request('http://x/account/7/index.frag.html'))).text()).toBe('<title>T</title><link rel="stylesheet" href="/a.css"><body><h1>Acct</h1></body>')
   expect(handler().isServerPath('/account/7/index.frag.html')).toBe(true)
   expect((await handler().fetch(new Request('http://x/app/index.frag.html'))).status).toBe(404) // client routes render in the browser
   expect((await handler(false).fetch(new Request('http://x/index.frag.html'))).status).toBe(404) // off by default
@@ -77,7 +77,7 @@ test('#774: a fragment request reaches load(), guards and the render with the pa
     },
   )
   const res = await h.fetch(new Request('http://x/vendor/index.frag.html?tab=2', { headers: { cookie: 'user=ada' } }))
-  expect(await res.text()).toBe('<title>T</title><body><h1>Vendor</h1></body>')
+  expect(await res.text()).toBe('<title>T</title><link rel="stylesheet" href="/a.css"><body><h1>Vendor</h1></body>')
   expect(seen).toEqual({ guard: '/vendor', cookie: 'user=ada', load: '/vendor?tab=2', render: '/vendor' })
   await h.fetch(new Request('http://x/index.frag.html'))
   expect(seen.home).toBe('/')
@@ -91,7 +91,7 @@ test('#923: with a build id, pages and fragments carry it as <meta name="cl-buil
   const html = await (await built.fetch(new Request('http://x/'))).text()
   expect(html).toContain('<meta name="cl-build" content="abc123">')
   expect(html.indexOf('cl-build')).toBeLessThan(html.indexOf('</head>'))
-  expect(await (await built.fetch(new Request('http://x/index.frag.html'))).text()).toBe('<title>Home</title><meta name="cl-build" content="abc123"><body><h1>Home</h1></body>')
+  expect(await (await built.fetch(new Request('http://x/index.frag.html'))).text()).toBe('<title>Home</title><meta name="cl-build" content="abc123"><link rel="stylesheet" href="/a.css"><body><h1>Home</h1></body>')
   expect(await (await handler().fetch(new Request('http://x/'))).text()).not.toContain('cl-build')
 })
 
@@ -127,6 +127,14 @@ test('#849 P8: a fragment carries the page\'s keyed head tags (meta by name or p
   expect(text).toContain('<meta name="description" content="page a/two"><meta property="og:title" content="A two"><link rel="canonical" href="https://x.dev/a/two/">')
   expect(text.indexOf('og:title')).toBeLessThan(text.indexOf('<body'))
   expect(text).not.toMatch(/viewport|charset|<script>1/)
+})
+
+test('#1968: a fragment carries the page\'s own stylesheets and <style>s, in order, before its region', async () => {
+  const html = '<html><head><title>A</title><link rel="stylesheet" href="/vendor.css"><style>.a{color:red}</style></head><body><h1>A</h1></body></html>'
+  const h = createHandler({ '/src/pages/index.tscl': page(html) }, { fragments: true })
+  const text = await (await h.fetch(new Request('http://x/index.frag.html'))).text()
+  expect(text).toContain('<link rel="stylesheet" href="/vendor.css"><style>.a{color:red}</style>')
+  expect(text.indexOf('.a{color:red}')).toBeLessThan(text.indexOf('<h1>'))
 })
 
 test('#849 P8 review: a `>` inside a quoted value stays inside its tag, and only the exact viewport and cl-build names are left out', async () => {

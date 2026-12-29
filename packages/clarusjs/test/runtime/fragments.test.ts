@@ -110,6 +110,17 @@ test('#1969: a kept element holding a component the new page doesn\'t render kee
   expect(on()).toEqual(['/assets/aa1.css off', '/assets/bb2.css off', '/assets/cc3.css'])
 })
 
+test('#1968: a fragment\'s <style>s join <head> once, and leave with the page that brought them; the first page\'s own stay', async () => {
+  document.head.innerHTML = '<style>.site{}</style>'
+  document.body.innerHTML = '<main data-cl-swap>old</main>'
+  const page = (title: string, css: string) => async () => new Response(`<title>${title}</title><style>.site{}</style>${css}<main data-cl-swap>${title}</main>`)
+  const styles = () => [...document.head.querySelectorAll('style')].map((e) => e.textContent)
+  await swap(new URL('http://x/b'), page('B', '<style>.b{}</style>'))
+  expect(styles()).toEqual(['.site{}', '.b{}'])
+  await swap(new URL('http://x/c'), page('C', ''))
+  expect(styles()).toEqual(['.site{}'])
+})
+
 test('#1017 review: a stylesheet linked only inside the outgoing region is added to <head>: it leaves with the region', async () => {
   document.body.innerHTML = '<main data-cl-swap><link rel="stylesheet" href="/page.css">old</main>'
   const swapping = swap(new URL('http://x/n'), async () => new Response('<title>N</title><link rel="stylesheet" href="/page.css"><main data-cl-swap>new</main>'))

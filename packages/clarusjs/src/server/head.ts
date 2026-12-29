@@ -204,15 +204,19 @@ function headOf(html: string, mask: (html: string) => string): [number, number] 
 
 /**
  * The head tags a page's fragment carries (#849 P8): its meta tags by name (not the viewport, the site's, or cl-build,
- * the fragment's own) or property, its canonical link and its hreflang alternates. Fragment navigation puts them in for the old page's, so
- * a description, canonical or og:* tag never stays from the page before.
+ * the fragment's own) or property, its canonical link and its hreflang alternates, and its stylesheets and styles.
+ * Fragment navigation puts them in for the old page's, so a description, canonical or og:* tag never stays from the page
+ * before, and a page's own sheet comes with it.
  */
-export function fragmentTags(html: string, mask: (html: string) => string): string {
+export function fragmentTags(html: string, mask: (html: string) => string, sent = ''): string {
   const at = headOf(html, mask)
   if (!at) return ''
   // hreflang alternates too (#1945): the next page's languages, not the last one's
   const alternate = (t: string) => /^<link\b/i.test(t) && /\srel\s*=\s*["']?alternate\b/i.test(t) && /\shreflang\s*=/i.test(t)
-  return spansOf(html.slice(...at), mask).map((t) => t.text).filter((t) => alternate(t) || (/^(meta:(name|property)|link:canonical)/.test(key(t) ?? '') && !/^meta:name:(viewport|cl-build)( |$)/i.test(key(t)!))).join('')
+  // and its stylesheets and <style>s, in order (#1968: a <cl-head> <link rel="stylesheet">), as the router carries them
+  // (#905), but those already `sent` (the page's built CSS links)
+  const sheet = (t: string) => /^<(?:style\b|link\b[^>]*\brel\s*=\s*["']?stylesheet\b)/i.test(t)
+  return spansOf(html.slice(...at), mask).map((t) => t.text).filter((t) => (sheet(t) && !sent.includes(t)) || alternate(t) || (/^(meta:(name|property)|link:canonical)/.test(key(t) ?? '') && !/^meta:name:(viewport|cl-build)( |$)/i.test(key(t)!))).join('')
 }
 
 /**

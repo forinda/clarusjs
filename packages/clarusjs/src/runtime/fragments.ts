@@ -106,6 +106,11 @@ export async function swap(
   const HEAD = 'meta[name]:not([name=viewport],[name=cl-build]),meta[property],link[rel=canonical],link[rel=alternate][hreflang]'
   document.head.querySelectorAll(HEAD).forEach((e) => e.remove())
   document.head.append(...doc.head.querySelectorAll(HEAD))
+  // The new page's <style>s (#1968, its <cl-head>'s): one <head> lacks is added, marked, and one added so (never the
+  // first page's own) leaves with the page that brought it. ponytail: added at the end of <head>, after its sheets.
+  const styles = [...doc.querySelectorAll('style')].filter((e) => !next.contains(e)), same = (a: Element) => (b: Element) => a.textContent == b.textContent
+  document.head.querySelectorAll<HTMLStyleElement & { a?: 1 }>('style').forEach((e) => e.a && !styles.some(same(e)) && e.remove())
+  for (const n of styles) [...document.head.querySelectorAll('style')].some(same(n)) || document.head.append(Object.assign(n, { a: 1 }))
   // The new page's language and direction (#904), none if it sets none: no attribute, not lang="" (#1945).
   const h = document.documentElement
   for (const a of ['lang', 'dir']) { const v = doc.documentElement.getAttribute(a); v ? h.setAttribute(a, v) : h.removeAttribute(a) }
