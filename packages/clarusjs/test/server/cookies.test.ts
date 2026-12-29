@@ -268,3 +268,21 @@ describe('signed cookies', () => {
     } finally { vi.unstubAllEnvs() }
   })
 })
+
+test('#1925: a cookie set after the response was sent (while its body streams) throws, not lost without a word', async () => {
+  let later: (() => void) | undefined
+  const h = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => '<p>x</p>' }) }, {
+    endpoints: {
+      '/src/pages/api/stream.ts': async () => ({
+        GET: ({ cookies }: any) => {
+          cookies.set('early', '1')
+          later = () => cookies.set('late', '1')
+          return new Response('streamed')
+        },
+      }),
+    },
+  })
+  const r = await h.fetch(new Request('https://x.test/api/stream'))
+  expect(r.headers.get('set-cookie')).toMatch(/^early=1/)
+  expect(later).toThrow('cookies: late is set after the response was sent')
+})

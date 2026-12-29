@@ -1743,7 +1743,9 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: P
   const out = new Map<string, string | Promise<string>>() // name (and path, domain) → Set-Cookie value (a signed one once signed)
   const given = new Map<string, CookieOptions>() // the same key → the options set() gave it, for a delete() after it
   // a signed value: its signature to come (base64url, nothing to encode), after the value encoded here
+  let sent = false // #1925: once the response has its headers, a cookie set after (in a stream) would be lost
   const write = (name: string, value: string, o: CookieOptions, mac?: Promise<string>) => {
+    if (sent) throw new Error(`cookies: ${name} is set after the response was sent (its headers with it): set cookies before returning the response, not while its body streams`)
     if (!TOKEN.test(name)) throw new Error(`cookies.set: ${JSON.stringify(name)} isn't a valid cookie name`)
     const path = o.path ?? '/'
     // Browsers drop a __Secure- cookie without Secure, and a __Host- one that also has a Path other than / or a
@@ -1805,6 +1807,7 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: P
     },
     ready,
     async apply(response) {
+      sent = true
       if (!out.size) return response
       const headers = new Headers(response.headers) // a redirect's headers are immutable: copy them
       for (const header of out.values()) headers.append('set-cookie', await header)
