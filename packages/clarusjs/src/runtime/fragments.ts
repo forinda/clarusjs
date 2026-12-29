@@ -60,7 +60,6 @@ export async function swap(
   // Only once the swap is still current (#1857 review): a superseded one's data never reaches the page shown.
   ;(globalThis as { __clData?: (doc: Document) => void }).__clData?.(doc)
   preload(doc, url) // the region's islands, and the imports the fragment lists before it (#906): downloaded already
-  for (const l of have) if (l.hasAttribute('data-cl-c')) l.disabled = !links.some((n) => sheet(n) == sheet(l))
   // Persisted elements move into the new page as they are, with their state and attached islands: each of the new
   // page's spots takes the first live element with its key, if any. By spot, so a key used twice never swaps out
   // the element just moved in (#903). The spot becomes an empty text node (the page's own copy never connects: its
@@ -92,6 +91,13 @@ export async function swap(
     const live = !n.matches('script,cl-island') && !n.querySelector('script,cl-island') && [...old.children].find((e) => !kept.has(e) && e.isEqualNode(n))
     live && keep(live, n)
   }
+  // Component sheets the new page doesn't list go off, unless a kept element holds a component the new page doesn't
+  // render (#1969: its spot there was empty), whose rules only an old sheet has. ponytail: the old page's sheets all stay
+  // on then (scoped to their components' classes, they style nothing else); turning on only the one with that
+  // component's rules would need the build to say which components each sheet holds.
+  const own = (e: Element) => [...e.querySelectorAll('[class*=cl-c-]'), e].flatMap((n) => [...n.classList].filter((c) => /^cl-c-/.test(c)))
+  const missing = [...kept.keys()].some((e) => own(e).some((c) => !doc.querySelector('.' + CSS.escape(c))))
+  for (const l of have) if (l.hasAttribute('data-cl-c')) l.disabled = !links.some((n) => sheet(n) == sheet(l)) && (l.disabled || !missing)
   // Its scripts, taken now: a kept element's, which come in with it, already ran (#1711 review)
   const scripts = [...next.querySelectorAll('script')]
   document.title = doc.title
