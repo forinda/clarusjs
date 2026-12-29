@@ -878,7 +878,7 @@ function attrOf(el: Element, name: string, fn: () => unknown, tag?: string): voi
     const raw = fn()
     // At attach, a field already typed in (before the island's code loaded) keeps what was typed: the loader's
     // replayed input event then writes it to state. Its value differs from the one the server rendered.
-    const typed = first && name === 'value' && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && (el as HTMLInputElement).value !== (el as HTMLInputElement).defaultValue
+    const typed = first && changed(el, name)
     first = false
     // <select multiple> bound to an array: each option selected when the array has its value.
     if (name === 'value' && Array.isArray(raw) && el.tagName === 'SELECT' && (el as HTMLSelectElement).multiple) {
@@ -888,6 +888,24 @@ function attrOf(el: Element, name: string, fn: () => unknown, tag?: string): voi
     }
     field(el, name, attrValue(name, raw, tag), raw, typed)
   })
+}
+
+/** @internal Whether the user (or the browser's form restore) changed field `el`'s `name` from what the server rendered:
+ * a typed text, a select's pick (#1907, #1908), a checkbox or radio clicked. */
+export const changed = (el: Element, name: string): boolean => {
+  const f = el as HTMLInputElement
+  if (name === 'checked') return el.tagName === 'INPUT' && f.checked !== f.defaultChecked
+  if (name !== 'value') return false
+  if (el.tagName === 'SELECT') {
+    // Against what it showed unpicked: the options with a selected attribute (their defaultSelected); a single select
+    // shows the last of them, or with none its first enabled option
+    const sel = el as HTMLSelectElement, os = [...sel.options]
+    if (sel.multiple) return os.some((o) => o.selected !== o.hasAttribute('selected'))
+    const i = os.findLastIndex((o) => o.hasAttribute('selected'))
+    return sel.selectedIndex >= 0 && sel.selectedIndex !== (i >= 0 ? i : os.findIndex((o) => !o.disabled))
+  }
+  return el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && f.type !== 'checkbox' && f.type !== 'radio') ? f.value !== f.defaultValue
+    : el.tagName === 'INPUT' && f.checked !== f.defaultChecked // a checkbox or radio bound by [(value)]: its checked
 }
 
 /** Attribute `name` set to `v`; a form field shows its property once someone has typed or clicked in it, not the
