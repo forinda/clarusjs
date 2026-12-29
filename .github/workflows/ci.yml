@@ -125,9 +125,10 @@ jobs:
         run: sh scripts/cpanel-smoke.sh
 
   hosts:
-    # #1627: the built site under Bun and Deno (examples/hosts' recipes; the Node hosts run in the check job's pnpm test).
+    # #1627: the built site under Bun (examples/hosts' recipes; the Node hosts run in the check job's pnpm test). Deno's
+    # recipe runs where Deno is installed, not here (maintainer, 2026-12-29).
     # Third-party actions pinned by commit.
-    name: Other hosts (Bun, Deno)
+    name: Other hosts (Bun)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -137,11 +138,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @clarusjs/example-hosts test
         env:
-          REQUIRE_RUNTIMES: '1'
+          REQUIRE_RUNTIMES: bun
 
   docs:
     # Four jobs (#891 P4), each building the site: the page-wide axe tests (@axe, about 45 s each, e2e/a11y.spec.ts)
