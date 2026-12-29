@@ -57,12 +57,16 @@ function* unknown(value: unknown): Generator<string> {
   else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) if (k !== 'type') yield* unknown(v)
 }
 
-/** The text ESLint parses: the script where it is, everything else spaces (line breaks kept). */
-function blank(text: string, script?: { code: string; start: number }): string {
+/** The text ESLint parses: the scripts where they are (<script> and <script server>: #2068), everything else spaces (line breaks kept). */
+function blank(text: string, ...scripts: ({ code: string; start: number } | undefined)[]): string {
   const spaces = (s: string) => s.replace(/[^\r\n]/g, ' ')
-  if (!script) return spaces(text)
-  const end = script.start + script.code.length
-  return spaces(text.slice(0, script.start)) + script.code + spaces(text.slice(end))
+  let out = ''
+  let at = 0
+  for (const script of scripts.filter((x) => x !== undefined).sort((a, b) => a.start - b.start)) {
+    out += spaces(text.slice(at, script.start)) + script.code
+    at = script.start + script.code.length
+  }
+  return out + spaces(text.slice(at))
 }
 
 /** A template syntax error as ESLint reports a parsing error: at its line and column. */
@@ -80,11 +84,20 @@ export const parser = {
     } catch (err) {
       throw err instanceof ClarusError ? parsingError(err) : err
     }
-    const text = blank(code, parsed.script)
     const { parser: delegate, typeAware, typescript, ...rest } = options
     const parserOptions = { ecmaVersion: 'latest', sourceType: 'module', ...rest, range: true, loc: true, tokens: true, comment: true }
-    if (typeAware) return typeAwareParse(code, text, parsed, options.filePath ?? 'file.tscl', delegate, parserOptions, typescript as object | undefined)
-    const result = delegate?.parseForESLint ? delegate.parseForESLint(text, parserOptions) : { ast: (delegate ?? espree).parse!(text, parserOptions) }
+    const parseText = (text: string) => delegate?.parseForESLint ? delegate.parseForESLint(text, parserOptions) : { ast: (delegate ?? espree).parse!(text, parserOptions) }
+    // The server script is linted with the browser's, as one module (#2068). They are two modules to the compiler, so a
+    // name both declare (an import of each) is a redeclaration here: then the browser's alone, as before.
+    // ponytail: one parse of both; two parses with merged reports would lint each on its own.
+    let text = blank(code, parsed.script, parsed.serverScript)
+    let result
+    try { result = typeAware ? undefined : parseText(text) } catch (err) {
+      if (!parsed.serverScript) throw err
+      text = blank(code, parsed.script)
+    }
+    if (typeAware) return typeAwareParse(code, blank(code, parsed.script), parsed, options.filePath ?? 'file.tscl', delegate, parserOptions, typescript as object | undefined)
+    result ??= parseText(text)
     const scopeManager = (result.scopeManager as ScopeManager | undefined) ?? eslintScope.analyze(result.ast, { ecmaVersion: 2022, sourceType: 'module', ...(result.visitorKeys ? { childVisitorKeys: result.visitorKeys } : {}) })
     // ponytail: addGlobals is eslint-scope's (ESLint 9.x late and 10); older ones skip it, so no-undef may report them.
     scopeManager.addGlobals?.(globalsOf(parsed))
