@@ -870,11 +870,16 @@ test('#1987 review: a request made after a failed load shows once after Retry', 
   await page.evaluate((path) => fetch(path), path)
   const pings = panel.locator('.requests-tab .dt-row').filter({ hasText: `GET ${path}` })
   await expect(pings).toHaveCount(1)
+  // Chosen before Retry: still open after the history takes the list's place
+  await pings.click()
+  const head = panel.locator('.requests-tab .dt-card-head h2')
+  await expect(head).toContainText(path)
   await page.evaluate(() => { (window as unknown as { __fail: boolean }).__fail = false })
   await alert.getByRole('button', { name: 'Retry' }).click()
   await expect(alert).toBeHidden()
   await expect.poll(() => panel.locator('.requests-tab .dt-row').count()).toBeGreaterThan(1) // the history arrived: the page's own request too
   await expect(pings).toHaveCount(1)
+  await expect(head).toContainText(path)
 })
 
 test('#1986: a failed load says what failed, and Retry loads it', async ({ page }) => {

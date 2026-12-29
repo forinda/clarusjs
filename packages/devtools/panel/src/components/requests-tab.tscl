@@ -80,9 +80,11 @@
     if (!dt) return
     let history: Trace[]
     try { history = await dt.call<Trace[]>('traces') } catch (err) { failed = (err as Error).message; return }
+    // The request chosen meanwhile stays open: its row in the history (new rows, new keys) by what it holds
+    const kept = chosen ? JSON.stringify(chosen.trace) : ''
     rows = []
-    selected = -1
     add(history)
+    selected = kept ? (rows.find((r) => JSON.stringify(r.trace) === kept)?.key ?? -1) : -1
     failed = ''
     loaded = true
   }
