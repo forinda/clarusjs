@@ -255,3 +255,19 @@ test('#872·8: the visitor leaving aborts the context fetch\'s inner request too
   expect(await (await answer).text()).toBe('AbortError')
   expect(innerAborted).toBe(true)
 })
+
+test('#1974: under a base, an in-process fetch of a path under it (as templates write it) finds its route; a base-free one still does', async () => {
+  const site = createHandler(
+    { '/src/pages/p.tscl': async () => page },
+    {
+      base: '/docs/',
+      modes: { '/p': 'server' },
+      data: { '/src/pages/p.load.ts': async () => ({ load: (async ({ fetch }: any) => ({
+        under: (await fetch('/docs/api/me')).status,
+        plain: (await fetch('/api/me')).status,
+      })) as never }) },
+      endpoints: { '/src/pages/api/me.ts': async () => ({ GET: () => Response.json({ ok: true }) }) },
+    } as never,
+  )
+  expect(await body(await site.fetch(new Request('https://x.test/p')))).toEqual({ under: 200, plain: 200 })
+})

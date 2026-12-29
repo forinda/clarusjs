@@ -950,7 +950,11 @@ export function createHandler(
         // another site's, whatever the outer mark said (same-site, or none): a write passes only from a trusted origin
         headers.set('sec-fetch-site', 'cross-site')
       }
-      const request = new Request(inner, { headers, signal })
+      // Routes are base-free: a path under the base (/docs/api/x, as templates write it) is stripped of it, as a server in
+      // front strips it from a visitor's request (#1974)
+      const at = new URL(inner.url), prefix = /^https?:\/\//i.test(options.base ?? '/') ? '' : (options.base ?? '/').replace(/\/$/, '')
+      if (prefix && (at.pathname === prefix || at.pathname.startsWith(prefix + '/'))) at.pathname = at.pathname.slice(prefix.length) || '/'
+      const request = new Request(at.href === inner.url ? inner : new Request(at, inner), { headers, signal })
       depths.set(request, depth)
       // the visitor's platform, but not an adapter's "only the 404 page" mark: the inner request is a request of its own
       const platform = platforms.get(outer) as (Platform & Record<symbol, unknown>) | undefined
