@@ -248,3 +248,16 @@ test('#2031 an -es plural meets its singular (classes / class, boxes / box, matc
   expect(marks('Each box', 'boxes')).toEqual([{ t: 'Each ', m: false }, { t: 'box', m: true }])
   expect(marks('two classes', 'class binding')).toEqual([{ t: 'two ', m: false }, { t: 'classes', m: true }])
 })
+
+test('#2032 named entities a .tscl page writes (&mdash; &rarr; &hellip; &copy; &eacute;) are decoded, not indexed as words', () => {
+  const [s] = sectionsOf(page('<h1 id="a">Q &mdash; A</h1><p>Next &rarr; then&hellip; &copy; 2026 &eacute;t&eacute; &Eacute;&nbsp;&alpha;&Omega; &AMP; &unknownname;</p>'), '/a')
+  expect(s).toEqual({ u: '/a', p: 'Q — A', h: 'Q — A', t: 'Next → then… © 2026 été É αΩ & &unknownname;' })
+  expect(sectionsOf(page('<h1 id="b">B</h1><p>&amp;mdash; is written</p>'), '/b')[0]!.t).toBe('&mdash; is written') // decoded once
+  const words = [...buildIndex([s!]).values()].join(' ')
+  for (const name of ['mdash', 'rarr', 'hellip', 'copy', 'eacute']) expect(words, name).not.toContain(`"${name}"`)
+})
+
+test('#2032 a numeric entity past U+10FFFF, a surrogate or NUL is U+FFFD, not a crash of the build', () => {
+  const [s] = sectionsOf(page('<h1 id="a">A</h1><p>bad &#x110000; &#99999999; &#xD800; &#0; ok &#x263A; &#9731;</p>'), '/a')
+  expect(s!.t).toBe('bad \uFFFD \uFFFD \uFFFD \uFFFD ok ☺ ☃')
+})

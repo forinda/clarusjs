@@ -108,3 +108,10 @@ test('#916 review: code with backticks in it gets a longer delimiter, so the spa
   writeFileSync(resolve(own, 'page.md'), '---\ntitle: Page\n---\n\n# Page\n\n<p>Write <code>```mermaid</code> or <code>a`b</code> or <code>x</code>.</p>\n')
   expect(llmsFull(own, { title: 't' }, () => '')).toContain('Write ```` ```mermaid ```` or ``a`b`` or `x`.')
 })
+
+test('#2032 review: a code span\'s entities are decoded before its delimiter is chosen, and kept from later decoding', () => {
+  const d = mkdtempSync(resolve(tmpdir(), 'theme-llms-code-'))
+  writeFileSync(resolve(d, 'a.md'), '# A\n\n<p>Tick <code>&#96;</code>, <code>&amp;lt;b&amp;gt;</code> and &mdash; <code>x&lt;br&gt;y</code></p>\n')
+  const text = llmsFull(d, { title: 't', site: 'https://x.dev' }, () => '')
+  expect(text).toContain('Tick `` ` ``, `&lt;b&gt;` and — `x<br>y`')
+})

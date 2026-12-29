@@ -274,11 +274,40 @@ export function readPages(dir) {
 }
 
 const BLOCK = /^<\/?(p|div|li|ul|ol|h\d|br|tr|td|th|table|pre|blockquote|section|aside|details|summary|dl|dt|dd|figure|figcaption|hr)\b/i
-const ENTITIES = /** @type {Record<string, string>} */ ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' })
+// Named character references (#2032): HTML 4's set, the names pages write (&mdash; &rarr; &eacute;…), and &apos;.
+// ponytail: HTML has 2,231 names; the rest are left as written. A table of all of them would be ~30 KB in a package
+// with no dependencies; widen this list when a page needs one.
+const LATIN1 = 'nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml'
+const GREEK = 'Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa Lambda Mu Nu Xi Omicron Pi Rho - Sigma Tau Upsilon Phi Chi Psi Omega'
+const OTHERS = 'quot:22 amp:26 apos:27 lt:3c gt:3e OElig:152 oelig:153 Scaron:160 scaron:161 Yuml:178 fnof:192 circ:2c6 tilde:2dc thetasym:3d1 upsih:3d2 piv:3d6 ' +
+  'ensp:2002 emsp:2003 thinsp:2009 zwnj:200c zwj:200d lrm:200e rlm:200f ndash:2013 mdash:2014 lsquo:2018 rsquo:2019 sbquo:201a ldquo:201c rdquo:201d bdquo:201e ' +
+  'dagger:2020 Dagger:2021 bull:2022 hellip:2026 permil:2030 prime:2032 Prime:2033 lsaquo:2039 rsaquo:203a oline:203e frasl:2044 euro:20ac image:2111 weierp:2118 ' +
+  'real:211c trade:2122 alefsym:2135 larr:2190 uarr:2191 rarr:2192 darr:2193 harr:2194 crarr:21b5 lArr:21d0 uArr:21d1 rArr:21d2 dArr:21d3 hArr:21d4 forall:2200 ' +
+  'part:2202 exist:2203 empty:2205 nabla:2207 isin:2208 notin:2209 ni:220b prod:220f sum:2211 minus:2212 lowast:2217 radic:221a prop:221d infin:221e ang:2220 ' +
+  'and:2227 or:2228 cap:2229 cup:222a int:222b there4:2234 sim:223c cong:2245 asymp:2248 ne:2260 equiv:2261 le:2264 ge:2265 sub:2282 sup:2283 nsub:2284 ' +
+  'sube:2286 supe:2287 oplus:2295 otimes:2297 perp:22a5 sdot:22c5 lceil:2308 rceil:2309 lfloor:230a rfloor:230b lang:27e8 rang:27e9 loz:25ca spades:2660 ' +
+  'clubs:2663 hearts:2665 diams:2666'
+/** @type {Map<string, string>} */
+const ENTITIES = new Map([
+  ...LATIN1.split(' ').map((n, i) => /** @type {[string, string]} */ ([n, String.fromCharCode(0xa0 + i)])),
+  ...GREEK.split(' ').flatMap((n, i) => n === '-' ? [] : /** @type {[string, string][]} */ ([[n, String.fromCharCode(0x391 + i)], [n.toLowerCase(), String.fromCharCode(0x3b1 + i)]])),
+  ['sigmaf', 'ς'],
+  ...OTHERS.split(' ').map((e) => { const [n, hex] = e.split(':'); return /** @type {[string, string]} */ ([n, String.fromCodePoint(parseInt(/** @type {string} */ (hex), 16))]) }),
+])
+
+/**
+ * Character references decoded (#2032): the named ones above (&AMP; as &amp;), numeric ones in range; one past
+ * U+10FFFF, a surrogate or NUL is U+FFFD, as a browser reads it. Unknown names are left as written.
+ * @param {string} text
+ */
+const decode = (text) => text.replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]*);/gi, (all, e) => {
+  if (e[0] !== '#') return ENTITIES.get(e) ?? (/^(amp|lt|gt|quot)$/i.test(e) ? ENTITIES.get(e.toLowerCase()) : undefined) ?? all
+  const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))
+  return code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? '\uFFFD' : String.fromCodePoint(code)
+})
+
 /** @param {string} html */
-const plain = (html) => html.replace(/<[^>]*>/g, (tag) => (BLOCK.test(tag) ? ' ' : ''))
-  .replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (all, e) => e[0] !== '#' ? ENTITIES[e.toLowerCase()] ?? all : String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))))
-  .replace(/\s+/g, ' ').trim()
+const plain = (html) => decode(html.replace(/<[^>]*>/g, (tag) => (BLOCK.test(tag) ? ' ' : ''))).replace(/\s+/g, ' ').trim()
 
 /**
  * An element (its tag, through its closing tag) whose class attribute has `name` as a whole token.
@@ -469,19 +498,26 @@ const htmlParagraphs = (md) => {
 }
 /** @param {string} md */
 const paragraphs = (md) =>
-  md.replace(/^<p\b[^>]*>([\s\S]*?)<\/p>$/gm, (_, inner) =>
-    /** @type {string} */ (inner)
-      .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/g, (_, code) => {
+  md.replace(/^<p\b[^>]*>([\s\S]*?)<\/p>$/gm, (_, inner) => {
+    // Code spans as they read (#2032 review): decoded first, so a &#96; counts when choosing the delimiter, then kept
+    // aside (by number, in private-use characters) from the tag removal and decoding of the text around them
+    /** @type {string[]} */
+    const spans = []
+    const text = /** @type {string} */ (inner)
+      .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/g, (_, html) => {
+        const code = decode(html)
         // A delimiter longer than any run of backticks inside, padded where the code starts or ends with one (#916 review)
         const ticks = '`'.repeat(Math.max(0, ...(code.match(/`+/g) ?? []).map((/** @type {string} */ run) => run.length)) + 1)
         const pad = /^`|`$/.test(code) ? ' ' : ''
-        return ticks + pad + code + pad + ticks
+        spans.push(ticks + pad + code + pad + ticks)
+        return `\uE000${spans.length - 1}\uE001`
       })
       .replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/g, '**$2**')
       .replace(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/g, '*$2*')
       .replace(/<a\b[^>]*\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, '[$2]($1)')
       .replace(/<[^>]+>/g, '')
-      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'))
+    return decode(text).replace(/\uE000(\d+)\uE001/g, (_, n) => /** @type {string} */ (spans[Number(n)]))
+  })
 
 /**
  * llms-full.txt: the same pages' text, one after another. A Markdown page is its Markdown (no frontmatter, no leading
