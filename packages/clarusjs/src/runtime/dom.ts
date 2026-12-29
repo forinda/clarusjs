@@ -186,8 +186,6 @@ export function blocks(ctx: Ctx): Block[] {
   return scan(ctx).blocks
 }
 
-/** `html` parsed as content of `p`: inside <svg>, it only parses as SVG within an <svg> of its own (#831); not in the
- * HTML integration points (<foreignObject>, <desc>, <title>), whose content is HTML. */
 // #1897: while the browser renders the HTML of a branch, a row or a child, a child component's from() doesn't subscribe:
 // the island it is, once attached, does (a ?render module's own effect() and browser are the build's, vite/plugin.ts)
 function rendering<T>(fn: () => T): T {
@@ -196,11 +194,15 @@ function rendering<T>(fn: () => T): T {
   try { return fn() } finally { g.__clRender!-- }
 }
 
+/** `html` parsed as content of `p`: inside <svg>, it only parses as SVG within an <svg> of its own (#831); not in the
+ * HTML integration points (<foreignObject>, <desc>, <title>), whose content is HTML. Inside <math>, as MathML within a
+ * <math> of its own (#1911); not in its text points (<mi>, <mo>, <mn>, <ms>, <mtext>) or <annotation-xml>. */
 function parse(html: string, p: Node): Node {
   const t = document.createElement('template')
-  const svg = p instanceof SVGElement && !/^(foreignObject|desc|title)$/.test(p.localName)
-  t.innerHTML = svg ? '<svg>' + html : html
-  return svg ? t.content.firstChild! : t.content
+  const tag = p instanceof SVGElement ? !/^(foreignObject|desc|title)$/.test(p.localName) && 'svg'
+    : (p as Element).namespaceURI == 'http://www.w3.org/1998/Math/MathML' && !/^(m[ions]|mtext|annotation-xml)$/.test((p as Element).localName) && 'math'
+  t.innerHTML = tag ? `<${tag}>` + html : html
+  return tag ? t.content.firstChild! : t.content
 }
 
 /** Turn HTML into nodes and put them before `end`; returns the first and last inserted node. @internal */
