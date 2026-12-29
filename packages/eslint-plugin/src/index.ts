@@ -39,12 +39,35 @@ function* expressions(nodes: TemplateNode[]): Generator<string> {
       if (n.transition?.name) yield n.transition.name
       if (n.transition?.options) yield n.transition.options
       for (const b of n.branches) { if (b.cond) yield b.cond; yield* expressions(b.children) }
+      if (n.placeholder) yield* expressions(n.placeholder.children) // @placeholder { … } (#2069)
     }
     else if (n.type === 'for') { if (n.transition?.name) yield n.transition.name; if (n.transition?.options) yield n.transition.options; yield n.list; if (n.track) yield n.track; yield* expressions(n.children); if (n.empty) yield* expressions(n.empty) }
-    else if (n.type === 'fill') yield* expressions(n.children)
-    else if (n.type === 'await') { yield n.expr; for (const kids of [n.pending, ...(n.then ? [n.then.children] : []), ...(n.catch ? [n.catch.children] : [])]) yield* expressions(kids) }
+    else if (n.type === 'fill') { if (n.params) yield* paramReads(n.params); yield* expressions(n.children) } // a param's default reads names (#2069)
+    else if (n.type === 'await') { if (n.transition?.name) yield n.transition.name; if (n.transition?.options) yield n.transition.options; yield n.expr; for (const kids of [n.pending, ...(n.then ? [n.then.children] : []), ...(n.catch ? [n.catch.children] : [])]) yield* expressions(kids) }
     else if (n.type !== 'text' && n.type !== 'raw') yield* unknown(n)
   }
+}
+
+/**
+ * What a @slot's params read: their defaults and computed keys, not the names they bind (#2069 review). Params that
+ * don't parse are read whole, as before: reading too much only keeps a name from being reported unused.
+ */
+function* paramReads(params: string): Generator<string> {
+  const code = `(${params}) => 0`
+  let ast: { body: { expression: { params: unknown[] } }[] }
+  try { ast = espree.parse(code, { ecmaVersion: 'latest', range: true } as never) as never } catch { yield params; return }
+  type N = { type: string; range: [number, number]; [k: string]: unknown }
+  const walk = function* (n: N | null | undefined): Generator<string> {
+    if (!n) return
+    if (n.type === 'AssignmentPattern') { yield* walk(n.left as N); yield code.slice(...(n.right as N).range) }
+    else if (n.type === 'ObjectPattern') for (const p of n.properties as N[]) {
+      if (p.type === 'RestElement') yield* walk(p.argument as N)
+      else { if (p.computed) yield code.slice(...(p.key as N).range); yield* walk(p.value as N) }
+    }
+    else if (n.type === 'ArrayPattern') for (const e of n.elements as N[]) yield* walk(e)
+    else if (n.type === 'RestElement') yield* walk(n.argument as N)
+  }
+  for (const p of ast.body[0]!.expression.params as N[]) yield* walk(p)
 }
 
 /**
@@ -154,9 +177,10 @@ const usesVars: Rule.RuleModule = {
         const factories = [parsed.script, parsed.serverScript].flatMap((s) => s?.factoryRefs ?? [])
         const corpus = [...expressions(parsed.nodes), ...factories].join('\n')
         const scope = sourceCode.getScope(node)
-        // The module scope's names (a script is a module), and the global scope's for scripts parsed as scripts.
+        // The module scope's names (a script is a module), and the global scope's for scripts parsed as scripts. A name
+        // after a single `.` is a member; after `...` it's a spread of the name (#2069).
         for (const variable of [...scope.variables, ...(scope.childScopes[0]?.variables ?? [])]) {
-          if (new RegExp(`(?<![\\w$.])${variable.name.replace(/\$/g, '\\$')}(?![\\w$])`).test(corpus)) sourceCode.markVariableAsUsed(variable.name, node)
+          if (new RegExp(`(?<![\\w$])(?<!(?<!\\.)\\.)${variable.name.replace(/\$/g, '\\$')}(?![\\w$])`).test(corpus)) sourceCode.markVariableAsUsed(variable.name, node)
         }
       },
     }
