@@ -534,6 +534,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // The innermost @for row or @await branch, where a ?lazy child can't go yet (#1315): rows and resolved branches render
   // synchronously in the browser
   let rendersNow: string | null = null
+  // Inside an island's <cl-head> (#1955): its tags go into <head> once, as the server renders them, so they render
+  // once (no update markers, which the island would look for in its own content and not find)
+  let head = false
   const inBlock = <T>(kind: string, start: number, fn: () => T): T => {
     const outer = viaBlock
     const was = rendersNow
@@ -700,12 +703,13 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         out.push({ kind: 'hole', expr: node.expr, reactive: false, index: -1, json: true, at: node.start })
         return
       }
-      const reactive = stateful && (referencesNames(node.expr, scriptScope) || referencesNames(node.expr, loopNames))
+      const reads = stateful && (referencesNames(node.expr, scriptScope) || referencesNames(node.expr, loopNames))
+      const reactive = reads && !head
       // CSS from data: escape() makes it safe for HTML, not for CSS, so no hole in any <style> (a layout's <head>, an
       // <svg>, a branch), as in a component's own.
       if (rawText === 'style') fail(`{{ }} holes are not supported in a <style>: ${RAW_TEXT_INSTEAD.style}`, node.start)
       // Raw text can't hold update markers (#778): say what to write instead.
-      if (reactive && rawText) fail(`reactive {{ }} inside <${rawText}> is not supported in an interactive component (raw text can't hold update markers): ${RAW_TEXT_INSTEAD[rawText] ?? 'compute it on the server'}`, node.start)
+      if (reads && rawText) fail(`reactive {{ }} inside <${rawText}> is not supported in an interactive component (raw text can't hold update markers): ${RAW_TEXT_INSTEAD[rawText] ?? 'compute it on the server'}`, node.start)
       out.push({ kind: 'hole', expr: rowReadsFor(node.expr), reactive, index: reactive ? holeCount++ : -1, at: node.start })
       return
     }
@@ -1078,7 +1082,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         if (found !== -1) rowMutations(a.expr, exprStart)
       } else if (a.kind === 'prop' && a.name === '...') {
         readExpr(a.expr, a.start)
-        const reactive = stateful && (referencesNames(a.expr, scriptScope) || referencesNames(a.expr, loopNames))
+        const reactive = stateful && !head && (referencesNames(a.expr, scriptScope) || referencesNames(a.expr, loopNames))
         // Written attributes win over the spread's (class and style merge, in the fold): their names, lowercase.
         // Not a passable static (#830 P3): the passed value renders in its place.
         const skip = [...new Set(attrs.filter((x) => x !== a && x.kind !== 'event' && !(x.kind === 'static' && !!options.passable?.has(x) && a.kind === 'prop' && a.expr === '__cl_attrs')).map((x) => x.name.toLowerCase()))]
@@ -1124,7 +1128,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         const prop = a.kind === 'prop' && !attributeOnly.has(a) ? propertyOf(node.tag, a.name) : undefined
         if (prop?.only && !stateful) warnings.push(new ClarusError(`[${a.name}] is a property with no attribute: only the browser sets it, so it needs a <script> with state (an island)`, file, source, a.start))
         // In an island a property is set once at least, even from a value that never changes.
-        const reactive = stateful && (!!prop || exprs.some((e) => referencesNames(e.expr, scriptScope) || referencesNames(e.expr, loopNames)))
+        const reactive = stateful && !head && (!!prop || exprs.some((e) => referencesNames(e.expr, scriptScope) || referencesNames(e.expr, loopNames)))
         const written = a.kind === 'prop' ? { expr: rowReadsFor(a.expr) } : { parts: a.parts.map((p) => (typeof p === 'string' ? p : { expr: framed ? `encodeURIComponent((${rowReadsFor(p.expr)}) ?? '')` : rowReadsFor(p.expr) })) }
         // Under a base, a URL attribute carries it (the emitters pass its value through baseUrl(): the base once, for a
         // root-relative URL); the value keeps the shape it has without one.
@@ -1187,11 +1191,14 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     inSvg = lower === 'svg' || (inSvg && !['title', 'desc', 'foreignobject'].includes(lower))
     parentTag = lower
     viaBlock = undefined
+    const outerHead = head
+    if (stateful && node.tag === 'cl-head') head = true
     // The HTML parser drops one line break right after <pre> or <listing> (#1912), as after <textarea>: before content
     // that starts with a {{ }}, one is written, so a value starting with a line break keeps it. Written text keeps what
     // the browser makes of it.
     if ((lower === 'pre' || lower === 'listing') && children[0]?.type === 'expr') emitStatic('\n')
     children.forEach((child) => visit(child, raw ? node.tag : rawText))
+    head = outerHead
     parentTag = outerTag
     viaBlock = outerBlock
     inSvg = outerSvg

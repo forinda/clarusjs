@@ -380,7 +380,9 @@ whatever the document order. A `<title template>` in it gets the title template;
 applies: `titleTemplate` wraps the document title unless `<cl-head>` set one,
 and site `tags` fill only keys the page left unset. `transformHead(head, page)`
 from `src/head.ts` runs last. Pages without their own document get a minimal one
-first, so every page goes through the same steps. It is not applied inside
+first, so every page goes through the same steps. An island's `<cl-head>` is
+moved like any other, once, as the server rendered it: its holes and bound
+attributes carry no update markers (#1955). It is not applied inside
 islands or to pages on client routes, which render in the browser: their shell
 gets the site tags, and `#cl-routes` carries the template as `data-title` for the
 router to apply to each page's title.

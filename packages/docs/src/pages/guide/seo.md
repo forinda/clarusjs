@@ -24,6 +24,8 @@ A page sets its own title and description in `<cl-head>`, anywhere in its templa
 
 The plugin's `head.titleTemplate` wraps the document's title, so `'%s · Acme'` makes it `Pricing · Acme`. A title a page sets in its `<cl-head>` is wrapped too {since=0.38.0}: `<title>Pricing</title>` becomes `Pricing · Acme`, and `<title template="false">` keeps one as written (a home page's, say). Before 0.38 a page's title was used as written unless it had `template`. A layout's `<cl-head>` title is used as written; add `template` to wrap it. Its `head.tags` go on every page unless the page has its own tag with the same key. A Markdown page sets `title` and `description` in its frontmatter. See [the head option](/reference/vite-plugin#head).
 
+The server moves `<cl-head>` into the `<head>` once, as it renders the page. In an interactive component (one with a `<script>` or an `@model`), what's in its `<cl-head>` is rendered then and not updated in the browser: a bound `[content]` gets its first value {since=0.43.1}, and a `{{ }}` from the script in its `<title>` is an error. Keep an island's `<cl-head>` at the top of its template, not in an `@if` or `@for`, whose branches the browser renders again.
+
 ## Canonical URLs and social cards
 
 Give the plugin the site's public address:
