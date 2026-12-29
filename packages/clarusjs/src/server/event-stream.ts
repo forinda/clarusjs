@@ -3,7 +3,8 @@
 // body when the client closes; Workers do the same).
 
 /**
- * One server-sent event. `data` is sent as is when it's a string, otherwise as JSON.
+ * One server-sent event. `data` is sent as is when it's a string, otherwise as JSON (`undefined` as empty data).
+ * `retry` is left out unless it's a finite number.
  * @stability stable
  * @see https://clarusjs.com/reference/server#eventstream
  */
@@ -24,8 +25,9 @@ function frame({ data, event, id, retry }: ServerEvent): string {
   let out = ''
   if (event !== undefined) out += `event: ${field(event)}\n`
   if (id !== undefined) out += `id: ${field(id)}\n`
-  if (retry !== undefined) out += `retry: ${Math.max(0, Math.floor(retry))}\n`
-  const text = typeof data === 'string' ? data : JSON.stringify(data)
+  // #1926: a retry that isn't a finite number (NaN, Infinity) is left out; data JSON can't hold (undefined) is empty
+  if (Number.isFinite(retry)) out += `retry: ${Math.max(0, Math.floor(retry!))}\n`
+  const text = typeof data === 'string' ? data : JSON.stringify(data) ?? ''
   for (const line of String(text).split(/\r\n|\r|\n/)) out += `data: ${line}\n`
   return out + '\n'
 }

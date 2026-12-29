@@ -103,3 +103,12 @@ test('#872: the first bytes are a comment, sent before the source sends anything
   expect(new TextDecoder().decode((first as ReadableStreamReadResult<Uint8Array>).value)).toBe(':\n\n')
   await reader.cancel()
 })
+
+test('#1926: a retry that is not a finite number is left out; undefined data is an empty data line', async () => {
+  const r = eventStream(({ send }) => {
+    send({ data: 'a', retry: NaN })
+    send({ data: 'b', retry: Infinity })
+    send({ data: undefined })
+  })
+  expect(await text(r)).toBe('data: a\n\ndata: b\n\ndata: \n\n')
+})
