@@ -110,3 +110,18 @@ test('#852·4: site.image as { url, width, height, alt } writes og:image:width, 
   expect(own).not.toContain('og:image:width')
   expect(own).not.toContain('image:alt')
 })
+
+test('#1942: a page answering with an error status (status(404) in its load()) is noindex with no canonical or og:url', async () => {
+  const site = (code: number) => createHandler({ '/src/pages/item/[id].tscl': async () => ({ render: () => doc('<title>Item</title>') }) }, {
+    modes: { '/item/*': 'server' },
+    site: { url: 'https://example.com' },
+    data: { '/src/pages/item/[id].load.ts': async () => ({ load: ({ status }: { status: (n: number) => void }) => { if (code !== 200) status(code); return {} } }) },
+  } as never)
+  const gone = await headOf(site(404), '/item/9')
+  expect(gone).toContain('<meta name="robots" content="noindex">')
+  expect(gone).not.toContain('rel="canonical"')
+  expect(gone).not.toContain('og:url')
+  const ok = await headOf(site(200), '/item/9')
+  expect(ok).not.toContain('noindex')
+  expect(ok).toContain('<link rel="canonical" href="https://example.com/item/9">')
+})

@@ -598,7 +598,7 @@ A redirect for a server page's `load()` to return.
 
 ### Parameters
 
-- **`to`**: where to send the visitor: a path or a full URL.
+- **`to`**: where to send the visitor: a path or a full URL, sent as written. Under a [base](/guide/deploy-under-a-path) (`base: '/docs/'`) a path from the site root needs the base too: `redirect('/docs/login')`, or `redirect(import.meta.env.BASE_URL + 'login')`.
 - **`status`** (default `302`):
   - **`301`** or **`308`**: the page moved for good;
   - **`303`**: after a form is posted, so the next request is a GET;

@@ -1490,7 +1490,7 @@ export function createHandler(
       const mask = masker()
       if (!/<html[\s>]/i.test(mask(html))) html = `<!doctype html><html lang="${escape(options.site?.lang ?? 'en')}"><head><meta charset="utf-8">${viewport}<title>clarusjs</title></head><body>${html}</body></html>`
       try {
-        html = completeHead(html, mask, { ...options.head, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, wantsFrag) })
+        html = completeHead(html, mask, { ...options.head, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, wantsFrag), status })
       } catch (err) {
         return fail(`${found.route.file}: ${(err as Error).message}`, err)
       }
