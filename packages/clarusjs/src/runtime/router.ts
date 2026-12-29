@@ -71,7 +71,10 @@ export async function show(
   const [b, data] = parse(props) as [string, object]
   const shell = document.getElementById('cl-routes')!.dataset
   if (id && b != shell.build) throw 200
-  const doc = new DOMParser().parseFromString(await page.render(data, undefined, { route: { path: url.pathname, params: found.params }, l: 1 }), 'text/html')
+  // The layouts' path as the server gives it (#1966): without the base or a trailing slash
+  const base = /^https?:/i.test(shell.base ??= '/') ? '' : shell.base.replace(/\/$/, '')
+  const path = (url.pathname == base || url.pathname.startsWith(base + '/') ? url.pathname.slice(base.length) : url.pathname).replace(/(.)\/+$/, '$1') || '/'
+  const doc = new DOMParser().parseFromString(await page.render(data, undefined, { route: { path, params: found.params }, l: 1 }), 'text/html')
   preload(doc, url)
   if (!(await isCurrent())) return false
   // The head stays (its stylesheets are every client page's, linked by the shell); the title gets the site's

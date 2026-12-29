@@ -1478,7 +1478,7 @@ export function createHandler(
         // this render's, even while it waits (see loaded() in runtime/server.ts).
         // The route goes to the page's folder and config layouts (#456): their path and params.
         // l: 1, a page, which takes no attributes from its props (#1893)
-        html = await timed('render', found.route.file, () => pageData.run(shared, () => loadedStore.run(componentData, () => module.render(props, undefined, { route: { path: wantsFrag ? pagePath(pathname, true) : pathname, params: found.params }, l: 1 }))))
+        html = await timed('render', found.route.file, () => pageData.run(shared, () => loadedStore.run(componentData, () => module.render(props, undefined, { route: { path: pagePath(pathname, wantsFrag), params: found.params }, l: 1 }))))
       } catch (err) {
         return fail(`${found.route.file}: render failed: ${(err as Error)?.message ?? err}`, err)
       }

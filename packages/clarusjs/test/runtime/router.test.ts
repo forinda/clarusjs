@@ -98,6 +98,18 @@ test('#1893: the router renders a page as the server does, as a page (l: 1), so 
   expect(opts).toEqual([expect.objectContaining({ l: 1 })])
 })
 
+test('#1966: the layouts get the path as the server gives it: without the base or a trailing slash', async () => {
+  const opts: { route: { path: string } }[] = []
+  const load = async () => ({ render: (_p: object, _s: undefined, o: { route: { path: string } }) => (opts.push(o), '<html><body><p>x</p></body></html>') })
+  shell.dataset.base = '/docs/'
+  try {
+    const under = [{ p: '/docs/app', r: '/render/app.js' }]
+    await show(...at('http://x/docs/app/', under), now, undefined, load as never)
+    await show(...at('http://x/docs/app', under), now, undefined, load as never)
+  } finally { delete shell.dataset.base }
+  expect(opts.map((o) => o.route.path)).toEqual(['/app', '/app'])
+})
+
 test('#838: show() awaits an async render (a page with @await outside islands)', async () => {
   const load = async () => ({ render: async () => '<html><head><title>t</title></head><body><p>done</p></body></html>' })
   expect(await show(...at('http://x/app'), now, undefined, load)).toBe(true)
