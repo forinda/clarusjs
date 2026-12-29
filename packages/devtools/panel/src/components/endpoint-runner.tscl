@@ -11,7 +11,7 @@
 <script lang="ts">
   import { browser, effect, onDispose } from 'clarusjs/runtime'
   import { bridge } from '#devtools/bridge.ts'
-  import { asCurl, asFetch, bytes, fillPath, formFields, issuesOf, jsonRows, previewKind, mergeHeaders, readStore, writeStore, sampleOf, statusTone, timingsOf, toQuery, withBase, withoutContentType, type EndpointEntry, type FormField, type PreviewKind } from '#devtools/runner.ts'
+  import { asCurl, asFetch, bytes, fillPath, formFields, issuesOf, jsonRows, previewKind, mergeHeaders, readStore, writeStore, sampleOf, statusTone, timingsOf, toQuery, unescapeFile, withBase, withoutContentType, type EndpointEntry, type FormField, type PreviewKind } from '#devtools/runner.ts'
 
   const props = defProps<{ /** The endpoint's route pattern. */ pattern: string; /** Its method (#1726: a row per method); without one, a Method field picks it. */ method?: string }>()
 
@@ -188,7 +188,7 @@
       forget() // the last answer's bytes, whatever this one is
       answer = {
         status: res.status, tone: statusTone(res.status), ms: `${ms} ms`,
-        by: res.headers.get('x-clarusjs-answered-by') ?? '',
+        by: unescapeFile(res.headers.get('x-clarusjs-answered-by') ?? ''),
         steps: timingsOf(res.headers.get('server-timing')),
         headers: [...res.headers].filter(([n]) => n !== 'server-timing' && n !== 'x-clarusjs-answered-by').map(([name, value]) => ({ name, value })),
         body: shown, issues: issuesOf(parsed),

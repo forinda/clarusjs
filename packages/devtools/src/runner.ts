@@ -163,8 +163,13 @@ export function timingsOf(header: string | null): { step: string; ms: number; fi
     const [name, ...params] = entry.trim().split(/;(?=(?:[^"]*"[^"]*")*[^"]*$)/)
     const get = (key: string) => params.find((p) => p.trim().startsWith(`${key}=`))?.trim().slice(key.length + 1)
     const desc = get('desc')
-    return { step: name!.trim(), ms: Number(get('dur') ?? 0), file: desc?.startsWith('"') ? JSON.parse(desc) : desc ?? '' }
+    return { step: name!.trim(), ms: Number(get('dur') ?? 0), file: unescapeFile(desc?.startsWith('"') ? JSON.parse(desc) : desc ?? '') }
   })
+}
+
+/** A file name as the dev trace's headers write it (beyond ASCII and % escaped, #2010), as it is. */
+export function unescapeFile(name: string): string {
+  try { return decodeURI(name) } catch { return name }
 }
 
 /** A status's badge tone (panel.css data-tone): 2xx success, 3xx info, 4xx warning, 5xx danger. */
