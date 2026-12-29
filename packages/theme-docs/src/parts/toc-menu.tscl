@@ -1,0 +1,23 @@
+{{--
+  Makes the compact "On this page" (below 1280px, #1983) close like a menu: on choosing a heading, a click outside it
+  and Escape (focus back on its summary). Without JavaScript it is still a <details> that opens and closes.
+--}}
+
+<script lang="ts">
+  function menu(el: Element) {
+    const box = el.closest('details')
+    if (!box) return
+    const ac = new AbortController()
+    const close = () => box.open && (box.open = false)
+    box.addEventListener('click', (e) => e.target instanceof Element && e.target.closest('a') && close(), { signal: ac.signal })
+    document.addEventListener('click', (e) => e.target instanceof Node && !box.contains(e.target) && close(), { signal: ac.signal })
+    box.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !box.open) return
+      close()
+      box.querySelector('summary')?.focus()
+    }, { signal: ac.signal })
+    return () => ac.abort()
+  }
+</script>
+
+<span hidden [use]="menu"></span>

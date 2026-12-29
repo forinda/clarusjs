@@ -46,10 +46,18 @@
   const readKept = (): [string, string] | undefined => { try { return JSON.parse(sessionStorage.getItem(KEPT) ?? 'null') ?? undefined } catch { return undefined } }
   const keep = (route: [string, string] | null) => { try { if (route) sessionStorage.setItem(KEPT, JSON.stringify(route)); else sessionStorage.removeItem(KEPT) } catch {} }
 
+  // #1986: until the first answer, the list says it's loading; a failed one says why, with Retry
+  let loaded = state(false)
+  let failed = state('')
+
   async function load() {
     const dt = bridge()
     if (!dt) return void (alone = true)
-    all.routes = (await dt.call<DevRoute[]>('routes')).sort((a, b) => byPath(a.pattern, b.pattern) || (a.kind === b.kind ? 0 : a.kind === 'page' ? -1 : 1))
+    let found: DevRoute[]
+    try { found = await dt.call<DevRoute[]>('routes') } catch (err) { failed = (err as Error).message; return }
+    failed = ''
+    loaded = true
+    all.routes = found.sort((a, b) => byPath(a.pattern, b.pattern) || (a.kind === b.kind ? 0 : a.kind === 'page' ? -1 : 1))
     const order = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
     const sorted = (ms: string[]) => [...ms].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99))
     rows = all.routes.flatMap((r, route) => (r.kind === 'endpoint' && r.methods?.length ? sorted(r.methods) : ['']).map((method) => ({ route, method, pattern: r.pattern, badge: routeBadge(method ? { ...r, methods: [method] } : r), tone: routeTone(r), file: r.file, page: r.kind === 'page' })))
@@ -131,6 +139,11 @@
   }
   <div class="dt-md" [data-open]="detail.shown ? '' : null">
   <div class="dt-md-list">
+  @if (failed) {
+    <div class="dt-failed" role="alert"><p>Couldn't load the routes: {{ failed }}</p><button type="button" class="dt-btn" (click)="load()">Retry</button></div>
+  } @else if (!loaded && !alone) {
+    <p class="dt-loading" role="status">Loading routes…</p>
+  }
   @if (rows.length) {
     <div class="dt-filter-bar">
       <fieldset class="dt-kinds">

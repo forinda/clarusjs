@@ -6,6 +6,7 @@ export const sidebar: Section[] = [
   {
     key: 'learn',
     title: 'Learn',
+    icon: 'rocket', // its tab on phones (#1985)
     // #1707: the learning path in the XP gold, light and dark (the theme's --xp values: AA as text on the page)
     accent: { light: '#8a6100', dark: '#ffd23f' },
     // The header's Learn goes to your progress, not the first lesson: a returning reader continues where they left off,
@@ -16,6 +17,8 @@ export const sidebar: Section[] = [
   {
     key: 'guide',
     menu: 'Docs', // one header entry with the others (#1354)
+    icon: 'book',
+    description: 'Build a site: pages, islands, forms, data and deploys', // the Docs menu opens as a panel (#1985)
     title: 'Guide',
     href: '/guide/what-is-clarusjs',
     groups: [
@@ -36,6 +39,8 @@ export const sidebar: Section[] = [
     // Building a documentation site from Markdown: @clarusjs/content and the docs theme
     key: 'docs-sites',
     menu: 'Docs', // one header entry with the others (#1354)
+    icon: 'file',
+    description: 'Docs in Markdown with the theme: search, lessons, versions', // the Docs menu opens as a panel (#1985)
     switch: false,
     title: 'Docs sites',
     href: '/docs-sites/overview',
@@ -51,6 +56,8 @@ export const sidebar: Section[] = [
   {
     key: 'components',
     menu: 'Docs', // one header entry with the others (#1354)
+    icon: 'box',
+    description: 'Accessible behaviours for dialogs, menus, fields and lists', // the Docs menu opens as a panel (#1985)
     switch: false,
     title: 'Components',
     href: '/components',
@@ -60,6 +67,8 @@ export const sidebar: Section[] = [
   {
     key: 'reference',
     menu: 'Docs', // one header entry with the others (#1354)
+    icon: 'terminal',
+    description: 'Template syntax, every API and the CLI', // the Docs menu opens as a panel (#1985)
     switch: false,
     title: 'Reference',
     href: '/reference/template-syntax',

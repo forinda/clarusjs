@@ -36,10 +36,17 @@
   // page's picker is on (the switch follows it, and turns it on or off).
   const page = { nodes: [] as PageNode[], shipped: null as Record<string, number> | null, path: '', why: new Map<string, string>(), on: false }
 
+  // #1986: until the page's first answer, the tree says it's loading; a failed one says why, with Retry
+  let loaded = state(false)
+  let failed = state('')
+
   async function rebuild() {
     const dt = bridge()
     if (!dt) return void (alone = true)
-    const snap = await dt.page()
+    let snap: Awaited<ReturnType<typeof dt.page>>
+    try { snap = await dt.page() } catch (err) { failed = (err as Error).message; return }
+    failed = ''
+    loaded = true
     page.nodes = snap.nodes
     if (snap.path !== page.path) {
       page.path = snap.path
@@ -152,6 +159,10 @@
   <div class="dt-md-list">
   @if (alone) {
     <p class="dt-empty">Open this panel from the devtools button on a page of your app.</p>
+  } @else if (failed) {
+    <div class="dt-failed" role="alert"><p>Couldn't read the page: {{ failed }}</p><button type="button" class="dt-btn" (click)="rebuild()">Retry</button></div>
+  } @else if (!loaded) {
+    <p class="dt-loading" role="status">Loading components…</p>
   } @else if (!rows.length) {
     <p class="dt-empty">No components on this page.</p>
   } @else {

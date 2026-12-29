@@ -190,6 +190,9 @@ test('an island that renders a nested island in the browser points it at the nes
 
 // Size budgets: raising one is a deliberate change (see AGENTS.md), not a side effect.
 const KB = 1024
+// An entry in the temp folder imports the runtime it leaves out by a path back into the checkout, so a longer checkout
+// path measured 6 B more: each such import is written as its src/ path instead
+const shortIds = { paths: (id: string) => id.slice(id.lastIndexOf('/src/') + 1) }
 const gz = (path: string) => gzipSync(readFileSync(path), { level: 9 }).length
 
 // 5 KB + 896 B (was + 864): batch 14, ownership and P4 with P5 (#1309): 6,008 B.
@@ -498,10 +501,16 @@ test('size budget: an island importing resource and json from clarusjs/fetch pay
   writeFileSync(entry, `export { resource, json } from ${JSON.stringify(resolve(import.meta.dirname, '../src/fetch/index.ts'))}\n`)
   const out = (await viteBuild({
     configFile: false, logLevel: 'silent',
-    build: { write: false, minify: true, lib: { entry, formats: ['es'], fileName: 'island' }, rollupOptions: { external: [/\/runtime\//] } },
+    build: { write: false, minify: true, lib: { entry, formats: ['es'], fileName: 'island' }, rollupOptions: { external: [/\/runtime\//], output: shortIds } },
   })) as { output: { type: string; code?: string }[] }[]
-  const size = gzipSync(out[0]!.output.find((o) => o.type === 'chunk')!.code!, { level: 9 }).length
-  expect(size, `resource + json: ${size} B gzip`).toBeLessThanOrEqual(3 * KB + 400) // 3,472 B (was 3,464), batch 78b (#1856 review fixes), approved by the maintainer, 2026-12-26: measures 3,468 B. Before: 3,464 B (was 3,392): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: the cache seeds, measures 3,458 B. Before: 3,392 B (was 3,360): batch 77 review (#1855), the same sharing fixes, measured at 3,386 B. Before: 3,360 B (was 3,144): structural sharing of cached answers (#838·5), 3,356 B
+  const code = out[0]!.output.find((o) => o.type === 'chunk')!.code!
+  // What's measured doesn't depend on where the checkout is: the runtime's imports stay short, never a path from the
+  // temp folder back into the checkout (a longer checkout path measured 6 B more)
+  const ids = [...code.matchAll(/(?:from|import)\s*["']([^"']+)["']/g)].map((m) => m[1])
+  expect(ids.length).toBeGreaterThan(0)
+  for (const id of ids) expect(id).toMatch(/^\.\/src\/runtime\/[\w-]+\.ts$/)
+  const size = gzipSync(code, { level: 9 }).length
+  expect(size, `resource + json: ${size} B gzip`).toBeLessThanOrEqual(3 * KB + 400) // measures 3,429 B since its imports are short (2026-12-29: 3,472 B to 3,478 B before, by checkout path). 3,472 B (was 3,464), batch 78b (#1856 review fixes), approved by the maintainer, 2026-12-26: measures 3,468 B. Before: 3,464 B (was 3,392): batch 78 (#836 P2, #837 P1, #838 P4), approved by the maintainer, 2026-12-26: the cache seeds, measures 3,458 B. Before: 3,392 B (was 3,360): batch 77 review (#1855), the same sharing fixes, measured at 3,386 B. Before: 3,360 B (was 3,144): structural sharing of cached answers (#838·5), 3,356 B
 }, 60_000)
 
 // 2,432 B (was 1,920): @transition for @for (rows entering and leaving, and sliding into place: FLIP) takes

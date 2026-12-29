@@ -17,7 +17,7 @@ description: "Change the theme: regions at every width, slots, replacing a part 
 | 1024 to 1279px | beside the content | a box above the content | in the ⋯ menu |
 | below 1024px | a drawer from ☰ | a box above the content | at the bottom of the drawer |
 
-The drawer and the ⋯ menu are native popovers: they open and close without JavaScript, and Escape or a click outside closes them. While the drawer is open the page behind it is inert, so Tab and screen readers stay in it (a small script; without it the drawer still works), and closing it puts focus back on ☰. The header stays at the top while reading. Below 700px the section links move into the drawer too.
+The drawer and the ⋯ menu are native popovers: they open and close without JavaScript, and Escape or a click outside closes them. While the drawer is open the page behind it is inert, so Tab and screen readers stay in it (a small script; without it the drawer still works), and closing it puts focus back on ☰. The header stays at the top while reading. Below 1024px the header's links move into the drawer too {since=0.20.0}.
 
 ## Slots
 
@@ -46,6 +46,9 @@ The layout is made of parts, each a component in `@clarusjs/theme-docs/parts/`. 
 | `contents.tscl` | "On this page": a column, or with `inline` a box above the content | `headings`, `inline` | |
 | `page-footer.tscl` | the edit link, last updated, and the previous and next pages | `config`, `path`, `source` | |
 | `footer.tscl` | the site footer: `config.footer` | `config` | default |
+| `tab-bar.tscl` {since=0.20.0} | with `mobileNav: 'tabs'`, the phone tab bar and its More sheet | `config`, `path` | |
+| `local-nav.tscl` {since=0.20.0} | with `mobileNav: 'tabs'`, the section bar: ☰ section · page, and "On this page" as a sheet | `config`, `path`, `title`, `headings` | |
+| `mega-menu.tscl` {since=0.20.0} | a mega-menu panel's contents (in the header's menu popover) | `config`, `path`, `entry` | |
 
 ```tscl
 @import siteHeader from '@clarusjs/theme-docs/parts/header.tscl'
@@ -81,7 +84,7 @@ themeDocs({ components: { footer: '/src/theme/footer.tscl' } })
 </footer>
 ```
 
-The names are `header`, `sidebar`, `contents`, `pageFooter` and `footer`. Your file gets the same inputs as the part it replaces (see the table above), and must have the same slots, since the layout fills them; it needn't declare every input, but any input it requires must be one the layout passes. It may be anywhere in the project: its styles and islands are built like those of your own components. A mistake is a build error that says what to fix. Starting from a copy of the theme's part keeps its classes, so the theme's CSS still applies. This site's footer is replaced this way.
+The names are `header`, `sidebar`, `contents`, `pageFooter`, `footer`, `tabBar`, `localNav` and `megaMenu`. Your file gets the same inputs as the part it replaces (see the table above), and must have the same slots, since the layout fills them; it needn't declare every input, but any input it requires must be one the layout passes. It may be anywhere in the project: its styles and islands are built like those of your own components. A mistake is a build error that says what to fix. Starting from a copy of the theme's part keeps its classes, so the theme's CSS still applies. This site's footer is replaced this way.
 
 ### Copying a part {since=0.19.0}
 

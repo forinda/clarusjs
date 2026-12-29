@@ -72,3 +72,85 @@ export async function search(query, load, limit = 10) {
   await Promise.all([...new Set(best.map((id) => Math.floor(id / CHUNK)))].map(async (n) => chunks.set(n, await load(`s-${n}.json`))))
   return best.map((id) => /** @type {Section[]} */ (chunks.get(Math.floor(id / CHUNK)))[id % CHUNK])
 }
+
+/** @param {string} word lowercase, accents folded */
+const fold = (word) => word.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+/**
+ * A text split into the words a query matches and the rest (#1984), for highlighting: a word is marked when it starts
+ * with a word of the query, or is its plural or singular, accents folded, as the search matches.
+ * @param {string} text
+ * @param {string} query
+ * @returns {{ t: string; m: boolean }[]}
+ */
+export function marks(text, query) {
+  const words = tokens(query)
+  /** @type {{ t: string; m: boolean }[]} */
+  const out = []
+  const push = (/** @type {string} */ t, /** @type {boolean} */ m) => {
+    if (!t) return
+    const last = out.at(-1)
+    if (last && last.m === m) last.t += t
+    else out.push({ t, m })
+  }
+  // Words where tokens() finds them: runs of characters (each with its combining marks) that fold to a-z or 0-9
+  let at = 0
+  let from = 0
+  let word = ''
+  const end = () => {
+    if (!word) return
+    const w = fold(word)
+    push(text.slice(at, from), false)
+    push(word, words.some((q) => w.startsWith(q) || stem(w) === stem(q) || w === q + 's' || q === w + 's'))
+    at = from + word.length
+    word = ''
+  }
+  for (const c of text.matchAll(/\P{M}\p{M}*/gu)) {
+    if (!/^[a-z0-9]+$/.test(fold(c[0]))) end()
+    else if (word) word += c[0]
+    else { from = c.index; word = c[0] }
+  }
+  end()
+  push(text.slice(at), false)
+  return out
+}
+
+/**
+ * At most `max` characters of a text (#1984): from shortly before its first match, at a word, with … where cut.
+ * @param {string} text
+ * @param {string} query
+ * @param {number} [max]
+ */
+export function excerpt(text, query, max = 160) {
+  if (text.length <= max) return text
+  const parts = marks(text, query)
+  const first = parts.findIndex((s) => s.m)
+  const offset = first < 0 ? 0 : parts.slice(0, first).reduce((n, s) => n + s.t.length, 0)
+  const matched = first < 0 ? 0 : /** @type {{ t: string }} */ (parts[first]).t.length
+  let start = Math.max(0, offset - 30)
+  // At a word: the next space, if it comes before the match (a later one would cut the match off)
+  if (start > 0) { const space = text.indexOf(' ', start); if (space !== -1 && space < offset) start = space + 1 }
+  let end = Math.min(text.length, start + max - 2)
+  // At a word: the space before the cut, unless that would cut the match off (a long word: cut inside it instead)
+  if (end < text.length) { const space = text.lastIndexOf(' ', end); if (space > start && space >= Math.min(offset + matched, end)) end = space }
+  return (start > 0 ? '…' : '') + text.slice(start, end).trim() + (end < text.length ? '…' : '')
+}
+
+/**
+ * Results grouped by their page (#1984), in ranking order: a page where its best section ranks, each item numbered
+ * in the order shown (the listbox's option ids and the arrow keys go by it; flatten the groups for that order).
+ * A group is a page's URL (`key`; two pages may share a title), shown by its title (`page`).
+ * @param {Section[]} results
+ * @returns {{ key: string; page: string; items: { r: Section; i: number }[] }[]}
+ */
+export function grouped(results) {
+  /** @type {Map<string, { key: string; page: string; items: { r: Section; i: number }[] }>} */
+  const pages = new Map()
+  for (const r of results) {
+    const key = r.u.split('#')[0] ?? r.u
+    ;(pages.get(key) ?? pages.set(key, { key, page: r.p, items: [] }).get(key))?.items.push({ r, i: 0 })
+  }
+  let i = 0
+  for (const g of pages.values()) for (const item of g.items) item.i = i++
+  return [...pages.values()]
+}

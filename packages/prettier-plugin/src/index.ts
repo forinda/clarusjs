@@ -182,7 +182,7 @@ function prepare(source: string, parsed: ParsedFile): { head: string; text: stri
       if (n.type === 'text' || n.type === 'raw') skips.set(n.start, n.start + n.value.length)
       else if (n.type === 'expr') { const e = holeClose(n.start + 2); if (e !== -1) skips.set(n.start, e + 2) }
       else if (n.type === 'element') collect(n.children)
-      else if (n.type === 'if') n.branches.forEach((b) => collect(b.children))
+      else if (n.type === 'if') { n.branches.forEach((b) => collect(b.children)); if (n.placeholder) collect(n.placeholder.children) }
       else if (n.type === 'for') { collect(n.children); if (n.empty) collect(n.empty) }
       else if (n.type === 'await') [n.pending, ...(n.then ? [n.then.children] : []), ...(n.catch ? [n.catch.children] : [])].forEach(collect)
       else if (n.type === 'fill') collect(n.children)
@@ -222,6 +222,8 @@ function prepare(source: string, parsed: ParsedFile): { head: string; text: stri
         if (c === '<' && source.startsWith('<!--', i)) { const e = source.indexOf('-->', i); i = e === -1 ? source.length : e + 2 }
         else if (c === '<' && /[A-Za-z/]/.test(source[i + 1] ?? '')) i = tagEnd(source, i)
         else if (source.startsWith('{{--', i)) { const e = source.indexOf('--}}', i); i = e === -1 ? source.length : e + 3 }
+        // A block's { with a hole right after it (`@else {{{ x }}}`): the compiler's hole starts at the next brace
+        else if (c === '{' && skips.has(i + 1)) depth++
         // A hole, as the compiler ends it, even one no node gave (a node type from a newer clarusjs, #1876 review)
         else if (source.startsWith('{{', i)) { const e = holeClose(i + 2); i = e === -1 ? source.length : e + 1 }
         else if (c === '@' && HEADER.test(source.slice(i, i + 12))) i = parenEnd(source.indexOf('(', i))

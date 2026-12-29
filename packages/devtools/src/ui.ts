@@ -40,6 +40,11 @@ aside[hidden], [hidden] { display: none; }
 .bar button:hover { opacity: 1; }
 .bar button:hover, .bar label:hover input:not(:checked) + span { background: #8883; }
 iframe { border: 0; width: 100%; flex: 1; display: block; }
+/* #1986: until the panel's page has loaded (its first open compiles it), the window says so */
+.loading { flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.6em; margin: 0; font-size: 0.875em; opacity: 0.75; }
+.loading::before { content: ''; width: 1em; height: 1em; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; }
+@media (prefers-reduced-motion: no-preference) { .loading::before { animation: spin 0.8s linear infinite; } }
+@keyframes spin { to { transform: rotate(1turn); } }
 /* While dragged or resized, the panel's iframe doesn't take the pointer. */
 aside.moving iframe { pointer-events: none; }
 /* Its edges and corners: thin strips over the edge, each with its resize cursor */
@@ -248,6 +253,11 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
     // The panel loads the first time it opens.
     if (open && !drawer.querySelector('iframe')) {
       const frame = Object.assign(document.createElement('iframe'), { src: '/__clarusjs/devtools/', title: 'clarusjs devtools panel' })
+      // #1986: the window says it's loading until the panel's page has (then the frame takes its place)
+      const loading = Object.assign(document.createElement('p'), { className: 'loading', textContent: 'Loading the devtools…' })
+      loading.setAttribute('role', 'status')
+      frame.hidden = true
+      frame.addEventListener('load', () => { loading.remove(); frame.hidden = false }, { once: true })
       // each load of the panel's page: its size, and one bar (#1722 review): the window's title bar names the tab
       // shown, from the panel's own header, which is then for screen readers only
       frame.addEventListener('load', () => {
@@ -260,7 +270,7 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
         new MutationObserver(name).observe(doc.body, { subtree: true, attributes: true, attributeFilter: ['aria-selected'] })
         name()
       })
-      drawer.append(frame)
+      drawer.append(loading, frame)
     }
     drawer.hidden = !open
     if (open) placeWindow()

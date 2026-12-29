@@ -1,0 +1,34 @@
+{{--
+  With the tab bar (#1985, mobileNav: 'tabs', below 1024px): scrolling down hides the header and the tab bar,
+  scrolling up a little brings them back, as near the top of the page; while a text field has focus (the
+  on-screen keyboard is up), the tab bar steps aside. Sets data-bars="hidden" and data-typing on <html>; the CSS
+  moves the bars. Focus in a bar, or an open drawer or sheet, keeps them shown; opening one shows them.
+--}}
+
+<script lang="ts">
+  function bars(el: Element) {
+    const root = document.documentElement
+    const narrow = matchMedia('(width < 1024px)')
+    const ac = new AbortController()
+    const on = { signal: ac.signal, passive: true }
+    let last = scrollY
+    const show = () => root.removeAttribute('data-bars')
+    const busy = () => !!document.querySelector(':popover-open') || !!document.activeElement?.closest('.td-site-header, .td-tab-bar')
+    addEventListener('scroll', () => {
+      const y = scrollY
+      const delta = y - last
+      if (!narrow.matches || y < 64 || busy()) { show(); last = y; return }
+      if (delta > 8) root.setAttribute('data-bars', 'hidden')
+      else if (delta < -8) show()
+      if (Math.abs(delta) > 8) last = y
+    }, on)
+    const field = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || (t.matches('input, textarea, select') && !t.matches('[type=checkbox], [type=radio], [type=button], [type=submit], [type=range]')))
+    document.addEventListener('focusin', (e) => { root.toggleAttribute('data-typing', field(e.target)); if ((e.target as Element).closest?.('.td-site-header, .td-tab-bar')) show() }, { signal: ac.signal })
+    document.addEventListener('focusout', () => root.removeAttribute('data-typing'), { signal: ac.signal })
+    // A drawer or sheet opening (the section bar's, stuck at the top while the bars are hidden) brings them back
+    document.addEventListener('toggle', (e) => { if ((e as ToggleEvent).newState === 'open') show() }, { signal: ac.signal, capture: true })
+    return () => { ac.abort(); show(); root.removeAttribute('data-typing') }
+  }
+</script>
+
+<span hidden [use]="bars"></span>

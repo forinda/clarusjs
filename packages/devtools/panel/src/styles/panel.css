@@ -173,6 +173,13 @@ body { display: flex; flex-direction: column; height: 100vh; }
 .dt-input:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 1px; }
 
 .dt-empty { padding: var(--ui-space-6) var(--ui-space-3); text-align: center; color: var(--ui-muted); border: 1px dashed var(--ui-border); border-radius: var(--ui-radius); }
+/* #1986: a tab waiting for its first answer, and one whose load failed (with Retry) */
+.dt-loading { display: flex; align-items: center; justify-content: center; gap: var(--ui-space-2); padding: var(--ui-space-6) var(--ui-space-3); color: var(--ui-muted); }
+.dt-loading::before { content: ''; width: 1em; height: 1em; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; }
+@media (prefers-reduced-motion: no-preference) { .dt-loading::before { animation: dt-spin 0.8s linear infinite; } }
+@keyframes dt-spin { to { transform: rotate(1turn); } }
+.dt-failed { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--ui-space-3); padding: var(--ui-space-4) var(--ui-space-3); border: 1px solid var(--ui-danger, #b42318); border-radius: var(--ui-radius); }
+.dt-failed p { margin: 0; }
 
 /* Diagnostics */
 .dt-findings { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ui-space-2); }

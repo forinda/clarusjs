@@ -1,0 +1,50 @@
+{{--
+  The header row's fold (#1985): when its entries don't fit, the last ones (never the current section's) move into
+  "More" at the row's end, where each has its copy. Measured again when the row changes size (a wider window, a
+  font loading). Without JavaScript the row scrolls sideways instead.
+--}}
+
+<script lang="ts">
+  function fold(el: Element) {
+    const nav = el.closest<HTMLElement>('.td-top-nav')
+    const more = nav?.querySelector<HTMLElement>('.td-top-more')
+    if (!nav || !more) return
+    const items = [...nav.querySelectorAll<HTMLElement>(':scope > [data-fold]')]
+    const copy = (i: string) => more.querySelector<HTMLElement>(`[data-fold-copy="${i}"]`)
+    const current = (item: HTMLElement) => item.matches('[aria-current="true"]') || !!item.querySelector('[data-current], [aria-current="true"]')
+    const set = (item: HTMLElement, folded: boolean) => {
+      item.hidden = folded
+      const c = copy(item.dataset.fold!)
+      if (c) c.hidden = !folded
+    }
+    // Whether the shown entries (and More) sit on one line inside the row: none sticks out on either side (scrollWidth
+    // misses what overflows at the start) or drops to another line (a row that wraps)
+    const fits = () => {
+      const box = nav.getBoundingClientRect()
+      const shown = [...items, more].filter((e) => !e.hidden).map((e) => e.getBoundingClientRect())
+      const top = Math.min(...shown.map((r) => r.top))
+      return shown.every((r) => r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top < top + r.height / 2)
+    }
+    const measure = () => {
+      for (const item of items) set(item, false)
+      more.hidden = true
+      if (fits()) return
+      more.hidden = false
+      // Fold from the end until the row fits; the current section's entry stays
+      for (const item of [...items].reverse()) {
+        if (fits()) break
+        if (!current(item)) set(item, true)
+      }
+    }
+    let queued = 0
+    const later = () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(measure) }
+    // The header (a window resized), the row and each entry (a font loading, a label changing): the row itself can
+    // keep its size while its entries change
+    const watch = new ResizeObserver(later)
+    for (const e of [nav.parentElement ?? nav, nav, ...items]) watch.observe(e)
+    measure()
+    return () => { watch.disconnect(); cancelAnimationFrame(queued) }
+  }
+</script>
+
+<span hidden [use]="fold"></span>

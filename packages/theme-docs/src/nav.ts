@@ -39,6 +39,15 @@ export function holds(group: Group, path: string): boolean {
  */
 export type Section = {
   key: string; title: string; href: string; switch?: boolean; menu?: string; groups: readonly Group[]
+  /**
+   * One line about the section (#1985). A header menu with a described section opens as a wide panel (a mega-menu):
+   * each section with its `icon`, title and description. Without any, the menu stays a compact list.
+   */
+  description?: string
+  /** The section's icon in a mega-menu panel (#1985), by name as a group's. */
+  icon?: GroupIcon
+  /** A shorter title for the phone tab bar (#1985, `mobileNav: 'tabs'`): `tab: 'Docs'` for "Documentation". */
+  tab?: string
   /** The section's own accent (#1707): a colour, or one each for light and dark. Its pages carry it on `<body>`, with `data-section`. */
   accent?: string | { light: string; dark: string }
 }
@@ -56,7 +65,85 @@ export function topNav(sections: readonly Section[]): TopEntry[] {
   }
   return entries
 }
+/** One tab of the phone tab bar (#1985). */
+export type Tab = { label: string; href: string; icon?: GroupIcon; current: boolean }
+
+/**
+ * The phone tab bar's tabs (#1985, `mobileNav: 'tabs'`): the header's first two entries (a menu counts as one, and goes
+ * to its section holding the current page, else its first), then Search and More are the bar's own. `more`: what More
+ * holds besides them: the other entries and the header's and drawer's links, each address once.
+ */
+export function tabsOf(config: Pick<ThemeConfig, 'sections' | 'links' | 'menuLinks'>, path = '/'): { tabs: Tab[]; more: { label: string; href: string }[] } {
+  const current = sectionKey(config.sections, path)
+  const entries = topNav(config.sections)
+  const tabs = entries.slice(0, 2).map((e): Tab => {
+    const here = e.sections.find((s) => s.key === current)
+    const first = e.sections[0]!
+    return { label: e.menu ?? first.tab ?? first.title, href: (here ?? first).href, icon: (here ?? first).icon, current: !!here }
+  })
+  const seen = new Set(tabs.map((t) => t.href))
+  const more: { label: string; href: string }[] = []
+  for (const e of entries.slice(2)) for (const s of e.sections) if (!seen.has(s.href)) { seen.add(s.href); more.push({ label: s.title, href: s.href }) }
+  for (const l of [...(config.links ?? []), ...(config.menuLinks ?? [])]) if (!seen.has(l.href)) { seen.add(l.href); more.push({ label: l.label, href: l.href }) }
+  return { tabs, more }
+}
+
+/**
+ * The tab bar's More sheet (#1985): `tiles`, the sections of the menu holding the current page (a menu the tab bar
+ * shows only as one tab); `panels`, the other menus, each opening as a panel of its sections; `links`, the other
+ * entries and the header's and drawer's links. Each address once, none of the tabs'.
+ */
+export function moreOf(config: Pick<ThemeConfig, 'sections' | 'links' | 'menuLinks'>, path = '/'): {
+  tiles: { title: string; href: string; icon?: GroupIcon; description?: string; current: boolean }[]
+  panels: { key: string; title: string; links: { label: string; href: string }[] }[]
+  links: { label: string; href: string }[]
+} {
+  const current = sectionKey(config.sections, path)
+  const entries = topNav(config.sections)
+  const seen = new Set(tabsOf(config, path).tabs.map((t) => t.href))
+  const home = entries.find((e) => e.menu && e.sections.some((s) => s.key === current))
+  const tiles = (home?.sections ?? []).map((s) => ({ title: s.title, href: s.href, icon: s.icon, description: s.description, current: s.key === current }))
+  for (const t of tiles) seen.add(t.href)
+  const panels: { key: string; title: string; links: { label: string; href: string }[] }[] = []
+  const links: { label: string; href: string }[] = []
+  for (const e of entries) {
+    if (e === home) continue
+    const own = e.sections.filter((s) => !seen.has(s.href) && !!seen.add(s.href))
+    if (!own.length) continue
+    if (e.menu) panels.push({ key: e.sections[0]!.key, title: e.menu, links: own.map((s) => ({ label: s.title, href: s.href })) })
+    else links.push(...own.map((s) => ({ label: s.title, href: s.href })))
+  }
+  for (const l of [...(config.links ?? []), ...(config.menuLinks ?? [])]) if (!seen.has(l.href)) { seen.add(l.href); links.push({ label: l.label, href: l.href }) }
+  return { tiles, panels, links }
+}
+
+/** Whether a header entry opens as a mega-menu panel (#1985): a menu with at least one described section. */
+export function isMega(entry: TopEntry): boolean {
+  return !!entry.menu && entry.sections.some((s) => !!s.description)
+}
 export type Social = { label: string; href: string; icon: 'github' | 'npm' | 'link' }
+
+/**
+ * What the drawer lists besides its section switch (#1983): every header entry the switch doesn't hold, a menu of
+ * sections as one group (open on a page of one of its sections), then the header's links, the drawer's own links and the social links; each address once.
+ * So any header item is reachable where the header hides its links (below 1024px).
+ */
+export function drawerNav(config: Pick<ThemeConfig, 'sections' | 'links' | 'menuLinks' | 'social'>, path = '/'): { menus: { title: string; open: boolean; links: { label: string; href: string }[] }[]; links: { label: string; href: string }[] } {
+  const current = sectionKey(config.sections, path)
+  const seen = new Set(config.sections.filter((s) => s.switch !== false).map((s) => s.href))
+  const fresh = (l: { href: string }) => !seen.has(l.href) && !!seen.add(l.href)
+  const menus: { title: string; open: boolean; links: { label: string; href: string }[] }[] = []
+  const links: { label: string; href: string }[] = []
+  for (const e of topNav(config.sections)) {
+    const own = e.sections.map((s) => ({ label: s.title, href: s.href })).filter(fresh)
+    if (!own.length) continue
+    // Open when it holds the current page's section (one in the switch aside)
+    if (e.menu) menus.push({ title: e.menu, open: e.sections.some((s) => s.key === current && own.some((l) => l.href === s.href)), links: own })
+    else links.push(...own)
+  }
+  for (const l of [...(config.links ?? []), ...(config.menuLinks ?? []), ...(config.social ?? [])]) if (fresh(l)) links.push({ label: l.label, href: l.href })
+  return { menus, links }
+}
 /** A heading on the page, for "On this page". */
 export type Heading = { id: string; text: string; level: number }
 
@@ -147,6 +234,12 @@ export type ThemeConfig = {
    * the site's CSS change it). Needs fragment navigation or client routes; no animation with reduced motion.
    */
   viewTransitions?: boolean
+  /**
+   * Phone navigation below 1024px (#1985): `'drawer'` (the default) keeps ☰ and its drawer; `'tabs'` adds a tab bar at
+   * the bottom: the header's first two entries (`tab` shortens a section's title there), Search and More. Lessons keep
+   * their own bar at the bottom instead.
+   */
+  mobileNav?: 'drawer' | 'tabs'
   /** The site footer's text. */
   footer?: string
   /**
@@ -196,6 +289,8 @@ export const LABELS = {
   main: 'Main',
   pages: 'Pages',
   moreLinks: 'More links',
+  more: 'More',
+  tabBar: 'Shortcuts',
   onThisPage: 'On this page',
   editPage: 'Edit this page on GitHub',
   lastUpdated: 'Last updated',
@@ -208,6 +303,17 @@ export const LABELS = {
   noResults: 'No results for "{query}"',
   oneResult: '1 result',
   results: '{n} results',
+  // the search dialog's own (#1984): recent searches, its buttons and the key hints in its footer
+  recentSearches: 'Recent',
+  removeRecent: 'Remove from recent searches',
+  clearRecent: 'Clear recent searches',
+  noRecent: 'Pages you open from here show up here.',
+  noResultsHint: 'Try fewer words, or other ones.',
+  clearSearch: 'Clear the search',
+  cancel: 'Cancel',
+  keySelect: 'to select',
+  keyMove: 'to move',
+  keyClose: 'to close',
   copy: 'Copy',
   copied: 'Copied',
   copyFailed: 'Copy failed',
@@ -278,8 +384,13 @@ export const LABELS = {
   resetConfirm: 'Click again to erase your progress',
 }
 export type LabelKey = keyof typeof LABELS
-/** Keys added after a release (the full-screen bar's): optional, so a translation typed as Labels before them still compiles; English fills in. */
+/**
+ * Keys added after a release (the full-screen bar's, the search dialog's from #1984, the header's More and the tab
+ * bar's from #1985): optional, so a translation typed as Labels before them still compiles; English fills in.
+ */
 type AddedLabel = 'exitFullScreen' | 'oneLine' | 'lines' | 'exit' | 'copyFailed'
+  | 'recentSearches' | 'removeRecent' | 'clearRecent' | 'noRecent' | 'noResultsHint' | 'clearSearch' | 'cancel' | 'keySelect' | 'keyMove' | 'keyClose'
+  | 'more' | 'tabBar'
 export type Labels = Record<Exclude<LabelKey, AddedLabel>, string> & Partial<Record<AddedLabel, string>>
 /** What the theme's text depends on: the site's language and its labels (a config, or the labels context). */
 export type LabelsOf = Pick<ThemeConfig, 'lang' | 'labels'>

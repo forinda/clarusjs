@@ -1,8 +1,8 @@
 // Search: sections from built pages, a sharded index (never one big file), and queries that load only what they need.
 import { expect, test } from 'vitest'
 import { resolve } from 'node:path'
-import { buildIndex, sectionsOf } from '../src/vite.js'
-import { search, tokens } from '../src/search.js'
+import { buildIndex, sectionsOf, pageFiles } from '../src/vite.js'
+import { search, tokens, marks, excerpt, grouped } from '../src/search.js'
 
 const page = (main: string, head = '') => `<!doctype html><html><head><title>T</title>${head}</head><body><nav class="td-sidebar">Sidebar words</nav><main class="td-content" id="content" tabindex="-1">${main}</main></body></html>`
 
@@ -118,4 +118,79 @@ test('#914·13: stop words stay out of the index, plurals match, the page title 
   const more = buildIndex([{ u: '/d', p: 'Cookies', h: 'Cookies', t: 'Set cookies.' }])
   expect((await search('cookie', async (f) => JSON.parse(more.get(f) ?? '{}'))).map((r) => r.u)).toEqual(['/d'])
   expect((await search('cookie set', async (f) => JSON.parse(more.get(f) ?? '{}'))).map((r) => r.u)).toEqual(['/d'])
+})
+
+test('#1984: marks splits a text into the words a query matches and the rest, accents and plurals folded', () => {
+  expect(marks('Fragment navigation swaps the page', 'fragment navig')).toEqual([
+    { t: 'Fragment', m: true }, { t: ' ', m: false }, { t: 'navigation', m: true }, { t: ' swaps the page', m: false },
+  ])
+  expect(marks('Islands and café', 'island cafe')).toEqual([{ t: 'Islands', m: true }, { t: ' and ', m: false }, { t: 'café', m: true }])
+  expect(marks('No match here', 'zzz')).toEqual([{ t: 'No match here', m: false }])
+  expect(marks('', 'x')).toEqual([])
+  // A word only containing the query isn't marked: matches are words starting with it, as the search finds them
+  expect(marks('reflow', 'flow')).toEqual([{ t: 'reflow', m: false }])
+})
+
+test('#1984: excerpt starts a long text shortly before its first match, at a word', () => {
+  const text = 'One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen islands end'
+  const out = excerpt(text, 'islands', 60)
+  expect(out.startsWith('…')).toBe(true)
+  expect(out).toContain('islands')
+  expect(out.length).toBeLessThanOrEqual(62)
+  expect(out.slice(1, 2)).not.toBe(' ')
+  expect(excerpt('Short text', 'short', 60)).toBe('Short text') // short: as is
+  expect(excerpt(text, 'zzz', 20)).toBe('One two three four…') // no match: the start
+})
+
+test('#1984: grouped keeps the ranking, each page once, where its best section ranks, numbered in the order shown', () => {
+  const r = (p: string, h: string) => ({ u: `/${p}#${h}`, p, h, t: '' })
+  expect(grouped([r('A', 'a1'), r('B', 'b1'), r('A', 'a2')])).toEqual([
+    { key: '/A', page: 'A', items: [{ r: r('A', 'a1'), i: 0 }, { r: r('A', 'a2'), i: 1 }] },
+    { key: '/B', page: 'B', items: [{ r: r('B', 'b1'), i: 2 }] },
+  ])
+})
+
+test("#1984: a page written twice (<path>/index.html and its <path>.html copy) is indexed once; fragments and 404 never", () => {
+  expect(pageFiles(['guide/a.html', 'guide/a/index.html', 'guide/a/index.frag.html', 'index.html', '404.html', 'solo.html', 'guide/b/index.html'], '')).toEqual([
+    ['guide/a/index.html', '/guide/a'],
+    ['guide/b/index.html', '/guide/b'],
+    ['index.html', '/'],
+    ['solo.html', '/solo'],
+  ])
+  expect(pageFiles(['index.html', 'x/index.html'], '/docs')).toEqual([['index.html', '/docs'], ['x/index.html', '/docs/x']])
+})
+
+test('#1987 review: marks() marks what search() matches: a word with an s less or more (cookie, cookies)', () => {
+  expect(marks('Set a cookie', 'cookies').filter((s) => s.m).map((s) => s.t)).toEqual(['cookie'])
+  expect(marks('Read cookies', 'cookie').filter((s) => s.m).map((s) => s.t)).toEqual(['cookies'])
+})
+
+test('#1987 review: an excerpt never starts after its first match', () => {
+  const text = 'x'.repeat(45) + '.islands ' + 'tail '.repeat(35)
+  expect(marks(excerpt(text, 'islands'), 'islands').some((s) => s.m)).toBe(true)
+})
+
+test('#1987 review: results group by page URL, not title: two pages titled Setup stay apart, in ranking order', () => {
+  const r = (u: string, p: string) => ({ u, p, h: p, t: '' })
+  const groups = grouped([r('/guide/setup#a', 'Setup'), r('/other#b', 'Other'), r('/tutorial/setup#c', 'Setup')] as never)
+  expect(groups.map((g) => [g.key, g.page])).toEqual([['/guide/setup', 'Setup'], ['/other', 'Other'], ['/tutorial/setup', 'Setup']])
+})
+
+test('#1987 review: a primary index.html stays beside a page named index (/ and /index, /guide and /guide/index)', () => {
+  expect(pageFiles(['index.html', 'index/index.html', 'index.html', 'guide/index.html', 'guide/index/index.html'].filter((f, i, a) => a.indexOf(f) === i), '')).toEqual([
+    ['guide/index.html', '/guide'],
+    ['guide/index/index.html', '/guide/index'],
+    ['index.html', '/'],
+    ['index/index.html', '/index'],
+  ])
+})
+
+test('#1987 review: marks() splits words where tokens() does: combining accents kept in the word, other scripts apart', () => {
+  expect(marks('My re\u0301sume\u0301 here', 'resume')).toEqual([{ t: 'My ', m: false }, { t: 're\u0301sume\u0301', m: true }, { t: ' here', m: false }])
+  expect(marks('使用resource读取', 'resource')).toEqual([{ t: '使用', m: false }, { t: 'resource', m: true }, { t: '读取', m: false }])
+})
+
+test('#1987 review: an excerpt keeps a long matched word rather than cutting back to the space before it', () => {
+  const text = 'prefix '.repeat(8) + 'islands'.repeat(25)
+  expect(marks(excerpt(text, 'islands'), 'islands').some((s) => s.m)).toBe(true)
 })

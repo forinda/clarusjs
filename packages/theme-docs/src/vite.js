@@ -26,7 +26,7 @@ const VERSIONS_ID = 'virtual:theme-docs/versions'
  *   the Vite root: `{ header: '/src/theme/header.tscl' }`. Each gets the inputs and slots the theme's part gets.
  */
 
-/** @typedef {'header' | 'sidebar' | 'contents' | 'pageFooter' | 'footer'} PartName */
+/** @typedef {'header' | 'sidebar' | 'contents' | 'pageFooter' | 'footer' | 'tabBar' | 'localNav' | 'megaMenu'} PartName */
 /**
  * @typedef {object} VersionsOptions
  * @property {string} current the live docs' version, as the menu shows it ('v0.20.0')
@@ -152,12 +152,16 @@ export function themeDocs(options = {}) {
     resolveId(id, importer) {
       if (id === ID) return '\0' + ID
       if (id === VERSIONS_ID) return '\0' + VERSIONS_ID
-      // The layout's import of a part the site replaced (./parts/x.tscl from the theme): the site's file.
-      // The query (?render: the layout rendered in the browser) stays on the site's file.
-      if (overrides.size && importer && id.startsWith('./parts/')) {
+      // An import of a part the site replaced (the layout's ./parts/x.tscl, the header's ./mega-menu.tscl, an ejected
+      // header's @clarusjs/theme-docs/parts/mega-menu.tscl): the site's file, unless it is that file's own import of
+      // the part (a replacement wrapping the theme's). The query (?render: the layout rendered in the browser) stays
+      // on the site's file.
+      const pkg = /^@clarusjs\/theme-docs\/parts\/([\w.-]+\.tscl)(?:\?|$)/.exec(id)
+      if (overrides.size && importer && (pkg || /^\.\.?\//.test(id))) {
         const [path, query] = id.split('?', 2)
-        const file = overrides.get(real(resolve(dirname(importer.replace(/\?.*$/, '')), /** @type {string} */ (path))))
-        if (file) return query === undefined ? file : `${file}?${query}`
+        const from = importer.replace(/\?.*$/, '')
+        const file = overrides.get(real(pkg ? join(PARTS_DIR, /** @type {string} */ (pkg[1])) : resolve(dirname(from), /** @type {string} */ (path))))
+        if (file && real(file) !== real(from)) return query === undefined ? file : `${file}?${query}`
       }
       return undefined
     },
@@ -196,11 +200,8 @@ export function themeDocs(options = {}) {
         const base = builder.config.base.replace(/\/$/, '')
         /** @type {import('./search.js').Section[]} */
         const sections = []
-        for (const file of readdirSync(out, { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/')).sort()) {
-          if (!file.endsWith('.html') || file.endsWith('.frag.html') || /^404(\/index)?\.html$/.test(file)) continue
-          const url = base + ('/' + file.replace(/\.html$/, '')).replace(/\/index$/, '') || '/'
-          sections.push(...sectionsOf(readFileSync(join(out, file), 'utf8'), url || '/'))
-        }
+        for (const [file, url] of pageFiles(readdirSync(out, { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/')), base))
+          sections.push(...sectionsOf(readFileSync(join(out, file), 'utf8'), url))
         rmSync(join(out, 'search'), { recursive: true, force: true })
         mkdirSync(join(out, 'search'), { recursive: true })
         for (const [name, json] of buildIndex(sections)) writeFileSync(join(out, 'search', name), json)
@@ -317,6 +318,24 @@ export function sectionsOf(html, url) {
     sections.push({ u: level === '1' ? url : `${url}#${id}`, p: page, h: plain(parts[i]), t: plain(parts[i + 1] ?? '') })
   }
   return sections
+}
+
+/**
+ * The built pages to index, each with its URL, sorted (#1984): HTML files but fragments and the 404 page, and a page once
+ * even though the build writes it twice (`<path>/index.html` and its `<path>.html` copy, for hosts serving the URL
+ * without a slash).
+ * @param {string[]} files paths in the client output, with /
+ * @param {string} base the site's base path, without a trailing slash ('' at the root)
+ * @returns {[file: string, url: string][]}
+ */
+export function pageFiles(files, base) {
+  const all = new Set(files)
+  return files
+    // A flat copy (x.html beside x/index.html) is left out; an index.html never is: it's a page's own file, not a copy
+    // (/ beside a page named /index, /guide beside /guide/index)
+    .filter((f) => f.endsWith('.html') && !f.endsWith('.frag.html') && !/^404(\/index)?\.html$/.test(f) && (/(^|\/)index\.html$/.test(f) || !all.has(f.replace(/\.html$/, '/index.html'))))
+    .sort()
+    .map((f) => [f, base + ('/' + f.replace(/\.html$/, '')).replace(/\/index$/, '') || '/'])
 }
 
 /**
