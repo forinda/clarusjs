@@ -3,7 +3,7 @@ import { at as __cl_at, escape as __cl_escape, island as __cl_island, attr as __
 function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
   for (const __cl_k in __cl_slots) if (({}).hasOwnProperty.call(__cl_slots, __cl_k) && ![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <mutation-array-hint> has no <slot /> for the content passed to it" : "[clarusjs] <mutation-array-hint> has no slot \"" + __cl_k + '"');
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
-  const __cl_attrs = { ...__cl_passed(__cl_props, ["data-cl-persist"]), ...__cl_opts?.marks };
+  const __cl_attrs = { ...!__cl_opts?.l && __cl_passed(__cl_props, ["data-cl-persist"]), ...__cl_opts?.marks };
   let todos = ([{ id: 1, done: false, tags: []             }])
   function finish(i        ) {
     todos = __cl_at(todos, [i], (__cl_o) => __cl_o.done = true)[0]

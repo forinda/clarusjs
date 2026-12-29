@@ -6,7 +6,7 @@ function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
   if (__cl_opts?.attach) throw new Error("[clarusjs] <script-css-import> only declares, so attach=\"" + __cl_opts.attach + '" does nothing');
   const { title } = __cl_props;
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
-  const __cl_attrs = { ...__cl_passed(__cl_props, ["title"]), ...__cl_opts?.marks };
+  const __cl_attrs = { ...!__cl_opts?.l && __cl_passed(__cl_props, ["title"]), ...__cl_opts?.marks };
   
   return "<p" + __cl_passedHtml(__cl_attrs, ["style","class"]) + __cl_attrHtml("style", (__cl_attrs.style)) + __cl_attrHtml("class", ["cl-c-script-css-import-1htkz3w", (__cl_class)].join("")) + ">" + __cl_escape(title) + "</p>";
 }

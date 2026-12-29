@@ -3,7 +3,7 @@ import { at as __cl_at, escape as __cl_escape, island as __cl_island, attr as __
 function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
   for (const __cl_k in __cl_slots) if (({}).hasOwnProperty.call(__cl_slots, __cl_k) && ![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <path-writes> has no <slot /> for the content passed to it" : "[clarusjs] <path-writes> has no slot \"" + __cl_k + '"');
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
-  const __cl_attrs = { ...__cl_passed(__cl_props, ["data-cl-persist"]), ...__cl_opts?.marks };
+  const __cl_attrs = { ...!__cl_opts?.l && __cl_passed(__cl_props, ["data-cl-persist"]), ...__cl_opts?.marks };
   let todos = ([{ id: 1, text: 'a', done: false, tags: ['new'] }])
   let seen = (new Map())
   void ((__cl_a0) => ((__cl_p) => (todos = __cl_p[0], __cl_p[1]))(__cl_at(todos, [], (__cl_o) => __cl_o.push(__cl_a0))))(({ id: 2, text: 'b', done: false, tags: ['new'] }))

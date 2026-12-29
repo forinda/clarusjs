@@ -205,7 +205,7 @@ A spread on the tag splits the same way, key by key, so ten values can come from
 
 - **Every name that isn't a prop**, whatever the type argument. Before 1.0 only the names that tag took passed, and `defAttrs()` alone took only the usual names: `id`, `role`, `tabindex`, `hidden`, `lang`, `dir`, `style`, `data-*` and `aria-*`.
 - **Attribute values only.** An object or a function (`[onPick]="fn"`, `[item]="row"`) is never written as an attribute: declare it as a prop. Values are written as on any element: `null` and `undefined` leave the attribute out; `false` does too and `true` writes it empty, except on `contenteditable`, `draggable`, `spellcheck`, `aria-expanded`, `aria-pressed`, `aria-checked` and `aria-selected` (`"true"` or `"false"`), `translate` (`yes` or `no`) and other `aria-*` (`true` writes `"true"`).
-- **Every name only from a parent's tag.** A component loader's data never becomes an attribute, and neither does what a layout gets from the page it wraps. A page's own props (its route and `load()` data) aren't collected by every name: they pass only by the usual names above, as on any component's root, so a route field named `data-x` or `id` still reaches the element.
+- **Every name only from a parent's tag.** A component loader's data never becomes an attribute, and neither does what a layout gets from the page it wraps. Neither do a page's own props {since=0.43.1}: a route param or a `load()` field named `id`, `hidden` or `data-x` stays data, on the page's root as on its layouts'. Write the attribute in the template (`<article [id]="slug">`) to put one there.
 - **Never the framework's markers** (`data-cl-*`), except `data-cl-persist`.
 
 #### Typing them

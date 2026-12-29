@@ -7,7 +7,7 @@ import { latest, newRoot, preload, swapped, takeOver } from './navigate.ts'
 import { runScripts } from './scripts.ts'
 
 export type Entry = { p: string; r: string }
-type Page = { render(props: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> } }): string | Promise<string> }
+type Page = { render(props: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> }; l?: 1 }): string | Promise<string> }
 
 /**
  * The route a path belongs to, with its decoded params. Same grammar as the server: whole [param] segments, and a last
@@ -68,7 +68,7 @@ export async function show(
   const [b, data] = parse(props) as [string, object]
   const shell = document.getElementById('cl-routes')!.dataset
   if (id && b != shell.build) throw 200
-  const doc = new DOMParser().parseFromString(await page.render(data, undefined, { route: { path: url.pathname, params: found.params } }), 'text/html')
+  const doc = new DOMParser().parseFromString(await page.render(data, undefined, { route: { path: url.pathname, params: found.params }, l: 1 }), 'text/html')
   preload(doc, url)
   if (!(await isCurrent())) return false
   // The head stays (its stylesheets are every client page's, linked by the shell); the title gets the site's

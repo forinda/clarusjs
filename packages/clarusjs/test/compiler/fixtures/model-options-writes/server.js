@@ -6,7 +6,7 @@ function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
   const __cl_raw_count = count;
   const __cl_s_count = __cl_model(count, { get: (v) => Math.max(0, v), set: (v) => Math.round(v) });
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
-  const __cl_attrs = { ...__cl_passed(__cl_props, ["count","data-cl-persist"]), ...__cl_opts?.marks };
+  const __cl_attrs = { ...!__cl_opts?.l && __cl_passed(__cl_props, ["count","data-cl-persist"]), ...__cl_opts?.marks };
   // Kept rounded; the script writes it as it starts, so the server sends it through set and get too
                                                                                                   
   __cl_s_count.set(2.6)

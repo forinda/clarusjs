@@ -7,7 +7,7 @@ function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
   const { rows } = __cl_props;
   const props = { rows };
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
-  const __cl_attrs = { ...__cl_passed(__cl_props, ["rows"]), ...__cl_opts?.marks };
+  const __cl_attrs = { ...!__cl_opts?.l && __cl_passed(__cl_props, ["rows"]), ...__cl_opts?.marks };
   const __cl_cx = __cl_opts?.cx;
   const __cl_d = __cl_depth(__cl_opts, "slot-forwarding");
   

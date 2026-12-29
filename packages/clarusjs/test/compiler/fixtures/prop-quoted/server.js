@@ -5,7 +5,7 @@ function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
   const { "data-x": __cl_p0, "aria-note": __cl_p1 = 'none', label } = __cl_props;
   const props = { "data-x": __cl_p0, "aria-note": __cl_p1, label };
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
-  const __cl_attrs = { ...__cl_passed(__cl_props, ["data-x","aria-note","label","data-cl-persist"]), ...__cl_opts?.marks };
+  const __cl_attrs = { ...!__cl_opts?.l && __cl_passed(__cl_props, ["data-x","aria-note","label","data-cl-persist"]), ...__cl_opts?.marks };
   // #1474: props whose names aren't identifiers, read as props['data-x']
                                                                                                                     
   let open = (false)

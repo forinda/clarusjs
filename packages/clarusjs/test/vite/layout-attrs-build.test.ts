@@ -1,6 +1,5 @@
-// #1893: route params and load() data named like attributes (id, hidden, data-*) never land on a layout's root, in a
-// real build (the docs' pattern: a config layout `shell` with one root element). components.md: a layout takes nothing
-// from the page it wraps (the page's own root takes them by the usual names, as documented).
+// #1893: route params and load() data named like attributes (id, hidden, data-*) never land on a layout's root, or on
+// the page's own, in a real build (the docs' pattern: a config layout `shell` with one root element).
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
@@ -21,9 +20,12 @@ beforeAll(async () => {
   w('src/pages/items/[id].tscl', '<article><h1>Item</h1></article>\n')
   w('src/pages/items/[id].load.ts', "export function load({ params }: { params: { id: string } }) { return { hidden: params.id === 'draft', 'data-owner': 'u-123' } }\n")
   w('src/pages/live/[id].tscl', '<script>\n  let n = state(0)\n</script>\n<section><button (click)="n++">{{ n }}</button></section>\n')
+  // A page the shell leaves out: no layout, so the page's own root is the outermost element
+  w('src/pages/bare/[id].tscl', '<article><h1>Bare</h1></article>\n')
+  w('src/pages/bare/[id].load.ts', "export function load() { return { hidden: true, role: 'admin', 'data-owner': 'u-123' } }\n")
   mkdirSync(resolve(root, 'node_modules'))
   symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
-  await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs({ layouts: [{ layout: '/src/layouts/shell.tscl' }], routes: { '/*': 'server' } })] })).buildApp()
+  await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs({ layouts: [{ layout: '/src/layouts/shell.tscl', exclude: ['/bare/*'] }], routes: { '/*': 'server' } })] })).buildApp()
   server = await import(`${pathToFileURL(resolve(root, 'dist/server/index.mjs')).href}?t=${Date.now()}`)
 }, 120_000)
 afterAll(() => rmSync(root, { recursive: true, force: true }))
@@ -46,4 +48,10 @@ test('load() data data-owner never lands on the layout as an attribute', async (
 test('island page with [id]: the layout\'s root takes no id', async () => {
   const html = await text('/live/7')
   expect(html).not.toMatch(/<div class="shell"[^>]*\sid="7"/)
+})
+
+test("a page's own root takes no attributes from its route params or load() data either", async () => {
+  const html = await text('/bare/7')
+  expect(html).toContain('<article><h1>Bare</h1></article>')
+  expect(html).not.toMatch(/hidden|role=|data-owner|id="7"/)
 })

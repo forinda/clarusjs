@@ -5,7 +5,7 @@ function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
   if (__cl_opts?.attach) throw new Error("[clarusjs] <props-imported-destructured> only declares, so attach=\"" + __cl_opts.attach + '" does nothing');
   const { title, done = false } = __cl_props;
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
-  const __cl_attrs = { ...__cl_passed(__cl_props, ["title","done"]), ...__cl_opts?.marks };
+  const __cl_attrs = { ...!__cl_opts?.l && __cl_passed(__cl_props, ["title","done"]), ...__cl_opts?.marks };
   
   return "<p" + __cl_passedHtml(__cl_attrs, ["style","class"]) + __cl_attrHtml("style", (__cl_attrs.style)) + __cl_attrHtml("class", ["cl-c-props-imported-destructured-5iipo3", (__cl_class)].join("")) + ">" + __cl_escape(title) + __cl_escape(done ? ' (done)' : '') + "</p>";
 }

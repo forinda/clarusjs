@@ -100,9 +100,10 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   // An island's data-cl-persist goes on its <cl-island> instead (#783): a swap keeps the island whole, wiring and all.
   const notPassed = [...ir.inputs.map((i) => i.name), ...(ir.stateful ? ['data-cl-persist'] : [])]
   // The data-cl- attributes authors write (TAG_MARKS in ir.ts), written on this component's tag, come in the options (__cl_opts.marks), never from props.
-  // defAttrs() takes every name only from a parent's tag (every compiled call passes cx; a page's layout call adds l): a page's route data, or a
-  // view's props, pass by the usual names, as a root's do.
-  if (used.includes('__cl_attrs') || ir.attrs) pre += `  const __cl_attrs = { ...__cl_passed(${loader && ir.passAll ? '__cl_given' : '__cl_props'}, ${JSON.stringify(notPassed)}${ir.passAll ? `, !!__cl_opts && 'cx' in __cl_opts && !__cl_opts.l || ${JSON.stringify(ir.extends ?? [])}` : ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''}), ...__cl_opts?.marks };\n`
+  // defAttrs() takes every name only from a parent's tag (every compiled call passes cx): a view's props pass by the usual
+  // names, as a root's do. A page and its layouts (l: the handler's page render, a page's layout call) take none: route
+  // params and load() data are never attributes (#1893).
+  if (used.includes('__cl_attrs') || ir.attrs) pre += `  const __cl_attrs = { ...!__cl_opts?.l && __cl_passed(${loader && ir.passAll ? '__cl_given' : '__cl_props'}, ${JSON.stringify(notPassed)}${ir.passAll ? `, !!__cl_opts && 'cx' in __cl_opts && !__cl_opts.l || ${JSON.stringify(ir.extends ?? [])}` : ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''}), ...__cl_opts?.marks };\n`
   if (ir.attrs) pre += `  const ${ir.attrs} = __cl_attrs;\n` // defAttrs() (#825 P5)
   pre += contextLines(ir, '__cl_opts?.cx')
   // $slots: which of its slots were given content, fixed for this render. An island sends it with its state.

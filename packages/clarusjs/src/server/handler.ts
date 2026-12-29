@@ -14,7 +14,7 @@ const safeJson = (json: string) => json.replace(/</g, '\\u003c')
 
 // The fetch handler: Request → Response. Same function for dev, per-request SSR and (later) build-time prerender.
 
-type PageModule = { render(props?: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> } }): string | Promise<string> }
+type PageModule = { render(props?: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> }; l?: 1 }): string | Promise<string> }
 
 /**
  * Each render's component loader data (#97), read by loaded() (runtime/server.ts) across awaits (#430). One per process,
@@ -1442,7 +1442,8 @@ export function createHandler(
         // Awaited: a page or a component in it may await in its <script server> (#430). Component loaders' data is
         // this render's, even while it waits (see loaded() in runtime/server.ts).
         // The route goes to the page's folder and config layouts (#456): their path and params.
-        html = await timed('render', found.route.file, () => pageData.run(shared, () => loadedStore.run(componentData, () => module.render(props, undefined, { route: { path: wantsFrag ? pagePath(pathname, true) : pathname, params: found.params } }))))
+        // l: 1, a page, which takes no attributes from its props (#1893)
+        html = await timed('render', found.route.file, () => pageData.run(shared, () => loadedStore.run(componentData, () => module.render(props, undefined, { route: { path: wantsFrag ? pagePath(pathname, true) : pathname, params: found.params }, l: 1 }))))
       } catch (err) {
         return fail(`${found.route.file}: render failed: ${(err as Error)?.message ?? err}`, err)
       }

@@ -5,7 +5,7 @@ function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
   const { class: __cl_p_class, default: __cl_p_default = 'none', label } = __cl_props;
   const props = { class: __cl_p_class, default: __cl_p_default, label };
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
-  const __cl_attrs = { ...__cl_passed(__cl_props, ["class","default","label","data-cl-persist"]), ...__cl_opts?.marks };
+  const __cl_attrs = { ...!__cl_opts?.l && __cl_passed(__cl_props, ["class","default","label","data-cl-persist"]), ...__cl_opts?.marks };
   // #1473: props named with reserved words, read as props.class and props.default
                                                                                                          
   let open = (false)

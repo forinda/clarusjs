@@ -91,6 +91,13 @@ test('the first render takes [build, props] data, whatever its build', async () 
   expect(document.body.querySelector('h1')!.textContent).toBe('1 1970')
 })
 
+test('#1893: the router renders a page as the server does, as a page (l: 1), so its props are never attributes', async () => {
+  const opts: unknown[] = []
+  const load = async () => ({ render: (_p: object, _s: undefined, o: unknown) => (opts.push(o), '<html><body><p>x</p></body></html>') })
+  await show(...at('http://x/app'), now, undefined, load)
+  expect(opts).toEqual([expect.objectContaining({ l: 1 })])
+})
+
 test('#838: show() awaits an async render (a page with @await outside islands)', async () => {
   const load = async () => ({ render: async () => '<html><head><title>t</title></head><body><p>done</p></body></html>' })
   expect(await show(...at('http://x/app'), now, undefined, load)).toBe(true)

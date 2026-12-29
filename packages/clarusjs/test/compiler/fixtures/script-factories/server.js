@@ -5,7 +5,7 @@ function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
   const { max = 5 } = __cl_props;
   const props = { max };
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
-  const __cl_attrs = { ...__cl_passed(__cl_props, ["max","data-cl-persist"]), ...__cl_opts?.marks };
+  const __cl_attrs = { ...!__cl_opts?.l && __cl_passed(__cl_props, ["max","data-cl-persist"]), ...__cl_opts?.marks };
   const emit = () => true;
   /** The star under the pointer; 0 for none. */
   let hovered = (0)

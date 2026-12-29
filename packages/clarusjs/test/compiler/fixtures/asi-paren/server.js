@@ -5,7 +5,7 @@ function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
   const { label = 'Count' } = __cl_props;
   const props = { label };
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
-  const __cl_attrs = { ...__cl_passed(__cl_props, ["label","data-cl-persist"]), ...__cl_opts?.marks };
+  const __cl_attrs = { ...!__cl_opts?.l && __cl_passed(__cl_props, ["label","data-cl-persist"]), ...__cl_opts?.marks };
   (() => console.debug('setup'))()
                                                                         
   let count = (0)
