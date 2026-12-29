@@ -88,3 +88,49 @@ test('#2001 review: an answer of handle()\'s that reads resolve()\'s body late (
   expect(text).toContain('data: one')
 })
 
+
+test('#2002 a form POST whose guard answers error(403) gets the site 403 page, as a GET does', async () => {
+  const h = createHandler(
+    { '/src/pages/admin/index.tscl': page('<h1>admin</h1>'), '/src/pages/403.tscl': page('<h1>Forbidden page</h1>'), '/src/pages/404.tscl': page('<h1>Missing page</h1>') },
+    {
+      modes: { '/admin': 'server', '/403': 'server', '/404': 'server' },
+      guards: { '/src/pages/admin/+guard.ts': async () => ({ guard: () => error(403) }) },
+      data: { '/src/pages/admin/index.load.ts': async () => ({ POST: () => new Response('ok') }) as never },
+    },
+  )
+  const get = await h.fetch(new Request('https://x.test/admin'))
+  expect(get.status).toBe(403)
+  expect(await get.text()).toContain('Forbidden page')
+  const post = await h.fetch(new Request('https://x.test/admin', { method: 'POST', headers: { origin: 'https://x.test' }, body: 'a=1' }))
+  expect(post.status).toBe(403)
+  expect(await post.text()).toContain('Forbidden page')
+})
+
+test('#2002 a POST to a path no page has gets the site 404 page, as a GET does', async () => {
+  const h = createHandler(
+    { '/src/pages/index.tscl': page('<h1>home</h1>'), '/src/pages/404.tscl': page('<h1>Missing page</h1>') },
+    { modes: { '/404': 'server' } },
+  )
+  const get = await h.fetch(new Request('https://x.test/nope'))
+  expect(await get.text()).toContain('Missing page')
+  const post = await h.fetch(new Request('https://x.test/nope', { method: 'POST', headers: { origin: 'https://x.test' }, body: 'a=1' }))
+  expect(post.status).toBe(404)
+  expect(await post.text()).toContain('Missing page')
+})
+
+test('#2002 a form POST whose action throws gets the site 500 page, as a GET whose load throws does', async () => {
+  const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const h = createHandler(
+    { '/src/pages/form.tscl': page('<h1>form</h1>'), '/src/pages/500.tscl': page('<h1>Oops page</h1>') },
+    {
+      modes: { '/form': 'server', '/500': 'server' },
+      data: { '/src/pages/form.load.ts': async () => ({ POST: () => { throw new Error('db down') }, load: () => { throw new Error('db down') } }) as never },
+    },
+  )
+  const get = await h.fetch(new Request('https://x.test/form'))
+  expect(await get.text()).toContain('Oops page')
+  const post = await h.fetch(new Request('https://x.test/form', { method: 'POST', headers: { origin: 'https://x.test' }, body: 'a=1' }))
+  expect(post.status).toBe(500)
+  expect(await post.text()).toContain('Oops page')
+  err.mockRestore()
+})

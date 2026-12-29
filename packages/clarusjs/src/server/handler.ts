@@ -1188,7 +1188,8 @@ export function createHandler(
    */
   async function sitePage(status: number, request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }): Promise<Response | undefined> {
     visitor.only = true
-    const statusRequest = new Request(new URL(`/${status}`, request.url), { method: request.method, headers: request.headers, signal: request.signal })
+    // Asked for as a GET (a HEAD stays one): a form POST that failed is shown the page, not the page's own POST (#2002)
+    const statusRequest = new Request(new URL(`/${status}`, request.url), { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers: request.headers, signal: request.signal })
     // the same platform as the request it answers (#1711 review)
     const platform = platforms.get(request)
     if (platform) platforms.set(statusRequest, platform)
@@ -1329,7 +1330,10 @@ export function createHandler(
         await report(err ?? new Error(message), request, locals)
         if (options.dev) throw err ?? new Error(message)
         const failed = failure(message, err)
-        const plain500 = head ? new Response(null, failed) : failed
+        return page500(head ? new Response(null, failed) : failed)
+      }
+      // The site's 500 page in place of a plain 500 (`plain500`), when there is one and this isn't it, data or a fragment
+      const page500 = async (plain500: Response): Promise<Response> => {
         if (wantsData || wantsFrag || trim(pathname) === '/500' || !routes.some((r) => r.path === '/500')) return plain500
         try {
           return (await sitePage(500, request, cookies, locals, visitor)) ?? plain500
@@ -1410,7 +1414,8 @@ export function createHandler(
         Object.defineProperty(context, SITE_LIMIT, { value: fileLimit(mod) ?? folderLimit(found.route.file) ?? siteLimit })
         const answer = (await timed('endpoint', dataFile, () => callEndpoint(dataFile, { POST: mod!.POST, csrf: mod!.csrf }, context, { ...options, report })))!
         posted = (answer as unknown as Record<symbol, Posted | undefined>)[FAILED]
-        if (!posted) return answer
+        // Its action failed (threw): the site's 500 page, as a GET whose load() throws gets (#2002)
+        if (!posted) return failures.has(answer) ? page500(answer) : answer
         status = answer.status
         if (request.signal.aborted) return gone()
       }
@@ -1639,11 +1644,15 @@ function pageUrl(url: string, file: string): URL {
 /** The answer to a request whose client has gone (#868): nobody reads it. nginx's "client closed request". */
 const gone = () => new Response(null, { status: 499 })
 
+// The plain 500s failure() made: a page's form POST that failed is shown the site's 500 page instead (#2002)
+const failures = new WeakSet<Response>()
 function failure(message: string, err?: unknown): Response {
   // The error itself after the line: its stack and cause are what a production error is debugged from.
   if (err === undefined) console.error(`[clarusjs] ${message}`)
   else console.error(`[clarusjs] ${message}`, err)
-  return new Response('Internal Server Error', { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8' } })
+  const out = new Response('Internal Server Error', { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8' } })
+  failures.add(out)
+  return out
 }
 
 /**
