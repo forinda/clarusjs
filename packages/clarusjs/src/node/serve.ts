@@ -343,7 +343,12 @@ export async function serve(options: ServeOptions = {}): Promise<Server> {
     if (!/^\d+$/.test(cap) || !Number.isSafeInteger(+cap) || +cap < 1) throw new Error(`MAX_CONNECTIONS: a whole number of connections, 1 or more, not ${JSON.stringify(cap)}`)
     server.maxConnections = +cap
   }
-  const port = options.port ?? Number(process.env.PORT ?? 3000)
+  // A port is a whole number 0 to 65535: an empty or misspelt PORT (or --port) stops here, naming it, rather than a random
+  // port ('' is 0) or Node's own message about options.port (#2004)
+  const from = options.port !== undefined ? 'port' : 'PORT'
+  const given: number | string = options.port ?? process.env.PORT ?? 3000
+  const port = typeof given === 'number' ? given : /^\d+$/.test(given.trim()) ? Number(given) : NaN
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(`clarusjs serve: ${from} ${JSON.stringify(String(given))} is not a port: a whole number from 0 to 65535`)
   const host = options.host ?? process.env.HOST ?? '0.0.0.0'
   await new Promise<void>((done, fail) => server.once('error', fail).listen(port, host, done))
   return server

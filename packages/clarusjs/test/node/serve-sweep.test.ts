@@ -147,3 +147,30 @@ test('#2003 an ORIGIN that is not a URL stops startup naming it, instead of a 50
   expect(status, 'served').not.toBe(500)
   expect(String(failed)).toMatch(/origin/i)
 })
+
+test('#2004 PORT that is empty or not a number stops serve() naming PORT (not a random port, not Node\'s options.port)', async () => {
+  const root = dist({ 'index.html': '<p>x</p>' })
+  for (const value of ['', 'abc', '3000x']) {
+    vi.stubEnv('PORT', value)
+    let server: Server | undefined
+    let failed: unknown
+    try { server = await serve({ root, host: '127.0.0.1' }) } catch (e) { failed = e }
+    if (server) { servers.push(server) }
+    vi.unstubAllEnvs()
+    expect(server, `PORT=${JSON.stringify(value)} listened on ${server && (server.address() as AddressInfo).port}`).toBeUndefined()
+    expect(String(failed)).toMatch(/PORT/)
+  }
+})
+
+test('#2004 a port option that is no port stops serve() naming it', async () => {
+  const root = dist({ 'index.html': '<p>x</p>' })
+  for (const port of [NaN, -1, 70000, 1.5]) await expect(serve({ root, host: '127.0.0.1', port })).rejects.toThrow(/port .* is not a port/)
+})
+
+test('#2004 review: clarusjs serve --port that is no whole number names it as given', async () => {
+  const { spawnSync } = await import('node:child_process')
+  const cli = resolve(import.meta.dirname, '../../src/cli/index.ts')
+  const run = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', cli, 'serve', '.', '--port', '0.5'], { encoding: 'utf8' })
+  expect(run.status).toBe(1)
+  expect(run.stderr).toContain('port "0.5" is not a port')
+})
