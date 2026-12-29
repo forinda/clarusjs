@@ -39,6 +39,13 @@ export function holds(group: Group, path: string): boolean {
  */
 export type Section = {
   key: string; title: string; href: string; switch?: boolean; menu?: string; groups: readonly Group[]
+  /**
+   * One line about the section (#1985). A header menu with a described section opens as a wide panel (a mega-menu):
+   * each section with its `icon`, title and description. Without any, the menu stays a compact list.
+   */
+  description?: string
+  /** The section's icon in a mega-menu panel (#1985), by name as a group's. */
+  icon?: GroupIcon
   /** The section's own accent (#1707): a colour, or one each for light and dark. Its pages carry it on `<body>`, with `data-section`. */
   accent?: string | { light: string; dark: string }
 }
@@ -55,6 +62,10 @@ export function topNav(sections: readonly Section[]): TopEntry[] {
     else entries.push(section.menu ? { menu: section.menu, sections: [section] } : { sections: [section] })
   }
   return entries
+}
+/** Whether a header entry opens as a mega-menu panel (#1985): a menu with at least one described section. */
+export function isMega(entry: TopEntry): boolean {
+  return !!entry.menu && entry.sections.some((s) => !!s.description)
 }
 export type Social = { label: string; href: string; icon: 'github' | 'npm' | 'link' }
 

@@ -2270,8 +2270,8 @@ test('#1354: the header has four entries: Learn, a Docs menu (Guide, Docs sites,
   await expect(menu).toBeHidden()
   await docs.click()
   await expect(menu).toBeVisible()
-  await expect(menu.getByRole('link')).toHaveText(['Guide', 'Docs sites', 'Components', 'Reference'])
-  await expect(menu.getByRole('link', { name: 'Guide' })).toHaveAttribute('aria-current', 'true')
+  await expect(menu.locator('.td-mega-title')).toHaveText(['Guide', 'Docs sites', 'Components', 'Reference']) // a panel (#1985)
+  await expect(menu.getByRole('link', { name: /^Guide/ })).toHaveAttribute('aria-current', 'true')
   // Below its button, not over it
   const [button, list] = [(await docs.boundingBox())!, (await menu.boundingBox())!]
   expect(list.y).toBeGreaterThanOrEqual(button.y + button.height - 1)
@@ -2281,11 +2281,11 @@ test('#1354: the header has four entries: Learn, a Docs menu (Guide, Docs sites,
   await expect(menu).toBeHidden()
   await expect(docs).toBeFocused()
   await docs.click()
-  await page.locator('main h1').click()
+  await page.mouse.click(1270, 890) // outside it (the panel covers the page's heading, #1985)
   await expect(menu).toBeHidden()
   // A link in it goes to its page
   await docs.click()
-  await menu.getByRole('link', { name: 'Reference' }).click()
+  await menu.getByRole('link', { name: /^Reference/ }).click()
   await expect(page).toHaveURL(/\/reference\//)
   await expect(nav.locator('.td-top-menu [popover]')).toBeHidden()
 })

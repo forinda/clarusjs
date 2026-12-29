@@ -1037,6 +1037,49 @@
   .td-top-menu [popover] a:hover {
     background-color: var(--td-surface);
   }
+  .td-top-menu [popover].td-mega:popover-open {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 4px;
+    width: min(560px, calc(100vw - 32px));
+    padding: 8px;
+  }
+  .td-mega a {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 10px;
+    align-content: start;
+    padding: 10px 12px;
+  }
+  .td-mega a > svg {
+    grid-row: span 2;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    color: var(--td-accent);
+  }
+  .td-mega-title {
+    grid-column: 2;
+    font-weight: 600;
+  }
+  .td-mega a:not(:has(svg)) .td-mega-title, .td-mega a:not(:has(svg)) .td-mega-text {
+    grid-column: 1 / -1;
+  }
+  .td-mega-text {
+    grid-column: 2;
+    color: var(--td-muted);
+    font-size: var(--text-sm, 0.875rem);
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .td-mega a[aria-current='true'] {
+    background-color: var(--td-surface);
+  }
+  .td-mega a[aria-current='true'] .td-mega-title {
+    color: var(--td-accent);
+  }
   .td-header-end {
     margin-left: auto;
     display: flex;
