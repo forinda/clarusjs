@@ -528,7 +528,13 @@ export function updatedOf(config: ThemeConfig, route: string): { iso: string; te
   const seconds = config.pages?.find((p) => p.href === route)?.updated
   if (seconds === undefined) return undefined
   const date = new Date(seconds * 1000)
-  return { iso: date.toISOString(), text: date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) }
+  const options = { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' } as const
+  // In the site's language (#2035), as the label beside it; English when it has none, or a tag no locale supports
+  // (a well-formed one, zz-ZZ, would otherwise fall back to the machine's own locale; a malformed one throws)
+  let lang = 'en-US'
+  try { if (config.lang && Intl.DateTimeFormat.supportedLocalesOf([config.lang]).length) lang = config.lang } catch {}
+  const text = date.toLocaleDateString(lang, options)
+  return { iso: date.toISOString(), text }
 }
 
 /** The lessons of the Learn section, in order (its items but the progress page). */

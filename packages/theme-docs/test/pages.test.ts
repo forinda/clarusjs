@@ -54,3 +54,17 @@ test('#2033 a title taken from a Markdown h1 is its text: no {#id} or attributes
   expect(readPages(site({ 'a.md': '````\n```\n# not it\n~~~~\n# nor this\n````\n# Real\n' })).find((p) => p.href === '/a')?.title).toBe('Real')
   expect(readPages(site({ 'b.md': '~~~\n# hidden\n' })).find((p) => p.href === '/b')?.title).toBe('B')
 })
+
+test("#2035 'Last updated' is written in the site's language (config.lang); English without one, or with a tag no locale knows", async () => {
+  const { updatedOf } = await import('../src/nav.ts')
+  const at = (lang?: string) => updatedOf({ brand: { text: 'x' }, ...(lang ? { lang } : {}), sections: [], pages: [{ href: '/a', title: 'A', file: 'a.md', updated: 1700000000 }] } as never, '/a')?.text
+  const date = new Date(1700000000_000)
+  const fmt = (lang: string) => date.toLocaleDateString(lang, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
+  expect(at('fr')).toBe(fmt('fr'))
+  expect(at('fr')).not.toBe(fmt('en-US'))
+  expect(at('de-CH')).toBe(fmt('de-CH'))
+  expect(at()).toBe('Nov 14, 2023')
+  expect(at('not a tag!')).toBe('Nov 14, 2023')
+  // #2035 review: a well-formed tag no locale supports is English too, not the machine's own locale (seen with LANG=de_DE)
+  expect(at('zz-ZZ')).toBe('Nov 14, 2023')
+})
