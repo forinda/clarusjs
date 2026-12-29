@@ -437,7 +437,9 @@ function fallThrough(parsed: ReturnType<typeof parse>, island: boolean): void {
     if (island) shipping.set(parsed, '*')
     return
   }
-  if (top.type === 'element') fallOnto(parsed, top, island)
+  // A page's layouts wrap it as its root: they take nothing from the page's props (route params, load() data), as
+  // components.md says (#1893)
+  if (top.type === 'element' && !top.tag.startsWith('__cl_layout_')) fallOnto(parsed, top, island)
 }
 
 /** #830 P3: the passed attributes an island's own root bindings would overwrite, which it ships to the browser as
