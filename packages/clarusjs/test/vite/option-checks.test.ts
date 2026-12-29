@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { expect, test } from 'vitest'
-import { appRoutes, exportProblems, folderLayoutWarnings, optionWarnings } from '../../src/vite/option-checks.ts'
+import { appRoutes, exportProblems, folderLayoutWarnings, optionWarnings, sharedPathWarnings } from '../../src/vite/option-checks.ts'
 import { PAGES } from '../../src/server/folders.ts'
 
 function project(files: Record<string, string>): string {
@@ -101,4 +101,15 @@ test('#1820: a page folder without a root +layout.tscl, beside one with it, is a
   const notes = project({ 'src/pages/+layout.tscl': '<slot />', 'src/pages/index.tscl': '<h1>Home</h1>', 'src/more/README.md': '# notes', 'src/more/extra.txt': 'hi' })
   expect(folderLayoutWarnings(notes, folders, [])).toEqual([])
   expect(folderLayoutWarnings(notes, folders, [], ['.tscl', '.txt'])).toHaveLength(1)
+})
+
+test('#1924: an endpoint a page answers for (same path, a [param] page, a catch-all) is a warning on the endpoint; one no page shadows says nothing', () => {
+  const pages = ['src/pages/about.tscl', 'src/pages/items/[slug].tscl', 'src/pages/docs/[...path].md', 'src/pages/new/index.tscl']
+  const endpoints = ['src/pages/about.ts', 'src/pages/items/[id].ts', 'src/pages/items/export.json.ts', 'src/pages/docs/search.ts', 'src/pages/api/items.ts', 'src/pages/new/[id].ts']
+  expect(sharedPathWarnings(pages, endpoints, PAGES)).toEqual([
+    { file: 'src/pages/about.ts', severity: 'warning', message: "its path /about is also src/pages/about.tscl's, and a page answers first: this endpoint is never reached (move one of them; a page takes a form's POST in its .load.ts)" },
+    { file: 'src/pages/items/[id].ts', severity: 'warning', message: expect.stringMatching(/^its path \/items\/\[id\] is also src\/pages\/items\/\[slug\]\.tscl's/) },
+    { file: 'src/pages/items/export.json.ts', severity: 'warning', message: expect.stringMatching(/^its path \/items\/export\.json is also src\/pages\/items\/\[slug\]\.tscl's/) },
+    { file: 'src/pages/docs/search.ts', severity: 'warning', message: expect.stringMatching(/^its path \/docs\/search is also src\/pages\/docs\/\[\.\.\.path\]\.md's/) },
+  ])
 })

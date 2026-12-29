@@ -57,6 +57,23 @@ export function optionWarnings(o: { file: string; routes?: ModeTable; headers?: 
   return out
 }
 
+/**
+ * #1924: an endpoint a page answers for, which it never is (pages win a shared path, through a [param] or a catch-all
+ * too): a warning on the endpoint. A URL of the endpoint's route (each [param] filled) is tried on each page's.
+ */
+export function sharedPathWarnings(pages: string[], endpoints: string[], folders: Folder[]): OptionProblem[] {
+  const routes = pages.filter((f) => isPageFile(`/${f}`)).map((f) => [f, routeFromFile(`/${f}`, folders)] as const)
+  const out: OptionProblem[] = []
+  for (const file of endpoints) {
+    if (!isPageFile(`/${file}`)) continue
+    const route = routeFromFile(`/${file}`, folders)
+    const url = route.split('/').map((s) => (/^\[\[\.\.\./.test(s) ? '' : /^\[.+\]$/.test(s) ? 'x' : s)).join('/').replace(/\/+$/, '') || '/'
+    const page = routes.find(([, r]) => urlMeets(url, r))
+    if (page) out.push({ file, severity: 'warning', message: `its path ${route} is also ${page[0]}'s, and a page answers first: this endpoint is never reached (move one of them; a page takes a form's POST in its .load.ts)` })
+  }
+  return out
+}
+
 /** The public/ folder's files, as the URL paths they're served at ('/robots.txt'). */
 export const publicPaths = (dir: string): string[] => walk(dir).map((f) => `/${posix(dir, f)}`)
 
