@@ -972,10 +972,12 @@ export function parse(source: string, file: string): ParsedFile {
   const kebab = new Map(out.imports.map((imp): [string, string] => [kebabOf(imp.name), imp.name]).filter(([k, name]) => k !== name && k.includes('-')))
   if (kebab.size) renameTags(out.nodes, kebab)
   // #1915: a name declared twice (two @inputs, an @input and an @model or @context, an @input and a defProps() prop)
-  // would be declared twice in the compiled code; an @event twice is ambiguous.
+  // would be declared twice in the compiled code; an @event twice is ambiguous. #1916: a __cl_ name is the compiler's.
   const line = (at: number) => source.slice(0, at).split('\n').length
   const declaredAt = new Map<string, number>()
   for (const d of [...out.inputs, ...out.contexts].sort((x, y) => x.nameStart - y.nameStart)) {
+    // (a prop read as props.name is no local of its own: any name, #1474)
+    if (d.name.startsWith('__cl_') && !out.props?.keys.includes(d.name)) fail(`"${d.name}": names starting with __cl_ are the compiler's: rename it`, d.nameStart)
     const was = declaredAt.get(d.name)
     if (was !== undefined) fail(`"${d.name}" is declared twice: also at line ${line(was)}`, d.nameStart)
     declaredAt.set(d.name, d.nameStart)

@@ -18,3 +18,8 @@ test('#1915: a name declared twice is an error naming both places', () => {
   expect(error("@event go: string\n@event go: number\n<script>emit('go', 1)</script>\n<p>x</p>\n")).toBe('x.tscl:2:8 @event "go" is declared twice: also at line 1')
 })
 
+test('#1916: a declared name starting with __cl_ is reserved', () => {
+  expect(error('@input __cl_props: string\n<p>{{ __cl_props }}</p>\n')).toBe('x.tscl:1:8 "__cl_props": names starting with __cl_ are the compiler\'s: rename it')
+  expect(error('<script lang="ts">\n  const { __cl_x } = defProps<{ __cl_x?: string }>()\n</script>\n<p>{{ __cl_x }}</p>\n')).toMatch(/"__cl_x": names starting with __cl_ are the compiler's: rename it$/)
+})
+
