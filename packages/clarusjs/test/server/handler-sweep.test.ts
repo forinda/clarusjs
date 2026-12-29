@@ -71,6 +71,7 @@ test('#2001 a copy of resolve()\'s answer that handle() sends (new headers, its 
   expect(r.headers.get('x-a')).toBe('1')
   expect(await r.text()).toContain('data: one')
 })
+
 test('#2001 review: an answer of handle()\'s that reads resolve()\'s body late (a prefix, then pull()) gets all of it', async () => {
   const h = createHandler(
     { '/src/pages/index.tscl': page('<p>x</p>') },
@@ -87,7 +88,6 @@ test('#2001 review: an answer of handle()\'s that reads resolve()\'s body late (
   expect(text).toContain('prefix')
   expect(text).toContain('data: one')
 })
-
 
 test('#2002 a form POST whose guard answers error(403) gets the site 403 page, as a GET does', async () => {
   const h = createHandler(
@@ -157,4 +157,10 @@ test('#2006 cookies.set(sameSite: none) in dev still carries Secure (browsers dr
   )
   const r = await h.fetch(new Request('http://localhost:5173/a'))
   expect(r.headers.get('set-cookie')).toContain('SameSite=None; Secure')
+})
+
+test('#2007 eventStream keepAlive 0 or negative is refused, not a ping every millisecond', async () => {
+  expect(() => eventStream(async () => {}, { keepAlive: 0 })).toThrow(/keepAlive/)
+  expect(() => eventStream(async () => {}, { keepAlive: -1 })).toThrow(/keepAlive/)
+  expect(() => eventStream(async () => {}, { keepAlive: Number.NaN })).toThrow(/keepAlive/)
 })
