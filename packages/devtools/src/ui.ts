@@ -108,7 +108,8 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
   addEventListener('scroll', () => lit && highlight(lit.els, lit.text), true)
   addEventListener('resize', () => lit && highlight(lit.els, lit.text))
 
-  const openInEditor = (file: string) => void fetch(`/__open-in-editor?file=${encodeURIComponent(file)}`)
+  // Under Vite's base, where its middleware answers (#2059)
+  const openInEditor = (file: string) => void fetch(`${import.meta.env.BASE_URL}__open-in-editor?file=${encodeURIComponent(file)}`)
 
   // The picker: hover names the nearest component, a click hands the element to the panel, Alt-click opens its file,
   // Escape leaves. Its clicks never reach the page.

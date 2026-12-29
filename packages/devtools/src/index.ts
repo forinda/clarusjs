@@ -53,7 +53,15 @@ export function clarusjsDevtools(options: { /** @internal tests: the built panel
   // Each island's gzip size on a page, from the last build's manifest (#1652); null without a build.
   const shipped = (path: unknown) => {
     if (typeof path !== 'string' || !existsSync(manifest)) return null
-    const route = (JSON.parse(readFileSync(manifest, 'utf8')) as { routes?: Record<string, { islands?: { component: string; gzip: number }[] }> }).routes?.[path.length > 1 ? path.replace(/\/+$/, '') : path]
+    // The page sends location.pathname: under the base and %-escaped; the manifest's routes are neither (#2059)
+    // As sent first: a dynamic page's key keeps its param encoded (/p/a%20b); then decoded: a page file's is (/café)
+    // (#2059 review)
+    const sent = path.startsWith(base) ? `/${path.slice(base.length)}` : path === base.replace(/\/$/, '') ? '/' : path
+    let decoded = sent
+    try { decoded = decodeURIComponent(sent) } catch {}
+    const routes = (JSON.parse(readFileSync(manifest, 'utf8')) as { routes?: Record<string, { islands?: { component: string; gzip: number }[] }> }).routes ?? {}
+    const at = (key: string) => routes[key.length > 1 ? key.replace(/\/+$/, '') : key]
+    const route = at(sent) ?? at(decoded)
     return route ? Object.fromEntries((route.islands ?? []).map((i) => [i.component, i.gzip])) : null
   }
   return {
