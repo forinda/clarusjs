@@ -515,7 +515,7 @@ A value a component around this one provides, read through a [typed key](#contex
 ## defAttrs() {since=0.41.0}
 
 ```ts
-defAttrs<T = unknown>(): Readonly<Record<string, unknown>>
+defAttrs<T = unknown>(): Readonly<Record<string, any>>
 ```
 
 The attributes a parent passes to this component, for it to place with `[...]` instead of on its root: `const attrs = defAttrs<'input'>()`, then `<input [...]="attrs" />`. Every name on the parent's tag that isn't a prop passes, attribute values only (since 1.0). `T` is for `clarusjs check`, which types the result by it instead of the record above: a tag (`'input'`), an element type (`HTMLInputElement`), or any type, aliased or imported (`HTMLInputElement & { subs: number }`); it types the parent's tag and the variable. Compiled away; one per component, not with `@extends` or `@attrs` (its form without a script, placed with `$attrs`). In an island it follows a parent's re-render. See [Placing passed attributes](/guide/components#placing-passed-attributes-defattrs).

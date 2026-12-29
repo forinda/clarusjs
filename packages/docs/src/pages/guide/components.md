@@ -243,7 +243,7 @@ A member whose type is an object or a function can't be an attribute, so `check`
 - **A member a DOM element also has is optional.** TypeScript matches types by shape, so `HTMLDivElement & { value: string }` is also an `HTMLDataElement`, whose `value` it is: `value` is then taken, but not required, and `attrs.value` may be `undefined`. A member of a name no element has keeps whether it's required.
 - **`style` may be an object** (`{ style?: { color: string } }`), as `[style]` takes one.
 - **A tag through an alias** (`type Tag = 'input'`, then `defAttrs<Tag>()`) is that element's.
-- **Without a type,** `defAttrs()` takes any name on the parent's tag, and `attrs` is a `Record<string, any>`.
+- **Without a type,** `defAttrs()` takes any name on the parent's tag, and `attrs` is a `Readonly<Record<string, any>>`.
 
 #### Where you spread them
 
