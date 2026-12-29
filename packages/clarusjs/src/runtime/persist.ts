@@ -84,15 +84,23 @@ export function persist<T>(store: Signal<T>, key: string, options: PersistOption
     if (echo || text === undefined) return
     try {
       if (!jar) area?.setItem(key, text)
-      else document.cookie = `${key}=${encodeURIComponent(text)}; path=/; max-age=${options.maxAge ?? 31_536_000}; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`
+      else {
+        const c = `${key}=${encodeURIComponent(text)}`
+        // #1902: a browser drops a cookie over 4 KB without a word
+        if (dev && c.length > 4096) console.warn(`[clarusjs] persist(): the "${key}" cookie is ${c.length} bytes, over the 4096 a browser keeps: it isn't saved`)
+        document.cookie = `${c}; path=/; max-age=${options.maxAge ?? 31_536_000}; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`
+      }
     } catch {}
   })
   if (area) addEventListener('storage', (e) => {
     // A key of null: the other tab cleared the storage
     if ((e.key === key || e.key === null) && e.storageArea === area) {
-      const v = (read(e.newValue, version) ?? { v: initial }).v as T
-      applied = json(v)
-      store.set(v)
+      // #1902: only a removed key resets; a value this tab can't read (another version after a deploy, a hand edit) is
+      // ignored, so two tabs on different versions don't keep resetting each other
+      const found = e.newValue == null ? { v: initial } : read(e.newValue, version)
+      if (!found) return
+      applied = json(found.v)
+      store.set(found.v as T)
     }
   })
   return store

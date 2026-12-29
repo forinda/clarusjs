@@ -132,3 +132,24 @@ test('#1901: a value JSON cannot hold (a BigInt, a cycle) keeps the store workin
   } finally { warn.mockRestore() }
 })
 
+test("#1902: another tab's value this one can't read (another version, a hand edit) is ignored; only a removed key resets", async () => {
+  const a = persist(state('light'), 'p-ver', { version: 2 })
+  a.set('dark')
+  await flush()
+  window.dispatchEvent(new StorageEvent('storage', { key: 'p-ver', newValue: '[1,"old"]', storageArea: localStorage }))
+  expect(a.get()).toBe('dark')
+  window.dispatchEvent(new StorageEvent('storage', { key: 'p-ver', newValue: 'not json', storageArea: localStorage }))
+  expect(a.get()).toBe('dark')
+  window.dispatchEvent(new StorageEvent('storage', { key: 'p-ver', newValue: null, storageArea: localStorage }))
+  expect(a.get()).toBe('light')
+})
+
+test('#1902: a cookie over 4 KB, which browsers drop, is warned about', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    const big = persist(state(''), 'p-huge', { storage: 'cookie' })
+    big.set('x'.repeat(5000))
+    await flush()
+    expect(warn.mock.calls.map((c) => String(c[0]))).toEqual([expect.stringContaining('p-huge')])
+  } finally { warn.mockRestore() }
+})
