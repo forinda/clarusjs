@@ -1,7 +1,7 @@
 // Island loader: finds <cl-island> elements, loads each one's chunk when its attach mode says so, calls attach(),
 // and replays what the visitor did before that. Browser only.
 
-import { keepSlots, owner } from './dom.ts'
+import { changed, keepSlots, owner } from './dom.ts'
 import { decode, parse, table } from './serialize.ts'
 import { scope } from './signals.ts'
 
@@ -161,9 +161,14 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
   recorded.stop()
   // Fields filled before attach with no input to replay (form restore, autofill: the value differs from the
   // server's) send one now, before a replayed submit reads state; a field typed in gets its recorded input, once.
-  if (el.hasAttribute('data-cl-ready')) for (const f of el.querySelectorAll<HTMLInputElement>('input,textarea'))
+  // A select, checkbox or radio restored (#1908) sends a change, as a pick does; a radio only the one now checked: its
+  // change writes its value whatever its state.
+  if (el.hasAttribute('data-cl-ready')) for (const f of el.querySelectorAll<HTMLInputElement>('input,textarea,select')) {
+    const ticked = f.type === 'checkbox' || f.type === 'radio'
+    const type = ticked || f.tagName === 'SELECT' ? 'change' : 'input'
     // the value check first: owner() walks siblings, too slow to run for every row's field
-    if (f.value !== f.defaultValue && owner(f) === el && !recorded.events.some((r) => r.target === f && r.e.type === 'input')) f.dispatchEvent(new Event('input', { bubbles: true }))
+    if (changed(f, ticked ? 'checked' : 'value') && !(f.type === 'radio' && !f.checked) && owner(f) === el && !recorded.events.some((r) => r.target === f && r.e.type === type)) f.dispatchEvent(new Event(type, { bubbles: true }))
+  }
   replay(recorded) // attached, or failed to: either way, what was held back happens now (#923)
 }
 

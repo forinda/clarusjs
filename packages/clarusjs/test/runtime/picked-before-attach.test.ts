@@ -41,3 +41,38 @@ test('#1907: picked while the island loads (interaction): kept, and written to s
   expect($('.out').textContent).toBe('m|true|a,b|y')
 })
 
+test('#1908: restored by the browser before attach (no event): kept, and written to state', async () => {
+  const client = await setup('restored')
+  $<HTMLSelectElement>('.size').value = 'm'
+  $<HTMLInputElement>('.on').checked = true
+  $<HTMLInputElement>('.tag-b').checked = true
+  $<HTMLInputElement>('.kind-y').checked = true
+  $<HTMLInputElement>('.kind-x').checked = false
+  await attachAll(document, async () => client)
+  await flush(); await flush()
+  expect([$<HTMLSelectElement>('.size').value, $<HTMLInputElement>('.on').checked, $<HTMLInputElement>('.tag-b').checked, $<HTMLInputElement>('.kind-y').checked]).toEqual(['m', true, true, true])
+  expect($('.out').textContent).toBe('m|true|a,b|y')
+})
+
+test('#1908: an untouched form attaches as the server rendered it, with no change sent', async () => {
+  const client = await setup('untouched')
+  let changes = 0
+  document.addEventListener('change', () => changes++)
+  await attachAll(document, async () => client)
+  await flush()
+  expect($('.out').textContent).toBe('s|false|a|x')
+  expect(changes).toBe(0)
+})
+
+test('#1908: a select showing its first option because none is selected (state matches none) sends no change', async () => {
+  const s = `<script>let size = state('')</script>
+<div><select class="size" [(value)]="size"><option value="s">s</option><option value="m">m</option></select><p class="out">[{{ size }}]</p></div>`
+  const client = await importCode(compile(s, { file: 'g.tscl', target: 'client' }).code, 'first-c')
+  const { render } = await importCode(compile(s, { file: 'g.tscl', target: 'server', clientUrl: '/g.js' }).code, 'first-s')
+  document.body.innerHTML = render({})
+  let changes = 0
+  document.addEventListener('change', () => changes++)
+  await attachAll(document, async () => client)
+  await flush()
+  expect([changes, $('.out').textContent]).toEqual([0, '[]'])
+})
