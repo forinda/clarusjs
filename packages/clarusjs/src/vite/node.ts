@@ -1,5 +1,6 @@
 // Node http ⇄ fetch Request/Response, for the dev server, vite preview and clarusjs serve (bodies streamed both ways).
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Http2ServerRequest, Http2ServerResponse } from 'node:http2'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
@@ -32,7 +33,8 @@ export function sendRefusal(res: ServerResponse, status: number): void {
  * same path fetch() routes on.
  */
 export function requestUrl(req: Pick<IncomingMessage, 'url' | 'headers'>, origin?: string): string {
-  const host = req.headers.host
+  // HTTP/2 names the host :authority, not Host (#2011)
+  const host = req.headers.host ?? (req.headers[':authority'] as string | undefined)
   const base = origin ? new URL(origin).origin : `http://${host && HOST.test(host) ? host : 'localhost'}`
   // An absolute target (GET http://other/x) keeps its path only; //x after the origin is a path, not a host.
   let path = req.url ?? '/'
@@ -47,11 +49,11 @@ export type ToRequestOptions = {
   /** The most bytes a body may have (default: $BODY_LIMIT, else 1 MB); past it, reading the body fails (413 from defineHandler()). */
   limit?: number
   /** The response: with it, `request.signal` aborts when the client goes away before the answer is sent. */
-  res?: ServerResponse
+  res?: ServerResponse | Http2ServerResponse
 }
 
 // A body a parser already read (req.body), as bytes again; undefined when the stream is still there to read.
-function parsedBody(req: IncomingMessage): Uint8Array | string | undefined {
+function parsedBody(req: IncomingMessage | Http2ServerRequest): Uint8Array | string | undefined {
   const body = (req as { body?: unknown }).body
   // body-parser 1 sets {} on every request, read or not: only a consumed stream means req.body holds the body
   if (body === undefined || !req.readableEnded) return
@@ -81,9 +83,10 @@ function parsedBody(req: IncomingMessage): Uint8Array | string | undefined {
  * const app = express()
  * app.use(async (req, res) => sendResponse(res, await handler.fetch(toRequest(req, { res }))))
  */
-export function toRequest(req: IncomingMessage, { origin, limit = bodyLimit(), res }: ToRequestOptions = {}): Request {
+export function toRequest(req: IncomingMessage | Http2ServerRequest, { origin, limit = bodyLimit(), res }: ToRequestOptions = {}): Request {
   const headers = new Headers()
   for (const [key, value] of Object.entries(req.headers)) {
+    if (key.startsWith(':')) continue // HTTP/2's pseudo-headers (:method, :path, :authority): no header of fetch's (#2011)
     if (Array.isArray(value)) value.forEach((v) => headers.append(key, v))
     else if (value !== undefined) headers.set(key, value)
   }
@@ -93,7 +96,7 @@ export function toRequest(req: IncomingMessage, { origin, limit = bodyLimit(), r
   // A body (POST, PUT, …) is streamed through; GET and HEAD have none.
   // Counted as it comes: past the limit (a missing or false Content-Length) reading it fails, so memory stays bounded.
   let size = 0
-  const source = read !== undefined ? new Blob([read as BlobPart]).stream() : (Readable.toWeb(req) as ReadableStream<Uint8Array>)
+  const source = read !== undefined ? new Blob([read as BlobPart]).stream() : (Readable.toWeb(req as Readable) as ReadableStream<Uint8Array>)
   const body = method === 'GET' || method === 'HEAD' ? undefined : source.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, out) {
       // Marked, so defineHandler() answers it 413 (and no other read error).
@@ -123,7 +126,7 @@ export function toRequest(req: IncomingMessage, { origin, limit = bodyLimit(), r
  *   catch { res.headersSent ? res.destroy() : res.writeHead(500).end() }
  * })
  */
-export async function sendResponse(res: ServerResponse, response: Response): Promise<void> {
+export async function sendResponse(res: ServerResponse | Http2ServerResponse, response: Response): Promise<void> {
   res.statusCode = response.status
   // List headers an earlier middleware set (Vary, Link, Set-Cookie) are added to, not replaced (#1049).
   const before = (key: string) => [res.getHeader(key) ?? []].flat().map(String)
