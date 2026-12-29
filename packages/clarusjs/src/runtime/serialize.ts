@@ -116,7 +116,7 @@ export function decode(value: unknown): unknown {
       case 'm': return new Map((v as [unknown, unknown][]).map(([k, x]) => [decode(k), decode(x)]))
       case 's': return new Set((v as unknown[]).map(decode))
       case 'o': return decodeObject(v as Record<string, unknown>)
-      case 'r': return decode(entries[v as number]) // a fresh copy for each use
+      case 'r': return Number.isInteger(v) ? decode(entries[v as number]) : undefined // a fresh copy for each use; an index only (#1890)
     }
   }
   return decodeObject(value as Record<string, unknown>)

@@ -1,6 +1,6 @@
 // #14: island props and state survive the trip from server HTML to the browser.
 import { expect, test, vi } from 'vitest'
-import { parse, stringify } from '../../src/runtime/serialize.ts'
+import { decode, parse, stringify, table } from '../../src/runtime/serialize.ts'
 
 const roundtrip = (v: unknown) => parse(stringify(v))
 
@@ -99,4 +99,11 @@ test('#1857 review: encodeWith() inside a ref callback keeps the outer callback:
     return o === a ? 0 : o === b ? 1 : undefined
   }
   expect(encodeWith({ a, b }, ref)).toBe('{"a":{"$cl":"r","v":0},"b":{"$cl":"r","v":1}}')
+})
+
+test('#1890: a table reference is an index into the page table only, never another property of it', () => {
+  table([{ a: 1 }])
+  expect(decode({ $cl: 'r', v: 0 })).toEqual({ a: 1 })
+  for (const v of ['constructor', 'length', '__proto__', '0', -1, 1.5, 7]) expect(decode({ $cl: 'r', v }), String(v)).toBe(undefined)
+  table([])
 })
