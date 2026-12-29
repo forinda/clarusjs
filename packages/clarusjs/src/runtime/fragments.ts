@@ -30,7 +30,8 @@ export async function swap(
   // reported (#1512 review).
   if (!res.ok || build(doc) != build(document) || (next == doc.body) != (old == document.body)) throw res.status
   preload(doc, url, 1) // its island modules download alongside the stylesheets and the in-between hooks (#903), run below
-  for (const title of next.querySelectorAll('title,meta[name=cl-build]')) title.remove() // some parsers leave the leading <title> (and <meta>) in the body
+  // some parsers leave the leading <title> (and <meta>) in the body: its own children only, not an <svg>'s <title> (#1943)
+  for (const title of next.querySelectorAll(':scope>title,:scope>meta[name=cl-build]')) title.remove()
   // The page's stylesheets: add the ones not loaded yet to <head>, and wait for them, so nothing shows unstyled.
   // A sheet is known by its URL without the dev server's cache-buster: a hot update relinks it as href?t=…, and a
   // second, stale copy added after it would win the cascade on every later update.

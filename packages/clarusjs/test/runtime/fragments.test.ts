@@ -457,3 +457,14 @@ test('#1857 review: a swap superseded while its stylesheets load or its hooks ru
     expect(document.head.querySelector('link[rel=modulepreload]')?.getAttribute('href')).toBe('http://localhost:3000/assets/x1857.js')
   } finally { delete g.__clData }
 })
+
+test("#1943: an <svg>'s <title> in the swapped region is kept (the icon's accessible name); the fragment's own title is not", async () => {
+  document.body.innerHTML = '<main data-cl-swap>old</main>'
+  const icon = '<svg viewBox="0 0 1 1"><title>Close</title><path d="M0 0"/></svg>'
+  await swap(new URL('http://x/n'), async () => new Response(`<title>N</title><main data-cl-swap><button>${icon}</button></main>`))
+  expect(document.title).toBe('N')
+  expect(document.querySelector('main svg title')?.textContent).toBe('Close')
+  document.body.innerHTML = '<p>old</p>'
+  await swap(new URL('http://x/m'), async () => new Response(`<title>M</title><p>${icon}</p>`))
+  expect([...document.body.querySelectorAll('title')].map((t) => t.textContent)).toEqual(['Close']) // the svg's only
+})
