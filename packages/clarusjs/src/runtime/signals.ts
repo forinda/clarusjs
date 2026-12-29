@@ -206,7 +206,10 @@ const drop = (n: Node) => { n.f = 3; for (const x of n.d.keys()) x.s!.delete(n) 
 // A stopped effect (one that stopped itself mid-run) subscribes to nothing more: it would never run to leave again.
 // A state's set of readers is made when it's first read (#1301 P4): a row's $index nothing reads costs no Set.
 // The first value a run reads is the one it used (#1318 review): read again after a write, it still runs again.
-const read = (n: Node, v?: unknown) => { if (current && current.f < 3) { (n.s ||= new Set()).add(current); current.d.has(n) || current.d.set(n, v) } }
+const read = (n: Node, v?: unknown) => {
+  if (current == n) throw new Error('[clarusjs] a derived() reads itself') // #1895: it would read its last value, then loop
+  if (current && current.f < 3) { (n.s ||= new Set()).add(current); current.d.has(n) || current.d.set(n, v) }
+}
 
 // On the server, each request's own store values (server/handler.ts sets it); in the browser, nothing.
 // A browser build drops this (Vite sets import.meta.env.SSR to false there); anywhere else it is on.
