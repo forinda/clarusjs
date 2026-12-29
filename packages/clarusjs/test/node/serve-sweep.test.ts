@@ -104,3 +104,32 @@ export default { fetch: h.fetch, isServerPath: h.isServerPath, serverRoutes: h.s
   expect(r.headers['set-cookie']).toBeTruthy()
   expect(r.headers['cdn-cache-control']).toBeUndefined()
 })
+
+test('#2000 an upload the client abandons halfway is not reported to handleError (Node, through serve)', async () => {
+  const g = globalThis as { __probeErrors?: unknown[]; __probeReading?: boolean }
+  g.__probeErrors = []
+  g.__probeReading = false
+  const root = dist({ 'index.html': '<p>x</p>' }, `
+import { createHandler } from ${JSON.stringify(HANDLER)}
+const h = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => '<p>x</p>' }) }, {
+  endpoints: { '/src/pages/api/up.ts': async () => ({ POST: async ({ request }) => { globalThis.__probeReading = true; return new Response(await request.text()) } }) },
+  hooks: { handleError: ({ error }) => { globalThis.__probeErrors.push(error) } },
+})
+export default { fetch: h.fetch, isServerPath: h.isServerPath, serverRoutes: h.serverRoutes, base: '/' }
+`)
+  const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const base = await listen(root)
+  // Abandoned only once the endpoint is reading the body (#2000 review): a connection that failed earlier fails the test
+  await new Promise<void>((done, fail) => {
+    let left = false
+    const req = httpRequest(base + '/api/up', { method: 'POST', headers: { 'content-length': '100000' } })
+    req.on('error', (e) => (left ? done() : fail(e)))
+    req.write('x'.repeat(10))
+    const leave = () => { if (!g.__probeReading) return void setTimeout(leave, 10); left = true; req.destroy(); setTimeout(done, 300) }
+    leave()
+  })
+  expect(g.__probeReading).toBe(true)
+  await new Promise((r) => setTimeout(r, 300))
+  err.mockRestore()
+  expect(g.__probeErrors.map(String)).toEqual([])
+})

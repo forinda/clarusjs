@@ -19,3 +19,19 @@ test('#1999 handleError hears every request that fails, even when two fail with 
   err.mockRestore()
   expect(handleError.mock.calls.map(([c]) => new URL(c.request.url).search)).toEqual(['', '?second'])
 })
+
+test('#2000 an endpoint whose body read fails because the client left is not reported to handleError', async () => {
+  const handleError = vi.fn()
+  const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const h = createHandler(
+    { '/src/pages/index.tscl': page('<p>x</p>') },
+    { endpoints: { '/src/pages/api/up.ts': async () => ({ POST: async ({ request }: any) => new Response(await request.text()) }) }, hooks: { handleError } },
+  )
+  const gone = new AbortController()
+  let n = 0
+  const body = new ReadableStream({ async pull(c) { if (n++ === 0) { c.enqueue(new TextEncoder().encode('x')); return } await new Promise((r) => setTimeout(r, 10)); gone.abort(); c.error(new Error('aborted')) } })
+  const r = await h.fetch(new Request('https://x.test/api/up', { method: 'POST', body, duplex: 'half', signal: gone.signal } as RequestInit))
+  expect(handleError).not.toHaveBeenCalled()
+  expect(r.status).not.toBe(500)
+  err.mockRestore()
+})

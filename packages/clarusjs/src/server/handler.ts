@@ -1937,6 +1937,8 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
     if ((err as Record<symbol, unknown> | null)?.[Symbol.for('clarusjs.body-limit')]) {
       return problem(413, 'Payload too large')
     }
+    // The client gone (an upload abandoned halfway, its body read failing with it): no server error to hear (#2000)
+    if (request.signal.aborted) return gone()
     await options.report(err, request, context.locals)
     if (options.dev) throw err
     return failure(`${file}: ${method} failed: ${(err as Error)?.message ?? err}`, err)
