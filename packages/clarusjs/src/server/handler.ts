@@ -1795,6 +1795,10 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: P
     if (o.priority) header += `; Priority=${({ low: 'Low', medium: 'Medium', high: 'High' } as const)[o.priority]}`
     // encoded now, signed or not: a value that can't be (a lone surrogate) throws in set(), not in a promise
     const encoded = `${name}=${encodeURIComponent(value)}`
+    // #1950: browsers drop a cookie whose name and value pass 4096 bytes (RFC 6265bis), silently: refused here. A
+    // signature adds 44 (a dot, then 43 base64url characters).
+    const size = encoded.length - 1 + (mac ? 44 : 0)
+    if (size > 4096) throw new Error(`cookies.set: ${name} is ${size} bytes (name and value${mac ? ', signed' : ''}, encoded): browsers drop a cookie over 4096 bytes; keep a key in the cookie and the data on the server`)
     const signedHeader = mac?.then((m) => `${encoded}.${m}${header}`)
     signedHeader?.catch(() => {}) // a write replaced before apply() is never awaited: no unhandled rejection
     out.set(`${name};${path};${o.domain ?? ''}`, signedHeader ?? encoded + header)

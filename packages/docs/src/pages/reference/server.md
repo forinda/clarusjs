@@ -117,7 +117,7 @@ cookies.set(name: string, value: string, options?: CookieOptions): void
 cookies.delete(name: string, options?: Omit<CookieOptions, 'maxAge' | 'expires' | 'signed'>): void
 ```
 
-The request's cookies, read from its `Cookie` header. What `set()` and `delete()` change is sent on the answer as `Set-Cookie`, whatever the answer is: the page, its data or fragment, or a `redirect()`. `get()` sees this request's own changes.
+The request's cookies, read from its `Cookie` header. What `set()` and `delete()` change is sent on the answer as `Set-Cookie`, whatever the answer is: the page, its data or fragment, or a `redirect()`. `get()` sees this request's own changes. Browsers drop a cookie whose name and value (encoded, with its signature when signed) pass 4096 bytes, so `set()` throws for one {since=0.43.1}: keep a key in the cookie and the data on the server.
 
 ### Options
 
