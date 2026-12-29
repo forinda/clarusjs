@@ -150,7 +150,7 @@ test('header: brand, section links with the current one marked, social icon link
 test('#1168: a page without a sidebar (the home page) gets ☰ for phones, opening the section links as a drawer', () => {
   const home = unscoped(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8'))
   expect(home).toContain('<button type="button" class="td-menu-button td-site-menu-button" popovertarget="site-menu" aria-label="Open menu">')
-  expect(home).toMatch(/<nav id="site-menu" class="td-site-menu" aria-label="Sections" data-wide="\(width >= 700px\)" popover>.*<a href="\/guide\/start">Guide<\/a>.*<\/nav>/s)
+  expect(home).toMatch(/<nav id="site-menu" class="td-site-menu" aria-label="Sections" data-wide="\(width >= 1024px\)" popover>.*<a href="\/guide\/start">Guide<\/a>.*<\/nav>/s)
   expect(home).not.toContain('popovertarget="sidebar"')
   // #1331 review: a link named like a section but going elsewhere stays; one going where a section goes doesn't
   const menu = home.match(/<nav id="site-menu".*?<\/nav>/s)![0]
@@ -291,7 +291,9 @@ test('#370: the phone drawer as designed: "Menu", a switch between sections, and
   expect(sw).toMatch(/<a [^>]*href="\/learn\/one"(?![^>]*aria-current)[^>]*>Learn<\/a>/)
   expect(sw).toMatch(/<a [^>]*href="\/guide\/start"[^>]*aria-current="true"[^>]*>Guide<\/a>/)
   expect(sw).not.toContain('API') // switch: false
-  expect(sidebar).toMatch(/<div class="td-sidebar-links[^"]*">[\s\S]*Releases[\s\S]*GitHub/)
+  // #1983: the header entries the switch lacks first (API), then the links; Releases goes where API goes, so it's listed once
+  expect(sidebar).toMatch(/<div class="td-sidebar-links[^"]*">[\s\S]*>API<[\s\S]*GitHub/)
+  expect(sidebar).not.toContain('>Releases<')
 })
 
 test('#371: a lesson page has the path: course, progress, each lesson with its XP, the steps of this one, an XP footer', () => {

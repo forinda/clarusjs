@@ -36,14 +36,14 @@
       </svg>
     </button>
   } @else {
-    {{-- No sidebar (the home page, a page outside every section, an app page): on phones, where the section links are hidden, ☰
+    {{-- No sidebar (the home page, a page outside every section, an app page): below 1024px, where the section links are hidden, ☰
          opens them as a drawer of their own (#1168). --}}
     <button type="button" class="td-menu-button td-site-menu-button" popovertarget="site-menu" [aria-label]="say(props.config, 'openMenu')" [lang]="en(props.config, 'openMenu')">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
         <path d="M4 7h16M4 12h16M4 17h16"></path>
       </svg>
     </button>
-    <nav id="site-menu" class="td-site-menu" [aria-label]="say(props.config, 'sections')" data-wide="(width >= 700px)" popover>
+    <nav id="site-menu" class="td-site-menu" [aria-label]="say(props.config, 'sections')" data-wide="(width >= 1024px)" popover>
       <drawer-modal [labels]="labelsOf(props.config)" />
       <div class="td-sidebar-head">
         <span [lang]="en(props.config, 'menu')">{{ say(props.config, 'menu') }}</span>

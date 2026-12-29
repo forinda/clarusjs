@@ -164,7 +164,7 @@ What the layout's `config` input takes (`import type { ThemeConfig } from '@clar
 | `lang` {since=0.13.0} | `string` | `'en'` | The pages' language, as `<html lang>` (`'en-GB'`, `'fr'`) |
 | `labels` {since=0.15.0} | `Partial<Labels>` | English | The theme's own text in the site's language: see [Translating the theme](#translating-the-theme) |
 | `social` | `{ label, href, icon }[]` | `[]` | Icon links at the right of the header and the bottom of the drawer; `icon` is `'github'`, `'npm'` or `'link'` |
-| `links` | `{ label, href }[]` | `[]` | Links to your other sites in the header, with ↗, from 700px wide ([Sidebar](/docs-sites/sidebar)) |
+| `links` | `{ label, href }[]` | `[]` | Links to your other sites in the header, with ↗, from 1024px wide; below, in the drawer ([Sidebar](/docs-sites/sidebar)) |
 | `menuLinks` | `{ label, href }[]` | `[]` | Links at the bottom of the phone drawer, before `social` |
 | `editLink` | `string \| (path) => string` | none | "Edit this page": a pattern with `:file` (the page's file under the pages folder), or a function of the route ([Edit links and last updated](/docs-sites/sidebar#edit-links-and-last-updated)) |
 | `pages` | `PageInfo[]` | | The pages as `themeDocs()` reads them (`import pages from 'virtual:theme-docs/pages'`), for `editLink` patterns and "Last updated" |

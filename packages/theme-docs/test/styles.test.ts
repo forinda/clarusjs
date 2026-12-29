@@ -162,3 +162,8 @@ test('#916·9: the prose measure is a token, --content-measure, as in lessons: 7
   expect(css).toContain('.td-docs .td-content :is(p, ul, ol, blockquote) { max-width: var(--content-measure, 70ch); }')
   expect(css).not.toMatch(/max-width:\s*70ch/)
 })
+
+test('#1987 review: the layout breakpoints (the drawer at 1024px, the contents column at 1280px) are ranges (width < 1024px), never max-width: 1023px, so no fractional width falls between two', () => {
+  const css = readFileSync(resolve(root, 'src/styles/theme.css'), 'utf8')
+  expect(css.match(/max-width:\s*(1023|1279)(\.\d+)?px\)/g) ?? []).toEqual([])
+})

@@ -2312,10 +2312,10 @@ test('#1168: on a phone, the home page (no sidebar) has ☰, opening the section
   await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
   await expect(page.getByRole('button', { name: 'Open menu' })).toBeFocused() // focus back on ☰
-  // Widened while open (a phone turned sideways): it closes, and the page isn't left inert (#1331 review)
+  // Widened while open (a tablet turned sideways): it closes from 1024px (#1983), and the page isn't left inert (#1331 review)
   await page.getByRole('button', { name: 'Open menu' }).click()
   await expect(menu).toBeVisible()
-  await page.setViewportSize({ width: 800, height: 800 })
+  await page.setViewportSize({ width: 1100, height: 800 })
   expect(await page.locator('#site-menu').evaluate((el) => el.matches(':popover-open'))).toBe(false)
   expect(await page.locator('main').evaluate((el) => (el as HTMLElement).inert)).toBe(false)
   // Wider, the section links are in the header and ☰ is gone
@@ -3297,7 +3297,8 @@ test('#370: the phone drawer as designed: Menu, a Learn / Guide switch, groups, 
   await expect(drawer.locator('.td-sidebar-switch a')).toHaveText(['Learn', 'Guide'])
   await expect(drawer.locator('.td-sidebar-switch a[aria-current="true"]')).toHaveText('Guide')
   await expect(drawer.locator('[data-search-open]')).toBeHidden() // the header's search button is there
-  await expect(drawer.locator('.td-sidebar-links a')).toHaveText(['Components', 'Docs sites', 'Reference', 'Releases', 'UI', 'GitHub', 'npm'])
+  // #1983: the Docs menu as a group (its sections the switch lacks), then the header's other entries and links, each once
+  await expect(drawer.locator('.td-sidebar-links a')).toHaveText(['Docs sites', 'Components', 'Reference', 'Playground', 'UI', 'Releases', 'GitHub', 'npm'])
   await expect(drawer.locator('.td-sidebar-links')).toBeInViewport()
   // Nothing wider than the drawer.
   expect(await drawer.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)

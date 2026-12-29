@@ -57,6 +57,28 @@ export function topNav(sections: readonly Section[]): TopEntry[] {
   return entries
 }
 export type Social = { label: string; href: string; icon: 'github' | 'npm' | 'link' }
+
+/**
+ * What the drawer lists besides its section switch (#1983): every header entry the switch doesn't hold, a menu of
+ * sections as one group (open on a page of one of its sections), then the header's links, the drawer's own links and the social links; each address once.
+ * So any header item is reachable where the header hides its links (below 1024px).
+ */
+export function drawerNav(config: Pick<ThemeConfig, 'sections' | 'links' | 'menuLinks' | 'social'>, path = '/'): { menus: { title: string; open: boolean; links: { label: string; href: string }[] }[]; links: { label: string; href: string }[] } {
+  const current = sectionKey(config.sections, path)
+  const seen = new Set(config.sections.filter((s) => s.switch !== false).map((s) => s.href))
+  const fresh = (l: { href: string }) => !seen.has(l.href) && !!seen.add(l.href)
+  const menus: { title: string; open: boolean; links: { label: string; href: string }[] }[] = []
+  const links: { label: string; href: string }[] = []
+  for (const e of topNav(config.sections)) {
+    const own = e.sections.map((s) => ({ label: s.title, href: s.href })).filter(fresh)
+    if (!own.length) continue
+    // Open when it holds the current page's section (one in the switch aside)
+    if (e.menu) menus.push({ title: e.menu, open: e.sections.some((s) => s.key === current && own.some((l) => l.href === s.href)), links: own })
+    else links.push(...own)
+  }
+  for (const l of [...(config.links ?? []), ...(config.menuLinks ?? []), ...(config.social ?? [])]) if (fresh(l)) links.push({ label: l.label, href: l.href })
+  return { menus, links }
+}
 /** A heading on the page, for "On this page". */
 export type Heading = { id: string; text: string; level: number }
 

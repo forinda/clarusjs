@@ -14,7 +14,7 @@
 @import drawerModal from './drawer-modal.tscl'
 @import sidebarItems from './sidebar-items.tscl'
 <script lang="ts">
-  import { en, say, labelsOf, groupsOf, holds, sectionKey } from '../nav.ts'
+  import { en, say, labelsOf, groupsOf, holds, sectionKey, drawerNav } from '../nav.ts'
   import type { ThemeConfig } from '../nav.ts'
   const props = defProps<{
     config: ThemeConfig
@@ -87,11 +87,18 @@
     </details>
   }
   <slot name="bottom"></slot>
-  {{-- The drawer's links row: config.menuLinks, then the social links. --}}
+  {{-- The drawer's links row (#1983): every header entry the switch lacks, a header menu as a group that opens in
+       place (the current section's open), then the header's links, config.menuLinks and the social links; each once. --}}
   <div
     class="td-sidebar-links mt-auto justify-start gap-x-4 gap-y-1 border-t border-rule pt-3 text-[length:var(--text-sm)] font-medium [&_a]:text-accent [&_a]:no-underline"
   >
-    @for (link of [...(props.config.menuLinks ?? []), ...(props.config.social ?? [])]; track link.href) {
+    @for (m of drawerNav(props.config, props.path).menus; track m.title) {
+      <details class="td-sidebar-menu" [open]="m.open">
+        <summary>{{ m.title }}</summary>
+        <span>@for (link of m.links; track link.href) {<a [href]="link.href">{{ link.label }}</a>}</span>
+      </details>
+    }
+    @for (link of drawerNav(props.config, props.path).links; track link.href) {
       <a [href]="link.href">{{ link.label }}</a>
     }
   </div>

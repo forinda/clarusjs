@@ -1,6 +1,6 @@
 // The lesson helpers in nav.ts.
 import { expect, test } from 'vitest'
-import { crumb, trail, groupOf, groupsOf, holds, isGroup, lessonOf, lessonLayoutOf, pager, sectionKey, topNav, type Section, type ThemeConfig, en, enWithin, say } from '../src/nav.ts'
+import { crumb, trail, groupOf, groupsOf, holds, isGroup, lessonOf, lessonLayoutOf, pager, sectionKey, topNav, drawerNav, type Section, type ThemeConfig, en, enWithin, say } from '../src/nav.ts'
 
 test("#168: leave goes to the section's own page, or home when the section's link is one of its lessons", () => {
   const lessons = [{ title: 'A', href: '/learn/a' }, { title: 'B', href: '/learn/b' }]
@@ -155,4 +155,18 @@ test('trail: the crumb as links for a BreadcrumbList: the section, the group (at
   expect(trail(nested, '/g/end', 'End')).toEqual([{ name: 'Guide', href: '/g' }, { name: 'Start', href: '/g/intro' }, { name: 'End', href: '/g/end' }])
   // A group starting at the section's page: the section stands for it
   expect(trail([{ key: 'g', title: 'Guide', href: '/g/a', groups: [{ title: 'Basics', items: [{ title: 'A', href: '/g/a' }, { title: 'B', href: '/g/b' }] }] }], '/g/b', 'B')).toEqual([{ name: 'Guide', href: '/g/a' }, { name: 'B', href: '/g/b' }])
+})
+
+test('#1983: drawerNav lists the header entries the switch lacks (a menu as a group), then links; each address once', () => {
+  const sec = (key: string, extra: Partial<Section> = {}): Section => ({ key, title: key[0]!.toUpperCase() + key.slice(1), href: `/${key}`, groups: [], ...extra })
+  const nav = drawerNav({
+    sections: [sec('learn'), sec('guide', { menu: 'Docs' }), sec('reference', { menu: 'Docs', switch: false }), sec('components', { menu: 'Docs', switch: false }), sec('repl', { switch: false })],
+    links: [{ label: 'UI', href: 'https://ui.x' }],
+    menuLinks: [{ label: 'Reference', href: '/reference' }, { label: 'Releases', href: '/releases' }, { label: 'UI', href: 'https://ui.x' }],
+    social: [{ label: 'GitHub', href: 'https://github.com/x', icon: 'github' }],
+  }, '/components/x')
+  expect(nav).toEqual({
+    menus: [{ title: 'Docs', open: true, links: [{ label: 'Reference', href: '/reference' }, { label: 'Components', href: '/components' }] }],
+    links: [{ label: 'Repl', href: '/repl' }, { label: 'UI', href: 'https://ui.x' }, { label: 'Releases', href: '/releases' }, { label: 'GitHub', href: 'https://github.com/x' }],
+  })
 })

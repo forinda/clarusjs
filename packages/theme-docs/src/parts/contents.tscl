@@ -1,8 +1,9 @@
 {{--
   "On this page" (a public part, #360): the page's h2/h3 as a column (an aside, shown from 1280px) or, with inline, a
-  collapsible box above the content (below 1280px). Nothing without headings. Replace it with
+  compact bar under the header (below 1280px, #1983) that opens the list over the page. Nothing without headings. Replace it with
   themeDocs({ components: { contents } }) (#361).
 --}}
+@import tocMenu from './toc-menu.tscl'
 <script lang="ts">
   import { en, say, type Heading, type LabelsOf } from '../nav.ts'
   const props = defProps<{
@@ -15,6 +16,7 @@
 @if (props.headings.length && props.inline) {
   <details class="td-toc-inline">
     <summary [lang]="en(props.labels, 'onThisPage')">{{ say(props.labels, 'onThisPage') }}</summary>
+    <toc-menu />
     <ul>
       @for (h of props.headings; track h.id) {
         <li [class]="h.level === 3 ? 'sub' : false">
