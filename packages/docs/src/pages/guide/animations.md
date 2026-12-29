@@ -174,7 +174,7 @@ To animate one value each time it changes (a count, a slide's title), make it a 
 
 The flip clock above works the same way, one row per digit.
 
-`@transition` needs an island (a `<script>` or a `@model` input), and wraps one `@if`, one `@for` or one `@await`. The transition code (2.9 KB gzip) loads only in islands that use it. A transition ends when the element's finite animations do, its descendants' included: an infinite one, such as a spinner inside the branch, is not waited for.
+`@transition` needs an island (a `<script>` or a `@model` input), and wraps one `@if`, one `@for` or one `@await`. The transition code (3.0 KB gzip) loads only in islands that use it. A transition ends when the element's finite animations do, its descendants' included: an infinite one, such as a spinner inside the branch, is not waited for.
 
 ## No island: what the browser opens and scrolls
 
