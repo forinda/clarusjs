@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A file saved with a UTF-8 byte order mark reads as without one: its first line's directive is highlighted and checked, not a false "one root element" error (#2019).
 - A `<cl-head>` inside an interactive component's `@if`, `@for` or `@await` is a warning at the tag: when the browser renders that block again, its tags land in the body, not `<head>` (#1955).
 - `[(value)]` on `<input type="file">` is an error at the binding: a file field's value is a fake path; read its files in `(change)` (#1932).
 - `@input name?: Type` (an optional input without a default) is highlighted as a directive and checked as optional (#1918).

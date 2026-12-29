@@ -8,7 +8,7 @@ export type Range = [number, number]
 export type Scan = { blank: Range[]; styles: Range[]; scripts: Range[]; folds: { range: Range; comment?: true }[] }
 
 /** A line-start directive; group 1 is its keyword, `@` included (semantic tokens colour it). */
-export const DIRECTIVE = /^[ \t]*(@(?:import|input|model|event|context|layout|extends|attrs|type|interface))(?![\w$-])/
+export const DIRECTIVE = /^\uFEFF?[ \t]*(@(?:import|input|model|event|context|layout|extends|attrs|type|interface))(?![\w$-])/
 // As the compiler reads them: @if/@for/@slot need a space or `(` after (an email's @if.com isn't one); @else and
 // @empty only follow a block's closing brace.
 export const OPENER = /^@(?:(if|for|slot|await)(?=[\s(])|(transition)(?=[\s({]))/ // @transition { … }: no arguments

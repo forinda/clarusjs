@@ -196,10 +196,10 @@ function matchAt(re: RegExp, text: string, pos: number): string | undefined {
  */
 export function parse(source: string, file: string): ParsedFile {
   const out: ParsedFile = { inputs: [], events: [], contexts: [], imports: [], typeImports: [], types: [], dataImports: [], styles: [], cssImports: [], nodes: [] }
-  let i = 0
+  let i = source.charCodeAt(0) === 0xfeff ? 1 : 0 // a byte order mark is not content (#2019)
   const at = (re: RegExp, pos: number) => matchAt(re, source, pos)
   const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
-  const atLineStart = (at: number) => /^[ \t]*$/.test(source.slice(source.lastIndexOf('\n', at - 1) + 1, at))
+  const atLineStart = (at: number) => /^\uFEFF?[ \t]*$/.test(source.slice(source.lastIndexOf('\n', at - 1) + 1, at))
   // A /** … */ at the top, followed by a directive: that declaration's doc (kept for editors, not page text).
   let doc: string | undefined
   const docComment = (at: number): { text: string; end: number } | undefined => {
