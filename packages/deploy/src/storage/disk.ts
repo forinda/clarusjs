@@ -34,13 +34,15 @@ const ACTIVE = /^(text\/html|image\/svg\+xml|application\/xml)/
 export const typeOf = (key: string): string => TYPES[/\.([a-z0-9]+)$/i.exec(key)?.[1]?.toLowerCase() ?? ''] ?? 'application/octet-stream'
 
 const SEGMENT = /^(?!\.)[^/\\\0]+$/
+// A page's own files' names (a fragment, a client route's data): an upload named so could be taken for the page (#1993)
+const PAGE_FILE = /(^|\/)(index\.frag\.html|__data\.json)$/i
 
 /** Files under `root` on disk. */
 export function diskStorage(options: DiskStorageOptions): Files {
   const root = resolve(options.root)
   const check = (key: string) => {
     // a name a server could run (shell.php, shell.php.jpg) is refused too, whatever serves the folder
-    if (key.length > 1024 || SCRIPT.test(key) || !key.split('/').every((s) => SEGMENT.test(s))) throw new Error(`clarusjs storage: invalid key ${JSON.stringify(key)}`)
+    if (key.length > 1024 || SCRIPT.test(key) || PAGE_FILE.test(key) || !key.split('/').every((s) => SEGMENT.test(s))) throw new Error(`clarusjs storage: invalid key ${JSON.stringify(key)}`)
     return resolve(root, ...key.split('/'))
   }
   // The real path of the folder a key's file is in, if it's inside the root (a link out of it isn't followed)

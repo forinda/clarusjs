@@ -133,3 +133,10 @@ test('respond: headers and body come from one version of the file, even if it is
   await files.put('a.png', 'x')
   expect([res.headers.get('content-length'), await res.text()]).toEqual(['6', 'abcdef'])
 })
+
+test('#1993 a key can\'t name a page\'s own files (a fragment, a client route\'s data): an upload is never taken for a page', async () => {
+  const files = diskStorage({ root: root() })
+  for (const key of ['u1/index.frag.html', 'index.frag.html', 'u1/__data.json', 'u1/INDEX.FRAG.HTML'])
+    await expect(files.put(key, 'x'), key).rejects.toThrow(/invalid key/)
+  await expect(files.put('u1/index.frag.html.txt', 'x')).resolves.not.toThrow()
+})
