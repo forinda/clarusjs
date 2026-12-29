@@ -1648,9 +1648,9 @@ export function toFragment(html: string): string {
  * found in it are real tags (not text in a comment or a string in a script) and positions are valid in `html`.
  */
 function maskComments(html: string): string {
-  return html
-    .replace(/<!--[\s\S]*?-->/g, (c) => ' '.repeat(c.length))
-    .replace(/(<(script|style)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)/gi, (_, open: string, _tag: string, body: string, close: string) => open + ' '.repeat(body.length) + close)
+  // One pass, in document order (#1956): a '<!--' in a script's text isn't a comment, and a <script> in a comment isn't one
+  return html.replace(/<!--[\s\S]*?-->|(<(script|style)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)/gi, (c: string, open?: string, _tag?: string, body?: string, close?: string) =>
+    open === undefined ? ' '.repeat(c.length) : open + ' '.repeat(body!.length) + close)
 }
 
 /** maskComments, computed once per string: a response's lookups share one mask per version of its page (#917·6). */
