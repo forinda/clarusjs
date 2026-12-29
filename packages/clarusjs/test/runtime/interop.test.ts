@@ -187,6 +187,28 @@ test('#884 P1: an island reading shared(from(store)) shows the store\'s live val
   expect(document.querySelector('button')!.textContent).toBe('zus 3')
 })
 
+test("#1898: an effect that throws on a store's change is reported; the store's other listeners still run", () => {
+  const fns = new Set<() => void>()
+  let v = 0
+  const store = { subscribe: (fn: () => void) => (fns.add(fn), () => fns.delete(fn)) }
+  const notify = () => fns.forEach((f) => f())
+  const reported: unknown[] = []
+  const was = globalThis.reportError
+  globalThis.reportError = (x: unknown) => void reported.push(x)
+  try {
+    scope(() => {
+      const a = from(store, { get: () => v })
+      effect(() => { if (a.get() === 1) throw new Error('island broke') })
+    })
+    let other = 0
+    fns.add(() => { other++ })
+    v = 1
+    expect(notify).not.toThrow()
+    expect(other).toBe(1)
+    expect(reported.map(String)).toEqual(['Error: island broke'])
+  } finally { globalThis.reportError = was }
+})
+
 test("#1899: from() never freezes a library's own objects in development", () => {
   const o = { items: [1] }
   let fn: (v: typeof o) => void = () => {}

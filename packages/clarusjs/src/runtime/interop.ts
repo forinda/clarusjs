@@ -48,7 +48,9 @@ export function from<T>(source: Source<any> | { subscribe(fn: () => void): Unsub
   // Not while an island's parent renders its HTML in the browser (#1897): the island subscribes when it attaches
   if (browser && !(globalThis as { __clRender?: number }).__clRender) {
     // A store calling back now (or echoing a write) gives the value s has already: Object.is makes it no change.
-    const fn = (v?: T) => s.set(get ? get() : heard = v as T)
+    // An effect that throws on the change is reported, not thrown into the store's own listener loop (#1898): its other
+    // listeners (other islands) still run, and the store's setState() caller doesn't get an island's error
+    const fn = (v?: T) => { try { s.set(get ? get() : heard = v as T) } catch (x) { (globalThis.reportError ?? console.error)(x) } }
     const stop = typeof source == 'function' ? source(fn) : source.subscribe(fn)
     onDispose(() => (typeof stop == 'function' ? stop() : stop?.unsubscribe()))
   }
