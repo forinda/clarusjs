@@ -355,3 +355,17 @@ test('#1225: one run settles what Prettier\'s Angular formatter lays out again o
   const once = await fmt(src)
   expect(await fmt(once)).toBe(once)
 })
+
+test('a block whose body starts with a hole (`@else {{{ x }}}`) is read as a block, then a hole', async () => {
+  const src = '<p>@for (m of ms; track $index) {@if (m.on) {<b>{{ m.t }}</b>} @else {{{ m.t }}}}</p>\n'
+  const out = await fmt(src)
+  expect(out).toBe(src)
+  expect(await fmt(out)).toBe(out)
+})
+
+test('an @placeholder whose body starts with a hole (`@placeholder {{{ x }}}`) is read as a block, then a hole', async () => {
+  const src = "@import heavy from './heavy.tscl?lazy'\n<script lang=\"ts\">\n  const on = signal(false)\n  const t = 'x'\n</script>\n\n<p>@if (on()) {<heavy />} @placeholder {{{ t }}}</p>\n"
+  const out = await fmt(src)
+  expect(out).toContain('@placeholder {{{ t }}}')
+  expect(await fmt(out)).toBe(out)
+})
