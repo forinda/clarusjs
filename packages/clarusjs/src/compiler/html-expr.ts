@@ -115,8 +115,9 @@ export function componentCall(n: Extract<IRNode, { kind: 'component' }>, rw: Rew
   const slotsArg = slotsObject(n, rw, ctx, capture)
   // Render options: when to attach, and (for the forms engine) the path this component is bound to.
   // l: a call the framework writes, not a parent's tag (#1886 review): a page's layout (path, params), an island page
-  // inside its layouts (its route data). Their props are never attributes a defAttrs() collects by every name.
-  const opts = ['cx: __cl_cx', ...(n.name.startsWith('__cl_layout_') || n.name === '__cl_page' ? ['l: 1'] : []), ...(ctx ? ['d: __cl_d'] : []), ...(n.attach ? [`attach: ${JSON.stringify(n.attach)}`] : []), ...(n.class || n.classExpr || n.passClass ? [`class: ${n.classExpr ? wrapExpr(rw.expr(n.classExpr)) : JSON.stringify(n.class ?? '')}${n.passClass ? ' + __cl_class' : ''}`] : []), ...(n.marks ? [`marks: { ${n.marks.map((m) => (m.name === '...' ? `...${m.expr}` : `${JSON.stringify(m.name)}: ${wrapExpr(rw.expr(m.expr))}`)).join(', ')} }`] : []), ...(n.paths ? [`paths: { ${n.paths.map((p) => `${JSON.stringify(p.name)}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }`] : [])]
+  // inside its layouts (its route data), and the layout call @clarusjs/content writes for a Markdown page, as
+  // <cl-layout> (#1965: its title, description and path). Their props are never attributes a defAttrs() collects by every name.
+  const opts = ['cx: __cl_cx', ...(n.name.startsWith('__cl_layout_') || n.name === '__cl_page' || n.name === 'cl-layout' ? ['l: 1'] : []), ...(ctx ? ['d: __cl_d'] : []), ...(n.attach ? [`attach: ${JSON.stringify(n.attach)}`] : []), ...(n.class || n.classExpr || n.passClass ? [`class: ${n.classExpr ? wrapExpr(rw.expr(n.classExpr)) : JSON.stringify(n.class ?? '')}${n.passClass ? ' + __cl_class' : ''}`] : []), ...(n.marks ? [`marks: { ${n.marks.map((m) => (m.name === '...' ? `...${m.expr}` : `${JSON.stringify(m.name)}: ${wrapExpr(rw.expr(m.expr))}`)).join(', ')} }`] : []), ...(n.paths ? [`paths: { ${n.paths.map((p) => `${JSON.stringify(p.name)}: ${wrapExpr(rw.expr(p.expr))}`).join(', ')} }`] : [])]
   if (opts.length) return `${renderName(n.name)}({ ${props} }, ${slotsArg ?? 'undefined'}, { ${opts.join(', ')} })`
   return slotsArg ? `${renderName(n.name)}({ ${props} }, ${slotsArg})` : `${renderName(n.name)}({ ${props} })`
 }
