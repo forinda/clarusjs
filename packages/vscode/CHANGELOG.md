@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `@extends input` is highlighted as a directive, and template syntax inside an HTML comment is no longer coloured (#2065).
 - Rename and references leave code samples in `verbatim` elements alone, and their content is no longer coloured as template syntax (#2061).
 - The context warning names a component by its tag as written (`<menu-item>`), and a `components.dirs` folder outside `src/` is reported (#2028).
 - The `attribute-name` quick fix no longer writes an attribute the element already has (`className` beside `class`): the warning says to remove it (#2025).

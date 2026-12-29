@@ -64,6 +64,8 @@ export function tokensOf(source: string, components: Set<string>): Token[] {
       if (b) { spans.push([i, i + b[0].length, T.keyword]); i += b[0].length; continue }
     }
     if (c === '<') {
+      // An HTML comment is text the compiler copies as is: nothing inside it is template syntax (#2065)
+      if (source.startsWith('<!--', i)) { const e = source.indexOf('-->', i + 4); i = e === -1 ? source.length : e + 3; continue }
       const m = /^<\/?([A-Za-z][\w:.-]*)/.exec(source.slice(i, i + 64))
       if (!m) { i++; continue }
       const nameStart = i + m[0].length - m[1]!.length

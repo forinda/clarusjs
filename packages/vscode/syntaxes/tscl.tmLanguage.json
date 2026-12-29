@@ -107,6 +107,15 @@
           ]
         },
         {
+          "comment": "@extends input (#2065): the HTML element whose attributes a component takes",
+          "match": "^\\x{FEFF}?\\s*(@)(extends)\\s+([A-Za-z][\\w-]*)\\s*$",
+          "captures": {
+            "1": { "name": "punctuation.definition.keyword.tscl" },
+            "2": { "name": "storage.type.tscl" },
+            "3": { "name": "entity.name.tag.html" }
+          }
+        },
+        {
           "comment": "@layout none (#456): the page renders without its folder and config layouts",
           "match": "^\\x{FEFF}?\\s*(@)(layout)\\s+(none)\\s*$",
           "captures": {
