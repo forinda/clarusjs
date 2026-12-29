@@ -75,7 +75,7 @@ test('the header search finds blocks', async ({ page }) => {
   await page.locator('cl-island[c="search"][data-cl-ready]').waitFor({ state: 'attached' })
   await page.keyboard.press('Control+k')
   await page.getByRole('combobox', { name: 'Search the docs' }).fill('checkout')
-  await expect(page.locator('#search-results a[href^="/blocks/checkout"]').first()).toBeVisible()
+  await expect(page.locator('#td_search-results a[href^="/blocks/checkout"]').first()).toBeVisible()
 })
 
 test('/blocks/login: a full-width page, no docs sidebar; the frame at desktop, tablet and phone widths', async ({

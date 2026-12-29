@@ -380,6 +380,11 @@ test('linkSiblings: an archived page\'s version menu links to the other versions
   const popover = '<span popover id="version-menu" style="x"><a href="/v0.37/guide/start" aria-current="true">v0.37.0 (<span>latest</span>)</a><a href="/v0.37/v0.35/guide/start">v0.35</a><a href="/v0.37/v0.3/">v0.3</a><a href="/v0.37/versions">All</a></span>'
   const details = (cls: string) => `<details class="${cls} group"><summary>v0.37.0</summary><ul><li><a href="/v0.37/v0.35/guide/start">v0.35</a></li><li><a href="/v0.37/v0.35x">x</a></li></ul></details>`
   expect(linkSiblings(popover, '/', '0.37', known)).toBe('<span popover id="version-menu" style="x"><a href="/v0.37/guide/start" aria-current="true">v0.37.0 (<span>latest</span>)</a><a href="/v0.35/guide/start">v0.35</a><a href="/v0.3/">v0.3</a><a href="/v0.37/versions">All</a></span>')
+  // #2029: the header's popover is id="td_version-menu" from 0.20.1; archives built before it keep id="version-menu"
+  // #2029 review: by its id attribute, not a data-id that ends the same
+  expect(linkSiblings('<span data-id="td_version-menu"><a href="/v0.37/v0.35/guide">x</a></span>', '/', '0.37', known)).toBe('<span data-id="td_version-menu"><a href="/v0.37/v0.35/guide">x</a></span>')
+  expect(linkSiblings('<details data-class="version-menu"><a href="/v0.37/v0.35/guide">x</a></details>', '/', '0.37', known)).toBe('<details data-class="version-menu"><a href="/v0.37/v0.35/guide">x</a></details>')
+  expect(linkSiblings(popover.replace('id="version-menu"', 'id="td_version-menu"'), '/', '0.37', known)).toContain('<a href="/v0.35/guide/start">v0.35</a>')
   for (const cls of ['version-menu', 'td-version-menu'])
     expect(linkSiblings(details(cls), '/', '0.37', known)).toBe(`<details class="${cls} group"><summary>v0.37.0</summary><ul><li><a href="/v0.35/guide/start">v0.35</a></li><li><a href="/v0.37/v0.35x">x</a></li></ul></details>`)
   expect(linkSiblings('<details class="td-version-menu"><a href="/docs/v1.2/v1.1/a"></details>', '/docs/', '1.2', known)).toBe('<details class="td-version-menu"><a href="/docs/v1.1/a"></details>')

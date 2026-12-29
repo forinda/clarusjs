@@ -143,21 +143,21 @@ test('header: brand, section links with the current one marked, social icon link
   expect(html).toMatch(/<a class="td-brand" href="\/"><span>acme<span class="td-js">\.dev<\/span><\/span><\/a>/)
   expect(html).toContain('<a data-fold="1" href="/guide/start" aria-current="true">Guide</a>') // data-fold: #1985's More
   expect(html).toMatch(/<a href="https:\/\/github\.com\/acme\/x" aria-label="GitHub" title="GitHub">\s*<svg/)
-  expect(html).toContain('popovertarget="more"')
-  expect(html).toContain('<button type="button" class="td-menu-button" popovertarget="sidebar" aria-label="Open menu">')
+  expect(html).toContain('popovertarget="td_more"')
+  expect(html).toContain('<button type="button" class="td-menu-button" popovertarget="td_sidebar" aria-label="Open menu">')
 })
 
 test('#1168: a page without a sidebar (the home page) gets ☰ for phones, opening the section links as a drawer', () => {
   const home = unscoped(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8'))
-  expect(home).toContain('<button type="button" class="td-menu-button td-site-menu-button" popovertarget="site-menu" aria-label="Open menu">')
-  expect(home).toMatch(/<nav id="site-menu" class="td-site-menu" aria-label="Sections" data-wide="\(width >= 1024px\)" popover>.*<a href="\/guide\/start">Guide<\/a>.*<\/nav>/s)
-  expect(home).not.toContain('popovertarget="sidebar"')
+  expect(home).toContain('<button type="button" class="td-menu-button td-site-menu-button" popovertarget="td_site-menu" aria-label="Open menu">')
+  expect(home).toMatch(/<nav id="td_site-menu" class="td-site-menu" aria-label="Sections" data-wide="\(width >= 1024px\)" popover>.*<a href="\/guide\/start">Guide<\/a>.*<\/nav>/s)
+  expect(home).not.toContain('popovertarget="td_sidebar"')
   // #1331 review: a link named like a section but going elsewhere stays; one going where a section goes doesn't
-  const menu = home.match(/<nav id="site-menu".*?<\/nav>/s)![0]
+  const menu = home.match(/<nav id="td_site-menu".*?<\/nav>/s)![0]
   expect(menu).toContain('<a href="https://example.com/guide">Guide</a>')
   expect(menu.match(/href="\/guide\/next"/g)).toHaveLength(1)
   // A page with a sidebar has its drawer for that, with the section links in it
-  expect(html).not.toContain('id="site-menu"')
+  expect(html).not.toContain('id="td_site-menu"')
 })
 
 test('header-end slot: what a site adds to the header, before the theme toggle, kept across navigations', () => {
@@ -165,7 +165,7 @@ test('header-end slot: what a site adds to the header, before the theme toggle, 
 })
 
 test('sidebar: a popover nav with the current page, slots, and the header links for phones', () => {
-  expect(html).toMatch(/<div id="sidebar" class="td-sidebar" role="navigation" aria-label="Pages" popover>/)
+  expect(html).toMatch(/<div id="td_sidebar" class="td-sidebar" role="navigation" aria-label="Pages" popover>/)
   expect(html).toMatch(/<a [^>]*href="\/guide\/start" aria-current="page"[^>]*>\s*(?:<span[^>]*>)?Start/)
   expect(html).toContain('<p class="promo">Promo</p>')
   expect(html).toMatch(/<div class="td-sidebar-links[^"]*">.*GitHub/s)
@@ -173,7 +173,7 @@ test('sidebar: a popover nav with the current page, slots, and the header links 
 
 test('content and "On this page": crumb, both forms of the table of contents, edit link, last updated, pager, footer slot', () => {
   expect(html).toContain('<p class="td-crumb">Guide › Basics</p>')
-  expect(html).toMatch(/<aside class="td-toc" aria-labelledby="td-toc-title">\s*<p id="td-toc-title">On this page<\/p>.*<a href="#one">One<\/a>.*<li class="sub">\s*<a href="#two">Two<\/a>/s)
+  expect(html).toMatch(/<aside class="td-toc" aria-labelledby="td_toc-title">\s*<p id="td_toc-title">On this page<\/p>.*<a href="#one">One<\/a>.*<li class="sub">\s*<a href="#two">Two<\/a>/s)
   expect(html).toMatch(/<details class="td-toc-inline">\s*<summary>On this page<\/summary>/)
   expect(html).toContain('<a class="td-edit" href="https://example.com/edit/guide/start.tscl">')
   expect(html).toMatch(/<p class="td-updated">\s*<span>Last updated<\/span>\s+<time datetime="2023-11-14T22:13:20\.000Z">Nov 14, 2023<\/time>\s*<\/p>/)
@@ -204,7 +204,7 @@ test('lesson layout: a focused header (leave, lesson n of N, one segment per ste
   expect(one).toMatch(/<header class="td-lesson-header">\s*<a class="td-leave" href="\/learn\/progress" aria-label="Leave the lesson">/)
   expect(one).toContain('<p class="td-eyebrow">Learn · Lesson 1 of 2</p>') // the progress page isn't a lesson
   expect(one).toMatch(/<ol class="td-segments" aria-label="Steps">\s*<li>\s*<a href="#read">Read<\/a>\s*<\/li>\s*<li>\s*<a href="#write">Write<\/a>\s*<\/li>\s*<\/ol>/)
-  expect(one).toContain('<main class="td-lesson" id="content" tabindex="-1"><h1>One</h1><p>Intro</p><section class="step" aria-labelledby="read">')
+  expect(one).toContain('<main class="td-lesson" id="td_content" tabindex="-1"><h1>One</h1><p>Intro</p><section class="step" aria-labelledby="read">')
   // Hidden until its island attaches: without JavaScript the lesson is a plain page.
   expect(one).toMatch(/<div class="td-lesson-bar" role="region" aria-label="Lesson actions" hidden>\s*<cl-island c="[^"]*lesson-bar" [^>]*p="[^"]*next[^"]*\/learn\/two/)
   expect(one).not.toContain('class="td-sidebar"')
@@ -236,19 +236,19 @@ test('progress: an XP chip (hidden until it knows the XP) in the lesson header a
 test('app: the header and a full-height main for a tool (a playground), without sidebar, crumb, pager or footer', () => {
   const tool = unscoped(readFileSync(resolve(root, 'dist/client/guide/tool/index.html'), 'utf8'))
   expect(tool).toContain('<a data-fold="1" href="/guide/start" aria-current="true">Guide</a>') // its section is still current
-  expect(tool).toMatch(/<main class="td-content td-app" id="content" tabindex="-1">\s*<div class="tool">Tool<\/div>\s*<\/main>/)
-  expect(tool).not.toContain('id="sidebar"')
+  expect(tool).toMatch(/<main class="td-content td-app" id="td_content" tabindex="-1">\s*<div class="tool">Tool<\/div>\s*<\/main>/)
+  expect(tool).not.toContain('id="td_sidebar"')
   expect(tool).not.toContain('class="td-crumb"')
   expect(tool).not.toContain('class="td-page-footer"')
   expect(tool).not.toContain('class="td-site-footer"')
-  expect(tool).not.toContain('popovertarget="sidebar"') // no drawer to open
-  expect(tool).toContain('popovertarget="site-menu"') // #1168: the section links, on phones
+  expect(tool).not.toContain('popovertarget="td_sidebar"') // no drawer to open
+  expect(tool).toContain('popovertarget="td_site-menu"') // #1168: the section links, on phones
 })
 
 test('#360: the layout is made of public parts, each usable on its own', () => {
   const parts = unscoped(readFileSync(resolve(root, 'dist/client/guide/parts/index.html'), 'utf8'))
   expect(parts).toMatch(/<header class="td-site-header">[\s\S]*<a data-fold="1" href="\/guide\/start" aria-current="true">Guide<\/a>/)
-  expect(parts).toMatch(/<div id="sidebar" class="td-sidebar" role="navigation" aria-label="Pages" popover>[\s\S]*<p class="top">Top<\/p>[\s\S]*<a [^>]*href="\/guide\/start" aria-current="page"[^>]*>\s*(?:<span[^>]*>)?Start/)
+  expect(parts).toMatch(/<div id="td_sidebar" class="td-sidebar" role="navigation" aria-label="Pages" popover>[\s\S]*<p class="top">Top<\/p>[\s\S]*<a [^>]*href="\/guide\/start" aria-current="page"[^>]*>\s*(?:<span[^>]*>)?Start/)
   expect(parts).toMatch(/<details class="td-toc-inline">\s*<summary>On this page<\/summary>[\s\S]*<a href="#a">A<\/a>/)
   expect(parts).toMatch(/<footer class="td-page-footer">[\s\S]*<a class="td-next" href="\/guide\/next">/)
   expect(parts).toMatch(/<footer class="td-site-footer">\s*<p>Acme footer<\/p>\s*<\/footer>/)
@@ -257,7 +257,7 @@ test('#360: the layout is made of public parts, each usable on its own', () => {
 })
 
 test('#369: the docs sidebar as designed: groups with an icon and a chevron that collapse, a guide line, the current page marked, badges', () => {
-  const sidebar = /<div id="sidebar"[\s\S]*?(?=<main)/.exec(html)![0]
+  const sidebar = /<div id="td_sidebar"[\s\S]*?(?=<main)/.exec(html)![0]
   // No search box: search is the header's, on every page and at every width.
   expect(sidebar).not.toContain('data-search-open')
   // Groups are <details>: the current page's group open, a collapsed one closed, each with its icon.
@@ -273,7 +273,7 @@ test('#369: a collapsed group holding the current page is open', () => {
 })
 
 test('#1498: a group inside a group is a nested list item with its own <details>; the current page\'s chain is open', () => {
-  const page = (path: string) => /<div id="sidebar"[\s\S]*?(?=<main)/.exec(unscoped(readFileSync(resolve(root, `dist/client${path}/index.html`), 'utf8')))![0]
+  const page = (path: string) => /<div id="td_sidebar"[\s\S]*?(?=<main)/.exec(unscoped(readFileSync(resolve(root, `dist/client${path}/index.html`), 'utf8')))![0]
   const inner = page('/guide/inner')
   // Tools > Deep > Deeper > Inner: each a <details> in an <li> of its parent's list, all open, the page marked.
   expect(inner).toMatch(/<details [^>]*data-group="Tools"[^>]*open[\s\S]*?<li[^>]*>\s*<details [^>]*data-group="Deep"[^>]*open[^>]*>\s*<summary[^>]*>[\s\S]*?Deep[\s\S]*?<\/summary>\s*<ul[^>]*>\s*<li[^>]*>\s*<details [^>]*data-group="Deeper"[^>]*open[\s\S]*?<a [^>]*href="\/guide\/inner" aria-current="page"/)
@@ -285,7 +285,7 @@ test('#1498: a group inside a group is a nested list item with its own <details>
 })
 
 test('#370: the phone drawer as designed: "Menu", a switch between sections, and a links row (menuLinks, then social)', () => {
-  const sidebar = /<div id="sidebar"[\s\S]*?(?=<main)/.exec(html)![0]
+  const sidebar = /<div id="td_sidebar"[\s\S]*?(?=<main)/.exec(html)![0]
   expect(sidebar).toMatch(/<div class="td-sidebar-head[^"]*">\s*<span[^>]*>Menu<\/span>/)
   const sw = /<div class="td-sidebar-switch[^"]*"[^>]*>([\s\S]*?)<\/div>/.exec(sidebar)![1]!
   expect(sw).toMatch(/<a [^>]*href="\/learn\/one"(?![^>]*aria-current)[^>]*>Learn<\/a>/)

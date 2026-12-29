@@ -29,7 +29,7 @@ test('#1985: Search opens the search dialog; More opens a sheet with the other e
   await expect(page.locator('dialog.td-search-dialog')).toBeVisible()
   await page.keyboard.press('Escape')
   await bar.getByRole('button', { name: 'More' }).click()
-  const sheet = page.locator('#tab-more')
+  const sheet = page.locator('#td_tab-more')
   await expect(sheet).toBeVisible()
   await expect(sheet.getByRole('link', { name: 'Playground' })).toBeVisible()
   // P5: the Docs menu's sections as tiles, two a row, the current one marked
@@ -37,7 +37,7 @@ test('#1985: Search opens the search dialog; More opens a sheet with the other e
   await expect(sheet.locator('.td-tiles a[aria-current="true"] .td-tile-title')).toHaveText('Guide')
   const xs = await sheet.locator('.td-tiles a').evaluateAll((as) => as.map((a) => Math.round(a.getBoundingClientRect().x)))
   expect(new Set(xs).size).toBe(2)
-  expect((await (await axe(page)).include('#tab-more').analyze()).violations).toEqual([])
+  expect((await (await axe(page)).include('#td_tab-more').analyze()).violations).toEqual([])
   await page.keyboard.press('Escape')
   await expect(sheet).toBeHidden()
 })
@@ -110,12 +110,12 @@ test('#1985 P6: the section bar under the header: ☰ section · page opens the 
   const [h, l] = [(await page.locator('.td-site-header').boundingBox())!, (await local.boundingBox())!]
   expect(Math.round(l.y)).toBe(Math.round(h.y + h.height)) // right under the header
   await section.click()
-  await expect(page.locator('#sidebar')).toBeVisible()
+  await expect(page.locator('#td_sidebar')).toBeVisible()
   await page.keyboard.press('Escape')
   await local.getByRole('button', { name: 'On this page' }).click()
-  const sheet = page.locator('#toc-sheet')
+  const sheet = page.locator('#td_toc-sheet')
   await expect(sheet).toBeVisible()
-  expect((await (await axe(page)).include('#toc-sheet').analyze()).violations).toEqual([])
+  expect((await (await axe(page)).include('#td_toc-sheet').analyze()).violations).toEqual([])
   const second = sheet.getByRole('link').nth(1)
   const id = (await second.getAttribute('href'))!
   await second.click()

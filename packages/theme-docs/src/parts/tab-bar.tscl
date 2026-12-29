@@ -24,17 +24,17 @@
     <button type="button" data-search-open><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span class="td-tab-label" [lang]="en(props.config, 'search')">{{ say(props.config, 'search') }}</span></button>
   }
   @if (moreOf(props.config, props.path).tiles.length || moreOf(props.config, props.path).panels.length || moreOf(props.config, props.path).links.length) {
-    <button type="button" popovertarget="tab-more"><td-icon [name]="'grid'" /><span class="td-tab-label" [lang]="en(props.config, 'more')">{{ say(props.config, 'more') }}</span></button>
+    <button type="button" popovertarget="td_tab-more"><td-icon [name]="'grid'" /><span class="td-tab-label" [lang]="en(props.config, 'more')">{{ say(props.config, 'more') }}</span></button>
     {{-- The sheet: the current menu's sections as tiles, each other menu as a row opening its own panel over it
          (a popover inside this one: Back or Escape returns here), then the other links. No JavaScript. --}}
-    <div id="tab-more" class="td-tab-sheet" popover [aria-label]="say(props.config, 'more')">
+    <div id="td_tab-more" class="td-tab-sheet" popover [aria-label]="say(props.config, 'more')">
       @if (moreOf(props.config, props.path).tiles.length) {
         <div class="td-tiles">@for (t of moreOf(props.config, props.path).tiles; track t.href) {<a [href]="t.href" [aria-current]="t.current ? 'true' : false">@if (t.icon) {<td-icon [name]="t.icon" />}<span class="td-tile-title">{{ t.title }}</span>@if (t.description) {<span class="td-tile-text">{{ t.description }}</span>}</a>}</div>
       }
       @for (p of moreOf(props.config, props.path).panels; track p.key) {
-        <button type="button" class="td-sheet-row" [popovertarget]="'tab-more-' + p.key">{{ p.title }}<span aria-hidden="true">›</span></button>
-        <div [id]="'tab-more-' + p.key" class="td-tab-sheet td-sheet-panel" popover [aria-label]="p.title">
-          <button type="button" class="td-sheet-back" [popovertarget]="'tab-more-' + p.key" popovertargetaction="hide"><span aria-hidden="true">‹</span> <span [lang]="en(props.config, 'back')">{{ say(props.config, 'back') }}</span></button>
+        <button type="button" class="td-sheet-row" [popovertarget]="'td_tab-more-' + p.key">{{ p.title }}<span aria-hidden="true">›</span></button>
+        <div [id]="'td_tab-more-' + p.key" class="td-tab-sheet td-sheet-panel" popover [aria-label]="p.title">
+          <button type="button" class="td-sheet-back" [popovertarget]="'td_tab-more-' + p.key" popovertargetaction="hide"><span aria-hidden="true">‹</span> <span [lang]="en(props.config, 'back')">{{ say(props.config, 'back') }}</span></button>
           <p class="td-sheet-title">{{ p.title }}</p>
           @for (l of p.links; track l.href) {<a [href]="l.href">{{ l.label }}</a>}
         </div>

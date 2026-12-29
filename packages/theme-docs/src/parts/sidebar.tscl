@@ -22,11 +22,11 @@
   }>(() => ({ path: '/' }))
 </script>
 
-<div id="sidebar" class="td-sidebar" role="navigation" [aria-label]="say(props.config, 'pages')" popover>
+<div id="td_sidebar" class="td-sidebar" role="navigation" [aria-label]="say(props.config, 'pages')" popover>
   <drawer-modal [labels]="labelsOf(props.config)" />
   <div class="td-sidebar-head">
     <span [lang]="en(props.config, 'menu')">{{ say(props.config, 'menu') }}</span>
-    <button type="button" popovertarget="sidebar" popovertargetaction="hide" [aria-label]="say(props.config, 'closeMenu')" [lang]="en(props.config, 'closeMenu')">
+    <button type="button" popovertarget="td_sidebar" popovertargetaction="hide" [aria-label]="say(props.config, 'closeMenu')" [lang]="en(props.config, 'closeMenu')">
       <svg
         width="20"
         height="20"

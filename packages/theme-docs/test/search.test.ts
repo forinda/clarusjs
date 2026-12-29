@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { buildIndex, sectionsOf, pageFiles } from '../src/vite.js'
 import { search, tokens, marks, excerpt, grouped } from '../src/search.js'
 
-const page = (main: string, head = '') => `<!doctype html><html><head><title>T</title>${head}</head><body><nav class="td-sidebar">Sidebar words</nav><main class="td-content" id="content" tabindex="-1">${main}</main></body></html>`
+const page = (main: string, head = '') => `<!doctype html><html><head><title>T</title>${head}</head><body><nav class="td-sidebar">Sidebar words</nav><main class="td-content" id="td_content" tabindex="-1">${main}</main></body></html>`
 
 const html = page(`<p class="td-crumb">Guide › Templates</p>
 <details class="td-toc-inline"><summary>On this page</summary><ul><li><a href="#one">One</a></li></ul></details>

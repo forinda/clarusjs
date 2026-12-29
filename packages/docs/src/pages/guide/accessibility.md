@@ -14,9 +14,9 @@ description: What this site's layout does for keyboard and screen reader users, 
 The first thing in the body is a link to the main content. It stays off screen until it has keyboard focus, so a keyboard user can skip the header and the page list with one key press:
 
 ```tscl
-<a class="td-skip-link" href="#content">Skip to content</a>
+<a class="td-skip-link" href="#td_content">Skip to content</a>
 …
-<main id="content" tabindex="-1"><slot /></main>
+<main id="td_content" tabindex="-1"><slot /></main>
 ```
 
 `tabindex="-1"` lets the link move focus to `<main>` without making it a tab stop.

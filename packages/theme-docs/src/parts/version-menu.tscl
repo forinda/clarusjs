@@ -19,8 +19,8 @@
 @if (header) {
   {{-- Closes on Escape and on a click outside, without JavaScript; anchored under its button like the section menus. --}}
   <span class="td-top-menu td-version-top"
-    ><button type="button" popovertarget="version-menu" [aria-label]="say(labels, 'versionOf', { version: versions.current })" [lang]="en(labels, 'versionOf')" style="anchor-name: --version-menu">{{ versions.current }}</button
-    ><span popover id="version-menu" style="position-anchor: --version-menu"
+    ><button type="button" popovertarget="td_version-menu" [aria-label]="say(labels, 'versionOf', { version: versions.current })" [lang]="en(labels, 'versionOf')" style="anchor-name: --version-menu">{{ versions.current }}</button
+    ><span popover id="td_version-menu" style="position-anchor: --version-menu"
       ><a [href]="path" aria-current="true">{{ versions.current }} (<span [lang]="en(labels, 'latest')">{{ say(labels, 'latest') }}</span>)</a
       >@for (v of versions.archived.slice(0, versions.menu ?? Infinity); track v.version) {<a [href]="`/v${v.version}${path === '/' ? '/' : path}`">v{{ v.version }}</a>}@if (versions.all) {<a [href]="versions.all"[lang]="en(labels, 'allVersions')">{{ say(labels, 'allVersions') }}</a>}@for (l of versions.links; track l.href) {<a [href]="l.href">{{ l.label }}</a>}</span
     ></span

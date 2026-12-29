@@ -12,14 +12,14 @@ test('client route: the first render is a page load; later navigations arrive', 
   expect(await page.evaluate(() => document.getElementById('cl-live')?.textContent ?? '')).toBe('')
   // A #hash: scrolled to, as on a server-rendered page (where Chromium also focuses a focusable target).
   await page.goto('about:blank') // a new load, not a #hash change in this page
-  await page.goto('/tour/2#content')
+  await page.goto('/tour/2#td_content')
   await expect(page.locator('h1')).toHaveText('The router renders')
   // Where the browser puts it (the page is short: as far as it scrolls)
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0)
   expect(await page.evaluate(() => {
     const y = scrollY
     scrollTo(0, 0)
-    document.getElementById('content')!.scrollIntoView()
+    document.getElementById('td_content')!.scrollIntoView()
     return scrollY - y
   })).toBe(0)
 

@@ -32,13 +32,13 @@ const page = (root: string) => unscoped(readFileSync(resolve(root, 'dist/client/
 test("a part replaced by the site's own file: it gets the layout's inputs; the other parts stay the theme's", async () => {
   const s = site({
     'src/theme/header.tscl': "@import type { ThemeConfig } from '@clarusjs/theme-docs/nav.ts'\n@input config: ThemeConfig\n@input path: string = '/'\n@input app: boolean = false\n<header class=\"my-header\">{{ config.brand.text }} at {{ path }}<slot name=\"end\"></slot></header>\n",
-    'src/theme/sidebar.tscl': "@import type { ThemeConfig } from '@clarusjs/theme-docs/nav.ts'\n@input config: ThemeConfig\n@input path: string = '/'\n<nav id=\"sidebar\" class=\"my-sidebar\"><slot name=\"top\"></slot><slot name=\"bottom\"></slot></nav>\n",
+    'src/theme/sidebar.tscl': "@import type { ThemeConfig } from '@clarusjs/theme-docs/nav.ts'\n@input config: ThemeConfig\n@input path: string = '/'\n<nav id=\"td_sidebar\" class=\"my-sidebar\"><slot name=\"top\"></slot><slot name=\"bottom\"></slot></nav>\n",
   })
   await s.build({ header: '/src/theme/header.tscl', sidebar: 'src/theme/sidebar.tscl' })
   const html = page(s.root)
   expect(html).toMatch(/<header class="my-header">acme at \/guide\/start\s*<\/header>/)
   expect(html).not.toContain('class="td-site-header"')
-  expect(html).toMatch(/<nav id="sidebar" class="my-sidebar"><p class="promo">Promo<\/p><\/nav>/) // the layout's slot, forwarded
+  expect(html).toMatch(/<nav id="td_sidebar" class="my-sidebar"><p class="promo">Promo<\/p><\/nav>/) // the layout's slot, forwarded
   expect(html).toContain('<footer class="td-page-footer">') // not replaced: the theme's
 }, 120_000)
 
@@ -119,7 +119,7 @@ test('#1985: the tab bar, the section bar and a mega-menu panel are parts a site
   const html = page(s.root)
   expect(html).toContain('<nav class="my-tabs">/guide/start</nav>')
   expect(html).toContain('<div class="my-local">Start</div>')
-  expect(html).toMatch(/<span popover id="top-menu-guide"[^>]*><span class="my-mega">Docs<\/span><\/span>/)
+  expect(html).toMatch(/<span popover id="td_top-menu-guide"[^>]*><span class="my-mega">Docs<\/span><\/span>/)
   expect(html).not.toContain('td-tab-bar')
 }, 120_000)
 
@@ -135,6 +135,6 @@ test("#1987 review: a replacement can wrap the part it replaces, by a relative p
   await s.build({ footer: '/src/theme/footer.tscl', sidebar: '/src/theme/side.tscl', header: '/src/theme/header.tscl', megaMenu: '/src/theme/mega.tscl' })
   const html = page(s.root)
   expect(html).toMatch(/<div class="my-footer"><footer class="td-site-footer">/)
-  expect(html).toMatch(/<div class="my-side"><div id="sidebar"/)
+  expect(html).toMatch(/<div class="my-side"><div id="td_sidebar"/)
   expect(html).toContain('<span class="my-mega">Docs</span>')
 }, 120_000)

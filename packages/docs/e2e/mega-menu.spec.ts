@@ -68,7 +68,7 @@ test('#1985 P2: entries that don\'t fit the header row fold into More; the curre
   // Every shown entry inside the row once folded: nothing to scroll to
   expect(await nav.evaluate((el) => { const b = el.getBoundingClientRect(); return [...el.children].filter((c) => c.getBoundingClientRect().width > 0).every((c) => { const r = c.getBoundingClientRect(); return r.left >= b.left - 0.5 && r.right <= b.right + 0.5 }) })).toBe(true)
   await more.getByRole('button', { name: 'More' }).click()
-  const menu = page.locator('#top-more')
+  const menu = page.locator('#td_top-more')
   await expect(menu).toBeVisible()
   await expect(menu.getByRole('link', { name: 'Playground' })).toBeVisible()
   // A copy shows exactly while its entry is folded

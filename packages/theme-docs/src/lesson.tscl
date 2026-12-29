@@ -31,7 +31,7 @@
     <page-head [config]="props.config" [title]="props.title" [description]="props.description" [url]="props.path" />
   </head>
   <body class="td-lesson-page" [data-code-groups]="props.config.codeGroups" [data-section]="sectionKey(props.config.sections, props.path) || undefined" [style]="sectionAccent(props.config.sections, props.path)">
-    <a class="td-skip-link" href="#content" [lang]="en(props.config, 'skipToContent')">{{ say(props.config, 'skipToContent') }}</a>
+    <a class="td-skip-link" href="#td_content" [lang]="en(props.config, 'skipToContent')">{{ say(props.config, 'skipToContent') }}</a>
     <header class="td-lesson-header">
       <a class="td-leave" [href]="lessonOf(props.config, props.path).leave" [aria-label]="say(props.config, 'leaveLesson')" [lang]="en(props.config, 'leaveLesson')">
         <svg
@@ -85,7 +85,7 @@
           />
         </aside>
       }
-      <main class="td-lesson" id="content" tabindex="-1"><slot name="title"></slot><slot /></main>
+      <main class="td-lesson" id="td_content" tabindex="-1"><slot name="title"></slot><slot /></main>
     </div>
     <div class="td-lesson-bar" role="region" [aria-label]="say(props.config, 'lessonActions')" [lang]="en(props.config, 'lessonActions')" hidden>
       <lesson-bar

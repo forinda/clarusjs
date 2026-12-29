@@ -288,7 +288,7 @@ const plain = (html) => html.replace(/<[^>]*>/g, (tag) => (BLOCK.test(tag) ? ' '
 const withClass = (tag, name) => new RegExp(`<${tag}\\b[^>]*\\bclass="(?:[^"]*\\s)?${name}(?:\\s[^"]*)?"[^>]*>[\\s\\S]*?<\\/${tag}>`)
 
 /**
- * A built page's search sections: its main content (main#content, without the theme's crumb, inline contents and
+ * A built page's search sections: its main content (main#td_content, or main#content in a layout of your own, without the theme's crumb, inline contents and
  * footer) split at each h1-h3 with an id. None for pages without one, noindex pages and pages with
  * data-search="false" in their content.
  * ponytail: regular expressions over our own prerendered HTML, not an HTML parser; enough for what the theme emits.
@@ -298,7 +298,7 @@ const withClass = (tag, name) => new RegExp(`<${tag}\\b[^>]*\\bclass="(?:[^"]*\\
  */
 export function sectionsOf(html, url) {
   if (/<meta\b(?=[^>]*\bname=["']?robots\b)(?=[^>]*noindex)[^>]*>/i.test(html)) return []
-  const main = /<main\b[^>]*\bid="content"[^>]*>([\s\S]*)<\/main>/i.exec(html)?.[1]
+  const main = /<main\b[^>]*\sid="(?:td_)?content"[^>]*>([\s\S]*)<\/main>/i.exec(html)?.[1]
   if (main === undefined || /\bdata-search="false"/.test(main)) return []
   const body = main.replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<(script|style|template)\b[\s\S]*?<\/\1>/gi, '')
