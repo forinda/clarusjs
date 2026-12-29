@@ -18,8 +18,9 @@ export async function swap(
   // then this one must not touch the document.
   isCurrent: () => Promise<boolean> | boolean,
 ): Promise<void> {
-  // '/guide/lists/' → '/guide/lists/index.frag.html', keeping the query.
-  const src = `${url.pathname.replace(/\/+$/, '')}/index.frag.html${url.search}`
+  // '/guide/lists/' → '/guide/lists/index.frag.html', keeping the query. One leading slash: a path starting // would be
+  // another host's address (#1992), and fetched without following redirects, the answer is this origin's
+  const src = `${url.pathname.replace(/^\/+|\/+$/g, '/').replace(/\/$/, '')}/index.frag.html${url.search}`
   const res = await get(src)
   const doc = new DOMParser().parseFromString(await res.text(), 'text/html')
   const next = region(doc)
