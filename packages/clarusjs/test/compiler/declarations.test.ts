@@ -23,3 +23,9 @@ test('#1916: a declared name starting with __cl_ is reserved', () => {
   expect(error('<script lang="ts">\n  const { __cl_x } = defProps<{ __cl_x?: string }>()\n</script>\n<p>{{ __cl_x }}</p>\n')).toMatch(/"__cl_x": names starting with __cl_ are the compiler's: rename it$/)
 })
 
+test('#1914: a def* call that is not a top-level declaration is an error where it is', () => {
+  expect(error('<script lang="ts">\n  function f() { return defProps<{ a: string }>() }\n</script>\n<p>x</p>\n')).toBe("x.tscl:2:25 defProps() is a declaration at the top of the script: const props = defProps<T>(), or const { name } = defProps<T>()")
+  expect(error('<script lang="ts">\n  defProps<{ a: string }>()\n</script>\n<p>x</p>\n')).toBe("x.tscl:2:3 defProps() is a declaration at the top of the script: const props = defProps<T>(), or const { name } = defProps<T>()")
+  expect(error('<script lang="ts">\n  if (true) { let v = defModel<string>() }\n</script>\n<p>x</p>\n')).toMatch(/x\.tscl:2:23 defModel\(\) is a declaration at the top of the script/)
+})
+

@@ -222,6 +222,20 @@ export function factories(code: string, js: string = code, options: { js?: boole
     }
     return o
   }
+  // #1914: a def*() call anywhere else (in a function, a block, a bare statement) would stay a call to a global that
+  // isn't there. Only the new names: props() or model() there may be the script's own.
+  const placed = new Set(body.flatMap((x) => (x.type === 'VariableDeclaration' ? [x.declarations[0]?.init] : [])))
+  const walk = (n: unknown): void => {
+    if (!n || typeof n !== 'object') return
+    if (Array.isArray(n)) return n.forEach(walk)
+    const x = n as N
+    if (x.type === 'CallExpression' && x.callee.type === 'Identifier' && /^def(Props|Model|Events|Context|Attrs)$/.test(x.callee.name) && !placed.has(x)) {
+      const how = x.callee.name === 'defModel' ? 'let value = defModel<T>()' : x.callee.name === 'defProps' ? 'const props = defProps<T>(), or const { name } = defProps<T>()' : RENAMED[Object.keys(OLD).find((k) => OLD[k] === x.callee.name)!] ?? "const attrs = defAttrs<'input'>()"
+      fail(`${x.callee.name}() is a declaration at the top of the script: ${how}`, x.callee.start)
+    }
+    for (const k in x) if (k !== 'loc' && typeof x[k] === 'object') walk(x[k])
+  }
+  walk(body)
   for (const stmt of body) {
     if (stmt.type !== 'VariableDeclaration') continue
     const d = stmt.declarations[0] as N
