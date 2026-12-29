@@ -251,7 +251,7 @@ export function readPages(dir) {
     const parts = m[1].split('/')
     const href = ('/' + m[1]).replace(/\/index$/, '') || '/'
     /** @type {import('./nav.ts').PageInfo} */
-    const page = { href, title: data.title ?? /^# (.+)$/m.exec(text)?.[1]?.trim() ?? /\[title\]="'([^']*)'"/.exec(text)?.[1] ?? words(parts.at(-1) ?? ''), file }
+    const page = { href, title: data.title ?? h1Of(text) ?? /\[title\]="'([^']*)'"/.exec(text)?.[1] ?? words(parts.at(-1) ?? ''), file }
     const group = data.group ?? (parts.length > 2 ? words(parts[1]) : undefined)
     if (group) page.group = group
     if (data.order !== undefined && Number.isFinite(Number(data.order))) page.order = Number(data.order)
@@ -271,6 +271,51 @@ export function readPages(dir) {
     pages.push(page)
   }
   return pages
+}
+
+/**
+ * A Markdown text's lines outside fenced code, as CommonMark reads fences (#2033 review): three or more backticks
+ * (no backtick in the info string) or tildes, indented at most three spaces; closed by the same character, at least
+ * as many, with nothing after; an unclosed one runs to the end.
+ * @param {string} text
+ * @returns {string[]}
+ */
+const outsideFences = (text) => {
+  /** @type {string[]} */
+  const out = []
+  /** @type {string | undefined} */
+  let fence
+  for (const l of text.split('\n')) {
+    if (fence) {
+      const close = /^ {0,3}(`{3,}|~{3,})[ \t]*\r?$/.exec(l)?.[1]
+      if (close && close[0] === fence[0] && close.length >= fence.length) fence = undefined
+      continue
+    }
+    const open = /^ {0,3}(?:(`{3,})[^`]*|(~{3,}).*)$/.exec(l)
+    if (open) fence = open[1] ?? open[2]
+    else out.push(l)
+  }
+  return out
+}
+
+/**
+ * A Markdown page's first `# ` heading as plain text (#2033): not a line in a fenced code block or the frontmatter (a
+ * comment there), without its attributes (`{#id}`, `{.wide since=1.0}`), closing #s or inline Markdown.
+ * @param {string} text
+ * @returns {string | undefined}
+ */
+const h1Of = (text) => {
+  const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '')
+  const line = outsideFences(body).map((l) => /^# (.+?)\r?$/.exec(l)?.[1]).find((h) => h !== undefined)
+  if (line === undefined) return undefined
+  const heading = line.replace(/(?<!\{)\s*\{(?:[#.]|[\w-]+=)[^{}]*\}\s*$/, '').replace(/\s+#+\s*$/, '')
+  /** @param {string} md Markdown outside code spans, as its text */
+  const inline = (md) => md.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/(\*\*|__)(.+?)\1/g, '$2').replace(/~~(.+?)~~/g, '$1')
+    .replace(/(?<![\w\\])([*_])(.+?)\1(?!\w)/g, '$2').replace(/\\([!-/:-@[-`{-~])/g, '$1')
+  // Code spans as written; the rest as text
+  let out = '', at = 0
+  for (const m of heading.matchAll(/(`+)(.+?)\1/g)) { out += inline(heading.slice(at, m.index)) + m[2].trim(); at = m.index + m[0].length }
+  return (out + inline(heading.slice(at))).trim() || undefined
 }
 
 /**

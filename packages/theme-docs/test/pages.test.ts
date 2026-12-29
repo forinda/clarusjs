@@ -33,3 +33,24 @@ test('#2034 a commented-out noindex keeps the page in search and the sidebar (th
     expect(readPages(dir).find((p) => p.href === '/guide/kept')?.hidden, text).toBeUndefined()
   }
 })
+
+test('#2033 a title taken from a Markdown h1 is its text: no {#id} or attributes, no Markdown, not a # line in code or frontmatter', () => {
+  const dir = site({
+    'guide/start.md': '# Getting started {#start}\n\nText.\n',
+    'guide/use.md': '# The `[use]` directive and **actions**, _really_ [linked](/x) ~~not~~ \\*kept\\* snake_case_name #\n',
+    'guide/install.md': '```sh\n# install the deps\npnpm i\n```\n\n~~~\n# not this either\n~~~\n\n# Install\n',
+    'guide/meta.md': '---\n# a YAML comment\ndescription: x\n---\n\n# Meta {.wide since=1.0}\n',
+    'guide/holes.md': '# Holes: {{ value }}\n',
+  })
+  const title = (href: string) => readPages(dir).find((p) => p.href === href)?.title
+  expect(title('/guide/start')).toBe('Getting started')
+  expect(title('/guide/use')).toBe('The [use] directive and actions, really linked not *kept* snake_case_name')
+  expect(title('/guide/install')).toBe('Install')
+  expect(title('/guide/meta')).toBe('Meta')
+  expect(title('/guide/holes')).toBe('Holes: {{ value }}') // not attributes
+  // #2033 review: a backtick line with a backtick in its info string opens no fence (CommonMark): the h1 after it counts
+  expect(readPages(site({ 'reference.md': '```foo`bar\n\n# Install\n' })).find((p) => p.href === '/reference')?.title).toBe('Install')
+  // A fence closes only on the same character, at least as long, nothing after it; an unclosed one runs to the end
+  expect(readPages(site({ 'a.md': '````\n```\n# not it\n~~~~\n# nor this\n````\n# Real\n' })).find((p) => p.href === '/a')?.title).toBe('Real')
+  expect(readPages(site({ 'b.md': '~~~\n# hidden\n' })).find((p) => p.href === '/b')?.title).toBe('B')
+})
