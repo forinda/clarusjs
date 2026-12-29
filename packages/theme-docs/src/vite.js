@@ -26,7 +26,7 @@ const VERSIONS_ID = 'virtual:theme-docs/versions'
  *   the Vite root: `{ header: '/src/theme/header.tscl' }`. Each gets the inputs and slots the theme's part gets.
  */
 
-/** @typedef {'header' | 'sidebar' | 'contents' | 'pageFooter' | 'footer'} PartName */
+/** @typedef {'header' | 'sidebar' | 'contents' | 'pageFooter' | 'footer' | 'tabBar' | 'localNav' | 'megaMenu'} PartName */
 /**
  * @typedef {object} VersionsOptions
  * @property {string} current the live docs' version, as the menu shows it ('v0.20.0')
@@ -152,9 +152,9 @@ export function themeDocs(options = {}) {
     resolveId(id, importer) {
       if (id === ID) return '\0' + ID
       if (id === VERSIONS_ID) return '\0' + VERSIONS_ID
-      // The layout's import of a part the site replaced (./parts/x.tscl from the theme): the site's file.
-      // The query (?render: the layout rendered in the browser) stays on the site's file.
-      if (overrides.size && importer && id.startsWith('./parts/')) {
+      // A theme file's import of a part the site replaced (the layout's ./parts/x.tscl, the header's ./mega-menu.tscl):
+      // the site's file. The query (?render: the layout rendered in the browser) stays on the site's file.
+      if (overrides.size && importer && /^\.\.?\//.test(id)) {
         const [path, query] = id.split('?', 2)
         const file = overrides.get(real(resolve(dirname(importer.replace(/\?.*$/, '')), /** @type {string} */ (path))))
         if (file) return query === undefined ? file : `${file}?${query}`

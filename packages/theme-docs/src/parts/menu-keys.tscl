@@ -1,0 +1,31 @@
+{{--
+  A mega-menu panel's keys (#1985): arrow keys move through its links (Down and Right to the next, Up and Left to the
+  one before, wrapping), Home and End to the first and last, and Tab out of it closes it, as Escape and a click outside
+  do (the popover's own). Without JavaScript the panel still opens, closes and is reached with Tab.
+--}}
+
+<script lang="ts">
+  function keys(el: Element) {
+    const panel = el.closest<HTMLElement>('[popover]')
+    if (!panel) return
+    const ac = new AbortController()
+    const links = () => [...panel.querySelectorAll<HTMLElement>('a[href]')]
+    panel.addEventListener('keydown', (e) => {
+      const all = links()
+      const at = all.indexOf(document.activeElement as HTMLElement)
+      const to = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? (at + 1) % all.length
+        : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? (at - 1 + all.length) % all.length
+        : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : -1
+      if (to < 0 || !all.length) return
+      e.preventDefault()
+      all[to]!.focus()
+    }, { signal: ac.signal })
+    panel.addEventListener('focusout', (e) => {
+      const next = e.relatedTarget
+      if (next instanceof Node && !panel.contains(next) && panel.matches(':popover-open')) panel.hidePopover()
+    }, { signal: ac.signal })
+    return () => ac.abort()
+  }
+</script>
+
+<span hidden [use]="keys"></span>

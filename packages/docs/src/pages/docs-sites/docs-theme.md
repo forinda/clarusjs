@@ -170,6 +170,7 @@ What the layout's `config` input takes (`import type { ThemeConfig } from '@clar
 | `pages` | `PageInfo[]` | | The pages as `themeDocs()` reads them (`import pages from 'virtual:theme-docs/pages'`), for `editLink` patterns and "Last updated" |
 | `learn` | `{ section, progress, layout? }` | none | The section whose pages are lessons, its progress page, and where a step's code goes ([Lessons](/docs-sites/lessons)) |
 | `search` | `boolean` | `false` | A search button, and Ctrl/⌘K and `/`, in the header ([Search](/docs-sites/search)) |
+| `mobileNav` {since=0.20.0} | `'drawer' \| 'tabs'` | `'drawer'` | Below 1024px: ☰ and the drawer, or also a tab bar at the bottom (the header's first two entries, Search and More) ([Sidebar](/docs-sites/sidebar#phones)) |
 | `codeGroups` | `'wrap' \| 'scroll'` | `'wrap'` | How a `::: code-group`'s tabs lay out when they don't fit ([Many tabs, one row](/docs-sites/code-blocks#many-tabs-one-row)) |
 | `viewTransitions` | `boolean` | `false` | Page changes cross-fade as view transitions where the browser has them; needs fragment navigation or client routes ([Navigation](/guide/navigation)) |
 | `footer` | `string` | | The site footer's text |
@@ -185,4 +186,4 @@ The theme's Vite plugin (`import { themeDocs } from '@clarusjs/theme-docs/vite.j
 | `search` | `boolean` | on | `false` writes no search index (it goes to the client output's `search/` after the build) ([Search](/docs-sites/search)) |
 | `llms` | `{ title, summary?, site? }` | none | Writes `llms.txt` and `llms-full.txt` after the build ([llms.txt](/docs-sites/llms-txt)) |
 | `versions` | `{ current, links?, menu?, all? }` | none | Versioned docs: serves `virtual:theme-docs/versions` from `versions.json` beside the Vite config ([Versioned docs](/docs-sites/versioned-docs)) |
-| `components` | `{ header?, sidebar?, contents?, pageFooter?, footer? }` | none | Parts of the layout replaced by files of your own, from the Vite root ([Replacing a part](/docs-sites/customizing#replacing-a-part)) |
+| `components` | `{ header?, sidebar?, contents?, pageFooter?, footer?, tabBar?, localNav?, megaMenu? }` | none | Parts of the layout replaced by files of your own, from the Vite root ([Replacing a part](/docs-sites/customizing#replacing-a-part)) |

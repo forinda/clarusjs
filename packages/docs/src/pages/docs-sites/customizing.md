@@ -46,6 +46,9 @@ The layout is made of parts, each a component in `@clarusjs/theme-docs/parts/`. 
 | `contents.tscl` | "On this page": a column, or with `inline` a box above the content | `headings`, `inline` | |
 | `page-footer.tscl` | the edit link, last updated, and the previous and next pages | `config`, `path`, `source` | |
 | `footer.tscl` | the site footer: `config.footer` | `config` | default |
+| `tab-bar.tscl` {since=0.20.0} | with `mobileNav: 'tabs'`, the phone tab bar and its More sheet | `config`, `path` | |
+| `local-nav.tscl` {since=0.20.0} | with `mobileNav: 'tabs'`, the section bar: ☰ section · page, and "On this page" as a sheet | `config`, `path`, `title`, `headings` | |
+| `mega-menu.tscl` {since=0.20.0} | a mega-menu panel's contents (in the header's menu popover) | `config`, `path`, `entry` | |
 
 ```tscl
 @import siteHeader from '@clarusjs/theme-docs/parts/header.tscl'
@@ -81,7 +84,7 @@ themeDocs({ components: { footer: '/src/theme/footer.tscl' } })
 </footer>
 ```
 
-The names are `header`, `sidebar`, `contents`, `pageFooter` and `footer`. Your file gets the same inputs as the part it replaces (see the table above), and must have the same slots, since the layout fills them; it needn't declare every input, but any input it requires must be one the layout passes. It may be anywhere in the project: its styles and islands are built like those of your own components. A mistake is a build error that says what to fix. Starting from a copy of the theme's part keeps its classes, so the theme's CSS still applies. This site's footer is replaced this way.
+The names are `header`, `sidebar`, `contents`, `pageFooter`, `footer`, `tabBar`, `localNav` and `megaMenu`. Your file gets the same inputs as the part it replaces (see the table above), and must have the same slots, since the layout fills them; it needn't declare every input, but any input it requires must be one the layout passes. It may be anywhere in the project: its styles and islands are built like those of your own components. A mistake is a build error that says what to fix. Starting from a copy of the theme's part keeps its classes, so the theme's CSS still applies. This site's footer is replaced this way.
 
 ### Copying a part {since=0.19.0}
 

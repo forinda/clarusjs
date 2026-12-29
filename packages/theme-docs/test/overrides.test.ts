@@ -47,7 +47,7 @@ test('mistakes are build errors that say what to fix', async () => {
     'src/theme/header.tscl': "@input config: object\n@input user: string\n<header>{{ user }}</header>\n",
     'src/theme/sidebar.tscl': "@input config: object\n@input path: string = '/'\n<nav><slot name=\"top\"></slot></nav>\n",
   })
-  await expect(s.build({ hedaer: '/src/theme/header.tscl' })).rejects.toThrow("themeDocs: components.hedaer isn't a part of the theme; the parts are header, sidebar, contents, pageFooter, footer")
+  await expect(s.build({ hedaer: '/src/theme/header.tscl' })).rejects.toThrow("themeDocs: components.hedaer isn't a part of the theme; the parts are header, sidebar, contents, pageFooter, footer, tabBar, localNav, megaMenu")
   await expect(s.build({ header: '/src/theme/nope.tscl' })).rejects.toThrow('themeDocs: components.header: no file at /src/theme/nope.tscl')
   await expect(s.build({ header: '/src/theme/header.tscl' })).rejects.toThrow('themeDocs: components.header (/src/theme/header.tscl) requires @input user, which the layout never passes: give it a default, or remove it')
   await expect(s.build({ sidebar: '/src/theme/sidebar.tscl' })).rejects.toThrow('themeDocs: components.sidebar (/src/theme/sidebar.tscl) has no <slot name="bottom">, which the layout fills')
@@ -106,4 +106,19 @@ test('#915·6: an ejected part builds; a changed theme part is reported until th
   warnings.length = 0
   await build()
   expect(warnings.filter((w) => w.includes('changed since'))).toEqual([])
+}, 120_000)
+
+test('#1985: the tab bar, the section bar and a mega-menu panel are parts a site can replace', async () => {
+  const s = site({
+    'src/config.ts': "export const config = { brand: { text: 'acme' }, mobileNav: 'tabs', sections: [{ key: 'guide', title: 'Guide', href: '/guide/start', menu: 'Docs', description: 'Build', groups: [{ title: 'Basics', items: [{ title: 'Start', href: '/guide/start' }] }] }], footer: 'Acme footer' }\n",
+    'src/theme/tabs.tscl': "@import type { ThemeConfig } from '@clarusjs/theme-docs/nav.ts'\n@input config: ThemeConfig\n@input path: string = '/'\n<nav class=\"my-tabs\">{{ path }}</nav>\n",
+    'src/theme/local.tscl': "@import type { ThemeConfig, Heading } from '@clarusjs/theme-docs/nav.ts'\n@input config: ThemeConfig\n@input path: string = '/'\n@input title: string = ''\n@input headings: Heading[] = []\n<div class=\"my-local\">{{ title }}</div>\n",
+    'src/theme/mega.tscl': "@import type { ThemeConfig, TopEntry } from '@clarusjs/theme-docs/nav.ts'\n@input config: ThemeConfig\n@input path: string = '/'\n@input entry: TopEntry\n<span class=\"my-mega\">{{ entry.menu }}</span>\n",
+  })
+  await s.build({ tabBar: '/src/theme/tabs.tscl', localNav: '/src/theme/local.tscl', megaMenu: '/src/theme/mega.tscl' })
+  const html = page(s.root)
+  expect(html).toContain('<nav class="my-tabs">/guide/start</nav>')
+  expect(html).toContain('<div class="my-local">Start</div>')
+  expect(html).toMatch(/<span popover id="top-menu-guide"[^>]*><span class="my-mega">Docs<\/span><\/span>/)
+  expect(html).not.toContain('td-tab-bar')
 }, 120_000)

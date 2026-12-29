@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // clarusjs-docs-eject (#915·6): copy a part of the layout into the site to edit it. Run from the docs site's folder.
 //
-//   clarusjs-docs-eject <part> [--to <path>]   copy the part (header, sidebar, contents, pageFooter, footer) to
+//   clarusjs-docs-eject <part> [--to <path>]   copy the part (header, sidebar, contents, pageFooter, footer, tabBar, localNav, megaMenu) to
 //                                              src/theme/<file>.tscl, its imports pointed at the package
 //   clarusjs-docs-eject --stamp <file> --revision <hash>
 //                                              after comparing a copy with the theme's changed part (the revision

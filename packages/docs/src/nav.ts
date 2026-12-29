@@ -27,6 +27,8 @@ export const theme: ThemeConfig = {
     { label: 'npm', href: 'https://www.npmjs.com/package/clarusjs', icon: 'npm' },
   ],
   search: true,
+  // #1985: a tab bar on phones (Learn, Docs, Search, More) instead of ☰ alone
+  mobileNav: 'tabs',
   // Page changes cross-fade where the browser supports view transitions (see the Navigation guide).
   viewTransitions: true,
   // Lessons are the Learn section's pages; progress stays in the browser.

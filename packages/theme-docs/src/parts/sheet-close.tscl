@@ -1,0 +1,13 @@
+{{-- Closes the sheet (popover) it's in when a link in it is chosen (#1985): a link to a heading on the same page leaves a popover open. --}}
+
+<script lang="ts">
+  function close(el: Element) {
+    const sheet = el.closest<HTMLElement>('[popover]')
+    if (!sheet) return
+    const ac = new AbortController()
+    sheet.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('a[href]') && sheet.matches(':popover-open')) sheet.hidePopover() }, { signal: ac.signal })
+    return () => ac.abort()
+  }
+</script>
+
+<span hidden [use]="close"></span>
