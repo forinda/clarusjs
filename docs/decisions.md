@@ -164,3 +164,12 @@ original. Rejected:
   built site silently lost every right-to-left rule (measured on ui.clarusjs.com: the submenu arrow, the switch thumb).
   Right-to-left rules go by the attribute instead, `:where([dir='rtl'] *, [dir='rtl'])`, which keeps `ui.css`'s
   zero-weight selectors. The limit: a `dir="ltr"` island inside a right-to-left page still matches, as `:dir()` wouldn't.
+
+## Server
+
+- **Starting component and layout loaders alongside the page's `load()`** (batch 46, again for #1967 in batch 99). Remix
+  and SvelteKit run loaders in parallel, and a slow page `load()` delays every layout loader here. Tried in batch 46
+  (40069f00, 6af3a2db) and reverted (5ba226c3): a page's `load()` is an access gate, and a request it redirects or
+  rejects (a signed-out visitor) still ran every loader, with their side effects and their reads of private data.
+  `test/server/loaders-after-load.test.ts` pins the order. `hooks.handle` (or a folder guard, which the site's own 404 and
+  500 pages skip when they have no `load()`) checks access before any loader; parallel loading would need a declared gate that runs first.
