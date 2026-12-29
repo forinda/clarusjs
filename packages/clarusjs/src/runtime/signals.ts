@@ -412,6 +412,9 @@ export function effect(fn: () => void | (() => void)): () => void {
   // Its first run is a batch of its own: what it writes runs after it, not inside it. One that throws is stopped, and
   // what it created released (#1311 review): nothing could reach them after. The run's error is the one thrown.
   try { batch(e.r!) } catch (x) { try { stop() } catch {} throw x }
+  // #1894: one a request's render made runs that once (state.md): nothing on the server disposes it after, so it's
+  // stopped now, its cleanup run, and no store keeps it as a subscriber for later writes to re-run.
+  if (server && g.__clScope?.busy()) return stop(), stop
   onDispose(stop)
   return stop
 }
