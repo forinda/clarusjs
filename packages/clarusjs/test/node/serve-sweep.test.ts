@@ -167,6 +167,17 @@ test('#2004 a port option that is no port stops serve() naming it', async () => 
   for (const port of [NaN, -1, 70000, 1.5]) await expect(serve({ root, host: '127.0.0.1', port })).rejects.toThrow(/port .* is not a port/)
 })
 
+test('#2008 a 304 for a file with precompressed copies carries Vary: Accept-Encoding, as its 200 does', async () => {
+  const js = 'console.log(1)'.repeat(100)
+  const root = dist({ 'app.js': js, 'app.js.gz': gzipSync(js) })
+  const base = await listen(root)
+  const ok = await raw(base, '/app.js', { 'accept-encoding': 'gzip' })
+  expect(ok.headers.vary).toBe('Accept-Encoding')
+  const again = await raw(base, '/app.js', { 'accept-encoding': 'gzip', 'if-none-match': String(ok.headers.etag) })
+  expect(again.status).toBe(304)
+  expect(again.headers.vary).toBe('Accept-Encoding')
+})
+
 test('#2004 review: clarusjs serve --port that is no whole number names it as given', async () => {
   const { spawnSync } = await import('node:child_process')
   const cli = resolve(import.meta.dirname, '../../src/cli/index.ts')

@@ -176,6 +176,9 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     res.setHeader('content-type', TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream')
     withRules(res, pathname)
     if (!res.hasHeader('cache-control')) res.setHeader('cache-control', 'no-cache') // revalidated by its ETag
+    // The build's .br / .gz copies: the answer varies by Accept-Encoding, a 304 too (#2008)
+    const copies = (['br', 'gzip'] as const).filter((enc) => existsSync(file + (enc === 'br' ? '.br' : '.gz')))
+    if (copies.length) res.setHeader('vary', 'Accept-Encoding')
     if (status === 200 && etag) {
       res.setHeader('etag', etag)
       if (noneMatch(req.headers['if-none-match'], etag)) {
@@ -186,9 +189,7 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     // The build's .br / .gz copy (compress: true), when the client takes it.
     // ponytail: no Range requests (video seeking); a CDN in front, or add them when a site needs it.
     let body = file
-    const copies = (['br', 'gzip'] as const).filter((enc) => existsSync(file + (enc === 'br' ? '.br' : '.gz')))
     if (copies.length) {
-      res.setHeader('vary', 'Accept-Encoding')
       const pick = copies.find((enc) => acceptsEncoding(String(req.headers['accept-encoding'] ?? ''), enc))
       if (pick) {
         res.setHeader('content-encoding', pick)
