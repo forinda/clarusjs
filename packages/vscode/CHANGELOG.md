@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Format Document on a file with Windows line ends (CRLF) keeps `\r\n` and is stable, and `@transition` around an `@await` formats (#2066, #2067).
 - Moving a folder of components, or a Markdown page, updates the imports that reach it (#2062).
 - A file opened outside the workspace folders gets its own app's components, not false errors (#2064).
 - Format Document in a monorepo app uses the Prettier config at the workspace root (#2063).
