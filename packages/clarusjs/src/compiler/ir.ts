@@ -914,8 +914,11 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       // picking the radio writes that value (as Vue's v-model on radios).
       // Radios, checkboxes and number fields bind differently: that needs a static type. A bound [type] (text or email,
       // a field component's prop) binds as text.
-      const typeAttr = node.attrs.find((x) => x.kind === 'static' && x.name === 'type')
-      const inputType = typeAttr?.kind === 'static' && typeof typeAttr.value === 'string' ? typeAttr.value.toLowerCase() : 'text' // types are case-insensitive
+      // as the browser reads it: the name and value case-insensitive, character references decoded (#1932 review)
+      const typeAttr = node.attrs.find((x) => x.kind === 'static' && x.name.toLowerCase() === 'type')
+      const inputType = typeAttr?.kind === 'static' && typeof typeAttr.value === 'string' ? (decodeText(typeAttr.value) ?? typeAttr.value).trim().toLowerCase() : 'text'
+      // #1932: a file field's value is the browser's (C:\fakepath\name); a script may only clear it
+      if (inputType === 'file' && a.name === 'value') fail('[(value)] on <input type="file">: a file field can\'t be bound two ways (its value is a fake path); read its files in (change)="files = $event.target.files", or use clarusjs/forms, which posts them', a.start)
       const path = { kind: 'prop' as const, name: 'data-cl-path', expr: modelPath(a.expr, modelNames), start: a.start }
       if (mods.length) {
         const wrong = mods.find((m) => !['trim', 'number', 'lazy'].includes(m))
@@ -935,10 +938,13 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         const own = node.attrs.find((x) => x.name === 'value' && (x.kind === 'static' || x.kind === 'prop'))
         if (!own) return fail("a checkbox bound with [(value)] needs a value (value=\"…\" or [value]): it's what goes into the array; for a boolean, use [(checked)]", a.start)
         const mine = own.kind === 'static' ? staticValue(own.value) : `(${(own as { expr: string }).expr})`
+        // #1906: an object value is compared by value (as Vue's looseEqual): props and state are decoded apart, so the
+        // same option is another object. Its value attribute is left out (it would read [object Object]).
+        if (own.kind === 'prop') (own as { expr: string }).expr = `((__cl_v) => __cl_v !== null && typeof __cl_v == 'object' ? undefined : __cl_v)(${mine})`
         // A missing array (undefined, null) is an empty one.
-        const next = `($event.target.checked ? [...((${a.expr}) ?? []), ${mine}] : ((${a.expr}) ?? []).filter((__cl_x) => __cl_x !== ${mine}))`
+        const next = `($event.target.checked ? [...((${a.expr}) ?? []), ${mine}] : ((${a.expr}) ?? []).filter((__cl_x) => !${own.kind === 'static' ? `(__cl_x === ${mine})` : `__cl_same(__cl_x, ${mine})`}))`
         return [
-          { kind: 'prop', name: 'checked', expr: `((${a.expr}) ?? []).includes(${mine})`, start: a.start },
+          { kind: 'prop', name: 'checked', expr: own.kind === 'static' ? `((${a.expr}) ?? []).includes(${mine})` : `((${a.expr}) ?? []).some((__cl_x) => __cl_same(__cl_x, ${mine}))`, start: a.start },
           { kind: 'event', name: 'change', expr: writeBack(a.expr, next, a.name, a.start), start: a.start },
           path,
         ]

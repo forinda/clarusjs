@@ -205,3 +205,9 @@ test('review: the __cl_ loop rename keeps property keys and string keys, and alw
   expect(migrate(island('__cl_1 of rows; track __cl_1', '{{ __cl_1 }}'), 'n.tscl').code).toContain('@for (item of rows; track item)')
   expect(migrate(island('__cl_$index of rows; track __cl_$index', '{{ __cl_$index }}'), 'i.tscl').code).toContain('@for (item of rows; track item)')
 })
+
+test('#1918 review: @input name?: Type migrates as optional, in TypeScript and in a JavaScript script', () => {
+  expect(migrate('@input count?: number\n<p>{{ count }}</p>\n', 'c.tscl').code).toContain('count?: number')
+  const js = migrate('@input count?: number\n<script>\n  let n = state(0)\n</script>\n<p>{{ count }}{{ n }}</p>\n', 'c.tscl').code
+  expect(js).toContain('@property {number} [count]')
+})

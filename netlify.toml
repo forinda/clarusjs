@@ -8,3 +8,21 @@
 
 [build.environment]
   NODE_VERSION = "24"
+
+# The docs as plain text for AI tools (llms.txt, llms-full.txt, the agent skill): readable by anyone, kept out of search
+# results, where llms-full.txt (every page in one file) would compete with the pages themselves. A robots.txt Disallow
+# wouldn't do it: a blocked URL others link to can still be listed.
+[[headers]]
+  for = "/llms.txt"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/llms-full.txt"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/skills/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"

@@ -397,6 +397,8 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
   const abort = () => { const all = [...calls.values()]; calls.clear(); for (const { c } of all) c.abort(); pending.set(calls.size > 0) }
   if (browser) onDispose(abort)
   let tail: Promise<unknown> = Promise.resolve() // with 'queue': the last call, settled or not
+  // #1951: calls by when they started, and the newest one result or error shows: an older call that ends later is dropped
+  let started = 0, shown = 0
   const runAsync = (input: I): Promise<R> => {
     if (!browser) return Promise.resolve(undefined as R)
     let h: unknown = input
@@ -411,6 +413,9 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
     const c = new AbortController()
     const signal = within(c.signal, options.timeout)
     const rec: { p?: Promise<R>; c: AbortController } = { c }
+    // Its place among calls, taken before an optimistic edit's subscribers run (one may start a call: that one is newer)
+    const id = ++started
+    const newest = () => id > shown && (shown = id) > 0
     // #1106: the edit shows now; `done` settles it. The entry keeps its last confirmed value (b) while edits are in
     // flight (o), and whether one of them worked (k).
     const opt = options.optimistic
@@ -425,7 +430,7 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
         next = opt.update(e.value, input)
       } catch (x) {
         turn()
-        group(() => error.set(x))
+        group(() => newest() && error.set(x))
         settled(options, false, undefined, x, input)
         return Promise.reject(x)
       }
@@ -449,13 +454,13 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
         const keys = options.invalidates
         call(() => { for (const k of (typeof keys == 'function' ? keys(input) : keys) ?? []) invalidate(k) })
         done(true)
-        if (mine()) { end(() => result.set(v)); settled(options, true, v, undefined, input) }
+        if (mine()) { end(() => newest() && (result.set(v), error.set(undefined))); settled(options, true, v, undefined, input) }
         return v
       },
       (e) => {
         const err = signal.aborted ? signal.reason : e // a timeout or cancel, whatever the client threw (axios: CanceledError)
         done(signal.aborted) // #1921: cancelled or timed out, it may have reached the server: the key is fetched again
-        if (mine()) { end(() => error.set(err)); settled(options, false, undefined, err, input) }
+        if (mine()) { end(() => newest() && error.set(err)); settled(options, false, undefined, err, input) }
         throw err
       },
     ))

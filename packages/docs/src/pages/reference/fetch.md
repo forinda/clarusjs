@@ -360,7 +360,7 @@ An `Action<I, R>`:
 
 - **`pending`**: a call is in flight (any of them, when several inputs run at once).
 - **`error`**: the last call's error (a timeout, not a cancel). Cleared when a call starts.
-- **`result`**: the last successful answer, kept until the next success.
+- **`result`**: the last successful answer, kept until the next success. With calls running side by side, it's the newest call's: an older call that answers after a newer one has is dropped {since=0.44.0}. `error` follows the same rule.
 - **`run(input)`**: call it. Resolves to the answer, or `undefined` if it failed or was cancelled. Never rejects.
 - **`runAsync(input)`**: call it, and reject with the error (or the `AbortError` of a cancel).
 - **`abort()`**: cancel the calls in flight. `pending` goes back to `false`, no error, no callbacks.

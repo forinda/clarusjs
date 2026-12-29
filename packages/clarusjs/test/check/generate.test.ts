@@ -1292,7 +1292,7 @@ test('#1758: form() messages keys are the values\' paths, the validity flags, sc
     'src/a.tscl': `<script lang="ts">
   import { form } from 'clarusjs/forms'
   let order = state({ customer: { email: '' }, lines: [{ item: '' }] })
-  const f = form(order, { messages: { 'customer.email': 'a', 'lines.0.item': 'b', valueMissing: 'c', schema: 'd', step: 'e', 'customer.emial': 'x', valueMising: 'y' } })
+  const f = form(order, { messages: { 'customer.email': 'a', 'lines.0.item': 'b', valueMissing: 'c', schema: 'd', step: 'e', submit: 'f', 'customer.emial': 'x', valueMising: 'y' } })
   let free: any = state({})
   const g = form(free, { messages: { anything: 'ok' } })
 </script>
@@ -1301,8 +1301,8 @@ test('#1758: form() messages keys are the values\' paths, the validity flags, sc
 `,
   })
   expect(errors).toEqual([
-    expect.stringMatching(/^src\/a\.tscl:4:126 Object literal may only specify known properties, and ''customer\.emial'' does not exist/),
-    expect.stringMatching(/^src\/a\.tscl:4:149 .*'valueMising'/),
+    expect.stringMatching(/^src\/a\.tscl:4:139 Object literal may only specify known properties, and ''customer\.emial'' does not exist/),
+    expect.stringMatching(/^src\/a\.tscl:4:162 .*'valueMising'/),
   ])
 })
 
@@ -1516,5 +1516,17 @@ test("#1917: a default that doesn't match its type is a type error at the defaul
     expect.stringMatching(/^src\/d\.tscl:2:36 .*'"x"' is not assignable to parameter of type 'boolean \| undefined'/),
     expect.stringMatching(/^src\/e\.tscl:1:22 .*'"x"' is not assignable to parameter of type 'boolean \| undefined'/),
     expect.stringMatching(/^src\/f\.tscl:2:58 .*'number' is not assignable to parameter of type 'string'/),
+  ])
+})
+
+test('#1918: @input name?: Type is optional without a default, typed T | undefined inside, as defProps<{ name?: T }>() is', () => {
+  const badge = '@input count?: number\n<b>{{ count?.toFixed(0) ?? "none" }}</b>\n'
+  expect(check({ 'src/components/badge.tscl': badge, 'src/pages/index.tscl': "@import badge from '../components/badge.tscl'\n<badge />\n<badge [count]=\"2\" />\n" })).toEqual([])
+  expect(check({ 'src/components/badge.tscl': badge, 'src/pages/index.tscl': "@import badge from '../components/badge.tscl'\n<badge [count]=\"'2'\" />\n" })).toEqual([
+    expect.stringMatching(/^src\/pages\/index\.tscl:2:\d+ Type 'string' is not assignable to type 'number'/),
+  ])
+  // inside, it may be undefined
+  expect(check({ 'src/components/badge.tscl': '@input count?: number\n<b>{{ count.toFixed(0) }}</b>\n' })).toEqual([
+    expect.stringMatching(/'count' is possibly 'undefined'/),
   ])
 })

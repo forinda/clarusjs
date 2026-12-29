@@ -28,6 +28,7 @@ description: "Every directive and binding in .tscl templates, on one page."
 | `@import type { T } from './x'` | import types for inputs | [Inputs](/guide/inputs) |
 | `@import './x.css'` | link a stylesheet, through Vite's CSS pipeline, on every page that uses the component | [Styles](/guide/styles#stylesheets) |
 | `@type Name = …`, `@interface Name { … }` | a type for this file's inputs, as in TypeScript | [Inputs](/guide/inputs#types-in-the-file) |
+| `@input count?: number` {since=0.44.0} | an optional input without a default, as `count?: number` in `defProps<T>()` | [Inputs](/guide/inputs#without-a-script) |
 | `@input title: string;` {since=0.26.0} | any directive may end with a `;`, as the same line of TypeScript would | |
 | `{{ expr }}` | print a value, escaped | [Holes](/guide/holes) |
 | `x!`, `x as T`, `x satisfies T` {since=0.26.0} | TypeScript's assertions in any template expression or handler (`{{ user!.name }}`, `($event.target as HTMLInputElement).value`): removed from the output, checked by `clarusjs check`. Write `x as T`, not `<T>x` | [Type checking](/guide/type-checking#types-in-template-expressions) |
@@ -35,7 +36,7 @@ description: "Every directive and binding in .tscl templates, on one page."
 | `[class.name]="on"`, `[class]="expr"` | toggle one class; or bind a class to a string, an object (its truthy keys) or an array, merged with `class="…"` | [Attributes](/guide/attributes#class) |
 | `[style.prop]="v"`, `[style]="expr"` | set one property (`[style.--accent]`, `[style.font-size]`); or bind a style to a string or an object, merged with `style="…"` | [Attributes](/guide/attributes#style) |
 | `[...]="attrs"` | set every key of an object as an attribute (written attributes win); on a component tag, as props | [Attributes](/guide/attributes#spread) |
-| `[(value)]="x"`, `[(checked)]="x"` | bind a field two ways (`<input>`, `<textarea>`, `<select>`, a checkbox, a radio group) | [Forms](/guide/forms#native-fields) |
+| `[(value)]="x"`, `[(checked)]="x"` | bind a field two ways (`<input>`, `<textarea>`, `<select>`, a checkbox, a radio group); not a file field, whose files `(change)` reads | [Forms](/guide/forms#native-fields) |
 | `[engine]="f"` | connect a [`form()`](/reference/forms#form) engine to a `<form>` (or a part of one): validation, errors on their fields, submit | [Form validation](/guide/form-validation#a-form-with-the-engine) |
 | `[use]="fn"`, `[use]="[a, b]"` | run `fn(element)` in the browser once the island attaches; the function it returns runs when the element goes | [Events](/guide/events#on-an-element-use) |
 | `(event)="handler"` | handle an event (islands); on a component, one of its events (`$event`, `$info`) | [Events](/guide/events) |

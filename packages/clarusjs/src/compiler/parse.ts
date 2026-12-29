@@ -383,6 +383,9 @@ export function parse(source: string, file: string): ParsedFile {
     const nameStart = pos
     pos += name.length
     if (!model && !context && /^[\w$-]*-/.test(source.slice(pos))) fail(unbindable(name + /^[\w$-]*/.exec(source.slice(pos))![0]), nameStart) // @input data-x
+    // #1918: @input name?: Type, optional without a default, as defProps<{ name?: Type }>() has it
+    const optional = !model && !context && source[pos] === '?'
+    if (optional) pos++
     while (source[pos] === ' ' || source[pos] === '\t') pos++
     if (source[pos] !== ':') malformed()
     pos++
@@ -416,7 +419,7 @@ export function parse(source: string, file: string): ParsedFile {
       if (!value) malformed()
       fallback = { default: value, defaultStart: at }
     }
-    ;(context ? out.contexts : out.inputs).push({ name, type, start: i, nameStart, typeStart, ...fallback, ...(model ? { model: true as const } : {}), ...takeDoc() })
+    ;(context ? out.contexts : out.inputs).push({ name, type, start: i, nameStart, typeStart, ...fallback, ...(model ? { model: true as const } : {}), ...(optional ? { optional: true as const } : {}), ...takeDoc() })
     i = eol(end)
   }
 

@@ -431,3 +431,18 @@ test('#1930: reset() hides and empties the summary a failed submit showed', asyn
   f.reset()
   expect([summary.hidden, summary.childElementCount]).toEqual([true, 0])
 })
+
+// #1932: a submit callback that rejects (the network failed, the server answered 500) was an unhandled rejection with
+// nothing shown: now a form-level error, messages.submit or the default, and the error goes to the console.
+test('#1932: a rejecting submit is a form-level error (messages.submit, else the default) and reported', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+  for (const [messages, shown] of [[undefined, "The form couldn't be sent. Try again."], [{ submit: 'Offline?' }, 'Offline?']] as const) {
+    const { f, input } = mount({ messages, submit: async () => { throw new Error('502') } }, { name: 'a', plan: 'free', email: 'e' })
+    input('name').value = 'a'; input('email').value = 'e'
+    expect(await f.submit()).toBe(false)
+    expect(f.errors).toEqual([expect.objectContaining({ path: '', message: shown })])
+    expect(f.submitting).toBe(false)
+  }
+  expect(logged).toHaveBeenCalledWith(expect.stringContaining('submit'), expect.objectContaining({ message: '502' }))
+  logged.mockRestore()
+})

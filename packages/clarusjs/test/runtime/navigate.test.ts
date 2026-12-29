@@ -522,3 +522,56 @@ test('#1331 review: offline, a Back that supersedes a Back still loading restore
     vi.stubGlobal('location', { href: 'http://x/', reload, assign })
   }
 })
+
+// #1946: an island's own pushState makes an entry of the page shown: Back to the entry before it stays on the page (its
+// popstate is the island's), with no refetch and no swap wiping island state. Back across a swapped page is taken over.
+test('#1946: Back between entries of the page shown is left to the page; across a swap it is taken over', async () => {
+  vi.resetModules()
+  const nav = Object.assign(new EventTarget(), { currentEntry: { key: 'k0' } })
+  vi.stubGlobal('navigation', nav)
+  try {
+    const { takeOver, onNavigate: fresh } = await import('../../src/runtime/navigate.ts')
+    const swaps: string[] = []
+    const render: Render = async (url, gate) => { if (await gate()) swaps.push(url.pathname) }
+    takeOver(() => render)
+    const go = (key: string) => { nav.currentEntry = { key }; nav.dispatchEvent(new Event('currententrychange')) }
+    const back = (key: string, url: string) => event(url, { navigationType: 'traverse', destination: { url, sameDocument: true, key } as never })
+    go('k1') // the island's history.pushState('/app?tab=2')
+    const toTab1 = back('k0', 'http://x/app')
+    fresh(toTab1, () => render)
+    expect(toTab1.handler).toBeUndefined() // the page's own entry: left alone
+    const link = event('http://x/other')
+    fresh(link, () => render)
+    go('k2') // the browser commits the link's URL
+    await link.precommit?.()
+    await link.handler!()
+    expect(swaps).toEqual(['/other'])
+    const across = back('k1', 'http://x/app?tab=2')
+    fresh(across, () => render)
+    expect(across.handler).toBeDefined() // another page: taken over, fetched and swapped in
+  } finally { vi.unstubAllGlobals(); vi.stubGlobal('location', { href: 'http://x/', reload, assign }) }
+})
+
+// #1946 review: an entry a taken-over navigation commits isn't the shown page's: cancelled before its swap, Back or
+// Forward to it is taken over (fetched), not left to the page
+test('#1946 review: a committed but cancelled navigation\'s entry belongs to no page: going back to it is taken over', async () => {
+  vi.resetModules()
+  const nav = Object.assign(new EventTarget(), { currentEntry: { key: 'k0' } })
+  vi.stubGlobal('navigation', nav)
+  try {
+    const { takeOver, onNavigate: fresh } = await import('../../src/runtime/navigate.ts')
+    const render: Render = async () => {}
+    takeOver(() => render)
+    const go = (key: string) => { nav.currentEntry = { key }; nav.dispatchEvent(new Event('currententrychange')) }
+    const ac = new AbortController()
+    const link = event('http://x/other', { signal: ac.signal })
+    fresh(link, () => render)
+    go('k1') // committed, then cancelled before its swap
+    ac.abort()
+    go('k0')
+    await new Promise((r) => setTimeout(r))
+    const forward = event('http://x/other', { navigationType: 'traverse', destination: { url: 'http://x/other', sameDocument: true, key: 'k1' } as never })
+    fresh(forward, () => render)
+    expect(forward.handler).toBeDefined()
+  } finally { vi.unstubAllGlobals(); vi.stubGlobal('location', { href: 'http://x/', reload, assign }) }
+})

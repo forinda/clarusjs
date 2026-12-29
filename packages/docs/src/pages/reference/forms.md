@@ -214,6 +214,14 @@ When the schema throws or an async schema rejects, the engine keeps the schema's
 form(signup, { schema, messages: { schema: 'We could not check the form. Try again.' } })
 ```
 
+### The form couldn't be sent {since=0.44.0}
+
+When `submit` throws or rejects (offline, a 500), the error goes to the console and the form shows a path-less error: `messages.submit`, or "The form couldn't be sent. Try again.". `submit()` resolves `false`, and the visitor can send again.
+
+```ts
+form(signup, { submit: send, messages: { submit: 'We could not send the form. Check your connection and try again.' } })
+```
+
 ## Testing a form
 
 ```ts

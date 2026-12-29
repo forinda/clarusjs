@@ -345,3 +345,35 @@ test("review: 'queue' keeps its place for a call made from the optimistic edit's
   expect(await b).toBe(3)
   expect(save.error).toBeUndefined()
 })
+
+test('#1951: two calls with different inputs: result is the newest call\'s answer, even when the older one ends last', async () => {
+  const slow = deferred<string>(), fast = deferred<string>()
+  const a = action((id: number) => (id === 1 ? slow.promise : fast.promise))
+  const one = a.run(1), two = a.run(2)
+  fast.resolve('two')
+  await two
+  expect(a.result).toBe('two')
+  slow.resolve('one')
+  await one
+  expect(a.result).toBe('two') // the older call's later answer is dropped
+  expect(a.pending).toBe(false)
+})
+
+test('#1951 review: an older call\'s error is cleared by a newer success; a newer call whose optimistic update throws keeps its error', async () => {
+  const old = deferred<string>(), fresh = deferred<string>()
+  const a = action((id: number) => (id === 1 ? old.promise : fresh.promise))
+  const one = a.run(1), two = a.run(2)
+  old.reject(new Error('old'))
+  await one
+  fresh.resolve('two')
+  await two
+  expect([a.result, a.error]).toEqual(['two', undefined])
+  // a newer call fails in its optimistic update, before its request: an older call ending later doesn't replace that error
+  const slow = deferred<string>()
+  const b = action((n: number) => (n === 1 ? slow.promise : Promise.resolve('x')), { optimistic: { key: ['k'], update: (_v, n) => { if (n === 2) throw new Error('new'); return n } } })
+  const first = b.run(1)
+  await b.run(2)
+  slow.reject(new Error('old'))
+  await first
+  expect((b.error as Error).message).toBe('new')
+})

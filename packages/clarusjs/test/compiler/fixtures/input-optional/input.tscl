@@ -1,0 +1,3 @@
+@input label: string
+@input count?: number
+<p>{{ label }}: {{ count ?? "none" }}</p>

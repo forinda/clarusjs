@@ -26,6 +26,8 @@ The plugin's `head.titleTemplate` wraps the document's title, so `'%s · Acme'` 
 
 The server moves `<cl-head>` into the `<head>` once, as it renders the page. In an interactive component (one with a `<script>` or an `@model`), what's in its `<cl-head>` is rendered then and not updated in the browser: a bound `[content]` gets its first value {since=0.43.1}, and a `{{ }}` from the script in its `<title>` is an error. Keep an island's `<cl-head>` at the top of its template, not in an `@if` or `@for`, whose branches the browser renders again.
 
+A `<script>` in a page's `<cl-head>` runs when the page loads in full, not when the [client router](/guide/client-routes) or [fragment navigation](/guide/fragment-navigation) shows the page: those put in its tags, not its head scripts. Code that has to run on every page goes in the layout's `<head>` (it runs once, on the first load), and code for one page in an island or a `[use]` behaviour, which attach on each visit.
+
 ## Canonical URLs and social cards
 
 Give the plugin the site's public address:

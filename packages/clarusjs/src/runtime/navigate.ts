@@ -47,6 +47,12 @@ let shown: string | undefined
 let swapping = false
 // The URL a held navigation is loading (not committed yet).
 let held = ''
+// #1946: the page each history entry shows, by its key: one the page's own pushState/replaceState made is the page's
+// it was made on; one a swap made starts a page. Back or Forward between entries of the page shown is the page's.
+const pages: Record<string, number> = {}
+let page = 0 // the pages swapped in so far
+let now = 0 // the page shown
+const key = () => (globalThis as { navigation?: { currentEntry?: { key: string } } }).navigation?.currentEntry?.key!
 // The page's own inline scroll-behavior while a navigation's commit has made scrolling instant (else undefined).
 let ownScroll: string | null | undefined
 
@@ -89,7 +95,12 @@ export function newRoot({ style }: HTMLElement): void {
  * @see https://clarusjs.com/guide/fragment-navigation
  */
 export function takeOver(pick: Pick): void {
-  ;(globalThis as { navigation?: EventTarget }).navigation?.addEventListener('navigate', (e) => onNavigate(e as never, pick))
+  const nav = (globalThis as { navigation?: EventTarget }).navigation
+  // not an entry a navigation taken over commits: its swap says its page (or, cancelled, it has none)
+  const mark = () => held || swapping || (pages[key()] ??= now)
+  mark()
+  nav?.addEventListener('currententrychange', mark)
+  nav?.addEventListener('navigate', (e) => onNavigate(e as never, pick))
 }
 
 export function onNavigate(e: NavigateEvent, pick: Pick): void {
@@ -101,6 +112,7 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
   if (restore && e.destination.key == restore) return (restore = ''), e.intercept({} as never)
   // Push and replace (same-document ones too): not a traverse (back/forward), and reloads are left above.
   const hold = e.navigationType != 'traverse'
+  if (!hold && e.destination.sameDocument && pages[(e.destination as { key: string }).key] === now) return
   if (e.destination.sameDocument && hold && !swapping) {
     // The page's own history change aborts a navigation whose URL is held: it goes on to its page right after.
     if (held) setTimeout((navigation as { navigate(url: string): unknown }).navigate.bind(navigation, held)) // it fired this event
@@ -170,6 +182,10 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
     ready()
     await onCommit
     await step('swapping')
+    if (!isCurrent()) return false // superseded meanwhile: the entry is the newer navigation's to say
+    // the page this entry shows from now on: a new one, unless Back or Forward came to an entry that had one
+    const k = key()
+    now = pages[k] = hold ? ++page : pages[k] ?? ++page
     // Once: the browser doesn't scroll again when the navigation ends. scroll: false keeps the position (restored below).
     // Its page let in: a failure after that (an afterSwap hook) leaves that page, under its own URL (no way back)
     return isCurrent() && !!(shown = '', swapped = () => (swapped = () => {}, keep || e.scroll()))

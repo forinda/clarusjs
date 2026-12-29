@@ -164,6 +164,28 @@ test('#1544: an async beforeNavigate is awaited at the guarding step: false stop
   expect(navigation.calls[0]).toEqual(['/sign-in', { history: 'auto', state: undefined, info: { scroll: true } }])
 })
 
+// #1946: a guard that throws let the navigation go on, and one that rejects loaded the destination (the navigator's
+// failure path): both cancel now (fail closed), with the error reported.
+test('#1946: a beforeNavigate that throws cancels at once; one that rejects stops at the guarding step; both reported', async () => {
+  const navigation = new FakeNavigation()
+  const stop = vi.fn()
+  const errors: unknown[] = []
+  vi.stubGlobal('navigation', navigation)
+  vi.stubGlobal('stop', stop)
+  vi.stubGlobal('reportError', (e: unknown) => void errors.push(e))
+  const { beforeNavigate } = await import('../../src/runtime/navigation.ts')
+  beforeNavigate((to) => { if (to.pathname == '/sync') throw new Error('sync'); if (to.pathname == '/async') return Promise.reject(new Error('async')) })
+  const sync = new Navigate('http://localhost:3000/sync')
+  navigation.dispatchEvent(sync)
+  expect(sync.defaultPrevented).toBe(true)
+  navigation.dispatchEvent(new Navigate('http://localhost:3000/async'))
+  const t = { from: new URL(location.href), to: new URL('http://localhost:3000/async'), type: 'push', phase: 'guarding', signal: new AbortController().signal }
+  await step()('guarding', t) // resolves: the navigator doesn't take the failure path
+  await new Promise((r) => setTimeout(r))
+  expect(stop).toHaveBeenCalledOnce()
+  expect(errors.map((e) => (e as Error).message)).toEqual(['sync', 'async'])
+})
+
 test('#1544: an async hook answering after its navigation was superseded does nothing', async () => {
   const navigation = new FakeNavigation()
   const stop = vi.fn()
@@ -574,6 +596,22 @@ test('perPage(store): reset to its initial value when the navigator attaches the
     expect(seen.at(-1)).toEqual(['attach', 'all'])
     expect(errors).toHaveLength(1)
   } finally { stop(); delete g.__clAttach }
+})
+
+// #1904: a keyed perPage() store the next page sends starts from that page's value (its HTML was rendered with it), not
+// the code's: no flip when its islands attach. One the page doesn't send resets to its initial value.
+test('#1904: perPage(state(x, { key })) resets to the incoming page\'s sent value for its key', async () => {
+  const g = globalThis as { __clAttach?: (root: ParentNode, navigated?: 1) => unknown; __clSent?: Record<string, unknown> }
+  const { perPage } = await import('../../src/runtime/navigation.ts')
+  const { state } = await import('../../src/runtime/signals.ts')
+  const tab = perPage(state('a', { key: 'tab' })), other = perPage(state('x', { key: 'other' }))
+  tab.set('c'), other.set('y')
+  g.__clAttach = (root) => { if (root instanceof DocumentFragment) g.__clSent = { tab: 'b' } } // the loader reads the new page's data first
+  try {
+    await step()('swapping', { phase: 'loading' })
+    g.__clAttach(document.body, 1)
+    expect([tab.get(), other.get()]).toEqual(['b', 'x'])
+  } finally { delete g.__clAttach; delete g.__clSent }
 })
 
 // #903·7 and ·8: a view transition says its navigation's type and direction (CSS picks animations with

@@ -274,7 +274,8 @@ function hook(type: string, listener: (e: Event & { navigationType?: string; des
  * `navigate()` takes it, or a `URL`) to go there instead, or nothing (or `true`) to go on; or a promise of one of these, which a
  * navigation clarusjs takes over (fragments, client routes) waits for before it fetches the page, in the `guarding`
  * phase. `nav.cancel()` cancels too, while the hook runs. A browser hook is for the visitor (unsaved work, a sign-in
- * prompt), never protection: the server's guard decides what a request gets. Back/forward can only be cancelled where
+ * prompt), never protection: the server's guard decides what a request gets. One that throws or rejects cancels the
+ * navigation, and its error is reported. Back/forward can only be cancelled where
  * the browser allows it. Without the Navigation API, navigations are page loads and hooks don't run.
  * @example
  * ```ts
@@ -288,9 +289,12 @@ function hook(type: string, listener: (e: Event & { navigationType?: string; des
  */
 export function beforeNavigate(fn: (to: URL, nav: { type: string; cancel(): void }) => boolean | string | URL | void | Promise<boolean | string | URL | void>): void {
   hook('navigate', (e) => {
-    const r = fn(new URL(e.destination!.url), { type: e.navigationType!, cancel: () => e.preventDefault() })
+    // #1946: a hook that throws or rejects cancels (fails closed), its error reported: it never lets the page through
+    const no = (x: unknown) => (reportError(x), false)
+    let r: unknown
+    try { r = fn(new URL(e.destination!.url), { type: e.navigationType!, cancel: () => e.preventDefault() }) } catch (x) { r = no(x) }
     // A promise: the navigator's guarding step waits for it. Otherwise it applies at once, to any navigation.
-    r instanceof Promise ? guards.push(r) : answer(r, () => e.preventDefault(), e.navigationType == 'replace')
+    r instanceof Promise ? guards.push(r.catch(no)) : answer(r, () => e.preventDefault(), e.navigationType == 'replace')
   })
 }
 
@@ -382,7 +386,9 @@ if (browser) {
       if (navigated) {
         g.__clAttach = attach
         attach(document.createDocumentFragment()) // the old page's islands stop first (the loader's sweep): none sees it
-        try { batch(() => { for (const s of pages) s.set(s.initial) }) } catch (x) { reportError(x) } // the page goes on
+        // #1904: a keyed store the new page sends starts from its value (the page was rendered with it), else its initial
+        const sent = (globalThis as { __clSent?: Record<string, unknown> }).__clSent, has = (k?: string) => k != null && !!sent && Object.hasOwn(sent, k)
+        try { batch(() => { for (const s of pages as (Signal<unknown> & { k?: string })[]) s.set(has(s.k) ? sent![s.k!] : s.initial) }) } catch (x) { reportError(x) } // the page goes on
       }
       return attach(root, navigated)
     }
@@ -480,7 +486,8 @@ export function afterSwap(fn: (t: Transition) => unknown): void {
 /**
  * A store that starts again on each page: back to its initial value when the client router or fragment navigation
  * shows another page (a filter, a selection, a wizard's step), as a full page load would. It resets after the old
- * page goes and before the new page's islands attach, so neither shows the other's value. Returns the store.
+ * page goes and before the new page's islands attach, so neither shows the other's value. A keyed store the next page
+ * sends (`state(x, { key })`) starts from that page's value instead. Returns the store.
  * @example
  * ```ts
  * // stores/filter.ts
