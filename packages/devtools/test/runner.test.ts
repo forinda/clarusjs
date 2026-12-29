@@ -1,6 +1,6 @@
 // #1656: the endpoint runner's pieces: a request prefilled from an endpoint's JSON Schemas, sent, and its answer read.
 import { expect, test } from 'vitest'
-import { asCurl, asFetch, fillPath, mergeHeaders, readStore, writeStore, issuesOf, sampleOf, statusTone, timingsOf, toQuery, withBase, formFields, withoutContentType, previewKind, jsonRows, bytes } from '../src/runner.ts'
+import { unescapeFile, asCurl, asFetch, fillPath, mergeHeaders, readStore, writeStore, issuesOf, sampleOf, statusTone, timingsOf, toQuery, withBase, formFields, withoutContentType, previewKind, jsonRows, bytes } from '../src/runner.ts'
 
 test('sampleOf: a value of the schema\'s shape, taking its default, example, const or first choice', () => {
   expect(sampleOf({ type: 'object', properties: { name: { type: 'string' }, age: { type: 'integer', minimum: 18 }, admin: { type: 'boolean' }, tags: { type: 'array', items: { type: 'string' } }, kind: { enum: ['a', 'b'] }, size: { type: 'number', default: 3 }, mail: { type: 'string', examples: ['a@b.c'] }, v: { const: 2 } } }))
@@ -91,13 +91,13 @@ test('review: an endpoint\'s header replaces a shared one whatever the case of i
 
 test('review: blocked browser storage reads as the fallback and a failed write is ignored', () => {
   const blocked = { getItem: () => { throw new Error('SecurityError') }, setItem: () => { throw new Error('QuotaExceededError') } }
-  expect(readStore(blocked, 'k', '{}')).toBe('{}')
-  expect(() => writeStore(blocked, 'k', 'v')).not.toThrow()
+  expect(readStore(() => blocked, 'k', '{}')).toBe('{}')
+  expect(() => writeStore(() => blocked, 'k', 'v')).not.toThrow()
   const store = new Map<string, string>()
   const ok = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) }
-  writeStore(ok, 'k', 'v')
-  expect(readStore(ok, 'k', '{}')).toBe('v')
-  expect(readStore(ok, 'none', '{}')).toBe('{}')
+  writeStore(() => ok, 'k', 'v')
+  expect(readStore(() => ok, 'k', '{}')).toBe('v')
+  expect(readStore(() => ok, 'none', '{}')).toBe('{}')
 })
 
 // #1723 review: an object literal's __proto__ key sets the prototype (or, twice, is a syntax error): such a body stays
@@ -211,4 +211,17 @@ test('review: a picked file\'s name can\'t leave the comment it\'s in (fetch) or
   const curl = asCurl({ method: 'POST', url: 'https://x.test/u', headers: {}, form })
   expect(curl).toContain(`-F 'doc=@"a`)
   expect(curl).toContain(`-F 'doc=@"x;type=text/html,\\"q\\\\.txt"'`)
+})
+
+test('#2060 with storage blocked (reading the localStorage global throws), a read falls back and a write is skipped', () => {
+  const blocked = () => { throw new DOMException('Access is denied for this document.', 'SecurityError') }
+  expect(readStore(blocked, 'clarusjs-devtools:shared-headers', '{}')).toBe('{}')
+  expect(() => writeStore(blocked, 'clarusjs-devtools:run:/api/x:GET', '{}')).not.toThrow()
+})
+
+test('#2010 review: file names the dev trace escaped are read back as they are', () => {
+  // as clarusjs's trace writes them: beyond ASCII and % escaped, the rest as it is
+  expect(timingsOf('render;dur=1;desc="src/pages/100%25/caf%C3%A9%20.tscl", guard;dur=2;desc="src/pages/[id]/+guard.ts"').map((t) => t.file)).toEqual(['src/pages/100%/café .tscl', 'src/pages/[id]/+guard.ts'])
+  expect(unescapeFile('render src/pages/%F0%9F%98%80.tscl')).toBe('render src/pages/😀.tscl')
+  expect(unescapeFile('src/pages/100%.tscl')).toBe('src/pages/100%.tscl') // not escaped (an older server): kept
 })

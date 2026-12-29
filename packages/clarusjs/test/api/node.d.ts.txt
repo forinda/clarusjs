@@ -17,7 +17,7 @@ export type NodePlatform = {
 };
 
 // sendResponse
-export declare function sendResponse(res: ServerResponse, response: Response): Promise<void>;
+export declare function sendResponse(res: ServerResponse | Http2ServerResponse, response: Response): Promise<void>;
 
 // serve
 export declare function serve(options?: ServeOptions): Promise<Server>;
@@ -32,13 +32,13 @@ export type ServeOptions = {
 };
 
 // toRequest
-export declare function toRequest(req: IncomingMessage, { origin, limit, res }?: ToRequestOptions): Request;
+export declare function toRequest(req: IncomingMessage | Http2ServerRequest, { origin, limit, res }?: ToRequestOptions): Request;
 
 // ToRequestOptions
 export type ToRequestOptions = {
     origin?: string;
     limit?: number;
-    res?: ServerResponse;
+    res?: ServerResponse | Http2ServerResponse;
 };
 
 // Next (not exported here, reached from the exports above)

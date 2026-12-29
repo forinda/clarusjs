@@ -18,8 +18,9 @@ export async function swap(
   // then this one must not touch the document.
   isCurrent: () => Promise<boolean> | boolean,
 ): Promise<void> {
-  // '/guide/lists/' → '/guide/lists/index.frag.html', keeping the query.
-  const src = `${url.pathname.replace(/\/+$/, '')}/index.frag.html${url.search}`
+  // '/guide/lists/' → '/guide/lists/index.frag.html', keeping the query. One leading slash: a path starting // would be
+  // another host's address (#1992), and fetched without following redirects, the answer is this origin's
+  const src = `${url.pathname.replace(/^\/+|\/+$/g, '/').replace(/\/$/, '')}/index.frag.html${url.search}`
   const res = await get(src)
   const doc = new DOMParser().parseFromString(await res.text(), 'text/html')
   const next = region(doc)
@@ -27,8 +28,9 @@ export async function swap(
   // Loaded normally (its status, under 500: not reported, #904): no fragment, a redirect (status 0: not followed, the
   // browser follows it on that load, #1543), another deploy's page (its islands would import that build's modules beside
   // this one's, #923), or a body to swap with a marked region (a body only replaces a body). A 5xx, the page threw, is
-  // reported (#1512 review).
-  if (!res.ok || build(doc) != build(document) || (next == doc.body) != (old == document.body)) throw res.status
+  // reported (#1512 review). Nor a download or a sandboxed file (an upload named index.frag.html): not a page (#1993): by the disposition's type and
+  // the CSP's directive names, not a word in a value (img-src https://sandbox.example, filename="attachment.html").
+  if (!res.ok || /^\s*attachment|[;,]\s*sandbox\b/i.test(`${res.headers.get('content-disposition')};${res.headers.get('content-security-policy')}`) || build(doc) != build(document) || (next == doc.body) != (old == document.body)) throw res.status
   preload(doc, url, 1) // its island modules download alongside the stylesheets and the in-between hooks (#903), run below
   // some parsers leave the leading <title> (and <meta>) in the body: its own children only, not an <svg>'s <title> (#1943)
   for (const title of next.querySelectorAll(':scope>title,:scope>meta[name=cl-build]')) title.remove()

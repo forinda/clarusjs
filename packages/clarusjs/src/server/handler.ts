@@ -783,17 +783,22 @@ export function createHandler(
   }
   const data = options.data ?? {}
   const guards = options.guards ?? {}
-  const heard = new WeakSet<object>()
+  // The errors each request reported, by its store (or the request): once per request, not once per error object (#1999)
+  const heard = new WeakMap<object, WeakSet<object>>()
   /** An unexpected error, to handleError() (src/server.ts) when there is one. Never throws: the answer is decided already. */
   async function report(error: unknown, request: Request, locals: Locals): Promise<void> {
     const failed = stores.getStore()
     if (failed?.has(TRACE) && !failed.has(FAILED_WITH)) failed.set(FAILED_WITH, error) // for handleTrace(): the first
     const hook = options.hooks?.handleError
     if (!hook) return
-    // Once per error: in development one thrown under handle()'s resolve() comes up through handle() too.
+    // Once per error and request: in development one thrown under handle()'s resolve() comes up through handle() too;
+    // two requests failing with one error object (a rejected shared promise) are each heard (#1999)
     if (error !== null && typeof error === 'object') {
-      if (heard.has(error)) return
-      heard.add(error)
+      const key: object = failed ?? request
+      const seen = heard.get(key) ?? new WeakSet<object>()
+      heard.set(key, seen)
+      if (seen.has(error)) return
+      seen.add(error)
     }
     try {
       await hook({ error, request, locals })
@@ -889,7 +894,16 @@ export function createHandler(
       const file = `/${route.file.replace(/\.[^./]+$/, '.load.ts')}`
       const list = (async () => {
         const mod = data[file] ? await data[file]!() : undefined
-        return mod?.entries ? await mod.entries() : null
+        if (!mod?.entries) return null
+        // Named by its file: a build that stops on it says where to look (#2017)
+        let list: unknown
+        try {
+          list = await mod.entries()
+        } catch (err) {
+          throw new Error(`${file.slice(1)}: entries() threw: ${(err as Error)?.message ?? err}`, { cause: err })
+        }
+        if (!Array.isArray(list)) throw new Error(`${file.slice(1)}: entries() gave ${Object.prototype.toString.call(list).slice(8, -1).toLowerCase()}, not a list of params ([{ ${route.keys[0] ?? 'id'}: '…' }])`)
+        return list as Params[]
       })()
       // A failed entries() isn't kept: the next request asks again. (A module that threw while evaluating throws again
       // when imported again: that one needs a restart.)
@@ -1059,10 +1073,14 @@ export function createHandler(
     /** Every concrete path to prerender: static routes as they are, dynamic ones from their entries(). */
     async paths() {
       const out: string[] = []
+      const seen = new Set<string>()
       for (const route of routes) {
         const mode = modeFor(route.path, modes)
         if (mode === 'server') continue
         const add = (path: string) => {
+          // A page entries() lists twice is built (and in the sitemap) once (#2015)
+          if (seen.has(path)) return
+          seen.add(path)
           out.push(path)
           // A client page's data, fetched by the router: written next to its shell.
           if (mode === 'client') { if (!guardedData(route)) out.push(path === '/' ? `/${DATA}` : `${path}/${DATA}`) }
@@ -1130,17 +1148,34 @@ export function createHandler(
         if (!resolved && options.dev && options.hooks?.handle && Object.keys(locals).length) builtOnceWarning(request.url, 'sets locals for')
         return (resolved ??= answer(request, jar.cookies, locals, visitor).then((r) => (answered = r)))
       }
+      // resolve()'s answer when handle() doesn't send it (answers with its own, or throws): its body is cancelled, so
+      // an event stream behind it stops (#2001); unless something reads it (locked: a copy of the resolved answer, or a
+      // stream of handle()'s that wraps it).
+      const drop = () => void resolved?.then((r) => { if (r.body && !r.body.locked) r.body.cancel().catch(() => {}) }, () => {})
+      // handle()'s own answer with a body: resolve()'s is dropped once that body is sent or cancelled, as that body may
+      // read it late (a stream whose pull() takes it) (#2001 review)
+      const after = (kept: Response): Response => {
+        if (!resolved || !kept.body || kept.body === answered?.body) return kept.body ? kept : (drop(), kept)
+        const reader = kept.body.getReader()
+        const body = new ReadableStream<Uint8Array>({
+          async pull(c) { const { done, value } = await reader.read(); if (done) c.close(), drop(); else c.enqueue(value) },
+          cancel(why) { drop(); return reader.cancel(why) },
+        })
+        return new Response(body, { status: kept.status, statusText: kept.statusText, headers: kept.headers })
+      }
       if (options.hooks?.handle) {
         let early: void | Response
         try {
           early = await timed('handle', 'src/server.ts', () => options.hooks!.handle!({ request, cookies: jar.cookies, locals, resolve }), () => answered)
         } catch (err) {
+          drop()
           await report(err, request, locals)
           if (options.dev) throw err
           return await jar.apply(failure(`src/server.ts: handle() failed: ${(err as Error)?.message ?? err}`, err))
         }
         // A Response of handle()'s own (a copy of the resolved one included) may be the visitor's: private. The
         // resolved Response itself is as private as the answer was.
+        if (early instanceof Response && early !== answered) early = after(early)
         if (early instanceof Response) {
           // Prerendering, handle()'s own answer fails the build: prerender names it, as it does a load() (#848).
           const g = globalThis as { __clPrerender?: boolean; __clAnswered?: [string, string] }
@@ -1166,7 +1201,8 @@ export function createHandler(
    */
   async function sitePage(status: number, request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }): Promise<Response | undefined> {
     visitor.only = true
-    const statusRequest = new Request(new URL(`/${status}`, request.url), { method: request.method, headers: request.headers, signal: request.signal })
+    // Asked for as a GET (a HEAD stays one): a form POST that failed is shown the page, not the page's own POST (#2002)
+    const statusRequest = new Request(new URL(`/${status}`, request.url), { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers: request.headers, signal: request.signal })
     // the same platform as the request it answers (#1711 review)
     const platform = platforms.get(request)
     if (platform) platforms.set(statusRequest, platform)
@@ -1307,7 +1343,10 @@ export function createHandler(
         await report(err ?? new Error(message), request, locals)
         if (options.dev) throw err ?? new Error(message)
         const failed = failure(message, err)
-        const plain500 = head ? new Response(null, failed) : failed
+        return page500(head ? new Response(null, failed) : failed)
+      }
+      // The site's 500 page in place of a plain 500 (`plain500`), when there is one and this isn't it, data or a fragment
+      const page500 = async (plain500: Response): Promise<Response> => {
         if (wantsData || wantsFrag || trim(pathname) === '/500' || !routes.some((r) => r.path === '/500')) return plain500
         try {
           return (await sitePage(500, request, cookies, locals, visitor)) ?? plain500
@@ -1388,7 +1427,8 @@ export function createHandler(
         Object.defineProperty(context, SITE_LIMIT, { value: fileLimit(mod) ?? folderLimit(found.route.file) ?? siteLimit })
         const answer = (await timed('endpoint', dataFile, () => callEndpoint(dataFile, { POST: mod!.POST, csrf: mod!.csrf }, context, { ...options, report })))!
         posted = (answer as unknown as Record<symbol, Posted | undefined>)[FAILED]
-        if (!posted) return answer
+        // Its action failed (threw): the site's 500 page, as a GET whose load() throws gets (#2002)
+        if (!posted) return failures.has(answer) ? page500(answer) : answer
         status = answer.status
         if (request.signal.aborted) return gone()
       }
@@ -1617,11 +1657,15 @@ function pageUrl(url: string, file: string): URL {
 /** The answer to a request whose client has gone (#868): nobody reads it. nginx's "client closed request". */
 const gone = () => new Response(null, { status: 499 })
 
+// The plain 500s failure() made: a page's form POST that failed is shown the site's 500 page instead (#2002)
+const failures = new WeakSet<Response>()
 function failure(message: string, err?: unknown): Response {
   // The error itself after the line: its stack and cause are what a production error is debugged from.
   if (err === undefined) console.error(`[clarusjs] ${message}`)
   else console.error(`[clarusjs] ${message}`, err)
-  return new Response('Internal Server Error', { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8' } })
+  const out = new Response('Internal Server Error', { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8' } })
+  failures.add(out)
+  return out
 }
 
 /**
@@ -1790,6 +1834,9 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: P
     if (host && (path !== '/' || o.domain !== undefined)) throw new Error(`cookies.set: ${name} must have path '/' and no domain (its __Host- prefix says so)`)
     // An attribute value ends at ';': one with ;, a comma, whitespace or a control character would add attributes.
     for (const [key, v] of [['path', path], ['domain', o.domain]] as const) if (v !== undefined && /[;,\s\x00-\x1f\x7f]/.test(v)) throw new Error(`cookies.set: ${key} ${JSON.stringify(v)} has a character a cookie attribute can't hold`)
+    // A lifetime that isn't one (NaN, Infinity, an invalid Date) is refused, not written as Max-Age=NaN (#2005)
+    if (o.maxAge !== undefined && !Number.isFinite(o.maxAge)) throw new Error(`cookies.set: ${name}'s maxAge ${o.maxAge} isn't a number of seconds`)
+    if (o.expires !== undefined && !(o.expires instanceof Date && Number.isFinite(o.expires.getTime()))) throw new Error(`cookies.set: ${name}'s expires isn't a valid Date`)
     let header = `; Path=${path}`
     if (o.domain) header += `; Domain=${o.domain}`
     if (o.maxAge !== undefined) header += `; Max-Age=${Math.floor(o.maxAge)}`
@@ -1798,7 +1845,8 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: P
     header += `; SameSite=${({ lax: 'Lax', strict: 'Strict', none: 'None' } as const)[o.sameSite ?? 'lax']}`
     // Secure unless the Vite dev server answers: never guessed from the request's URL, which behind a proxy can be
     // http://localhost in production. (Browsers accept Secure cookies on http://localhost, so vite preview works.)
-    if (o.secure ?? (prefixed || o.partitioned || !dev)) header += '; Secure'
+    // and SameSite=None in dev too: browsers drop it without Secure (#2006)
+    if (o.secure ?? (prefixed || o.partitioned || o.sameSite === 'none' || !dev)) header += '; Secure'
     if (o.partitioned) header += '; Partitioned'
     if (o.priority) header += `; Priority=${({ low: 'Low', medium: 'Medium', high: 'High' } as const)[o.priority]}`
     // encoded now, signed or not: a value that can't be (a lone surrogate) throws in set(), not in a promise
@@ -1932,6 +1980,8 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
     if ((err as Record<symbol, unknown> | null)?.[Symbol.for('clarusjs.body-limit')]) {
       return problem(413, 'Payload too large')
     }
+    // The client gone (an upload abandoned halfway, its body read failing with it): no server error to hear (#2000)
+    if (request.signal.aborted) return gone()
     await options.report(err, request, context.locals)
     if (options.dev) throw err
     return failure(`${file}: ${method} failed: ${(err as Error)?.message ?? err}`, err)

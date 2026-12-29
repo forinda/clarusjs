@@ -7,7 +7,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { extname, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { basePath } from '../server/head.ts'
-import { canonical, headersFor, readHeaders } from '../vite/headers.ts'
+import { CACHE_RULE, canonical, headersFor, personal, readHeaders } from '../vite/headers.ts'
 import { alias, aliasTarget, isCopy, type Alias } from '../vite/one-url.ts'
 import { acceptsEncoding, bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from '../vite/node.ts'
 export { sendResponse, toRequest, type ToRequestOptions } from '../vite/node.ts'
@@ -121,6 +121,12 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
   const rules = readHeaders(client)
   const realClient = realpathSync(client)
   const origin = options.origin ?? process.env.ORIGIN ?? app?.site
+  // Every request URL is built on it: one that isn't a URL (example.com, no scheme) stops startup, not 500s each route (#2003)
+  if (origin) {
+    let ok = false
+    try { ok = /^https?:$/.test(new URL(origin).protocol) } catch {}
+    if (!ok) throw new Error(`clarusjs serve: the origin ${JSON.stringify(origin)} (${options.origin !== undefined ? 'the origin option' : process.env.ORIGIN !== undefined ? 'ORIGIN' : 'site.url'}) is not a URL: write it with its scheme, as https://example.com`)
+  }
   const env = process.env.ALLOWED_HOSTS
   const allowedHosts = options.allowedHosts ?? (env === '*' || env === 'true' ? true : env?.split(',') ?? [])
 
@@ -142,8 +148,11 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     if (!copies.has(copy)) copies.set(copy, isCopy(fileFor(copy), pageFile))
     return copies.get(copy)!
   }
-  const withRules = (res: ServerResponse, pathname: string) => {
-    for (const [name, value] of headersFor(rules, pathname)) if (!res.hasHeader(name)) res.setHeader(name, value)
+  // `answer`: a server route's response; a personal one gets no cache rules (#1995)
+  const withRules = (res: ServerResponse, pathname: string, answer?: Response) => {
+    // (a cookie set on the Node response, by a middleware in front or through the platform's res, counts too)
+    const mine = answer && personal(answer.headers.has('set-cookie') || res.hasHeader('set-cookie'), answer.headers.get('cache-control') ?? String(res.getHeader('cache-control') ?? ''))
+    for (const [name, value] of headersFor(rules, pathname)) if (!res.hasHeader(name) && !(mine && CACHE_RULE.test(name))) res.setHeader(name, value)
   }
   // A weak ETag from the content, so replicas built apart agree; hashed once per path until its size or mtime changes.
   // ponytail: one entry per file served, never evicted (dist/client is finite); reads the file whole to hash it.
@@ -167,6 +176,9 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     res.setHeader('content-type', TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream')
     withRules(res, pathname)
     if (!res.hasHeader('cache-control')) res.setHeader('cache-control', 'no-cache') // revalidated by its ETag
+    // The build's .br / .gz copies: the answer varies by Accept-Encoding, a 304 too (#2008)
+    const copies = (['br', 'gzip'] as const).filter((enc) => existsSync(file + (enc === 'br' ? '.br' : '.gz')))
+    if (copies.length) res.setHeader('vary', 'Accept-Encoding')
     if (status === 200 && etag) {
       res.setHeader('etag', etag)
       if (noneMatch(req.headers['if-none-match'], etag)) {
@@ -177,9 +189,7 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     // The build's .br / .gz copy (compress: true), when the client takes it.
     // ponytail: no Range requests (video seeking); a CDN in front, or add them when a site needs it.
     let body = file
-    const copies = (['br', 'gzip'] as const).filter((enc) => existsSync(file + (enc === 'br' ? '.br' : '.gz')))
     if (copies.length) {
-      res.setHeader('vary', 'Accept-Encoding')
       const pick = copies.find((enc) => acceptsEncoding(String(req.headers['accept-encoding'] ?? ''), enc))
       if (pick) {
         res.setHeader('content-encoding', pick)
@@ -291,7 +301,7 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
         if (no) return sendRefusal(res, no)
         // not a route's path: the 404 page itself, without matching a route (a static one's entries() mustn't run)
         const response = await app.fetch(toRequest(req, { origin, limit: most, res }), owned ? { req, res } : { req, res, [Symbol.for('clarusjs.not-found')]: true })
-        withRules(res, pathname)
+        withRules(res, pathname, response)
         return await sendResponse(res, response)
       } catch (err) {
         // A body a parser in front already read and can't be sent on: say so (the message is ours, nothing private)
@@ -304,6 +314,13 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
       }
     }
     if (next && !options.notFound) return next()
+    // Another method for a file that is there (a POST to /notes.txt): 405 with what it takes, not a 404 (#2009)
+    if (!readable && inBase !== undefined && options.static !== false && fileFor(inBase)) {
+      res.statusCode = 405
+      res.setHeader('allow', 'GET, HEAD')
+      res.setHeader('content-type', `text/plain; ${TEXT}`)
+      return void res.end('Method Not Allowed')
+    }
     const notFound = fileFor('/404.html')
     if (notFound && readable) return sendFile(req, res, notFound, pathname, 404)
     res.statusCode = 404
@@ -334,7 +351,12 @@ export async function serve(options: ServeOptions = {}): Promise<Server> {
     if (!/^\d+$/.test(cap) || !Number.isSafeInteger(+cap) || +cap < 1) throw new Error(`MAX_CONNECTIONS: a whole number of connections, 1 or more, not ${JSON.stringify(cap)}`)
     server.maxConnections = +cap
   }
-  const port = options.port ?? Number(process.env.PORT ?? 3000)
+  // A port is a whole number 0 to 65535: an empty or misspelt PORT (or --port) stops here, naming it, rather than a random
+  // port ('' is 0) or Node's own message about options.port (#2004)
+  const from = options.port !== undefined ? 'port' : 'PORT'
+  const given: number | string = options.port ?? process.env.PORT ?? 3000
+  const port = typeof given === 'number' ? given : /^\d+$/.test(given.trim()) ? Number(given) : NaN
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(`clarusjs serve: ${from} ${JSON.stringify(String(given))} is not a port: a whole number from 0 to 65535`)
   const host = options.host ?? process.env.HOST ?? '0.0.0.0'
   await new Promise<void>((done, fail) => server.once('error', fail).listen(port, host, done))
   return server

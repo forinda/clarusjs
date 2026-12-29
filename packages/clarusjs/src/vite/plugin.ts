@@ -15,7 +15,7 @@ import { compile, ClarusError } from '../compiler/index.ts'
 import { COMPONENT_DIRS, componentIndex } from '../compiler/components.ts'
 import { componentNames, shippingPackages } from './libraries.ts'
 import type { ComponentNames } from '../compiler/components.ts'
-import { documentIn, documentIslandMessage, findClarusFiles, packageOf as packageOfFile, reachableComponents } from './build.ts'
+import { documentIn, documentIslandMessage, findClarusFiles, refuseQueryNames, packageOf as packageOfFile, reachableComponents } from './build.ts'
 /**
  * Bare imports of packages' components, to pre-bundle (#1166); other packages' as `pkg > dep`. ponytail: a pattern,
  * not the parser.
@@ -197,7 +197,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // One walk however the folder is spelled (Windows: a short name, backslashes); paths given back in the caller's.
       const key = normalizePath(real(dir))
       if (!walks.has(key)) walks.set(key, findClarusFiles(dir, extensions).map((f) => relative(dir, f)))
-      return walks.get(key)!.map((f) => join(dir, f)).filter((f) => f.endsWith('.tscl') || pageFolders.some((p) => normalizePath(f).includes(`/${p.dir}/`)))
+      // Components and pages only: a page source's file outside the page folders (src/parts/c#.note) is no module (#2018 review)
+      return refuseQueryNames(dir, walks.get(key)!.map((f) => join(dir, f)).filter((f) => f.endsWith('.tscl') || pageFolders.some((p) => normalizePath(f).includes(`/${p.dir}/`))))
     },
     folders,
     pages: (root) => pageFolders.flatMap((p) => files.find(resolve(root, p.dir))).filter((f) => isPageFile(f.split(sep).join('/'))),

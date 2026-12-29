@@ -61,8 +61,9 @@ export async function show(
   const [page, props] = await Promise.all([
     load(found.r),
     // <path>/ and <path> both ask for <path>/__data.json. A redirect isn't followed (#1543): it's another page's data.
-    // The query goes with it (#1935): a guarded route's load() reads it (a prerendered file ignores it)
-    fetch(url.pathname.replace(/[/]*$/, '/__data.json') + url.search, { signal, redirect: 'manual' }).then((res) => (res.ok ? res.text() : Promise.reject(res.status))),
+    // The query goes with it (#1935): a guarded route's load() reads it (a prerendered file ignores it). One leading /:
+    // a path starting // would be another host's address (#1992)
+    fetch(url.pathname.replace(/^[/]+/, '/').replace(/[/]*$/, '/__data.json') + url.search, { signal, redirect: 'manual' }).then((res) => (res.ok ? res.text() : Promise.reject(res.status))),
   ])
   // Awaited: a page with @await outside islands renders asynchronously (#838)
   // The data is [build id, props] (#1043; null in dev). A navigation to data from another deploy (this page's render

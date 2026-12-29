@@ -33,14 +33,20 @@ const ACTIVE = /^(text\/html|image\/svg\+xml|application\/xml)/
 /** The type a key's extension names; `application/octet-stream` for anything else. */
 export const typeOf = (key: string): string => TYPES[/\.([a-z0-9]+)$/i.exec(key)?.[1]?.toLowerCase() ?? ''] ?? 'application/octet-stream'
 
-const SEGMENT = /^(?!\.)[^/\\\0]+$/
+// A file name, the same on every system (#1998): no hidden file, none Windows reads as another (a trailing space or
+// dot it drops, CON, NUL and the other device names, a : stream, its reserved characters and control characters)
+const SEGMENT = /^(?!\.)(?!(con|prn|aux|nul|com\d|lpt\d)(\.|$))[^/\\<>:"|?*\x00-\x1f]*[^/\\<>:"|?*\x00-\x1f. ]$/i
+// A page's own files' names (a fragment, a client route's data): an upload named so could be taken for the page (#1993)
+const PAGE_FILE = /(^|\/)(index\.frag\.html|__data\.json)$/i
+// What a key held before those rules: a file stored so is still read, listed and deleted, never written again (#1998 review)
+const STORED = /^(?!\.)[^/\\\0]+$/
 
 /** Files under `root` on disk. */
 export function diskStorage(options: DiskStorageOptions): Files {
   const root = resolve(options.root)
-  const check = (key: string) => {
+  const check = (key: string, write = false) => {
     // a name a server could run (shell.php, shell.php.jpg) is refused too, whatever serves the folder
-    if (key.length > 1024 || SCRIPT.test(key) || !key.split('/').every((s) => SEGMENT.test(s))) throw new Error(`clarusjs storage: invalid key ${JSON.stringify(key)}`)
+    if (key.length > 1024 || SCRIPT.test(key) || !key.split('/').every((s) => (write ? SEGMENT : STORED).test(s)) || (write && PAGE_FILE.test(key))) throw new Error(`clarusjs storage: invalid key ${JSON.stringify(key)}`)
     return resolve(root, ...key.split('/'))
   }
   // The real path of the folder a key's file is in, if it's inside the root (a link out of it isn't followed)
@@ -60,7 +66,7 @@ export function diskStorage(options: DiskStorageOptions): Files {
 
   const files: Files = {
     async put(key, body) {
-      const path = check(key)
+      const path = check(key, true)
       // Each folder on the way, made one at a time once the ones above it are known to be real folders, not links: a
       // refused write leaves nothing behind outside the root
       await mkdir(root, { recursive: true })
@@ -121,6 +127,10 @@ export function diskStorage(options: DiskStorageOptions): Files {
       if (found) await rm(found.path, { force: true })
     },
     async list({ prefix = '', cursor, limit = 1000 } = {}) {
+      // A whole number of files: 0 is an empty page, its cursor where it stands (the next page starts there); a negative
+      // or fractional limit is refused (#2056)
+      if (!Number.isInteger(limit) || limit < 0) throw new RangeError(`clarusjs storage: list() limit ${limit} isn't a whole number of files`)
+      if (limit === 0) return cursor === undefined ? { files: [] } : { files: [], cursor }
       const all: FileInfo[] = []
       // ponytail: walks the whole folder for each page; an index if folders reach hundreds of thousands of files
       const walk = async (dir: string, at: string) => {

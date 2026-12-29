@@ -78,3 +78,19 @@ test('without trace (a build), no step is recorded and no header is sent', async
     expect(r.headers.has('x-clarusjs-answered-by'), path).toBe(false)
   }
 })
+
+test('#1996 a trace keeps the query\'s names, not its values (a reset token, an OAuth code)', () => {
+  const sent: TraceRecord[] = []
+  tracer((r) => sent.push(r))(new Request('http://x/auth/callback?code=SECRET&state=abc&flag'), new Response('ok'), [], 1)
+  expect(sent[0]!.path).toBe('/auth/callback?code=…&state=…&flag')
+  expect(JSON.stringify(sent)).not.toContain('SECRET')
+})
+
+test('#2010 a step file named beyond Latin-1 (café, 😀) is written to the headers escaped, not thrown on', () => {
+  const sent: TraceRecord[] = []
+  const steps = [{ step: 'render', file: 'src/pages/café 😀.tscl', ms: 1, answered: true }] as never
+  const out = tracer((r) => sent.push(r))(new Request('http://x/caf%C3%A9'), new Response('ok'), steps, 1)
+  expect(decodeURI(out.headers.get('x-clarusjs-answered-by')!)).toBe('render src/pages/café 😀.tscl')
+  expect(out.headers.get('server-timing')).toContain('caf%C3%A9')
+  expect(sent[0]!.steps[0]!.file).toBe('src/pages/café 😀.tscl') // the record keeps the name as it is
+})

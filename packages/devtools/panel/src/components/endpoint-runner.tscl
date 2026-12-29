@@ -11,7 +11,7 @@
 <script lang="ts">
   import { browser, effect, onDispose } from 'clarusjs/runtime'
   import { bridge } from '#devtools/bridge.ts'
-  import { asCurl, asFetch, bytes, fillPath, formFields, issuesOf, jsonRows, previewKind, mergeHeaders, readStore, writeStore, sampleOf, statusTone, timingsOf, toQuery, withBase, withoutContentType, type EndpointEntry, type FormField, type PreviewKind } from '#devtools/runner.ts'
+  import { asCurl, asFetch, bytes, fillPath, formFields, issuesOf, jsonRows, previewKind, mergeHeaders, readStore, writeStore, sampleOf, statusTone, timingsOf, toQuery, unescapeFile, withBase, withoutContentType, type EndpointEntry, type FormField, type PreviewKind } from '#devtools/runner.ts'
 
   const props = defProps<{ /** The endpoint's route pattern. */ pattern: string; /** Its method (#1726: a row per method); without one, a Method field picks it. */ method?: string }>()
 
@@ -64,8 +64,8 @@
     answer = null
     problem = ''
     method = '' // Run is off (its !method) until this method's form is ready: never the last row's request (#1726 review)
-    shared = readStore(localStorage, SHARED, '{}')
-    layout = readStore(localStorage, LAYOUT, 'stack') === 'side' ? 'side' : 'stack'
+    shared = readStore(() => localStorage, SHARED, '{}')
+    layout = readStore(() => localStorage, LAYOUT, 'stack') === 'side' ? 'side' : 'stack'
     const entries = await bridge()?.call<EndpointEntry[]>('endpoints').catch(() => [] as EndpointEntry[]) ?? []
     if (pattern !== props.pattern || fixed !== (props.method ?? '')) return
     all.entry = entries.find((e) => e.route === pattern)
@@ -99,12 +99,12 @@
 
   function setLayout(value: 'stack' | 'side') {
     layout = value
-    writeStore(localStorage, LAYOUT, value)
+    writeStore(() => localStorage, LAYOUT, value)
   }
 
   function setShared(value: string) {
     shared = value
-    writeStore(localStorage, SHARED, value)
+    writeStore(() => localStorage, SHARED, value)
   }
 
   function setField(id: number, change: Partial<Field>) {
@@ -183,12 +183,12 @@
       if (kind === 'json') {
         try { parsed = JSON.parse(text); shown = json(parsed) } catch {}
       }
-      writeStore(localStorage, key, JSON.stringify(saved))
+      writeStore(() => localStorage, key, JSON.stringify(saved))
       if (gone || pattern !== props.pattern || sent !== method) return
       forget() // the last answer's bytes, whatever this one is
       answer = {
         status: res.status, tone: statusTone(res.status), ms: `${ms} ms`,
-        by: res.headers.get('x-clarusjs-answered-by') ?? '',
+        by: unescapeFile(res.headers.get('x-clarusjs-answered-by') ?? ''),
         steps: timingsOf(res.headers.get('server-timing')),
         headers: [...res.headers].filter(([n]) => n !== 'server-timing' && n !== 'x-clarusjs-answered-by').map(([name, value]) => ({ name, value })),
         body: shown, issues: issuesOf(parsed),

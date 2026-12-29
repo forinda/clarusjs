@@ -51,7 +51,10 @@ function frame({ data, event, id, retry }: ServerEvent): string {
  * @see https://clarusjs.com/reference/server#eventstream
  */
 export function eventStream(source: (stream: EventStream) => void | Promise<void>, options: { keepAlive?: number; headers?: HeadersInit } = {}): Response {
-  // Built first: bad headers throw here, before a source runs or a timer starts.
+  // Built first: bad headers throw here, before a source runs or a timer starts. A keepAlive that's no interval (0,
+  // negative, NaN, Infinity: setInterval runs each of them every millisecond) too (#2007)
+  const every = options.keepAlive ?? 15_000
+  if (!(every > 0 && every < 2 ** 31)) throw new Error(`eventStream: keepAlive ${every} isn't an interval: a number of milliseconds above 0`)
   const headers = new Headers(options.headers)
   headers.set('content-type', 'text/event-stream; charset=utf-8')
   // no-transform: compression (vite preview's, a CDN's) would hold events back to fill its blocks.
@@ -78,7 +81,7 @@ export function eventStream(source: (stream: EventStream) => void | Promise<void
       // A comment first (#872): servers hold the headers until the body's first bytes, so a quiet source would leave
       // the client waiting for the response itself.
       write(':\n\n')
-      timer = setInterval(() => { if (quiet) write(': ping\n\n'); quiet = true }, options.keepAlive ?? 15_000)
+      timer = setInterval(() => { if (quiet) write(': ping\n\n'); quiet = true }, every)
       ;(async () => source({ send, signal: gone.signal }))().then(() => end(false), (err) => end(true, err))
     },
     cancel() {

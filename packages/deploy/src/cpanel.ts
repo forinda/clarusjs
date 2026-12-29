@@ -60,6 +60,8 @@ const here = (name: string) => fileURLToPath(new URL(`./${name}`, import.meta.ur
 
 // A value in an Apache double-quoted argument
 const quoted = (s: string) => `"${s.replace(/[\\"]/g, '\\$&')}"`
+// A header value for mod_headers, where % starts a format code (%t, %D): a literal one is %% (#2052)
+const headerValue = (s: string) => quoted(s.replaceAll('%', '%%'))
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** @internal The .htaccess for the built site. */
@@ -81,7 +83,7 @@ export function htaccess({ client, base, readHeaders }: Pick<SiteBuild, 'client'
   for (const line of existsSync(redirects) ? readFileSync(redirects, 'utf8').split('\n') : []) {
     const [from, to, status = '301'] = line.trim().split(/\s+/)
     if (!from?.startsWith('/') || !to || /[*:]/.test(from) || !/^30[1278]$/.test(status)) continue
-    out.push(`RewriteCond %{REQUEST_URI} ^${escape(from.replace(/\/$/, '') || '/')}/?$`, `RewriteRule ^ ${to} [R=${status},L]`)
+    out.push(`RewriteCond %{REQUEST_URI} ^${escape(from.replace(/\/$/, '') || '/')}/?$`, `RewriteRule ^ ${to.replace(/[%$]/g, '\\$&')} [R=${status},NE,L]`)
   }
   out.push(
     // /x/ → /x (the base's own / stays), then /x serves x/index.html, and the base without its slash its index
@@ -92,7 +94,7 @@ export function htaccess({ client, base, readHeaders }: Pick<SiteBuild, 'client'
     'RewriteRule ^$ index.html [L]',
   )
   // A request answered by its own file has CL_H<n>; one a rewrite answered, REDIRECT_CL_H<n>: never both
-  rules.forEach((rule, i) => { for (const [name, value] of rule.headers) for (const env of [`CL_H${i}`, `REDIRECT_CL_H${i}`]) out.push(`Header always append ${name} ${quoted(value)} env=${env}`) })
+  rules.forEach((rule, i) => { for (const [name, value] of rule.headers) for (const env of [`CL_H${i}`, `REDIRECT_CL_H${i}`]) out.push(`Header always append ${name} ${headerValue(value)} env=${env}`) })
   return out.join('\n') + '\n'
 }
 

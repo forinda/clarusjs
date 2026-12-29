@@ -219,3 +219,32 @@ test("/__clarusjs/devtools/panel/<id> sends the frame to the page that plugin re
     await s.close()
   }
 })
+
+test('#2058 a call whose server side throws a non-Error, or an Error with no message, still replies with an error', async () => {
+  const plugin = clarusjsDevtools() as unknown as Hooks & { configResolved(c: unknown): void; configureServer(s: unknown): void }
+  let thrown: unknown = 'no routes today'
+  plugin.configResolved({ root: '/app', build: { outDir: 'dist' }, plugins: [{ name: 'clarusjs', api: { devtools: { routes: async () => { throw thrown } } } }] })
+  let handler: (data: unknown, client: { send(e: string, d: unknown): void }) => Promise<void> = async () => {}
+  plugin.configureServer({ middlewares: { use() {} }, environments: { client: { hot: { on: (_: string, h: typeof handler) => { handler = h } } } } })
+  const replies: { error?: string }[] = []
+  const client = { send: (_: string, d: unknown) => void replies.push(d as { error?: string }) }
+  for (const t of ['no routes today', new Error(''), undefined]) {
+    thrown = t
+    await handler({ id: 1, method: 'routes' }, client)
+  }
+  expect(replies.map((r) => r.error)).toEqual(['no routes today', 'Error', 'clarusjs devtools: routes failed'])
+})
+
+test("#2059 an island's shipped size is found for the path the page sends: under the base, %-escaped", async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-devtools-shipped-'))
+  mkdirSync(resolve(root, 'dist'))
+  writeFileSync(resolve(root, 'dist/clarusjs-manifest.json'), JSON.stringify({ version: 1, routes: { '/': { islands: [{ component: 'home', gzip: 1 }] }, '/about': { islands: [{ component: 'counter', gzip: 321 }] }, '/café': { islands: [{ component: 'counter', gzip: 123 }] }, '/p/a%20b': { islands: [{ component: 'row', gzip: 7 }] } } }))
+  const plugin = clarusjsDevtools() as unknown as Hooks & { configResolved(c: unknown): void; configureServer(s: unknown): void }
+  plugin.configResolved({ root, base: '/docs/', build: { outDir: 'dist' }, plugins: [{ name: 'clarusjs', api: { devtools: {} } }] })
+  let handler: (data: unknown, client: { send(e: string, d: unknown): void }) => Promise<void> = async () => {}
+  plugin.configureServer({ middlewares: { use() {} }, environments: { client: { hot: { on: (_: string, h: typeof handler) => { handler = h } } } } })
+  const replies: { result?: unknown }[] = []
+  const client = { send: (_: string, d: unknown) => void replies.push(d as { result?: unknown }) }
+  for (const path of ['/docs/about', '/docs/about/', new URL('http://x/docs/café').pathname, '/docs/', '/docs', '/docs/p/a%20b']) await handler({ id: 1, method: 'shipped', args: [path] }, client)
+  expect(replies.map((r) => r.result)).toEqual([{ counter: 321 }, { counter: 321 }, { counter: 123 }, { home: 1 }, { home: 1 }, { row: 7 }])
+})

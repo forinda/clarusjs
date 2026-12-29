@@ -84,7 +84,9 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
 <button class="toggle" type="button" aria-label="clarusjs devtools" aria-expanded="false" title="clarusjs devtools (Alt+Shift+D)"><svg viewBox="0 0 128 128" width="26" height="26" aria-hidden="true"><path d="M 25 30 H 103 L 114 44 L 64 116 L 14 44 Z" fill="var(--logo-glass, rgba(11, 110, 112, 0.12))" stroke="var(--logo-deep, #0b6e70)" stroke-width="4.5" stroke-linejoin="round"/><path d="M 26 30 H 102" stroke="var(--logo-deep, #0b6e70)" stroke-width="9" stroke-linecap="round"/><path d="M 64 30 V 108" stroke="var(--logo-deep, #0b6e70)" stroke-width="9" stroke-linecap="round" stroke-opacity="0.4"/><path d="M 74 6 H 93 L 66 48 H 84 L 46 76 L 60 56 H 44 Z" fill="var(--logo-bolt, #f2b705)" stroke="var(--logo-deep, #0b6e70)" stroke-width="2.5" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 68.5 79 A 5.5 5.5 0 1 0 68.5 87 M 60.5 92 V 102.5 H 67.5" stroke="var(--logo-knock, #fbfcfc)" stroke-width="7"/><path d="M 68.5 79 A 5.5 5.5 0 1 0 68.5 87 M 60.5 92 V 102.5 H 67.5" stroke="var(--logo-deep, #0b6e70)" stroke-width="3"/></g></svg></button>
 <aside aria-label="clarusjs devtools" hidden><div class="bar" data-testid="title-bar"><span class="title">clarusjs devtools</span><fieldset><legend hidden>Text size</legend>${Object.entries(SCALES).map(([k, [name]]) => `<label title="${name} text"><input type="radio" name="scale" value="${k}" aria-label="${name}"><span aria-hidden="true">${k.toUpperCase()}</span></label>`).join('')}</fieldset><button type="button" class="close" aria-label="Close the devtools" title="Close (Alt+Shift+D)">×</button></div>${['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((e) => `<div class="edge" data-edge="${e}" aria-hidden="true"></div>`).join('')}</aside>
 <div class="outline" hidden></div><div class="label" hidden></div>`
-  document.body.append(host)
+  // On <html>, after the body: a navigation that puts a new body in (a fragment swap without data-cl-swap, a client
+  // route) leaves it in place (#2057)
+  document.documentElement.append(host)
   const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!
   const toggle = $<HTMLButtonElement>('.toggle'), drawer = $<HTMLElement>('aside'), outline = $<HTMLElement>('.outline'), label = $<HTMLElement>('.label')
   // The hub's dock opens the panel and owns Shift+Alt+D: the picker, its outline and the bridge stay.
@@ -106,20 +108,23 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
   addEventListener('scroll', () => lit && highlight(lit.els, lit.text), true)
   addEventListener('resize', () => lit && highlight(lit.els, lit.text))
 
-  const openInEditor = (file: string) => void fetch(`/__open-in-editor?file=${encodeURIComponent(file)}`)
+  // Under Vite's base, where its middleware answers (#2059)
+  const openInEditor = (file: string) => void fetch(`${import.meta.env.BASE_URL}__open-in-editor?file=${encodeURIComponent(file)}`)
 
   // The picker: hover names the nearest component, a click hands the element to the panel, Alt-click opens its file,
   // Escape leaves. Its clicks never reach the page.
   let picking = false
   let scopes: Record<string, string> | undefined
+  // Whether scopes came from the server: a failed ask (the dev server restarting) is asked again by the next page() (#2058)
+  let named = false
+  const askScopes = () => call<Record<string, string>>('components').then((s) => { scopes = s; named = true }, () => { scopes ??= {} })
   // Whether the picker was asked to be on: it turns on once it knows the components (to name what is hovered), unless
   // it was turned off meanwhile.
   let wanted = false
   const setPicking = (on: boolean) => {
     wanted = on
     if (on && !scopes) {
-      const go = (s: Record<string, string>) => { scopes ??= s; if (wanted) setPicking(true) }
-      return void call<Record<string, string>>('components').then(go, () => go({}))
+      return void askScopes().then(() => { if (wanted) setPicking(true) })
     }
     picking = on
     label.hidden = true
@@ -175,8 +180,8 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
   const bridge: Bridge = {
     call,
     async page() {
-      scopes ??= await call<Record<string, string>>('components').catch(() => ({}))
-      const tree = buildTree(document.body, scopes, (el) => el === host)
+      if (!named) await askScopes()
+      const tree = buildTree(document.body, scopes!, (el) => el === host)
       const flat = flatten(tree.roots)
       nodes = flat.map((r) => r.node)
       nearest = tree.nearest
@@ -202,8 +207,10 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
     openInEditor,
     head: async () => { try { return readHead(document, location.href) } catch { return null } },
     navigate(path) {
-      // Only a path on this site
-      if (path.startsWith('/') && !path.startsWith('//') && !path.startsWith('/\\')) location.assign(path)
+      // Only a path on this site, as the browser reads it: a tab or line break in it is dropped, so /\t/host is //host (#1997)
+      let to: URL | undefined
+      try { to = new URL(path, location.href) } catch {}
+      if (path.startsWith('/') && to?.origin === location.origin) location.assign(to.href)
     },
     on(event, listener) {
       const heard = (e: Event) => listener((e as CustomEvent).detail)
@@ -377,8 +384,9 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
     queued = true
     requestAnimationFrame(() => { queued = false; send(EVENTS.changed) })
   })
-  // The head too: a title or meta change alone is a change for the Head tab (review).
-  for (const node of [document.head, document.body]) changes.observe(node, { subtree: true, childList: true, attributes: true, characterData: true })
+  // The whole document: the head too (a title or meta change alone is a change for the Head tab, review), and the body
+  // a navigation puts in, not the one it took out (#2057)
+  changes.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true })
   import.meta.hot?.on('clarusjs:routes', () => send(EVENTS.routes))
   import.meta.hot?.on('vite:afterUpdate', () => send(EVENTS.updated))
   import.meta.hot?.on('clarusjs:trace', (record) => send(EVENTS.trace, record))

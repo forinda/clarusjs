@@ -115,10 +115,11 @@ export function styleWithout(value: unknown, names: string[]): string {
   return decls.map((d) => d.trim()).filter((d) => d && !names.includes(d.slice(0, d.indexOf(':')).trim().toLowerCase())).map((d) => d + ';').join(' ')
 }
 
-// What styleValue() takes on the server: strings and objects' values that cssOk() refuses left out.
+// What styleValue() takes on the server: strings and objects' values that cssOk() refuses left out, and keys that
+// aren't a property's name (a custom property's, a vendor-prefixed one's): one holding a ; would add declarations (#1994)
 const checked = (v: unknown): unknown =>
   typeof v === 'string' ? cssOk(v) && v : Array.isArray(v) ? v.map(checked) : v && typeof v === 'object'
-    ? Object.fromEntries(Object.entries(v).filter(([, x]) => x == null || cssOk(String(x), true))) : v
+    ? Object.fromEntries(Object.entries(v).filter(([k, x]) => /^(--[^\s:;{}()"'\\<>!,/]+|-?[a-z][\w-]*)$/i.test(k) && (x == null || cssOk(String(x), true)))) : v
 
 // HTML's boolean attributes (Vue's list, plus playsinline), for attrValue() (#831).
 /** @internal */

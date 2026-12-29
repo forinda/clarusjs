@@ -331,9 +331,10 @@ test('#1656: the Requests tab lists the last requests and who answered each: a g
   await expect(admin).toContainText('303')
   await expect(admin).toContainText('guard src/pages/admin/+guard.ts')
   // live: a request made now shows up (tagged: other tests' requests reach the same dev server)
-  const tag = `probe=${Math.random().toString(36).slice(2)}`
-  await page.evaluate((q) => fetch(`/api/ping?${q}`), tag)
-  const ping = list.getByRole('button', { name: `GET /api/ping?${tag}` })
+  // (by the query's name: its values aren't sent to the panel, #1996)
+  const tag = `probe${Math.random().toString(36).slice(2)}`
+  await page.evaluate((q) => fetch(`/api/ping?${q}=1`), tag)
+  const ping = list.getByRole('button', { name: `GET /api/ping?${tag}=…` })
   await expect(ping).toContainText('endpoint src/pages/api/ping.ts')
   await admin.click()
   const steps = panel.getByRole('region', { name: 'Selected request' }).getByRole('list', { name: 'Steps' })

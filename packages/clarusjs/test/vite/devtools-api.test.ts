@@ -162,10 +162,10 @@ test('#1655: under vite dev, a response names who answered and each step\'s time
 })
 
 test('#1655: traces() keeps the last 200 requests', async () => {
-  for (let i = 0; i < 205; i++) await (await fetch(`${url}/?n=${i}`)).arrayBuffer()
+  for (let i = 0; i < 205; i++) await (await fetch(`${url}/?n${i}=1`)).arrayBuffer()
   const all = api.traces()
   expect(all).toHaveLength(200)
-  expect(all.at(-1)!.path).toBe('/?n=204') // with its query
+  expect(all.at(-1)!.path).toBe('/?n204=…') // with its query's names, not its values (#1996)
 })
 
 test('#1655: each trace goes to the browser as clarusjs:trace once a devtools plugin is in, not before', async () => {

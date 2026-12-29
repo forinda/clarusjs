@@ -103,6 +103,12 @@ program
     const allowedHosts = hosts === undefined ? undefined : hosts === '*' || hosts === 'true' ? true : hosts.split(',')
     // A setup error (no build yet, a bad BODY_LIMIT) is a message, not an unhandled rejection's stack.
     const { serve } = await import('../node/serve.ts')
+    // Named as given (--port 0.5, not NaN) when it isn't a whole number; serve() checks the range (#2004 review)
+    if (options.port !== undefined && !/^\d+$/.test(options.port)) {
+      console.error(`clarusjs serve: port ${JSON.stringify(options.port)} is not a port: a whole number from 0 to 65535`)
+      process.exitCode = 1
+      return
+    }
     const server = await serve({ root: dir, port: options.port === undefined ? undefined : Number(options.port), host: options.host, origin: options.origin, allowedHosts })
       .catch((err: Error) => { console.error(err.message); process.exitCode = 1 })
     if (!server) return
