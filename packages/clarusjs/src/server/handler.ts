@@ -1919,7 +1919,10 @@ function sameOrigin(request: Request, site?: string, trusted: string[] = []): bo
   // A browser says cross-site for another registrable domain: only csrf.trustedOrigins may write from there
   const cross = request.headers.get('sec-fetch-site') === 'cross-site'
   let origin = request.headers.get('origin')
-  if (origin === 'null') return false // an opaque origin (a sandboxed frame, a data: page): never this site
+  // Origin null: an opaque origin (a sandboxed frame, a data: page), which the browser never calls same-origin, or a page
+  // of this site sent with Referrer-Policy: no-referrer (helmet's default), which it does (#1892). Sec-Fetch-Site is a
+  // header no script can set; a browser that doesn't send it is refused, as before.
+  if (origin === 'null') return request.headers.get('sec-fetch-site') === 'same-origin'
   if (!origin) {
     const referer = request.headers.get('referer')
     try { origin = referer ? new URL(referer).origin : null } catch { origin = null }

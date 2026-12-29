@@ -81,6 +81,15 @@ test('review: a write without Origin is checked by Referer, and refused when it 
   expect((await post({})).status).toBe(201) // no cookies: a server or a script, nothing of the visitor's to abuse
 })
 
+test('#1892: Origin null is this site only when the browser says same-origin (a page sent with Referrer-Policy: no-referrer)', async () => {
+  const post = (headers: Record<string, string>) => call('/api/items', { method: 'POST', headers: { 'content-type': 'application/json', cookie: 'session=1', ...headers }, body: '{}' })
+  expect((await post({ origin: 'null', 'sec-fetch-site': 'same-origin' })).status).toBe(201)
+  expect((await post({ origin: 'null', 'sec-fetch-site': 'cross-site' })).status).toBe(403) // a sandboxed frame, a data: page
+  expect((await post({ origin: 'null', 'sec-fetch-site': 'same-site' })).status).toBe(403) // a sibling subdomain
+  expect((await post({ origin: 'null', 'sec-fetch-site': 'none' })).status).toBe(403)
+  expect((await post({ origin: 'null' })).status).toBe(403) // a browser that doesn't say
+})
+
 test('review: a malformed escape in an endpoint path is a 404, not a crash', async () => {
   expect((await call('/api/items/%E0%A4%A')).status).toBe(404)
 })
