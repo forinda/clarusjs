@@ -171,11 +171,15 @@ const up = (n: Node) => {
   try {
     // A source that throws while pulled still leaves n clean (not stuck at check), so the next write marks it again.
     // A state source changed if its value isn't the one n read (a write undone in the meantime is no change).
-    if (n.f == 1) try { for (const [d, seen] of n.d) if (d.r ? (up(d), n.f > 1) : !Object.is(seen, d.v) && (n.f = 2)) break } finally { if (n.f == 1) n.f = 0 }
+    // A derived source that throws while pulled makes n run (#1896): its run reads it and meets the error there, not the
+    // write that set off the check.
+    if (n.f == 1) try { for (const [d, seen] of n.d) if (d.r ? (pull(d, n), n.f > 1) : !Object.is(seen, d.v) && (n.f = 2)) break } finally { if (n.f == 1) n.f = 0 }
     if (n.f == 2) { n.f = 0; n.r!() }
   } catch (x) { if (!e) throw x; report(x) }
   if (e) throw e[0]
 }
+
+const pull = (d: Node, n: Node) => { try { up(d) } catch { n.f = 2 } }
 
 // Run fn as n, recording what it reads; what n read last run and not this one forgets it. A source keeps n in its
 // place in its set, so a signal's effects run in the order they first subscribed (#885).
@@ -440,11 +444,15 @@ export function derived<T>(fn: () => T): ReadSignal<T> {
   if (server && g.__clScope) return { get: fn } // on the server: computed when read, from the request's values
   // Computed now (it reads what its inputs are when made, #883), then lazily: when read, and only if something it read
   // has changed since; a write only marks it (and what reads it).
-  let value: T
+  let value: T, bad: [unknown] | undefined
   const n: Node = {
     s: new Set(), d: new Map(), f: 0,
     r: () => {
-      const v = track(n, fn)
+      let v: T
+      bad = undefined
+      // Read again before it recomputes: the same error (#1896). Its value is then none it can have, so the next one it
+      // computes is a change: what read it, and threw, runs again.
+      try { v = track(n, fn) } catch (x) { value = (bad = [x]) as T; throw x }
       // Changed: what reads it and was only asked to check must recompute.
       if (!Object.is(v, value)) { value = v; n.s!.forEach((x) => x.f == 1 && (x.f = 2)) }
     },
@@ -455,7 +463,7 @@ export function derived<T>(fn: () => T): ReadSignal<T> {
   // read before up: if computing throws, the reader still depends on n, so fixing n's input runs it again.
   // #1891: one made before the request handler loaded (a module src/server.ts imports) is read in requests too: there
   // it's computed from the request's values, never a cached value another request's could be.
-  return { get: () => (server && g.__clScope?.busy() ? fn() : (read(n), up(n), value)) }
+  return { get: () => { if (server && g.__clScope?.busy()) return fn(); read(n); up(n); if (bad) throw bad[0]; return value } }
 }
 
 /**
