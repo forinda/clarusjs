@@ -300,7 +300,11 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     try {
       if (src) source = src.toTscl(original, path, { route: routeFromFile(`/${file}`, folders), root, addDependency: () => {} })
     } catch (err) {
-      diagnostics.push({ file, line: 1, column: 1, severity: 'error', code: 'clarus', message: (err as Error).message })
+      // Where the source says it is (an error with line and column, as @clarusjs/content's frontmatter errors), else 1:1
+      const at = err as { line?: unknown; column?: unknown }
+      const line = Number.isInteger(at.line) && (at.line as number) > 0 ? at.line as number : 1
+      const column = Number.isInteger(at.column) && (at.column as number) > 0 ? at.column as number : 1
+      diagnostics.push({ file, line, column, severity: 'error', code: 'clarus', message: (err as Error).message })
       continue
     }
     const parsed = parsedOf(path, source)

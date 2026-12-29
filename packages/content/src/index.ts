@@ -173,6 +173,26 @@ function frontmatterJson(data: Record<string, unknown>, rel: string): string {
 }
 
 /** The page's frontmatter after its schema (if any): its output, or an error listing each issue. */
+/**
+ * The frontmatter's YAML as an object (#2051): an error naming the page and the line in it (as `clarusjs check`
+ * places it) when it doesn't parse, or when it is a value or a list rather than key: value lines. None is {}.
+ */
+function frontmatterOf(yaml: string | undefined, file: string, root: string): Record<string, unknown> {
+  const rel = relative(root, file).split(sep).join('/')
+  const fail = (line: number, column: number, message: string): never => { throw Object.assign(new Error(`${rel}:${line}:${column} ${message}`), { line, column }) }
+  let data: unknown
+  try {
+    data = yaml ? parseYaml(yaml) : null
+  } catch (err) {
+    const pos = (err as { linePos?: { line: number; col: number }[] }).linePos?.[0]
+    // The YAML's line 1 is the page's line 2 (after the opening ---)
+    fail((pos?.line ?? 1) + 1, pos?.col ?? 1, `invalid frontmatter: ${String((err as Error).message).split('\n')[0]}`)
+  }
+  if (data === null || data === undefined) return {}
+  if (typeof data !== 'object' || Array.isArray(data)) fail(2, 1, `the frontmatter is ${Array.isArray(data) ? 'a list' : `a ${typeof data}`}, not key: value lines (title: My page)`)
+  return data as Record<string, unknown>
+}
+
 function validateFrontmatter(data: Record<string, unknown>, schema: MarkdownOptions['schema'], file: string, root: string): Record<string, unknown> {
   if (!schema) return data
   const rel = relative(root, file).split(sep).join('/')
@@ -239,7 +259,8 @@ export function vitepressSlugify(text: string): string {
 const textOf = (children: readonly { type: string; content: string; nesting: number }[] | null) =>
   (children ?? []).filter((c) => c.nesting === 0 && c.type !== 'html_inline' && c.type !== 'image').map((c) => c.content).join('')
 
-const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\u0022').replace(/\n/g, '\\n')}'`
+// A JavaScript string: line breaks escaped, \r and U+2028/9 too (#2051: a string can't hold them as written)
+const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\u0022').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')}'`
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 type Md = InstanceType<typeof MarkdownIt>
@@ -794,7 +815,7 @@ export default function markdown(options: MarkdownOptions = {}): Source & Clarus
       // #1970: a byte-order mark first (some editors on Windows save one) is no text; an empty block (---\n---) is none
       if (code.charCodeAt(0) === 0xfeff) code = code.slice(1)
       const front = /^---\r?\n(?:([\s\S]*?)\r?\n)?---(?:\r?\n|$)/.exec(code)
-      const data = validateFrontmatter((front?.[1] ? parseYaml(front[1]) : null) ?? {}, options.schema, file, context.root)
+      const data = validateFrontmatter(frontmatterOf(front?.[1], file, context.root), options.schema, file, context.root)
       // Snippets and includes first: what they bring in is Markdown like the rest of the page.
       let body = expand(front ? code.slice(front[0].length) : code, file, context)
       // @import lines at the top pass through, so components can be used in the Markdown.
