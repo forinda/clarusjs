@@ -1417,7 +1417,8 @@ export function createHandler(
           return fail(`${dataFile}: the page's data can't be sent to the browser: ${(err as Error)?.message ?? err}`, err)
         }
         // [build id, props] (#1043; null in dev): the router loads the page normally for data from another deploy.
-        return new Response(head ? null : safeJson(`[${JSON.stringify(options.build ?? null)},${data}]`), { headers: { 'content-type': 'application/json; charset=utf-8' } })
+        // At the status load() set (#1937): the router shows the site's 404 or 500 page for one that isn't ok.
+        return new Response(head ? null : safeJson(`[${JSON.stringify(options.build ?? null)},${data}]`), { status, headers: { 'content-type': 'application/json; charset=utf-8' } })
       }
       // Every component loader the page uses, side by side; then a synchronous render that reads their results.
       let componentData = new Map<string, object>()

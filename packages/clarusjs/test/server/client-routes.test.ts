@@ -175,6 +175,19 @@ test("review: the shell keeps every <html> attribute, even after a quoted '>'", 
   expect(await (await h.fetch(new Request('http://x/app'))).text()).toMatch(/^<!doctype html><html data-rule="width > 800" lang="fr"><head>/)
 })
 
+// A guarded client route: its data is loaded per request (perData), so load() may set a status.
+const guarded = (load: (ctx: any) => unknown) => createHandler(
+  { '/src/pages/app/[id].tscl': page },
+  {
+    modes: { '/app/*': 'client' },
+    loaderUrl: '/l.js',
+    routerUrl: '/r.js',
+    client: { '/app/[id]': '/render/app-id.js' },
+    guards: { '/src/pages/app/+guard.ts': async () => ({ guard: () => {} }) },
+    data: { '/src/pages/app/[id].load.ts': async () => ({ load }) },
+  } as never,
+)
+
 test("#1936: data the browser can't take is a 500 with no detail, reported, not a rejected fetch()", async () => {
   const reported: unknown[] = []
   const site = createHandler(
@@ -188,4 +201,11 @@ test("#1936: data the browser can't take is a 500 with no detail, reported, not 
   expect(res.status).toBe(500)
   expect(await res.text()).not.toContain('fn')
   expect(reported.length).toBe(1)
+})
+
+test('#1937: status() in a guarded client route\'s load() is the status of its __data.json', async () => {
+  const res = await guarded(({ status }) => { status(404); return { id: 'gone' } }).fetch(new Request('http://x/app/1/__data.json'))
+  expect(res.status).toBe(404)
+  const ok = await guarded(() => ({ id: '1' })).fetch(new Request('http://x/app/1/__data.json'))
+  expect(ok.status).toBe(200)
 })
