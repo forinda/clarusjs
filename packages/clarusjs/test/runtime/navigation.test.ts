@@ -576,6 +576,22 @@ test('perPage(store): reset to its initial value when the navigator attaches the
   } finally { stop(); delete g.__clAttach }
 })
 
+// #1904: a keyed perPage() store the next page sends starts from that page's value (its HTML was rendered with it), not
+// the code's: no flip when its islands attach. One the page doesn't send resets to its initial value.
+test('#1904: perPage(state(x, { key })) resets to the incoming page\'s sent value for its key', async () => {
+  const g = globalThis as { __clAttach?: (root: ParentNode, navigated?: 1) => unknown; __clSent?: Record<string, unknown> }
+  const { perPage } = await import('../../src/runtime/navigation.ts')
+  const { state } = await import('../../src/runtime/signals.ts')
+  const tab = perPage(state('a', { key: 'tab' })), other = perPage(state('x', { key: 'other' }))
+  tab.set('c'), other.set('y')
+  g.__clAttach = (root) => { if (root instanceof DocumentFragment) g.__clSent = { tab: 'b' } } // the loader reads the new page's data first
+  try {
+    await step()('swapping', { phase: 'loading' })
+    g.__clAttach(document.body, 1)
+    expect([tab.get(), other.get()]).toEqual(['b', 'x'])
+  } finally { delete g.__clAttach; delete g.__clSent }
+})
+
 // #903·7 and ·8: a view transition says its navigation's type and direction (CSS picks animations with
 // :active-view-transition-type(back)), skips under reduced motion unless asked, and names kept elements so they animate
 // as themselves.

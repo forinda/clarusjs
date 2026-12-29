@@ -382,7 +382,9 @@ if (browser) {
       if (navigated) {
         g.__clAttach = attach
         attach(document.createDocumentFragment()) // the old page's islands stop first (the loader's sweep): none sees it
-        try { batch(() => { for (const s of pages) s.set(s.initial) }) } catch (x) { reportError(x) } // the page goes on
+        // #1904: a keyed store the new page sends starts from its value (the page was rendered with it), else its initial
+        const sent = (globalThis as { __clSent?: Record<string, unknown> }).__clSent, has = (k?: string) => k != null && !!sent && Object.hasOwn(sent, k)
+        try { batch(() => { for (const s of pages as (Signal<unknown> & { k?: string })[]) s.set(has(s.k) ? sent![s.k!] : s.initial) }) } catch (x) { reportError(x) } // the page goes on
       }
       return attach(root, navigated)
     }
@@ -480,7 +482,8 @@ export function afterSwap(fn: (t: Transition) => unknown): void {
 /**
  * A store that starts again on each page: back to its initial value when the client router or fragment navigation
  * shows another page (a filter, a selection, a wizard's step), as a full page load would. It resets after the old
- * page goes and before the new page's islands attach, so neither shows the other's value. Returns the store.
+ * page goes and before the new page's islands attach, so neither shows the other's value. A keyed store the next page
+ * sends (`state(x, { key })`) starts from that page's value instead. Returns the store.
  * @example
  * ```ts
  * // stores/filter.ts

@@ -20,7 +20,7 @@ export interface ReadSignal<T> { get(): T }
 // f: 0 clean, 1 check (a source two steps up changed: pull to see), 2 dirty (recompute), 3 stopped.
 // r: recompute (derived) or run (effect); an effect has no s. d: each source read, with the value it had then (a
 // state's; v is a state's value now): a state written and written back before its readers look doesn't run them (#885 C8).
-type Node = { s?: Set<Node>; d: Map<Node, unknown>; f: number; r?: () => void; v?: unknown; p?: Node | null }
+type Node = { s?: Set<Node>; d: Map<Node, unknown>; f: number; r?: () => void; v?: unknown; p?: Node | null; /** a state's key (perPage() resets to the page's sent value, #1904) */ k?: string }
 
 let current: Node | null = null
 // The effect or derived value whose run is going on (untrack leaves it): an effect made now is that run's (an @if's
@@ -339,6 +339,7 @@ export function state<T>(initial: T, options?: { key?: string }): Signal<T> {
     s: undefined,
     v: key && sent && Object.hasOwn(sent, key) ? sent[key] as T : initial, // #836 P2: a keyed store starts from the page's value
     initial: start, // what the server renders for a shared store: never a value another request set
+    k: key,
     get() {
       read(s, s.v)
       const sc = request()
