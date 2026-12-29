@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An interactive component whose top-level element is a table part (`<tr>`, `<td>`, `<tbody>`…) is a compile error at that element: the browser moves its island wrapper out of the table, and attaching it failed (#1963).
 - Content in the tag of a component with no default slot (`<badge>new</badge>`), which fails the render, is an error at the content, naming the slots it has (#1964).
 - An `@input` or `defProps()` default that doesn't match its type is reported at the default (#1917), and an endpoint that a page at the same path answers for is a warning (#1924).
 - New compile errors show where they are written: a name declared twice (two `@input`s, an `@input` and an `@model`, `@context` or `defProps()` prop, an `@event` twice), a declared `__cl_` name, a `def*()` call that isn't a top-level declaration, and a prop default that reads the script before it runs (#1913, #1914, #1915, #1916).

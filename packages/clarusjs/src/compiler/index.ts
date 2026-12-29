@@ -299,6 +299,13 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   // Lowered as components (__cl_fills_k) after the rest, so nothing above takes them for the layout's own markup.
   if (parentFills) parsed.nodes.push(...parentFills)
   const ir = lower(parsed, options.file, source, { collapseWhitespace: options.collapseWhitespace, icon: options.icon, base: options.base, passedBound: shipping.get(parsed), passable })
+  // #1963: an island's <cl-island> wrapper isn't allowed inside a table, so the browser's parser moves it out before the
+  // table and leaves its rows behind: attach can't find them. A table part at the top is an error where it is written.
+  if (ir.stateful) {
+    const tops = (nodes: TemplateNode[]): TemplateNode[] => nodes.flatMap((n) => (n.type === 'if' ? ifBranches(n).flatMap((b) => tops(b.children)) : n.type === 'for' ? tops([...n.children, ...(n.empty ?? [])]) : [n]))
+    const part = tops(parsed.nodes).find((n) => n.type === 'element' && /^(tr|td|th|tbody|thead|tfoot|caption|col|colgroup)$/.test(n.tag))
+    if (part?.type === 'element') throw new ClarusError(`this component is an island (it has browser work), and its top-level <${part.tag}> can't sit in a table inside the island's <cl-island> wrapper: the browser moves the wrapper out of the table. Wrap the table in the island instead (put the <table> in this component), or keep the rows static and make an island of what's inside a cell`, options.file, source, part.start)
+  }
   warnings.push(...ir.warnings)
   return { ir, css, ...(css && { cssLines }), warnings, source, ...(parsed.serverScript ? { serverScript: parsed.serverScript.tag, serverEnd: parsed.serverScript.end } : {}) }
 }
