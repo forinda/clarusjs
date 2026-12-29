@@ -30,7 +30,7 @@ It's headless: the engine finds fields, decides errors and moves focus; how fiel
 - **`form(values)`** takes the form's state: a component's `state()`, or a store's (see [Shared stores](./stores.md)).
 - **`[engine]="f"`** connects it to the `<form>` around that element (the element itself here).
 - **Each field finds its own error** by the path it's bound to (`signup.email` is `email`): no path is written twice. Its message goes into the `[data-cl-message]` element of the nearest container around the field that has one (an element marked `data-cl-field`, a `label`, a `fieldset`), and the field gets `aria-invalid` and `aria-describedby` pointing at it. Put the message beside the label rather than inside it: inside, it would be read as part of the field's name.
-- **Without JavaScript** it's a plain form: the browser checks `required` and `type="email"` itself, and it posts the fields that have a `name` (give each one, as above: the binding doesn't add it) to its `action`. With JavaScript and no `submit` option, a valid form posts the same way. See [Forms without JavaScript](/guide/forms-without-js).
+- **Without JavaScript** it's a plain form: the browser checks `required` and `type="email"` itself, and it posts the fields that have a `name` to its `action`. A bound field is named by its path when it has no `name` of its own (`[(value)]="signup.email"` posts as `email`); a password, a radio and a field whose path comes from a parent aren't, so name those yourself (see [Forms without JavaScript](/guide/forms-without-js)). With JavaScript and no `submit` option, a valid form posts the same way. See [Forms without JavaScript](/guide/forms-without-js).
 
 ## Where errors come from
 
