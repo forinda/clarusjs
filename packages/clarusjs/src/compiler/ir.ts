@@ -944,7 +944,10 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       if (a.name === 'value' && tag === 'select') {
         return [
           { kind: 'prop', name: a.name, expr: a.expr, start: a.start },
-          { kind: 'event', name: 'change', expr: writeBack(a.expr, '($event.target.multiple ? Array.from($event.target.selectedOptions, (__cl_o) => __cl_o.value) : $event.target.value)', a.name, a.start), start: a.start },
+          // A pick is written as the type the bound value (or an array's first item) has (#1909): a number stays a number.
+          // ponytail: numbers only, read off the value now (an empty array's picks are text); writing each option's
+          // own bound value (as Vue keeps it on the element) is the upgrade.
+          { kind: 'event', name: 'change', expr: writeBack(a.expr, `((__cl_n) => $event.target.multiple ? Array.from($event.target.selectedOptions, (__cl_o) => __cl_n(__cl_o.value)) : __cl_n($event.target.value))(((__cl_c) => (__cl_v) => typeof __cl_c == 'number' && __cl_v.trim() && !isNaN(__cl_v) ? +__cl_v : __cl_v)([].concat(${a.expr})[0]))`, a.name, a.start), start: a.start },
           path,
         ]
       }

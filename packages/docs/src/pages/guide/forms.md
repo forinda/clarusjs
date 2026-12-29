@@ -31,6 +31,7 @@ More kinds of fields:
 - **While an input method composes text** (Japanese, Chinese, Korean…), nothing is written; the composed text is, when it's done.
 - **Modifiers** {since=0.38.0} on a text field's or a `<textarea>`'s `[(value)]`, as Vue's: `.trim` writes the text without the spaces around it (what's typed stays as typed, so a space between two words isn't lost), `.number` writes a number from a text field (text that isn't one stays a string, as in a number field), and `.lazy` writes once the field is left (`change`) instead of on each keystroke. They combine: `<textarea [(value.lazy.trim)]="bio">`. A misspelled one, or one elsewhere (a checkbox, a select, a component), is an error where it's written.
 - **A bound `<select>`'s options** (`[(value)]` or `[value]`) render `selected` on the server, so the choice shows before any JavaScript, and in a component without a script. An option without a `value` matches by its text.
+- **A `<select>` bound to a number** writes a number {since=0.43.1}: with `let size = state(2)`, picking `<option [value]="3">` writes `3`, not `"3"` (for `multiple`, by the array's first item). Bound to text, it writes text.
 - **Radios, checkboxes and number fields need a static `type`** to bind this way; a field whose `[type]` is bound (text or email) binds as text.
 
 The target is a state variable or a property path of one. A write replaces the state, copy-on-write: typing in the first field runs `form = { ...form, name: value }`. Nothing is changed in place.
