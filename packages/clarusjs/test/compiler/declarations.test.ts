@@ -29,3 +29,9 @@ test('#1914: a def* call that is not a top-level declaration is an error where i
   expect(error('<script lang="ts">\n  if (true) { let v = defModel<string>() }\n</script>\n<p>x</p>\n')).toMatch(/x\.tscl:2:23 defModel\(\) is a declaration at the top of the script/)
 })
 
+test('#1913: a prop default that reads a script constant (not set yet when props are read) is an error there', () => {
+  expect(error("<script lang=\"ts\">\n  const D = 'x'\n  const { a = D } = defProps<{ a?: string }>()\n</script>\n<p>{{ a }}</p>\n")).toBe('x.tscl:3:15 defProps(): a default is read before the script runs: "D" isn\'t set yet (use an import, or a value written in the default)')
+  expect(error("<script lang=\"ts\">\n  const D = 'x'\n  const p = defProps<{ a?: string }>(() => ({ a: D }))\n</script>\n<p>{{ p.a }}</p>\n")).toMatch(/x\.tscl:3:50 defProps\(\): a default is read before the script runs: "D"/)
+  // an earlier prop, an import and a hoisted function are fine
+  expect(() => compile("<script lang=\"ts\">\n  import { X } from './x.ts'\n  function f() { return 'y' }\n  const { a = X, b = a, c = f() } = defProps<{ a?: string; b?: string; c?: string }>()\n</script>\n<p>{{ a }}{{ b }}{{ c }}</p>\n", { file: 'x.tscl', target: 'server', clientUrl: '/x.js' })).not.toThrow()
+})
