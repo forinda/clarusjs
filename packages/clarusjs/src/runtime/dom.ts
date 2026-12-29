@@ -852,7 +852,11 @@ export function spread(ctx: Ctx, index: number, fn: () => unknown, skip: readonl
     let first = true
     effect(() => {
       const now = new Set<string>()
-      for (let [name, v] of spreadAttrs(fn(), skip, tag).set) {
+      const o = fn()
+      // A textarea's value (#1910): its property, from the next change on (the server wrote it as its content)
+      const text = tag == 'textarea' && !first && (o as { value?: unknown } | null)?.value
+      if (text != null && text !== false && (el as HTMLTextAreaElement).value !== String(text)) (el as HTMLTextAreaElement).value = String(text)
+      for (let [name, v] of spreadAttrs(o, skip, tag).set) {
         // An HTML element's attribute names are lowercase: `Title` then `title` is one attribute (#830 P7).
         if (el instanceof HTMLElement) name = name.toLowerCase()
         now.add(name)

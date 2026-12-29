@@ -1084,6 +1084,11 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         const skip = [...new Set(attrs.filter((x) => x !== a && x.kind !== 'event' && !(x.kind === 'static' && !!options.passable?.has(x) && a.kind === 'prop' && a.expr === '__cl_attrs')).map((x) => x.name.toLowerCase()))]
         const at = new ClarusError('', file, source, a.start)
         const node_ = { kind: 'attr' as const, name: '...', value: { expr: a.expr }, reactive, index: -1, tag: node.tag, skip, ...(a.expr === '__cl_attrs' ? {} : { where: `${file}:${at.line}:${at.column}` }), ...(base ? { base } : {}) }
+        // A textarea's value is its content (#1910): the spread's value, when it has one, or the text written in it
+        if (node.tag === 'textarea' && textareaValue === undefined && a.expr !== '__cl_attrs') {
+          const written = node.children.every((c) => c.type === 'text') ? decodeText(node.children.map((c) => (c as { value: string }).value).join('')) : undefined
+          if (written !== undefined || !node.children.length) textareaValue = `((__cl_s) => __cl_s?.value ?? ${JSON.stringify(written ?? '')})(${a.expr})`
+        }
         if (reactive) dynamic.push(node_)
         out.push(node_)
       } else if (a.kind === 'prop' && a.name === 'use') {

@@ -245,7 +245,8 @@ export function spreadAttrs(obj: unknown, skip: readonly string[], tag?: string)
   if (!obj || typeof obj !== 'object') return { set, dropped }
   for (const [key, value] of Object.entries(obj)) {
     const n = key.toLowerCase()
-    if (skip.includes(n) || n === 'class' || n === 'style') continue
+    // A textarea's value is its content (#1910), written there: a value attribute means nothing on it
+    if (skip.includes(n) || n === 'class' || n === 'style' || (n === 'value' && tag === 'textarea')) continue
     const why = !ATTR_NAME.test(key) ? 'not an attribute name'
       // clarusjs's own markers (data-cl-e, data-cl-a, data-cl-path…): data must not spoof the runtime's wiring.
       : n.startsWith('data-cl-') || n.startsWith('cl-') ? 'reserved for clarusjs'
