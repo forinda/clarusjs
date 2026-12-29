@@ -174,3 +174,18 @@ test("review: the shell keeps every <html> attribute, even after a quoted '>'", 
   const h = createHandler({ '/src/pages/app/index.tscl': doc }, { modes: { '/app/*': 'client' }, client: { '/app': '/r/app.js' } })
   expect(await (await h.fetch(new Request('http://x/app'))).text()).toMatch(/^<!doctype html><html data-rule="width > 800" lang="fr"><head>/)
 })
+
+test("#1936: data the browser can't take is a 500 with no detail, reported, not a rejected fetch()", async () => {
+  const reported: unknown[] = []
+  const site = createHandler(
+    { '/src/pages/app/[id].tscl': page },
+    { modes: { '/app/*': 'client' }, loaderUrl: '/l.js', routerUrl: '/r.js', client: { '/app/[id]': '/render/app-id.js' },
+      guards: { '/src/pages/app/+guard.ts': async () => ({ guard: () => {} }) },
+      data: { '/src/pages/app/[id].load.ts': async () => ({ load: () => ({ fn: () => 1 }) }) },
+      hooks: { handleError: ({ error }: { error: unknown }) => void reported.push(error) } } as never,
+  )
+  const res = await site.fetch(new Request('http://x/app/1/__data.json'))
+  expect(res.status).toBe(500)
+  expect(await res.text()).not.toContain('fn')
+  expect(reported.length).toBe(1)
+})

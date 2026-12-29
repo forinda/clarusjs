@@ -1408,8 +1408,14 @@ export function createHandler(
       }
       if (request.signal.aborted) return gone()
       if (wantsData) {
-        const data = toBrowser(props)
-        checkData(`${found.route.path} data`, props, data)
+        let data: string
+        // Data the browser can't take (a function, a class instance) is a 500, reported, as island props are (#1936)
+        try {
+          data = toBrowser(props)
+          checkData(`${found.route.path} data`, props, data)
+        } catch (err) {
+          return fail(`${dataFile}: the page's data can't be sent to the browser: ${(err as Error)?.message ?? err}`, err)
+        }
         // [build id, props] (#1043; null in dev): the router loads the page normally for data from another deploy.
         return new Response(head ? null : safeJson(`[${JSON.stringify(options.build ?? null)},${data}]`), { headers: { 'content-type': 'application/json; charset=utf-8' } })
       }
