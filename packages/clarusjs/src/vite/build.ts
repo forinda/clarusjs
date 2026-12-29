@@ -21,6 +21,16 @@ export function findClarusFiles(srcDir: string, extensions: string[] = ['.tscl']
 }
 
 /**
+ * @internal Vite reads ? and # in a module's path as a query and a hash: a component or page named with one can't be
+ * imported, or reached as a page; refused by name (#2018). `files` are under `dir`; only their own part is checked.
+ */
+export function refuseQueryNames(dir: string, files: string[]): string[] {
+  const odd = files.find((f) => /[?#]/.test(f.slice(dir.length)))
+  if (odd) throw new Error(`clarusjs: ${odd}: a file name can't hold "?" or "#" (Vite reads them as a query and a hash); rename it`)
+  return files
+}
+
+/**
  * '/' → 'index.html', '/about/team' → 'about/team/index.html', '/users/a%20b' → 'users/a b/index.html'.
  * Segments are decoded because static hosts look files up by the decoded path. A decoded segment can't add a level:
  * entries() values never contain '/' (and a page file's own name has none).
