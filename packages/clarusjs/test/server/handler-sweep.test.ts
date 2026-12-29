@@ -134,3 +134,18 @@ test('#2002 a form POST whose action throws gets the site 500 page, as a GET who
   expect(await post.text()).toContain('Oops page')
   err.mockRestore()
 })
+
+test('#2005 cookies.set: a maxAge that is not a number, or an invalid Date, is refused (not written as Max-Age=NaN)', async () => {
+  const make = (opts: object) => createHandler(
+    { '/src/pages/a.tscl': page('<p>a</p>') },
+    { modes: { '/a': 'server' }, data: { '/src/pages/a.load.ts': async () => ({ load: ({ cookies }: any) => { cookies.set('s', '1', opts); return {} } }) as never } },
+  )
+  const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+  for (const opts of [{ maxAge: Number('x') }, { maxAge: Infinity }, { expires: new Date('nope') }]) {
+    const r = await make(opts).fetch(new Request('https://x.test/a'))
+    // either refused (500) or never an invalid attribute
+    const set = r.headers.get('set-cookie') ?? ''
+    expect(set, JSON.stringify(opts)).not.toMatch(/NaN|Infinity|Invalid Date/)
+  }
+  err.mockRestore()
+})

@@ -1821,6 +1821,9 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: P
     if (host && (path !== '/' || o.domain !== undefined)) throw new Error(`cookies.set: ${name} must have path '/' and no domain (its __Host- prefix says so)`)
     // An attribute value ends at ';': one with ;, a comma, whitespace or a control character would add attributes.
     for (const [key, v] of [['path', path], ['domain', o.domain]] as const) if (v !== undefined && /[;,\s\x00-\x1f\x7f]/.test(v)) throw new Error(`cookies.set: ${key} ${JSON.stringify(v)} has a character a cookie attribute can't hold`)
+    // A lifetime that isn't one (NaN, Infinity, an invalid Date) is refused, not written as Max-Age=NaN (#2005)
+    if (o.maxAge !== undefined && !Number.isFinite(o.maxAge)) throw new Error(`cookies.set: ${name}'s maxAge ${o.maxAge} isn't a number of seconds`)
+    if (o.expires !== undefined && !(o.expires instanceof Date && Number.isFinite(o.expires.getTime()))) throw new Error(`cookies.set: ${name}'s expires isn't a valid Date`)
     let header = `; Path=${path}`
     if (o.domain) header += `; Domain=${o.domain}`
     if (o.maxAge !== undefined) header += `; Max-Age=${Math.floor(o.maxAge)}`
