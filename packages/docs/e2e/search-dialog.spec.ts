@@ -77,6 +77,26 @@ test('#1984: a page opened from search is a recent search next time; Delete or â
   await expect(dialog).toBeVisible()
 })
 
+test('#1987 review: recent searches can be removed without a keyboard: a named button outside the list clears them', async ({ page }) => {
+  await page.goto('/guide/holes')
+  let { dialog, input } = await open(page)
+  await expect(dialog.getByRole('button', { name: 'Clear recent searches' })).toHaveCount(0) // none yet
+  await input.fill('fragment navig')
+  await input.press('Enter')
+  await expect(page).toHaveURL(/\/guide\/fragment-navigation/)
+  await page.reload()
+  ;({ dialog, input } = await open(page))
+  const recent = dialog.getByRole('listbox', { name: 'Recent' }).getByRole('option')
+  await expect(recent).toHaveCount(1)
+  const clear = dialog.getByRole('button', { name: 'Clear recent searches' })
+  expect(await clear.evaluate((b) => !!b.closest('[role="listbox"]'))).toBe(false)
+  await clear.click()
+  await expect(recent).toHaveCount(0)
+  await expect(dialog.getByText('Pages you open from here show up here.')).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('td-search-recent'))).toBe('[]')
+  await expect(input).toBeFocused()
+})
+
 test('#1984: no results says so with a hint; the footer shows the keys', async ({ page }) => {
   await page.goto('/guide/holes')
   const { dialog, input } = await open(page)

@@ -306,6 +306,7 @@ export const LABELS = {
   // the search dialog's own (#1984): recent searches, its buttons and the key hints in its footer
   recentSearches: 'Recent',
   removeRecent: 'Remove from recent searches',
+  clearRecent: 'Clear recent searches',
   noRecent: 'Pages you open from here show up here.',
   noResultsHint: 'Try fewer words, or other ones.',
   clearSearch: 'Clear the search',
@@ -388,7 +389,7 @@ export type LabelKey = keyof typeof LABELS
  * bar's from #1985): optional, so a translation typed as Labels before them still compiles; English fills in.
  */
 type AddedLabel = 'exitFullScreen' | 'oneLine' | 'lines' | 'exit' | 'copyFailed'
-  | 'recentSearches' | 'removeRecent' | 'noRecent' | 'noResultsHint' | 'clearSearch' | 'cancel' | 'keySelect' | 'keyMove' | 'keyClose'
+  | 'recentSearches' | 'removeRecent' | 'clearRecent' | 'noRecent' | 'noResultsHint' | 'clearSearch' | 'cancel' | 'keySelect' | 'keyMove' | 'keyClose'
   | 'more' | 'tabBar'
 export type Labels = Record<Exclude<LabelKey, AddedLabel>, string> & Partial<Record<AddedLabel, string>>
 /** What the theme's text depends on: the site's language and its labels (a config, or the labels context). */

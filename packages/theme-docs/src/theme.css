@@ -1684,6 +1684,23 @@
     padding: 24px 16px 32px;
     font-size: var(--text-sm);
   }
+  .td-search-clear-recent {
+    display: block;
+    cursor: pointer;
+    border-style: var(--tw-border-style);
+    border-width: 0px;
+    background-color: transparent;
+    color: var(--td-muted);
+    margin: 4px auto 12px;
+    padding: 6px 10px;
+    border-radius: var(--ui-radius-sm, 4px);
+    font: inherit;
+    font-size: var(--text-sm);
+  }
+  .td-search-clear-recent:hover {
+    color: var(--td-fg);
+    text-decoration: underline;
+  }
   .td-search-foot {
     display: flex;
     align-items: center;

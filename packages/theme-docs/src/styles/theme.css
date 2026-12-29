@@ -493,6 +493,8 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--td-
 #search-results a[aria-selected="true"] :is(.td-search-icon, .td-search-text, mark) { color: inherit; }
 #search-results a[aria-selected="true"] :is(.td-search-enter, .td-search-forget), #search-results a:hover .td-search-forget { opacity: 1; }
 .td-search-empty { @apply m-0 text-muted text-center; padding: 24px 16px 32px; font-size: var(--text-sm); }
+.td-search-clear-recent { @apply block border-0 bg-transparent text-muted cursor-pointer; margin: 4px auto 12px; padding: 6px 10px; border-radius: var(--ui-radius-sm, 4px); font: inherit; font-size: var(--text-sm); }
+.td-search-clear-recent:hover { @apply text-fg; text-decoration: underline; }
 /* The keys (#1984): none on touch screens, where there is no keyboard. */
 .td-search-foot { @apply flex items-center bg-bg text-muted border-t border-rule; flex: none; gap: 16px; padding: 10px 16px; border-radius: 0 0 var(--ui-radius-lg, 12px) var(--ui-radius-lg, 12px); font-size: var(--text-xs); }
 .td-search-foot kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; margin-right: 2px; padding: 0 4px; border: 1px solid var(--td-rule); border-bottom-width: 2px; border-radius: var(--ui-radius-sm, 4px); background: var(--td-surface); font: 600 var(--text-xs) var(--mono); }

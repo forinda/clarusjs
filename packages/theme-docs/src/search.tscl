@@ -2,7 +2,7 @@
   Search: a button in the header (and Ctrl/⌘K or /) opens a modal dialog. A native <dialog>: focus stays inside it,
   Escape closes it and focus goes back. The results are grouped by page, the words found marked (#1984); arrow keys
   move through them, Enter opens one. Before typing, the pages last opened from it (kept in this browser; Delete or ✕
-  removes one). The index is the one themeDocs() writes at build time; a query fetches only the files it needs.
+  removes one, a button under them clears them). The index is the one themeDocs() writes at build time; a query fetches only the files it needs.
 --}}
 
 <script lang="ts">
@@ -48,6 +48,14 @@
     try {
       localStorage.setItem(RECENT, JSON.stringify(recent))
     } catch {} // storage off: nothing kept, search works the same
+  }
+  function clearRecent() {
+    recent = []
+    active = 0
+    try {
+      localStorage.setItem(RECENT, '[]')
+    } catch {}
+    field()?.focus()
   }
   function forget(u: string) {
     recent = recent.filter((x) => x.u !== u)
@@ -216,6 +224,9 @@
         <p class="td-search-empty" [lang]="en(props.labels, 'noResultsHint')">{{ say(props.labels, 'noResultsHint') }}</p>
       } @else if (!typed && !recent.length) {
         <p class="td-search-empty" [lang]="en(props.labels, 'noRecent')">{{ say(props.labels, 'noRecent') }}</p>
+      } @else if (!typed) {
+        {{-- Outside the listbox (an option holds no button): the way to remove them by touch, or with a screen reader --}}
+        <button type="button" class="td-search-clear-recent" (click)="clearRecent()" [lang]="en(props.labels, 'clearRecent')">{{ say(props.labels, 'clearRecent') }}</button>
       }
       <footer class="td-search-foot" aria-hidden="true">
         <span><kbd>↵</kbd> {{ say(props.labels, 'keySelect') }}</span>
