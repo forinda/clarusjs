@@ -522,7 +522,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       return out as FormError<T>[]
     },
     touched(path) { version.get(); return touchedPaths.has(path) },
-    changed(path) { return read(signal.get(), path) !== read(initial, path) },
+    changed(path) { return !same(read(signal.get(), path), read(initial, path)) }, // as dirty compares (#1930)
     get dirty() { return !same(signal.get(), initial) },
     shown(path) { version.get(); return shown(path) },
     get valid() { version.get(); return !Object.keys(errorsNow).length },
@@ -586,6 +586,8 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       touched = new WeakSet(); dirty = new WeakSet(); checked = new WeakSet(); forced.clear(); server = none(); shownAll.on = false
       signal.set(initial)
       refresh()
+      // #1930: a summary a submit showed lists errors that are gone now
+      for (const r of roots.keys()) for (const summary of r.querySelectorAll<HTMLElement>('[data-cl-summary]')) summary.hidden = true, summary.replaceChildren()
     },
     connect(el) {
       // What a connection covers: the <form> around it (or the element itself), once however many connect to it.

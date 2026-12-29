@@ -568,3 +568,11 @@ test('#1929: an engine that throws while connecting leaves the form a plain one:
   el.dispatchEvent(submit)
   expect(submit.defaultPrevented).toBe(false)
 })
+
+test('#1930: changed(path) compares as dirty does: a list toggled back to what it was is unchanged', () => {
+  const { f, v } = mount(`<form data-cl-form="0"><input data-cl-path="name"></form>`, { name: 'a', tags: [] as string[] })
+  v.set({ name: 'a', tags: ['x'] })
+  expect([f.changed('tags'), f.dirty]).toEqual([true, true])
+  v.set({ name: 'a', tags: [] })
+  expect([f.changed('tags'), f.dirty]).toEqual([false, false])
+})

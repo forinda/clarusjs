@@ -420,3 +420,14 @@ test('#1756: a failed submit fills [data-cl-summary] with a link per error and f
   expect(await f.submit()).toBe(true)
   expect(summary.hidden).toBe(true)
 })
+
+test('#1930: reset() hides and empties the summary a failed submit showed', async () => {
+  const { f } = mount()
+  document.querySelector('form')!.insertAdjacentHTML('afterbegin', '<div data-cl-summary hidden></div>')
+  const summary = document.querySelector<HTMLElement>('[data-cl-summary]')!
+  f.go('confirm')
+  expect(await f.submit()).toBe(false)
+  expect(summary.hidden).toBe(false)
+  f.reset()
+  expect([summary.hidden, summary.childElementCount]).toEqual([true, 0])
+})
