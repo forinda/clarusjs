@@ -233,3 +233,18 @@ test('#2030 review: kana with voiced marks and ー stay in their word; found by 
   expect((await search('がっこう', load)).map((r) => r.u)).toEqual(['/jp'])
   expect(marks('がっこう', 'がっこう')).toEqual([{ t: 'がっこう', m: true }])
 })
+
+test('#2031 an -es plural meets its singular (classes / class, boxes / box, matches / match, wishes / wish)', async () => {
+  const files = buildIndex([
+    { u: '/class', p: 'Binding', h: 'Binding', t: 'Bind a class to an element.' },
+    { u: '/box', p: 'Layout', h: 'Layout', t: 'Each box is a flex item.' },
+    { u: '/match', p: 'Routing', h: 'Routing', t: 'The first match wins.' },
+    { u: '/wish', p: 'Notes', h: 'Notes', t: 'One wish each.' },
+  ])
+  const load = fromFiles(files)
+  for (const [q, u] of [['classes', '/class'], ['boxes', '/box'], ['matches', '/match'], ['wishes', '/wish']]) expect((await search(q!, load)).map((r) => r.u), q).toEqual([u])
+  expect((await search('classes binding', load)).map((r) => r.u)).toEqual(['/class']) // not last: a whole word
+  expect((await search('match routing', load)).map((r) => r.u)).toEqual(['/match'])
+  expect(marks('Each box', 'boxes')).toEqual([{ t: 'Each ', m: false }, { t: 'box', m: true }])
+  expect(marks('two classes', 'class binding')).toEqual([{ t: 'two ', m: false }, { t: 'classes', m: true }])
+})

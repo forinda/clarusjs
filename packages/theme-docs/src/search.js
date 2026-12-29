@@ -48,8 +48,13 @@ export function tokens(text) {
 // Common English words, not indexed (#914·13): every page has them, so they'd only make the index bigger.
 const STOP = new Set('the and for are but not you your all can has have was with this that from its it of to in on is an as at be by or if do so we our than then there these they them into will would which when what'.split(' '))
 
-/** @param {string} word the word with a plural folded to its singular (islands → island, stories → story), as indexed */
-export const stem = (word) => word.length > 4 && word.endsWith('ies') ? word.slice(0, -3) + 'y' : word.length > 3 && /[^su]s$/.test(word) ? word.slice(0, -1) : word
+/**
+ * @param {string} word the word with a plural folded to its singular (islands → island, stories → story; classes →
+ * class, boxes → box, matches → match, wishes → wish: -es after s, x, z, ch and sh, #2031), as indexed
+ */
+export const stem = (word) => word.length > 4 && word.endsWith('ies') ? word.slice(0, -3) + 'y'
+  : word.length > 4 && /(?:[sxz]|[cs]h)es$/.test(word) ? word.slice(0, -2)
+  : word.length > 3 && /[^su]s$/.test(word) ? word.slice(0, -1) : word
 
 /** @param {string} text @returns {string[]} the words a text is indexed under: tokens, less stop words, as written */
 export const terms = (text) => tokens(text).filter((w) => !STOP.has(w))
