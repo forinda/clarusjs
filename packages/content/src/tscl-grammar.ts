@@ -61,7 +61,7 @@ export const template = {
         {
           "comment": "@import card from './card.tscl', @import type { T } from '…', @import './x.css'",
           "name": "meta.directive.import.tscl",
-          "begin": "^\\s*(@)(import)\\b",
+          "begin": "^\\x{FEFF}?\\s*(@)(import)\\b",
           "end": "$",
           "beginCaptures": {
             "1": {
@@ -88,7 +88,7 @@ export const template = {
         {
           "comment": "@event name: type (#442): what a component sends its parent; the type is optional",
           "name": "meta.directive.event.tscl",
-          "begin": "^\\s*(@)(event)\\s+([A-Za-z_$][\\w$-]*)\\s*(:)?",
+          "begin": "^\\x{FEFF}?\\s*(@)(event)\\s+([A-Za-z_$][\\w$-]*)\\s*(:)?",
           "end": "$",
           "beginCaptures": {
             "1": {
@@ -112,8 +112,23 @@ export const template = {
           ]
         },
         {
+          "comment": "@extends input (#2065): the HTML element whose attributes a component takes",
+          "match": "^\\x{FEFF}?\\s*(@)(extends)\\s+([A-Za-z][\\w-]*)\\s*$",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.keyword.tscl"
+            },
+            "2": {
+              "name": "storage.type.tscl"
+            },
+            "3": {
+              "name": "entity.name.tag.html"
+            }
+          }
+        },
+        {
           "comment": "@layout none (#456): the page renders without its folder and config layouts",
-          "match": "^\\s*(@)(layout)\\s+(none)\\s*$",
+          "match": "^\\x{FEFF}?\\s*(@)(layout)\\s+(none)\\s*$",
           "captures": {
             "1": {
               "name": "punctuation.definition.keyword.tscl"
@@ -129,7 +144,7 @@ export const template = {
         {
           "comment": "@input name: type = default and @model name: type = default (type and default may span lines) — ends at its line; a type or default that opens a bracket continues until it closes (nested rules)",
           "name": "meta.directive.input.tscl",
-          "begin": "^\\s*(@)(input|model|context)\\s+([A-Za-z_$][\\w$]*)\\s*(\\??:)",
+          "begin": "^\\x{FEFF}?\\s*(@)(input|model|context)\\s+([A-Za-z_$][\\w$]*)\\s*(\\??:)",
           "end": "$",
           "beginCaptures": {
             "1": {
@@ -158,7 +173,7 @@ export const template = {
         {
           "comment": "@type Name<T> = … and @interface Name<T> extends … { … } — ends at its line; a type or default that opens a bracket continues until it closes (nested rules)",
           "name": "meta.directive.type.tscl",
-          "begin": "^\\s*(@)(type|interface)\\s+([A-Za-z_$][\\w$]*)",
+          "begin": "^\\x{FEFF}?\\s*(@)(type|interface)\\s+([A-Za-z_$][\\w$]*)",
           "end": "$",
           "beginCaptures": {
             "1": {
@@ -182,7 +197,7 @@ export const template = {
         },
         {
           "comment": "@attrs [tag | type]: the passed attributes, placed with [...]=\"$attrs\". Not a line of text with HTML in it (#1886 review): a < only as a generic, right after a name",
-          "match": "^\\s*(@)(attrs)\\b((?:[^<\\s]|\\s(?!<)|(?<=[\\w$])<)*)$",
+          "match": "^\\x{FEFF}?\\s*(@)(attrs)\\b((?:[^<\\s]|\\s(?!<)|(?<=[\\w$])<)*)$",
           "captures": {
             "1": {
               "name": "punctuation.definition.keyword.tscl"
