@@ -125,4 +125,8 @@ test('#1985 P6: the section bar under the header: ☰ section · page opens the 
   await page.evaluate(() => scrollBy(0, 400))
   await expect(page.locator('html')).toHaveAttribute('data-bars', 'hidden')
   await expect.poll(async () => Math.round((await local.boundingBox())!.y)).toBe(0)
+  // #1987 review: opening a sheet from it brings the bars back, as an open sheet keeps them shown
+  await local.getByRole('button', { name: 'On this page' }).click()
+  await expect(sheet).toBeVisible()
+  await expect(page.locator('html')).not.toHaveAttribute('data-bars', 'hidden')
 })
