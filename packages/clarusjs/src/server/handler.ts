@@ -1064,10 +1064,14 @@ export function createHandler(
     /** Every concrete path to prerender: static routes as they are, dynamic ones from their entries(). */
     async paths() {
       const out: string[] = []
+      const seen = new Set<string>()
       for (const route of routes) {
         const mode = modeFor(route.path, modes)
         if (mode === 'server') continue
         const add = (path: string) => {
+          // A page entries() lists twice is built (and in the sitemap) once (#2015)
+          if (seen.has(path)) return
+          seen.add(path)
           out.push(path)
           // A client page's data, fetched by the router: written next to its shell.
           if (mode === 'client') { if (!guardedData(route)) out.push(path === '/' ? `/${DATA}` : `${path}/${DATA}`) }

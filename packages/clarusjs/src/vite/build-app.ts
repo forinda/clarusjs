@@ -70,6 +70,8 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     let rendering: ReturnType<typeof progress> | undefined
     const onRoute = (_: number, total: number, route: string) => (rendering ??= progress('prerendering', total, say)).tick(route)
     const { routes, readers, loaded, server } = await prerender(entry, out, manifestFile, undefined, onRoute)
+    // Pages a case-insensitive or normalising file system (macOS, Windows) would write as one file: one would be lost (#2015)
+    for (const [a, b] of fileClashes(routes)) logger.warn(`clarusjs: ${a} and ${b} are one file on macOS and Windows (names compared ignoring case and accents' encoding): one page would replace the other there; rename one`)
     rendering?.done()
     const parts = routeParts(builder.config.root, files, endpointFiles(builder.config.root, files.folders))
     const ships = mayShip(builder.config.root, files, aliases)
@@ -356,4 +358,18 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
   }
   await once()
   if (watching) watchApp(builder, () => (files.forget?.(), once()))
+}
+
+/** Pairs of built routes that name one file where names are compared ignoring case and Unicode normalisation. @internal */
+export function fileClashes(routes: string[]): [string, string][] {
+  const byKey = new Map<string, string>()
+  const out: [string, string][] = []
+  for (const route of routes) {
+    // The file the route is written to, decoded per segment as routeToFile() does (100%/%C3%A9: a literal %, then é)
+    const key = routeToFile(route).normalize('NFC').toLowerCase()
+    const first = byKey.get(key)
+    if (first === undefined) byKey.set(key, route)
+    else if (first !== route) out.push([first, route])
+  }
+  return out
 }
