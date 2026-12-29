@@ -290,3 +290,14 @@ test('#1777 review: a name with hundreds of thousands of dots is answered at onc
   expect(performance.now() - t).toBeLessThan(2000)
   expect(r.body).toEqual({ [deep]: '1', b: { c: '2' } })
 })
+
+test('#1922: a body of a type the schema can\'t read (text/plain, none given) is a 415 naming the types it reads', async () => {
+  for (const headers of [{ origin: 'https://x.test', 'content-type': 'text/plain;charset=UTF-8' }, { origin: 'https://x.test' }] as Record<string, string>[]) {
+    const r = await call('/api/users/7', { method: 'PATCH', headers, body: JSON.stringify({ name: 'a' }) })
+    expect(r.status).toBe(415)
+    expect(await r.json()).toMatchObject({ status: 415, title: 'Unsupported Media Type', accept: ['application/json', 'application/x-www-form-urlencoded', 'multipart/form-data'] })
+  }
+  // no body at all: the schema decides, as before
+  const empty = await call('/api/async', { method: 'POST', headers: { origin: 'https://x.test' } })
+  expect([empty.status, await empty.json()]).toEqual([200, { got: undefined }])
+})
