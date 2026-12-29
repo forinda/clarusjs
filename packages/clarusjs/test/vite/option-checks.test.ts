@@ -113,3 +113,10 @@ test('#1924: an endpoint a page answers for (same path, a [param] page, a catch-
     { file: 'src/pages/docs/search.ts', severity: 'warning', message: expect.stringMatching(/^its path \/docs\/search is also src\/pages\/docs\/\[\.\.\.path\]\.md's/) },
   ])
 })
+
+test('#1958: a path in site.url is reported (it is left out of every URL made from it); an origin is fine', async () => {
+  const { optionWarnings } = await import('../../src/vite/option-checks.ts')
+  const [w] = optionWarnings({ file: 'vite.config.ts', routeList: [], siteUrl: 'https://example.com/blog' })
+  expect(w?.message).toMatch(/site\.url: its path \('\/blog'\) is left out.*'https:\/\/example\.com'.*'\/blog\/'/)
+  expect(optionWarnings({ file: 'vite.config.ts', routeList: [], siteUrl: 'https://example.com/' })).toEqual([])
+})

@@ -40,8 +40,12 @@ function urlMeets(pattern: string, route: string): boolean {
 }
 
 /** `routes` and `headers` patterns that nothing matches: warnings on the config file. */
-export function optionWarnings(o: { file: string; routes?: ModeTable; headers?: Record<string, unknown> | false; routeList: string[]; publicFiles?: string[]; assetsDir?: string }): OptionProblem[] {
+export function optionWarnings(o: { file: string; routes?: ModeTable; headers?: Record<string, unknown> | false; routeList: string[]; publicFiles?: string[]; assetsDir?: string; siteUrl?: string }): OptionProblem[] {
   const out: OptionProblem[] = []
+  // #1958: site.url is the site's origin; a path in it is left out of every URL made from it (canonical, sitemap)
+  let sitePath = '/'
+  try { sitePath = o.siteUrl ? new URL(o.siteUrl).pathname : '/' } catch {}
+  if (sitePath.replace(/\/+$/, '')) out.push({ file: o.file, severity: 'warning', message: `site.url: its path ('${sitePath}') is left out of the URLs made from it: give site.url as the origin ('${new URL(o.siteUrl!).origin}') and the path as Vite's base ('${sitePath.replace(/\/?$/, '/')}')` })
   if (!o.routeList.length) return out
   for (const pattern of Object.keys(o.routes ?? {})) {
     if (!o.routeList.some((r) => routeMatches(r, pattern))) out.push({ file: o.file, severity: 'warning', message: `routes: '${pattern}' matches no page or endpoint (patterns are routes as their files name them: '/blog/*', '/account/[id]')` })

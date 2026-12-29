@@ -12,12 +12,15 @@ export type PersonInput = string | { name: string; url?: string }
 
 const thing = <T extends string>(type: T): Thing<T> => ({ '@context': 'https://schema.org', '@type': type })
 const absolute = (where: string, url: string): string => {
-  if (!/^https?:\/\//.test(url)) throw new Error(`clarusjs/seo: ${where} "${url}" is relative: JSON-LD needs absolute URLs (https://…)`)
+  if (!/^https?:\/\//i.test(url)) throw new Error(`clarusjs/seo: ${where} "${url}" is relative: JSON-LD needs absolute URLs (https://…)`)
   return url
 }
 const urls = (where: string, value: string | string[]): string | string[] => (Array.isArray(value) ? value.map((u, i) => absolute(`${where}[${i}]`, u)) : absolute(where, value))
 const date = (where: string, value: string | Date): string => {
-  if (value instanceof Date) return value.toISOString()
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) throw new Error(`clarusjs/seo: ${where} is an invalid Date`) // toISOString() would throw a RangeError naming no field (#1958)
+    return value.toISOString()
+  }
   if (Number.isNaN(Date.parse(value))) throw new Error(`clarusjs/seo: ${where} "${value}" is not a date`)
   return value
 }
@@ -53,6 +56,8 @@ export function article(a: { headline: string; datePublished: string | Date; dat
  * @see https://clarusjs.com/guide/seo#structured-data
  */
 export function breadcrumbs(steps: { name: string; url: string }[]) {
+  // An empty BreadcrumbList is an error to search engines (#1958)
+  if (!steps.length) throw new Error('clarusjs/seo: breadcrumbs([]) has no steps: a BreadcrumbList needs at least one (leave it out on a page with none)')
   return {
     ...thing('BreadcrumbList'),
     itemListElement: steps.map((s, i) => ({ '@type': 'ListItem', position: i + 1, name: s.name, item: absolute(`breadcrumbs[${i}].url`, s.url) })),

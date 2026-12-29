@@ -548,7 +548,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // request under a guard without guard answers 500); in dev it's said, once, and the page shows the failure.
       const configFile = config.configFile ? relative(root, config.configFile).split(sep).join('/') : 'vite.config.ts'
       const noEffect = [
-        ...optionWarnings({ file: configFile, routes: options.routes, headers: options.headers, routeList: appRoutes(files.pages(root).map((f) => relative(root, f).split(sep).join('/')), routeEndpointFiles(root, files.folders), files.folders), publicFiles: config.publicDir ? publicPaths(config.publicDir) : [], assetsDir: config.build?.assetsDir }),
+        ...optionWarnings({ file: configFile, routes: options.routes, headers: options.headers, routeList: appRoutes(files.pages(root).map((f) => relative(root, f).split(sep).join('/')), routeEndpointFiles(root, files.folders), files.folders), publicFiles: config.publicDir ? publicPaths(config.publicDir) : [], assetsDir: config.build?.assetsDir, siteUrl: options.site?.url }),
         ...exportProblems(root, files.folders),
         ...folderLayoutWarnings(root, files.folders, options.layouts ?? [], extensions),
         ...sharedPathWarnings(pageList, routeEndpointFiles(root, files.folders), files.folders),
