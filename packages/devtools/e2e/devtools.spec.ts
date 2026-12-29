@@ -804,3 +804,99 @@ test('the Requests tab filters by status class, with a count each', async ({ pag
   await expect(list.getByRole('button').first()).toContainText('303')
   for (const text of await list.getByRole('button').allTextContents()) expect(text).toMatch(/\b3\d\d\b/)
 })
+
+// #1986: until the dev server answers, a tab says it's loading (not empty); a failed load says so, with Retry.
+// The page's bridge is wrapped before it's set: its answers wait for a gate the test opens, or fail.
+const hold = (page: Page, mode: 'wait' | 'fail') => page.addInitScript((mode) => {
+  const w = window as unknown as { __gate: Promise<void>; __open: () => void; __opened: boolean; __fail: boolean; __bridge?: object }
+  w.__opened = false
+  w.__gate = new Promise((resolve) => { w.__open = () => { w.__opened = true; resolve() } })
+  w.__fail = mode === 'fail'
+  Object.defineProperty(window, '__clarusjsDevtools', {
+    configurable: true,
+    get: () => w.__bridge,
+    set(bridge: { call: (...a: unknown[]) => Promise<unknown>; page: () => Promise<unknown>; on: (event: string, fn: (...a: unknown[]) => void) => unknown }) {
+      const later = <T,>(answer: () => Promise<T>) => w.__gate.then(() => (w.__fail ? Promise.reject(new Error('the dev server went away')) : answer()))
+      // Live events wait for the gate too: the dev server sends every request to every panel, other tests' included
+      const on = (event: string, fn: (...a: unknown[]) => void) => bridge.on(event, (...a: unknown[]) => { if (w.__opened) fn(...a) })
+      w.__bridge = { ...bridge, on, call: (...a: unknown[]) => later(() => bridge.call(...a)), page: () => later(() => bridge.page()) }
+    },
+  })
+}, mode)
+
+test('#1986: the window says the devtools are loading until the panel has loaded', async ({ page }) => {
+  // The panel's page held back: the window says so meanwhile
+  let release!: () => void
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/__clarusjs/devtools/', async (route) => { await held; await route.continue() })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'clarusjs devtools' }).click()
+  const drawer = page.getByRole('complementary', { name: 'clarusjs devtools' })
+  await expect(drawer.getByRole('status')).toHaveText('Loading the devtools…')
+  release()
+  await expect(panelOf(page).getByRole('tab', { name: 'Page' })).toBeVisible()
+  await expect(drawer.getByRole('status')).toBeHidden()
+})
+
+test('#1986: Page, Routes and Requests say they are loading until the first answer, never "No …"', async ({ page }) => {
+  await hold(page, 'wait')
+  const panel = await open(page)
+  await expect(panel.getByRole('status').filter({ hasText: 'Loading components…' })).toBeVisible()
+  await expect(panel.getByText('No components on this page.')).toBeHidden()
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  await expect(panel.getByRole('status').filter({ hasText: 'Loading routes…' })).toBeVisible()
+  await panel.getByRole('tab', { name: 'Requests' }).click()
+  await expect(panel.getByRole('status').filter({ hasText: 'Loading requests…' })).toBeVisible()
+  await expect(panel.getByText('No requests yet: load a page or call an endpoint.')).toBeHidden()
+  await page.evaluate(() => (window as unknown as { __open: () => void }).__open())
+  await expect(panel.getByRole('list', { name: 'Requests' })).toBeVisible()
+  await expect(panel.getByText(/Loading requests…/)).toBeHidden()
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  await expect(panel.getByRole('list', { name: 'Routes' }).getByRole('button', { name: /^\/api\/ping/ })).toBeVisible()
+  await panel.getByRole('tab', { name: 'Page' }).click()
+  await expect(tree(page)).toBeVisible()
+})
+
+test('#1987 review: a request made after a failed load shows once after Retry', async ({ page }) => {
+  await hold(page, 'fail')
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Requests' }).click()
+  await page.evaluate(() => (window as unknown as { __open: () => void }).__open())
+  const alert = panel.locator('.requests-tab').getByRole('alert')
+  await expect(alert).toContainText("Couldn't load the requests")
+  // A live request meanwhile: it comes as an event, and it's in the history Retry reads
+  // A path no other test (or earlier run) asks for: the dev server sends every request to every panel, and keeps them
+  const path = `/nowhere-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  await page.evaluate((path) => fetch(path), path)
+  const pings = panel.locator('.requests-tab .dt-row').filter({ hasText: `GET ${path}` })
+  await expect(pings).toHaveCount(1)
+  await page.evaluate(() => { (window as unknown as { __fail: boolean }).__fail = false })
+  await alert.getByRole('button', { name: 'Retry' }).click()
+  await expect(alert).toBeHidden()
+  await expect.poll(() => panel.locator('.requests-tab .dt-row').count()).toBeGreaterThan(1) // the history arrived: the page's own request too
+  await expect(pings).toHaveCount(1)
+})
+
+test('#1986: a failed load says what failed, and Retry loads it', async ({ page }) => {
+  await hold(page, 'fail')
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  await page.evaluate(() => (window as unknown as { __open: () => void }).__open())
+  const alert = panel.locator('.routes-tab').getByRole('alert')
+  await expect(alert).toContainText("Couldn't load the routes: the dev server went away")
+  await page.evaluate(() => { (window as unknown as { __fail: boolean }).__fail = false })
+  await alert.getByRole('button', { name: 'Retry' }).click()
+  await expect(panel.getByRole('list', { name: 'Routes' }).getByRole('button', { name: /^\/api\/ping/ })).toBeVisible()
+  await expect(alert).toBeHidden()
+  // Page and Requests the same
+  await panel.getByRole('tab', { name: 'Requests' }).click()
+  const requests = panel.locator('.requests-tab').getByRole('alert')
+  await expect(requests).toContainText("Couldn't load the requests: the dev server went away")
+  await requests.getByRole('button', { name: 'Retry' }).click()
+  await expect(requests).toBeHidden()
+  await panel.getByRole('tab', { name: 'Page' }).click()
+  const comps = panel.locator('.page-tab').getByRole('alert')
+  await expect(comps).toContainText("Couldn't read the page: the dev server went away")
+  await comps.getByRole('button', { name: 'Retry' }).click()
+  await expect(tree(page)).toBeVisible()
+})

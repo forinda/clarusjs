@@ -69,12 +69,30 @@
     bridge()?.openInEditor(file)
   }
 
+  // #1986: the requests made before the panel opened: until they arrive, the list says it's loading; a failed
+  // read says why, with Retry. The history takes the list's place (#1987 review): it holds every request sent as an
+  // event before it (the reply and the events share Vite's one HMR socket, in order, and the server reads the history
+  // as it replies), so a request that came live meanwhile shows once; the ones after it come as events.
+  let loaded = state(false)
+  let failed = state('')
+  async function loadEarlier() {
+    const dt = bridge()
+    if (!dt) return
+    let history: Trace[]
+    try { history = await dt.call<Trace[]>('traces') } catch (err) { failed = (err as Error).message; return }
+    rows = []
+    selected = -1
+    add(history)
+    failed = ''
+    loaded = true
+  }
+
   if (browser) {
     const dt = bridge()
     if (!dt) alone = true
     else {
       dt.on(EVENTS.trace, (trace) => add([trace as Trace]))
-      dt.call<Trace[]>('traces').then((all) => add(all), () => {})
+      void loadEarlier()
     }
   }
 </script>
@@ -95,7 +113,11 @@
   </div>
   <div class="dt-md" [data-open]="chosen ? '' : null">
   <div class="dt-md-list">
-  @if (!rows.length && !alone) {
+  @if (failed) {
+    <div class="dt-failed" role="alert"><p>Couldn't load the requests: {{ failed }}</p><button type="button" class="dt-btn" (click)="loadEarlier()">Retry</button></div>
+  } @else if (!loaded && !alone && !rows.length) {
+    <p class="dt-loading" role="status">Loading requests…</p>
+  } @else if (!rows.length && !alone) {
     <p class="dt-empty">No requests yet: load a page or call an endpoint.</p>
   } @else if (!shownRows.length && !alone) {
     <p class="dt-empty">{{ query ? `No ${klass === 'all' ? '' : klass + ' '}request matches "${query}"` : `No ${klass} requests` }}</p>
