@@ -50,7 +50,7 @@ The site's root keeps its slash (`/`, or `/docs/` under a base). Write internal 
 
 ## Sitemap and robots.txt
 
-With `site.url` set, `vite build` writes `sitemap.xml` and `robots.txt` on its own. `robots.txt` allows every crawler and points at the sitemap, unless `public/robots.txt` exists. The sitemap lists every static page, under the site URL and the base.
+With `site.url` set, `vite build` writes `sitemap.xml` and `robots.txt` on its own. `robots.txt` allows every crawler and points at the sitemap, unless `public/robots.txt` exists. Crawlers read `robots.txt` only at the root of a host: under a base such as `/docs/` it's written at `/docs/robots.txt`, so copy it (or its `Sitemap:` line) to the root of the site that serves `/docs/`. A page with `<meta name="robots" content="noindex">` (or `content="none"`) is left out of the sitemap; one in a comment doesn't count {since=0.43.1}. The sitemap lists every static page, under the site URL and the base.
 
 **Dates.** Each page's `lastmod` is its source file's last commit (`.tscl` or Markdown). CI usually clones shallowly, which gives every page the latest commit's date: fetch the full history (`fetch-depth: 0` on GitHub Actions) for exact dates. A page whose content changes without a commit to its file (it reads data, say) sets its own date:
 

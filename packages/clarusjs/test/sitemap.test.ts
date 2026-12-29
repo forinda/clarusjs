@@ -130,6 +130,9 @@ test('review: route patterns with special characters, and noindex written any va
   w('src/pages/blog/[slug].tscl', '@input slug: string\n<p>{{ slug }}</p>')
   w('src/pages/blog/[slug].load.ts', 'export const entries = () => [{ slug: "a" }]\nexport const load = ({ params }: { params: { slug: string } }) => ({ slug: params.slug })\n')
   w('src/pages/quiet.tscl', '<p>quiet</p>')
+  // #1957: content="none" is noindex too; a commented-out noindex is no noindex
+  w('src/pages/hush.tscl', '<html><head><meta name="robots" content="none"></head><body>h</body></html>')
+  w('src/pages/draft-note.tscl', '<html><head><!-- <meta name="robots" content="noindex"> --></head><body>d</body></html>')
   w('src/pages/404.tscl', '<html><head><title>Not found</title></head><body><a href="blog/a">a post</a></body></html>')
   w('src/head.ts', "export const transformHead = (head: string, page: { route: string }) => page.route === '/quiet' ? head + \"<meta name='robots' content=noindex>\" : head\n")
   mkdirSync(resolve(root, 'node_modules'))
@@ -138,6 +141,10 @@ test('review: route patterns with special characters, and noindex written any va
   const xml = readFileSync(resolve(root, 'dist/client/sitemap.xml'), 'utf8')
   expect(xml).toContain('<loc>https://example.com/blog/a</loc>') // the CDN base serves assets; pages stay at the root
   expect(xml).not.toContain('quiet')
+  expect(xml).not.toContain('hush')
+  expect(xml).toContain('<loc>https://example.com/draft-note</loc>')
+  // #1957: robots.txt points at the sitemap where it is, on the site, not on the CDN
+  expect(readFileSync(resolve(root, 'dist/client/robots.txt'), 'utf8')).toContain('Sitemap: https://example.com/sitemap.xml')
   expect(readFileSync(resolve(root, 'dist/client/404.html'), 'utf8')).toContain('<a href="/blog/a">a post</a>')
 }, 120_000)
 
