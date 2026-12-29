@@ -1832,7 +1832,8 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: P
     header += `; SameSite=${({ lax: 'Lax', strict: 'Strict', none: 'None' } as const)[o.sameSite ?? 'lax']}`
     // Secure unless the Vite dev server answers: never guessed from the request's URL, which behind a proxy can be
     // http://localhost in production. (Browsers accept Secure cookies on http://localhost, so vite preview works.)
-    if (o.secure ?? (prefixed || o.partitioned || !dev)) header += '; Secure'
+    // and SameSite=None in dev too: browsers drop it without Secure (#2006)
+    if (o.secure ?? (prefixed || o.partitioned || o.sameSite === 'none' || !dev)) header += '; Secure'
     if (o.partitioned) header += '; Partitioned'
     if (o.priority) header += `; Priority=${({ low: 'Low', medium: 'Medium', high: 'High' } as const)[o.priority]}`
     // encoded now, signed or not: a value that can't be (a lone surrogate) throws in set(), not in a promise

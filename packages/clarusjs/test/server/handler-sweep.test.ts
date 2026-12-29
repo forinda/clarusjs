@@ -149,3 +149,12 @@ test('#2005 cookies.set: a maxAge that is not a number, or an invalid Date, is r
   }
   err.mockRestore()
 })
+
+test('#2006 cookies.set(sameSite: none) in dev still carries Secure (browsers drop SameSite=None without it; localhost takes Secure)', async () => {
+  const h = createHandler(
+    { '/src/pages/a.tscl': page('<p>a</p>') },
+    { dev: true, modes: { '/a': 'server' }, data: { '/src/pages/a.load.ts': async () => ({ load: ({ cookies }: any) => { cookies.set('embed', '1', { sameSite: 'none' }); return {} } }) as never } },
+  )
+  const r = await h.fetch(new Request('http://localhost:5173/a'))
+  expect(r.headers.get('set-cookie')).toContain('SameSite=None; Secure')
+})
