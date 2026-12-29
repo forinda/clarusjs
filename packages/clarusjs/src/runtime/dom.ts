@@ -9,8 +9,8 @@ import { afterWiring, batch, currentOwner, effect, onDispose, scope, state, untr
 // while it wires (#1301 P5). @internal
 export const detached = (fn: () => void): (() => void) => within(null, () => scope(() => keepSlots(fn)))
 
-/** @internal Compiled components call this; apps don't. */
-export type Hole = { start: Comment; end: Comment }
+/** @internal Compiled components call this; apps don't. A hole's markers; `more`: its other copies (#1962: content a component places at two <slot>s). */
+export type Hole = { start: Comment; end: Comment; more?: Hole[] }
 /** @internal Compiled components call this; apps don't. */
 export type Block = { start: Comment; end: Comment; k: number }
 type Range = { start: Comment; end: Comment }
@@ -140,7 +140,9 @@ function scan(ctx: Ctx): Scan {
     else if (data === ']' && open.length) {
       const o = open.pop()!
       const parent = open[open.length - 1]
-      if (o.kind === '') holes[o.index] = { start: o.start, end: c }
+      // A hole twice (#1962: slot content placed twice): its copies go with the first, so text() updates each.
+      // ponytail: blocks and lists placed twice still wire their last copy only (the copies would each need a scope)
+      if (o.kind === '') { const h = { start: o.start, end: c }; holes[o.index] ? (holes[o.index]!.more ||= []).push(h) : (holes[o.index] = h) }
       else if (o.kind === 'b') blocks[o.index] = { start: o.start, end: c, k: o.k }
       else if (o.kind === 'f') fors[o.index] = { start: o.start, end: c, rows: o.rows, empty: o.empty }
       else if (o.kind === 'c') regions[o.index] = { start: o.start, end: c }
@@ -684,8 +686,8 @@ export function forBlock(
 export type Lazy = { on: string[]; deps: () => void; sel: [ReadSignal<unknown>, (item: any) => unknown][] }
 
 /** Keep exactly one text node between the hole's markers, set to `fn()`. @internal */
-export function text(hole: Hole, fn: () => unknown): void {
-  effect(() => {
+export function text(first: Hole, fn: () => unknown): void {
+  for (const hole of [first, ...(first.more ?? [])]) effect(() => {
     const value = fn()
     const s = display(value)
     const first = hole.start.nextSibling
