@@ -416,11 +416,22 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
     const opt = options.optimistic
     let done = (_ok: boolean) => {}
     if (opt) {
-      const key = typeof opt.key == 'function' ? opt.key(input) : opt.key
-      const e = entryOf(key)
+      // #1920: a key() or update() that throws fails the call (error, onError; run() resolves undefined) before the
+      // key's count of edits is raised, and the next queued call isn't held
+      let key: unknown[], e: Entry, next: unknown
+      try {
+        key = typeof opt.key == 'function' ? opt.key(input) : opt.key
+        e = entryOf(key)
+        next = opt.update(e.value, input)
+      } catch (x) {
+        turn()
+        group(() => error.set(x))
+        settled(options, false, undefined, x, input)
+        return Promise.reject(x)
+      }
       if (!e.o) { e.b = e.has ? [e.value] : undefined; e.k = false }
       e.o = (e.o ?? 0) + 1
-      store(e, opt.update(e.value, input), ++e.seq)
+      store(e, next, ++e.seq)
       release(e)
       done = (ok) => { e.k ||= ok; if (--e.o!) return; e.k || !e.b ? invalidate(key) : store(e, e.b[0], ++e.seq) }
     }

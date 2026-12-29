@@ -91,3 +91,31 @@ test('key may be a function of the input', async () => {
   await flush()
   expect(r.value).toBe(1)
 })
+
+test("#1920: an update() or key() that throws: run() resolves undefined, error and onError get it, later rollbacks still work", async () => {
+  const name = uniq()
+  const r = resource(async () => 10, { key: () => [name] })
+  await flush()
+  const errors: unknown[] = []
+  let fail: 'update' | 'key' | 'call' | undefined = 'update'
+  const save = action(async () => { if (fail === 'call') throw new Error('server said no') }, {
+    concurrency: 'queue',
+    onError: (e) => void errors.push(e),
+    optimistic: {
+      key: () => { if (fail === 'key') throw new Error('bad key'); return [name] },
+      update: (v: number | undefined) => { if (fail === 'update') throw new Error('bad update'); return (v ?? 0) + 1 },
+    },
+  })
+  expect(await save.run()).toBeUndefined()
+  expect(String(save.error)).toBe('Error: bad update')
+  fail = 'key'
+  await expect(save.runAsync()).rejects.toThrow('bad key')
+  expect(r.value).toBe(10)
+  fail = 'call' // a later failing edit is still rolled back (the key's count isn't left raised), and the queue isn't held
+  const p = save.run()
+  expect(r.value).toBe(11)
+  await p
+  await flush()
+  expect(r.value).toBe(10)
+  expect(errors.map(String)).toEqual(['Error: bad update', 'Error: bad key', 'Error: server said no'])
+})
