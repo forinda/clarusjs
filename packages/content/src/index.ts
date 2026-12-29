@@ -727,8 +727,12 @@ const HTML_TAGS = new Set('a abbr address area article aside audio b base bdi bd
 function autoImports(body: string, dirs: string[], root: string, file: string, imported: Set<string>): string[] {
   const out: string[] = []
   const seen = new Set(imported)
-  const text = body.replace(new RegExp(CODE.source, 'g'), '')
-  for (const [, name] of text.matchAll(new RegExp(UNESCAPED.source + /<([A-Za-z][\w-]*)/.source, 'g'))) {
+  // Not in code, an HTML comment or a script or style (#2050), found in one pass so each is read where the page has it
+  // (#2050 review): the leftmost wins, so <!-- in code or a script's string starts no comment, nor does an escaped
+  // \<!--, and an unclosed one hides nothing. A tag's name ends at a space, / or > (<Jane.Doe@example.com> and
+  // <HTTPS://example.com> are autolinks).
+  const text = body.replace(new RegExp(`${CODE.source}|${UNESCAPED.source}<!--[\\s\\S]*?-->|<(script|style)\\b[^>]*>[\\s\\S]*?<\\/\\3>`, 'gi'), '')
+  for (const [, name] of text.matchAll(new RegExp(UNESCAPED.source + /<([A-Za-z][\w-]*)(?=[\s/>]|$)/.source, 'g'))) {
     if (seen.has(name!) || HTML_TAGS.has(name!)) continue
     seen.add(name!)
     const kebab = name!.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())

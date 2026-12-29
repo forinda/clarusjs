@@ -55,3 +55,27 @@ test('#1683: an escaped \\<Name\\> is text: no import, no error, and it renders 
   // An escaped backslash before it leaves the tag a tag
   expect(imports(page('A path: C:\\\\<counter />\n'))).toEqual(["@import counter from '/src/components/counter.tscl'"])
 })
+
+test('#2050 an autolink is a link, not a component tag: an email or URL starting with capitals', () => {
+  const out = page('Write to <Jane.Doe@example.com>, or see <HTTPS://example.com/Docs> and <Mailto:x@y.z>.\n')
+  expect(out).toContain('href="mailto:Jane.Doe&#64;example.com"') // @ written as the template reads it
+  expect(out).toContain('href="HTTPS://example.com/Docs"')
+  expect(imports(out)).toEqual([])
+})
+
+test('#2050 a component tag inside an HTML comment is neither imported nor checked', () => {
+  expect(() => page('<!-- TODO: bring back <OldWidget /> -->\n\nText\n')).not.toThrow()
+  expect(imports(page('<!--\n<counter />\n-->\n\nText\n'))).toEqual([])
+  expect(imports(page('<!-- note --> <counter />\n'))).toEqual(["@import counter from '/src/components/counter.tscl'"]) // after one, as before
+  expect(() => page('<Unknown />\n')).toThrow(/<Unknown> is not a component/) // a real tag still is
+})
+
+test('#2050 review: comments are found where Markdown has them: not in a script\'s string, an escaped \\<!--, or code', () => {
+  const counter = ["@import counter from '/src/components/counter.tscl'"]
+  expect(imports(page('<script inline>const marker = "<!--";</script>\n\n<counter />\n'))).toEqual(counter)
+  expect(imports(page('Write \\<!-- as text.\n\n<counter />\n'))).toEqual(counter)
+  expect(imports(page('An unclosed <!-- comment\n\n<counter />\n'))).toEqual(counter) // not to the end of the page
+  expect(imports(page('<!-- a `quoted --> <counter />\n'))).toEqual(counter) // the comment ends at its -->, code or not
+  expect(imports(page('`<!--` in code\n\n<counter />\n'))).toEqual(counter)
+  expect(imports(page('<!-- <counter /> -->\n'))).toEqual([])
+})
