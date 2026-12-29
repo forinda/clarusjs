@@ -120,12 +120,12 @@ test('#33: the manifest marks client routes and leaves data files out', () => {
 // 2,016 B (was 2,000): on a first load, a guarded client route's data redirect goes to its target (#1545): 1,986 B before,
 // 2,008 B after, approved by the maintainer, 2026-12-16.
 // 1,976 → 1,986 B, approved by the maintainer, 2026-12-15 (cap 2,000 B).
-test('size budget: the client router stays within 2,963 B gzip', async () => {
+test('size budget: the client router stays within 2,975 B gzip', async () => {
   const { gzipSync } = await import('node:zlib')
   const shell = readFileSync(resolve(root, 'dist/client/app/index.html'), 'utf8')
   const router = /<script type="module" src="([^"]+)"><\/script><\/head>/.exec(shell)![1]!
   const size = gzipSync(readFileSync(resolve(root, 'dist/client', router.slice(1))), { level: 9 }).length
-  expect(size, `${size} B gzip`).toBeLessThanOrEqual(2963) // 2,963 (was 2,956), batch 99 review fixes (#1982), approved by the maintainer, 2026-12-29. Before: 2,956 (was 2,861), batch 99 (#1946: Back within the page shown stays on it), approved by the maintainer, 2026-12-29: measures 2,956 B. Before: 2,861 (was 2,624), batch 98 (the probe-sweep fixes, #1887–#1976), approved by the maintainer, 2026-12-29: measures 2,861 B. Before: 2,624 (was 2,592), batch 95 (#1043: a client route's data from another deploy loads the page normally), approved by the maintainer, 2026-12-28: measures 2,617
+  expect(size, `${size} B gzip`).toBeLessThanOrEqual(2975) // 2,975 (was 2,963), batch 104 (the second audit sweep's Vite, server, deploy and devtools fixes, #1992–#2060), approved by the maintainer, 2026-12-30: measures 2,975 B (#1992: a route's data fetched on the page's own origin). Before: 2,963 (was 2,956), batch 99 review fixes (#1982), approved by the maintainer, 2026-12-29. Before: 2,956 (was 2,861), batch 99 (#1946: Back within the page shown stays on it), approved by the maintainer, 2026-12-29: measures 2,956 B. Before: 2,861 (was 2,624), batch 98 (the probe-sweep fixes, #1887–#1976), approved by the maintainer, 2026-12-29: measures 2,861 B. Before: 2,624 (was 2,592), batch 95 (#1043: a client route's data from another deploy loads the page normally), approved by the maintainer, 2026-12-28: measures 2,617
 })
 
 test('review: an island with a bracketed file name inside a client page points at its real chunk', async () => {
