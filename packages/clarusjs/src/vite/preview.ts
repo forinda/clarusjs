@@ -56,7 +56,8 @@ export function configurePreview(server: PreviewServer): () => void {
     if (inBase !== undefined) {
       // A built page wins; anything else (assets, /x.css) falls through to Vite's static files.
       const file = resolve(outDir, `.${inBase.replace(/\/?$/, '/')}index.html`)
-      if (file.startsWith(outDir + sep) && existsSync(file)) req.url = base + file.slice(outDir.length + 1).replace(/\\/g, '/')
+      // Escaped again for Vite's static files, which decode it: a param holding %20 (a file named a%20b) stays one (#2014)
+      if (file.startsWith(outDir + sep) && existsSync(file)) req.url = base + file.slice(outDir.length + 1).split(/[\\/]/).map(encodeURIComponent).join('/')
       precompressed(req, res, outDir, base)
     }
     // _headers, as the hosts that read it and `clarusjs serve` apply it.
