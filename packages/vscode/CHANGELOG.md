@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New compile errors show where they are written: a name declared twice (two `@input`s, an `@input` and an `@model`, `@context` or `defProps()` prop, an `@event` twice), a declared `__cl_` name, a `def*()` call that isn't a top-level declaration, and a prop default that reads the script before it runs (#1913, #1914, #1915, #1916).
 - `@attrs` and `$attrs`: the directive is completed, highlighted (its type as TypeScript) and has a snippet; `defAttrs()` accepts any element or type.
 - Moving the cursor in a large component no longer runs the whole lint again for its quick fixes: findings are reused while the text is the same (#877).
 - Semantic tokens fall back to the template grammar's colours (`semanticTokenScopes`): a binding's name keeps the attribute colour and `{{ }}` the embedded colour in themes without their own semantic rules, instead of a variable's and a macro's (#880).
