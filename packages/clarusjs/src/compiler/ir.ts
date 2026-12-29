@@ -914,8 +914,11 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       // picking the radio writes that value (as Vue's v-model on radios).
       // Radios, checkboxes and number fields bind differently: that needs a static type. A bound [type] (text or email,
       // a field component's prop) binds as text.
-      const typeAttr = node.attrs.find((x) => x.kind === 'static' && x.name === 'type')
-      const inputType = typeAttr?.kind === 'static' && typeof typeAttr.value === 'string' ? typeAttr.value.toLowerCase() : 'text' // types are case-insensitive
+      // as the browser reads it: the name and value case-insensitive, character references decoded (#1932 review)
+      const typeAttr = node.attrs.find((x) => x.kind === 'static' && x.name.toLowerCase() === 'type')
+      const inputType = typeAttr?.kind === 'static' && typeof typeAttr.value === 'string' ? (decodeText(typeAttr.value) ?? typeAttr.value).trim().toLowerCase() : 'text'
+      // #1932: a file field's value is the browser's (C:\fakepath\name); a script may only clear it
+      if (inputType === 'file' && a.name === 'value') fail('[(value)] on <input type="file">: a file field can\'t be bound two ways (its value is a fake path); read its files in (change)="files = $event.target.files", or use clarusjs/forms, which posts them', a.start)
       const path = { kind: 'prop' as const, name: 'data-cl-path', expr: modelPath(a.expr, modelNames), start: a.start }
       if (mods.length) {
         const wrong = mods.find((m) => !['trim', 'number', 'lazy'].includes(m))

@@ -567,7 +567,14 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
         }
         const sent = untrack(() => signal.get())
         const values = computed(typed(sent))
-        const answer = await options.submit?.(values as never, (parsed ? parsed[1] : values) as never)
+        let answer: void | { errors?: Record<string, string> }
+        try {
+          answer = await options.submit?.(values as never, (parsed ? parsed[1] : values) as never)
+        } catch (x) {
+          // #1932: it failed (offline, a 500): the form says so, as for a schema that throws, and the error is reported
+          console.error('[clarusjs] form submit failed', x)
+          answer = { errors: { '': options.messages?.submit ?? "The form couldn't be sent. Try again." } }
+        }
         // Errors for values changed while the server answered are about values no longer there: dropped.
         const now = untrack(() => signal.get())
         const errors = Object.entries(answer?.errors ?? {}).filter(([path]) => !path || read(now, path) === read(sent, path))

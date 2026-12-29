@@ -83,7 +83,7 @@ const FACTORY_DOCS: [string, string][] = [
 
 const SIGNAL_CALLS = new Set(['state', 'derived', 'shared'])
 // form()'s messages keys besides paths (clarusjs/forms' FLAGS, then its form-level messages)
-const FLAGS = "'valueMissing' | 'typeMismatch' | 'patternMismatch' | 'tooLong' | 'tooShort' | 'rangeUnderflow' | 'rangeOverflow' | 'stepMismatch' | 'badInput' | 'schema' | 'step'"
+const FLAGS = "'valueMissing' | 'typeMismatch' | 'patternMismatch' | 'tooLong' | 'tooShort' | 'rangeUnderflow' | 'rangeOverflow' | 'stepMismatch' | 'badInput' | 'schema' | 'step' | 'submit'"
 type N = { type: string; start: number; end: number; [key: string]: any }
 
 /**

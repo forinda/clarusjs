@@ -36,7 +36,7 @@ description: "Every directive and binding in .tscl templates, on one page."
 | `[class.name]="on"`, `[class]="expr"` | toggle one class; or bind a class to a string, an object (its truthy keys) or an array, merged with `class="…"` | [Attributes](/guide/attributes#class) |
 | `[style.prop]="v"`, `[style]="expr"` | set one property (`[style.--accent]`, `[style.font-size]`); or bind a style to a string or an object, merged with `style="…"` | [Attributes](/guide/attributes#style) |
 | `[...]="attrs"` | set every key of an object as an attribute (written attributes win); on a component tag, as props | [Attributes](/guide/attributes#spread) |
-| `[(value)]="x"`, `[(checked)]="x"` | bind a field two ways (`<input>`, `<textarea>`, `<select>`, a checkbox, a radio group) | [Forms](/guide/forms#native-fields) |
+| `[(value)]="x"`, `[(checked)]="x"` | bind a field two ways (`<input>`, `<textarea>`, `<select>`, a checkbox, a radio group); not a file field, whose files `(change)` reads | [Forms](/guide/forms#native-fields) |
 | `[engine]="f"` | connect a [`form()`](/reference/forms#form) engine to a `<form>` (or a part of one): validation, errors on their fields, submit | [Form validation](/guide/form-validation#a-form-with-the-engine) |
 | `[use]="fn"`, `[use]="[a, b]"` | run `fn(element)` in the browser once the island attaches; the function it returns runs when the element goes | [Events](/guide/events#on-an-element-use) |
 | `(event)="handler"` | handle an event (islands); on a component, one of its events (`$event`, `$info`) | [Events](/guide/events) |

@@ -47,7 +47,8 @@ export type FormOptions<T, Out = NoSchema, Y extends boolean = false> = FormBase
   typed?: Y
   /**
    * Called once everything is valid, with the values as typed and `parsed`, the schema's output for them (trimmed,
-   * coerced, defaulted; the values themselves without a schema). May return server errors by path.
+   * coerced, defaulted; the values themselves without a schema). May return server errors by path. One that throws or
+   * rejects is reported and shows `messages.submit` (or "The form couldn't be sent. Try again.") as a form-level error.
    */
   // parsed: the schema's output with a schema (Out inferred from it, unknown included), else the values as sent
   submit?: Submit<Y extends true ? NoInfer<Typed<T>> : T, NoInfer<[Out] extends [NoSchema] ? (Y extends true ? Typed<T> : T) : Out>>

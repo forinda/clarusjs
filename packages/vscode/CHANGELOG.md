@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `[(value)]` on `<input type="file">` is an error at the binding: a file field's value is a fake path; read its files in `(change)` (#1932).
 - `@input name?: Type` (an optional input without a default) is highlighted as a directive and checked as optional (#1918).
 - An interactive component whose top-level element is a table part (`<tr>`, `<td>`, `<tbody>`…) is a compile error at that element: the browser moves its island wrapper out of the table, and attaching it failed (#1963).
 - Content in the tag of a component with no default slot (`<badge>new</badge>`), which fails the render, is an error at the content, naming the slots it has (#1964).

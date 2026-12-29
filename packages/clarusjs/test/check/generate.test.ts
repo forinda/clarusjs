@@ -1292,7 +1292,7 @@ test('#1758: form() messages keys are the values\' paths, the validity flags, sc
     'src/a.tscl': `<script lang="ts">
   import { form } from 'clarusjs/forms'
   let order = state({ customer: { email: '' }, lines: [{ item: '' }] })
-  const f = form(order, { messages: { 'customer.email': 'a', 'lines.0.item': 'b', valueMissing: 'c', schema: 'd', step: 'e', 'customer.emial': 'x', valueMising: 'y' } })
+  const f = form(order, { messages: { 'customer.email': 'a', 'lines.0.item': 'b', valueMissing: 'c', schema: 'd', step: 'e', submit: 'f', 'customer.emial': 'x', valueMising: 'y' } })
   let free: any = state({})
   const g = form(free, { messages: { anything: 'ok' } })
 </script>
@@ -1301,8 +1301,8 @@ test('#1758: form() messages keys are the values\' paths, the validity flags, sc
 `,
   })
   expect(errors).toEqual([
-    expect.stringMatching(/^src\/a\.tscl:4:126 Object literal may only specify known properties, and ''customer\.emial'' does not exist/),
-    expect.stringMatching(/^src\/a\.tscl:4:149 .*'valueMising'/),
+    expect.stringMatching(/^src\/a\.tscl:4:139 Object literal may only specify known properties, and ''customer\.emial'' does not exist/),
+    expect.stringMatching(/^src\/a\.tscl:4:162 .*'valueMising'/),
   ])
 })
 
