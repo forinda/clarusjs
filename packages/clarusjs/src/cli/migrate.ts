@@ -253,7 +253,7 @@ function scriptForm(source: string, file: string): { code: string; notes: string
   const modelDefault = (m: (typeof models)[number]) => (m.default !== undefined ? `() => ${/^\{/.test(m.default) ? `(${m.default})` : m.default}` : '')
   if (js) {
     if (inputs.length) {
-      const lines = inputs.map((i) => { const d = proseOf(i.doc); return `   * @property {${i.type}} ${i.default !== undefined ? `[${i.name}]` : i.name}${d ? ` - ${d}` : ''}` })
+      const lines = inputs.map((i) => { const d = proseOf(i.doc); return `   * @property {${i.type}} ${i.default !== undefined || i.optional ? `[${i.name}]` : i.name}${d ? ` - ${d}` : ''}` })
       decl.push(`/**\n   * @typedef {object} ${propsType}\n${lines.join('\n')}\n   */`, `/** @type {${propsType}} */`, `const props = defProps(${defaultsOf(inputs)})`)
     }
     for (const m of models) {
@@ -263,7 +263,7 @@ function scriptForm(source: string, file: string): { code: string; notes: string
     if (parsed.events.length) decl.push(`/** @type {{ ${parsed.events.map((e) => `${e.name}: ${e.type}`).join(', ')} }} */`, 'const emit = defEvents()')
   } else {
     if (inputs.length) {
-      const members = inputs.map((i) => `${i.doc ? `    ${indentDoc(i.doc, '    ')}\n` : ''}    ${i.name}${i.default !== undefined ? '?' : ''}: ${i.type}`)
+      const members = inputs.map((i) => `${i.doc ? `    ${indentDoc(i.doc, '    ')}\n` : ''}    ${i.name}${i.default !== undefined || i.optional ? '?' : ''}: ${i.type}`)
       decl.push(`const props = defProps<{\n${members.join('\n')}\n  }>(${defaultsOf(inputs)})`)
     }
     for (const m of models) decl.push(...(m.doc ? [indentDoc(m.doc, '  ')] : []), `let ${m.name} = defModel<${m.type}>(${modelDefault(m)})`)

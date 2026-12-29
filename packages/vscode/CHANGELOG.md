@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `@input name?: Type` (an optional input without a default) is highlighted as a directive and checked as optional (#1918).
 - An interactive component whose top-level element is a table part (`<tr>`, `<td>`, `<tbody>`…) is a compile error at that element: the browser moves its island wrapper out of the table, and attaching it failed (#1963).
 - Content in the tag of a component with no default slot (`<badge>new</badge>`), which fails the render, is an error at the content, naming the slots it has (#1964).
 - An `@input` or `defProps()` default that doesn't match its type is reported at the default (#1917), and an endpoint that a page at the same path answers for is a warning (#1924).

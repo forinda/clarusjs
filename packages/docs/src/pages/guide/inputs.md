@@ -121,6 +121,13 @@ They're the same inputs, typed the same way: `clarusjs check` reports a wrong ty
 
 A component with no script declares its inputs with `@input` lines at the top of the file, as in the last tab at the top of this page. They're the same inputs: a parent can't tell the two forms apart, and both forms are stable syntax.
 
+An input with a default is optional. Without one, a `?` after its name makes it optional all the same {since=0.44.0}, as `label?: string` does in `defProps<T>()`: it's `undefined` when the parent leaves it out.
+
+```tscl
+@input count?: number
+<b>{{ count ?? 'none' }}</b>
+```
+
 An input's type and default can span lines while a bracket is open, and function types keep their `=>`:
 
 ```tscl

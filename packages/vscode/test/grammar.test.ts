@@ -304,3 +304,10 @@ test('@attrs is not the directive in text with HTML in it (#1886 review), but it
   expect(scopesOf(text, 'strong')).toMatch(/entity\.name\.tag/)
   expect(scopesOf('@attrs Field<"x">\n<p></p>\n', 'attrs')).toContain('storage.type.tscl')
 })
+
+test('#1918: @input name?: Type (optional without a default) is a directive, its type a type', () => {
+  const src = '@input count?: number\n<p>{{ count }}</p>\n'
+  expect(scopesOf(src, 'input')).toContain('storage.type.tscl')
+  expect(scopesOf(src, 'count')).toContain('variable.parameter.tscl')
+  expect(scopesOf(src, 'number')).toContain('support.type.primitive')
+})

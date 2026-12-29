@@ -28,6 +28,7 @@ description: "Every directive and binding in .tscl templates, on one page."
 | `@import type { T } from './x'` | import types for inputs | [Inputs](/guide/inputs) |
 | `@import './x.css'` | link a stylesheet, through Vite's CSS pipeline, on every page that uses the component | [Styles](/guide/styles#stylesheets) |
 | `@type Name = …`, `@interface Name { … }` | a type for this file's inputs, as in TypeScript | [Inputs](/guide/inputs#types-in-the-file) |
+| `@input count?: number` {since=0.44.0} | an optional input without a default, as `count?: number` in `defProps<T>()` | [Inputs](/guide/inputs#without-a-script) |
 | `@input title: string;` {since=0.26.0} | any directive may end with a `;`, as the same line of TypeScript would | |
 | `{{ expr }}` | print a value, escaped | [Holes](/guide/holes) |
 | `x!`, `x as T`, `x satisfies T` {since=0.26.0} | TypeScript's assertions in any template expression or handler (`{{ user!.name }}`, `($event.target as HTMLInputElement).value`): removed from the output, checked by `clarusjs check`. Write `x as T`, not `<T>x` | [Type checking](/guide/type-checking#types-in-template-expressions) |

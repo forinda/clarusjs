@@ -1518,3 +1518,15 @@ test("#1917: a default that doesn't match its type is a type error at the defaul
     expect.stringMatching(/^src\/f\.tscl:2:58 .*'number' is not assignable to parameter of type 'string'/),
   ])
 })
+
+test('#1918: @input name?: Type is optional without a default, typed T | undefined inside, as defProps<{ name?: T }>() is', () => {
+  const badge = '@input count?: number\n<b>{{ count?.toFixed(0) ?? "none" }}</b>\n'
+  expect(check({ 'src/components/badge.tscl': badge, 'src/pages/index.tscl': "@import badge from '../components/badge.tscl'\n<badge />\n<badge [count]=\"2\" />\n" })).toEqual([])
+  expect(check({ 'src/components/badge.tscl': badge, 'src/pages/index.tscl': "@import badge from '../components/badge.tscl'\n<badge [count]=\"'2'\" />\n" })).toEqual([
+    expect.stringMatching(/^src\/pages\/index\.tscl:2:\d+ Type 'string' is not assignable to type 'number'/),
+  ])
+  // inside, it may be undefined
+  expect(check({ 'src/components/badge.tscl': '@input count?: number\n<b>{{ count.toFixed(0) }}</b>\n' })).toEqual([
+    expect.stringMatching(/'count' is possibly 'undefined'/),
+  ])
+})
