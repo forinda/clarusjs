@@ -207,6 +207,8 @@ export const handle: Handle = async ({ cookies, locals }) => {
 }
 ```
 
+`handle()` sees every request as it came, so a page reached by [fragment navigation](/guide/fragment-navigation) arrives as `/account/index.frag.html`, and a [client route](/guide/client-routes)'s data as `/account/__data.json`. A check on the page's own path (`url.pathname === '/account'`) misses those two. To guard a page, use its [`+guard.ts`](/guide/auth#guarding-a-folder), which runs for the page, its fragment and its data alike; in `handle()`, match the path with what may follow it (`/^\/account(\/|$)/`).
+
 If `handle()` throws, the request gets a 500, and the error goes to the server's log.
 
 ### Changing the answer
