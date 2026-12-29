@@ -156,6 +156,7 @@ export function emitClient(ir: ComponentIR, hot?: string, track: { script: strin
   if (out.includes('__cl_row(')) out = `import { row as __cl_row } from 'clarusjs/runtime'\n${out}`
   if (out.includes('__cl_is(')) out = `import { is as __cl_is } from 'clarusjs/runtime'\n${out}`
   if (out.includes('__cl_write(')) out = `import { write as __cl_write } from 'clarusjs/runtime'\n${out}`
+  if (out.includes('__cl_same(')) out = `import { same as __cl_same } from 'clarusjs/runtime'\n${out}`
   return out
 }
 

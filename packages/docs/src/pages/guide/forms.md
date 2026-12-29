@@ -25,7 +25,7 @@ description: "Bind form fields two ways with [(value)] and defModel(), keep one 
 
 More kinds of fields:
 
-- **A group of checkboxes** binds an array with `[(value)]` on each: a checkbox is checked when the array includes its value, and toggling adds or removes it (`<input type="checkbox" value="news" [(value)]="form.topics">`). A single checkbox is a boolean, with `[(checked)]`.
+- **A group of checkboxes** binds an array with `[(value)]` on each: a checkbox is checked when the array includes its value, and toggling adds or removes it (`<input type="checkbox" value="news" [(value)]="form.topics">`). An object value (`[value]="option"`) is compared by value, not identity {since=0.44.0}: the box of `{ id: 1 }` is checked when the array holds an equal object (the same keys and values, dates, maps and sets included), and the element gets no `value` attribute. A single checkbox is a boolean, with `[(checked)]`.
 - **`<select multiple>`** with `[(value)]` binds an array of the selected values. For a long list, the [combobox](#a-combobox) below searches as you type; the demo's Languages uses it.
 - **Number and range inputs** write numbers. A field that isn't a number, such as an empty one, stays a string.
 - **While an input method composes text** (Japanese, Chinese, Korean…), nothing is written; the composed text is, when it's done.

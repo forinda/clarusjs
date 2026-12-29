@@ -935,10 +935,13 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         const own = node.attrs.find((x) => x.name === 'value' && (x.kind === 'static' || x.kind === 'prop'))
         if (!own) return fail("a checkbox bound with [(value)] needs a value (value=\"…\" or [value]): it's what goes into the array; for a boolean, use [(checked)]", a.start)
         const mine = own.kind === 'static' ? staticValue(own.value) : `(${(own as { expr: string }).expr})`
+        // #1906: an object value is compared by value (as Vue's looseEqual): props and state are decoded apart, so the
+        // same option is another object. Its value attribute is left out (it would read [object Object]).
+        if (own.kind === 'prop') (own as { expr: string }).expr = `((__cl_v) => __cl_v !== null && typeof __cl_v == 'object' ? undefined : __cl_v)(${mine})`
         // A missing array (undefined, null) is an empty one.
-        const next = `($event.target.checked ? [...((${a.expr}) ?? []), ${mine}] : ((${a.expr}) ?? []).filter((__cl_x) => __cl_x !== ${mine}))`
+        const next = `($event.target.checked ? [...((${a.expr}) ?? []), ${mine}] : ((${a.expr}) ?? []).filter((__cl_x) => !${own.kind === 'static' ? `(__cl_x === ${mine})` : `__cl_same(__cl_x, ${mine})`}))`
         return [
-          { kind: 'prop', name: 'checked', expr: `((${a.expr}) ?? []).includes(${mine})`, start: a.start },
+          { kind: 'prop', name: 'checked', expr: own.kind === 'static' ? `((${a.expr}) ?? []).includes(${mine})` : `((${a.expr}) ?? []).some((__cl_x) => __cl_same(__cl_x, ${mine}))`, start: a.start },
           { kind: 'event', name: 'change', expr: writeBack(a.expr, next, a.name, a.start), start: a.start },
           path,
         ]

@@ -52,6 +52,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
     used.includes('__cl_regionIds(') && 'regionIds as __cl_regionIds',
     loader && 'loaded as __cl_loaded',
     used.includes('__cl_join(') && 'join as __cl_join',
+    used.includes('__cl_same(') && 'same as __cl_same',
     script.includes('__cl_snapshot(') && 'snapshot as __cl_snapshot',
     used.includes('__cl_sync(') && 'sync as __cl_sync',
     (used.includes('__cl_attrs') || !!ir.attrs) && 'passed as __cl_passed',

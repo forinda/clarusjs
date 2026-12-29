@@ -3,7 +3,7 @@ export { state, derived, stable, shared, effect, scope, onDispose, untrack, batc
 export { holes, blocks, text, on, attr, prop, spread, styleProps, block, awaited, forBlock, is, region, contextAt, model, modelInput, emit, listen, declare, use, values, provideOn, type Hole, type Block, type Ctx } from './dom.ts'
 export { escape, attrHtml, spreadHtml, passedHtml, blockHtml, forHtml, regionHtml } from './html.ts'
 export { parse as parseIslandData } from './serialize.ts'
-export { attrValue, baseAttrs, baseUrl, classValue, styleValue, UNSAFE_URL } from './attrs.ts'
+export { attrValue, baseAttrs, baseUrl, classValue, same, styleValue, UNSAFE_URL } from './attrs.ts'
 export { browser } from './env.ts'
 export { lazy, lazyBranch } from './lazy.ts'
 export { loadFills, rowSlot, rowSlotIn } from './row-fills.ts'

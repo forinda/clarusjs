@@ -297,3 +297,18 @@ export function passed(props: Record<string, unknown>, inputs: readonly string[]
   }
   return out
 }
+
+/**
+ * Whether two values are equal as data: a checkbox list's object values (#1906), which props and state decode apart.
+ * The types serialize.ts carries: dates by time, maps and sets by their entries, objects by their own keys.
+ * @internal
+ */
+export function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (!a || !b || typeof a != 'object' || typeof b != 'object' || Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false
+  if (a instanceof Date) return a.getTime() == (b as Date).getTime()
+  // ponytail: entries in order, as both sides decode them from the same serialization; an order-free compare is the upgrade
+  if (a instanceof Map || a instanceof Set) return a.size == (b as Set<unknown>).size && same([...a], [...(b as Set<unknown>)])
+  const keys = Object.keys(a)
+  return keys.length == Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+}
