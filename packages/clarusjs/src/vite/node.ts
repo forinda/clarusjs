@@ -32,10 +32,11 @@ export function sendRefusal(res: ServerResponse, status: number): void {
  * The URL toRequest() gives the Request, so what looks a route up before (a route's body limit, #1609) reads the
  * same path fetch() routes on.
  */
-export function requestUrl(req: Pick<IncomingMessage, 'url' | 'headers'>, origin?: string): string {
-  // HTTP/2 names the host :authority, not Host (#2011)
+export function requestUrl(req: Pick<IncomingMessage, 'url' | 'headers'> & { socket?: object }, origin?: string): string {
+  // HTTP/2 names the host :authority, not Host (#2011); a request that came over TLS is https (Vite's server.https, #2012)
   const host = req.headers.host ?? (req.headers[':authority'] as string | undefined)
-  const base = origin ? new URL(origin).origin : `http://${host && HOST.test(host) ? host : 'localhost'}`
+  const scheme = (req.socket as { encrypted?: boolean } | undefined)?.encrypted ? 'https' : 'http'
+  const base = origin ? new URL(origin).origin : `${scheme}://${host && HOST.test(host) ? host : 'localhost'}`
   // An absolute target (GET http://other/x) keeps its path only; //x after the origin is a path, not a host.
   let path = req.url ?? '/'
   if (!path.startsWith('/')) try { const url = new URL(path); path = url.pathname + url.search } catch { path = '/' }

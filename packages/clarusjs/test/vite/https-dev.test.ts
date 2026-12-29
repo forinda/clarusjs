@@ -2,6 +2,7 @@
 // vite dev with server.https (how Vite serves HTTP/2): a page request from an HTTP/2 client.
 import { execFileSync } from 'node:child_process'
 import http2 from 'node:http2'
+import https from 'node:https'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
@@ -51,3 +52,26 @@ test('#2011 vite preview over HTTPS (HTTP/2): a server route answers 200', async
     expect(r.status).toBe(200)
   } finally { await server.close() }
 }, 60_000)
+function h1(port: number, path: string, method: string, headers: Record<string, string>) {
+  return new Promise<{ status: number; body: string; url?: string }>((done, fail) => {
+    const req = https.request({ host: 'localhost', port, path, method, headers, rejectUnauthorized: false }, (res) => {
+      let body = ''
+      res.setEncoding('utf8').on('data', (d) => { body += d }).on('end', () => done({ status: res.statusCode!, body }))
+    })
+    req.on('error', fail)
+    req.end(method === 'GET' ? undefined : 'x=1')
+  })
+}
+test('#2012 vite dev over HTTPS (HTTP/1.1): a same-origin POST is not refused as cross-site; url.protocol is https:', async () => {
+  const root = app({ ...files, 'src/pages/api/echo.ts': "export const POST = ({ request }) => new Response(new URL(request.url).protocol)\nexport const GET = ({ request }) => new Response(new URL(request.url).protocol)\n" })
+  const server = await createServer({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs()], server: { port: 0, https: cert() } })
+  await server.listen()
+  try {
+    const port = (server.httpServer!.address() as { port: number }).port
+    const origin = `https://localhost:${port}`
+    const get = await h1(port, '/api/echo', 'GET', {})
+    const post = await h1(port, '/api/echo', 'POST', { origin, 'sec-fetch-site': 'same-origin', 'content-type': 'application/x-www-form-urlencoded', cookie: 'a=1' })
+    expect(get.body).toBe('https:')
+    expect(post.status).toBe(200)
+  } finally { await server.close() }
+}, 30_000)
