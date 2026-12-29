@@ -71,7 +71,7 @@ test('#1983: below 1280px "On this page" stays under the header and closes like 
   await expect(toc).not.toHaveAttribute('open', '')
 })
 
-test('#1983: from 1024px a header row with more than fits stays one line and scrolls sideways, never wraps', async ({ page }) => {
+test('#1983: from 1024px a header row with more than fits stays one line, never wraps (#1985: the rest folds into More)', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 800 })
   await page.goto('/guide/getting-started')
   const nav = page.locator('header nav.td-top-nav')
@@ -80,6 +80,7 @@ test('#1983: from 1024px a header row with more than fits stays one line and scr
   const boxes = await nav.evaluate((el) => [...el.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => [r.top, r.height]))
   const tops = boxes.map(([t]) => t!)
   expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(Math.min(...boxes.map(([, h]) => h!)) / 2)
-  expect(await nav.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+  // with JavaScript what doesn't fit folds into More (#1985); the row itself never needs to scroll then
+  await expect(nav.locator('.td-top-more')).toBeVisible()
   await expect(page.locator('.td-site-header')).toHaveCSS('height', '64px')
 })

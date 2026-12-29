@@ -1044,6 +1044,9 @@
     width: min(560px, calc(100vw - 32px));
     padding: 8px;
   }
+  .td-mega-items {
+    display: contents;
+  }
   .td-mega a {
     display: grid;
     grid-template-columns: auto 1fr;

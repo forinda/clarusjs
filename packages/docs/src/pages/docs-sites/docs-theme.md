@@ -186,4 +186,4 @@ The theme's Vite plugin (`import { themeDocs } from '@clarusjs/theme-docs/vite.j
 | `search` | `boolean` | on | `false` writes no search index (it goes to the client output's `search/` after the build) ([Search](/docs-sites/search)) |
 | `llms` | `{ title, summary?, site? }` | none | Writes `llms.txt` and `llms-full.txt` after the build ([llms.txt](/docs-sites/llms-txt)) |
 | `versions` | `{ current, links?, menu?, all? }` | none | Versioned docs: serves `virtual:theme-docs/versions` from `versions.json` beside the Vite config ([Versioned docs](/docs-sites/versioned-docs)) |
-| `components` | `{ header?, sidebar?, contents?, pageFooter?, footer? }` | none | Parts of the layout replaced by files of your own, from the Vite root ([Replacing a part](/docs-sites/customizing#replacing-a-part)) |
+| `components` | `{ header?, sidebar?, contents?, pageFooter?, footer?, tabBar?, localNav?, megaMenu? }` | none | Parts of the layout replaced by files of your own, from the Vite root ([Replacing a part](/docs-sites/customizing#replacing-a-part)) |

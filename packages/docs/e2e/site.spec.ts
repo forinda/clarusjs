@@ -69,7 +69,7 @@ for (const { path } of guides) {
 
 test('every header nav link, followed as written, lands on a page', async ({ page }) => {
   await page.goto('/')
-  const hrefs = (await page.locator('header nav.td-top-nav a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!)))
+  const hrefs = (await page.locator('header nav.td-top-nav a:not(#top-more a)').evaluateAll((links) => links.map((a) => a.getAttribute('href')!)))
     .filter((href) => href.startsWith('/')) // the site's own pages; external links are not ours to test
   expect(hrefs).toEqual(sections.map((s) => s.href))
   for (const href of hrefs) {
@@ -2263,10 +2263,10 @@ test('#1354: the header has four entries: Learn, a Docs menu (Guide, Docs sites,
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/guide/getting-started')
   const nav = page.locator('header nav.td-top-nav')
-  await expect(nav.locator(':scope > a, :scope > .td-top-menu > button')).toHaveText(['Learn', 'Docs', 'Playground', /^UI/])
+  await expect(nav.locator(':scope > a, :scope > .td-top-menu:not(.td-top-more) > button')).toHaveText(['Learn', 'Docs', 'Playground', /^UI/])
   const docs = nav.getByRole('button', { name: 'Docs' })
   await expect(docs).toHaveAttribute('data-current', '') // the page is in one of its sections
-  const menu = nav.locator('.td-top-menu [popover]')
+  const menu = nav.locator('.td-top-menu:not(.td-top-more) [popover]')
   await expect(menu).toBeHidden()
   await docs.click()
   await expect(menu).toBeVisible()
@@ -2287,7 +2287,7 @@ test('#1354: the header has four entries: Learn, a Docs menu (Guide, Docs sites,
   await docs.click()
   await menu.getByRole('link', { name: /^Reference/ }).click()
   await expect(page).toHaveURL(/\/reference\//)
-  await expect(nav.locator('.td-top-menu [popover]')).toBeHidden()
+  await expect(nav.locator('.td-top-menu:not(.td-top-more) [popover]')).toBeHidden()
 })
 
 test('#1369: a Learn page\'s header, with its XP chip, fits a phone: nothing scrolls sideways, the theme toggle is in view', async ({ page }) => {

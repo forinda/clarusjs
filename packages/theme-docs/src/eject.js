@@ -6,7 +6,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /** The layout's replaceable parts (#361) and their files in src/parts/. */
-export const PARTS = { header: 'header.tscl', sidebar: 'sidebar.tscl', contents: 'contents.tscl', pageFooter: 'page-footer.tscl', footer: 'footer.tscl' }
+export const PARTS = { header: 'header.tscl', sidebar: 'sidebar.tscl', contents: 'contents.tscl', pageFooter: 'page-footer.tscl', footer: 'footer.tscl', tabBar: 'tab-bar.tscl', localNav: 'local-nav.tscl', megaMenu: 'mega-menu.tscl' }
 const PARTS_DIR = fileURLToPath(new URL('./parts/', import.meta.url))
 const version = () => JSON.parse(readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8')).version
 const hashOf = (/** @type {string} */ text) => createHash('sha256').update(text).digest('hex').slice(0, 12)
@@ -16,7 +16,7 @@ const STAMP = /^\{\{-- ejected from @clarusjs\/theme-docs ([^,]+), parts\/([\w.-
 /**
  * A part's text as the site's own file: its relative imports point at the package (they'd resolve nowhere from the
  * site), and its first line stamps the version and the part's text, so themeDocs() notices when the theme's part changes.
- * @param {string} key the part's name in `components` (header, sidebar, contents, pageFooter, footer)
+ * @param {string} key the part's name in `components` (header, sidebar, contents, pageFooter, footer, tabBar, localNav, megaMenu)
  * @returns {string}
  */
 export function ejected(key) {

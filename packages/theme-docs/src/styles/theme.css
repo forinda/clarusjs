@@ -347,6 +347,7 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--td-
 /* #1985: a menu with described sections opens as a wide panel: columns of sections, each with its icon, title and a
    description of two lines at most; titles wrap. Never wider than the window. */
 .td-top-menu [popover].td-mega:popover-open { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px; width: min(560px, calc(100vw - 32px)); padding: 8px; }
+.td-mega-items { display: contents; } /* the megaMenu part's root: its links are the panel's grid items */
 .td-mega a { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-content: start; padding: 10px 12px; }
 .td-mega a > svg { grid-row: span 2; width: 18px; height: 18px; margin-top: 1px; @apply text-accent; }
 .td-mega-title { grid-column: 2; font-weight: 600; }

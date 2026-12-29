@@ -1,0 +1,18 @@
+{{--
+  A mega-menu panel's contents (a public part, #1985): a header menu whose sections have descriptions shows them
+  here, each with its icon, title and description; arrow keys move through them. The header puts it in the menu's
+  popover. Replace it with themeDocs({ components: { megaMenu } }).
+--}}
+@import tdIcon from './icon.tscl'
+@import menuKeys from './menu-keys.tscl'
+<script lang="ts">
+  import { sectionKey } from '../nav.ts'
+  import type { ThemeConfig, TopEntry } from '../nav.ts'
+  const props = defProps<{
+    config: ThemeConfig
+    path?: string
+    entry: TopEntry
+  }>(() => ({ path: '/' }))
+</script>
+
+<span class="td-mega-items">@for (s of props.entry.sections; track s.key) {<a [href]="s.href" [aria-current]="sectionKey(props.config.sections, props.path) === s.key ? 'true' : false">@if (s.icon) {<td-icon [name]="s.icon" />}<span class="td-mega-title">{{ s.title }}</span>@if (s.description) {<span class="td-mega-text">{{ s.description }}</span>}</a>}<menu-keys /></span>
