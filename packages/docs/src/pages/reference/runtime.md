@@ -176,6 +176,7 @@ Turns a store from another library into a signal, for `shared()`: `let n = share
 - **On the server** it never subscribes: its value is what `get()` read (or `initial`).
 - **In the browser** it subscribes, and unsubscribes when its scope ends (an island leaving the page). Made in a module, it stays subscribed for the page's life.
 - **A store that calls its listeners when they subscribe**, or that echoes a write back, changes nothing when the value is the same (`Object.is`).
+- **Its values stay the library's**: `from()` never freezes them in development, as `state()` does its own {since=0.43.1}.
 
 ## effect()
 

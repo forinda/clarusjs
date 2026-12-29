@@ -186,3 +186,13 @@ test('#884 P1: an island reading shared(from(store)) shows the store\'s live val
   attach()
   expect(document.querySelector('button')!.textContent).toBe('zus 3')
 })
+
+test("#1899: from() never freezes a library's own objects in development", () => {
+  const o = { items: [1] }
+  let fn: (v: typeof o) => void = () => {}
+  scope(() => { from<typeof o>((set) => { fn = set; set(o) }) })
+  o.items.push(2) // the library changes its own object, as a Svelte store's update() may
+  const next = { items: [3] }
+  fn(next)
+  expect(Object.isFrozen(o) || Object.isFrozen(o.items) || Object.isFrozen(next)).toBe(false)
+})

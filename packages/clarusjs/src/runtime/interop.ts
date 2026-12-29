@@ -1,6 +1,6 @@
 // clarusjs/interop: other libraries' stores as clarusjs signals (#884). Its own entry: only islands importing it pay.
 import { browser } from './env.ts'
-import { onDispose, state, type Signal } from './signals.ts'
+import { onDispose, state, thawed, type Signal } from './signals.ts'
 
 // What a subscription returns: a stop function (Svelte, nanostores, Zustand, Redux) or { unsubscribe } (RxJS, XState).
 type Unsubscribe = (() => unknown) | { unsubscribe(): unknown } | void
@@ -43,7 +43,7 @@ export function from<T>(source: Source<T>, options?: FromOptions<T>): Signal<T>
 // With get, what the store passes its listeners doesn't matter (Redux passes nothing).
 export function from<T>(source: Source<any> | { subscribe(fn: () => void): Unsubscribe }, options: FromOptions<T> & { get(): T }): Signal<T>
 export function from<T>(source: Source<any> | { subscribe(fn: () => void): Unsubscribe }, { get, set, initial }: FromOptions<T> = {}): Signal<T> {
-  const s = state(get ? get() : initial as T)
+  const s = thawed(() => state(get ? get() : initial as T)) // never frozen: the library's own objects (#1899)
   let heard: unknown
   // Not while an island's parent renders its HTML in the browser (#1897): the island subscribes when it attaches
   if (browser && !(globalThis as { __clRender?: number }).__clRender) {

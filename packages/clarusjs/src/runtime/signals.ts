@@ -293,6 +293,11 @@ const freeze = <T>(v: T, seen = new Set<object>()): T => {
   return v
 }
 
+// #1899: from()'s state (interop.ts) holds a library's own objects, which development never freezes
+let thaw = false
+/** @internal Runs fn with the state it makes unfrozen in development: from()'s, whose values a library owns. */
+export const thawed = <T>(fn: () => T): T => { thaw = true; try { return fn() } finally { thaw = false } }
+
 /**
  * A reactive value: what reads it (the template, an effect, a derived value) updates when it changes. In an island's
  * script, `let count = state(0)` is read and written as a plain variable (`count++`); in a `.ts` module (a store),
@@ -311,7 +316,8 @@ const freeze = <T>(v: T, seen = new Set<object>()): T => {
  * @see https://clarusjs.com/reference/runtime#state
  */
 export function state<T>(initial: T, options?: { key?: string }): Signal<T> {
-  if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) freeze(initial)
+  const raw = thaw
+  if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV && !raw) freeze(initial)
   const key = options?.key, sent = g.__clSent // the page's sent stores, in the browser (runtime/loader.ts)
   // On the server every request has its own value of a store (#1891): the scope is looked up when the store is read or
   // written, not when it's made, so a store made before the request handler loaded (src/server.ts, a plugin's module)
@@ -339,7 +345,7 @@ export function state<T>(initial: T, options?: { key?: string }): Signal<T> {
       return (sc ? sc.get(s, made ? base : s.v) : made && server && !g.__clScope?.busy() ? base : s.v) as T
     },
     set(v) {
-      if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) freeze(v)
+      if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV && !raw) freeze(v)
       if (request()?.set(s, v)) return
       if (made && server && !g.__clScope?.busy()) base = keep(v) // written outside any request: every request's start
       if (Object.is(v, s.v)) return
