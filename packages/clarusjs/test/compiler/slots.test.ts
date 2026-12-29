@@ -107,3 +107,12 @@ test('content given to a component without <slot /> fails when rendering instead
   const { render } = await importCode(page, 'slot-none', { './plain.tscl': plain })
   expect(() => render()).toThrow(/<plain> has no <slot \/> for the content passed to it/)
 })
+
+// #1964 (decided: kept as is, documented in guide/slots.md): what counts as filling a slot
+test('#1964: an empty or whitespace-only named fill fills it with nothing; content that renders nothing still fills', async () => {
+  const p = (body: string, props = {}) => renderWith(`@import panel from './panel.tscl'\n@input note: string = ''\n<panel [title]="'T'">${body}</panel>`, props)
+  expect(await p(`@slot('head') {}`)).toContain('<header></header>')
+  expect(await p(`@slot('head') {   }`)).toContain('<header>   </header>')
+  expect(await p(`@if (false) { x }`)).toContain('<main></main>')
+  expect(await p(`<!-- later -->`)).toContain('<main><!-- later --></main>')
+})
