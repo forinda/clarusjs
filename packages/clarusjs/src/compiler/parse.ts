@@ -941,10 +941,13 @@ export function parse(source: string, file: string): ParsedFile {
           if (out.imports.some((imp) => imp.name === tag)) fail('verbatim only works on HTML elements, not components', attr.start)
           let kids: TemplateNode[] = []
           if (!selfClosing && !VOID.has(tag)) {
-            const close = source.indexOf(`</${tag}>`, i)
+            // </tag>, in any case and with space before the > (as a formatter may lay it out: #2020)
+            const end = new RegExp(`</${tag}\\s*>`, 'giy')
+            let close = -1
+            for (let j = source.indexOf('</', i); j !== -1; j = source.indexOf('</', j + 2)) { end.lastIndex = j; if (end.test(source)) { close = j; break } }
             if (close === -1) fail(`unclosed <${tag} verbatim>`, start)
             kids = [{ type: 'raw', value: source.slice(i, close), start: i }]
-            i = close + `</${tag}>`.length
+            i = end.lastIndex
           }
           nodes.push({ type: 'element', tag, attrs: list.filter((a) => a !== attr), children: kids, start })
         } else {
