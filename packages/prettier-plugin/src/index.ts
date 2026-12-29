@@ -73,7 +73,8 @@ async function formatOnce(source: string, options: Options, textToDoc: TextToDoc
   // The compiler's reading of the file; one it rejects isn't formatted (its error is the reason).
   const parsed = parse(source, options.filepath ?? 'component.tscl')
   const { head, text, restore } = prepare(source, parsed)
-  const angular = { ...options, parser: 'angular' } as Options
+  // Line ends are the outer printer's (replaceEndOfLine): printed here with \n, or a CRLF file gets \r\r\n (#2066)
+  const angular = { ...options, parser: 'angular', endOfLine: 'lf' } as Options
   const formatted = text.trim()
     ? doc.printer.printDocToString(await textToDoc(text, angular), angular as Parameters<typeof doc.printer.printDocToString>[1]).formatted
     : ''
