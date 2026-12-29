@@ -179,7 +179,8 @@ test('#180: clarusjs/navigation ships only with islands that import it', async (
   const { readdirSync } = await import('node:fs')
   const dir = resolve(root, 'dist/client/assets')
   const js = readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => readFileSync(resolve(dir, f), 'utf8'))
-  expect(js.some((code) => code.includes('currententrychange'))).toBe(false) // this site never imports it
+  // navigatesuccess: afterNavigate()'s, in clarusjs/navigation only (the navigators listen for currententrychange too, #1946)
+  expect(js.some((code) => code.includes('navigatesuccess'))).toBe(false) // this site never imports it
 })
 
 // 1,528 B (was 1,520; batch 16 review, approved by the maintainer, 2026-12-11): the superseded Back fix (see the router's

@@ -274,7 +274,8 @@ function hook(type: string, listener: (e: Event & { navigationType?: string; des
  * `navigate()` takes it, or a `URL`) to go there instead, or nothing (or `true`) to go on; or a promise of one of these, which a
  * navigation clarusjs takes over (fragments, client routes) waits for before it fetches the page, in the `guarding`
  * phase. `nav.cancel()` cancels too, while the hook runs. A browser hook is for the visitor (unsaved work, a sign-in
- * prompt), never protection: the server's guard decides what a request gets. Back/forward can only be cancelled where
+ * prompt), never protection: the server's guard decides what a request gets. One that throws or rejects cancels the
+ * navigation, and its error is reported. Back/forward can only be cancelled where
  * the browser allows it. Without the Navigation API, navigations are page loads and hooks don't run.
  * @example
  * ```ts
@@ -288,9 +289,12 @@ function hook(type: string, listener: (e: Event & { navigationType?: string; des
  */
 export function beforeNavigate(fn: (to: URL, nav: { type: string; cancel(): void }) => boolean | string | URL | void | Promise<boolean | string | URL | void>): void {
   hook('navigate', (e) => {
-    const r = fn(new URL(e.destination!.url), { type: e.navigationType!, cancel: () => e.preventDefault() })
+    // #1946: a hook that throws or rejects cancels (fails closed), its error reported: it never lets the page through
+    const no = (x: unknown) => (reportError(x), false)
+    let r: unknown
+    try { r = fn(new URL(e.destination!.url), { type: e.navigationType!, cancel: () => e.preventDefault() }) } catch (x) { r = no(x) }
     // A promise: the navigator's guarding step waits for it. Otherwise it applies at once, to any navigation.
-    r instanceof Promise ? guards.push(r) : answer(r, () => e.preventDefault(), e.navigationType == 'replace')
+    r instanceof Promise ? guards.push(r.catch(no)) : answer(r, () => e.preventDefault(), e.navigationType == 'replace')
   })
 }
 

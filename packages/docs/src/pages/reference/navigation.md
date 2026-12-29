@@ -192,6 +192,7 @@ Runs before any navigation: links, forms, back and forward, and `navigate()`. Wh
 - **`false`** cancels the navigation (as `nav.cancel()` does).
 - **A URL** (a path, which gets the site's base as in `navigate()`, or a `URL`) goes there instead: a new navigation that replaces this one, and the hooks run for it too (so let the URL a hook redirects to go on). It adds a history entry, unless this one was a replace or its URL is already in the address bar (Back and Forward), then it replaces that entry.
 - **Nothing** (or `true`) lets it go on.
+- **A throw or a rejected promise** cancels it {since=0.44.0} (the hook fails closed), and the error is reported (`reportError`, the console).
 - **A promise** of one of these is awaited. A navigation clarusjs takes over (fragment navigation, client routes) waits for it before it fetches the next page: meanwhile its phase is `guarding` ([`navigating`](#navigating), `<html data-cl-navigating="guarding">`).
 
 ```ts
@@ -210,7 +211,7 @@ Try it on [Ask before leaving](/demos/before-navigate): its links wait for your 
 - **Back and forward** can only be cancelled where the browser allows it, and only by an answer returned as it is: an async `false` on them stops the page loading, but the address already shows the entry they went to.
 - **`nav.cancel()`** works only while the hook runs: after an `await`, return `false` instead.
 - **Without the Navigation API**, navigations are normal page loads and hooks don't run: the server's guards still apply.
-- **A hook's promise that rejects** makes the navigation fall back to a full page load, and the error is reported (as a throwing `beforeSwap` is), so a broken hook never leaves the visitor stuck.
+- **A hook that throws, or whose promise rejects,** cancels the navigation {since=0.44.0} and its error is reported: a broken hook keeps the visitor on the page, never lets them through. (Before 0.44, a rejection loaded the destination in full.)
 
 ## afterNavigate()
 

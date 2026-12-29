@@ -164,6 +164,28 @@ test('#1544: an async beforeNavigate is awaited at the guarding step: false stop
   expect(navigation.calls[0]).toEqual(['/sign-in', { history: 'auto', state: undefined, info: { scroll: true } }])
 })
 
+// #1946: a guard that throws let the navigation go on, and one that rejects loaded the destination (the navigator's
+// failure path): both cancel now (fail closed), with the error reported.
+test('#1946: a beforeNavigate that throws cancels at once; one that rejects stops at the guarding step; both reported', async () => {
+  const navigation = new FakeNavigation()
+  const stop = vi.fn()
+  const errors: unknown[] = []
+  vi.stubGlobal('navigation', navigation)
+  vi.stubGlobal('stop', stop)
+  vi.stubGlobal('reportError', (e: unknown) => void errors.push(e))
+  const { beforeNavigate } = await import('../../src/runtime/navigation.ts')
+  beforeNavigate((to) => { if (to.pathname == '/sync') throw new Error('sync'); if (to.pathname == '/async') return Promise.reject(new Error('async')) })
+  const sync = new Navigate('http://localhost:3000/sync')
+  navigation.dispatchEvent(sync)
+  expect(sync.defaultPrevented).toBe(true)
+  navigation.dispatchEvent(new Navigate('http://localhost:3000/async'))
+  const t = { from: new URL(location.href), to: new URL('http://localhost:3000/async'), type: 'push', phase: 'guarding', signal: new AbortController().signal }
+  await step()('guarding', t) // resolves: the navigator doesn't take the failure path
+  await new Promise((r) => setTimeout(r))
+  expect(stop).toHaveBeenCalledOnce()
+  expect(errors.map((e) => (e as Error).message)).toEqual(['sync', 'async'])
+})
+
 test('#1544: an async hook answering after its navigation was superseded does nothing', async () => {
   const navigation = new FakeNavigation()
   const stop = vi.fn()
