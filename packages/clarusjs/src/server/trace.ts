@@ -14,6 +14,9 @@ export const tracer = (send: (record: TraceRecord) => void) => (request: Request
   if (steps.length) out.headers.set('server-timing', steps.map((s) => `${s.step};dur=${s.ms};desc=${JSON.stringify(s.file)}`).join(', '))
   if (by) out.headers.set('x-clarusjs-answered-by', `${by.step} ${by.file}`)
   const url = new URL(request.url)
-  send({ method: request.method, path: url.pathname + url.search, status: response.status, ms, steps, answeredBy: by })
+  // The query's names, not its values (#1996): every client of the dev server is sent the trace, and a value may be a
+  // reset token or an OAuth code
+  const query = url.search.replace(/=[^&]*/g, '=…')
+  send({ method: request.method, path: url.pathname + query, status: response.status, ms, steps, answeredBy: by })
   return out
 }

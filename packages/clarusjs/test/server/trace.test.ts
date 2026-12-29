@@ -78,3 +78,10 @@ test('without trace (a build), no step is recorded and no header is sent', async
     expect(r.headers.has('x-clarusjs-answered-by'), path).toBe(false)
   }
 })
+
+test('#1996 a trace keeps the query\'s names, not its values (a reset token, an OAuth code)', () => {
+  const sent: TraceRecord[] = []
+  tracer((r) => sent.push(r))(new Request('http://x/auth/callback?code=SECRET&state=abc&flag'), new Response('ok'), [], 1)
+  expect(sent[0]!.path).toBe('/auth/callback?code=…&state=…&flag')
+  expect(JSON.stringify(sent)).not.toContain('SECRET')
+})
