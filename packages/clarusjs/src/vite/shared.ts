@@ -72,19 +72,22 @@ export const sourceName = (root: string, file: string) => {
   let path = relative(root, file).split(sep).join('/')
   const pkg = path.lastIndexOf('node_modules/')
   if (pkg !== -1) path = '_pkg/' + path.slice(pkg + 'node_modules/'.length)
-  else if (path.startsWith('../') || isAbsolute(path)) path = '_/' + outsideName(file)
+  else if (path.startsWith('../') || isAbsolute(path)) path = '_/' + outsideName(root, file)
   return path.replace(/(^|\/)\./g, '$1_')
 }
 
-// The nearest package.json's name plus the path inside that package; without one, a hash of the folder plus the file's name.
-function outsideName(file: string): string {
+// The nearest package.json's name plus the path inside that package; without one, a hash of the folder plus the file's
+// name: the folder as seen from the root (../shared), so every checkout builds the same URL (#2016). Another drive
+// (Windows), with no path from the root, keeps the absolute one.
+function outsideName(root: string, file: string): string {
   for (let dir = dirname(file); dir !== dirname(dir); dir = dirname(dir)) {
     let name: unknown
     try { name = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).name } catch { continue }
     if (typeof name === 'string' && /^(@[\w.-]+\/)?[\w.-]+$/.test(name)) return name + '/' + relative(dir, file).split(sep).join('/')
     break
   }
-  return createHash('sha256').update(dirname(file)).digest('hex').slice(0, 8) + '/' + basename(file)
+  const from = relative(root, dirname(file)).split(sep).join('/')
+  return createHash('sha256').update(isAbsolute(from) ? dirname(file) : from).digest('hex').slice(0, 8) + '/' + basename(file)
 }
 export const entryName = (root: string, file: string) => sourceName(root, file).replace(/\.[^./]+$/, '')
 
