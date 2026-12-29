@@ -100,3 +100,9 @@ test('#1724: unbalanced brackets are warned; the suggested folders keep [...rest
   expect(w.map((x) => x.file)).toEqual(['src/pages/a/[id]].tscl', 'src/pages/b/[[id]].tscl', 'src/pages/api/file.[...path].ts'])
   expect(w[2]!.message).toMatch(/use folders: file\/\[\.\.\.path\]$/)
 })
+
+test('#2026: a route naming one param twice is refused (the router would keep only the last value)', () => {
+  expect(routeClash(['src/pages/[id]/[id].tscl'])).toBe('clarusjs: src/pages/[id]/[id].tscl: /[id]/[id] names the param id twice: only the last value would be kept; rename one')
+  expect(routeClash(['src/pages/[id]/[...id].tscl'])).toMatch(/names the param id twice/)
+  expect(routeClash(['src/pages/[org]/[id].tscl'])).toBeUndefined()
+})

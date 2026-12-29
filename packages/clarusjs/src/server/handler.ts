@@ -541,11 +541,15 @@ export function segmentParam(seg: string): { key: string; rest: number } | undef
   return m ? { key: m[1]!, rest: 0 } : undefined
 }
 
-/** @internal Why a route (as its file names it) can't be one: a catch-all that isn't its last segment. */
+/** @internal Why a route (as its file names it) can't be one: a catch-all that isn't its last segment, a param named twice. */
 export function routeError(route: string): string | undefined {
   const segments = route.split('/')
   const at = segments.findIndex((seg) => REST.test(seg))
   if (at !== -1 && at < segments.length - 1) return `${segments[at]} must be the last segment of ${route} (a catch-all takes the rest of the path)`
+  // A param named twice keeps only its last value (#2026)
+  const keys = segments.flatMap((seg) => segmentParam(seg)?.key ?? [])
+  const twice = keys.find((k, i) => keys.indexOf(k) !== i)
+  if (twice) return `${route} names the param ${twice} twice: only the last value would be kept; rename one`
   return undefined
 }
 
