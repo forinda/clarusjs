@@ -143,7 +143,8 @@ export function completeHead(html: string, mask: (html: string) => string, optio
   const start = open.index + open[0].length
   let head = html.slice(start, close)
   const find = (k: string) => spansOf(head, mask).find((t) => key(t.text) === k)
-  const rawTitle = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(own.find((t) => key(t) === 'title') ?? find('title')?.text ?? '')?.[1] ?? ''
+  // the winning title (#1952): own's last, set last below, the page's over its layouts'
+  const rawTitle = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(own.findLast((t) => key(t) === 'title') ?? find('title')?.text ?? '')?.[1] ?? ''
   const title = find('title')
   // A page's own <title> gets the template too (#850·5, since 0.38), as does a layout's <title template> (or
   // data-cl-template: a Markdown page with no layout to write it); template="false" keeps one as written.

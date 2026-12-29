@@ -125,3 +125,12 @@ test('#1942: a page answering with an error status (status(404) in its load()) i
   expect(ok).not.toContain('noindex')
   expect(ok).toContain('<link rel="canonical" href="https://example.com/item/9">')
 })
+
+test("#1952: og:title follows the winning title: the page's <cl-head> title over its layout's", async () => {
+  const h = createHandler({ '/src/pages/a.tscl': async () => ({ render: () => doc('', '<cl-head><title>Layout</title></cl-head><cl-head data-cl-page><title>Page</title></cl-head><h1>A</h1>') }) }, {
+    site: { url: 'https://example.com' },
+  })
+  const head = await headOf(h, '/a')
+  expect(head).toContain('<title>Page</title>')
+  expect(head).toContain('<meta property="og:title" content="Page">')
+})
