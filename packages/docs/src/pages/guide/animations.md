@@ -16,7 +16,7 @@ Three things here are called a transition. They animate different things:
 | Kind | Animates | Where | Written as |
 |---|---|---|---|
 | [CSS transitions with `@starting-style`](#entering-starting-style) | an element appearing (`@if`, `@for`, or on page load) | any page, no JavaScript | CSS: `transition` and `@starting-style` |
-| [`@transition`](#transition) | an island's `@if` branches entering and leaving, and `@for` rows entering, leaving and moving into place | in an island; loads `clarusjs/motion` (2.6 KB) | a block in the template, plus Vue's classes in CSS |
+| [`@transition`](#transition) | an island's `@if` branches entering and leaving, and `@for` rows entering, leaving and moving into place | in an island; loads `clarusjs/motion` (about 3 KB) | a block in the template, plus Vue's classes in CSS |
 | [CSS alone](#no-island-what-the-browser-opens-and-scrolls) | a popover, `<details>` or `<dialog>` opening and closing, and animations driven by scrolling | any page, no JavaScript | CSS: `allow-discrete`, `interpolate-size`, `animation-timeline` |
 | [View transitions](#page-changes-view-transitions) | the whole page changing on navigation, from the old page to the new | the browser's View Transition API, turned on once with `viewTransitions()` | CSS: `::view-transition-*` |
 
@@ -103,7 +103,7 @@ To animate what leaves too, wrap an island's `@if` in `@transition`, with a name
 | `fade-enter-to` | from the second frame until its enter ends |
 | `fade-leave-from`, `fade-leave-active`, `fade-leave-to` | the same for leaving; once it ends, the element is removed |
 
-An enter or leave ends when the element's animations do (CSS transitions, CSS animations and the Web Animations API alike), and after 5 seconds at most. `@transition { … }` without a name uses `cl-enter-from` and the rest. A leaving element can't be focused or clicked, and it no longer belongs to the island: focus in it moves to what follows the block ([accessibility](./accessibility.md#when-a-branch-goes)). If a branch comes back while its old copy is still leaving, the old copy goes at once and a fresh one enters: each branch has at most one copy leaving, so toggling between two branches shows at most two branch copies. With `out-in`, a branch comes in only once the leave has ended.
+An enter or leave ends when the element's animations do (CSS transitions, CSS animations and the Web Animations API alike), and after 5 seconds at most, counted from its start, frames or none (a hidden tab) {since=0.43.1}. `@transition { … }` without a name uses `cl-enter-from` and the rest. A leaving element can't be focused or clicked, and it no longer belongs to the island: focus in it moves to what follows the block ([accessibility](./accessibility.md#when-a-branch-goes)). If a branch comes back while its old copy is still leaving, the old copy goes at once and a fresh one enters: each branch has at most one copy leaving, so toggling between two branches shows at most two branch copies. With `out-in`, a branch comes in only once the leave has ended.
 
 <transition-demo />
 
