@@ -41,7 +41,7 @@ A page's URL has no trailing slash: `/guide/stores`, never `/guide/stores/`. The
 - **Each page is also written as `<path>.html`,** next to `<path>/index.html`. Netlify, Cloudflare Pages and GitHub Pages then serve `/guide/stores` itself and redirect `/guide/stores/` to it, with no host plugin.
 - **[`clarusjs serve`](/guide/deploy#node) and `vite preview` redirect** (301) the slash form, a page's `<path>.html` copy and its own `index.html` to the page. Server routes keep their method: a write isn't redirected.
 - **On [Vercel](/guide/deploy#vercel)**, the slash form is a 308 to the page.
-- **A page answering with an error status** (`status(404)` in its `load()`, or `error()`) gets `<meta name="robots" content="noindex">` and no canonical or `og:url`, as the 404 and 500 pages do {since=0.43.1}.
+- **A page answering with an error status** (`status(404)` in its `load()`, or `error()`) gets `<meta name="robots" content="noindex">` and no canonical or `og:url`, as every status page does (`src/pages/404.tscl`, `500.tscl`, `403.tscl`…, which are also left out of the sitemap) {since=0.43.1}.
 - **A page's fragment and a client route's data** (`index.frag.html`, `__data.json`) are sent with `X-Robots-Tag: noindex`, so they're never indexed apart from the page. robots.txt doesn't block them, so crawlers still follow the page's links.
 
 The site's root keeps its slash (`/`, or `/docs/` under a base). Write internal links without the slash, as the build does. A site that used to answer the slash form should resubmit its sitemap in Google Search Console after deploying, so the old URLs are dropped.

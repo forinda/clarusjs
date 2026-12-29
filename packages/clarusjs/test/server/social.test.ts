@@ -146,3 +146,14 @@ test('#1953: keys come from real attributes only; rel="Canonical" is keyed; a re
   expect(head.match(/rel="canonical"/gi)).toHaveLength(1)
   expect(head).toContain('<link rel="canonical" href="https://example.com/new">')
 })
+
+test('#1954: any status page (/403, /410) is noindex with no canonical, as /404 and /500 are', async () => {
+  const h = createHandler({
+    '/src/pages/403.tscl': async () => ({ render: () => doc('<title>Forbidden</title>') }),
+    '/src/pages/4040.tscl': async () => ({ render: () => doc('<title>Not a status</title>') }),
+  }, { site: { url: 'https://example.com' } })
+  const forbidden = await headOf(h, '/403')
+  expect(forbidden).toContain('<meta name="robots" content="noindex">')
+  expect(forbidden).not.toContain('rel="canonical"')
+  expect(await headOf(h, '/4040')).not.toContain('noindex')
+})

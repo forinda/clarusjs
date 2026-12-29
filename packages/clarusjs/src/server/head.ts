@@ -115,8 +115,8 @@ function setTag(head: string, tag: string, mask: (html: string) => string): stri
   return same ? head.slice(0, same.at) + tag + head.slice(same.at + same.text.length) : head + tag
 }
 
-/** An error page: the 404 or 500 route, or a page answering with an error status (#1942). */
-const errorPage = (page: { route: string; status?: number }) => page.route === '/404' || page.route === '/500' || (page.status ?? 200) >= 400
+/** An error page: a status page's route (/404, /500, /403: #1954), or a page answering with an error status (#1942). */
+const errorPage = (page: { route: string; status?: number }) => /^\/[45]\d\d$/.test(page.route) || (page.status ?? 200) >= 400
 
 /**
  * The full document `html` with its head completed, in order: <cl-head> tags from the page (they win), the title
@@ -173,7 +173,7 @@ export function completeHead(html: string, mask: (html: string) => string, optio
     if (key(tag)) fill(tag)
     else head += tag
   }
-  // The 404 and 500 pages, served for any URL that fails, are never indexed (#852): a page's own robots tag wins. Nor is
+  // The status pages (404, 500, 403…), served for any URL that fails, are never indexed (#852, #1954): a page's own robots tag wins. Nor is
   // a page answering with an error status (status(404) in its load(), #1942).
   if (errorPage(page)) fill('<meta name="robots" content="noindex">')
   head = social(head, rawTitle, options, page, pageSet, mask)

@@ -293,7 +293,8 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
           .map((tag) => ({ hreflang: attr(tag, 'hreflang')!, href: decode(attr(tag, 'href')!) }))
         return { out: optOut || tags.some((tag) => attr(tag, 'name')?.toLowerCase() === 'robots' && /\bnoindex\b/i.test(attr(tag, 'content') ?? '')), ...(lastmod === undefined ? {} : { lastmod }), images: pics, alternates }
       }
-      const pages = pageRoutes.filter((page) => page !== '/404' && page !== '/500' && !clientRoutes.includes(page))
+      // not a status page (/404, /500, /403…: #1954), never indexed
+      const pages = pageRoutes.filter((page) => !/^\/[45]\d\d$/.test(page) && !clientRoutes.includes(page))
         .map((path) => ({ path, meta: sitemapMeta(path) }))
       // Pages kept out (exclude, their own opt-out, noindex): include doesn't bring them back.
       const keptOut = new Set(pages.filter(({ path, meta }) => meta.out || exclude.some((re) => re.test(path))).map((p) => p.path))
