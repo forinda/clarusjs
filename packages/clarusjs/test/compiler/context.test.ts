@@ -18,7 +18,7 @@ test('@context parses like an @input: name, type, optional default', () => {
 test('a provide key that is neither a string nor a typed key, and a name clash, are located build errors', () => {
   // (An island may read context now (#692): the value at render, sent with its props. A key held in a name is a typed key.)
   expect(compileError('<script>\n  provide(1 + 1, 1)\n</script>\n<p />')).toMatch(/^x\.tscl:2:3 .*provide is called with a key/)
-  expect(compileError('@input t: string\n@context t: string\n<p />')).toMatch(/^x\.tscl:2:10 .*already/)
+  expect(compileError('@input t: string\n@context t: string\n<p />')).toBe('x.tscl:2:10 "t" is declared twice: also at line 1')
 })
 
 // --- on the server (Task 2) ---

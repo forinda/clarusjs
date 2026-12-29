@@ -250,7 +250,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // ponytail: lift by serializing the island's incoming context into its props.
   // An island's context is written into the page: only through a public typed key, which says the provider allows it.
   if (stateful) for (const c of parsed.contexts) if (!c.key) fail(`context "${c.name}" is read in an island (a component with a <script> or @model), where its value is written into the page: read it through a typed key made public for that, contextKey<T>('${c.name}', { public: true }), or read it in a component without a script`, c.start)
-  for (const c of parsed.contexts) if (parsed.inputs.some((i) => i.name === c.name)) fail(`"${c.name}" is already an @input`, c.nameStart)
+  // (a context named as an input: parse.ts, with every name declared twice, #1915)
   const warnings: ClarusError[] = []
   const ss = parsed.serverScript
   // ponytail: not in an island yet: its names would be gone when the island re-renders in the browser. Lift it when
