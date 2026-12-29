@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A file opened outside the workspace folders gets its own app's components, not false errors (#2064).
 - Format Document in a monorepo app uses the Prettier config at the workspace root (#2063).
 - `@extends input` is highlighted as a directive, and template syntax inside an HTML comment is no longer coloured (#2065).
 - Rename and references leave code samples in `verbatim` elements alone, and their content is no longer coloured as template syntax (#2061).

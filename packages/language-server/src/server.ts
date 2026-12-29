@@ -29,7 +29,10 @@ export function startServer(): void {
   let folders: string[] = []
   let watchFolders = false // the editor sends folder changes (asking for them otherwise throws, ending the server)
   const log = (message: string) => connection.console.info(message)
-  const projectFor = (path: string) => pickProject(projects, path, loose!)
+  const outside = new Map<string, Project>() // files outside every folder, by their own app (#2064)
+  const projectFor = (path: string) => pickProject(projects, path, loose!, outside)
+  // Every project with files in it, the outside apps' too: references, prop renames and config changes reach them (#2064 review)
+  const everyProject = () => [...projects, ...outside.values()]
   /**
    * Index a workspace folder (after `initialize` answers: a big one mustn't hold the editor up). `mayTrust`: the
    * folder was open when the editor told us it trusts the workspace; one added later wasn't part of that, so it gets
@@ -59,7 +62,7 @@ export function startServer(): void {
     loose.mapperServing = tsMapper
     // clarusjs first: where one answer wins (hover, rename), a component tag is ours, not the HTML service's.
     const result = await server.initialize(params, createSimpleProject([tsclLanguagePlugin]), [
-      createTsclServicePlugin(projectFor, () => projects),
+      createTsclServicePlugin(projectFor, everyProject),
       createTsclCompletionPlugin(projectFor),
       // The binding forms of HTML attributes ([disabled], (click), [(value)]) as extra HTML data.
       createHtmlService({ getCustomData: () => [bindingsProvider()] }),
@@ -94,7 +97,7 @@ export function startServer(): void {
     for (const change of changes) {
       const path = URI.parse(change.uri).fsPath
       // A package.json too: before components.json is written, an app's names come from its dependencies (#879·5 review).
-      if (path.endsWith('tsconfig.json') || path.endsWith('jsconfig.json') || /[\\/]\.clarusjs[\\/]components\.json$/.test(path) || /[\\/]package\.json$/.test(path)) { for (const p of projects) p.forgetConfig(); continue }
+      if (path.endsWith('tsconfig.json') || path.endsWith('jsconfig.json') || /[\\/]\.clarusjs[\\/]components\.json$/.test(path) || /[\\/]package\.json$/.test(path)) { for (const p of everyProject()) p.forgetConfig(); continue }
       if (change.type === 3) projectFor(path).remove(path) // deleted
       else {
         // An open buffer is what counts (its unsaved edits); disk only for closed files.
@@ -121,7 +124,7 @@ export function startServer(): void {
     const renames = files.map((f) => [URI.parse(f.oldUri).fsPath, URI.parse(f.newUri).fsPath] as [string, string]).filter(([old]) => old.endsWith('.tscl'))
     if (!renames.length) return null
     // (The connection's LSP types are an older copy of the same WorkspaceEdit shape.)
-    return fileRenameEdits([...projects, loose!], renames) as never
+    return fileRenameEdits([...everyProject(), loose!], renames) as never
   })
   connection.onShutdown(() => server.shutdown())
 }
