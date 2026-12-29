@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A `<cl-head>` inside an interactive component's `@if`, `@for` or `@await` is a warning at the tag: when the browser renders that block again, its tags land in the body, not `<head>` (#1955).
 - `[(value)]` on `<input type="file">` is an error at the binding: a file field's value is a fake path; read its files in `(change)` (#1932).
 - `@input name?: Type` (an optional input without a default) is highlighted as a directive and checked as optional (#1918).
 - An interactive component whose top-level element is a table part (`<tr>`, `<td>`, `<tbody>`…) is a compile error at that element: the browser moves its island wrapper out of the table, and attaching it failed (#1963).

@@ -17,3 +17,18 @@ test("an island's <cl-head> renders once: no markers in it, no bindings for it i
   const client = compile(source, { file: 'x.tscl', target: 'client' }).code
   expect(client).not.toContain('desc +')
 })
+
+test("#1955: a <cl-head> inside an island's @if, @for or @await is a located warning (the browser's render of the block puts it in the body)", () => {
+  const warn = (body: string, script = 'let n = state(1)') => compile(`<script>${script}</script>\n<div>${body}<button (click)="n++">{{ n }}</button></div>`, { file: 'x.tscl', target: 'client' }).warnings.map((w) => w.message)
+  expect(warn('@if (n > 1) { <cl-head><title>x</title></cl-head> }')).toEqual([expect.stringMatching(/^x\.tscl:2:20 <cl-head> inside an island's @if: .*body.*move it out of the @if/)])
+  expect(warn('@for (x of [1]; track x) { <span><cl-head><title>x</title></cl-head></span> }')).toEqual([expect.stringMatching(/^x\.tscl:2:39 <cl-head> inside an island's @for/)])
+  expect(warn('@await (Promise.resolve(1)) { <i>…</i> } @then (v) { <cl-head><title>x</title></cl-head> }')).toEqual([expect.stringMatching(/<cl-head> inside an island's @await/)])
+  // In a fill that receives data, in the block (#1990 review): the browser renders it with the block too
+  const scoped = compile(`@import list from './list.tscl'\n<script>let n = state(1)</script>\n<div>@if (n > 1) { <list>@slot('row', { item }) {<cl-head><title>{{ item }}</title></cl-head>}</list> }<button (click)="n++">{{ n }}</button></div>`, { file: 'x.tscl', target: 'client' })
+  expect(scoped.warnings.map((w) => w.message)).toEqual([expect.stringMatching(/<cl-head> inside an island's @if/)])
+  // Written in another case (#1990 review): the server moves it all the same
+  expect(warn('@if (n > 1) { <Cl-Head><title>x</title></Cl-Head> }')).toEqual([expect.stringMatching(/<cl-head> inside an island's @if/)])
+  // At the island's top level, or in a component that isn't an island: nothing to say
+  expect(warn('<cl-head><title>x</title></cl-head>')).toEqual([])
+  expect(compile('@input n: number = 1\n<div>@if (n > 1) { <cl-head><title>x</title></cl-head> }</div>', { file: 'x.tscl', target: 'client' }).warnings).toEqual([])
+})

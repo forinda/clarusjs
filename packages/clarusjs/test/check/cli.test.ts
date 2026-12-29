@@ -1467,3 +1467,28 @@ test('#1820: check warns about a page folder that misses the root layout another
   expect(result.diagnostics.filter((d) => d.code === 'no-effect')).toEqual([expect.objectContaining({ file: 'src/more', severity: 'warning', message: expect.stringContaining('src/more has no +layout.tscl') })])
   expect(result.exitCode).toBe(0)
 })
+
+test("#1962: an island's content for a slot its component places twice, holding a block, is a warning at the block", () => {
+  const root = project({
+    'src/components/twice.tscl': '<div><b><slot /></b><i><slot /></i><slot name="one" /></div>\n',
+    'src/components/counter-twice.tscl': `@import twice from './twice.tscl'\n<script>let n = state(0)</script>\n<twice><button (click)="n++">{{ n }}</button>@if (n > 1) { <span>many</span> }@slot('one') {@if (n) { <u>x</u> }}</twice>\n`,
+    'src/components/plain-twice.tscl': `@import twice from './twice.tscl'\n@input n: number = 0\n<twice>@if (n > 1) { <span>many</span> }</twice>\n`,
+    // #1990 review: a slot in the child's @for is placed more than once; a fill that receives data is plain HTML
+    'src/components/rows.tscl': '@input items: number[] = [1, 2]\n<ul>@for (x of items; track x) {<li><slot /></li>}<slot name="row" [item]="1" /><slot name="row" [item]="2" /></ul>\n',
+    // ...but the branches of an @if render one at a time: one slot each, placed once
+    'src/components/either.tscl': '@input wide: boolean = false\n<div>@if (wide) {<b><slot /></b>} @else {<i><slot /></i>}</div>\n',
+    'src/components/counter-either.tscl': `@import either from './either.tscl'\n<script>let n = state(0)</script>\n<either><button (click)="n++">{{ n }}</button>@if (n > 1) { <span>many</span> }</either>\n`,
+    // ...an @if on $slots alone is fixed, not updated; and a fallback whose slot is filled isn't rendered
+    'src/components/counter-fixed.tscl': `@import twice from './twice.tscl'\n<script>let n = state(0)</script>\n<div><button (click)="n++">{{ n }}</button><slot name="extra" /><twice>@if ($slots.extra) { <em>extra</em> }</twice></div>\n`,
+    'src/components/framed.tscl': '<div><header><slot name="header"><slot /></slot></header><main><slot /></main></div>\n',
+    'src/components/counter-framed.tscl': `@import framed from './framed.tscl'\n<script>let n = state(0)</script>\n<framed><button (click)="n++">{{ n }}</button>@slot('header') {<h2>Title</h2>}@if (n > 1) { <span>many</span> }</framed>\n`,
+    'src/components/counter-rows.tscl': `@import rows from './rows.tscl'\n<script>let n = state(0)</script>\n<rows><button (click)="n++">{{ n }}</button>@if (n > 1) { <span>many</span> }@slot('row', { item }) {@if (item > 1) { <u>x</u> }}</rows>\n`,
+  })
+  const result = check({ root, typescript })
+  expect(result.diagnostics.map((d) => `${d.file}:${d.line}:${d.column} ${d.severity}: ${d.message}`)).toEqual([
+    expect.stringMatching(/^src\/components\/counter-rows\.tscl:3:45 warning: <rows> places its default slot more than once, so this content is rendered more than once, but its @if updates only in the last copy/),
+    expect.stringMatching(/^src\/components\/counter-twice\.tscl:3:46 warning: <twice> places its default slot more than once/),
+  ])
+  expect(result.exitCode).toBe(0)
+})
+

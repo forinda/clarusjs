@@ -200,3 +200,18 @@ test('review: refetch() resolves when its run ends, also inside a signals batch(
   await done
   expect(r).toMatchObject({ value: 2, loading: false })
 })
+
+test('#1921: a mutate() during a request wins over its answer, keyed or not (the newest write wins)', async () => {
+  for (const key of [undefined, 'probe-1921']) {
+    const d = deferred<string>()
+    const r = resource(() => d.promise, key ? { key: () => [key] } : {})
+    expect(r.loading).toBe(true)
+    r.mutate('mine')
+    d.resolve('server')
+    await flush()
+    expect({ key, value: r.value, loading: r.loading }).toEqual({ key, value: 'mine', loading: false })
+    // The next request's answer is shown again
+    await r.refetch()
+    expect({ key, value: r.value }).toEqual({ key, value: 'server' })
+  }
+})

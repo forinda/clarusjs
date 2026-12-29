@@ -15,8 +15,9 @@ import { parse } from '../compiler/parse.ts'
 import { resolveIcon } from '../icons.ts'
 import { writeRouteTypes } from '../check/route-types.ts'
 import { missingContexts } from '../check/contexts.ts'
+import { slotPlacedTwice } from '../check/slot-twice.ts'
 import { generateTs, islandInputMessage, toSourceOffset, unknownEventMessage, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
-import { documentIn, documentIslandMessage, findClarusFiles, importedComponents, reachableComponents } from '../vite/build.ts'
+import { documentIn, documentIslandMessage, findClarusFiles, importedComponents, importFile, reachableComponents } from '../vite/build.ts'
 import { layoutsFor, parentLayoutsFor, parseFile } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
@@ -335,7 +336,12 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     // Its warnings too (#874: @for without track, a state changed in place…), as the build prints them; one lint
     // reports at the same place (one-root, an error since 0.38) is lint's, as in the editor.
     if (generatedOk) try {
-      const { warnings } = compile(source, { file, target: 'client', components: names, icon: (name) => resolveIcon(name, path), renderImports: inIslands.has(realpathSync(path)), layouts, parentLayouts })
+      const { warnings, stateful } = compile(source, { file, target: 'client', components: names, icon: (name) => resolveIcon(name, path), renderImports: inIslands.has(realpathSync(path)), layouts, parentLayouts })
+      // #1962: an island's content for a slot its component places twice, when it holds a block
+      if (stateful && parsed) warnings.push(...slotPlacedTwice(parsed, file, source, (from) => {
+        const found = from.replace(/\?.*$/, '').endsWith('.tscl') ? importFile(root, path, from, aliases) : undefined
+        try { return found ? parsedOf(found, readRaw(found)) : undefined } catch { return undefined }
+      }))
       const before = diagnostics.length
       for (const w of warnings) located(w, 'warning')
       compilerOnly.push(...diagnostics.splice(before).filter((w) => !lintSaid(w)))
