@@ -194,3 +194,42 @@ test('#1987 review: an excerpt keeps a long matched word rather than cutting bac
   const text = 'prefix '.repeat(8) + 'islands'.repeat(25)
   expect(marks(excerpt(text, 'islands'), 'islands').some((s) => s.m)).toBe(true)
 })
+
+const fromFiles = (files: Map<string, string>) => async (name: string) => { const f = files.get(name); if (!f) throw new Error('404'); return JSON.parse(f) }
+
+test('#2030 Latin letters that do not decompose (ł, ø, æ, ß, đ) stay in their words, and fold as é does', async () => {
+  for (const word of ['Łódź', 'København', 'Straße', 'Ærø', 'Đakovo']) expect(tokens(word), word).toHaveLength(1)
+  expect(tokens('Łódź Straße Ærø')).toEqual(['lodz', 'strasse', 'aero'])
+  const files = buildIndex([{ u: '/pl', p: 'Łódź', h: 'Łódź', t: 'Miasto' }])
+  expect((await search('lodz', fromFiles(files))).map((r) => r.u)).toEqual(['/pl'])
+  expect(marks('w Łodzi', 'lodz')).toEqual([{ t: 'w ', m: false }, { t: 'Łodzi', m: true }])
+})
+
+test('#2030 a page in a non-Latin script is found by its own words (Cyrillic, Greek, Devanagari)', async () => {
+  const files = buildIndex([
+    { u: '/ru', p: 'Установка', h: 'Установка', t: 'Сигналы и острова' },
+    { u: '/el', p: 'Εγκατάσταση', h: 'Εγκατάσταση', t: 'Σήματα' },
+    { u: '/hi', p: 'स्थापना', h: 'स्थापना', t: 'संकेत' },
+  ])
+  const load = fromFiles(files)
+  expect((await search('установка', load)).map((r) => r.u)).toEqual(['/ru'])
+  expect((await search('сигн', load)).map((r) => r.u)).toEqual(['/ru']) // the last word as a prefix
+  expect((await search('σήματα', load)).map((r) => r.u)).toEqual(['/el'])
+  expect((await search('σηματα', load)).map((r) => r.u)).toEqual(['/el']) // accents folded, as in Latin
+  expect((await search('संकेत', load)).map((r) => r.u)).toEqual(['/hi'])
+  expect(marks('Сигналы и острова', 'сигналы')[0]).toEqual({ t: 'Сигналы', m: true })
+  // Term files are named in ASCII, whatever the script (a URL or a file system may mangle other names)
+  for (const name of files.keys()) expect(name, name).toMatch(/^[\w.-]+$/)
+})
+
+test('#2030 review: kana with voiced marks and ー stay in their word; found by the whole word and its start, and marked', async () => {
+  expect(tokens('ページ')).toHaveLength(1)
+  expect(tokens('がっこう')).toHaveLength(1)
+  expect(tokens('使用ページ、がっこう。')).toHaveLength(2) // punctuation still ends a word
+  const files = buildIndex([{ u: '/jp', p: 'ページ', h: 'ページ', t: 'がっこうへ行く' }, { u: '/hi', p: 'こんにちは', h: 'こんにちは', t: '' }])
+  const load = fromFiles(files)
+  expect((await search('ページ', load)).map((r) => r.u)).toEqual(['/jp'])
+  expect((await search('ペー', load)).map((r) => r.u)).toEqual(['/jp'])
+  expect((await search('がっこう', load)).map((r) => r.u)).toEqual(['/jp'])
+  expect(marks('がっこう', 'がっこう')).toEqual([{ t: 'がっこう', m: true }])
+})
