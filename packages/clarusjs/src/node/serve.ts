@@ -314,6 +314,13 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
       }
     }
     if (next && !options.notFound) return next()
+    // Another method for a file that is there (a POST to /notes.txt): 405 with what it takes, not a 404 (#2009)
+    if (!readable && inBase !== undefined && options.static !== false && fileFor(inBase)) {
+      res.statusCode = 405
+      res.setHeader('allow', 'GET, HEAD')
+      res.setHeader('content-type', `text/plain; ${TEXT}`)
+      return void res.end('Method Not Allowed')
+    }
     const notFound = fileFor('/404.html')
     if (notFound && readable) return sendFile(req, res, notFound, pathname, 404)
     res.statusCode = 404

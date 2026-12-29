@@ -178,6 +178,15 @@ test('#2008 a 304 for a file with precompressed copies carries Vary: Accept-Enco
   expect(again.headers.vary).toBe('Accept-Encoding')
 })
 
+test('#2009 a POST to a static file is 405 with Allow, not 404', async () => {
+  const root = dist({ 'notes.txt': 'hi', 'index.html': '<p>x</p>' })
+  const base = await listen(root)
+  const r = await raw(base, '/notes.txt', {}, 'POST')
+  expect(r.status).toBe(405)
+  expect(r.headers.allow).toBe('GET, HEAD')
+  expect((await raw(base, '/missing.txt', {}, 'POST')).status).toBe(404)
+})
+
 test('#2004 review: clarusjs serve --port that is no whole number names it as given', async () => {
   const { spawnSync } = await import('node:child_process')
   const cli = resolve(import.meta.dirname, '../../src/cli/index.ts')
