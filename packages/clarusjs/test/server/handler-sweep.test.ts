@@ -35,3 +35,56 @@ test('#2000 an endpoint whose body read fails because the client left is not rep
   expect(r.status).not.toBe(500)
   err.mockRestore()
 })
+
+test('#2001 handle() that replaces resolve()\'s answer cancels it: an event stream behind it stops', async () => {
+  let signal: AbortSignal | undefined
+  const make = (handle: any) => createHandler(
+    { '/src/pages/index.tscl': page('<p>x</p>') },
+    { endpoints: { '/src/pages/api/events.ts': async () => ({ GET: () => eventStream(async (s) => { signal = s.signal; await new Promise<void>((done) => s.signal.addEventListener('abort', () => done())) }) }) }, hooks: { handle } },
+  )
+  const r = await make(async ({ resolve }: any) => { await resolve(); return new Response('maintenance', { status: 503 }) }).fetch(new Request('https://x.test/api/events'))
+  expect(await r.text()).toBe('maintenance')
+  await new Promise((d) => setTimeout(d, 20))
+  expect(signal?.aborted, 'the replaced stream source is still running').toBe(true)
+})
+
+test('#2001 handle() that throws after resolve() cancels resolve()\'s answer: an event stream behind it stops', async () => {
+  let signal: AbortSignal | undefined
+  const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const h = createHandler(
+    { '/src/pages/index.tscl': page('<p>x</p>') },
+    { endpoints: { '/src/pages/api/events.ts': async () => ({ GET: () => eventStream(async (s) => { signal = s.signal; await new Promise<void>((done) => s.signal.addEventListener('abort', () => done())) }) }) }, hooks: { handle: async ({ resolve }) => { await resolve(); throw new Error('after') } } },
+  )
+  const r = await h.fetch(new Request('https://x.test/api/events'))
+  expect(r.status).toBe(500)
+  await new Promise((d) => setTimeout(d, 20))
+  err.mockRestore()
+  expect(signal?.aborted, 'the dropped stream source is still running').toBe(true)
+})
+
+test('#2001 a copy of resolve()\'s answer that handle() sends (new headers, its body) still streams', async () => {
+  const h = createHandler(
+    { '/src/pages/index.tscl': page('<p>x</p>') },
+    { endpoints: { '/src/pages/api/events.ts': async () => ({ GET: () => eventStream(async (s) => { s.send({ data: 'one' }) }) }) }, hooks: { handle: async ({ resolve }) => { const r = await resolve(); const copy = new Response(r.body, r); copy.headers.set('x-a', '1'); return copy } } },
+  )
+  const r = await h.fetch(new Request('https://x.test/api/events'))
+  expect(r.headers.get('x-a')).toBe('1')
+  expect(await r.text()).toContain('data: one')
+})
+test('#2001 review: an answer of handle()\'s that reads resolve()\'s body late (a prefix, then pull()) gets all of it', async () => {
+  const h = createHandler(
+    { '/src/pages/index.tscl': page('<p>x</p>') },
+    { endpoints: { '/src/pages/api/events.ts': async () => ({ GET: () => eventStream(async (s) => { s.send({ data: 'one' }) }) }) }, hooks: { handle: async ({ resolve }) => {
+      const r = await resolve()
+      let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
+      return new Response(new ReadableStream<Uint8Array>({
+        start(c) { c.enqueue(new TextEncoder().encode('prefix\n')) },
+        async pull(c) { reader ??= r.body!.getReader(); const { done, value } = await reader.read(); if (done) c.close(); else c.enqueue(value) },
+      }), { headers: { 'content-type': 'text/event-stream' } })
+    } } },
+  )
+  const text = await (await h.fetch(new Request('https://x.test/api/events'))).text()
+  expect(text).toContain('prefix')
+  expect(text).toContain('data: one')
+})
+

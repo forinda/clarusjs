@@ -1135,17 +1135,34 @@ export function createHandler(
         if (!resolved && options.dev && options.hooks?.handle && Object.keys(locals).length) builtOnceWarning(request.url, 'sets locals for')
         return (resolved ??= answer(request, jar.cookies, locals, visitor).then((r) => (answered = r)))
       }
+      // resolve()'s answer when handle() doesn't send it (answers with its own, or throws): its body is cancelled, so
+      // an event stream behind it stops (#2001); unless something reads it (locked: a copy of the resolved answer, or a
+      // stream of handle()'s that wraps it).
+      const drop = () => void resolved?.then((r) => { if (r.body && !r.body.locked) r.body.cancel().catch(() => {}) }, () => {})
+      // handle()'s own answer with a body: resolve()'s is dropped once that body is sent or cancelled, as that body may
+      // read it late (a stream whose pull() takes it) (#2001 review)
+      const after = (kept: Response): Response => {
+        if (!resolved || !kept.body || kept.body === answered?.body) return kept.body ? kept : (drop(), kept)
+        const reader = kept.body.getReader()
+        const body = new ReadableStream<Uint8Array>({
+          async pull(c) { const { done, value } = await reader.read(); if (done) c.close(), drop(); else c.enqueue(value) },
+          cancel(why) { drop(); return reader.cancel(why) },
+        })
+        return new Response(body, { status: kept.status, statusText: kept.statusText, headers: kept.headers })
+      }
       if (options.hooks?.handle) {
         let early: void | Response
         try {
           early = await timed('handle', 'src/server.ts', () => options.hooks!.handle!({ request, cookies: jar.cookies, locals, resolve }), () => answered)
         } catch (err) {
+          drop()
           await report(err, request, locals)
           if (options.dev) throw err
           return await jar.apply(failure(`src/server.ts: handle() failed: ${(err as Error)?.message ?? err}`, err))
         }
         // A Response of handle()'s own (a copy of the resolved one included) may be the visitor's: private. The
         // resolved Response itself is as private as the answer was.
+        if (early instanceof Response && early !== answered) early = after(early)
         if (early instanceof Response) {
           // Prerendering, handle()'s own answer fails the build: prerender names it, as it does a load() (#848).
           const g = globalThis as { __clPrerender?: boolean; __clAnswered?: [string, string] }
