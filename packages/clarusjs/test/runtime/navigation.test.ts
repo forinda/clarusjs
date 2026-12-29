@@ -405,6 +405,15 @@ test('setSearch: sets and removes query params on the current URL; replaces the 
   expect(navigation.calls.at(-1)![1]).toMatchObject({ info: { scroll: true } })
 })
 
+test('#1972: setSearch keeps the pairs it does not change as written: their encoding, empty values and order', async () => {
+  vi.stubGlobal('location', new URL('http://localhost:3000/search?ids=a,b&q=two%20words&flag&page=2'))
+  const navigation = new FakeNavigation()
+  vi.stubGlobal('navigation', navigation)
+  const { setSearch } = await import('../../src/runtime/navigation.ts')
+  await setSearch({ page: 3, sort: 'new' })
+  expect(navigation.calls[0]![0]).toBe('http://localhost:3000/search?ids=a,b&q=two%20words&flag&page=3&sort=new')
+})
+
 test('navigationState: what navigate(url, { state }) stored, for this entry', async () => {
   vi.stubGlobal('navigation', new EntryNavigation())
   const { navigationState } = await import('../../src/runtime/navigation.ts')

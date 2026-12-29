@@ -88,14 +88,17 @@ effect(() => {
 export function setSearch(changes: Record<string, string | number | null | readonly (string | number)[]>, options: { replace?: boolean; state?: unknown; scroll?: boolean; focus?: boolean } = {}): Promise<void> {
   if (!browser) return Promise.resolve()
   const url = new URL(location.href)
+  // The query's pairs as written (#1972): only the changed keys' are rewritten, so the others keep their encoding
+  // (%20, a,b, an empty value) and order. A changed key takes the place of its first pair.
+  let pairs = url.search.slice(1).split('&').filter(Boolean)
+  const name = (pair: string) => { try { return decodeURIComponent(pair.split('=')[0]!.replace(/\+/g, ' ')) } catch { return pair } }
   for (const [key, value] of Object.entries(changes)) {
-    if (value === null) url.searchParams.delete(key)
-    else if (!Array.isArray(value)) url.searchParams.set(key, String(value)) // keeps its place
-    else {
-      url.searchParams.delete(key)
-      for (const v of value) url.searchParams.append(key, String(v))
-    }
+    const fresh = value === null ? [] : [value].flat().map((v) => new URLSearchParams([[key, String(v)]]).toString())
+    const at = pairs.findIndex((p) => name(p) === key)
+    pairs = pairs.filter((p) => name(p) !== key)
+    pairs.splice(at < 0 ? pairs.length : at, 0, ...fresh)
   }
+  url.search = pairs.join('&')
   return navigate(url, { replace: options.replace ?? true, state: options.state, scroll: options.scroll ?? false, focus: options.focus })
 }
 
