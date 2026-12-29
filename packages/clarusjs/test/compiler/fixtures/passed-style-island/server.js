@@ -1,7 +1,7 @@
 import { escape as __cl_escape, island as __cl_island, attr as __cl_attrHtml, passedHtml as __cl_passedHtml, styleValue as __cl_styleValue, styleWithout as __cl_styleWithout, slot as __cl_slot, join as __cl_join, passed as __cl_passed } from 'clarusjs/runtime/server'
 
 function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
-  for (const __cl_k in __cl_slots) if (!["default"].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <passed-style-island> has no <slot /> for the content passed to it" : "[clarusjs] <passed-style-island> has no slot \"" + __cl_k + '"');
+  for (const __cl_k in __cl_slots) if (({}).hasOwnProperty.call(__cl_slots, __cl_k) && !["default"].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <passed-style-island> has no <slot /> for the content passed to it" : "[clarusjs] <passed-style-island> has no slot \"" + __cl_k + '"');
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
   const __cl_attrs = { ...__cl_passed(__cl_props, ["data-cl-persist"]), ...__cl_opts?.marks };
   const __cl_cx = __cl_opts?.cx;

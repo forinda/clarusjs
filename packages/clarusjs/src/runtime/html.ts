@@ -45,7 +45,9 @@ export function spreadHtml(obj: unknown, skip: readonly string[], tag?: string, 
  */
 export function passedHtml(attrs: Record<string, unknown>, skip: readonly string[]): string {
   let out = ''
-  for (const k in attrs) if (k !== 'style' && !skip.includes(k.toLowerCase())) out += attrHtml(k, attrs[k])
+  // Own keys only, and never an event handler, as a spread (#1888). The runtime's markers are passed()'s to refuse: the
+  // marks an author writes on the tag (data-cl-step, data-cl-swap…) come here too.
+  for (const k of Object.keys(attrs ?? {})) if (k !== 'style' && !skip.includes(k.toLowerCase()) && !/^on/i.test(k)) out += attrHtml(k, attrs[k])
   return out
 }
 

@@ -274,7 +274,7 @@ export function spreadAttrs(obj: unknown, skip: readonly string[], tag?: string)
  */
 export function shipAttrs(attrs: Record<string, unknown>, names: readonly string[] | '*'): { __cl_attrs?: Record<string, unknown> } {
   const out: Record<string, unknown> = {}
-  for (const k in attrs) if (names === '*' ? k !== 'style' : names.includes(k)) out[k] = attrs[k]
+  for (const k of Object.keys(attrs ?? {})) if (names === '*' ? k !== 'style' : names.includes(k)) out[k] = attrs[k]
   for (const _ in out) return { __cl_attrs: out }
   return {}
 }
@@ -295,7 +295,7 @@ export function passed(props: Record<string, unknown>, inputs: readonly string[]
   // (defAttrs()) passes every name that isn't an input, as Vue's $attrs.
   // Objects and functions are no attribute values (#825-10), as in a spread: never data-x="[object Object]". A style
   // object or array is a value: the root folds it into its own style (#825-3).
-  for (const k in props) {
+  for (const k of Object.keys(props ?? {})) { // own keys: never one added to Object.prototype (#1888)
     const v = props[k]
     if ((element === true || PASSED.test(k) || element.includes(k.toLowerCase())) && !/^data-cl-(?!persist$)/i.test(k) && !inputs.includes(k) && (v === null || k === 'style' || (typeof v !== 'object' && typeof v !== 'function'))) out[k] = v
   }

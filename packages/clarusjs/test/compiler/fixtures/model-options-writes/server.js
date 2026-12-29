@@ -1,7 +1,7 @@
 import { model as __cl_model, escape as __cl_escape, island as __cl_island, attr as __cl_attrHtml, passedHtml as __cl_passedHtml, passed as __cl_passed } from 'clarusjs/runtime/server'
 
 function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
-  for (const __cl_k in __cl_slots) if (![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <model-options-writes> has no <slot /> for the content passed to it" : "[clarusjs] <model-options-writes> has no slot \"" + __cl_k + '"');
+  for (const __cl_k in __cl_slots) if (({}).hasOwnProperty.call(__cl_slots, __cl_k) && ![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <model-options-writes> has no <slot /> for the content passed to it" : "[clarusjs] <model-options-writes> has no slot \"" + __cl_k + '"');
   let { count = 0 } = __cl_props;
   const __cl_raw_count = count;
   const __cl_s_count = __cl_model(count, { get: (v) => Math.max(0, v), set: (v) => Math.round(v) });

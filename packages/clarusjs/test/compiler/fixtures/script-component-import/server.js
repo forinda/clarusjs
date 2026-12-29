@@ -2,7 +2,7 @@ import { escape as __cl_escape, attr as __cl_attrHtml, passedHtml as __cl_passed
 import { render as __cl_render_InfoCard } from './info-card.tscl'
 
 function __cl_render(__cl_props = {}, __cl_slots, __cl_opts) {
-  for (const __cl_k in __cl_slots) if (![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <script-component-import> has no <slot /> for the content passed to it" : "[clarusjs] <script-component-import> has no slot \"" + __cl_k + '"');
+  for (const __cl_k in __cl_slots) if (({}).hasOwnProperty.call(__cl_slots, __cl_k) && ![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <script-component-import> has no <slot /> for the content passed to it" : "[clarusjs] <script-component-import> has no slot \"" + __cl_k + '"');
   if (__cl_opts?.attach) throw new Error("[clarusjs] <script-component-import> only declares, so attach=\"" + __cl_opts.attach + '" does nothing');
   const { title } = __cl_props;
   const props = { title };

@@ -138,7 +138,7 @@ function unknownSlotCheck(ir: ComponentIR): string {
   const who = shownName(ir)
   const noDefault = JSON.stringify(`[clarusjs] ${who} has no <slot /> for the content passed to it`)
   const noNamed = JSON.stringify(`[clarusjs] ${who} has no slot "`)
-  return `  for (const __cl_k in __cl_slots) if (!${JSON.stringify(known)}.includes(__cl_k)) throw new Error(__cl_k === "default" ? ${noDefault} : ${noNamed} + __cl_k + '"');\n`
+  return `  for (const __cl_k in __cl_slots) if (({}).hasOwnProperty.call(__cl_slots, __cl_k) && !${JSON.stringify(known)}.includes(__cl_k)) throw new Error(__cl_k === "default" ? ${noDefault} : ${noNamed} + __cl_k + '"');\n`
 }
 
 /**
