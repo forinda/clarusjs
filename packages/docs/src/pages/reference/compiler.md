@@ -157,10 +157,12 @@ const fixed = applyFixes(source, lint(source, 'src/components/card.tscl'))
 ## ClarusError
 
 ```ts
-class ClarusError extends Error { file: string; line: number; column: number }
+class ClarusError extends Error { file: string; line: number; column: number; code?: string }
 ```
 
 A compile error pointing at a place in a `.tscl` file. Its message reads `file:line:column text` (1-based), and the place is also in `file`, `line` and `column`. `compile()` and `parse()` throw it, and `compile()`'s warnings are `ClarusError`s too.
+
+`code` {since=0.44.2} names the rule the error breaks, `CL` and four digits (`CL0019`). It's stable across versions where the message's wording isn't, so match on it rather than the text. Each code is explained at [/errors/CL0019](/errors/CL0019) and by `clarusjs explain CL0019`. Not every error has one yet: the template parser's own errors do, while errors in a component's script or `<style>` and the rest of the compiler's come in later releases, so keep a fallback for a `ClarusError` whose `code` is undefined.
 
 ```ts
 try {

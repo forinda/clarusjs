@@ -70,6 +70,7 @@
   },
   "files": [
     "dist",
+    "errors",
     "LICENSE",
     "README.md"
   ],

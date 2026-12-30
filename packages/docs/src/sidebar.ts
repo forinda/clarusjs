@@ -75,7 +75,7 @@ export const sidebar: Section[] = [
     groups: [
       { title: 'Templates', icon: 'code', items: [] },
       { title: 'APIs', icon: 'layers', items: [] },
-      { title: 'Project', icon: 'file', items: [{ title: 'Release notes', href: '/releases' }, { title: 'All versions', href: '/versions' }] },
+      { title: 'Project', icon: 'file', items: [{ title: 'Error codes', href: '/errors' }, { title: 'Release notes', href: '/releases' }, { title: 'All versions', href: '/versions' }] },
     ],
   },
   {

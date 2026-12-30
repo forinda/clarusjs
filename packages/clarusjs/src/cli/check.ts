@@ -27,7 +27,13 @@ import { appRoutes, componentDirWarnings, exportProblems, folderLayoutWarnings, 
 import { modeFor, type ModeTable } from '../server/modes.ts'
 
 /** A type error, a template error, or a lint finding (#304: `code` is the rule, usually a warning). */
-export type Diagnostic = { file: string; line: number; column: number; severity: 'error' | 'warning'; code: string; message: string }
+export type Diagnostic = {
+  file: string; line: number; column: number; severity: 'error' | 'warning'; code: string; message: string
+  /** The error's code (#2076), `CL` and four digits, explained by `clarusjs explain <id>`; `code` stays its kind. */
+  id?: string
+  /** Where the code is explained (#2076). */
+  url?: string
+}
 export type CheckResult = { diagnostics: Diagnostic[]; exitCode: 0 | 1; text: string; json: string; /** With fix: the files it rewrote. */ fixed?: string[] }
 
 const VIRTUAL = '.clarusjs/virtual'
@@ -48,6 +54,13 @@ function declaresAmbient(text: string): boolean {
   return false
 }
 
+const ERRORS_URL = 'https://clarusjs.com/errors/'
+/** The source line with a caret under the column, and where the code is explained, as rustc prints it (#2076). */
+function frame(text: string, line: number, column: number, code: string): string[] {
+  const gutter = String(line).length + 4
+  const pad = text.slice(0, column - 1).replace(/[^\t]/g, ' ') // a tab stays a tab, so the caret lines up
+  return [`${String(line).padStart(gutter - 1)} | ${text}`, `${' '.repeat(gutter)}| ${pad}^`, `${' '.repeat(gutter)}= see clarusjs explain ${code}, or ${ERRORS_URL}${code}`]
+}
 const posix = (path: string) => path.split(sep).join('/')
 
 /** The package a component outside the app belongs to: its name and folder (from the nearest package.json). */
@@ -192,6 +205,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     writeFileSync(path, code)
   }
   const diagnostics: Diagnostic[] = []
+  const frames = new Map<Diagnostic, string[]>() // #2076: a coded error's source line and caret
   const compilerOnly: Diagnostic[] = []
   // `source`: the .tscl text checked; `original`: the file's own text, when a page source converted it.
   // A component outside src/ is typed from its own generated file (below, under _pkg/): a relative import of one from
@@ -338,7 +352,12 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
       const message = err.message.slice(`${err.file}:${err.line}:${err.column} `.length)
       const lines = source.split('\n')
       const at = src ? inSource(original, source, lines.slice(0, err.line - 1).reduce((n, l) => n + l.length + 1, 0) + err.column - 1) : null
-      diagnostics.push({ file, ...(src ? (at === null ? { line: 1, column: 1 } : position(original, at)) : { line: err.line, column: err.column }), severity, code: 'clarus', message })
+      const d: Diagnostic = { file, ...(src ? (at === null ? { line: 1, column: 1 } : position(original, at)) : { line: err.line, column: err.column }), severity, code: 'clarus', message }
+      if (err.code) {
+        Object.assign(d, { id: err.code, url: ERRORS_URL + err.code })
+        frames.set(d, frame((src ? original : source).split('\n')[d.line - 1] ?? '', d.line, d.column, err.code))
+      }
+      diagnostics.push(d)
     }
     // Its folder and config layouts wrap a page (#847): its top-level @slot fills are theirs, as in the build.
     const layouts = layoutsFor(root, path, options.layouts ?? [], folders)
@@ -606,7 +625,9 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   return {
     diagnostics,
     exitCode: diagnostics.some((d) => d.severity === 'error' || options.strict) ? 1 : 0,
-    text: diagnostics.map((d) => `${d.file}:${d.line}:${d.column} ${d.severity} ${d.code}: ${d.message}`).join('\n'),
+    // A coded error's line as before, then its frame and where its code is explained (#2076): indented, so the first
+    // line of each still reads as one diagnostic
+    text: diagnostics.flatMap((d) => [`${d.file}:${d.line}:${d.column} ${d.severity} ${d.code}: ${d.message}`, ...(frames.get(d) ?? [])]).join('\n'),
     json: JSON.stringify(diagnostics, null, 2),
     ...(options.fix ? { fixed } : {}),
   }

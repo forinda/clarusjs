@@ -56,12 +56,21 @@ program
 
 program
   .command('explain')
-  .description('explain where each part of a built route runs: rendering, data, islands, JavaScript and CSS')
-  .argument('[route]', 'a route such as /guide/intro; without one, every route is listed')
+  .description('explain where each part of a built route runs (rendering, data, islands, JavaScript and CSS), or what an error code means')
+  .argument('[route]', 'a route such as /guide/intro, or an error code such as CL0004; without one, every route is listed')
   .option('--root <dir>', 'project folder', '.')
   .option('--json', 'print the route manifest entry (or, with --flow, the trace) as JSON')
   .option('--flow <kind>', 'trace one navigation to the route, step by step: full, fragment, back, client or endpoint')
   .action(async (route: string | undefined, options: { root: string; json?: boolean; flow?: Flow }) => {
+    // An error code (#2076): its explanation, shipped in the package
+    const { isCode, explainCode } = await import('./explain-code.ts')
+    if (isCode(route)) {
+      const result = explainCode(route)
+      if (result.exitCode) console.error(result.text)
+      else process.stdout.write(options.json ? result.json + '\n' : result.text)
+      process.exitCode = result.exitCode
+      return
+    }
     // The route folders (#1620) from the Vite config, as check reads them; only to name a route's source file.
     const [{ loadProject }, { explain }] = await Promise.all([import('./project.ts'), import('./explain.ts')])
     // And the build's output folder (#2079): explain reads the built site there.

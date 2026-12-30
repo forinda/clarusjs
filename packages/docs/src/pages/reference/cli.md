@@ -15,10 +15,19 @@ Type-checks every `.tscl` file under `src/`, and the TypeScript they use, with y
 clarusjs check [dir] [--json] [--strict] [--fix]
 ```
 
+An error with an [error code](/errors) {since=0.44.2} is followed by its source line, a caret under the place, and where its code is explained. The first line of each diagnostic reads as before:
+
+```
+src/pages/index.tscl:2:4 error clarus: unclosed {{
+   2 | <p>{{ title </p>
+     |    ^
+     = see clarusjs explain CL0019, or https://clarusjs.com/errors/CL0019
+```
+
 | Option | Meaning |
 |---|---|
 | `dir` | project folder (default: the current folder) |
-| `--json` | print diagnostics as JSON: file, line, column, severity (`error` or `warning`), code, message. Files `--fix` rewrote are listed on stderr |
+| `--json` | print diagnostics as JSON: file, line, column, severity (`error` or `warning`), code, message, and for an error with an [error code](/errors) {since=0.44.2} its `id` (`CL0019`) and `url`. Files `--fix` rewrote are listed on stderr |
 | `--strict` | fail on [lint](/guide/lint) warnings too |
 | `--fix` | apply lint [fixes](/guide/lint#fixes) to the `.tscl` files, then check |
 
@@ -34,7 +43,9 @@ Exits with 1 when there are errors, or with `--strict`, any warning, and when th
 
 ## clarusjs explain
 
-Explains where each part of a built route runs: how it was rendered, its data, its islands and when they attach, and the JavaScript and CSS it ships. Reads `dist/clarusjs-manifest.json`, so run `vite build` first. 1.0 freezes its options and the shape of its `--json` output.
+Given an [error code](/errors) {since=0.44.2}, `clarusjs explain CL0019` prints what the error means, why the rule exists, and a wrong and a right example, offline: the explanations ship in the package. With `--json`, the code, its title, area, the version it came in, its URL and the text.
+
+Given a route, it explains where each part of the built route runs: how it was rendered, its data, its islands and when they attach, and the JavaScript and CSS it ships. Reads `dist/clarusjs-manifest.json`, so run `vite build` first. 1.0 freezes its options and the shape of its `--json` output.
 
 ```sh
 clarusjs explain [route] [--root dir] [--json] [--flow kind]

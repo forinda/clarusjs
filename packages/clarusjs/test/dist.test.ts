@@ -134,6 +134,14 @@ test('every path in "files" exists, including README and LICENSE (npm shows the 
   for (const f of pkg.files as string[]) expect(existsSync(`${pkgDir}/${f}`), f).toBe(true)
 })
 
+test('#2076: the error pages ship, and the built command explains a code from them', () => {
+  const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
+  expect(info.files.map((f: { path: string }) => f.path)).toContain('errors/CL0001.md')
+  const pkg = JSON.parse(readFileSync(`${pkgDir}/package.json`, 'utf8'))
+  const out = execSync(`"${process.execPath}" "${resolve(pkgDir, pkg.bin.clarusjs)}" explain CL0001`, { encoding: 'utf8' })
+  expect(out).toMatch(/^# CL0001: /)
+}, 120_000)
+
 test('the clarusjs command is built, with a shebang', () => {
   const pkg = JSON.parse(readFileSync(`${pkgDir}/package.json`, 'utf8'))
   const bin = resolve(pkgDir, pkg.bin.clarusjs)
