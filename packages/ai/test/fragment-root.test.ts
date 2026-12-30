@@ -5,5 +5,11 @@ import { guidance } from '../src/agents.ts'
 
 test("the guidance doesn't offer a root <fragment> for a component", () => {
   expect(guidance()).not.toMatch(/component whose root is a `<fragment>` takes nothing/)
-  expect(guidance()).toMatch(/a root `<fragment>`[^.]*a compile error \(CL0049\)/)
+  expect(guidance()).toMatch(/a root\s+`<fragment>`[^.]*a\s+compile error \(CL0049\)/)
+})
+
+test('it says what one-root leaves out, that migrate writes with --write, and what migrate leaves (review)', () => {
+  expect(guidance()).toMatch(/hidden inputs[^.]*don't count/)
+  expect(guidance()).toMatch(/clarusjs migrate --write` wraps them/)
+  expect(guidance()).toMatch(/`<fragment \/>`[^.]*by hand/)
 })

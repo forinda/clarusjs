@@ -81,9 +81,11 @@ Vite runs it (`vite`, `vite build`).
   values only (a string, number or boolean; `style` may be an object): a value the component reads, or an object or a
   function, is a prop. The type argument (a tag, `HTMLInputElement`, or any type, imported too) types the parent's tag
   for `clarusjs check`. Without a script: `@attrs input` and `[...]="$attrs"`. Several
-  elements at the top, a root `<fragment>` or a lone root `<slot />` (neither renders an element), or an `@for`,
-  `@await` or text at the top: a compile error (CL0049); `clarusjs migrate` wraps them in a `<div>`. Inside the root,
-  `<fragment>` groups elements without one (it renders only its children and takes no attributes).
+  elements at the top (head tags, hidden inputs and an element with a static `hidden` don't count), a root
+  `<fragment>` or a lone root `<slot />` (neither renders an element), or an `@for`, `@await` or text at the top: a
+  compile error (CL0049); `clarusjs migrate --write` wraps them in a `<div>` (an empty root `<fragment />` it leaves:
+  replace it by hand). Inside the root, `<fragment>` groups elements without one (it renders only its children and
+  takes no attributes).
 
 To pick components at runtime (widgets from settings, a generated layout), build them in server code with `h(name,
 props, children)` from `clarusjs/views` (a component's path or a tag), return the result from `load()` and put it in
