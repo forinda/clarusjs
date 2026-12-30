@@ -31,6 +31,7 @@
     "./suggestion": "./src/behaviours/suggestion.ts",
     "./content": "./src/behaviours/content.ts",
     "./editor": "./src/behaviours/editor.ts",
+    "./core": "./src/core/core.ts",
     "./field": "./src/behaviours/field.ts",
     "./extensions": "./src/extensions/composer.ts",
     "./markdown": "./src/markdown.ts",
@@ -87,6 +88,10 @@
       "./editor": {
         "types": "./dist/behaviours/editor.d.ts",
         "default": "./dist/behaviours/editor.js"
+      },
+      "./core": {
+        "types": "./dist/core/core.d.ts",
+        "default": "./dist/core/core.js"
       },
       "./field": {
         "types": "./dist/behaviours/field.d.ts",

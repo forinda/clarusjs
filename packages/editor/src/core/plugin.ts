@@ -13,25 +13,25 @@ export type HoveredBlock = { node: Node; pos: number; dom: HTMLElement }
  * A plugin made of the editor's events, for `editor.use()` or an extension's `use`.
  * @see https://clarusjs.com/guide/editor-composer#plugins
  */
-export type EditorPlugin = {
+export type EditorPlugin<E = Editor> = {
   /** Keys by keymap name (`Mod-k`, `Shift-Enter`); true takes the key. None runs while an input method is composing. */
-  keys?: Record<string, (editor: Editor) => boolean>
+  keys?: Record<string, (editor: E) => boolean>
   /** After each transaction that changed the document, the selection or the stored marks: which of them changed. */
-  change?(editor: Editor, info: { doc: boolean; selection: boolean; marks: boolean; state: EditorState; prev: EditorState }): void
-  focus?(editor: Editor, event: FocusEvent): void
-  blur?(editor: Editor, event: FocusEvent): void
+  change?(editor: E, info: { doc: boolean; selection: boolean; marks: boolean; state: EditorState; prev: EditorState }): void
+  focus?(editor: E, event: FocusEvent): void
+  blur?(editor: E, event: FocusEvent): void
   /** Text, HTML and files pasted; true takes the paste. Files go to `onFiles` first, when the editor has it. */
-  paste?(editor: Editor, info: { text: string; html: string; files: File[]; event: ClipboardEvent }): boolean
+  paste?(editor: E, info: { text: string; html: string; files: File[]; event: ClipboardEvent }): boolean
   /** Files dropped at a position; true takes the drop. Files go to `onFiles` first, when the editor has it. */
-  drop?(editor: Editor, info: { files: File[]; pos: number | null; event: DragEvent }): boolean
+  drop?(editor: E, info: { files: File[]; pos: number | null; event: DragEvent }): boolean
   /** A click at a position, with the node there (null at the end of a block); true takes it. */
-  click?(editor: Editor, info: { pos: number; node: Node | null; event: MouseEvent }): boolean
+  click?(editor: E, info: { pos: number; node: Node | null; event: MouseEvent }): boolean
   /** The top-level block under the pointer, each time it changes (null once the pointer leaves): for a drag handle. */
-  hover?(editor: Editor, info: { pos: number | null; block: HoveredBlock | null }): void
+  hover?(editor: E, info: { pos: number | null; block: HoveredBlock | null }): void
   /** Decorations for the state: search hits, a diff, a placeholder. */
   decorations?(state: EditorState): DecorationSource | null | undefined
   /** Once the plugin is in; what it returns runs when it goes (or the editor is destroyed). */
-  mount?(editor: Editor): void | (() => void)
+  mount?(editor: E): void | (() => void)
   /** Before the editor's own plugins (the default: its keys come first) or after them. Plugins of one priority run in the order used. */
   priority?: 'before-editor' | 'after-editor'
   /** A ProseMirror plugin spec for anything the rest doesn't cover, added beside it. */
@@ -44,7 +44,7 @@ export type EditorPlugin = {
  * const off = editor.use(definePlugin({ keys: { 'Mod-k': () => (openLink(), true) }, blur: () => closeMenus() }))
  * @see https://clarusjs.com/guide/editor-composer#plugins
  */
-export function definePlugin(plugin: EditorPlugin): EditorPlugin {
+export function definePlugin<E = Editor>(plugin: EditorPlugin<E>): EditorPlugin<E> {
   return plugin
 }
 
@@ -52,7 +52,7 @@ export function definePlugin(plugin: EditorPlugin): EditorPlugin {
 export const composing = (view: EditorView, event: KeyboardEvent) => event.isComposing || event.keyCode === 229 || view.composing
 
 /** The ProseMirror plugins for one EditorPlugin, for an editor. */
-export function toPlugins(p: EditorPlugin, editor: () => Editor): Plugin[] {
+export function toPlugins<E>(p: EditorPlugin<E>, editor: () => E): Plugin[] {
   const ed = editor
   let hovered: number | null | undefined
   const files = (list: FileList | undefined | null) => Array.from(list ?? [])

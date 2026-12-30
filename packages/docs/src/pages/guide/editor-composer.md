@@ -203,6 +203,38 @@ const editor = createEditor({ element, extensions: composerExtensions(), format:
 
 Without `onSend` the editor has no send, as for a document rather than a composer: Enter is a new line, Ctrl/⌘+Enter is left to an extension or a plugin to bind, and `send()` returns `false`. `value` is already the new document when a plugin view's `update()` runs.
 
+### Without clarusjs
+
+`createEditorCore()`, from `@clarusjs/editor/core` (`@clarusjs/editor` 0.6.2 or later), is the same editor with no clarusjs signals, so it runs with another framework or none. It takes the same options. It gives the same commands, `send()`, `view` and `schema`, and its state comes in two forms:
+
+- **`get()`**: a snapshot, `{ value, length, over, editable, sendable, state }`. It's the same object until the editor changes, so a framework can compare it by identity (React's `useSyncExternalStore(editor.subscribe, editor.get)`).
+- **`subscribe(listener)`**: calls `listener` after every change, and returns a function that stops it.
+
+It also has **`setValue(value)`** (replaces the document, with no undo step) and **`setEditable(on)`**.
+
+Its events come through **`on(event, listener)`**, which returns a function that stops listening, and **`off(event, listener)`**:
+
+| Event | When | Given |
+|---|---|---|
+| `transaction` | every transaction, once the view shows it | `{ transaction, state, prev, docChanged }` |
+| `update` | the document changed | `{ value }` |
+| `selectionUpdate` | only the selection changed | `{ state }` |
+| `focus`, `blur` | the field gained or lost focus | `{ event }` |
+| `send` | a send went through, before the editor clears | `{ value }` |
+| `files` | files were pasted or dropped, and `onFiles` took them | `{ files }` |
+| `destroy` | the editor is going; the last event | `{}` |
+
+```js
+import { createEditorCore } from '@clarusjs/editor/core'
+import { composerExtensions } from '@clarusjs/editor/extensions'
+
+const editor = createEditorCore({ element, extensions: composerExtensions(), format: 'json', onSend: post })
+editor.on('update', ({ value }) => save(value))
+editor.subscribe(() => (button.disabled = !editor.get().sendable))
+```
+
+A page that imports only the core bundles nothing reactive from clarusjs: only the attribute checks the schema uses. `createEditor()` is this editor with its signals added, so it has `get()`, `subscribe()` and `on()` too. A plugin gets the editor it was added to, so a plugin for the core (`definePlugin<EditorCore>({…})`) reads `get()`, not signals.
+
 ## Extensions
 
 An extension is a plain object: the nodes and marks it adds, its commands by name, keys, input rules and ProseMirror plugins, and the extensions it `requires` or `conflicts` with. Its `active` states answer `editor.active(name, ...args)`, which also sets a toolbar button's `aria-pressed`: `active: () => ({ heading: (state, level) => … })` answers `active('heading', 2)`. Without one, `active()` checks for a mark at the selection, or a node anywhere around it, by its type's name or a command-style name (`bulletList` is true inside a list item). An object argument checks that node's attributes: `active('heading', { level: 2 })`. A node's or mark's `render` describes its HTML without a DOM, so the server renders with the same specs.
