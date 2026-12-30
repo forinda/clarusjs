@@ -37,6 +37,9 @@ export type Diagnostic = {
 export type CheckResult = { diagnostics: Diagnostic[]; exitCode: 0 | 1; text: string; json: string; /** With fix: the files it rewrote. */ fixed?: string[] }
 
 const VIRTUAL = '.clarusjs/virtual'
+// TypeScript's implicit-any errors, by code (#2092 review: not the other TS7xxx, such as 7027 unreachable code or 7036 a
+// dynamic import's specifier)
+const IMPLICIT_ANY = new Set('7005 7006 7008 7009 7010 7011 7013 7014 7015 7016 7017 7018 7019 7020 7022 7023 7024 7025 7026 7031 7032 7033 7034 7035 7039 7040 7041 7043 7044 7045 7046 7047 7048 7049 7050 7051 7052 7053 7055 7057'.split(' ').map((n) => `TS${n}`))
 // A top-level `declare global | module | namespace`, outside comments, strings and braces (#2086). ponytail: a scan
 // (TypeScript 7 has no JS parser API); a backtick inside a template's ${…} ends the literal early.
 function declaresAmbient(text: string): boolean {
@@ -489,8 +492,10 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     '',
   ].join('\n'))
 
-  // The project's own settings, plus what checking templates needs. Scripts are JavaScript, so untyped parameters
-  // are expected (noImplicitAny off). rootDirs lets virtual files and real sources import each other.
+  // The project's own settings, plus what checking templates needs. rootDirs lets virtual files and real sources import
+  // each other. noImplicitAny stays the project's (#2091): turned off, it changes inference (an evolving array, a rest
+  // parameter's tuple), so tsc's own run would differ; a component's script may be JavaScript, so its implicit anys are
+  // left out below instead. With no tsconfig it's off, as it always was.
   // A JavaScript project's jsconfig.json counts like a tsconfig.json.
   const own = ['tsconfig.json', 'jsconfig.json'].find((name) => existsSync(resolve(root, name)))
   const hasConfig = own !== undefined
@@ -526,7 +531,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
       rootDir: null,
       composite: false,
       allowImportingTsExtensions: true,
-      noImplicitAny: false,
+      ...(hasConfig ? {} : { noImplicitAny: false }),
       skipLibCheck: true,
       // Whole types in messages (#1590 review): a component's events are read from one, and a long union is shortened.
       noErrorTruncation: true,
@@ -593,6 +598,8 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     const g = generated.get(path)
     // Errors inside a package (its components or its .ts files) are the package's, not the app's.
     if (g?.fromPackage || (!g && (!resolve(path).startsWith(resolve(root) + sep) || path.includes(`${sep}node_modules${sep}`)))) continue
+    // An implicit any in a component's script (#2091): plain JavaScript there has untyped parameters
+    if (g && IMPLICIT_ANY.has(m[4]!)) continue
     if (!g) {
       diagnostics.push({ file: posix(relative(root, path)), line: Number(m[2]), column: Number(m[3]), severity: 'error', code: m[4]!, message: m[5]! })
       continue

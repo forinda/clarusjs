@@ -4,6 +4,7 @@
 
 - The bundled compiler gives its template syntax errors a code (`CL0001`…), explained by `clarusjs explain CL0019` and at clarusjs.com/errors. The problems panel shows them as before; the code and its link come in a later release (#2076).
 - `clarusjs check` sees ambient declarations in plain `.ts` files outside `src/` (`declare global`), as `tsc` does (#2086).
+- `clarusjs check` keeps the project's `noImplicitAny`, so a strict project's `.ts` files no longer get errors `tsc` doesn't give (an evolving array, a forwarded rest parameter) (#2091).
 
 ## 0.11.0
 
