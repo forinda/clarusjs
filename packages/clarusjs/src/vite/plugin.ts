@@ -91,6 +91,9 @@ type Converted = { code: string; route: string; out: string; deps: Map<string, n
 const RENDER_RUNTIME = '\0cl-render-runtime:'
 // A <link rel="preload">'s relative href, imported by the compiler (#1023)
 const PRELOAD = '?cl-preload'
+
+/** A compile error or warning as Vite says it (#2076): the message, then, when it has a code, where that's explained. */
+const coded = (err: ClarusError): string => err.code ? `${err.message}\nsee clarusjs explain ${err.code}, or https://clarusjs.com/errors/${err.code}` : err.message
 let buildConversions: Map<string, Converted> | undefined
 // One vite build's component list and client entries, from the config hook's first run, for the runs Vite makes per
 // environment (#887: each spent 1–2 s on the docs reading, styling and checking every component again). Used only while
@@ -480,7 +483,13 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         const finding = progress('finding islands', components.length, say)
         let islands = 0
         for (const file of components) {
-          if (isStateful(file, files.read(file, appRoot), files.compileOptions(file, appRoot))) { add(entryName(appRoot, file), file); islands++ }
+          let stateful: boolean
+          try { stateful = isStateful(file, files.read(file, appRoot), files.compileOptions(file, appRoot)) } catch (err) {
+            // A compile error found here, before the transforms (#2076): with its code and page, as the transform says it
+            if (err instanceof ClarusError) err.message = coded(err)
+            throw err
+          }
+          if (stateful) { add(entryName(appRoot, file), file); islands++ }
           finding.tick(relative(appRoot, file).split(sep).join('/'))
         }
         finding.done(`${islands} of ${components.length} components`)
@@ -772,7 +781,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
             ? compile(code, { file, ...files.compileOptions(file, root), target: 'server', renderImports: true, fill: Number(fillQuery[1]), icon: iconsFor(file) })
             : compile(code, { file, ...files.compileOptions(file, root), target, clientUrl, renderImports, loader, hot, icon: iconsFor(file), ...(classMerge ? { classMerge } : {}), ...(fillUrl ? { fillUrl } : {}) })
           // Every component compiles for the server once: warnings from there, so each is said once.
-          if (consumer === 'server' && !renderQuery) for (const w of out.warnings) this.warn(w.message)
+          if (consumer === 'server' && !renderQuery) for (const w of out.warnings) this.warn(coded(w))
           // Vite draws its own line on a terminal while it transforms: ours only in CI logs, and the phase's summary.
           if (command === 'build' && consumer === 'server' && !renderQuery && inPages(rel) && isPageFile(`/${rel}`)) {
             (compiling ??= progress('compiling pages', files.pages(root).length, { logger: this.environment.logger, live: false })).tick(rel)
@@ -780,7 +789,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           // #884 P2: the script's lines map to the .tscl (stack traces, DevTools); the rest maps to nothing
           return { code: out.code, map: out.map ?? null, moduleType: 'js' }
         } catch (err) {
-          if (err instanceof ClarusError) this.error(err.message)
+          // Its place, for Vite's frame, only in a .tscl: a page source's error is at a line of the converted text, and
+          // Vite draws the frame from the file as written
+          if (err instanceof ClarusError) this.error(coded(err), src ? undefined : { line: err.line, column: err.column - 1 })
           throw err
         }
       },
