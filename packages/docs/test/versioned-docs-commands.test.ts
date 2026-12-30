@@ -16,11 +16,15 @@ test('every command in a shell block runs a bin through pnpm exec or npx', () =>
   expect(bare).toEqual([])
 })
 
-test('each shell block with a bin has a pnpm and an npm tab', () => {
+test('each shell block with a bin sits in a code group with both a pnpm and an npm tab', () => {
   const groups = [...page.matchAll(/^::: code-group sdk\n([\s\S]*?)^:::$/gm)].map((m) => m[1]!)
-  const bins = shellBlocks.filter((b) => /clarusjs-docs-versions|vite /.test(b))
+  const tabs = (g: string) => [...g.matchAll(/^```sh \[(\w+)\]$/gm)].map((m) => m[1])
   const grouped = groups.flatMap((g) => [...g.matchAll(/^```sh[^\n]*\n([\s\S]*?)^```/gm)].map((m) => m[1]!))
+  const bins = shellBlocks.filter((b) => /clarusjs-docs-versions|vite /.test(b))
   expect(bins.filter((b) => !grouped.includes(b))).toEqual([])
+  const withBins = groups.filter((g) => /clarusjs-docs-versions|vite /.test(g))
+  expect(withBins.length).toBeGreaterThan(0)
+  expect(withBins.filter((g) => !(tabs(g).includes('pnpm') && tabs(g).includes('npm')))).toEqual([])
 })
 
 test('the guide says where clarusjs-docs-versions comes from before it is first used', () => {
