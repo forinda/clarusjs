@@ -1,5 +1,15 @@
 # @clarusjs/language-server
 
+## 0.12.2
+
+### Patch Changes
+
+- [#2106](https://github.com/forinda/clarusjs/pull/2106) [`14612a8`](https://github.com/forinda/clarusjs/commit/14612a896881e8e793c4943aaa9c4711c5c8c41b) Thanks [@forinda](https://github.com/forinda)! - Error codes in the tools ([#2076](https://github.com/forinda/clarusjs/issues/2076)): the MCP server's `check` gives a coded error's code and the page that explains it (`CL0004: clarusjs explain CL0004, or https://clarusjs.com/errors/CL0004`) under its line, and the language server gives a coded error or warning its code, linked to that page in the editor's problems panel. A lint finding keeps its rule's name as its code.
+
+- [#2107](https://github.com/forinda/clarusjs/pull/2107) [`1754b44`](https://github.com/forinda/clarusjs/commit/1754b449cd32d11e075c4af621d13c91e2d0bfd2) Thanks [@forinda](https://github.com/forinda)! - A lint finding links to its rule's explanation ([#2076](https://github.com/forinda/clarusjs/issues/2076)): its code stays the rule's name (`img-alt`), and the problems panel links it to the page of the rule's CL code.
+
+- [#2110](https://github.com/forinda/clarusjs/pull/2110) [`a68a943`](https://github.com/forinda/clarusjs/commit/a68a9439773727591fa26cc5783964fb5af148ce) Thanks [@forinda](https://github.com/forinda)! - An error's other places and fix reach agents and editors ([#2076](https://github.com/forinda/clarusjs/issues/2076)): the MCP `check` tool prints a note naming the other place and says when `check --fix` applies a fix, and the language server shows the other place as related information and offers a template error's fix (a repeated import) as a quick fix.
+
 ## 0.12.1
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @clarusjs/editor
 
+## 0.6.2
+
+### Patch Changes
+
+- [#2112](https://github.com/forinda/clarusjs/pull/2112) [`f335f44`](https://github.com/forinda/clarusjs/commit/f335f44524389948e2b82b4590db752152cb7adc) Thanks [@forinda](https://github.com/forinda)! - A framework-free editor core ([#2074](https://github.com/forinda/clarusjs/issues/2074)): `createEditorCore()` from `@clarusjs/editor/core` is the editor with no clarusjs signals. Its state is a snapshot from `get()` (the same object until the editor changes) with `subscribe()`, its changes come as events through `on()`/`off()` (`transaction`, `update`, `selectionUpdate`, `focus`, `blur`, `send`, `files`, `destroy`), and it has `setValue()` and `setEditable()`. A page that imports only the core bundles nothing reactive from clarusjs. `createEditor()` is now this core with its signals, so it gains `get()`, `subscribe()` and `on()` and otherwise behaves as before. `definePlugin()` takes the editor's type (`definePlugin<EditorCore>()`).
+- Updated dependencies [[`448ec62`](https://github.com/forinda/clarusjs/commit/448ec626764531147cb400c8676fc6731b2c5001), [`9248a8b`](https://github.com/forinda/clarusjs/commit/9248a8b7462f9223b86df3f5f4b93285e5d31ff4), [`e8257af`](https://github.com/forinda/clarusjs/commit/e8257afd3f685188611801e0419fd610bd00eb9b), [`4c0b1bc`](https://github.com/forinda/clarusjs/commit/4c0b1bc5d9d4c1bc1d11ceb0baea98cf2c228e0b), [`fec98eb`](https://github.com/forinda/clarusjs/commit/fec98eb4567ec59f086e6d6540850662d70c0c4d), [`87189fd`](https://github.com/forinda/clarusjs/commit/87189fdaae98adedf575b58d5d20598e15a2437b), [`6c256b8`](https://github.com/forinda/clarusjs/commit/6c256b8fb8a13bed1a94b62cbdbe7e134a578596), [`445b469`](https://github.com/forinda/clarusjs/commit/445b46973af3b9a40a734127310d1ad8c25f0ca4), [`e6f79d2`](https://github.com/forinda/clarusjs/commit/e6f79d268370a2b508c1c5aa5b2d2b42994ed7db)]:
+  - clarusjs@0.44.4
+
 ## 0.6.1
 
 ### Patch Changes
