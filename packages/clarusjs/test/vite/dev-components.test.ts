@@ -12,7 +12,9 @@ async function dev(files: Record<string, string>, check: (s: { w: (path: string,
   for (const [path, text] of Object.entries(files)) w(path, text)
   mkdirSync(resolve(root, 'node_modules'))
   symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
-  const server = await createServer({ root, configFile: false, logLevel: 'silent', server: { port: 0 }, plugins: [clarusjs()] })
+  // One address (CI #2942): localhost is ::1 and 127.0.0.1, and Node gives each connect attempt 250 ms, timed in this
+  // process, which the server's recompile can keep busy past it on a loaded Windows runner (ETIMEDOUT ::1)
+  const server = await createServer({ root, configFile: false, logLevel: 'silent', server: { port: 0, host: '127.0.0.1' }, plugins: [clarusjs()] })
   await server.listen()
   const url = server.resolvedUrls!.local[0]!
   const get = async (path: string) => {
