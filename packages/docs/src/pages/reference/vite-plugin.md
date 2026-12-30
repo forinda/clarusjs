@@ -355,6 +355,7 @@ clarusjs({ sources: [markdown()] })
 - **vite**: renders `src/pages/**/*.tscl` on each request.
 - **vite**, other plugins: what a Vite plugin adds to pages with `transformIndexHtml` (the Vite DevTools dock, an inspector) is added to every full page in dev {since=0.33.0}. It is added, not applied to the page's own markup, and only in dev: built pages don't run that hook.
 - **vite build**: builds the client, then the server, then prerenders every static page to `dist/client`. Server routes are left to `dist/server/index.mjs`. `dist/client` holds only the site: Vite's own manifest is removed once the build has used it.
+- **`build.outDir`**: Vite's output folder, `dist` by default, holds `client/` and `server/`. Set it (`build: { outDir: 'out' }`) and the build, preview, the adapters, [`clarusjs serve`](/reference/cli#clarusjs-serve) and `clarusjs explain` use `out/client` and `out/server`: give `clarusjs serve out` the folder itself. A path here written `dist/client` means that folder.
 - **vite preview**: serves the built pages at their routes, and server routes through the built handler. A malformed URL gets a 400, and no path reaches outside `dist/client`.
 
 ## Types

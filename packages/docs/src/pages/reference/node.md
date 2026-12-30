@@ -28,7 +28,7 @@ const server = await serve({ root: '.', port: 8080 })
 type ServeOptions = { root?: string; port?: number; host?: string; origin?: string; allowedHosts?: string[] | true }
 ```
 
-- **`root`:** the project folder, the one holding `dist/`. Default: the current folder.
+- **`root`:** the project folder, the one holding `dist/`, or a build's own [`build.outDir`](/reference/vite-plugin#what-it-does) (the folder holding `client/`). Default: the current folder.
 - **`port`:** default `$PORT`, else 3000. `0` picks a free port.
 - **`host`:** default `$HOST`, else `0.0.0.0` (every interface, as a container needs).
 - **`origin`:** the site's public address, the origin of request URLs. Default `$ORIGIN`, else `site.url`, else the `Host` header, which the client chooses.

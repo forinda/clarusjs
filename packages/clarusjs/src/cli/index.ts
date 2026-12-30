@@ -64,8 +64,9 @@ program
   .action(async (route: string | undefined, options: { root: string; json?: boolean; flow?: Flow }) => {
     // The route folders (#1620) from the Vite config, as check reads them; only to name a route's source file.
     const [{ loadProject }, { explain }] = await Promise.all([import('./project.ts'), import('./explain.ts')])
-    const { folders } = route === undefined ? { folders: undefined } : await loadProject(options.root)
-    const result = explain({ root: options.root, route, flow: options.flow, folders })
+    // And the build's output folder (#2079): explain reads the built site there.
+    const { folders, outDir } = await loadProject(options.root)
+    const result = explain({ root: options.root, route, flow: options.flow, folders: route === undefined ? undefined : folders, outDir })
     if (result.exitCode) console.error(result.text)
     else console.log(options.json ? result.json : result.text)
     process.exitCode = result.exitCode

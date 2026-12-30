@@ -56,10 +56,12 @@ export const scopeFor = (root: string, file: string) => scopeId(relative(real(ro
 export const renderEntry = (name: string) => `render/${name}`
 /** #1263: the build entry of a file's numbered fill, for an island's row template. */
 export const fillEntry = (name: string, index: number) => `fill/${name}.${index}`
-export const CLIENT_OUT = 'dist/client'
+/** The build's output folders (#2079): client/ and server/ under build.outDir, dist by default (relative to the root,
+ * or absolute). */
+export const clientOut = (out = 'dist') => join(out, 'client')
 // Placeholder for a nested island's chunk URL in the client build, replaced once the bundle's file names are known.
 export const CHUNK_TOKEN = '__CLARUS_CHUNK__'
-export const SERVER_OUT = 'dist/server'
+export const serverOut = (out = 'dist') => join(out, 'server')
 /**
  * A client entry's name, from its path: `src/components/counter.tscl` → `src/components/counter`. A file from an
  * installed package is named from the package (`_pkg/acme-theme/src/counter`), not from pnpm's `node_modules/.pnpm/…`:

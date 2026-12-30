@@ -51,7 +51,7 @@ import { checkModes, checkPattern, modeFor, type ModeTable } from '../server/mod
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf } from '../server/folders.ts'
 import { resolveFolders } from './folders.ts'
-import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, fillEntry, scopeFor, sourceName } from './shared.ts'
+import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, CHUNK_TOKEN, clientOut, serverOut, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, fillEntry, scopeFor, sourceName } from './shared.ts'
 // The browser app's module, as Vite names it (forward slashes on every platform).
 const APP = real(here('../runtime/app')).replace(/\\/g, '/')
 import { clientPages, componentLoaderOf, id as fileId, isStateful, layoutFillsOf, layoutsFor, layoutSlotsOf, layoutWarnings, parentLayoutsFor, pageGraph, parseFile, rowFills, type Files } from './graph.ts'
@@ -260,6 +260,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   let plugins: Promise<void> | undefined
   let root = process.cwd()
   let command: 'build' | 'serve' = 'serve'
+  let outDir = 'dist' // the user's build.outDir: client/ and server/ go under it (#2079)
   let base = '/'
   // Vite's public folder, once resolved: site.image's size is read there (#852·4)
   let publicDir: string | false = false
@@ -272,7 +273,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   const builtUrls = (): Map<string, string> | undefined => {
     if (command !== 'build') return undefined
     if (built) return built
-    const manifestFile = resolve(root, CLIENT_OUT, '.vite/manifest.json')
+    const manifestFile = resolve(root, clientOut(outDir), '.vite/manifest.json')
     if (!existsSync(manifestFile)) {
       throw new Error(`clarusjs: client manifest not found at ${manifestFile}; the server build must run after the client build`)
     }
@@ -358,6 +359,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       extra = (appRoot) => pluginsOf(userConfig.plugins).flatMap((p) => (p.api as { clarusComponents?: (root: string) => string[] } | undefined)?.clarusComponents?.(appRoot) ?? [])
       // The plugin's own component and stylesheet discovery resolves the same aliases Vite does.
       const projectRoot = resolve(userConfig.root ?? process.cwd())
+      outDir = userConfig.build?.outDir ?? 'dist'
       aliases = projectAliases(projectRoot, userConfig.resolve?.alias)
       // For Vite: ~/ and the tsconfig/jsconfig paths (its own resolve.alias it already has). Not Vite's
       // resolve.tsconfigPaths: that only applies to files the tsconfig includes, and .tscl files never are. Regexes:
@@ -377,7 +379,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           ],
         },
       }
-      if (env.isPreview) config.build = { outDir: CLIENT_OUT } // preview serves the static site
+      if (env.isPreview) config.build = { outDir: clientOut(outDir) } // preview serves the static site
       // .env files for server code (process.env), in dev, build and preview; then the env option's required variables.
       // envDir: false loads no file; the required variables are still checked, against the environment.
       releaseServerEnv()
@@ -483,9 +485,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       config.builder = {}
       config.environments = {
         // Island chunks are loaded with import() and must keep their `attach` export.
-        client: { build: { outDir: CLIENT_OUT, manifest: true, rolldownOptions: { input, preserveEntrySignatures: 'exports-only' } } },
+        client: { build: { outDir: clientOut(outDir), manifest: true, rolldownOptions: { input, preserveEntrySignatures: 'exports-only' } } },
         // Always .mjs, so Node loads it as ESM whatever the app's package.json says.
-        ssr: { build: { outDir: SERVER_OUT, rolldownOptions: { input: { index: ENTRY }, output: { entryFileNames: '[name].mjs' } } } },
+        ssr: { build: { outDir: serverOut(outDir), rolldownOptions: { input: { index: ENTRY }, output: { entryFileNames: '[name].mjs' } } } },
       }
       return config
     },

@@ -8,7 +8,6 @@ import type { PreviewServer } from 'vite'
 import { canonical, dropCacheRules, headersFor, readHeaders } from './headers.ts'
 import { alias, aliasTarget, isCopy } from './one-url.ts'
 import { acceptsEncoding, bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from './node.ts'
-import { SERVER_OUT } from './shared.ts'
 
 /** The plugin's configurePreviewServer. appType 'custom' turns off Vite's own lookup. */
 export function configurePreview(server: PreviewServer): () => void {
@@ -70,7 +69,7 @@ export function configurePreview(server: PreviewServer): () => void {
   return () => {
     server.middlewares.use(async (req, res, next) => {
       try {
-        const entry = resolve(server.config.root, SERVER_OUT, 'index.mjs')
+        const entry = resolve(server.config.root, server.config.build.outDir, '../server/index.mjs') // beside client/ (#2079)
         if (!existsSync(entry)) return next()
         const app = (await import(pathToFileURL(entry).href)) as { default: { fetch(r: Request, platform: object): Promise<Response>; isServerPath(p: string): boolean; serverRoutes?: string[]; bodyLimit?: number; routeBodyLimit?(p: string, m: string): Promise<number | undefined> } }
         // a 404 page rendered per request has no 404.html: what no file answered is the handler's, which renders it (#1821)

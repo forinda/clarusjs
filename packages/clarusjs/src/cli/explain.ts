@@ -1,8 +1,9 @@
-// `clarusjs explain [route]`: where each part of a built route runs, in plain words, from dist/clarusjs-manifest.json.
+// `clarusjs explain [route]`: where each part of a built route runs, in plain words, from dist/clarusjs-manifest.json
+// (under the build's own build.outDir, if it sets one: #2079).
 // With --flow (#1546): one navigation to the route, step by step (flowTrace, a pure function of the manifest and the
 // project's files).
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { relative, resolve, sep } from 'node:path'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { exportedMethods } from '../check/endpoint-exports.ts'
 import { isPageFile, routeFromFile, routeOrder, routeRegex } from '../server/handler.ts'
 import { PAGES, type Folder } from '../server/folders.ts'
@@ -25,11 +26,11 @@ function describe(path: string, r: RouteInfo, endpoint?: string, own = true): st
   // Layouts and guards (#472), when it has any.
   const parts = [...(r.layouts?.length ? row('Layouts', r.layouts) : []), ...(r.guards?.length ? row('Guards', r.guards) : [])]
   // An endpoint (#854): its handler answers, nothing is rendered and no island runs.
-  if (endpoint) return [path, ...row('Endpoint', [endpoint]), ...row('Answered', ['on every request, by its handler (dist/server/index.mjs)']), ...parts].join('\n')
+  if (endpoint) return [path, ...row('Endpoint', [endpoint]), ...row('Answered', [`on every request, by its handler (${OUT}/server/index.mjs)`]), ...parts].join('\n')
   if (r.mode === 'server') {
     return [
       path,
-      ...row('Rendered', ['on every request, by dist/server/index.mjs']),
+      ...row('Rendered', [`on every request, by ${OUT}/server/index.mjs`]),
       ...row('Data', [r.loader === 'request' ? `${own ? 'load()' : "its layouts' or components' load()"} runs on every request${r.cookies ? ', and reads cookies' : ''}` : 'no loader']),
       // The components it may ship (#1649); a manifest from before that says only that it's decided per request.
       ...row('Islands', r.mayShip ? (r.mayShip.length ? r.mayShip.map((f) => `may ship ${f}`) : ['none']) : ['decided per request']),
@@ -39,7 +40,7 @@ function describe(path: string, r: RouteInfo, endpoint?: string, own = true): st
   const islands = r.islands.map((i) => `${i.component}${i.count > 1 ? ` ×${i.count}` : ''} (${kb(i.gzip)}, ${WHEN[i.attach]})${i.why ? `: island because of ${i.why.detail} at ${i.why.at}` : ''}`)
   return [
     path,
-    ...row('Rendered', [r.mode === 'client' ? `in the browser, by the router (shell: dist/client/${r.html})` : `at build time, to dist/client/${r.html}`]),
+    ...row('Rendered', [r.mode === 'client' ? `in the browser, by the router (shell: ${OUT}/client/${r.html})` : `at build time, to ${OUT}/client/${r.html}`]),
     ...row('Data', [r.loader === 'build' ? (r.mode === 'client' ? 'load() ran once, at build time; fetched as __data.json' : 'load() ran once, at build time') : 'no loader']),
     ...row('Islands', islands.length ? islands : ['none']),
     ...row('JavaScript', [r.js.files.length ? `${kb(r.js.initialGzip)} on page load, ${kb(r.js.gzip)} in all (gzip, ${r.js.files.length} files)` : 'none']),
@@ -133,7 +134,7 @@ export function flowTrace(manifest: Manifest, path: string, flow: Flow, project:
       for (const guard of r.guards) step('server', 'guard', guard)
       // The data's own entry (a server route's) says whether a load() runs: a .load.ts may export entries() only.
       if (manifest.routes[`${key.replace(/\/$/, '')}/__data.json`]?.loader) step('server', 'load', loadOf(file))
-    } else step('host', 'file', `dist/client/${dir}__data.json`)
+    } else step('host', 'file', `${OUT}/client/${dir}__data.json`)
     for (const layout of r.layouts ?? []) step('browser', 'render', layout)
     step('browser', 'render', file)
     if (navigated) hook('beforeSwap')
@@ -147,17 +148,17 @@ export function flowTrace(manifest: Manifest, path: string, flow: Flow, project:
     if (r.mode === 'server') return server(false)
     if (project.handle) step('server', 'handle', 'src/server.ts', 'skipped') // the host serves files without the server
     if (r.mode === 'client' && !request) {
-      step('host', 'file', `dist/client/${r.html}`)
+      step('host', 'file', `${OUT}/client/${r.html}`)
       return routed(false)
     }
-    step('host', 'file', `dist/client/${r.html}`, 'answered')
+    step('host', 'file', `${OUT}/client/${r.html}`, 'answered')
     if (!request) attach()
   }
   // Fragments: static pages have their fragment file; a server page renders one when the site has fragments on.
-  const fragments = Object.values(manifest.routes).some((x) => x.mode === 'static' && project.exists(`dist/client/${(x.html ?? '').replace(/index\.html$/, '')}index.frag.html`))
+  const fragments = Object.values(manifest.routes).some((x) => x.mode === 'static' && project.exists(`${OUT}/client/${(x.html ?? '').replace(/index\.html$/, '')}index.frag.html`))
   const fragment = () => {
     hook('beforeNavigate')
-    const frag = r.mode === 'static' ? `dist/client/${dir}index.frag.html` : `${path.replace(/\/+$/, '')}/index.frag.html`
+    const frag = r.mode === 'static' ? `${OUT}/client/${dir}index.frag.html` : `${path.replace(/\/+$/, '')}/index.frag.html`
     if (r.mode === 'static' && project.exists(frag)) {
       step('host', 'file', frag)
       hook('beforeSwap')
@@ -212,7 +213,7 @@ function projectFiles(root: string, folders: Folder[] = PAGES): ProjectFiles {
   const text = (file: string) => { try { return readFileSync(resolve(root, file), 'utf8') } catch { return '' } }
   // The build's page files: its server entry names each configured page source by its file ("/src/pages/x.md"), so a
   // .md with no markdown() source (data) isn't one. explain doesn't load the Vite config itself.
-  const entry = text('dist/server/index.mjs')
+  const entry = text(`${OUT}/server/index.mjs`)
   return {
     // A .ts exporting no handler is a helper, not an endpoint (the server answers 404 there), read from its source.
     // ponytail: handlers only re-exported (export * from) aren't seen.
@@ -226,12 +227,19 @@ function projectFiles(root: string, folders: Folder[] = PAGES): ProjectFiles {
   }
 }
 
-export function explain(options: { root: string; route?: string; flow?: Flow; folders?: Folder[] }): ExplainResult {
+// The build's output folder, as the project names it (#2079): read by explain() and every text it writes. ponytail: module
+// state, set by each explain() (a CLI command, one at a time); flowTrace() and the texts read it. Upgrade: pass it down.
+let OUT = 'dist'
+
+export function explain(options: { root: string; route?: string; flow?: Flow; folders?: Folder[]; outDir?: string }): ExplainResult {
+  // Written as the project would: relative to it when inside it (dist-clarus), else absolute
+  const at = resolve(options.root, options.outDir ?? 'dist'), rel = relative(resolve(options.root), at)
+  OUT = (rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel : at).split(sep).join('/')
   let manifest: Manifest
   try {
-    manifest = JSON.parse(readFileSync(resolve(options.root, 'dist/clarusjs-manifest.json'), 'utf8')) as Manifest
+    manifest = JSON.parse(readFileSync(resolve(options.root, OUT, 'clarusjs-manifest.json'), 'utf8')) as Manifest
   } catch {
-    return { exitCode: 1, text: 'No dist/clarusjs-manifest.json: run vite build first, then explain the built site.', json: '{}' }
+    return { exitCode: 1, text: `No ${OUT}/clarusjs-manifest.json: run vite build first, then explain the built site.`, json: '{}' }
   }
   if (options.flow !== undefined && !FLOWS.includes(options.flow)) return { exitCode: 1, text: `Unknown flow ${options.flow}: use ${FLOWS.slice(0, -1).join(', ')} or ${FLOWS.at(-1)}`, json: '{}' }
   if (options.route === undefined) {
