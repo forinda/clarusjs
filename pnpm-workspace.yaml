@@ -18,9 +18,10 @@ allowBuilds:
 # extension) still ask for ^10.2.6, and no 10.x is patched. @vscode/vsce works with 11. vscode-languageclient calls
 # Minimatch#makeRe(), which 11 removed: the extension crashed on startup (0.3.0, "n.makeRe is not a function"), so it is
 # patched below to check the parsed pattern instead (packages/vscode/test/bundle.test.ts guards it).
-# Remove both when vscode-languageclient allows minimatch 11.
+# Remove both when vscode-languageclient allows minimatch 11. The floor is 11.0.25 for GHSA-p9q2-3w37-w9wr (CPU on
+# repeated pattern keys, < 11.0.25), which reaches the extension's vscode-languageclient and the docs' eslint.
 overrides:
-  'minimatch@>=7.0.0 <11.0.10': ^11.0.10
+  'minimatch@>=7.0.0 <11.0.25': ^11.0.25
   # domutils ≤ 4.0.2 has CPU and stack advisories on deeply nested documents (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr
   # and four more), fixed in 4.1.0 with no 3.x release. It comes in through @clarusjs/editor's linkedom: css-select 7
   # (^4.0.2, which a fresh install resolves to a fixed one anyway) and htmlparser2 10 (^3.2.2). linkedom calls none of
