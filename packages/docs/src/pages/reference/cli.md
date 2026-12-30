@@ -15,7 +15,7 @@ Type-checks every `.tscl` file under `src/`, and the TypeScript they use, with y
 clarusjs check [dir] [--json] [--strict] [--fix]
 ```
 
-An `@import` that nothing resolves (a stylesheet, a module or a component, through a path, a path alias or a package) is an error at its line {since=0.44.4}, as it is in `vite build`.
+An `@import` that nothing resolves (a stylesheet, a module or a component, through a path or a path alias, or a package that isn't installed) is an error at its line {since=0.44.4}, as it is in `vite build`. What check can't tell, it leaves to the build: a subpath of an installed package (`some-package/missing.css`), a `#name` from package.json's `imports`, a Vite regex alias, and a virtual module (`virtual:…`).
 
 An error with an [error code](/errors) {since=0.44.2} is followed by its source line, a caret under the place, and where its code is explained. The first line of each diagnostic reads as before:
 
