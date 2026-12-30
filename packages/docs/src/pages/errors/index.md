@@ -5,7 +5,7 @@ description: "Every clarusjs error code, CL0001 onwards: what each means, why, a
 
 # Error codes
 
-<p class="td-lead">An error clarusjs reports can have a code, <code>CL</code> and four digits, that stays the same across versions while its message's wording may change. The template parser's errors, the compiler's checks, and the errors and warnings from a component's script and styles have codes so far; the lint rules follow. Each page says what happened, why the rule exists, and shows a wrong and a right example.</p>
+<p class="td-lead">An error clarusjs reports can have a code, <code>CL</code> and four digits, that stays the same across versions while its message's wording may change. The template parser's errors, the compiler's checks, the errors and warnings from a component's script and styles, and the lint rules have codes. Each page says what happened, why the rule exists, and shows a wrong and a right example.</p>
 
 Run `clarusjs explain CL0004` to read a page in the terminal, offline: the pages ship in the `clarusjs` package. `clarusjs check --json` gives a coded error's code as `id`, with its `url` here; a diagnostic without a code has neither. The MCP server's `check` names the page under each coded error, and editors show the code as a link to it.
 
@@ -109,3 +109,29 @@ The compiler's warnings have codes too: the compiler gives them, and the build p
 | [CL0076](/errors/CL0076) | CSS that doesn't parse |
 | [CL0077](/errors/CL0077) | @import in a scoped style block |
 | [CL0078](/errors/CL0078) | Scoped rules match the component's own elements |
+
+## Lint rules
+
+Each built-in [lint rule](/guide/lint#rules) has a code beside its name, which stays what lint levels and ignore comments use. `one-root` and `deprecated-factory` have the codes of the compile errors that enforce the same rules, [CL0049](/errors/CL0049) and [CL0050](/errors/CL0050).
+
+| Code | Rule |
+|---|---|
+| [CL0080](/errors/CL0080) | An input the component never reads |
+| [CL0081](/errors/CL0081) | A variant's values and its style rules |
+| [CL0082](/errors/CL0082) | An import that's never used |
+| [CL0083](/errors/CL0083) | An image's alt text |
+| [CL0084](/errors/CL0084) | A label names its field |
+| [CL0085](/errors/CL0085) | A control has an accessible name |
+| [CL0086](/errors/CL0086) | Component names are two words or more |
+| [CL0087](/errors/CL0087) | A row name that hides another name |
+| [CL0088](/errors/CL0088) | An outer row's names inside an inner @for |
+| [CL0089](/errors/CL0089) | A script name that hides a factory |
+| [CL0090](/errors/CL0090) | Server environment variables in the browser |
+| [CL0091](/errors/CL0091) | An event the element doesn't fire |
+| [CL0092](/errors/CL0092) | An attribute the element doesn't take |
+| [CL0093](/errors/CL0093) | A variable that changes without state() |
+| [CL0094](/errors/CL0094) | Elements HTML doesn't nest |
+| [CL0095](/errors/CL0095) | CSS imported in a component script |
+| [CL0096](/errors/CL0096) | A value worked out once from state |
+| [CL0097](/errors/CL0097) | A spread's attribute written again |
+| [CL0098](/errors/CL0098) | Another library's store in the template |

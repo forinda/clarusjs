@@ -189,6 +189,7 @@ export type LintLevel = 'off' | 'warn' | 'error';
 // LintMessage
 export type LintMessage = {
     rule: string;
+    code?: string;
     severity: 'warning' | 'error';
     message: string;
     file: string;

@@ -21,6 +21,8 @@ This site does it: open the version menu at the top of the sidebar.
 
 ## How it works
 
+`clarusjs-docs-versions` is a command of the docs theme: `@clarusjs/theme-docs` installs it with the theme, as a `bin` in its `package.json` (its code is the theme's `src/versions-cli.js`), so there is nothing else to install. Like any package's command it isn't on your shell's `PATH`: run it from the docs site's folder (where `versions.json` is) with `pnpm exec` or `npx`, as the commands below do, or from a script in your `package.json`.
+
 An archive is the docs as they were at a release, built under the version's path and packed as `docs-v0.19.tar.gz`:
 
 1. `clarusjs-docs-versions snapshot` checks out the release tag in a temporary git worktree, installs and builds the docs there under `--base /v0.19/`, marks every page (the banner, canonical link and `noindex`), checks that no link leaves `/v0.19/`, and packs the result.
@@ -152,9 +154,14 @@ If older releases' docs were built differently (with another generator, say), gi
 }
 ```
 
-```sh
-clarusjs-docs-versions snapshot v1.4.2 --upload
+::: code-group sdk
+```sh [pnpm]
+pnpm exec clarusjs-docs-versions snapshot v1.4.2 --upload
 ```
+```sh [npm]
+npx clarusjs-docs-versions snapshot v1.4.2 --upload
+```
+:::
 
 `snapshot --missing` skips listed versions, so snapshot these one tag at a time. The upload keeps the entry's `build` and `out`.
 
@@ -164,9 +171,14 @@ Their pages are marked like the others: a `robots` meta of their own gives way t
 
 After the build, add the archives to it:
 
-```sh
-vite build && clarusjs-docs-versions fetch
+::: code-group sdk
+```sh [pnpm]
+pnpm exec vite build && pnpm exec clarusjs-docs-versions fetch
 ```
+```sh [npm]
+npx vite build && npx clarusjs-docs-versions fetch
+```
+:::
 
 `fetch` downloads each archive in `versions.json`, unpacks it into the built site at `v<version>/`, and writes the host rules for each version's 404 page and for retired versions (see [Hosting](#hosting)). The version menu links each page to the same page in every version; where a version doesn't have that page (it was added later), `fetch` points the link at that version's home instead. An archive's own menu was built when it was the latest; `fetch` brings it up to date on each deploy, with every version archived since and "latest" pointing at the live docs. Use it as your host's build command, or in your CI before uploading.
 
@@ -411,10 +423,16 @@ RedirectMatch 301 ^/v0\.18/(.*)$ /$1
 
 For a site at `example.com/my-lib/`, build with the base and pass the same base to `snapshot` and `fetch`, so archives land at `/my-lib/v1/`:
 
-```sh
-clarusjs-docs-versions snapshot --missing --upload --base /my-lib/
-vite build --base /my-lib/ && clarusjs-docs-versions fetch --base /my-lib/
+::: code-group sdk
+```sh [pnpm]
+pnpm exec clarusjs-docs-versions snapshot --missing --upload --base /my-lib/
+pnpm exec vite build --base /my-lib/ && pnpm exec clarusjs-docs-versions fetch --base /my-lib/
 ```
+```sh [npm]
+npx clarusjs-docs-versions snapshot --missing --upload --base /my-lib/
+npx vite build --base /my-lib/ && npx clarusjs-docs-versions fetch --base /my-lib/
+```
+:::
 
 In the server configs above, the base goes in front of every path: in the matchers and in the destinations. For nginx:
 

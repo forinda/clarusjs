@@ -86,7 +86,26 @@ export const CODES = {
   CL0077: { area: 'style', title: '@import in a scoped style block' },
   CL0078: { area: 'style', title: "Scoped rules match the component's own elements" },
   CL0079: { area: 'script', title: "A change the page doesn't see" },
-} as const satisfies Record<string, { area: 'parse' | 'compile' | 'script' | 'style'; title: string }>
+  CL0080: { area: 'lint', title: 'An input the component never reads' },
+  CL0081: { area: 'lint', title: "A variant's values and its style rules" },
+  CL0082: { area: 'lint', title: "An import that's never used" },
+  CL0083: { area: 'lint', title: "An image's alt text" },
+  CL0084: { area: 'lint', title: 'A label names its field' },
+  CL0085: { area: 'lint', title: 'A control has an accessible name' },
+  CL0086: { area: 'lint', title: 'Component names are two words or more' },
+  CL0087: { area: 'lint', title: 'A row name that hides another name' },
+  CL0088: { area: 'lint', title: "An outer row's names inside an inner @for" },
+  CL0089: { area: 'lint', title: 'A script name that hides a factory' },
+  CL0090: { area: 'lint', title: 'Server environment variables in the browser' },
+  CL0091: { area: 'lint', title: "An event the element doesn't fire" },
+  CL0092: { area: 'lint', title: "An attribute the element doesn't take" },
+  CL0093: { area: 'lint', title: 'A variable that changes without state()' },
+  CL0094: { area: 'lint', title: "Elements HTML doesn't nest" },
+  CL0095: { area: 'lint', title: 'CSS imported in a component script' },
+  CL0096: { area: 'lint', title: 'A value worked out once from state' },
+  CL0097: { area: 'lint', title: "A spread's attribute written again" },
+  CL0098: { area: 'lint', title: "Another library's store in the template" },
+} as const satisfies Record<string, { area: 'parse' | 'compile' | 'script' | 'style' | 'lint'; title: string }>
 
 /** A code clarusjs gives an error: `CL` and four digits. */
 export type Code = keyof typeof CODES

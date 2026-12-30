@@ -3,6 +3,7 @@
 // LintRuleDef: the built-in ones below, and a project's own (the plugin's `lintRules`).
 
 import { ClarusError } from './errors.ts'
+import type { Code } from './codes.ts'
 import { awaitLists, FOR_IMPLICIT, ifBranches, importNames, kebabOf, parse, rootNodes, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
 import { boundNames, formName, parseScript, referencesNames, scriptDeclarations, scriptNames, snapshots, splitImports, storeRead, unnotifiedLets } from './script.ts'
 import { deprecatedFactory, OLD } from './factories.ts'
@@ -35,7 +36,18 @@ export type LintLevel = 'off' | 'warn' | 'error'
  * @stability stable
  * @see https://clarusjs.com/reference/compiler#lint
  */
-export type LintMessage = { rule: string; severity: 'warning' | 'error'; message: string; file: string; line: number; column: number; start: number; fix?: LintFix }
+export type LintMessage = {
+  rule: string
+  /** A built-in rule's code (`CL0083`, #2076), explained by `clarusjs explain CL0083`; a project's own rule has none. */
+  code?: string
+  severity: 'warning' | 'error'
+  message: string
+  file: string
+  line: number
+  column: number
+  start: number
+  fix?: LintFix
+}
 /**
  * An edit that fixes a finding: the source from `start` to `end` (offsets) becomes `text`. `clarusjs check --fix` and
  * the ESLint plugin apply them.
@@ -343,6 +355,15 @@ function htmlNesting({ source, parsed, components, report }: LintContext): void 
     }
   }
   walk(parsed.nodes, [])
+}
+
+// Each built-in rule's code (#2076): one-root and deprecated-factory enforce the compile errors CL0049's and CL0050's
+// rules, so they have those codes. A project's own rules have none.
+const RULE_CODES: Record<LintRule, Code> = { 'unused-input': 'CL0080', 'variant-selector': 'CL0081', 'unused-import': 'CL0082', 'img-alt': 'CL0083', 'label-field': 'CL0084', 'accessible-name': 'CL0085', 'multi-word-name': 'CL0086', 'for-shadow': 'CL0087', 'for-outer-row': 'CL0088', 'factory-shadow': 'CL0089', 'server-env-in-browser': 'CL0090', 'event-name': 'CL0091', 'attribute-name': 'CL0092', 'non-reactive-update': 'CL0093', 'html-nesting': 'CL0094', 'script-css-import': 'CL0095', 'state-snapshot': 'CL0096', 'spread-shadowed': 'CL0097', 'foreign-store': 'CL0098', 'one-root': 'CL0049', 'deprecated-factory': 'CL0050' }
+
+/** @internal A rule's code: a built-in rule's, by the rule itself (a project's rule of the same name has none). */
+export function ruleCode(rule: LintRuleDef): Code | undefined {
+  return lintRules.includes(rule) ? RULE_CODES[rule.name as LintRule] : undefined
 }
 
 /**
@@ -868,21 +889,22 @@ export function lintParsed(parsed: ParsedFile, source: string, file: string, con
   }
 
   const out: LintMessage[] = []
-  const add = (rule: string, severity: LintMessage['severity'], start: number, message: string, fix?: LintFix) => {
+  const add = (rule: string, code: Code | undefined, severity: LintMessage['severity'], start: number, message: string, fix?: LintFix) => {
     const { line, column } = new ClarusError(message, file, source, start)
     const skip = ignored.get(line)
     if (skip === 'all' || skip?.has(rule)) return
-    out.push({ rule, severity, message, file, line, column, start, ...(fix ? { fix } : {}) })
+    out.push({ rule, ...(code ? { code } : {}), severity, message, file, line, column, start, ...(fix ? { fix } : {}) })
   }
   for (const rule of [...lintRules, ...extra]) {
     // Code that doesn't do what it says is an error by default: the rest are warnings.
     const level = config[rule.name] ?? (rule.name === 'server-env-in-browser' || rule.name === 'factory-shadow' || rule.name === 'one-root' ? 'error' : 'warn')
     if (level === 'off') continue
+    const code = ruleCode(rule)
     try {
-      rule.check({ ...base, report: (start, message, fix) => add(rule.name, level === 'error' ? 'error' : 'warning', start, message, fix) })
+      rule.check({ ...base, report: (start, message, fix) => add(rule.name, code, level === 'error' ? 'error' : 'warning', start, message, fix) })
     } catch (err) {
       // A project's rule with a bug: said where it shows, rather than ending check or the editor's diagnostics.
-      add(rule.name, 'error', 0, `the rule failed: ${(err as Error).message}`)
+      add(rule.name, undefined, 'error', 0, `the rule failed: ${(err as Error).message}`)
     }
   }
   return out.sort((a, b) => a.start - b.start)

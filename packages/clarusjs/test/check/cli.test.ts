@@ -527,7 +527,7 @@ test('lint findings are warnings: reported at their place, exit code 0', () => {
   const root = project({ 'src/pages/index.tscl': '<h1>Home</h1>\n<img src="/a.png" />\n' })
   const result = check({ root, typescript })
   expect(result.diagnostics).toEqual([
-    { file: 'src/pages/index.tscl', line: 2, column: 1, severity: 'warning', code: 'img-alt', message: expect.stringContaining('<img> without alt') },
+    { file: 'src/pages/index.tscl', line: 2, column: 1, severity: 'warning', code: 'img-alt', message: expect.stringContaining('<img> without alt'), id: 'CL0083', url: 'https://clarusjs.com/errors/CL0083' },
   ])
   expect(result.exitCode).toBe(0)
   expect(result.text).toMatch(/^src\/pages\/index\.tscl:2:1 warning img-alt: <img> without alt/m)

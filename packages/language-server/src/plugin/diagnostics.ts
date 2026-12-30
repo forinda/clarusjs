@@ -35,7 +35,7 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
     // Lint (#304), once the template compiles: the built-in rules at their default levels.
     // ponytail: the editor doesn't read the Vite config (its `lint` levels, `lintRules`); `clarusjs check` does.
     // Upgrade path: the trusted project's levels and rules, loaded as check loads them.
-    const linted = lintOf(project, path, text).map((m) => ({ ...lintDiagnostic(m), code: m.rule }))
+    const linted = lintOf(project, path, text).map((m) => lintDiagnostic(m))
     // A warning lint also reports once, as lint's: that one has the rule's name and its quick fix.
     return [...warnings.filter((w) => !linted.some((l) => sameAt(w, l))), ...linted]
   } catch (err) {
@@ -50,7 +50,7 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
     // shown with lint's other findings (the template parses).
     const error = diagnostic(err, 1)
     let linted: Diagnostic[] = []
-    try { linted = lintOf(project, path, text).map((m) => ({ ...lintDiagnostic(m), code: m.rule })) } catch {}
+    try { linted = lintOf(project, path, text).map((m) => lintDiagnostic(m)) } catch {}
     return linted.some((l) => sameAt(error, l)) ? linted : [error]
   }
 }
@@ -81,14 +81,20 @@ export function quickFixes(project: Project, path: string, text: string, range: 
     const fix = (m as { fix?: { start: number; end: number; text: string } }).fix
     if (!fix || m.line - 1 < range.start.line || m.line - 1 > range.end.line) return []
     const edit = { range: { start: positionAt(text, fix.start), end: positionAt(text, fix.end) }, newText: fix.text }
-    return [{ title: `Fix ${m.rule} (clarusjs)`, kind: 'quickfix', diagnostics: [{ ...lintDiagnostic(m), code: m.rule }], edit: { changes: { [URI.file(path).toString()]: [edit] } } }]
+    return [{ title: `Fix ${m.rule} (clarusjs)`, kind: 'quickfix', diagnostics: [lintDiagnostic(m)], edit: { changes: { [URI.file(path).toString()]: [edit] } } }]
   })
 }
 
-/** A lint finding: message and place are already separate. */
-function lintDiagnostic(m: { message: string; line: number; column: number; severity: 'warning' | 'error' }): Diagnostic {
+/**
+ * A lint finding: message and place are already separate. Its code is the rule's name, as lint levels use it; a built-in
+ * rule's links to the page of its CL code (#2076).
+ */
+function lintDiagnostic(m: { rule: string; code?: string; message: string; line: number; column: number; severity: 'warning' | 'error' }): Diagnostic {
   const start = fromLineColumn(m.line, m.column)
-  return { range: { start, end: { line: start.line, character: start.character + 1 } }, message: m.message, severity: m.severity === 'error' ? 1 : 2, source: 'clarusjs' }
+  return {
+    range: { start, end: { line: start.line, character: start.character + 1 } }, message: m.message, severity: m.severity === 'error' ? 1 : 2, source: 'clarusjs', code: m.rule,
+    ...(m.code ? { codeDescription: { href: `https://clarusjs.com/errors/${m.code}` } } : {}),
+  }
 }
 
 /**
