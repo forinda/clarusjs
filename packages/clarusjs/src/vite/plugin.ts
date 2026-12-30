@@ -378,7 +378,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // resolve.tsconfigPaths: that only applies to files the tsconfig includes, and .tscl files never are. Regexes:
       // a string find only matches itself, or itself followed by '/'.
       const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      const own = projectAliases(projectRoot).map((a) => ({ find: new RegExp(`^${escape(a.find)}${a.exact ? '$' : a.find.endsWith('/') ? '' : '(?=/|$)'}`), replacement: a.replacement }))
+      // The built-in ~/ only when the project maps ~ nowhere, its Vite config included (#2096).
+      const own = projectAliases(projectRoot).filter((a) => !a.builtin || aliases.some((x) => x.builtin)).map((a) => ({ find: new RegExp(`^${escape(a.find)}${a.exact ? '$' : a.find.endsWith('/') ? '' : '(?=/|$)'}`), replacement: a.replacement }))
       const config: UserConfig = {
         appType: 'custom',
         resolve: {

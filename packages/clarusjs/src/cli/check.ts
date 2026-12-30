@@ -475,7 +475,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   // The view registry: every view's name → its inputs, so render(name, props) is checked. Declarations only, so apps
   // can add .clarusjs/views.d.ts to their own tsconfig's include and get the same types in their editor.
   mkdirSync(resolve(root, '.clarusjs'), { recursive: true })
-  writeFileSync(resolve(root, '.clarusjs/views.d.ts'), viewsDeclaration(views))
+  writeFileSync(resolve(root, '.clarusjs/views.d.ts'), viewsDeclaration(views, { builtinTilde: aliases.some((a) => a.builtin) }))
   // The routes: every page → its params, so href() from clarusjs/navigation only takes real routes. Also for apps'
   // own tsconfig (add .clarusjs/routes.d.ts to include).
   // The endpoints too: each route → its handlers, so api() from clarusjs/fetch only takes real endpoints (#1594).
