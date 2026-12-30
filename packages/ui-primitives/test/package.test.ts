@@ -13,7 +13,11 @@ const KB = 1024
 // roving-focus.js: 1.1 KB (was 1 KB). Batch 51, active-descendant mode (#1261): focus stays on a list or a combobox's
 // input while the arrows move aria-activedescendant and data-highlighted, measured at 1,069 B; approved by the
 // maintainer, 2026-12-23.
-const BUDGET: Record<string, number> = { 'drag-drop': 1.5 * KB, 'virtual-grid': 1.25 * KB, 'roving-focus': 1.1 * KB, 'virtual-list': 1.1 * KB }
+// drag-drop.js 1.5 KB + 64 (was 1.5 KB): batch 106, a keyboard pick-up cancelled when focus leaves the held item and
+// cleaned up when stopped mid-drag (#2042), approved by the maintainer, 2026-12-30; measured at 1,565 B.
+// roving-focus.js 1.1 KB + 32 (was 1.1 KB): batch 106, hidden items skipped while a hidden group keeps its current
+// item (#2039 and its review), approved by the maintainer, 2026-12-30; measured at 1,147 B.
+const BUDGET: Record<string, number> = { 'drag-drop': 1.5 * KB + 64, 'virtual-grid': 1.25 * KB, 'roving-focus': 1.1 * KB + 32, 'virtual-list': 1.1 * KB }
 // virtual-list 1.1 KB (was 1 KB): batch 60 review, data-cl-still kept until a batch's effects ran, an app's own kept, cleared when onRange throws (#912), approved by the maintainer, 2026-12-24; measures 1,054 B.
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 const modules = ['roving-focus', 'typeahead', 'dismiss', 'transition', 'focus-return', 'position', 'toast', 'sidebar', 'resize-column', 'date-segments', 'drag-drop', 'swipe', 'virtual-list', 'virtual-grid', 'virtual-keyboard', 'calendar-grid', 'tooltip-trigger', 'tree']
@@ -32,7 +36,7 @@ test('no dependencies: clarusjs is a peer, and nothing else is needed at runtime
   expect(Object.keys(pkg.peerDependencies)).toEqual(['clarusjs'])
 })
 
-test('size budget: each behaviour ≤ 1 KB gzip (drag-drop 1.5 KB, virtual-grid 1.25 KB), all of them ≤ 3.5 KB + 128', async () => {
+test('size budget: each behaviour ≤ 1 KB gzip (drag-drop 1.5 KB + 64, virtual-grid 1.25 KB), all of them ≤ 3.5 KB + 384', async () => {
   const each = Object.fromEntries(await Promise.all(modules.map(async (m) => [m, await size(`../src/${m}.ts`)])))
   for (const [m, bytes] of Object.entries(each)) expect(bytes, `${m}: ${bytes} B gzip`).toBeLessThanOrEqual(BUDGET[m] ?? KB)
   const all = await size('../src/index.ts')
@@ -44,7 +48,12 @@ test('size budget: each behaviour ≤ 1 KB gzip (drag-drop 1.5 KB, virtual-grid 
   // approved by the maintainer, 2026-12-23; measured at 3,483 B.
   // 3.5 KB + 128 (was 3.5 KB): batch 51, rovingFocus's active-descendant mode and typeahead's current (#1261), approved
   // by the maintainer, 2026-12-23; measured at 3,679 B.
-  expect(all, `all: ${all} B gzip`).toBeLessThanOrEqual(3.5 * KB + 128)
+  // 3.5 KB + 320 (was 3.5 KB + 128): batch 106, hidden items skipped (#2039), a handled Escape respected (#2041),
+  // position() following size changes (#2044), typeahead leaving fields alone (#2045) and a toast's own duration kept
+  // (#2046), approved by the maintainer, 2026-12-30; measured at 3,854 B.
+  // 3.5 KB + 384 (was 3.5 KB + 320): batch 106 review, a hidden group keeping its current item (#2039) and a toast's
+  // given duration recorded (#2046), approved by the maintainer, 2026-12-30; measured at 3,931 B.
+  expect(all, `all: ${all} B gzip`).toBeLessThanOrEqual(3.5 * KB + 384)
   console.log('ui-primitives sizes (B gzip):', JSON.stringify({ ...each, all }))
   // The guide and the README state how many the index holds and their size together: measured here, so they stay true.
   const index = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8').match(/^export /gm)!.length
