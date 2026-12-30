@@ -9,7 +9,7 @@ description: "The clarusjs command line: check, explain, migrate, serve, and the
 
 ## clarusjs check
 
-Type-checks every `.tscl` file under `src/`, and the TypeScript they use, with your project's TypeScript. Errors are reported at `file.tscl:line:col`.
+Type-checks every `.tscl` file under `src/`, and the TypeScript they use, with your project's TypeScript and its tsconfig's settings, so your `.ts` files get the errors `tsc` gives them {since=0.44.3}. In a component's script, which may be plain JavaScript, an untyped parameter isn't an error. Errors are reported at `file.tscl:line:col`.
 
 ```sh
 clarusjs check [dir] [--json] [--strict] [--fix]
