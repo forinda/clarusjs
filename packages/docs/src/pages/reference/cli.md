@@ -127,7 +127,7 @@ clarusjs serve [dir] [--port 3000] [--host 0.0.0.0] [--origin url] [--allowed-ho
 
 | Option | Meaning |
 |---|---|
-| `dir` | project folder, the one with `dist/` (default: the current folder) |
+| `dir` | project folder, the one with `dist/`, or, for a build with its own [`build.outDir`](/reference/vite-plugin#what-it-does), that folder (default: the current folder) |
 | `--port` | port (default: `$PORT`, else 3000) |
 | `--host` | interface to listen on (default: `$HOST`, else `0.0.0.0`, every interface) |
 | `--origin url` | the site's public address, the origin of `request.url` (default: `$ORIGIN`, else [`site.url`](/guide/seo), else the `Host` header). See [setting the site's address](/guide/deploy#node) |

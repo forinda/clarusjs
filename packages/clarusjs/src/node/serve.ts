@@ -28,7 +28,7 @@ type App = { fetch(request: Request, platform?: NodePlatform): Promise<Response>
 
 /** @stability stable @see https://clarusjs.com/guide/deploy#node */
 export type ServeOptions = {
-  /** The project folder (the one with dist/). Default: the current folder. */
+  /** The project folder (the one with dist/), or a build's own build.outDir (the one with client/). Default: the current folder. */
   root?: string
   /** Default: $PORT, else 3000. 0 picks a free port. */
   port?: number
@@ -110,9 +110,12 @@ export async function createMiddleware(root = '.', options: MiddlewareOptions = 
 
 async function siteHandler(root: string, options: MiddlewareOptions) {
   bodyLimit() // a bad BODY_LIMIT fails first, naming it
-  const client = resolve(root, 'dist/client')
-  const entry = resolve(root, 'dist/server/index.mjs')
-  if (!existsSync(client)) throw new Error(`clarusjs serve: no ${client}; run vite build first`)
+  // root: the project folder (its dist/), or a build's output folder itself, for a build.outDir of its own (#2079)
+  // (a build's: its manifest beside client/, never just a folder named client/)
+  const out = existsSync(resolve(root, 'clarusjs-manifest.json')) && existsSync(resolve(root, 'client')) ? resolve(root) : resolve(root, 'dist')
+  const client = resolve(out, 'client')
+  const entry = resolve(out, 'server/index.mjs')
+  if (!existsSync(client)) throw new Error(`clarusjs serve: no ${client}; run vite build first (or name the build's output folder, for a build.outDir of its own)`)
   const app = existsSync(entry) ? ((await import(pathToFileURL(entry).href)) as { default: App }).default : undefined
   // The build's limit (api.bodyLimit, BODY_LIMIT winning, #1619); a site without server code, BODY_LIMIT's.
   const limit = bodyLimit(undefined, app?.bodyLimit)

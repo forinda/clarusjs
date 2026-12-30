@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { basename, dirname, relative, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { ClarusError } from '../compiler/errors.ts'
 import { compile } from '../compiler/index.ts'
 import { applyFixes, lint, lintParsed, type LintConfig, type LintRuleDef } from '../compiler/lint.ts'
@@ -458,11 +458,31 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   // A JavaScript project's jsconfig.json counts like a tsconfig.json.
   const own = ['tsconfig.json', 'jsconfig.json'].find((name) => existsSync(resolve(root, name)))
   const hasConfig = own !== undefined
+  // The project's declaration files outside src/, as tsc resolves its include (#2078): through its extends, comments
+  // and trailing commas, read by tsc --showConfig's expanded file list. An extends never passes include on once this
+  // config sets its own, so ambient types (types/**/*.d.ts) were lost. Only declarations: other sources it includes
+  // (tests, fixtures) stay unchecked, as they always were.
+  const tsDir = typescriptDir(root, options.typescript)
+  const declarations = (): string[] => {
+    if (!hasConfig || !tsDir) return []
+    const shown = spawnSync(process.execPath, [tscOf(tsDir), '--showConfig', '-p', own], { cwd: root, encoding: 'utf8', timeout: 60_000 })
+    let resolved: { files?: string[] }
+    try { resolved = JSON.parse(shown.stdout) } catch { return [] } // an invalid tsconfig: tsc itself reports it below
+    // Each relative to the project's folder; from .clarusjs/ one level down
+    return (resolved.files ?? []).filter((f) => /\.d\.[cm]?ts$/.test(f)).map((f) => (isAbsolute(f) ? f : '../' + f.replace(/^\.\//, ''))).filter((f) => !f.startsWith('../src/'))
+  }
+  const ambient = declarations()
   const config = {
     ...(hasConfig ? { extends: `../${own}` } : {}),
     compilerOptions: {
       ...(hasConfig ? {} : { strict: true, target: 'ES2023', module: 'ESNext', moduleResolution: 'Bundler', lib: ['ES2023', 'DOM', 'DOM.Iterable'] }),
       noEmit: true,
+      // Where output would go doesn't apply: it emits nothing, and an inherited outDir (or rootDir) roots the program at
+      // .clarusjs/, which puts every source outside it (TS6059, #2077). null clears the project's value.
+      outDir: null,
+      declarationDir: null,
+      rootDir: null,
+      composite: false,
       allowImportingTsExtensions: true,
       noImplicitAny: false,
       skipLibCheck: true,
@@ -475,6 +495,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     // TypeScript 7.1's content mappers (an app's tsconfig may name clarusjs's): this check reads its own generated
     // files, and without --runExternalCode a mapper is TS18068.
     contentMappers: [],
+    ...(ambient.length ? { files: ambient } : {}),
     include: ['../src', './virtual', './views.d.ts', './routes.d.ts', './endpoints.d.ts', './render.d.ts', './env.d.ts', './plugins.d.ts'],
   }
   const configPath = resolve(root, '.clarusjs/tsconfig.check.json')
@@ -491,7 +512,6 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   }
   stale(virtualRoot)
 
-  const tsDir = typescriptDir(root, options.typescript)
   // #850: no TypeScript in the project: said once, and the template's own errors are still reported.
   if (!tsDir) diagnostics.push({ file: 'package.json', line: 1, column: 1, severity: 'error', code: 'tsc', message: 'clarusjs check needs TypeScript, and this project has none: install it (pnpm add -D typescript, or npm install -D typescript)' })
   let run: { stdout: string; stderr: string; status: number | null; signal?: NodeJS.Signals | null; error?: Error } = { stdout: '', stderr: '', status: 0 }

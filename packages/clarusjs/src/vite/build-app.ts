@@ -22,7 +22,6 @@ import type { Alias } from './aliases.ts'
 import { checkRouteClash, endpointFiles } from './server-entry.ts'
 import type { ClarusOptions } from './options.ts'
 import { duration, fingerprint, lastmodTime, metaAttr, precompress, progress, watchApp } from './output.ts'
-import { CLIENT_OUT, SERVER_OUT } from './shared.ts'
 import { locateCssError } from './styles.ts'
 
 /**
@@ -53,7 +52,9 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     // The last build's _headers (a kept output folder, build.emptyOutDir: false) goes first: the one there once the client
     // build has run is this build's own (public's, another plugin's), and the site's rules are added to it (#1857 review).
     // Vite copies the public folder once per builder (a watch rebuild doesn't): public's comes back here.
-    const headersFile = resolve(builder.config.root, CLIENT_OUT, '_headers')
+    // The output folders, under build.outDir (#2079)
+    const out = resolve(builder.config.root, client.config.build.outDir)
+    const headersFile = resolve(out, '_headers')
     const publicHeaders = client.config.build.copyPublicDir && client.config.publicDir ? resolve(client.config.publicDir, '_headers') : ''
     if (options.headers !== false) rmSync(headersFile, { force: true })
     // #824 P5: a CSS error in a gathered component sheet, at the component's own line
@@ -62,8 +63,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     const clientMs = lap()
     await builder.build(ssr)
     const serverMs = lap()
-    const entry = resolve(builder.config.root, SERVER_OUT, 'index.mjs')
-    const out = resolve(builder.config.root, CLIENT_OUT)
+    const entry = resolve(builder.config.root, ssr.config.build.outDir, 'index.mjs')
     const dist = dirname(out)
     const manifestFile = resolve(dist, 'clarusjs-manifest.json')
     rmSync(manifestFile, { force: true }) // a page reading the manifest must never see the previous build's
