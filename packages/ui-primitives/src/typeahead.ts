@@ -1,6 +1,7 @@
 // typeahead: typing letters moves to the item that starts with them (a menu, a listbox). Ported from Radix's
 // getNextMatch: the search starts after the current item, and a key repeated ("bbb") cycles through the items
 // starting with it.
+import { disabled, unseen } from './roving-focus.ts'
 
 /** Which items typeahead() searches, by their text. */
 export interface TypeaheadOptions {
@@ -36,7 +37,7 @@ export function typeahead(el: HTMLElement, options: TypeaheadOptions = {}): () =
     clearTimeout(timer)
     timer = setTimeout(() => (search = ''), timeout)
     search += event.key.toLowerCase()
-    const list = ([...el.querySelectorAll(items)] as HTMLElement[]).filter((item) => !item.hasAttribute('disabled') && item.getAttribute('aria-disabled') !== 'true')
+    const list = ([...el.querySelectorAll(items)] as HTMLElement[]).filter((item) => !disabled(item) && !unseen(item, el)) // hidden ones too (#2039)
     const at = (options.current ?? (() => document.activeElement))() as HTMLElement
     const current = list.indexOf(at)
     // "bbb" is "b" pressed three times: cycle through the b's rather than search for "bbb".
