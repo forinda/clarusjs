@@ -3,13 +3,13 @@
 // Plain JavaScript: vite.config loads it from node_modules, where Node doesn't strip types. Types are the JSDoc here;
 // vite.d.ts is generated from it (pnpm types; typecheck and prepack run it).
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'clarusjs/compiler'
 import { gitDates } from 'clarusjs/vite'
 import { CHUNK, termFile, terms } from './search.js'
 import { plan } from './versions.js'
-import { PARTS, staleCopies } from './eject.js'
+import { PARTS, partFile, staleCopies } from './eject.js'
 
 const ID = 'virtual:theme-docs/pages'
 const VERSIONS_ID = 'virtual:theme-docs/versions'
@@ -80,10 +80,12 @@ function overridesOf(components, root) {
   /** @type {Map<string, string>} */
   const out = new Map()
   for (const [key, path] of Object.entries(components)) {
-    const part = /** @type {Record<string, string>} */ (PARTS)[key]
+    const part = partFile(key)
     if (!part) throw new Error(`themeDocs: components.${key} isn't a part of the theme; the parts are ${Object.keys(PARTS).join(', ')}`)
     if (!path) continue
-    const file = resolve(root, path.startsWith('/') ? '.' + path : path)
+    // /src/… is the site's (as Vite reads it); an absolute file path (fileURLToPath(new URL(…))) is read as it is (#2037)
+    const inRoot = resolve(root, path.startsWith('/') ? '.' + path : path)
+    const file = !existsSync(inRoot) && isAbsolute(path) && existsSync(path) ? path : inRoot
     if (!existsSync(file)) throw new Error(`themeDocs: components.${key}: no file at ${path}`)
     const theirs = contractOf(join(PARTS_DIR, part))
     const mine = contractOf(file)
@@ -225,7 +227,7 @@ export function themeDocs(options = {}) {
  * Every page under `dir` with its source `file`, its last commit time (`updated`, from one `git log`) and its sidebar
  * entry: frontmatter `title` (else the first `# ` heading, or a .tscl page's `[title]="'…'"`, else the file name),
  * `group` (else the subfolder inside its section), `order`. `hidden` (not in the sidebar): `sidebar: false`, a .tscl page's
- * `<meta name="robots" content="noindex">`, and
+ * `<meta name="robots" content="noindex">` (or `none`), and
  * dynamic routes (`[step]`). Files or folders starting with `_` aren't pages.
  * @param {string} dir
  * @returns {import('./nav.ts').PageInfo[]}
@@ -251,7 +253,7 @@ export function readPages(dir) {
     const parts = m[1].split('/')
     const href = ('/' + m[1]).replace(/\/index$/, '') || '/'
     /** @type {import('./nav.ts').PageInfo} */
-    const page = { href, title: data.title ?? /^# (.+)$/m.exec(text)?.[1]?.trim() ?? /\[title\]="'([^']*)'"/.exec(text)?.[1] ?? words(parts.at(-1) ?? ''), file }
+    const page = { href, title: data.title ?? h1Of(text) ?? /\[title\]="'([^']*)'"/.exec(text)?.[1] ?? words(parts.at(-1) ?? ''), file }
     const group = data.group ?? (parts.length > 2 ? words(parts[1]) : undefined)
     if (group) page.group = group
     if (data.order !== undefined && Number.isFinite(Number(data.order))) page.order = Number(data.order)
@@ -264,21 +266,105 @@ export function readPages(dir) {
     }
     const updated = dates.get(resolve(dir, file))
     if (updated !== undefined) page.updated = updated
-    // Not in the sidebar: asked not to be, a dynamic route, or a .tscl page kept out of search engines (noindex; a Markdown page says sidebar: false).
+    // Not in the sidebar: asked not to be, a dynamic route, or a .tscl page kept out of search engines (noindex or none, not in a comment; a Markdown page says sidebar: false).
     // A Markdown page with layout: false too (#915·11): it has no header or sidebar, so a link to it would strand the reader.
-    const noindex = m[2] === 'tscl' && [...text.matchAll(/<meta\b[^>]*>/gi)].some(([tag]) => /\bname=["']robots["']/i.test(tag) && /\bcontent=["'][^"']*\bnoindex\b/i.test(tag))
+    const noindex = m[2] === 'tscl' && unindexed(text.replace(/\{\{--[\s\S]*?--\}\}/g, ''))
     if (data.sidebar === 'false' || data.layout === 'false' || noindex || parts.some((part) => part.startsWith('['))) page.hidden = true
     pages.push(page)
   }
   return pages
 }
 
+/**
+ * A Markdown text's lines outside fenced code, as CommonMark reads fences (#2033 review): three or more backticks
+ * (no backtick in the info string) or tildes, indented at most three spaces; closed by the same character, at least
+ * as many, with nothing after; an unclosed one runs to the end.
+ * @param {string} text
+ * @returns {string[]}
+ */
+const outsideFences = (text) => {
+  /** @type {string[]} */
+  const out = []
+  /** @type {string | undefined} */
+  let fence
+  for (const l of text.split('\n')) {
+    if (fence) {
+      const close = /^ {0,3}(`{3,}|~{3,})[ \t]*\r?$/.exec(l)?.[1]
+      if (close && close[0] === fence[0] && close.length >= fence.length) fence = undefined
+      continue
+    }
+    const open = /^ {0,3}(?:(`{3,})[^`]*|(~{3,}).*)$/.exec(l)
+    if (open) fence = open[1] ?? open[2]
+    else out.push(l)
+  }
+  return out
+}
+
+/**
+ * A Markdown page's first `# ` heading as plain text (#2033): not a line in a fenced code block or the frontmatter (a
+ * comment there), without its attributes (`{#id}`, `{.wide since=1.0}`), closing #s or inline Markdown.
+ * @param {string} text
+ * @returns {string | undefined}
+ */
+const h1Of = (text) => {
+  const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '')
+  const line = outsideFences(body).map((l) => /^# (.+?)\r?$/.exec(l)?.[1]).find((h) => h !== undefined)
+  if (line === undefined) return undefined
+  const heading = line.replace(/(?<!\{)\s*\{(?:[#.]|[\w-]+=)[^{}]*\}\s*$/, '').replace(/\s+#+\s*$/, '')
+  /** @param {string} md Markdown outside code spans, as its text */
+  const inline = (md) => md.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/(\*\*|__)(.+?)\1/g, '$2').replace(/~~(.+?)~~/g, '$1')
+    .replace(/(?<![\w\\])([*_])(.+?)\1(?!\w)/g, '$2').replace(/\\([!-/:-@[-`{-~])/g, '$1')
+  // Code spans as written; the rest as text
+  let out = '', at = 0
+  for (const m of heading.matchAll(/(`+)(.+?)\1/g)) { out += inline(heading.slice(at, m.index)) + m[2].trim(); at = m.index + m[0].length }
+  return (out + inline(heading.slice(at))).trim() || undefined
+}
+
+/**
+ * Whether a page asks search engines not to index it, as the sitemap reads it (#2034): a robots meta whose content
+ * has noindex or none, its attributes in any order, quoted or not; one in an HTML comment doesn't count (#1957).
+ * @param {string} html
+ */
+const unindexed = (html) => [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<meta\b[^>]*>/gi)].some(([tag]) =>
+  metaAttr(tag, 'name')?.toLowerCase() === 'robots' && /\b(noindex|none)\b/i.test(metaAttr(tag, 'content') ?? ''))
+/** @param {string} tag @param {string} name @returns {string | undefined} */
+const metaAttr = (tag, name) => { const m = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag); return m ? m[1] ?? m[2] ?? m[3] : undefined }
+
 const BLOCK = /^<\/?(p|div|li|ul|ol|h\d|br|tr|td|th|table|pre|blockquote|section|aside|details|summary|dl|dt|dd|figure|figcaption|hr)\b/i
-const ENTITIES = /** @type {Record<string, string>} */ ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' })
+// Named character references (#2032): HTML 4's set, the names pages write (&mdash; &rarr; &eacute;…), and &apos;.
+// ponytail: HTML has 2,231 names; the rest are left as written. A table of all of them would be ~30 KB in a package
+// with no dependencies; widen this list when a page needs one.
+const LATIN1 = 'nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml'
+const GREEK = 'Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa Lambda Mu Nu Xi Omicron Pi Rho - Sigma Tau Upsilon Phi Chi Psi Omega'
+const OTHERS = 'quot:22 amp:26 apos:27 lt:3c gt:3e OElig:152 oelig:153 Scaron:160 scaron:161 Yuml:178 fnof:192 circ:2c6 tilde:2dc thetasym:3d1 upsih:3d2 piv:3d6 ' +
+  'ensp:2002 emsp:2003 thinsp:2009 zwnj:200c zwj:200d lrm:200e rlm:200f ndash:2013 mdash:2014 lsquo:2018 rsquo:2019 sbquo:201a ldquo:201c rdquo:201d bdquo:201e ' +
+  'dagger:2020 Dagger:2021 bull:2022 hellip:2026 permil:2030 prime:2032 Prime:2033 lsaquo:2039 rsaquo:203a oline:203e frasl:2044 euro:20ac image:2111 weierp:2118 ' +
+  'real:211c trade:2122 alefsym:2135 larr:2190 uarr:2191 rarr:2192 darr:2193 harr:2194 crarr:21b5 lArr:21d0 uArr:21d1 rArr:21d2 dArr:21d3 hArr:21d4 forall:2200 ' +
+  'part:2202 exist:2203 empty:2205 nabla:2207 isin:2208 notin:2209 ni:220b prod:220f sum:2211 minus:2212 lowast:2217 radic:221a prop:221d infin:221e ang:2220 ' +
+  'and:2227 or:2228 cap:2229 cup:222a int:222b there4:2234 sim:223c cong:2245 asymp:2248 ne:2260 equiv:2261 le:2264 ge:2265 sub:2282 sup:2283 nsub:2284 ' +
+  'sube:2286 supe:2287 oplus:2295 otimes:2297 perp:22a5 sdot:22c5 lceil:2308 rceil:2309 lfloor:230a rfloor:230b lang:27e8 rang:27e9 loz:25ca spades:2660 ' +
+  'clubs:2663 hearts:2665 diams:2666'
+/** @type {Map<string, string>} */
+const ENTITIES = new Map([
+  ...LATIN1.split(' ').map((n, i) => /** @type {[string, string]} */ ([n, String.fromCharCode(0xa0 + i)])),
+  ...GREEK.split(' ').flatMap((n, i) => n === '-' ? [] : /** @type {[string, string][]} */ ([[n, String.fromCharCode(0x391 + i)], [n.toLowerCase(), String.fromCharCode(0x3b1 + i)]])),
+  ['sigmaf', 'ς'],
+  ...OTHERS.split(' ').map((e) => { const [n, hex] = e.split(':'); return /** @type {[string, string]} */ ([n, String.fromCodePoint(parseInt(/** @type {string} */ (hex), 16))]) }),
+])
+
+/**
+ * Character references decoded (#2032): the named ones above (&AMP; as &amp;), numeric ones in range; one past
+ * U+10FFFF, a surrogate or NUL is U+FFFD, as a browser reads it. Unknown names are left as written.
+ * @param {string} text
+ */
+const decode = (text) => text.replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]*);/gi, (all, e) => {
+  if (e[0] !== '#') return ENTITIES.get(e) ?? (/^(amp|lt|gt|quot)$/i.test(e) ? ENTITIES.get(e.toLowerCase()) : undefined) ?? all
+  const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))
+  return code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? '\uFFFD' : String.fromCodePoint(code)
+})
+
 /** @param {string} html */
-const plain = (html) => html.replace(/<[^>]*>/g, (tag) => (BLOCK.test(tag) ? ' ' : ''))
-  .replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (all, e) => e[0] !== '#' ? ENTITIES[e.toLowerCase()] ?? all : String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))))
-  .replace(/\s+/g, ' ').trim()
+const plain = (html) => decode(html.replace(/<[^>]*>/g, (tag) => (BLOCK.test(tag) ? ' ' : ''))).replace(/\s+/g, ' ').trim()
 
 /**
  * An element (its tag, through its closing tag) whose class attribute has `name` as a whole token.
@@ -288,7 +374,7 @@ const plain = (html) => html.replace(/<[^>]*>/g, (tag) => (BLOCK.test(tag) ? ' '
 const withClass = (tag, name) => new RegExp(`<${tag}\\b[^>]*\\bclass="(?:[^"]*\\s)?${name}(?:\\s[^"]*)?"[^>]*>[\\s\\S]*?<\\/${tag}>`)
 
 /**
- * A built page's search sections: its main content (main#content, without the theme's crumb, inline contents and
+ * A built page's search sections: its main content (main#td_content, or main#content in a layout of your own, without the theme's crumb, inline contents and
  * footer) split at each h1-h3 with an id. None for pages without one, noindex pages and pages with
  * data-search="false" in their content.
  * ponytail: regular expressions over our own prerendered HTML, not an HTML parser; enough for what the theme emits.
@@ -297,8 +383,8 @@ const withClass = (tag, name) => new RegExp(`<${tag}\\b[^>]*\\bclass="(?:[^"]*\\
  * @returns {import('./search.js').Section[]}
  */
 export function sectionsOf(html, url) {
-  if (/<meta\b(?=[^>]*\bname=["']?robots\b)(?=[^>]*noindex)[^>]*>/i.test(html)) return []
-  const main = /<main\b[^>]*\bid="content"[^>]*>([\s\S]*)<\/main>/i.exec(html)?.[1]
+  if (unindexed(html)) return []
+  const main = /<main\b[^>]*\sid="(?:td_)?content"[^>]*>([\s\S]*)<\/main>/i.exec(html)?.[1]
   if (main === undefined || /\bdata-search="false"/.test(main)) return []
   const body = main.replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<(script|style|template)\b[\s\S]*?<\/\1>/gi, '')
@@ -315,10 +401,18 @@ export function sectionsOf(html, url) {
   if (plain(parts[0])) sections.push({ u: url, p: page, h: page, t: plain(parts[0]) })
   for (let i = 1; i < parts.length; i += 2) {
     const [, level, id] = /** @type {RegExpExecArray} */ (/<h([1-3])\b[^>]*\bid="([^"]*)"/i.exec(parts[i]))
-    sections.push({ u: level === '1' ? url : `${url}#${id}`, p: page, h: plain(parts[i]), t: plain(parts[i + 1] ?? '') })
+    const u = level === '1' ? url : `${url}#${id}`, h = plain(parts[i]), t = plain(parts[i + 1] ?? '')
+    // One result per address (#2036): text before the h1 (an eyebrow), or a second h1, joins the result already there
+    const at = sections.find((s) => s.u === u)
+    // The h1 names the intro's result; a later h1's heading stays searchable in its text (#2036 review)
+    if (at) Object.assign(at, i === 1 ? { h, t: [at.t, t].filter(Boolean).join(' ') } : { t: [at.t, h, t].filter(Boolean).join(' ') })
+    else sections.push({ u, p: page, h, t })
   }
   return sections
 }
+
+/** @param {string} t at most 240 characters: whole ones (#2036), never half an emoji's surrogate pair */
+const cut = (t) => { const chars = [...t]; return chars.length > 240 ? chars.slice(0, 239).join('') + '…' : t }
 
 /**
  * The built pages to index, each with its URL, sorted (#1984): HTML files but fragments and the 404 page, and a page once
@@ -367,7 +461,7 @@ export function buildIndex(sections) {
   /** @type {Map<string, string>} */
   const files = new Map([...shards].map(([name, terms]) => [name, JSON.stringify(terms)]))
   for (let n = 0; n * CHUNK < sections.length; n++) {
-    const chunk = sections.slice(n * CHUNK, (n + 1) * CHUNK).map((s) => ({ ...s, t: s.t.length > 240 ? s.t.slice(0, 239) + '…' : s.t }))
+    const chunk = sections.slice(n * CHUNK, (n + 1) * CHUNK).map((s) => ({ ...s, t: cut(s.t) }))
     files.set(`s-${n}.json`, JSON.stringify(chunk))
   }
   return files
@@ -469,19 +563,26 @@ const htmlParagraphs = (md) => {
 }
 /** @param {string} md */
 const paragraphs = (md) =>
-  md.replace(/^<p\b[^>]*>([\s\S]*?)<\/p>$/gm, (_, inner) =>
-    /** @type {string} */ (inner)
-      .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/g, (_, code) => {
+  md.replace(/^<p\b[^>]*>([\s\S]*?)<\/p>$/gm, (_, inner) => {
+    // Code spans as they read (#2032 review): decoded first, so a &#96; counts when choosing the delimiter, then kept
+    // aside (by number, in private-use characters) from the tag removal and decoding of the text around them
+    /** @type {string[]} */
+    const spans = []
+    const text = /** @type {string} */ (inner)
+      .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/g, (_, html) => {
+        const code = decode(html)
         // A delimiter longer than any run of backticks inside, padded where the code starts or ends with one (#916 review)
         const ticks = '`'.repeat(Math.max(0, ...(code.match(/`+/g) ?? []).map((/** @type {string} */ run) => run.length)) + 1)
         const pad = /^`|`$/.test(code) ? ' ' : ''
-        return ticks + pad + code + pad + ticks
+        spans.push(ticks + pad + code + pad + ticks)
+        return `\uE000${spans.length - 1}\uE001`
       })
       .replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/g, '**$2**')
       .replace(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/g, '*$2*')
       .replace(/<a\b[^>]*\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, '[$2]($1)')
       .replace(/<[^>]+>/g, '')
-      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'))
+    return decode(text).replace(/\uE000(\d+)\uE001/g, (_, n) => /** @type {string} */ (spans[Number(n)]))
+  })
 
 /**
  * llms-full.txt: the same pages' text, one after another. A Markdown page is its Markdown (no frontmatter, no leading

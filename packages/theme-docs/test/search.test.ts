@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { buildIndex, sectionsOf, pageFiles } from '../src/vite.js'
 import { search, tokens, marks, excerpt, grouped } from '../src/search.js'
 
-const page = (main: string, head = '') => `<!doctype html><html><head><title>T</title>${head}</head><body><nav class="td-sidebar">Sidebar words</nav><main class="td-content" id="content" tabindex="-1">${main}</main></body></html>`
+const page = (main: string, head = '') => `<!doctype html><html><head><title>T</title>${head}</head><body><nav class="td-sidebar">Sidebar words</nav><main class="td-content" id="td_content" tabindex="-1">${main}</main></body></html>`
 
 const html = page(`<p class="td-crumb">Guide › Templates</p>
 <details class="td-toc-inline"><summary>On this page</summary><ul><li><a href="#one">One</a></li></ul></details>
@@ -193,4 +193,92 @@ test('#1987 review: marks() splits words where tokens() does: combining accents 
 test('#1987 review: an excerpt keeps a long matched word rather than cutting back to the space before it', () => {
   const text = 'prefix '.repeat(8) + 'islands'.repeat(25)
   expect(marks(excerpt(text, 'islands'), 'islands').some((s) => s.m)).toBe(true)
+})
+
+const fromFiles = (files: Map<string, string>) => async (name: string) => { const f = files.get(name); if (!f) throw new Error('404'); return JSON.parse(f) }
+
+test('#2030 Latin letters that do not decompose (ł, ø, æ, ß, đ) stay in their words, and fold as é does', async () => {
+  for (const word of ['Łódź', 'København', 'Straße', 'Ærø', 'Đakovo']) expect(tokens(word), word).toHaveLength(1)
+  expect(tokens('Łódź Straße Ærø')).toEqual(['lodz', 'strasse', 'aero'])
+  const files = buildIndex([{ u: '/pl', p: 'Łódź', h: 'Łódź', t: 'Miasto' }])
+  expect((await search('lodz', fromFiles(files))).map((r) => r.u)).toEqual(['/pl'])
+  expect(marks('w Łodzi', 'lodz')).toEqual([{ t: 'w ', m: false }, { t: 'Łodzi', m: true }])
+})
+
+test('#2030 a page in a non-Latin script is found by its own words (Cyrillic, Greek, Devanagari)', async () => {
+  const files = buildIndex([
+    { u: '/ru', p: 'Установка', h: 'Установка', t: 'Сигналы и острова' },
+    { u: '/el', p: 'Εγκατάσταση', h: 'Εγκατάσταση', t: 'Σήματα' },
+    { u: '/hi', p: 'स्थापना', h: 'स्थापना', t: 'संकेत' },
+  ])
+  const load = fromFiles(files)
+  expect((await search('установка', load)).map((r) => r.u)).toEqual(['/ru'])
+  expect((await search('сигн', load)).map((r) => r.u)).toEqual(['/ru']) // the last word as a prefix
+  expect((await search('σήματα', load)).map((r) => r.u)).toEqual(['/el'])
+  expect((await search('σηματα', load)).map((r) => r.u)).toEqual(['/el']) // accents folded, as in Latin
+  expect((await search('संकेत', load)).map((r) => r.u)).toEqual(['/hi'])
+  expect(marks('Сигналы и острова', 'сигналы')[0]).toEqual({ t: 'Сигналы', m: true })
+  // Term files are named in ASCII, whatever the script (a URL or a file system may mangle other names)
+  for (const name of files.keys()) expect(name, name).toMatch(/^[\w.-]+$/)
+})
+
+test('#2030 review: kana with voiced marks and ー stay in their word; found by the whole word and its start, and marked', async () => {
+  expect(tokens('ページ')).toHaveLength(1)
+  expect(tokens('がっこう')).toHaveLength(1)
+  expect(tokens('使用ページ、がっこう。')).toHaveLength(2) // punctuation still ends a word
+  const files = buildIndex([{ u: '/jp', p: 'ページ', h: 'ページ', t: 'がっこうへ行く' }, { u: '/hi', p: 'こんにちは', h: 'こんにちは', t: '' }])
+  const load = fromFiles(files)
+  expect((await search('ページ', load)).map((r) => r.u)).toEqual(['/jp'])
+  expect((await search('ペー', load)).map((r) => r.u)).toEqual(['/jp'])
+  expect((await search('がっこう', load)).map((r) => r.u)).toEqual(['/jp'])
+  expect(marks('がっこう', 'がっこう')).toEqual([{ t: 'がっこう', m: true }])
+})
+
+test('#2031 an -es plural meets its singular (classes / class, boxes / box, matches / match, wishes / wish)', async () => {
+  const files = buildIndex([
+    { u: '/class', p: 'Binding', h: 'Binding', t: 'Bind a class to an element.' },
+    { u: '/box', p: 'Layout', h: 'Layout', t: 'Each box is a flex item.' },
+    { u: '/match', p: 'Routing', h: 'Routing', t: 'The first match wins.' },
+    { u: '/wish', p: 'Notes', h: 'Notes', t: 'One wish each.' },
+  ])
+  const load = fromFiles(files)
+  for (const [q, u] of [['classes', '/class'], ['boxes', '/box'], ['matches', '/match'], ['wishes', '/wish']]) expect((await search(q!, load)).map((r) => r.u), q).toEqual([u])
+  expect((await search('classes binding', load)).map((r) => r.u)).toEqual(['/class']) // not last: a whole word
+  expect((await search('match routing', load)).map((r) => r.u)).toEqual(['/match'])
+  expect(marks('Each box', 'boxes')).toEqual([{ t: 'Each ', m: false }, { t: 'box', m: true }])
+  expect(marks('two classes', 'class binding')).toEqual([{ t: 'two ', m: false }, { t: 'classes', m: true }])
+})
+
+test('#2032 named entities a .tscl page writes (&mdash; &rarr; &hellip; &copy; &eacute;) are decoded, not indexed as words', () => {
+  const [s] = sectionsOf(page('<h1 id="a">Q &mdash; A</h1><p>Next &rarr; then&hellip; &copy; 2026 &eacute;t&eacute; &Eacute;&nbsp;&alpha;&Omega; &AMP; &unknownname;</p>'), '/a')
+  expect(s).toEqual({ u: '/a', p: 'Q — A', h: 'Q — A', t: 'Next → then… © 2026 été É αΩ & &unknownname;' })
+  expect(sectionsOf(page('<h1 id="b">B</h1><p>&amp;mdash; is written</p>'), '/b')[0]!.t).toBe('&mdash; is written') // decoded once
+  const words = [...buildIndex([s!]).values()].join(' ')
+  for (const name of ['mdash', 'rarr', 'hellip', 'copy', 'eacute']) expect(words, name).not.toContain(`"${name}"`)
+})
+
+test('#2032 a numeric entity past U+10FFFF, a surrogate or NUL is U+FFFD, not a crash of the build', () => {
+  const [s] = sectionsOf(page('<h1 id="a">A</h1><p>bad &#x110000; &#99999999; &#xD800; &#0; ok &#x263A; &#9731;</p>'), '/a')
+  expect(s!.t).toBe('bad \uFFFD \uFFFD \uFFFD \uFFFD ok ☺ ☃')
+})
+
+test('#2036 the 240-character cut never leaves half a surrogate pair in s-n.json', () => {
+  const t = 'a'.repeat(238) + '😀' + 'b'.repeat(20) // the emoji at 238-239: a cut at 239 code units splits it
+  const [s] = JSON.parse(buildIndex([{ u: '/e', p: 'E', h: 'E', t }]).get('s-0.json')!)
+  expect(s.t.isWellFormed()).toBe(true)
+  expect(s.t).toBe('a'.repeat(238) + '😀…')
+})
+
+test('#2036 text before a page\'s h1 joins the h1\'s result: one result per address', () => {
+  const sections = sectionsOf(page('<p class="eyebrow">Guide</p><h1 id="start">Start</h1><p>Body</p><h2 id="more">More</h2><p>Rest</p>'), '/start')
+  expect(sections).toEqual([
+    { u: '/start', p: 'Start', h: 'Start', t: 'Guide Body' },
+    { u: '/start#more', p: 'Start', h: 'More', t: 'Rest' },
+  ])
+})
+
+test('#2036 review: a second h1 at the same address keeps its heading searchable in the one result', async () => {
+  const sections = sectionsOf(page('<h1 id="intro">Intro</h1><p>Start</p><h1 id="auth">Authentication</h1><p>Tokens</p>'), '/p')
+  expect(sections).toEqual([{ u: '/p', p: 'Intro', h: 'Intro', t: 'Start Authentication Tokens' }])
+  expect((await search('authentication', fromFiles(buildIndex(sections)))).map((r) => r.u)).toEqual(['/p'])
 })

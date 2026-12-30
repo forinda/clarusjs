@@ -230,7 +230,7 @@ export function linkLatest(html, base, live) {
 }
 
 /**
- * Each version menu in a page, as [start, end] offsets: the header's popover (<span id="version-menu">) and the
+ * Each version menu in a page, as [start, end] offsets: the header's popover (<span id="version-menu">, td_version-menu from 0.20.1) and the
  * drawer's <details class="version-menu"> (td-version-menu from 0.36), and the "All versions" page's
  * <table class="version-list">, with what's nested inside them.
  * @param {string} html
@@ -239,7 +239,7 @@ export function linkLatest(html, base, live) {
 function versionMenus(html) {
   /** @type {[number, number][]} */
   const found = []
-  const opener = /<(span)\b[^>]*\bid="version-menu"[^>]*>|<(details)\b[^>]*\bclass="(?:td-)?version-menu\b[^"]*"[^>]*>|<(table)\b[^>]*\bclass="version-list\b[^"]*"[^>]*>/g
+  const opener = /<(span)\b[^>]*\sid="(?:td_)?version-menu"[^>]*>|<(details)\b[^>]*\sclass="(?:td-)?version-menu\b[^"]*"[^>]*>|<(table)\b[^>]*\sclass="version-list\b[^"]*"[^>]*>/g
   for (let m; (m = opener.exec(html));) {
     const tag = m[1] ?? m[2] ?? m[3]
     const tags = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'g')

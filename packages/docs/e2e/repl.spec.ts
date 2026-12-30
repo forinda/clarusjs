@@ -118,7 +118,7 @@ test.describe('/repl', () => {
   test('an app layout like other playgrounds: the full width, no sidebar, the panes filling the window', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page)
-    await expect(page.locator('#sidebar')).toHaveCount(0)
+    await expect(page.locator('#td_sidebar')).toHaveCount(0)
     const box = await page.locator('.repl-panes').boundingBox()
     expect(box!.width).toBeGreaterThan(1400)
     expect(box!.y + box!.height).toBeGreaterThan(880) // down to the bottom of the window

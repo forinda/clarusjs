@@ -10,6 +10,12 @@ export declare const PARTS: {
     megaMenu: string;
 };
 /**
+ * A part's file, by its name: only the parts' own names (#2037), not ones every object has (toString, constructor).
+ * @param {string} key
+ * @returns {string | undefined}
+ */
+export declare const partFile: (key: string) => string | undefined;
+/**
  * A part's text as the site's own file: its relative imports point at the package (they'd resolve nowhere from the
  * site), and its first line stamps the version and the part's text, so themeDocs() notices when the theme's part changes.
  * @param {string} key the part's name in `components` (header, sidebar, contents, pageFooter, footer, tabBar, localNav, megaMenu)

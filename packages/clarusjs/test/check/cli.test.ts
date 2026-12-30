@@ -1492,3 +1492,12 @@ test("#1962: an island's content for a slot its component places twice, holding 
   expect(result.exitCode).toBe(0)
 })
 
+
+test('#2051 a page source\'s error with a line and column is reported there; one without, at 1:1', () => {
+  const root = project({ 'src/pages/a.page': 'x\n', 'src/pages/b.page': 'y\n' })
+  const located = { extension: '.page', toTscl: (_: string, file: string) => { throw file.endsWith('a.page') ? Object.assign(new Error('a.page:3:5 bad'), { line: 3, column: 5 }) : new Error('b.page: bad') } }
+  expect(check({ root, typescript, sources: [located] }).diagnostics.map((d) => `${d.file}:${d.line}:${d.column} ${d.code}`)).toEqual([
+    'src/pages/a.page:3:5 clarus',
+    'src/pages/b.page:1:1 clarus',
+  ])
+})

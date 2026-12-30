@@ -17,13 +17,13 @@
 </script>
 
 <div class="td-local-nav">
-  <button type="button" class="td-local-section" popovertarget="sidebar">
+  <button type="button" class="td-local-section" popovertarget="td_sidebar">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
     <span class="td-visually-hidden" [lang]="en(props.config, 'openMenu')">{{ say(props.config, 'openMenu') }}: </span><span class="td-local-where"><span class="td-local-name">{{ props.config.sections.find((s) => s.key === sectionKey(props.config.sections, props.path))?.title }}</span>@if (props.title) {<span class="td-local-page"> · {{ props.title }}</span>}</span>
   </button>
   @if (props.headings.length) {
-    <button type="button" class="td-local-toc" popovertarget="toc-sheet"><span [lang]="en(props.config, 'onThisPage')">{{ say(props.config, 'onThisPage') }}</span><span aria-hidden="true"> ›</span></button>
-    <nav id="toc-sheet" class="td-tab-sheet td-toc-sheet" popover [aria-label]="say(props.config, 'onThisPage')">
+    <button type="button" class="td-local-toc" popovertarget="td_toc-sheet"><span [lang]="en(props.config, 'onThisPage')">{{ say(props.config, 'onThisPage') }}</span><span aria-hidden="true"> ›</span></button>
+    <nav id="td_toc-sheet" class="td-tab-sheet td-toc-sheet" popover [aria-label]="say(props.config, 'onThisPage')">
       <p class="td-sheet-title" [lang]="en(props.config, 'onThisPage')">{{ say(props.config, 'onThisPage') }}</p>
       @for (h of props.headings; track h.id) {<a [href]="'#' + h.id" [data-level]="h.level">{{ h.text }}</a>}
       <sheet-close />

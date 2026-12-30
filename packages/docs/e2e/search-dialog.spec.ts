@@ -29,7 +29,7 @@ test('#1984: results are grouped under their page, each page once, the words fou
   await expect(options.first().locator('.td-search-heading mark')).toHaveText(['Fragment', 'navigation'])
   // The option ids follow the order shown: ↓ moves to the next one on screen
   const ids = await options.evaluateAll((os) => os.map((o) => o.id))
-  expect(ids).toEqual(ids.map((_, i) => `search-result-${i}`))
+  expect(ids).toEqual(ids.map((_, i) => `td_search-result-${i}`))
   await input.press('ArrowDown')
   await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true')
   expect((await (await axe(page)).include('dialog.td-search-dialog').analyze()).violations).toEqual([])

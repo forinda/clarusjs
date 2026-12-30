@@ -4,19 +4,20 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
 import type { SourceContext } from 'clarusjs/vite'
 
-const SNIPPET = /^[ \t]*<<<[ \t]+(\S+?)(?:#([\w-]+))?(\{[^}]*\})?(?:[ \t]+\[([^\]]+)\])?[ \t]*$/
-const INCLUDE = /^[ \t]*<!--[ \t]*@include:[ \t]*(\S+?)(?:#([\w-]+))?[ \t]*-->[ \t]*$/
+const SNIPPET = /^[ \t]*<<<[ \t]+(\S+?)(?:#([\w-]+))?(\{[^}]*\})?(?:[ \t]+\[([^\]]+)\])?[ \t\r]*$/
+const INCLUDE = /^[ \t]*<!--[ \t]*@include:[ \t]*(\S+?)(?:#([\w-]+))?[ \t]*-->[ \t\r]*$/
+// A line may end in \r (#2049): a page or a snippet file with CRLF line endings reads as one with LF
 const posix = (p: string) => p.split(sep).join('/')
 
 // A region marker is a comment line of its own: // #region name, /* #endregion */, <!-- #region name -->, # #region.
-const MARKER = /^[ \t]*(?:\/\/|\/\*|<!--|#|--|;)?[ \t]*#(end)?region(?:[ \t]+([A-Za-z0-9_][\w-]*))?[ \t]*(?:\*\/|-->)?[ \t]*$/
+const MARKER = /^[ \t]*(?:\/\/|\/\*|<!--|#|--|;)?[ \t]*#(end)?region(?:[ \t]+([A-Za-z0-9_][\w-]*))?[ \t]*(?:\*\/|-->)?[ \t\r]*$/
 
 /**
  * The lines between `#region name` and its `#endregion`, without markers, dedented. Regions nest: an inner region's
  * unnamed `#endregion` closes the inner one, and the outer selection keeps everything up to its own ending.
  */
 function region(text: string, name: string | undefined): string | undefined {
-  let lines = text.replace(/\n$/, '').split('\n')
+  let lines = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n')
   if (name) {
     const start = lines.findIndex((l) => { const m = MARKER.exec(l); return !!m && !m[1] && m[2] === name })
     if (start === -1) return undefined

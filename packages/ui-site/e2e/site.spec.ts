@@ -37,7 +37,7 @@ for (const path of ['/', '/components/button']) {
 test('the sidebar groups components the way PrimeVue does, in its order', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/components/button')
-  const sidebar = page.locator('#sidebar')
+  const sidebar = page.locator('#td_sidebar')
   const titles = (await sidebar.locator('.group-title, summary, h2, h3').allTextContents()).map((t) => t.trim()).filter(Boolean)
   const order = ['Get started', 'Form', 'Button', 'Data', 'Panel', 'Overlay', 'Menu', 'Chart', 'Messages', 'Media', 'Misc']
   expect(titles.filter((t) => order.includes(t))).toEqual(order)
@@ -93,7 +93,7 @@ test('/components/button: with other buttons, the secondary group stands apart a
 test('#1212: component pages are wide (the whole column, not the 760px reading one); their prose lines stay ≤ 70ch', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/components/select')
-  const main = page.locator('main#content')
+  const main = page.locator('main#td_content')
   const width = await main.evaluate((el) => el.getBoundingClientRect().width)
   expect(width).toBeGreaterThan(900) // 1440 less the sidebar (260) and the contents column (220)
   await expect(main).toHaveClass(/td-wide/)

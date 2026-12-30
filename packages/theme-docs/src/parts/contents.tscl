@@ -26,8 +26,8 @@
     </ul>
   </details>
 } @else if (props.headings.length) {
-  <aside class="td-toc" aria-labelledby="td-toc-title">
-    <p id="td-toc-title" [lang]="en(props.labels, 'onThisPage')">{{ say(props.labels, 'onThisPage') }}</p>
+  <aside class="td-toc" aria-labelledby="td_toc-title">
+    <p id="td_toc-title" [lang]="en(props.labels, 'onThisPage')">{{ say(props.labels, 'onThisPage') }}</p>
     <ul>
       @for (h of props.headings; track h.id) {
         <li [class]="h.level === 3 ? 'sub' : false">

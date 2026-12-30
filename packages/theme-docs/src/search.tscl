@@ -84,7 +84,7 @@
   function move(by: number) {
     if (!items.length) return
     active = (active + by + items.length) % items.length
-    document.getElementById('search-result-' + active)?.scrollIntoView({ block: 'nearest' })
+    document.getElementById('td_search-result-' + active)?.scrollIntoView({ block: 'nearest' })
   }
   function key(event: KeyboardEvent) {
     if (event.key === 'ArrowDown') {
@@ -163,10 +163,10 @@
           type="search"
           role="combobox"
           [aria-label]="say(props.labels, 'searchDocs')"
-          aria-controls="search-results"
+          aria-controls="td_search-results"
           aria-autocomplete="list"
           [aria-expanded]="items.length ? 'true' : 'false'"
-          [aria-activedescendant]="items.length ? 'search-result-' + active : false"
+          [aria-activedescendant]="items.length ? 'td_search-result-' + active : false"
           [placeholder]="say(props.labels, 'searchDocs')"
           autocomplete="off"
           spellcheck="false"
@@ -182,14 +182,14 @@
         <button type="button" class="td-search-cancel" [lang]="en(props.labels, 'cancel')" (click)="dialog()?.close()">{{ say(props.labels, 'cancel') }}</button>
       </div>
       <p class="td-search-status" role="status" [lang]="en(props.labels, statusKey)">{{ status }}</p>
-      <div id="search-results" class="td-search-list" role="listbox" [aria-label]="say(props.labels, typed ? 'searchResults' : 'recentSearches')">
+      <div id="td_search-results" class="td-search-list" role="listbox" [aria-label]="say(props.labels, typed ? 'searchResults' : 'recentSearches')">
         @if (typed) {
           @for (g of groups; track g.key) {
-            <div role="group" [aria-labelledby]="'search-group-' + $index">
-              <div class="td-search-group" [id]="'search-group-' + $index" role="presentation">{{ g.page }}</div>
+            <div role="group" [aria-labelledby]="'td_search-group-' + $index">
+              <div class="td-search-group" [id]="'td_search-group-' + $index" role="presentation">{{ g.page }}</div>
               @for (x of g.items; track x.r.u) {
                 {{-- The link is the option (#916): a link inside an option is interactive content nested in another. --}}
-                <a [href]="x.r.u" tabindex="-1" [id]="'search-result-' + x.i" role="option" [aria-selected]="x.i === active ? 'true' : 'false'"
+                <a [href]="x.r.u" tabindex="-1" [id]="'td_search-result-' + x.i" role="option" [aria-selected]="x.i === active ? 'true' : 'false'"
                   ><span class="td-search-icon" aria-hidden="true">{{ x.r.h === x.r.p ? '' : '#' }}</span
                   ><span class="td-search-body"
                     ><span class="td-search-heading">@for (m of marks(x.r.h, query); track $index) {@if (m.m) {<mark>{{ m.t }}</mark>} @else {{{ m.t }}}}</span
@@ -200,10 +200,10 @@
             </div>
           }
         } @else if (recent.length) {
-          <div role="group" aria-labelledby="search-group-recent">
-            <div class="td-search-group" id="search-group-recent" role="presentation" [lang]="en(props.labels, 'recentSearches')">{{ say(props.labels, 'recentSearches') }}</div>
+          <div role="group" aria-labelledby="td_search-group-recent">
+            <div class="td-search-group" id="td_search-group-recent" role="presentation" [lang]="en(props.labels, 'recentSearches')">{{ say(props.labels, 'recentSearches') }}</div>
             @for (r of recent; track r.u) {
-              <a [href]="r.u" tabindex="-1" [id]="'search-result-' + $index" role="option" [aria-selected]="$index === active ? 'true' : 'false'"
+              <a [href]="r.u" tabindex="-1" [id]="'td_search-result-' + $index" role="option" [aria-selected]="$index === active ? 'true' : 'false'"
                 ><span class="td-search-icon td-search-recent" aria-hidden="true"></span
                 ><span class="td-search-body"
                   ><span class="td-search-heading">{{ r.h }}</span

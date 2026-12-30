@@ -69,7 +69,7 @@ for (const { path } of guides) {
 
 test('every header nav link, followed as written, lands on a page', async ({ page }) => {
   await page.goto('/')
-  const hrefs = (await page.locator('header nav.td-top-nav a:not(#top-more a)').evaluateAll((links) => links.map((a) => a.getAttribute('href')!)))
+  const hrefs = (await page.locator('header nav.td-top-nav a:not(#td_top-more a)').evaluateAll((links) => links.map((a) => a.getAttribute('href')!)))
     .filter((href) => href.startsWith('/')) // the site's own pages; external links are not ours to test
   expect(hrefs).toEqual(sections.map((s) => s.href))
   for (const href of hrefs) {
@@ -263,7 +263,7 @@ test('the sidebar is generated from the pages: each Markdown page sits in its fr
     .map((p) => p.title)
   await page.goto('/guide/holes')
   // Each link's title (its first span: a badge, such as Tailwind CSS's "New", follows it).
-  const shown = await page.locator('#sidebar details[data-group="Templates"] ul a > span:first-child').allTextContents()
+  const shown = await page.locator('#td_sidebar details[data-group="Templates"] ul a > span:first-child').allTextContents()
   // Verbatim is a .tscl page, placed by nav.ts.
   expect(shown.filter((t) => t !== 'Verbatim')).toEqual(templates)
   expect(shown).toContain('Verbatim')
@@ -335,7 +335,7 @@ test('external stores (#884): two islands share a Zustand-shaped store through f
   // Away and back by fragment navigation: the server rendered 0; the islands read the store when they attach.
   await page.locator('.td-sidebar a[href="/guide/stores"]').click()
   await expect(page.locator('h1')).toHaveText('Shared stores')
-  await page.locator('#content').getByRole('link', { name: 'External stores', exact: true }).click()
+  await page.locator('#td_content').getByRole('link', { name: 'External stores', exact: true }).click()
   await expect(page.locator('h1')).toHaveText('External stores')
   for (const island of await counters.all()) await expect(island).toHaveAttribute('data-cl-ready', '')
   await expect(counters.locator('button')).toHaveText(['Clicked 2 times', 'Clicked 2 times'])
@@ -933,7 +933,7 @@ test('search: Ctrl+K opens a modal, results load from small index files, arrows 
   expect(fetched.every((p) => /^\/search\/(t-(fr|na)|s-\d+)\.json$/.test(p))).toBe(true)
   await input.press('ArrowDown')
   await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true')
-  await expect(input).toHaveAttribute('aria-activedescendant', 'search-result-1')
+  await expect(input).toHaveAttribute('aria-activedescendant', 'td_search-result-1')
   await input.press('ArrowUp')
   const href = await options.first().getAttribute('href')
   await input.press('Enter')
@@ -2172,7 +2172,7 @@ test('a11y: skip link first, landmarks, and the current page marked', async ({ p
   await expect(skip).toBeFocused()
   await expect(skip).toBeVisible() // shown once focused
   await page.keyboard.press('Enter')
-  await expect(page.locator('main#content')).toBeFocused()
+  await expect(page.locator('main#td_content')).toBeFocused()
   await expect(page.getByRole('banner')).toHaveCount(1)
   await expect(page.getByRole('main')).toHaveCount(1)
   await expect(page.getByRole('contentinfo')).toHaveCount(1)
@@ -2317,7 +2317,7 @@ test('#1168: on a phone, the home page (no sidebar) has ☰, opening the section
   await page.getByRole('button', { name: 'Open menu' }).click()
   await expect(menu).toBeVisible()
   await page.setViewportSize({ width: 1100, height: 800 })
-  expect(await page.locator('#site-menu').evaluate((el) => el.matches(':popover-open'))).toBe(false)
+  expect(await page.locator('#td_site-menu').evaluate((el) => el.matches(':popover-open'))).toBe(false)
   expect(await page.locator('main').evaluate((el) => (el as HTMLElement).inert)).toBe(false)
   // Wider, the section links are in the header and ☰ is gone
   await expect(page.getByRole('button', { name: 'Open menu' })).toBeHidden()
@@ -2336,8 +2336,8 @@ test('review: after the skip link, keyboard focus on <main> stays visible', asyn
   await page.goto('/docs-sites/markdown-pages')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
-  await expect(page.locator('main#content')).toBeFocused()
-  expect(await page.locator('main#content').evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none')
+  await expect(page.locator('main#td_content')).toBeFocused()
+  expect(await page.locator('main#td_content').evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none')
 })
 
 test('theme regions: header, sidebar, content and "On this page" at desktop, laptop and tablet widths', async ({ page }) => {
@@ -2357,7 +2357,7 @@ test('theme regions: header, sidebar, content and "On this page" at desktop, lap
   await expect(page.locator('details.td-toc-inline')).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Pages' })).toBeVisible()
   await page.getByRole('button', { name: 'More links' }).click()
-  await expect(page.locator('#more').getByRole('link', { name: 'GitHub' })).toBeVisible()
+  await expect(page.locator('#td_more').getByRole('link', { name: 'GitHub' })).toBeVisible()
   await page.keyboard.press('Escape')
   // Tablet: the sidebar is a drawer from ☰.
   await page.setViewportSize({ width: 820, height: 1100 })
@@ -3004,16 +3004,16 @@ test("#361: the site's own footer, in place of the theme's, on every kind of pag
 test('#369: the sidebar as designed: groups collapse, the current one is open; search is the header\'s', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/guide/islands')
-  const group = (title: string) => page.locator(`#sidebar details[data-group="${title}"]`)
+  const group = (title: string) => page.locator(`#td_sidebar details[data-group="${title}"]`)
   await expect(group('Interactivity')).toHaveAttribute('open', '')
   await expect(group('Site quality')).not.toHaveAttribute('open')
   await expect(group('Site quality').locator('a').first()).toBeHidden()
   await group('Site quality').locator('summary').click()
   await expect(group('Site quality').locator('a').first()).toBeVisible()
-  await expect(page.locator('#sidebar a[aria-current="page"]')).toHaveText('Islands')
-  await expect(page.locator('#sidebar a[href="/guide/tailwind"] .badge')).toHaveText('New')
+  await expect(page.locator('#td_sidebar a[aria-current="page"]')).toHaveText('Islands')
+  await expect(page.locator('#td_sidebar a[href="/guide/tailwind"] .badge')).toHaveText('New')
   // Search: the header's button, beside the sidebar too.
-  await expect(page.locator('#sidebar [data-search-open]')).toHaveCount(0)
+  await expect(page.locator('#td_sidebar [data-search-open]')).toHaveCount(0)
   await page.locator('.td-site-header .td-search-button').click()
   await expect(page.locator('dialog.td-search-dialog')).toBeVisible()
   await expect(page.locator('dialog.td-search-dialog input')).toBeFocused()
@@ -3022,17 +3022,17 @@ test('#369: the sidebar as designed: groups collapse, the current one is open; s
 // API routes and the server pages have their own group, open, after Interactivity: not the end of Build & deploy
 test('the Guide sidebar has a Server & APIs group, open, listing the endpoint pages', async ({ page }) => {
   await page.goto('/guide/islands')
-  const groups = page.locator('#sidebar details[data-group]')
+  const groups = page.locator('#td_sidebar details[data-group]')
   const names = await groups.evaluateAll((all) => all.map((d) => d.getAttribute('data-group')))
   expect(names.indexOf('Server & APIs')).toBe(names.indexOf('Interactivity') + 1)
-  const api = page.locator('#sidebar details[data-group="Server & APIs"]')
+  const api = page.locator('#td_sidebar details[data-group="Server & APIs"]')
   await expect(api).toHaveAttribute('open', '')
   await expect(api.locator('a')).toHaveText(['API routes', 'Auth and cookies', 'Uploads', 'Storage', 'Files in a bucket', 'Cloudinary', 'Streaming', 'Scheduled work'])
 })
 
 test('#369: a page in a collapsed group opens it', async ({ page }) => {
   await page.goto('/guide/deploy')
-  await expect(page.locator('#sidebar details[data-group="Build & deploy"]')).toHaveAttribute('open', '')
+  await expect(page.locator('#td_sidebar details[data-group="Build & deploy"]')).toHaveAttribute('open', '')
 })
 
 for (const [label, width] of [['desktop', 1280], ['drawer', 390]] as const) {
@@ -3044,7 +3044,7 @@ for (const [label, width] of [['desktop', 1280], ['drawer', 390]] as const) {
       await page.keyboard.press('Enter') // by keyboard, so focus stays visible
     }
     // Theme › Lessons: an item of Theme's list holding a <details> and its own list, closed until opened.
-    const lessons = page.locator('#sidebar details[data-group="Theme"] > ul > li > details[data-group="Lessons"]')
+    const lessons = page.locator('#td_sidebar details[data-group="Theme"] > ul > li > details[data-group="Lessons"]')
     const summary = lessons.locator('> summary')
     await expect(lessons).not.toHaveAttribute('open')
     await expect(lessons.locator('a').first()).toBeHidden()
@@ -3055,7 +3055,7 @@ for (const [label, width] of [['desktop', 1280], ['drawer', 390]] as const) {
     const expanded = async () => {
       const cdp = await page.context().newCDPSession(page)
       const { root } = await cdp.send('DOM.getDocument')
-      const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#sidebar details[data-group="Lessons"] > summary' })
+      const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#td_sidebar details[data-group="Lessons"] > summary' })
       const { nodes } = await cdp.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false })
       await cdp.detach()
       return nodes[0]!.properties?.find((p) => p.name === 'expanded')?.value.value
@@ -3068,7 +3068,7 @@ for (const [label, width] of [['desktop', 1280], ['drawer', 390]] as const) {
     await expect(lessons.getByRole('link', { name: 'Quizzes' })).toBeVisible()
     // Nested one step further in than its parent's pages.
     const [outer, inner] = await Promise.all([
-      page.locator('#sidebar details[data-group="Theme"] a[href="/docs-sites/sidebar"]').evaluate((a) => a.getBoundingClientRect().left),
+      page.locator('#td_sidebar details[data-group="Theme"] a[href="/docs-sites/sidebar"]').evaluate((a) => a.getBoundingClientRect().left),
       lessons.getByRole('link', { name: 'Quizzes' }).evaluate((a) => a.getBoundingClientRect().left),
     ])
     expect(inner).toBeGreaterThan(outer)
@@ -3077,7 +3077,7 @@ for (const [label, width] of [['desktop', 1280], ['drawer', 390]] as const) {
     // On one of its pages the chain is open and the page marked; prev/next walk into and out of it.
     await page.goto('/docs-sites/quizzes')
     if (width < 1024) await page.locator('.td-local-section').click()
-    await expect(page.locator('#sidebar details[data-group="Theme"]')).toHaveAttribute('open', '')
+    await expect(page.locator('#td_sidebar details[data-group="Theme"]')).toHaveAttribute('open', '')
     await expect(lessons).toHaveAttribute('open', '')
     await expect(lessons.locator('a[aria-current="page"]')).toHaveText('Quizzes')
     await expect(page.locator('.td-pager a.td-prev')).toHaveAttribute('href', '/docs-sites/lessons')
@@ -3228,7 +3228,7 @@ test('#915: Tailwind (v4, in cascade layers) overrides the theme with a utility;
       @layer utilities { .text-6xl { font-size: 60px } .lg\\:hidden { display: none } }`,
   })
   const css = await page.evaluate(() => {
-    const content = document.querySelector('#content')!
+    const content = document.querySelector('#td_content')!
     const h1 = content.querySelector('h1')!
     h1.classList.add('text-6xl')
     content.insertAdjacentHTML('beforeend', '<div id="t-mobile" class="flex lg:hidden">phones</div><div id="t-flex" class="flex">x</div>')
@@ -3259,7 +3259,7 @@ test('prose lines stay within 75 characters at 1280 px; code blocks and tables k
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/docs-sites/quick-start')
   const { prose, code } = await page.evaluate(() => {
-    const content = document.querySelector('#content')!
+    const content = document.querySelector('#td_content')!
     // 75ch in each block's own font: the width of 75 zeros there.
     const over = [...content.querySelectorAll('p, ul, ol, blockquote')].filter((el) => {
       const probe = document.createElement('span')
@@ -3281,7 +3281,7 @@ for (const [label, width] of [['desktop', 1280], ['drawer', 390]] as const) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/reference/template-syntax')
     if (width < 1024) await page.locator('.td-local-section').click()
-    const heights = await page.locator('#sidebar details[data-group="Templates"] ul a').evaluateAll((links) =>
+    const heights = await page.locator('#td_sidebar details[data-group="Templates"] ul a').evaluateAll((links) =>
       links.map((a) => ({ current: a.hasAttribute('aria-current'), height: a.getBoundingClientRect().height, size: getComputedStyle(a).fontSize })),
     )
     expect(heights.filter((h) => h.current)).toHaveLength(1)
@@ -3294,7 +3294,7 @@ test('#370: the phone drawer as designed: Menu, a Learn / Guide switch, groups, 
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto('/guide/islands')
   await page.locator('.td-local-section').click()
-  const drawer = page.locator('#sidebar')
+  const drawer = page.locator('#td_sidebar')
   await expect(drawer.locator('.td-sidebar-head')).toContainText('Menu')
   await expect(drawer.locator('.td-sidebar-switch a')).toHaveText(['Learn', 'Guide'])
   await expect(drawer.locator('.td-sidebar-switch a[aria-current="true"]')).toHaveText('Guide')
@@ -3315,7 +3315,7 @@ test('the drawer\'s section switch wraps many sections instead of widening the d
   await page.setViewportSize({ width: 320, height: 700 })
   await page.goto('/guide/islands')
   await page.locator('.td-local-section').click()
-  const drawer = page.locator('#sidebar')
+  const drawer = page.locator('#td_sidebar')
   const sw = drawer.locator('.td-sidebar-switch')
   await sw.evaluate((el) => { for (const t of ['Components', 'Reference', 'Deployment guides', 'API', 'Releases', 'Examples']) el.insertAdjacentHTML('beforeend', `<a href="/">${t}</a>`) })
   expect(await drawer.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)
@@ -3331,19 +3331,19 @@ test('the drawer\'s section switch wraps many sections instead of widening the d
 test('#916: the phone drawer is modal: the page behind is inert, Tab stays in it, Escape returns to ☰', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/guide/islands')
-  await expect(page.locator('#sidebar cl-island')).toHaveAttribute('data-cl-ready', '') // the drawer's own island: the header's may attach first
+  await expect(page.locator('#td_sidebar cl-island')).toHaveAttribute('data-cl-ready', '') // the drawer's own island: the header's may attach first
   const menu = page.getByRole('button', { name: 'Open menu' })
-  const drawer = page.locator('#sidebar')
+  const drawer = page.locator('#td_sidebar')
   const inert = (selector: string) => page.locator(selector).first().evaluate((el) => !!el.closest('[inert]'))
   await menu.click()
   await expect(drawer).toBeVisible()
   // Everything but the drawer is out of reach, for the keyboard and for assistive tech.
   // Polled: inert follows the popover's toggle event, which is queued.
   for (const selector of ['main', '.td-site-header', '.td-skip-link', 'footer']) await expect.poll(() => inert(selector), selector).toBe(true)
-  expect(await inert('#sidebar a')).toBe(false)
+  expect(await inert('#td_sidebar a')).toBe(false)
   for (let i = 0; i < 60; i++) {
     await page.keyboard.press('Tab')
-    expect(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement?.closest('#sidebar'))).toBe(true)
+    expect(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement?.closest('#td_sidebar'))).toBe(true)
   }
   await page.keyboard.press('Escape')
   await expect(drawer).toBeHidden()
@@ -3360,15 +3360,15 @@ test('#916: the phone drawer is modal: the page behind is inert, Tab stays in it
 test('#916 review: the open phone drawer is a modal dialog named Menu; closed, and from 1024px, it is the Pages navigation', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/guide/islands')
-  await expect(page.locator('#sidebar cl-island')).toHaveAttribute('data-cl-ready', '') // the drawer's own island: the header's may attach first
-  const drawer = page.locator('#sidebar')
+  await expect(page.locator('#td_sidebar cl-island')).toHaveAttribute('data-cl-ready', '') // the drawer's own island: the header's may attach first
+  const drawer = page.locator('#td_sidebar')
   await expect(drawer).toHaveAttribute('role', 'navigation')
   await page.getByRole('button', { name: 'Open menu' }).click()
   await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveAttribute('aria-modal', 'true')
   // named by an element of its own, which carries the label's language on a translated site (#1730 review)
   const by = await drawer.getAttribute('aria-labelledby')
   expect(await page.locator(`[id="${by}"]`).textContent()).toBe('Menu')
-  const { violations } = await (await axe(page)).include('#sidebar').disableRules(['color-contrast']).analyze() // contrast: #122
+  const { violations } = await (await axe(page)).include('#td_sidebar').disableRules(['color-contrast']).analyze() // contrast: #122
   expect(violations).toEqual([])
   await page.keyboard.press('Escape')
   await expect(drawer).toBeHidden()
@@ -3382,8 +3382,8 @@ test('#916 review: the open phone drawer is a modal dialog named Menu; closed, a
 test('#916 review: widening the page to 1024px with the phone drawer open closes it and frees the page', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/guide/islands')
-  await expect(page.locator('#sidebar cl-island')).toHaveAttribute('data-cl-ready', '') // the drawer's own island: the header's may attach first
-  const drawer = page.locator('#sidebar')
+  await expect(page.locator('#td_sidebar cl-island')).toHaveAttribute('data-cl-ready', '') // the drawer's own island: the header's may attach first
+  const drawer = page.locator('#td_sidebar')
   await page.getByRole('button', { name: 'Open menu' }).click()
   await expect(drawer).toBeVisible()
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -3400,7 +3400,7 @@ test('#916 review: a phone drawer opened before its island attached is made moda
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/guide/islands')
   await page.getByRole('button', { name: 'Open menu' }).click()
-  await expect(page.locator('#sidebar')).toBeVisible()
+  await expect(page.locator('#td_sidebar')).toBeVisible()
   release()
   await expect.poll(() => page.locator('main').evaluate((el) => !!el.closest('[inert]'))).toBe(true)
   await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveAttribute('aria-modal', 'true')
@@ -3409,14 +3409,14 @@ test('#916 review: a phone drawer opened before its island attached is made moda
 test('#916 review: opening the phone drawer from the keyboard moves focus into it, on its close button; Escape returns to ☰', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/guide/islands')
-  await expect(page.locator('#sidebar cl-island')).toHaveAttribute('data-cl-ready', '') // the drawer's own island: the header's may attach first
+  await expect(page.locator('#td_sidebar cl-island')).toHaveAttribute('data-cl-ready', '') // the drawer's own island: the header's may attach first
   const menu = page.getByRole('button', { name: 'Open menu' })
   await menu.focus()
   await page.keyboard.press('Enter')
   // At once, before any Tab: the first control in the dialog (the WAI-ARIA modal dialog pattern), not the inert ☰.
   await expect(page.getByRole('button', { name: 'Close the menu' })).toBeFocused()
   await page.keyboard.press('Escape')
-  await expect(page.locator('#sidebar')).toBeHidden()
+  await expect(page.locator('#td_sidebar')).toBeHidden()
   await expect(menu).toBeFocused()
 })
 
@@ -3429,7 +3429,7 @@ test('#916 review: a phone drawer opened before its island attached gets focus o
   const menu = page.getByRole('button', { name: 'Open menu' })
   await menu.focus()
   await page.keyboard.press('Enter')
-  await expect(page.locator('#sidebar')).toBeVisible()
+  await expect(page.locator('#td_sidebar')).toBeVisible()
   release()
   await expect(page.getByRole('button', { name: 'Close the menu' })).toBeFocused()
   await page.keyboard.press('Escape')
@@ -4605,7 +4605,7 @@ test('#373: the version menu (a slot of the theme): the current version, release
   const header = page.locator('.td-site-header')
   const button = header.getByRole('button', { name: `Version: v${version}` })
   await expect(button).toBeVisible()
-  const menu = header.locator('#version-menu')
+  const menu = header.locator('#td_version-menu')
   await expect(menu.getByRole('link', { name: 'Release notes' })).toBeHidden()
   await button.click()
   await expect(menu.getByRole('link', { name: `v${version} (latest)` })).toHaveAttribute('aria-current', 'true')
@@ -4642,7 +4642,7 @@ test('#129: All versions: the menu links a page listing the latest docs and each
   const { versions } = JSON.parse(readFileSync(new URL('../versions.json', import.meta.url), 'utf8'))
   await page.goto('/guide/lists')
   await page.locator('.td-site-header').getByRole('button', { name: /^Version: / }).click()
-  await page.locator('#version-menu').getByRole('link', { name: 'All versions' }).click()
+  await page.locator('#td_version-menu').getByRole('link', { name: 'All versions' }).click()
   await expect(page).toHaveURL(/\/versions$/)
   const table = page.locator('table.version-list')
   await expect(table.getByRole('link', { name: /\(latest\)/ }).or(table.locator('a[href="/"]'))).toHaveCount(1)
@@ -5641,7 +5641,7 @@ test('the Zen of Clarus (/guide/zen): 14 principles, each link resolves, in the 
   for (const href of await page.locator('ol.zen a[href^="/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))) {
     expect((await page.request.get(href)).ok(), href).toBe(true)
   }
-  await expect(page.locator('#sidebar a[href="/guide/zen"]').first()).toBeAttached()
+  await expect(page.locator('#td_sidebar a[href="/guide/zen"]').first()).toBeAttached()
 })
 
 test('#1375: the home hero\'s glowing rockets drift with the scroll, at different speeds, and stay still for reduced motion', async ({ page }) => {
@@ -6007,14 +6007,14 @@ test('#1708: opening and closing the phone drawer leaves the page where it was (
   await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBe(3000)
   const box = (await page.locator('.td-local-section').first().boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-  await expect(page.locator('#sidebar')).toBeVisible()
+  await expect(page.locator('#td_sidebar')).toBeVisible()
   expect(await page.evaluate(() => Math.round(scrollY))).toBe(3000)
   await page.keyboard.press('Escape')
-  await expect(page.locator('#sidebar')).toBeHidden()
+  await expect(page.locator('#td_sidebar')).toBeHidden()
   expect(await page.evaluate(() => Math.round(scrollY))).toBe(3000)
   await page.evaluate(() => document.querySelector<HTMLElement>('.td-local-section')!.focus({ preventScroll: true }))
   await page.keyboard.press('Enter')
-  await expect(page.locator('#sidebar')).toBeVisible()
+  await expect(page.locator('#td_sidebar')).toBeVisible()
   expect(await page.evaluate(() => Math.round(scrollY))).toBe(3000)
 })
 

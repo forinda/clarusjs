@@ -7,6 +7,12 @@ import { fileURLToPath } from 'node:url'
 
 /** The layout's replaceable parts (#361) and their files in src/parts/. */
 export const PARTS = { header: 'header.tscl', sidebar: 'sidebar.tscl', contents: 'contents.tscl', pageFooter: 'page-footer.tscl', footer: 'footer.tscl', tabBar: 'tab-bar.tscl', localNav: 'local-nav.tscl', megaMenu: 'mega-menu.tscl' }
+/**
+ * A part's file, by its name: only the parts' own names (#2037), not ones every object has (toString, constructor).
+ * @param {string} key
+ * @returns {string | undefined}
+ */
+export const partFile = (key) => Object.hasOwn(PARTS, key) ? /** @type {Record<string, string>} */ (PARTS)[key] : undefined
 const PARTS_DIR = fileURLToPath(new URL('./parts/', import.meta.url))
 const version = () => JSON.parse(readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8')).version
 const hashOf = (/** @type {string} */ text) => createHash('sha256').update(text).digest('hex').slice(0, 12)
@@ -20,7 +26,7 @@ const STAMP = /^\{\{-- ejected from @clarusjs\/theme-docs ([^,]+), parts\/([\w.-
  * @returns {string}
  */
 export function ejected(key) {
-  const part = /** @type {Record<string, string>} */ (PARTS)[key]
+  const part = partFile(key)
   if (!part) throw new Error(`clarusjs-docs-eject: ${key} isn't a part of the theme; the parts are ${Object.keys(PARTS).join(', ')}`)
   const text = readFileSync(join(PARTS_DIR, part), 'utf8')
   const body = text.split('\n').map((line) => /\bimport\b/.test(line)
@@ -38,7 +44,7 @@ export function ejected(key) {
  */
 export function eject(key, root, to) {
   const text = ejected(key)
-  const file = resolve(root, to ?? join('src/theme', /** @type {Record<string, string>} */ (PARTS)[key]))
+  const file = resolve(root, to ?? join('src/theme', /** @type {string} */ (partFile(key))))
   if (existsSync(file)) throw new Error(`clarusjs-docs-eject: ${relative(root, file)} exists already: move it or pass another path`)
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, text)

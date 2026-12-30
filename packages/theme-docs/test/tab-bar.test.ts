@@ -76,11 +76,11 @@ test('#1985: mobileNav: tabs renders the tab bar: tabs, Search (opens the search
   expect(bar).toMatch(/<a href="\/learn"><svg data-icon="rocket"[\s\S]*?<span class="td-tab-label">Learn<\/span><\/a>/)
   expect(bar).toMatch(/<a href="\/guide\/start" aria-current="true"><svg data-icon="book"[\s\S]*?<span class="td-tab-label">Docs<\/span><\/a>/)
   expect(bar).toMatch(/<button type="button" data-search-open>[\s\S]*?<span class="td-tab-label">Search<\/span><\/button>/)
-  expect(bar).toMatch(/<button type="button" popovertarget="tab-more">[\s\S]*?More<\/span><\/button>/)
+  expect(bar).toMatch(/<button type="button" popovertarget="td_tab-more">[\s\S]*?More<\/span><\/button>/)
   // P5: the current menu's sections as tiles, the other menu as a row opening its panel, then the other links
-  const sheet = bar.match(/<div id="tab-more"[\s\S]*<\/div>/)![0]
+  const sheet = bar.match(/<div id="td_tab-more"[\s\S]*<\/div>/)![0]
   expect(sheet).toMatch(/<div class="td-tiles"><a href="\/guide\/start" aria-current="true"><svg data-icon="book"[\s\S]*?<span class="td-tile-title">Guide<\/span><\/a><a href="\/ref\/api"><span class="td-tile-title">Reference<\/span><\/a><\/div>/)
-  expect(sheet).toMatch(/<button type="button" class="td-sheet-row" popovertarget="tab-more-faq">Help<span aria-hidden="true">›<\/span><\/button><div id="tab-more-faq" class="td-tab-sheet td-sheet-panel" popover aria-label="Help"><button type="button" class="td-sheet-back" popovertarget="tab-more-faq" popovertargetaction="hide">[\s\S]*?Back[\s\S]*?<\/button><p class="td-sheet-title">Help<\/p><a href="\/faq">FAQ<\/a><a href="\/chat">Chat<\/a><\/div>/)
+  expect(sheet).toMatch(/<button type="button" class="td-sheet-row" popovertarget="td_tab-more-faq">Help<span aria-hidden="true">›<\/span><\/button><div id="td_tab-more-faq" class="td-tab-sheet td-sheet-panel" popover aria-label="Help"><button type="button" class="td-sheet-back" popovertarget="td_tab-more-faq" popovertargetaction="hide">[\s\S]*?Back[\s\S]*?<\/button><p class="td-sheet-title">Help<\/p><a href="\/faq">FAQ<\/a><a href="\/chat">Chat<\/a><\/div>/)
   expect(sheet).toMatch(/<\/div><a href="\/blog">Blog<\/a><\/div>$/)
   // Its tabs need no JavaScript (links, a popover, the search's own listener): the one island is the scroll behaviour (P4)
   expect(bar.match(/<cl-island c="([\w-]+)"/g)).toEqual(['<cl-island c="bar-scroll"'])
@@ -93,14 +93,14 @@ test("#1985: the default ('drawer') has no tab bar", () => {
 
 test('#1985 P6: with tabs, the section bar: ☰ with the section and page, "On this page" with its sheet; not with the drawer', () => {
   const bar = tabs.match(/<div class="td-local-nav">[\s\S]*?<\/nav>\s*<\/div>/)![0]
-  expect(bar).toMatch(/<button type="button" class="td-local-section" popovertarget="sidebar">[\s\S]*?<span class="td-visually-hidden">Open menu: <\/span><span class="td-local-where"><span class="td-local-name">Guide<\/span><span class="td-local-page"> · Start<\/span><\/span><\/button>/)
-  expect(bar).toMatch(/<button type="button" class="td-local-toc" popovertarget="toc-sheet"><span>On this page<\/span>/)
-  expect(bar).toMatch(/<nav id="toc-sheet" class="td-tab-sheet td-toc-sheet" popover aria-label="On this page">/)
+  expect(bar).toMatch(/<button type="button" class="td-local-section" popovertarget="td_sidebar">[\s\S]*?<span class="td-visually-hidden">Open menu: <\/span><span class="td-local-where"><span class="td-local-name">Guide<\/span><span class="td-local-page"> · Start<\/span><\/span><\/button>/)
+  expect(bar).toMatch(/<button type="button" class="td-local-toc" popovertarget="td_toc-sheet"><span>On this page<\/span>/)
+  expect(bar).toMatch(/<nav id="td_toc-sheet" class="td-tab-sheet td-toc-sheet" popover aria-label="On this page">/)
   expect(drawer).not.toContain('td-local-nav')
 })
 
 test('#1987 review: More shows when the only thing left is another menu\'s panel', () => {
   // Guide and Docs (at Learn) are the tabs, the page in neither menu: More holds only Docs' panel, for Reference
-  expect(panelOnly).toMatch(/<button type="button" popovertarget="tab-more">/)
+  expect(panelOnly).toMatch(/<button type="button" popovertarget="td_tab-more">/)
   expect(panelOnly).toContain('<a href="/ref/api">')
 })

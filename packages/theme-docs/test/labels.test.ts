@@ -62,7 +62,7 @@ beforeAll(async () => {
 
 test('#1671: a label the site gives replaces the English one, with no lang="en"', () => {
   expect(html).toMatch(/<summary[^>]*>Sur cette page<\/summary>/)
-  expect(html).toMatch(/aria-labelledby="td-toc-title"[^>]*>\s*<p id="td-toc-title">Sur cette page<\/p>/) // named by its title, which carries its language
+  expect(html).toMatch(/aria-labelledby="td_toc-title"[^>]*>\s*<p id="td_toc-title">Sur cette page<\/p>/) // named by its title, which carries its language
   expect(html).toMatch(/<span class="td-search-label[^"]*">Rechercher<\/span>/)
   expect(html).toMatch(/aria-label="Ouvrir le menu"(?![^>]*lang="en")/)
   expect(html).toMatch(/<small[^>]*>Précédent<\/small>/)

@@ -28,12 +28,12 @@ test('#1983: a header menu is a group in the drawer, open on a page of its secti
   await page.setViewportSize({ width: 700, height: 800 })
   await page.goto('/reference/template-syntax')
   await page.getByRole('button', { name: 'Open menu' }).click()
-  const docs = page.locator('#sidebar details.td-sidebar-menu', { hasText: 'Docs' })
+  const docs = page.locator('#td_sidebar details.td-sidebar-menu', { hasText: 'Docs' })
   await expect(docs).toHaveAttribute('open', '')
   await expect(docs.getByRole('link', { name: 'Reference' })).toBeVisible()
   await page.goto('/guide/forms')
   await page.getByRole('button', { name: 'Open menu' }).click()
-  await expect(page.locator('#sidebar details.td-sidebar-menu', { hasText: 'Docs' })).not.toHaveAttribute('open', '')
+  await expect(page.locator('#td_sidebar details.td-sidebar-menu', { hasText: 'Docs' })).not.toHaveAttribute('open', '')
 })
 
 test('#1983: from 1024px, a header with more entries than room keeps one row', async ({ page }) => {

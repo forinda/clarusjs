@@ -47,10 +47,10 @@
   </head>
   <body [data-code-groups]="props.config.codeGroups" [data-section]="sectionKey(props.config.sections, props.path) || undefined" [style]="sectionAccent(props.config.sections, props.path)">
     {{-- First in the tab order: keyboard and screen reader users jump past the header and page list. --}}
-    <a class="td-skip-link" href="#content" [lang]="en(props.config, 'skipToContent')">{{ say(props.config, 'skipToContent') }}</a>
+    <a class="td-skip-link" href="#td_content" [lang]="en(props.config, 'skipToContent')">{{ say(props.config, 'skipToContent') }}</a>
     <site-header [config]="props.config" [path]="props.path" [app]="props.app">@slot('end') {<slot name="header-end"></slot>}</site-header>
     @if (props.app) {
-      <main class="td-content td-app" id="content" tabindex="-1"><slot name="title"></slot><slot /></main>
+      <main class="td-content td-app" id="td_content" tabindex="-1"><slot name="title"></slot><slot /></main>
     } @else if (sectionKey(props.config.sections, props.path)) {
       <div class="td-docs">
         {{-- A drawer below 1024px (popover: Escape and a click outside close it), always visible from 1024px. --}}
@@ -58,7 +58,7 @@
         {{-- tabindex -1: the skip link (and navigation) can move focus here. --}}
         {{-- #1985: with the tab bar, the section bar under the header (below 1024px) --}}
         @if (props.config.mobileNav === 'tabs') {<local-nav [config]="props.config" [path]="props.path" [title]="props.title" [headings]="pageParts(props.frontmatter).toc ? props.headings : []" />}
-        <main [class]="pageParts(props.frontmatter, props.wide).wide ? 'td-content td-wide' : 'td-content'" id="content" tabindex="-1">
+        <main [class]="pageParts(props.frontmatter, props.wide).wide ? 'td-content td-wide' : 'td-content'" id="td_content" tabindex="-1">
           <p class="td-crumb">{{ crumb(props.config.sections, props.path) }}</p>
           {{-- The page's h1, with markdown({ titleSlot: 'title' }): before "On this page", in reading order too (#916·9) --}}
           <slot name="title"></slot>
@@ -71,7 +71,7 @@
         <page-contents [labels]="labelsOf(props.config)" [headings]="pageParts(props.frontmatter).toc ? props.headings : []" />
       </div>
     } @else {
-      <main [class]="pageParts(props.frontmatter, props.wide).wide ? 'td-content td-home td-wide' : 'td-content td-home'" id="content" tabindex="-1"><slot name="title"></slot><slot /></main>
+      <main [class]="pageParts(props.frontmatter, props.wide).wide ? 'td-content td-home td-wide' : 'td-content td-home'" id="td_content" tabindex="-1"><slot name="title"></slot><slot /></main>
     }
     {{-- #1985: with mobileNav: 'tabs', the phone tab bar (below 1024px; lessons have their own bar instead) --}}
     @if (props.config.mobileNav === 'tabs' && !props.app) {<tab-bar [config]="props.config" [path]="props.path" />}

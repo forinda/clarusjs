@@ -20,22 +20,54 @@ export const CHUNK = 64
 // @ts-ignore import.meta.env is Vite's
 export const base = import.meta.env?.BASE_URL ?? '/'
 
+// Latin letters that don't decompose under NFKD (#2030), spelled as their base letters, as é folds to e
+/** @type {Record<string, string>} */
+const LETTERS = { ł: 'l', ø: 'o', æ: 'ae', ß: 'ss', đ: 'd', œ: 'oe', ð: 'd', þ: 'th', ı: 'i', ħ: 'h', ŧ: 't' }
+
+/** @param {string} text lowercase, accents folded */
+const fold = (text) => text.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[łøæßđœðþıħŧ]/g, (c) => LETTERS[c] ?? c)
+
+// A word (#2030): letters and digits of any script, with the marks inside it (Devanagari's vowel signs); Chinese and
+// Japanese characters apart from the rest (使用resource读取 is three words).
+// ponytail: scripts written without spaces (Chinese, Japanese, Thai) give one word per run, found by its start;
+// Intl.Segmenter would split them, at its cost in the browser.
+// By Script_Extensions (#2030 review): the voiced marks NFKD splits off kana (ペ → ヘ + ゜) and ー belong to the word;
+// a letter, mark or digit only, so the punctuation those scripts share (、。) still ends it.
+const CJK_CHAR = '(?=[\\p{L}\\p{M}\\p{N}])[\\p{scx=Han}\\p{scx=Hiragana}\\p{scx=Katakana}]'
+const CJK = '\\p{scx=Han}\\p{scx=Hiragana}\\p{scx=Katakana}'
+const WORD = new RegExp(`(?:${CJK_CHAR})+|(?![${CJK}])[\\p{L}\\p{N}](?:(?![${CJK}])[\\p{L}\\p{N}\\p{M}])*`, 'gu')
+const CJK_START = new RegExp(`^${CJK_CHAR}`, 'u')
+/** @param {string} c a character with its marks, folded @returns {string} its kind of word: c (CJK), w (other), '' (none) */
+const kind = (c) => CJK_START.test(c) ? 'c' : /^[\p{L}\p{N}]/u.test(c) ? 'w' : ''
+
 /** @param {string} text @returns {string[]} lowercase words of two or more letters, accents folded */
 export function tokens(text) {
-  return (text.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((w) => w.length > 1)
+  return (fold(text).match(WORD) ?? []).filter((w) => w.length > 1)
 }
 
 // Common English words, not indexed (#914·13): every page has them, so they'd only make the index bigger.
 const STOP = new Set('the and for are but not you your all can has have was with this that from its it of to in on is an as at be by or if do so we our than then there these they them into will would which when what'.split(' '))
 
-/** @param {string} word the word with a plural folded to its singular (islands → island, stories → story), as indexed */
-export const stem = (word) => word.length > 4 && word.endsWith('ies') ? word.slice(0, -3) + 'y' : word.length > 3 && /[^su]s$/.test(word) ? word.slice(0, -1) : word
+/**
+ * @param {string} word the word with a plural folded to its singular (islands → island, stories → story; classes →
+ * class, boxes → box, matches → match, wishes → wish: -es after s, x, z, ch and sh, #2031), as indexed
+ */
+export const stem = (word) => word.length > 4 && word.endsWith('ies') ? word.slice(0, -3) + 'y'
+  : word.length > 4 && /(?:[sxz]|[cs]h)es$/.test(word) ? word.slice(0, -2)
+  : word.length > 3 && /[^su]s$/.test(word) ? word.slice(0, -1) : word
 
 /** @param {string} text @returns {string[]} the words a text is indexed under: tokens, less stop words, as written */
 export const terms = (text) => tokens(text).filter((w) => !STOP.has(w))
 
-/** @param {string} word */
-export const termFile = (word) => `t-${word.slice(0, 2)}.json`
+/**
+ * The term file a word is in: its first two letters, or outside a-z and 0-9 their code points in hex (#2030), so
+ * every name is ASCII and safe in a URL and on any file system (t-43f-440.json).
+ * @param {string} word
+ */
+export const termFile = (word) => {
+  const head = [...word].slice(0, 2)
+  return `t-${head.every((c) => /^[a-z0-9]$/.test(c)) ? head.join('') : head.map((c) => /** @type {number} */ (c.codePointAt(0)).toString(16)).join('-')}.json`
+}
 
 /**
  * Sections matching every word of the query (the last one as a prefix, so results come while typing), best first:
@@ -73,9 +105,6 @@ export async function search(query, load, limit = 10) {
   return best.map((id) => /** @type {Section[]} */ (chunks.get(Math.floor(id / CHUNK)))[id % CHUNK])
 }
 
-/** @param {string} word lowercase, accents folded */
-const fold = (word) => word.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
-
 /**
  * A text split into the words a query matches and the rest (#1984), for highlighting: a word is marked when it starts
  * with a word of the query, or is its plural or singular, accents folded, as the search matches.
@@ -93,7 +122,7 @@ export function marks(text, query) {
     if (last && last.m === m) last.t += t
     else out.push({ t, m })
   }
-  // Words where tokens() finds them: runs of characters (each with its combining marks) that fold to a-z or 0-9
+  // Words where tokens() finds them: runs of characters (each with its combining marks) that fold to letters or digits
   let at = 0
   let from = 0
   let word = ''
@@ -105,9 +134,13 @@ export function marks(text, query) {
     at = from + word.length
     word = ''
   }
+  let was = ''
   for (const c of text.matchAll(/\P{M}\p{M}*/gu)) {
-    if (!/^[a-z0-9]+$/.test(fold(c[0]))) end()
-    else if (word) word += c[0]
+    const k = kind(fold(c[0]))
+    if (k !== was) end()
+    was = k
+    if (!k) continue
+    if (word) word += c[0]
     else { from = c.index; word = c[0] }
   }
   end()

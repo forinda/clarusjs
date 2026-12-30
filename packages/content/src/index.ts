@@ -173,6 +173,26 @@ function frontmatterJson(data: Record<string, unknown>, rel: string): string {
 }
 
 /** The page's frontmatter after its schema (if any): its output, or an error listing each issue. */
+/**
+ * The frontmatter's YAML as an object (#2051): an error naming the page and the line in it (as `clarusjs check`
+ * places it) when it doesn't parse, or when it is a value or a list rather than key: value lines. None is {}.
+ */
+function frontmatterOf(yaml: string | undefined, file: string, root: string): Record<string, unknown> {
+  const rel = relative(root, file).split(sep).join('/')
+  const fail = (line: number, column: number, message: string): never => { throw Object.assign(new Error(`${rel}:${line}:${column} ${message}`), { line, column }) }
+  let data: unknown
+  try {
+    data = yaml ? parseYaml(yaml) : null
+  } catch (err) {
+    const pos = (err as { linePos?: { line: number; col: number }[] }).linePos?.[0]
+    // The YAML's line 1 is the page's line 2 (after the opening ---)
+    fail((pos?.line ?? 1) + 1, pos?.col ?? 1, `invalid frontmatter: ${String((err as Error).message).split('\n')[0]}`)
+  }
+  if (data === null || data === undefined) return {}
+  if (typeof data !== 'object' || Array.isArray(data)) fail(2, 1, `the frontmatter is ${Array.isArray(data) ? 'a list' : `a ${typeof data}`}, not key: value lines (title: My page)`)
+  return data as Record<string, unknown>
+}
+
 function validateFrontmatter(data: Record<string, unknown>, schema: MarkdownOptions['schema'], file: string, root: string): Record<string, unknown> {
   if (!schema) return data
   const rel = relative(root, file).split(sep).join('/')
@@ -239,7 +259,8 @@ export function vitepressSlugify(text: string): string {
 const textOf = (children: readonly { type: string; content: string; nesting: number }[] | null) =>
   (children ?? []).filter((c) => c.nesting === 0 && c.type !== 'html_inline' && c.type !== 'image').map((c) => c.content).join('')
 
-const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\u0022').replace(/\n/g, '\\n')}'`
+// A JavaScript string: line breaks escaped, \r and U+2028/9 too (#2051: a string can't hold them as written)
+const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\u0022').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')}'`
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 type Md = InstanceType<typeof MarkdownIt>
@@ -553,7 +574,8 @@ function renderer(options: MarkdownOptions): Md {
         if (!m) continue
         const target = resolve(dirname(file), m[1]!)
         if (!target.startsWith(pages)) continue // not a page: left for the link checker
-        const route = `/${relative(pages, target).split(sep).join('/').replace(/\.(md|tscl)$/i, '').replace(/(^|\/)index$/, '')}`
+        // As the router serves it (routeFromFile): a (group) folder (#2048) organises pages and leaves the URL; folders only
+        const route = `/${relative(pages, target).split(sep).join('/').replace(/(?<=^|\/)\([^/()]+\)\//g, '').replace(/\.(md|tscl)$/i, '').replace(/(^|\/)index$/, '')}`
         token.attrSet('href', (route.length > 1 ? route.replace(/\/$/, '') : route) + (m[2] ?? ''))
       }
     }
@@ -676,20 +698,37 @@ function pageHead(data: Record<string, unknown>, title: string | undefined, bare
 }
 
 /** Markdown output is static HTML: anything a .tscl template would read as syntax ({{ }}, @if …) is escaped. */
+// A style's text as CSS that reads as no template syntax (#2047 review), the same in CSS: each { before another is
+// written {\ (so {{{ is {\{\{), and an @ before a directive's name \40 (CSS's escape for @; a nested <style> is read
+// as template text inside a layout, where @if (…) {…} would run). No CSS at-rule has those names.
+const cssText = (css: string) => css.replace(/\{(?=\{)/g, '{\\').replace(/@(?=(?:if|else|for|empty|await|then|catch|slot|placeholder|transition)\b)/g, '\\40 ')
+
 function staticHtml(html: string): string {
   const inertText = (s: string) => s.replace(/\{\{/g, '&#123;&#123;').replace(/@/g, '&#64;')
   // A verbatim element's content is already shown as text by the compiler: escaping it here would show the entities.
   // Its opening tag is still escaped (attributes can hold holes), and only an attribute named verbatim counts
   // (values are dropped before looking). The content ends at the first </tag>, as in the compiler.
+  // A <style> or <script> is raw text too (#2047): browsers decode no entities there, so &#64;media is broken CSS.
+  // A style's {{ is written {\{ (the same in CSS) so it reads as no hole; a script is an inline script, written out
+  // exactly where it stands (a plain <script> would be the page's component script), JSON-LD static JSON as in the head.
   let out = ''
   let at = 0
   for (const m of html.matchAll(/<([\w-]+)(\s[^>]*)?>/g)) {
+    const tag = m[1]!.toLowerCase()
     const names = (m[2] ?? '').replace(/=\s*("[^"]*"|'[^']*'|[^\s>]*)/g, '')
-    if (m.index < at || !/(^|\s)verbatim(?=[\s/]|$)/.test(names)) continue
+    const verbatim = /(^|\s)verbatim(?=[\s/]|$)/.test(names)
+    if (m.index < at || !(verbatim || tag === 'style' || tag === 'script')) continue
     const start = m.index + m[0].length
     const close = html.indexOf(`</${m[1]}>`, start)
     if (close === -1) continue
-    out += inertText(html.slice(at, start)) + html.slice(start, close)
+    const content = html.slice(start, close)
+    if (verbatim) out += inertText(html.slice(at, start)) + content
+    else if (tag === 'style') out += inertText(html.slice(at, start)) + cssText(content)
+    else {
+      const ld = /\btype\s*=\s*["']?application\/ld\+json\b/i.test(m[2] ?? '')
+      const open = ld || /(^|\s)inline(?=[\s/]|$)/.test(names) ? m[0] : `<${m[1]} inline${m[2] ?? ''}>`
+      out += inertText(html.slice(at, m.index)) + inertText(open) + (ld ? content.replace(/\{\{/g, '{\\u007b') : content)
+    }
     at = close
   }
   return out + inertText(html.slice(at))
@@ -709,8 +748,12 @@ const HTML_TAGS = new Set('a abbr address area article aside audio b base bdi bd
 function autoImports(body: string, dirs: string[], root: string, file: string, imported: Set<string>): string[] {
   const out: string[] = []
   const seen = new Set(imported)
-  const text = body.replace(new RegExp(CODE.source, 'g'), '')
-  for (const [, name] of text.matchAll(new RegExp(UNESCAPED.source + /<([A-Za-z][\w-]*)/.source, 'g'))) {
+  // Not in code, an HTML comment or a script or style (#2050), found in one pass so each is read where the page has it
+  // (#2050 review): the leftmost wins, so <!-- in code or a script's string starts no comment, nor does an escaped
+  // \<!--, and an unclosed one hides nothing. A tag's name ends at a space, / or > (<Jane.Doe@example.com> and
+  // <HTTPS://example.com> are autolinks).
+  const text = body.replace(new RegExp(`${CODE.source}|${UNESCAPED.source}<!--[\\s\\S]*?-->|<(script|style)\\b[^>]*>[\\s\\S]*?<\\/\\3>`, 'gi'), '')
+  for (const [, name] of text.matchAll(new RegExp(UNESCAPED.source + /<([A-Za-z][\w-]*)(?=[\s/>]|$)/.source, 'g'))) {
     if (seen.has(name!) || HTML_TAGS.has(name!)) continue
     seen.add(name!)
     const kebab = name!.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
@@ -772,7 +815,7 @@ export default function markdown(options: MarkdownOptions = {}): Source & Clarus
       // #1970: a byte-order mark first (some editors on Windows save one) is no text; an empty block (---\n---) is none
       if (code.charCodeAt(0) === 0xfeff) code = code.slice(1)
       const front = /^---\r?\n(?:([\s\S]*?)\r?\n)?---(?:\r?\n|$)/.exec(code)
-      const data = validateFrontmatter((front?.[1] ? parseYaml(front[1]) : null) ?? {}, options.schema, file, context.root)
+      const data = validateFrontmatter(frontmatterOf(front?.[1], file, context.root), options.schema, file, context.root)
       // Snippets and includes first: what they bring in is Markdown like the rest of the page.
       let body = expand(front ? code.slice(front[0].length) : code, file, context)
       // @import lines at the top pass through, so components can be used in the Markdown.
