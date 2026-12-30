@@ -86,8 +86,9 @@ test('every error the covered files make has a CL code; the only others are pass
 })
 
 // A ClarusError made in a covered file names its code too; the others there: one only for its line and column (''),
-// the script analysis's and the style checks' messages passed on (phase 3), and a check of the compiler itself.
-const UNCODED = [/^new ClarusError\('', /, /^new ClarusError\((?:m\.message|w\.text|text), /, /^new ClarusError\(`no fill number /]
+// the script analysis's and the style checks' messages passed on (phase 3), and a check of the compiler itself. The
+// style warning by its own constructor: a local fail(code, text) helper that drops its code isn't exempt (review).
+const UNCODED = [/^new ClarusError\('', /, /^new ClarusError\((?:m\.message|w\.text), /, /^new ClarusError\(text, options\.file, source, s\.start \+ head\.length \+ at\)/, /^new ClarusError\(`no fill number /]
 test('every ClarusError made in the covered files has a code, but for the few named here', () => {
   for (const file of COVERED) {
     const source = readFileSync(resolve(pkg, file), 'utf8')
