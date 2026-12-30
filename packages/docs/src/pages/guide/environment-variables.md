@@ -84,7 +84,15 @@ clarusjs({
 { "include": ["src", ".clarusjs/env.d.ts"] }
 ```
 
-`process.env.API_KEY` is then a `string`, not `string | undefined`, and `import.meta.env.VITE_SEARCH_URL` is known. A typo is a type error.
+`process.env.API_KEY` is then a `string`, not `string | undefined`, and `import.meta.env.VITE_SEARCH_URL` is a `string`. A misspelled name is still allowed: `process.env.API_KYE` is `string | undefined`, an error only where a `string` is required, and `import.meta.env.VITE_SERCH_URL` is `any`, as Vite types every name it doesn't know. To have TypeScript reject unknown `import.meta.env` names, turn on Vite's `strictImportMetaEnv` in a declaration file with no imports:
+
+```ts [src/vite-env.d.ts]
+interface ViteTypeOptions {
+  strictImportMetaEnv: unknown
+}
+```
+
+A [typed contract](#typed-contracts) rejects a misspelled name on both sides: `env.server` and `env.browser` have only the names it declares.
 
 ## Typed contracts {since=0.34.0}
 
