@@ -1,5 +1,19 @@
 # @clarusjs/ai
 
+## 0.2.5
+
+### Patch Changes
+
+- [#2103](https://github.com/forinda/clarusjs/pull/2103) [`d757864`](https://github.com/forinda/clarusjs/commit/d7578645832eac6fd7a5de8babbc54f2a564d076) Thanks [@forinda](https://github.com/forinda)! - The AGENTS.md section and the agent skill no longer say a component's root may be a `<fragment>`: several elements at the top, a root `<fragment>` or a lone root `<slot />`, or an `@for`, `@await` or text at the top, is a compile error (CL0049), as the guide says; `<fragment>` groups elements inside the root ([#2100](https://github.com/forinda/clarusjs/issues/2100)).
+
+- [#2106](https://github.com/forinda/clarusjs/pull/2106) [`14612a8`](https://github.com/forinda/clarusjs/commit/14612a896881e8e793c4943aaa9c4711c5c8c41b) Thanks [@forinda](https://github.com/forinda)! - Error codes in the tools ([#2076](https://github.com/forinda/clarusjs/issues/2076)): the MCP server's `check` gives a coded error's code and the page that explains it (`CL0004: clarusjs explain CL0004, or https://clarusjs.com/errors/CL0004`) under its line, and the language server gives a coded error or warning its code, linked to that page in the editor's problems panel. A lint finding keeps its rule's name as its code.
+
+- [#2109](https://github.com/forinda/clarusjs/pull/2109) [`f4d8e2d`](https://github.com/forinda/clarusjs/commit/f4d8e2df4e7d6ae8070bb3f37e04a75449170295) Thanks [@forinda](https://github.com/forinda)! - The MCP server's `explain` tool takes an error code ([#2076](https://github.com/forinda/clarusjs/issues/2076)): `{ code: "CL0004" }` returns why the rule exists, a wrong and a right example (`json` gives the fields), with no build needed. `check` names the tool under a coded diagnostic (`CL0004: explain with code CL0004, or https://clarusjs.com/errors/CL0004`), and the server's instructions, the AGENTS.md section and the skill give the loop: check, look a code up, fix, check again.
+
+- [#2110](https://github.com/forinda/clarusjs/pull/2110) [`a68a943`](https://github.com/forinda/clarusjs/commit/a68a9439773727591fa26cc5783964fb5af148ce) Thanks [@forinda](https://github.com/forinda)! - An error's other places and fix reach agents and editors ([#2076](https://github.com/forinda/clarusjs/issues/2076)): the MCP `check` tool prints a note naming the other place and says when `check --fix` applies a fix, and the language server shows the other place as related information and offers a template error's fix (a repeated import) as a quick fix.
+- Updated dependencies [[`448ec62`](https://github.com/forinda/clarusjs/commit/448ec626764531147cb400c8676fc6731b2c5001), [`9248a8b`](https://github.com/forinda/clarusjs/commit/9248a8b7462f9223b86df3f5f4b93285e5d31ff4), [`e8257af`](https://github.com/forinda/clarusjs/commit/e8257afd3f685188611801e0419fd610bd00eb9b), [`4c0b1bc`](https://github.com/forinda/clarusjs/commit/4c0b1bc5d9d4c1bc1d11ceb0baea98cf2c228e0b), [`fec98eb`](https://github.com/forinda/clarusjs/commit/fec98eb4567ec59f086e6d6540850662d70c0c4d), [`87189fd`](https://github.com/forinda/clarusjs/commit/87189fdaae98adedf575b58d5d20598e15a2437b), [`6c256b8`](https://github.com/forinda/clarusjs/commit/6c256b8fb8a13bed1a94b62cbdbe7e134a578596), [`445b469`](https://github.com/forinda/clarusjs/commit/445b46973af3b9a40a734127310d1ad8c25f0ca4), [`e6f79d2`](https://github.com/forinda/clarusjs/commit/e6f79d268370a2b508c1c5aa5b2d2b42994ed7db)]:
+  - clarusjs@0.44.4
+
 ## 0.2.4
 
 ### Patch Changes
