@@ -74,3 +74,16 @@ test("vite build: a Vite resolve.alias for ~ reaches its folder too", async () =
   expect(html).toContain('<h1>Hello from Client Client</h1>')
   expect(css).toContain('h1{color:')
 }, 120_000)
+
+import { check } from '../../src/cli/check.ts'
+
+test("check's view registry writes a Vite-only alias as the path it reaches, so an app's own tsconfig resolves it (review)", () => {
+  const root = project({
+    'src/client/types.ts': 'export type User = { name: string }\n',
+    'src/components/user-card.tscl': "@import type { User } from '~/types.ts'\n@input user: User\n<p>{{ user.name }}</p>\n",
+  })
+  check({ root, typescript: resolve(import.meta.dirname, '../../node_modules/typescript'), lint: { 'multi-word-name': 'off' }, viteAliases: { '~': resolve(root, 'src/client') } })
+  const views = readFileSync(resolve(root, '.clarusjs/views.d.ts'), 'utf8')
+  expect(views).toContain('"../src/client/types.ts"')
+  expect(views).not.toContain('"~/types.ts"')
+}, 30_000)
