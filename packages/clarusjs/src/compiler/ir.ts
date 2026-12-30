@@ -241,7 +241,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   preloadAssets(parsed)
   // An inner @for's $index on an outer loop's list (#585): the wrong row, silently.
   const outer = outerIndexIn(parsed.nodes)
-  if (outer) fail(undefined, outer.message, outer.start) // the script analysis's, coded with script.ts (#2076 phase 3)
+  if (outer) fail('CL0069', outer.message, outer.start)
   const split = parsed.script ? splitImports(parsed.script.code, file, source, parsed.script.start) : { imports: [], body: '' }
   // let: off while a fill that receives data inside an island is lowered, as plain server HTML (#472).
   let stateful = isIsland(parsed, file, source)
@@ -289,7 +289,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   }
   // #1131: the script's own state, derived or shared where the compiler needs the runtime's
   const shadow = parsed.script ? runtimeShadow(parsed.script.code, split.imports, inputNames.size > 0) : undefined
-  if (shadow) fail(undefined, shadow.message, parsed.script!.start + shadow.start)
+  if (shadow) fail(shadow.code, shadow.message, parsed.script!.start + shadow.start)
   // defAttrs()'s variable (or $attrs) in an island: an input too, set again when a parent re-renders it.
   if (stateful && !server && parsed.attrs && !signals.has(parsed.attrs.name)) {
     signals.set(parsed.attrs.name, 'input')
@@ -364,7 +364,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       ? `lens() takes a store, and ${l.name} is this island's name for one: lens the store itself, let part = shared(lens(${store}, ${l.keys}))`
       : `lens() takes a store (a signal from a .ts module), and ${l.name} is this island's own state: read and write the part directly (${l.path} = …)`, parsed.script.start + l.start)
   }
-  if (parsed.script) for (const m of mutationsOf(parsed.script.code, stateNames, undefined, writable)) warnings.push(new ClarusError(m.message, file, source, parsed.script.start + m.start))
+  if (parsed.script) for (const m of mutationsOf(parsed.script.code, stateNames, undefined, writable)) warnings.push(new ClarusError(m.message, file, source, parsed.script.start + m.start, m.code))
   for (const d of parsed.dataImports) {
     // In an island the import is bundled for the browser, like a script import.
     if (stateful && d.from.startsWith('node:')) fail('CL0029', `\`${d.from}\` can't be imported in an island: its imports are bundled for the browser`, d.start)
@@ -485,7 +485,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     // The rows whose changes rowHandler compiles (one whose path the handler shadows isn't)
     const compiled = new Set([...rowPaths(handler)].filter(([n, path]) => rowTargets(handler, new Map([[n, path]])) !== handler).map(([n]) => n))
     const names = new Set([...lists.keys()].filter((n) => own.has(n) && !compiled.has(n)))
-    if (names.size) for (const m of mutationsOf(handler, names, lists)) warnings.push(new ClarusError(m.message, file, source, at + m.start))
+    if (names.size) for (const m of mutationsOf(handler, names, lists)) warnings.push(new ClarusError(m.message, file, source, at + m.start, m.code))
   }
   let scopeKey: string | undefined // the @if branch being lowered, for events
   // $slots: which slots were given content, unless the script names its own $slots. Fixed for a render, so an island's
@@ -1089,7 +1089,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         if (inputNames.size) for (const w of writesTo(a.expr, inputNames)) readOnly(w.name, exprStart + w.start)
         if (found !== -1) for (const w of writesTo(a.expr, ownRowNames(a.expr))) rowWrite(w.name, exprStart + w.start)
         // A generated handler ([(value)]) writes a copy already: only handlers as written are checked.
-        if (found !== -1) for (const m of mutationsOf(a.expr, stateNames, undefined, writable)) warnings.push(new ClarusError(m.message, file, source, exprStart + m.start))
+        if (found !== -1) for (const m of mutationsOf(a.expr, stateNames, undefined, writable)) warnings.push(new ClarusError(m.message, file, source, exprStart + m.start, m.code))
         if (found !== -1) rowMutations(a.expr, exprStart)
       } else if (a.kind === 'prop' && a.name === '...') {
         readExpr(a.expr, a.start)

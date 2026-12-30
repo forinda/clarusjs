@@ -409,6 +409,7 @@ export type ParsedFile = {
     warnings?: {
         text: string;
         start: number;
+        code?: string;
     }[];
     layout?: 'none';
     layoutStart?: number;

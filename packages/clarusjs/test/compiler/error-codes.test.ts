@@ -12,8 +12,10 @@ const pkg = resolve(import.meta.dirname, '../..')
 const errors = resolve(pkg, 'errors')
 const codes = Object.keys(CODES)
 const pages = readdirSync(errors).filter((f) => /^CL\d{4}\.md$/.test(f)).map((f) => f.slice(0, -3))
-// The files whose every error has a code, phase by phase (#2076): the parser first.
-const COVERED = ['src/compiler/parse.ts', 'src/compiler/ir.ts', 'src/compiler/index.ts', 'src/compiler/icon.ts', 'src/compiler/emit-fill.ts', 'src/compiler/components.ts']
+// The files whose every error has a code, phase by phase (#2076): the parser, the compiler's checks, then the script
+// analysis and the style checks (phase 3). lint.ts's rules get theirs next.
+const COVERED = ['src/compiler/parse.ts', 'src/compiler/ir.ts', 'src/compiler/index.ts', 'src/compiler/icon.ts', 'src/compiler/emit-fill.ts', 'src/compiler/components.ts',
+  'src/compiler/script.ts', 'src/compiler/factories.ts', 'src/compiler/loops.ts', 'src/compiler/strip-types.ts', 'src/compiler/style-check.ts', 'src/compiler/scoped-css.ts']
 
 /** A page's frontmatter and its two examples (the first ```tscl block under ## Wrong, and under ## Right). */
 function page(code: string) {
@@ -65,42 +67,35 @@ test.each(codes)('%s: its page has a title and a description, a wrong example th
   expect(lint(p.right!, p.file).map((m) => `${m.rule}: ${m.message}`)).toEqual([])
 })
 
-// The errors the parser passes on from where they were made: the script's TypeScript (strip-types.ts) and the <style>
-// checks (style-check.ts). Their codes come with those files (#2076 phase 3, PASSED_ON's files join COVERED then): until
-// then they're thrown uncoded, and the docs say so.
-const PASSED_ON = ['e.code', 'checked.error.code', 'bad.code']
-// The two script-analysis messages ir.ts passes on uncoded (outerIndexIn, runtimeShadow, both in script.ts): named, so a
-// new fail(undefined, …) anywhere else, the parser's included, still fails here (#2095 review).
-const UNCODED_FAILS: Record<string, string[]> = { 'src/compiler/ir.ts': ['outer.message', 'shadow.message'] }
+// The errors the parser passes on from where they were made: the script's TypeScript (strip-types.ts, factories.ts)
+// and the <style> checks (style-check.ts), each with its code (their types require one).
+const PASSED_ON = ['e.code', 'checked.error.code', 'bad.code', 'shadow.code']
 
-test('every error the covered files make has a CL code; the only others are passed on from the files not covered yet', () => {
+test('every error the covered files make has a CL code, or passes on one made with its code', () => {
   for (const file of COVERED) {
     const source = readFileSync(resolve(pkg, file), 'utf8')
-    const calls = [...source.matchAll(/\bfail\((?!text: )([^,)]*)/g)].map((m) => m[1]!.trim())
+    const calls = [...source.matchAll(/\bfail\((?!text: |message: )([^,)]*)/g)].map((m) => m[1]!.trim())
     if (file.endsWith('parse.ts')) expect(calls.length, file).toBeGreaterThan(0)
-    expect(calls.filter((first) => !/^'CL\d{4}'$/.test(first) && !PASSED_ON.includes(first) && first !== 'undefined'), file).toEqual([])
-    // Any spacing, line breaks included (#2095 review): `fail(\n  undefined,\n  …)` is the same call
-    const uncoded = [...source.matchAll(/\bfail\(\s*undefined\s*,\s*([^,)]*)/g)].map((m) => m[1]!.trim())
-    expect(uncoded, `${file}: fail(undefined, …)`).toEqual(UNCODED_FAILS[file] ?? [])
+    expect(calls.filter((first) => !/^'CL\d{4}'$/.test(first) && !PASSED_ON.includes(first)), file).toEqual([])
   }
 })
 
-// A ClarusError made in a covered file names its code too; the others there: one only for its line and column (''),
-// the script analysis's and the style checks' messages passed on (phase 3), and a check of the compiler itself. The
-// style warning by its own constructor: a local fail(code, text) helper that drops its code isn't exempt (review).
-const UNCODED = [/^new ClarusError\('', /, /^new ClarusError\((?:m\.message|w\.text), /, /^new ClarusError\(text, options\.file, source, s\.start \+ head\.length \+ at\)/, /^new ClarusError\(`no fill number /]
-test('every ClarusError made in the covered files has a code, but for the few named here', () => {
+// A ClarusError or StripError made in a covered file names its code too (on the same line, as its last argument): but
+// one made only for its line and column (''), and a check of the compiler itself. A problem found and reported later
+// (a style problem, a write to a copy) has a required `code` in its type.
+const UNCODED = [/^new ClarusError\('', /, /^new ClarusError\(`no fill number /]
+test('every ClarusError and StripError made in the covered files has a code, but for the few named here', () => {
   for (const file of COVERED) {
     const source = readFileSync(resolve(pkg, file), 'utf8')
-    const made = source.split('\n').flatMap((line) => line.match(/new ClarusError\(.*/g) ?? [])
-    expect(made.filter((m) => !/, '?(?:CL\d{4}'|code)\)/.test(m) && !UNCODED.some((u) => u.test(m))), file).toEqual([])
+    const made = source.split('\n').flatMap((line) => line.match(/new (?:ClarusError|StripError)\(.*/g) ?? [])
+    expect(made.filter((m) => !/, (?:'CL\d{4}'|(?:[\w.]+\.)?code)\)/.test(m) && !UNCODED.some((u) => u.test(m))), file).toEqual([])
   }
 })
 
-test('the passed-on errors are uncoded so far (#2088 review), so callers keep a fallback for a ClarusError without code', () => {
+test('the script\'s TypeScript and a <style> check give their codes (#2076 phase 3)', () => {
   const codeOf = (source: string) => { try { parse(source, 'demo.tscl'); return 'none thrown' } catch (e) { return (e as ClarusError).code } }
-  expect(codeOf('<script lang="ts">let x: = 1</script>')).toBeUndefined() // the script's TypeScript
-  expect(codeOf('<p>x</p>\n<style>a {</style>')).toBeUndefined() // a <style> check
+  expect(codeOf('<script lang="ts">let x: = 1</script>')).toBe('CL0059') // the script's TypeScript
+  expect(codeOf('<p>x</p>\n<style>a {</style>')).toBe('CL0076') // a <style> check
 })
 
 test('every code in the table is used by the compiler', () => {

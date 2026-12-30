@@ -5,9 +5,9 @@ description: "Every clarusjs error code, CL0001 onwards: what each means, why, a
 
 # Error codes
 
-<p class="td-lead">An error clarusjs reports can have a code, <code>CL</code> and four digits, that stays the same across versions while its message's wording may change. The template parser's errors and most of the compiler's checks have codes so far; errors and warnings from a component's script analysis or its styles (a write to a list's copy, an inner loop's <code>$index</code>), and the lint rules, follow. Each page says what happened, why the rule exists, and shows a wrong and a right example.</p>
+<p class="td-lead">An error clarusjs reports can have a code, <code>CL</code> and four digits, that stays the same across versions while its message's wording may change. The template parser's errors, the compiler's checks, and the errors and warnings from a component's script and styles have codes so far; the lint rules follow. Each page says what happened, why the rule exists, and shows a wrong and a right example.</p>
 
-Run `clarusjs explain CL0004` to read a page in the terminal, offline: the pages ship in the `clarusjs` package. `clarusjs check --json` gives a coded error's code as `id`, with its `url` here; a diagnostic without a code has neither.
+Run `clarusjs explain CL0004` to read a page in the terminal, offline: the pages ship in the `clarusjs` package. `clarusjs check --json` gives a coded error's code as `id`, with its `url` here; a diagnostic without a code has neither. The MCP server's `check` names the page under each coded error, and editors show the code as a link to it.
 
 ## Template syntax (the parser)
 
@@ -43,7 +43,7 @@ Run `clarusjs explain CL0004` to read a page in the terminal, offline: the pages
 
 ## Components and templates (the compiler)
 
-Most of the compiler's warnings have codes too: the compiler gives them, and the build prints them, but the component still builds. Those that come from the script analysis or the styles have none yet.
+The compiler's warnings have codes too: the compiler gives them, and the build prints them, but the component still builds. Those from the script analysis and the styles are listed below with their errors.
 
 | Code | Rule |
 |---|---|
@@ -78,3 +78,34 @@ Most of the compiler's warnings have codes too: the compiler gives them, and the
 | [CL0056](/errors/CL0056) | An icon that can't be found |
 | [CL0057](/errors/CL0057) | A component tag that could be two components |
 | [CL0058](/errors/CL0058) | Event names and modifiers |
+| [CL0069](/errors/CL0069) | An inner loop's $index on an outer list |
+
+## Scripts (the script analysis)
+
+| Code | Rule |
+|---|---|
+| [CL0059](/errors/CL0059) | A script that doesn't parse |
+| [CL0060](/errors/CL0060) | An expression or event handler that doesn't parse |
+| [CL0061](/errors/CL0061) | TypeScript in a JavaScript script |
+| [CL0062](/errors/CL0062) | TypeScript that needs generated code |
+| [CL0063](/errors/CL0063) | A type assertion in angle brackets |
+| [CL0064](/errors/CL0064) | A component script exports types only |
+| [CL0065](/errors/CL0065) | Top-level await in an island's script |
+| [CL0066](/errors/CL0066) | How state is read and written |
+| [CL0067](/errors/CL0067) | provide() is for context |
+| [CL0068](/errors/CL0068) | Names the compiler gives a meaning |
+| [CL0070](/errors/CL0070) | Where and how a declaration is written |
+| [CL0071](/errors/CL0071) | A declaration's type is read from this script |
+| [CL0072](/errors/CL0072) | defProps()'s defaults and destructuring |
+| [CL0073](/errors/CL0073) | defModel()'s get and set |
+| [CL0074](/errors/CL0074) | defContext() reads through a typed key |
+| [CL0079](/errors/CL0079) | A change the page doesn't see |
+
+## Styles
+
+| Code | Rule |
+|---|---|
+| [CL0075](/errors/CL0075) | A style block's attributes |
+| [CL0076](/errors/CL0076) | CSS that doesn't parse |
+| [CL0077](/errors/CL0077) | @import in a scoped style block |
+| [CL0078](/errors/CL0078) | Scoped rules match the component's own elements |

@@ -89,15 +89,16 @@ export function createMcp(options: McpOptions): { handle(message: unknown): Prom
   const tools: Tool[] = [
     {
       name: 'check',
-      description: 'Type-check and lint the clarusjs project (every .tscl file and page, and the .ts they use): errors and warnings at file:line:col, as `clarusjs check` reports them. Run it after editing. It loads the project\'s vite.config and TypeScript, so it runs only on the server\'s folder or one of its workspace packages that uses clarusjs.',
+      description: 'Type-check and lint the clarusjs project (every .tscl file and page, and the .ts they use): errors and warnings at file:line:col, as `clarusjs check` reports them; a coded error (CL0004) names the page that explains it. Run it after editing. It loads the project\'s vite.config and TypeScript, so it runs only on the server\'s folder or one of its workspace packages that uses clarusjs.',
       inputSchema: { type: 'object', properties: { root: { type: 'string', description: "The server's folder (the default) or one of its workspace packages whose package.json lists clarusjs" } } },
       async run(args) {
         const run = await runClarus(['check', rootOf(args), '--json'], options.cwd)
         if (run.stopped) return reply(run.stderr, true) // what it printed before that is partial, even if it parses
-        let diagnostics: { file: string; line: number; column: number; severity: string; code: string; message: string }[]
+        // id and url: a coded error's (#2076), as `clarusjs check` gives them since 0.44.4
+        let diagnostics: { file: string; line: number; column: number; severity: string; code: string; message: string; id?: string; url?: string }[]
         try { diagnostics = JSON.parse(run.stdout) } catch { return reply(run.stderr || run.stdout || 'clarusjs check failed', true) }
         if (!diagnostics.length) return reply('No errors.')
-        const lines = diagnostics.map((d) => `${d.file}:${d.line}:${d.column} ${d.severity} ${d.code}: ${d.message}`)
+        const lines = diagnostics.map((d) => `${d.file}:${d.line}:${d.column} ${d.severity} ${d.code}: ${d.message}` + (d.id && d.url ? `\n  ${d.id}: clarusjs explain ${d.id}, or ${d.url}` : ''))
         const errors = diagnostics.filter((d) => d.severity === 'error').length
         return reply(`${lines.join('\n')}\n\n${errors} errors, ${diagnostics.length - errors} warnings`, errors > 0)
       },

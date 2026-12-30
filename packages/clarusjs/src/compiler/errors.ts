@@ -19,7 +19,7 @@ export class ClarusError extends Error {
   file: string
   line: number
   column: number
-  /** The rule it breaks, as `CL` and four digits (#2076); set on every error clarusjs throws once its area has codes. */
+  /** The rule it breaks, as `CL` and four digits (#2076): set on every error and warning the compiler reports. */
   code?: string
 
   constructor(text: string, file: string, source: string, offset: number, code?: string) {

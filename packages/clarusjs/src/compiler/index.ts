@@ -266,7 +266,7 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   // another's
   const names = new Set<string>(), vars = new Set<string>()
   for (const s of parsed.styles) if (s.mode === 'scoped') scopeCss(s.css, id, names, vars)
-  for (const w of parsed.warnings ?? []) warnings.push(new ClarusError(w.text, options.file, source, w.start))
+  for (const w of parsed.warnings ?? []) warnings.push(new ClarusError(w.text, options.file, source, w.start, w.code))
   // #1475: a parent's class and style on a component's tag fall through to its root, so such a prop is set only by page or island props
   for (const i of parsed.inputs) if (i.name === 'class' || i.name === 'style') warnings.push(new ClarusError(`"${i.name}" as a prop: a parent's ${i.name}="…" on this component goes to its root element, not to this prop; name it for what it means (tone, variant)`, options.file, source, i.nameStart, 'CL0051'))
   const bodyRoot = parsed.nodes.some((n) => n.type === 'element' && n.tag === 'body')
@@ -288,7 +288,7 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
     const statements = head.split(';').map((x) => x.trim()).filter(Boolean).map((x) => `${x};\n`).join('')
     // The limit matches a cl-c- class token (first or after a space), not a class that only contains "cl-c-" (#826).
     // #826·3: a rule starting outside the component warns (body is inside it when it's the template's top level)
-    const warn = (text: string, at: number, context: string) => { if (context !== 'body' || !bodyRoot) warnings.push(new ClarusError(text, options.file, source, s.start + head.length + at)) }
+    const warn = (text: string, at: number, context: string) => { if (context !== 'body' || !bodyRoot) warnings.push(new ClarusError(text, options.file, source, s.start + head.length + at, 'CL0078')) }
     // A root component's root (cl-c-ID-r, #826) is a scope root whose children are limits: :scope, as a limit's
     // selector is matched only strictly inside the root.
     const roots = rootComponent ? `:is(.cl-c-${id}, .cl-c-${id}-r)` : `.cl-c-${id}`

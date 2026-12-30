@@ -1,4 +1,5 @@
 // <script> analysis and signal rewrites. Reads `count` → `count.get()`, writes `count++` → `count.set(count.get() + 1)`.
+import type { Code } from './codes.ts'
 import { freeNames, resolve } from './free-names.ts'
 import { tokenizer, parse as acornParse, parseExpressionAt } from 'acorn'
 import { FOR_IMPLICIT } from './parse.ts'
@@ -140,14 +141,14 @@ export function parseScript(code: string, file = '<script>', source = code, offs
 function parseScriptOnce(code: string, file: string, source: string, offset: number): N {
   // Valid JavaScript or not (f<A, B>(x) in an arrow's body, new Map<K, V>()), a type argument is named first.
   const arg = typeArgumentIn(code)
-  if (arg) throw new ClarusError(`${TS}${arg.what}, ${arg.text}${TS_WHERE}${arg.comparison ? ` (for a comparison, add parentheses: ${arg.comparison})` : ''}`, file, source, offset + arg.start)
+  if (arg) throw new ClarusError(`${TS}${arg.what}, ${arg.text}${TS_WHERE}${arg.comparison ? ` (for a comparison, add parentheses: ${arg.comparison})` : ''}`, file, source, offset + arg.start, 'CL0061')
   try {
     return acornParse(code, OPTS) as unknown as N
   } catch (e) {
     const pos = (e as { pos?: number }).pos ?? 0
     const ts = typescriptAt(code, pos)
-    if (ts) throw new ClarusError(TS + ts + TS_WHERE, file, source, offset + pos)
-    throw new ClarusError(`script: ${(e as Error).message.replace(/ \(\d+:\d+\)$/, '')}`, file, source, offset + pos)
+    if (ts) throw new ClarusError(TS + ts + TS_WHERE, file, source, offset + pos, 'CL0061')
+    throw new ClarusError(`script: ${(e as Error).message.replace(/ \(\d+:\d+\)$/, '')}`, file, source, offset + pos, 'CL0059')
   }
 }
 
@@ -175,7 +176,7 @@ function located<T>(fn: () => T, what: string, file: string, source: string, off
     return fn()
   } catch (e) {
     if (e instanceof ClarusError) throw e
-    throw new ClarusError(`${what}: ${(e as Error).message.replace(/ \(\d+:\d+\)$/, '')}`, file, source, offset)
+    throw new ClarusError(`${what}: ${(e as Error).message.replace(/ \(\d+:\d+\)$/, '')}`, file, source, offset, 'CL0060')
   }
 }
 
@@ -219,11 +220,11 @@ export function handlerAwaits(code: string): boolean {
 export function checkHandler(code: string, file: string, source: string, offset: number, signals?: Signals): void {
   const ast = located(() => acornParse(code, OPTS) as unknown as N, 'invalid event handler', file, source, offset)
   if ((ast.body as N[]).some((n) => n.type === 'ImportDeclaration' || n.type.startsWith('Export'))) {
-    throw new ClarusError('imports and exports in event handlers are not supported', file, source, offset)
+    throw new ClarusError('imports and exports in event handlers are not supported', file, source, offset, 'CL0060')
   }
   if (signals?.size) walkNames(ast, code, new Set(signals.keys()), (node, active) => {
     const wrong = awaitInPattern(node, active)
-    if (wrong) throw new ClarusError(wrong, file, source, offset)
+    if (wrong) throw new ClarusError(wrong, file, source, offset, 'CL0066')
     return undefined
   })
 }
@@ -394,7 +395,7 @@ export function runtimeBindings(code: string, imports: readonly { text: string; 
  * it). Two bindings of one name: a SyntaxError in the browser. `code` is the whole script, `imports` its import
  * statements (splitImports); the runtime's own name, imported unaliased from clarusjs/runtime, is allowed (#1129).
  */
-export function runtimeShadow(code: string, imports: readonly { text: string; start: number }[], inputs: boolean): { start: number; message: string } | undefined {
+export function runtimeShadow(code: string, imports: readonly { text: string; start: number }[], inputs: boolean): { start: number; message: string; code: Code } | undefined {
   const bound = runtimeBindings(code, imports)
   if (!bound.length) return undefined
   const called = new Set<string>() // calls to the top-level name, not to a function's own of that name
@@ -411,7 +412,7 @@ export function runtimeShadow(code: string, imports: readonly { text: string; st
   const spec = imp && ((parseScript(imp.text).body as N[])[0]?.specifiers as N[]).find((x) => x.local.start === d.start - imp.start)
   const renamed = !spec ? '' : spec.type === 'ImportSpecifier' ? `{ ${spec.imported.name ?? spec.imported.value} as ${other} }` : spec.type === 'ImportNamespaceSpecifier' ? `* as ${other}` : other
   return {
-    start: d.start,
+    start: d.start, code: 'CL0068',
     message: `\`${name}\` is the runtime's name in a component script, which the compiler uses for ${RUNTIME_USE[name]}: ` +
       (spec ? `import it under another name, as ${renamed}` : `rename this ${d.kind} (${other})`),
   }
@@ -450,7 +451,7 @@ export function splitImports(code: string, file: string, source: string, offset:
     if (stmt.type !== 'ImportDeclaration') continue
     const from = String(stmt.source.value)
     if (!server && from.startsWith('node:')) {
-      throw new ClarusError(`\`${from}\` can't be imported in an island script: the script is bundled for the browser`, file, source, offset + stmt.start)
+      throw new ClarusError(`\`${from}\` can't be imported in an island script: the script is bundled for the browser`, file, source, offset + stmt.start, 'CL0029')
     }
     imports.push({ text: code.slice(stmt.start, stmt.end), start: stmt.start })
     body = body.slice(0, stmt.start) + code.slice(stmt.start, stmt.end).replace(/[^\n]/g, ' ') + body.slice(stmt.end)
@@ -467,7 +468,7 @@ export function serverScriptParts(code: string, file: string, source: string, of
   const imports: string[] = []
   let body = code
   for (const stmt of ast.body as N[]) {
-    if (stmt.type.startsWith('Export')) throw new ClarusError(`a <script server> can't export a value: ${EXPORT_WHY}`, file, source, offset + stmt.start)
+    if (stmt.type.startsWith('Export')) throw new ClarusError(`a <script server> can't export a value: ${EXPORT_WHY}`, file, source, offset + stmt.start, 'CL0064')
     if (stmt.type !== 'ImportDeclaration') continue
     imports.push(code.slice(stmt.start, stmt.end))
     body = body.slice(0, stmt.start) + code.slice(stmt.start, stmt.end).replace(/[^\n]/g, ' ') + body.slice(stmt.end)
@@ -582,9 +583,8 @@ const serverOnly = (ast: N, _code: string, declared: Set<string>, file: string, 
   // (free-names.ts, #1788 review)
   const id = freeNames(ast).filter((x) => SERVER_GLOBALS.has(x.name) && !declared.has(x.name)).sort((a, b) => a.start - b.start)[0]
   if (id) {
-    throw new ClarusError(
-      `\`${id.name}\` is server-only: an island's script also runs in the browser, and its state and props are sent to the browser in the page`,
-      file, source, offset + id.start)
+    const why = `\`${id.name}\` is server-only: an island's script also runs in the browser, and its state and props are sent to the browser in the page`
+    throw new ClarusError(why, file, source, offset + id.start, 'CL0029')
   }
 }
 
@@ -608,15 +608,15 @@ export function analyzeScript(code: string, file: string, source: string, offset
   for (const stmt of ast.body as N[]) {
     const ids: N[] = stmt.type === 'VariableDeclaration' ? (stmt.declarations as N[]).map((d) => d.id as N) : stmt.type === 'FunctionDeclaration' && stmt.id ? [stmt.id as N] : []
     for (const id of ids) {
-      if (id.type === 'Identifier' && FOR_IMPLICIT.includes(id.name as string)) throw new ClarusError(`"${id.name}" is a @for row name: name it something else`, file, source, offset + id.start)
+      if (id.type === 'Identifier' && FOR_IMPLICIT.includes(id.name as string)) throw new ClarusError(`"${id.name}" is a @for row name: name it something else`, file, source, offset + id.start, 'CL0068')
     }
   }
   // render() and attach() are synchronous: an await outside any function would be invalid JavaScript in them.
   const tla = topLevelAwait(ast)
-  if (tla) throw new ClarusError("an island's <script> can't await at the top level (the browser attaches it without waiting): await data on the server in a <script server>, or in the browser inside a function, such as a resource()'s fetcher or an event handler", file, source, offset + tla.start)
+  if (tla) throw new ClarusError("an island's <script> can't await at the top level (the browser attaches it without waiting): await data on the server in a <script server>, or in the browser inside a function, such as a resource()'s fetcher or an event handler", file, source, offset + tla.start, 'CL0065')
   for (const stmt of ast.body as N[]) {
     if (stmt.type.startsWith('Export')) {
-      throw new ClarusError(`a <script> can't export a value: ${EXPORT_WHY}`, file, source, offset + stmt.start)
+      throw new ClarusError(`a <script> can't export a value: ${EXPORT_WHY}`, file, source, offset + stmt.start, 'CL0064')
     }
     if (stmt.type !== 'VariableDeclaration') continue
     for (const d of stmt.declarations as N[]) {
@@ -629,7 +629,7 @@ export function analyzeScript(code: string, file: string, source: string, offset
   walkNames(ast, code, new Set(signals.keys()), (node, active) => {
     const kind = node.type === 'VariableDeclarator' && node.id.type !== 'Identifier' && signalCall(node.init)
     const wrong = kind ? `${kind}() can't be destructured: declare one state per name, or one state holding the object` : signalMethod(node, active) ?? awaitInPattern(node, active)
-    if (wrong) throw new ClarusError(wrong, file, source, offset + node.start) // a declarator starts at its pattern
+    if (wrong) throw new ClarusError(wrong, file, source, offset + node.start, 'CL0066') // a declarator starts at its pattern
     return undefined
   })
   return signals
@@ -1005,7 +1005,7 @@ export function rewriteClientExpr(expr: string, signals: Signals): string {
  */
 export function providesIn(split: { imports: { text: string; start: number }[]; body: string }, file: string, source: string, offset: number): (string | { key: string | undefined })[] {
   for (const imp of split.imports) {
-    if ((parseScript(imp.text).body[0] as N).specifiers.some((x: N) => x.local.name === 'provide')) throw new ClarusError('provide is reserved for context: rename this import (import { provide as other } …)', file, source, offset + imp.start)
+    if ((parseScript(imp.text).body[0] as N).specifiers.some((x: N) => x.local.name === 'provide')) throw new ClarusError('provide is reserved for context: rename this import (import { provide as other } …)', file, source, offset + imp.start, 'CL0067')
   }
   const code = split.body
   const found: (string | { key: string | undefined })[] = []
@@ -1018,19 +1018,19 @@ export function providesIn(split: { imports: { text: string; start: number }[]; 
       try { return print(node, code, scoped(new Set([...hidden, ...own]), entered), parent, key) } finally { entered.delete(node) }
     }
     if (node.type === 'Identifier' && node.name === 'provide' && !(parent?.type === 'CallExpression' && key === 'callee') && (!isBinding(parent, key) || parent?.shorthand)) {
-      throw new ClarusError(usage, file, source, offset + node.start)
+      throw new ClarusError(usage, file, source, offset + node.start, 'CL0067')
     }
     const declared = (node.type === 'FunctionDeclaration' || node.type === 'VariableDeclarator' || node.type === 'ClassDeclaration') && node.id?.type === 'Identifier' && node.id.name === 'provide'
-    if (declared) throw new ClarusError('provide is reserved for context: give this function another name', file, source, offset + node.start)
+    if (declared) throw new ClarusError('provide is reserved for context: give this function another name', file, source, offset + node.start, 'CL0067')
     if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'provide') {
       const key = (node.arguments as N[])[0]
       // a string, or a typed key (contextKey<T>('tabs'), imported: provide(tabsKey, value))
       const typed = key && (key.type === 'Identifier' || key.type === 'MemberExpression')
       if (!key || (!typed && (key.type !== 'Literal' || typeof key.value !== 'string')) || node.arguments.length !== 2) {
-        throw new ClarusError(usage, file, source, offset + node.start)
+        throw new ClarusError(usage, file, source, offset + node.start, 'CL0067')
       }
       // @context reads it by name, so the key must be one.
-      if (!typed && !/^[A-Za-z_$][\w$]*$/.test(key.value)) throw new ClarusError(`provide's key "${key.value}" isn't a name @context can read: use letters, digits, _ or $, like 'tabs'`, file, source, offset + node.start)
+      if (!typed && !/^[A-Za-z_$][\w$]*$/.test(key.value)) throw new ClarusError(`provide's key "${key.value}" isn't a name @context can read: use letters, digits, _ or $, like 'tabs'`, file, source, offset + node.start, 'CL0067')
       found.push(typed ? { key: key.type === 'Identifier' && hidden.has(key.name) ? undefined : code.slice(key.start, key.end) } : key.value)
     }
     return undefined
@@ -1275,20 +1275,20 @@ function copyOf(root: string, target: N, code: string): string {
  * written, incremented or deleted (`form.a = 1`). Nothing notifies, so the page doesn't update. Skips places where a
  * local declaration shadows the name. Each with where it starts in `code` and what to write instead.
  */
-export function mutationsOf(code: string, names: Set<string>, rows?: Map<string, RowList>, written?: Set<string>): { name: string; start: number; message: string }[] {
-  const found: { name: string; start: number; message: string }[] = []
+export function mutationsOf(code: string, names: Set<string>, rows?: Map<string, RowList>, written?: Set<string>): { name: string; start: number; message: string; code: Code }[] {
+  const found: { name: string; start: number; message: string; code: Code }[] = []
   // `written`: names a change in place is compiled for (#1299), as a copy along its path: nothing to warn about.
   const compiled = (node: N, active: Set<string>) => !!written && !!inPlace(node, (n) => n.type === 'Identifier' && written.has(n.name) && active.has(n.name), () => '')
   // on: the chain the change is made to (`form.tags` in form.tags.push(x)), the name itself for items.push(x).
   const say = (name: string, start: number, what: string, on: N, method?: string) => {
     const row = rows?.get(name)
-    if (row) return found.push({ name, start, message: `${what} changes the row ${name} in place, so the page won't update: ${rowCopy(name, row, on)}` })
+    if (row) return found.push({ name, start, message: `${what} changes the row ${name} in place, so the page won't update: ${rowCopy(name, row, on)}`, code: 'CL0079' })
     const instead = on.type === 'Identifier' ? MUTATORS[method!]!(name) : copyOf(name, on, code)
-    found.push({ name, start, message: `${what} changes ${name} in place, so the page won't update: assign a new value instead (${instead})` })
+    found.push({ name, start, message: `${what} changes ${name} in place, so the page won't update: assign a new value instead (${instead})`, code: 'CL0079' })
   }
   walkNames(parseScript(code), code, names, (node, active) => {
     const own = !rows && signalMethod(node, active) // #883: not a Map's set()
-    if (own) { found.push({ name: node.callee.object.name, start: node.start, message: own }); return '' }
+    if (own) { found.push({ name: node.callee.object.name, start: node.start, message: own, code: 'CL0066' }); return '' }
     if (compiled(node, active)) return undefined
     if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed) {
       const method = node.callee.property.name as string

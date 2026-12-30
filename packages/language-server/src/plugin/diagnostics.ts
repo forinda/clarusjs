@@ -91,14 +91,18 @@ function lintDiagnostic(m: { message: string; line: number; column: number; seve
   return { range: { start, end: { line: start.line, character: start.character + 1 } }, message: m.message, severity: m.severity === 'error' ? 1 : 2, source: 'clarusjs' }
 }
 
-/** A located compiler error or warning (1 error, 2 warning) as a diagnostic: its message without the location. */
-function diagnostic(err: { message: string; file: string; line: number; column: number }, severity: 1 | 2): Diagnostic {
+/**
+ * A located compiler error or warning (1 error, 2 warning) as a diagnostic: its message without the location, and its
+ * code linked to the page that explains it (#2076). A project's older clarusjs gives errors without codes.
+ */
+function diagnostic(err: { message: string; file: string; line: number; column: number; code?: string }, severity: 1 | 2): Diagnostic {
   const start = fromLineColumn(err.line, err.column)
   return {
     range: { start, end: { line: start.line, character: start.character + 1 } },
     message: err.message.slice(`${err.file}:${err.line}:${err.column} `.length),
     severity,
     source: 'clarusjs',
+    ...(err.code ? { code: err.code, codeDescription: { href: `https://clarusjs.com/errors/${err.code}` } } : {}),
   }
 }
 

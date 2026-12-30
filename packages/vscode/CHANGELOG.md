@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The problems panel shows a coded error or warning's code (`CL0028`), linked to the page that explains it; a lint finding keeps its rule's name. The bundled compiler gives its script and style errors and warnings codes too (`CL0059`…`CL0079`), so every error it reports has one (#2076).
 - A component whose root is a `<fragment>` or a lone `<slot />` is told it renders no element, not to "wrap these in one" (#2099).
 - A project that maps `~` itself (`"~/*": ["./src/client/*"]` in tsconfig `paths`) gets its own mapping in go-to-definition and the other features that follow an `@import`, instead of the built-in `~/` → `src/` (#2096).
 - The bundled compiler gives most of its own checks and warnings a code too (`CL0028`…`CL0058`; those from the script analysis and styles come later), explained by `clarusjs explain` and at clarusjs.com/errors (#2076).

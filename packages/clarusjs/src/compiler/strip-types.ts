@@ -32,9 +32,9 @@ function names(p: N): string[] {
 
 export class StripError extends Error {
   readonly pos: number
-  /** its code, once script errors have codes (#2076) */
-  readonly code?: Code
-  constructor(message: string, pos: number, code?: Code) { super(message); this.pos = pos; if (code) this.code = code }
+  /** its code (#2076) */
+  readonly code: Code
+  constructor(message: string, pos: number, code: Code) { super(message); this.pos = pos; this.code = code }
 }
 
 /**
@@ -46,7 +46,7 @@ export function stripTypes(code: string): { code: string; typeImports: { text: s
   try {
     ast = TS.parse(code, { ecmaVersion: 'latest', sourceType: 'module', locations: true }) as unknown as N
   } catch (e) {
-    throw new StripError(`script: ${(e as Error).message.replace(/ \(\d+:\d+\)$/, '')}`, (e as { pos?: number }).pos ?? 0)
+    throw new StripError(`script: ${(e as Error).message.replace(/ \(\d+:\d+\)$/, '')}`, (e as { pos?: number }).pos ?? 0, 'CL0059')
   }
   const out = code.split('')
   const blank = (from: number, to: number) => { for (let i = from; i < to; i++) if (out[i] !== '\n') out[i] = ' ' }
@@ -79,9 +79,9 @@ export function stripTypes(code: string): { code: string; typeImports: { text: s
   }
   const ends = new Set<number>() // where statements end
   const visit = (node: N, parent?: N): void => {
-    if (NEEDS_CODE[node.type] && !node.declare) throw new StripError(`TypeScript that needs generated code isn't supported in a <script lang="ts">: ${NEEDS_CODE[node.type]}`, node.start)
+    if (NEEDS_CODE[node.type] && !node.declare) throw new StripError(`TypeScript that needs generated code isn't supported in a <script lang="ts">: ${NEEDS_CODE[node.type]}`, node.start, 'CL0062')
     if (node.abstract || node.accessibility || node.override || (node.readonly && parent?.type === 'ClassBody') || node.decorators?.length) {
-      throw new StripError('class modifiers (public, private, protected, readonly, abstract, override) and decorators aren\'t supported in a <script lang="ts">', node.start)
+      throw new StripError('class modifiers (public, private, protected, readonly, abstract, override) and decorators aren\'t supported in a <script lang="ts">', node.start, 'CL0062')
     }
     // Whole statements that are only types.
     if (node.type === 'TSInterfaceDeclaration' || node.type === 'TSTypeAliasDeclaration' || node.type === 'TSDeclareFunction' || (node.declare && node.type !== 'PropertyDefinition') || ((node.type === 'ExportNamedDeclaration' || node.type === 'ExportAllDeclaration') && node.exportKind === 'type')) {
@@ -180,7 +180,7 @@ export function stripExpr(code: string, statements = false): { code: string; cas
   const find = (node: N): void => {
     if (node.type === 'TSTypeAssertion') {
       const expr = code.slice(node.expression.start - shift, node.expression.end - shift)
-      throw new StripError(`<${code.slice(node.typeAnnotation.start - shift, node.typeAnnotation.end - shift)}>${expr} reads as a tag in a template: write ${expr} as ${code.slice(node.typeAnnotation.start - shift, node.typeAnnotation.end - shift)}`, node.start - shift)
+      throw new StripError(`<${code.slice(node.typeAnnotation.start - shift, node.typeAnnotation.end - shift)}>${expr} reads as a tag in a template: write ${expr} as ${code.slice(node.typeAnnotation.start - shift, node.typeAnnotation.end - shift)}`, node.start - shift, 'CL0063')
     }
     for (const key of Object.keys(node)) {
       if (key === 'loc') continue
@@ -204,7 +204,7 @@ export function stripTemplate(nodes: TemplateNode[], file: string, source: strin
     try { return stripExpr(code, statements) } catch (e) {
       if (!(e instanceof StripError)) throw e
       const from = source.indexOf(code, at)
-      throw new ClarusError(e.message, file, source, from === -1 ? at : from + e.pos)
+      throw new ClarusError(e.message, file, source, from === -1 ? at : from + e.pos, e.code)
     }
   }
   const expr = (code: string, at: number) => strip(code, at).code
@@ -221,7 +221,7 @@ export function stripTemplate(nodes: TemplateNode[], file: string, source: strin
     else if (a.kind === 'interp') for (const p of a.parts) { if (typeof p !== 'string') p.expr = expr(p.expr, p.start) }
     else if (a.kind === 'model') {
       const out = strip(a.expr, a.start)
-      if (out.cast) throw new ClarusError(`[(${a.name})] is a two-way binding: it writes back to its path, and "${a.expr.trim()}" is a cast, not a path: bind the path itself (form.name), and give the type in the script`, file, source, a.start)
+      if (out.cast) throw new ClarusError(`[(${a.name})] is a two-way binding: it writes back to its path, and "${a.expr.trim()}" is a cast, not a path: bind the path itself (form.name), and give the type in the script`, file, source, a.start, 'CL0030')
       // only the spaces the types left (in place: same offsets), never one in the path's own text ('a .b')
       if (out.code !== a.expr) a.expr = out.code.replace(/\s/g, (c, i: number) => (/\s/.test(a.expr[i]!) ? c : ''))
     }
