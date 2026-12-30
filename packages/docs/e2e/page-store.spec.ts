@@ -12,6 +12,10 @@ test('#836 P5: a perPage store is back to its initial value on the next page; a 
   await page.evaluate(() => ((window as unknown as { __same: boolean }).__same = true)) // no full load in between
   await page.locator('main a[href="/guide/fragment-navigation"]').first().click()
   await expect(page).toHaveURL(/\/guide\/fragment-navigation$/)
+  // The next page shown, not only its URL (#2081): the URL is in once the page is ready to swap, and a Back before the
+  // swap cancels it, so this page, never left, rightly keeps its value.
+  await expect(page.locator('main h1')).toHaveText('Fragment navigation')
+  await expect(page.locator('.page-store-demo')).toHaveCount(0)
   await page.goBack()
   await expect(page).toHaveURL(/\/guide\/stores$/)
   const back = page.locator('.page-store-demo')
