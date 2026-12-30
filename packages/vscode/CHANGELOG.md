@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A project that maps `~` itself (`"~/*": ["./src/client/*"]` in tsconfig `paths`) gets its own mapping in go-to-definition and the other features that follow an `@import`, instead of the built-in `~/` → `src/` (#2096).
 - The bundled compiler gives most of its own checks and warnings a code too (`CL0028`…`CL0058`; those from the script analysis and styles come later), explained by `clarusjs explain` and at clarusjs.com/errors (#2076).
 - The bundled compiler gives its template syntax errors a code (`CL0001`…), explained by `clarusjs explain CL0019` and at clarusjs.com/errors. The problems panel shows them as before; the code and its link come in a later release (#2076).
 - `clarusjs check` sees ambient declarations in plain `.ts` files outside `src/` (`declare global`), as `tsc` does (#2086).
