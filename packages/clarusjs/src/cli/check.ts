@@ -31,6 +31,23 @@ export type Diagnostic = { file: string; line: number; column: number; severity:
 export type CheckResult = { diagnostics: Diagnostic[]; exitCode: 0 | 1; text: string; json: string; /** With fix: the files it rewrote. */ fixed?: string[] }
 
 const VIRTUAL = '.clarusjs/virtual'
+// A top-level `declare global | module | namespace`, outside comments, strings and braces (#2086). ponytail: a scan
+// (TypeScript 7 has no JS parser API); a backtick inside a template's ${…} ends the literal early.
+function declaresAmbient(text: string): boolean {
+  let depth = 0
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!
+    if (c === '/' && text[i + 1] === '/') i = text.indexOf('\n', i) === -1 ? text.length : text.indexOf('\n', i)
+    else if (c === '/' && text[i + 1] === '*') i = text.indexOf('*/', i + 2) === -1 ? text.length : text.indexOf('*/', i + 2) + 1
+    else if (c === '"' || c === "'" || c === '`') {
+      for (i++; i < text.length && text[i] !== c; i++) if (text[i] === '\\') i++
+    } else if (c === '{') depth++
+    else if (c === '}') depth--
+    else if (depth === 0 && c === 'd' && !/[\w$]/.test(text[i - 1] ?? '') && /^declare\s+(?:global\b|module\s|namespace\s)/.test(text.slice(i, i + 20))) return true
+  }
+  return false
+}
+
 const posix = (path: string) => path.split(sep).join('/')
 
 /** The package a component outside the app belongs to: its name and folder (from the nearest package.json). */
@@ -469,7 +486,13 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     let resolved: { files?: string[] }
     try { resolved = JSON.parse(shown.stdout) } catch { return [] } // an invalid tsconfig: tsc itself reports it below
     // Each relative to the project's folder; from .clarusjs/ one level down
-    return (resolved.files ?? []).filter((f) => /\.d\.[cm]?ts$/.test(f)).map((f) => (isAbsolute(f) ? f : '../' + f.replace(/^\.\//, ''))).filter((f) => !f.startsWith('../src/'))
+    // A .d.ts, or a .ts declaring ambient types (#2086: a generator's `declare global`). One unreadable is kept: tsc reports it.
+    const ambient = (f: string) => {
+      if (/\.d\.[cm]?ts$/.test(f)) return true
+      if (!/\.[cm]?ts$/.test(f)) return false
+      try { return declaresAmbient(readFileSync(resolve(root, f), 'utf8')) } catch { return true }
+    }
+    return (resolved.files ?? []).filter((f) => !/^(?:\.\/)?src\//.test(f) && ambient(f)).map((f) => (isAbsolute(f) ? f : '../' + f.replace(/^\.\//, '')))
   }
   const ambient = declarations()
   const config = {
