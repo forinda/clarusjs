@@ -1,5 +1,21 @@
 # clarusjs
 
+## 0.44.2
+
+### Patch Changes
+
+- [#2088](https://github.com/forinda/clarusjs/pull/2088) [`ca7fd61`](https://github.com/forinda/clarusjs/commit/ca7fd61a013b4968ad7a41b3bf9f4a96a375205b) Thanks [@forinda](https://github.com/forinda)! - `clarusjs check` sees ambient declarations in plain `.ts` files the project's tsconfig includes outside `src/` ([#2086](https://github.com/forinda/clarusjs/issues/2086)), not only `.d.ts` files: a file a generator writes with `declare global { … }` (or `declare module`, `declare namespace`), such as `.kickjs/types/*.ts`, is read as `tsc` reads it, so `check` no longer reports errors `tsc` doesn't. Other `.ts` files there stay unchecked.
+
+- [#2088](https://github.com/forinda/clarusjs/pull/2088) [`2cc450a`](https://github.com/forinda/clarusjs/commit/2cc450a51627eaede8b606dad7b66599d8a006dc) Thanks [@forinda](https://github.com/forinda)! - Error codes, first part ([#2076](https://github.com/forinda/clarusjs/issues/2076)): the template parser's own errors have stable codes, `CL0001` to `CL0027`, as `ClarusError.code`, and each code has an explanation (what happened, why the rule exists, a wrong and a right example).
+
+  - `clarusjs explain CL0019` prints it, offline: the explanations ship in the package (`errors/`). `--json` gives the code, title, area, version, URL and text.
+  - `clarusjs check --json` gives a coded error's `id` and `url` (`code` stays `clarus`); its text output follows the error's line with the source line, a caret and where the code is explained.
+  - The docs site has a page per code at `https://clarusjs.com/errors/CL0019`.
+
+  Messages read as before. Codes are stable from here: never reused or renamed, only deprecated. Errors the parser passes on from a script's TypeScript or a `<style>` check, and the rest of the compiler's, have no code yet (`code` is undefined): they and the lint rules get codes in the next parts.
+
+- [#2088](https://github.com/forinda/clarusjs/pull/2088) [`17932f6`](https://github.com/forinda/clarusjs/commit/17932f68036b7de87ff38558e46a68f25fa7397e) Thanks [@forinda](https://github.com/forinda)! - A page folder inside an installed package (`pages: [{ dir: 'node_modules/acme-docs/pages', prefix: '/acme' }]`) is built and served ([#2087](https://github.com/forinda/clarusjs/issues/2087)). Its files used to be read and then left out of the build without a word, as Vite's glob skips `node_modules`. Pages in a package pnpm links from elsewhere work too, and a package they import that the package itself doesn't have is found from the app (the docs theme a Markdown page imports).
+
 ## 0.44.1
 
 ### Patch Changes
