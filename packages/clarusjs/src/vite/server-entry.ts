@@ -137,6 +137,17 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
   const pageDirs = folders.filter((f) => !f.api).map((f) => `/${f.dir}`)
   const dirs = folders.map((f) => `/${f.dir}`)
   const glob = (patterns: string[]) => JSON.stringify(patterns)
+  // Vite's glob skips node_modules and dot folders unless exhaustive (#2087): a page folder there gets an exhaustive glob.
+  const hidden = (pattern: string) => /\/(?:node_modules|\.[^/]+)\//.test(pattern)
+  const mg = (patterns: string[], options = '') => {
+    const not = patterns.filter((p) => p.startsWith('!'))
+    const plain = patterns.filter((p) => !p.startsWith('!') && !hidden(p))
+    const deep = patterns.filter((p) => !p.startsWith('!') && hidden(p))
+    const one = (ps: string[], o: string) => `import.meta.glob(${glob([...ps, ...not])}${o ? `, ${o}` : ''})`
+    if (!deep.length) return one(plain, options)
+    const exhaustive = options ? options.replace(/ \}$/, ', exhaustive: true }') : '{ exhaustive: true }'
+    return plain.length ? `{ ...${one(plain, options)}, ...${one(deep, exhaustive)} }` : one(deep, exhaustive)
+  }
   // Dev (#1170): a source URL under Vite's base (the build's URLs carry it already). In dev the base is a path.
   const dev = (url: string) => base.replace(/\/$/, '') + url
   const loaderUrl = urls?.get(LOADER_ENTRY) ?? dev('/cl-loader.js')
@@ -209,26 +220,26 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     (trace && `import { tracer as __cl_tracer } from ${JSON.stringify(here('../server/trace'))}\n`) +
     `import { registerViews, render } from ${JSON.stringify(here('../server/views'))}\n` +
     // Every view under src/, for render(name, props) in server code. Also exported for apps that import the build.
-    `registerViews(import.meta.glob(${glob(['/src/**/*.tscl', ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*.tscl`), ...extensions.slice(1).flatMap((e) => pageDirs.map((d) => `${d}/**/*${e}`))])}))\n` +
+    `registerViews(${mg(['/src/**/*.tscl', ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*.tscl`), ...extensions.slice(1).flatMap((e) => pageDirs.map((d) => `${d}/**/*${e}`))])})\n` +
     `export { render }\n` +
     // The endpoint modules, also for the build's api.openapi option (#1596), which loads defineHandler() modules for their schemas.
     // Vite's glob skips dot folders: .well-known's endpoints (#872) get one of their own, exhaustive only there
     // (exhaustive also searches node_modules).
-    `export const __cl_endpoints = { ...import.meta.glob(${glob(dirs.flatMap((d) => [`${d}/**/*.ts`, `!${d}/**/*.load.ts`, `!${d}/**/*.d.ts`, `!${d}/**/+*`]))}), ...import.meta.glob(${glob(dirs.flatMap((d) => [`${d}/.well-known/**/*.ts`, `!${d}/**/*.load.ts`, `!${d}/**/*.d.ts`, `!${d}/**/+*`]))}, { exhaustive: true }) }\n` +
-    `export default createHandler(import.meta.glob(${glob(pageDirs.flatMap((d) => extensions.map((e) => `${d}/**/*${e}`)))}), {\n` +
+    `export const __cl_endpoints = { ...${mg(dirs.flatMap((d) => [`${d}/**/*.ts`, `!${d}/**/*.load.ts`, `!${d}/**/*.d.ts`, `!${d}/**/+*`]))}, ...import.meta.glob(${glob(dirs.flatMap((d) => [`${d}/.well-known/**/*.ts`, `!${d}/**/*.load.ts`, `!${d}/**/*.d.ts`, `!${d}/**/+*`]))}, { exhaustive: true }) }\n` +
+    `export default createHandler(${mg(pageDirs.flatMap((d) => extensions.map((e) => `${d}/**/*${e}`)))}, {\n` +
     `  loaderUrl: ${JSON.stringify(loaderUrl)},\n` +
-    `  data: import.meta.glob(${glob(pageDirs.map((d) => `${d}/**/*.load.ts`))}),\n` +
+    `  data: ${mg(pageDirs.map((d) => `${d}/**/*.load.ts`))},\n` +
     // The route folders (#1620): each file's route, guards and folder options.
     `  folders: ${JSON.stringify(folders)},\n` +
     // Component loaders (#97): a .load.ts next to a component outside the route folders, run for the pages that use it.
     `  componentLoaders: ${JSON.stringify(componentLoaders)},\n` +
     // A folder layout's +layout.load.ts too (#472): a glob of its own, since the ! above would drop it.
-    `  componentData: { ...import.meta.glob(${glob(['/src/**/*.load.ts', ...pageDirs.map((d) => `!${d}/**`)])}), ...import.meta.glob(${glob(pageDirs.map((d) => `${d}/**/+layout.load.ts`))}) },\n` +
+    `  componentData: { ...${mg(['/src/**/*.load.ts', ...pageDirs.map((d) => `!${d}/**`)])}, ...${mg(pageDirs.map((d) => `${d}/**/+layout.load.ts`))} },\n` +
     // Endpoints: the other .ts files in the route folders, exporting GET, POST, … (see the server reference).
     // .well-known's guards and configs too (#1669 review): its endpoints are found, so its +guard.ts must run.
-    `  guards: { ...import.meta.glob(${glob(dirs.map((d) => `${d}/**/+guard.{ts,js,mts,mjs}`))}), ...import.meta.glob(${glob(dirs.map((d) => `${d}/.well-known/**/+guard.{ts,js,mts,mjs}`))}, { exhaustive: true }) },\n` +
+    `  guards: { ...${mg(dirs.map((d) => `${d}/**/+guard.{ts,js,mts,mjs}`))}, ...import.meta.glob(${glob(dirs.map((d) => `${d}/.well-known/**/+guard.{ts,js,mts,mjs}`))}, { exhaustive: true }) },\n` +
     // Folder options for endpoints (#1621), loaded with the server: a route's body limit is known before its body is read.
-    `  configs: { ...import.meta.glob(${glob(dirs.map((d) => `${d}/**/+config.{ts,js,mts,mjs}`))}, { eager: true }), ...import.meta.glob(${glob(dirs.map((d) => `${d}/.well-known/**/+config.{ts,js,mts,mjs}`))}, { eager: true, exhaustive: true }) },\n` +
+    `  configs: { ...${mg(dirs.map((d) => `${d}/**/+config.{ts,js,mts,mjs}`), '{ eager: true }')}, ...import.meta.glob(${glob(dirs.map((d) => `${d}/.well-known/**/+config.{ts,js,mts,mjs}`))}, { eager: true, exhaustive: true }) },\n` +
     `  endpoints: __cl_endpoints,\n` +
     // Helper modules (#1595): .ts files there that export no method, read from their source; not server routes.
     `  helpers: ${JSON.stringify(helperModules(root, folders))},\n` +

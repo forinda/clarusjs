@@ -1,10 +1,11 @@
 // A component <style> block's attributes and CSS, checked before it's scoped or concatenated (#826, #824, #827): a
 // preprocessor language or unbalanced CSS is an error (the @scope wrapper's } would close an unclosed {, and another
 // component's CSS would follow it in the bundle); an attribute clarusjs doesn't read is a warning.
+import type { Code } from './codes.ts'
 import type { Attr } from './parse.ts'
 import { blankCss } from './scoped-css.ts'
 
-export type StyleProblem = { text: string; at: number }
+export type StyleProblem = { text: string; at: number; /** its code, once style errors have codes (#2076) */ code?: Code }
 
 const LANGS = new Set(['css', 'postcss'])
 const KNOWN = ['scoped', 'global', 'lang']

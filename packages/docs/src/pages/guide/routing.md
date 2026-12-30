@@ -148,6 +148,8 @@ clarusjs({ pages: [{ dir: 'src/pages' }, { dir: 'src/marketing', prefix: '/promo
 
 Now `src/marketing/index.tscl` is `/promo` and `src/marketing/sale.tscl` is `/promo/sale`. Everything that works in `src/pages` works there: dynamic and catch-all routes, `.load.ts` files, `+layout.tscl` and `+guard.ts`, endpoints. To keep endpoints in a folder of their own, list it in [`api.dirs`](/reference/vite-plugin#apidirs) instead.
 
+A folder can be in an installed package {since=0.44.2}: `{ dir: 'node_modules/acme-docs/pages', prefix: '/acme' }` builds the package's pages as your own, linked by pnpm or not. Their package imports are found from the package first, then from your app, so a Markdown page there gets the docs theme you installed. This site renders its [error codes](/errors) that way, from `node_modules/clarusjs/errors`.
+
 A guard goes by URL, not by folder: `src/pages/+guard.ts` still guards the whole site, and `src/pages/promo/+guard.ts` guards `/promo/*`, including the pages from `src/marketing`. Both run, outer first, along with `src/marketing`'s own guards.
 
 A layout goes by folder: `src/pages/+layout.tscl` wraps the pages in `src/pages` only, not those from `src/marketing`, which get `src/marketing/+layout.tscl` if it has one. A site split into folders would lose its header on the moved pages, so `vite build` and `clarusjs check` warn when one page folder has a root `+layout.tscl` and another has none. To wrap every page from every folder, name the layout in the [`layouts`](/reference/vite-plugin#layouts) option instead: `layouts: [{ layout: '/src/layouts/site.tscl' }]`.

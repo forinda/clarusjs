@@ -1,5 +1,6 @@
 // .tscl source → syntax tree. Pure: no file system, no JS parsing (expressions are kept as raw strings).
 import { parse as acornParse, parseExpressionAt } from 'acorn'
+import type { Code } from './codes.ts'
 import { ClarusError } from './errors.ts'
 import { stripTypes, StripError } from './strip-types.ts'
 import { factories } from './factories.ts'
@@ -198,7 +199,7 @@ export function parse(source: string, file: string): ParsedFile {
   const out: ParsedFile = { inputs: [], events: [], contexts: [], imports: [], typeImports: [], types: [], dataImports: [], styles: [], cssImports: [], nodes: [] }
   let i = source.charCodeAt(0) === 0xfeff ? 1 : 0 // a byte order mark is not content (#2019)
   const at = (re: RegExp, pos: number) => matchAt(re, source, pos)
-  const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
+  const fail = (code: Code | undefined, text: string, at: number): never => { throw new ClarusError(text, file, source, at, code) }
   const atLineStart = (at: number) => /^\uFEFF?[ \t]*$/.test(source.slice(source.lastIndexOf('\n', at - 1) + 1, at))
   // A /** … */ at the top, followed by a directive: that declaration's doc (kept for editors, not page text).
   let doc: string | undefined
@@ -217,7 +218,7 @@ export function parse(source: string, file: string): ParsedFile {
     for (const e of made.events) out.events.push({ ...e, start: start + e.start, nameStart: start + e.nameStart, typeStart: start + e.typeStart })
     if (made.props) out.props = { ...made.props, nameStart: start + made.props.nameStart }
     if (made.emitStart !== undefined) out.emitStart = start + made.emitStart
-    if (made.attrs && out.attrs) throw new ClarusError('@attrs and defAttrs() both take the passed attributes: use one', file, source, start + made.attrs.start)
+    if (made.attrs && out.attrs) fail('CL0002', '@attrs and defAttrs() both take the passed attributes: use one', start + made.attrs.start)
     if (made.attrs) out.attrs = { ...made.attrs, nameStart: start + made.attrs.nameStart, start: start + made.attrs.start, ...(made.attrs.tagStart !== undefined ? { tagStart: start + made.attrs.tagStart } : {}), ...(made.attrs.typeStart !== undefined ? { typeStart: start + made.attrs.typeStart } : {}) }
   }
   const old = (made: ReturnType<typeof factories>, start: number) => (made.old.length ? { oldFactories: made.old.map((o) => ({ name: o.name, start: start + o.start })) } : {})
@@ -237,13 +238,13 @@ export function parse(source: string, file: string): ParsedFile {
         declare(made, start)
         return { code: blanked(code, made), start, factories: made.blank, factoryRefs: made.refs, factoryCalls: made.calls, ...old(made, start) }
       } catch (e) {
-        if (e instanceof StripError) fail(e.message, start + e.pos)
+        if (e instanceof StripError) fail(e.code, e.message, start + e.pos)
         if (e instanceof ClarusError) throw e // a declaration conflict (@attrs with defAttrs()), as in TypeScript
         // not JavaScript the factories' reader parses: left to the compiler's own errors, as before
         return { code, start }
       }
     }
-    if (lang.kind !== 'static' || !['ts', 'typescript'].includes(String(lang.value))) fail('<script lang> takes "ts"', lang.start)
+    if (lang.kind !== 'static' || !['ts', 'typescript'].includes(String(lang.value))) fail('CL0004', '<script lang> takes "ts"', lang.start)
     try {
       const js = stripTypes(code)
       // defProps()/defModel()/defEvents(): the declarations @input, @model and @event make; their statements turn to spaces.
@@ -252,16 +253,16 @@ export function parse(source: string, file: string): ParsedFile {
       declare(made, start)
       return { code: jsCode, start, ts: code, typeImports: js.typeImports, typeDecls: js.typeDecls, ...(js.stayingExports.length ? { stayingExports: js.stayingExports } : {}), ...(made.blank.length ? { factories: made.blank, factoryRefs: made.refs, factoryCalls: made.calls } : {}), ...old(made, start) }
     } catch (e) {
-      if (e instanceof StripError) fail(e.message, start + e.pos)
+      if (e instanceof StripError) fail(e.code, e.message, start + e.pos)
       throw e
     }
   }
   const component = (name: string, from: string, start: number) => {
-    if (out.imports.some((imp) => imp.name === name)) fail(`${name} is imported twice: keep one import of it`, start)
+    if (out.imports.some((imp) => imp.name === name)) fail('CL0002', `${name} is imported twice: keep one import of it`, start)
     // #1315: ./x.tscl?lazy (or ?lazy&prefetch=idle) is the same component, loaded in islands when first needed
     const q = /\?(.*)$/.exec(from)?.[1]
     if (q === undefined) return void out.imports.push({ name, from, start })
-    if (q !== 'lazy' && q !== 'lazy&prefetch=idle') fail(`a component import takes ?lazy or ?lazy&prefetch=idle, not ?${q}`, start)
+    if (q !== 'lazy' && q !== 'lazy&prefetch=idle') fail('CL0005', `a component import takes ?lazy or ?lazy&prefetch=idle, not ?${q}`, start)
     out.imports.push({ name, from: from.slice(0, from.indexOf('?')), start, lazy: q === 'lazy' ? 'load' : 'idle' })
   }
   // a component: no query, or ?lazy (#1315); any other query (?raw, ?url) stays a script import
@@ -303,33 +304,33 @@ export function parse(source: string, file: string): ParsedFile {
       else out.dataImports.push({ clause: m[1]!, from: m[3]!, start: i, clauseStart: lineStart + line.indexOf(m[1]!, 7) })
     }
     else if ((m = CSS_IMPORT_RE.exec(line))) {
-      if (!/\.css(\?|$)/.test(m[2]!)) fail(`@import without a name only takes a stylesheet (.css): "${m[2]}"`, i)
+      if (!/\.css(\?|$)/.test(m[2]!)) fail('CL0006', `@import without a name only takes a stylesheet (.css): "${m[2]}"`, i)
       out.cssImports.push({ from: m[2]!, start: i })
     }
     else if (/^@event(\s|$)/.test(line)) {
       const d = /^@event\s+([A-Za-z_$][\w$-]*)\s*(?::\s*(\S[\s\S]*?))?\s*$/.exec(line)
-      if (!d) fail('@event takes a name and the type of its value: @event change: string (or @event close for none)', i)
+      if (!d) fail('CL0001', '@event takes a name and the type of its value: @event change: string (or @event close for none)', i)
       const nameStart = lineStart + line.indexOf(d![1]!, 6)
       const typeStart = d![2] ? lineStart + line.lastIndexOf(d![2]!) : nameStart
       out.events.push({ name: d![1]!, type: d![2] ?? 'void', start: i, nameStart, typeStart })
     }
     else if ((m = /^@attrs(?:\s+(\S[\s\S]*?))?\s*$/.exec(line))) {
       // @attrs [tag | type]: defAttrs() without a script; the template places them with [...]="$attrs"
-      if (out.attrs) fail(out.attrs.name === '$attrs' ? 'a component has one @attrs' : '@attrs and defAttrs() both take the passed attributes: use one', i)
+      if (out.attrs) out.attrs.name === '$attrs' ? fail('CL0003', 'a component has one @attrs', i) : fail('CL0002', '@attrs and defAttrs() both take the passed attributes: use one', i)
       const t = m[1]
       const at = t ? lineStart + line.indexOf(t, 6) : i
       out.attrs = { name: '$attrs', nameStart: i, start: i, ...(t && /^[a-z][a-z0-9-]*$/.test(t) ? { tag: t, tagStart: at } : t ? { type: t, typeStart: at } : {}) }
     }
     else if ((m = /^@extends(?:\s+(\S+))?\s*$/.exec(line))) {
-      if (out.extends) fail('a component has one @extends', i)
-      if (!m[1]) fail('@extends takes an element name: @extends button', i)
+      if (out.extends) fail('CL0003', 'a component has one @extends', i)
+      if (!m[1]) fail('CL0001', '@extends takes an element name: @extends button', i)
       out.extends = { tag: m[1]!, start: i }
     } else if ((m = /^@layout(?:\s+(\S+))?\s*$/.exec(line))) {
-      if (m[1] !== 'none') fail('@layout only takes none: @layout none renders the page without its folder and config layouts', i)
+      if (m[1] !== 'none') fail('CL0001', '@layout only takes none: @layout none renders the page without its folder and config layouts', i)
       out.layout = 'none'
       out.layoutStart = i
     }
-    else fail(`unknown or malformed directive "${line.split(/\s/)[0]}"`, i)
+    else fail('CL0001', `unknown or malformed directive "${line.split(/\s/)[0]}"`, i)
     i = end
   }
 
@@ -349,7 +350,7 @@ export function parse(source: string, file: string): ParsedFile {
     for (let j = from; j <= source.length; j++) {
       const c = source[j]
       if (c === undefined || (c === '\n' && !open.length)) {
-        if (open.length) fail(`${what}: unclosed ${open[0]}`, i)
+        if (open.length) fail('CL0007', `${what}: unclosed ${open[0]}`, i)
         return j
       }
       if (c === "'" || c === '"' || c === '`') {
@@ -376,13 +377,13 @@ export function parse(source: string, file: string): ParsedFile {
    */
   function inputDecl(lineStart: number, model: boolean, context = false): void {
     const directive = context ? '@context' : model ? '@model' : '@input'
-    const malformed = () => fail(`unknown or malformed directive "${directive}"`, i)
+    const malformed = () => fail('CL0001', `unknown or malformed directive "${directive}"`, i)
     let pos = lineStart + directive.length
     while (source[pos] === ' ' || source[pos] === '\t') pos++
     const name = /^[A-Za-z_$][\w$]*/.exec(source.slice(pos))?.[0] ?? malformed()
     const nameStart = pos
     pos += name.length
-    if (!model && !context && /^[\w$-]*-/.test(source.slice(pos))) fail(unbindable(name + /^[\w$-]*/.exec(source.slice(pos))![0]), nameStart) // @input data-x
+    if (!model && !context && /^[\w$-]*-/.test(source.slice(pos))) fail('CL0008', unbindable(name + /^[\w$-]*/.exec(source.slice(pos))![0]), nameStart) // @input data-x
     // #1918: @input name?: Type, optional without a default, as defProps<{ name?: Type }>() has it
     const optional = !model && !context && source[pos] === '?'
     if (optional) pos++
@@ -405,7 +406,7 @@ export function parse(source: string, file: string): ParsedFile {
       else if (')]}'.includes(c) || (c === '>' && source[j - 1] !== '=')) open.pop()
       else if (c === '=' && !open.length && source[j + 1] !== '>' && source[j + 1] !== '=') break
     }
-    if (open.length) fail(`@input ${name}: unclosed ${open[0]}`, i)
+    if (open.length) fail('CL0007', `@input ${name}: unclosed ${open[0]}`, i)
     // A ';' ending the line ends the declaration: neither a type nor an expression ends with one
     const type = source.slice(typeStart, j).trim().replace(/\s*;$/, '')
     if (!type) malformed()
@@ -426,7 +427,7 @@ export function parse(source: string, file: string): ParsedFile {
   /** @type Name<P> = type, or @interface Name<P> extends … { … }: on one line, or on more while a bracket is open. */
   function typeDecl(lineStart: number): void {
     const kind = source.startsWith('@interface', lineStart) ? 'interface' : 'type'
-    const malformed = () => fail(`unknown or malformed directive "@${kind}"`, i)
+    const malformed = () => fail('CL0001', `unknown or malformed directive "@${kind}"`, i)
     let pos = lineStart + kind.length + 1
     while (source[pos] === ' ' || source[pos] === '\t') pos++
     const name = /^[A-Za-z_$][\w$]*/.exec(source.slice(pos))?.[0] ?? malformed()
@@ -458,8 +459,8 @@ export function parse(source: string, file: string): ParsedFile {
     const end = typeEnd(pos, `@${kind} ${name}`, true) // type arguments (Array<…>) may span lines too
     const type = source.slice(pos, end).trimEnd().replace(/;$/, '').trimEnd()
     if (!type || (kind === 'interface' && !type.includes('{'))) malformed()
-    if (out.types.some((t) => t.name === name)) fail(`@type ${name} is declared twice`, i)
-    if (out.typeImports.some((t) => typeNames(t.clause).includes(name))) fail(`@type ${name} is already imported with @import type`, i)
+    if (out.types.some((t) => t.name === name)) fail('CL0002', `@type ${name} is declared twice`, i)
+    if (out.typeImports.some((t) => typeNames(t.clause).includes(name))) fail('CL0002', `@type ${name} is already imported with @import type`, i)
     out.types.push({ kind, name, ...(params ? { params } : {}), type, start: i, nameStart, typeStart: pos, ...takeDoc() })
     i = eol(end)
   }
@@ -473,24 +474,24 @@ export function parse(source: string, file: string): ParsedFile {
       if (i >= source.length) return list
       if (source[i] === '>' || source.startsWith('/>', i)) return list
       const start = i
-      const name = at(ATTR_NAME, i) ?? fail('expected an attribute name', i)
+      const name = at(ATTR_NAME, i) ?? fail('CL0009', 'expected an attribute name', i)
       i += name.length
       let value: string | true = true
       if (source[i] === '=') {
-        if (source[i + 1] !== '"') fail('attribute values must be double-quoted', i + 1)
+        if (source[i + 1] !== '"') fail('CL0009', 'attribute values must be double-quoted', i + 1)
         const close = source.indexOf('"', i + 2)
-        if (close === -1) fail('unclosed attribute value', i + 1)
+        if (close === -1) fail('CL0019', 'unclosed attribute value', i + 1)
         value = source.slice(i + 2, close)
         i = close + 1
       }
       if (name.startsWith('(') && name.endsWith(')')) {
-        if (value === true) fail(`event binding ${name} needs a handler`, start)
+        if (value === true) fail('CL0010', `event binding ${name} needs a handler`, start)
         list.push({ kind: 'event', name: name.slice(1, -1), expr: (value as string).trim(), start })
       } else if (name.startsWith('[(') && name.endsWith(')]')) {
-        if (value === true) fail(`two-way binding ${name} needs a variable or property path`, start)
+        if (value === true) fail('CL0010', `two-way binding ${name} needs a variable or property path`, start)
         list.push({ kind: 'model', name: name.slice(2, -2), expr: (value as string).trim(), start })
       } else if (name.startsWith('[') && name.endsWith(']')) {
-        if (value === true) fail(`binding ${name} needs an expression`, start)
+        if (value === true) fail('CL0010', `binding ${name} needs an expression`, start)
         list.push({ kind: 'prop', name: name.slice(1, -1), expr: (value as string).trim(), start })
       } else {
         if (typeof value === 'string' && value.includes('{{')) {
@@ -503,7 +504,7 @@ export function parse(source: string, file: string): ParsedFile {
             if (open === -1) { parts.push(value.slice(at)); break }
             if (open > at) parts.push(value.slice(at, open))
             const close = value.indexOf('}}', open + 2)
-            if (close === -1) fail('unclosed {{ in attribute value', valueStart + open)
+            if (close === -1) fail('CL0019', 'unclosed {{ in attribute value', valueStart + open)
             parts.push({ expr: value.slice(open + 2, close).trim(), start: valueStart + open })
             at = close + 2
           }
@@ -545,7 +546,7 @@ export function parse(source: string, file: string): ParsedFile {
   // A parenthesised JS condition after `@if` / `@else if`, skipping strings and nested parentheses.
   function condition(keyword: string): { cond: string; condStart: number } {
     while (/\s/.test(source[i] ?? '')) i++
-    if (source[i] !== '(') fail(`expected ( after ${keyword}`, i)
+    if (source[i] !== '(') fail('CL0011', `expected ( after ${keyword}`, i)
     const open = i
     let depth = 0
     for (; i < source.length; i++) {
@@ -558,7 +559,7 @@ export function parse(source: string, file: string): ParsedFile {
         return { cond: source.slice(open + 1, i - 1).trim(), condStart: open + 1 }
       }
     }
-    return fail(`unclosed ( after ${keyword}`, open)
+    return fail('CL0011', `unclosed ( after ${keyword}`, open)
   }
 
   // @await (promise) { pending } @then (value) { … } @catch (error) { … }: @then and @catch optional, in that order.
@@ -568,7 +569,7 @@ export function parse(source: string, file: string): ParsedFile {
     const { cond: expr, condStart: exprStart } = condition('@await')
     const open = () => {
       while (/\s/.test(source[i] ?? '')) i++
-      if (source[i] !== '{') fail('expected { to open the block', i)
+      if (source[i] !== '{') fail('CL0011', 'expected { to open the block', i)
       i++
     }
     open()
@@ -581,12 +582,12 @@ export function parse(source: string, file: string): ParsedFile {
       const kw = /^@(then|catch)[\s(]/.exec(source.slice(i, i + 7))?.[1]
       if (!kw) { i = save; break }
       const at = i
-      if (kw === 'then' && caught) fail('@then comes before @catch', at)
-      if ((kw === 'then' && then) || (kw === 'catch' && caught)) fail(`only one @${kw} per @await`, at)
+      if (kw === 'then' && caught) fail('CL0012', '@then comes before @catch', at)
+      if ((kw === 'then' && then) || (kw === 'catch' && caught)) fail('CL0012', `only one @${kw} per @await`, at)
       i += kw.length + 1
       const { cond: name, condStart: nameStart } = condition(`@${kw}`)
       const what = kw === 'then' ? 'value' : 'error'
-      if (!/^[A-Za-z_$][\w$]*$/.test(name)) fail(`@${kw} takes a name for the ${what}: @${kw} (${what})`, nameStart)
+      if (!/^[A-Za-z_$][\w$]*$/.test(name)) fail('CL0012', `@${kw} takes a name for the ${what}: @${kw} (${what})`, nameStart)
       open()
       const branch = { name, nameStart, children: children({ tag: `@${kw}`, start: at, block: true }) }
       if (kw === 'then') then = branch
@@ -616,13 +617,13 @@ export function parse(source: string, file: string): ParsedFile {
       args = { name: name.text, nameStart: name.at, options: options.text, optionsStart: options.at }
       while (/\s/.test(source[i] ?? '')) i++
     }
-    if (source[i] !== '{') fail('expected { to open the block', i)
+    if (source[i] !== '{') fail('CL0011', 'expected { to open the block', i)
     i++
     const kids = children({ tag: '@transition', start, block: true })
     const wrapped = kids.filter((n) => !(n.type === 'text' && !n.value.trim()))
     const only = wrapped[0]
     const blockish = (n: TemplateNode) => n.type === 'if' || n.type === 'for' || n.type === 'await'
-    if (wrapped.length !== 1 || !blockish(only!)) fail('@transition wraps one @if, @for or @await', (wrapped.find((n) => !blockish(n)) ?? wrapped[1] ?? { start }).start)
+    if (wrapped.length !== 1 || !blockish(only!)) fail('CL0013', '@transition wraps one @if, @for or @await', (wrapped.find((n) => !blockish(n)) ?? wrapped[1] ?? { start }).start)
     const node = only as Extract<TemplateNode, { type: 'if' | 'for' | 'await' }>
     node.transition = { ...args, start }
     return node
@@ -673,7 +674,7 @@ export function parse(source: string, file: string): ParsedFile {
     let next: { cond: string | null; condStart: number } | null = condition('@if')
     while (next) {
       while (/\s/.test(source[i] ?? '')) i++
-      if (source[i] !== '{') fail('expected { to open the block', i)
+      if (source[i] !== '{') fail('CL0011', 'expected { to open the block', i)
       i++
       branches.push({ ...next, children: children({ tag: '@if', start, block: true }) })
       if (next.cond === null) break // @else is last
@@ -725,10 +726,10 @@ export function parse(source: string, file: string): ParsedFile {
     while (/\s/.test(source[at] ?? '')) at++
     const [first = { text: '', start: 0 }, ...rest] = splitClauses(head)
     const m = /^([\s\S]+?)\s+of\s+([\s\S]+)$/d.exec(first.text)
-    if (!m) fail('expected "item of list" in @for', headStart)
-    if (!/^[A-Za-z_$][\w$]*$/.test(m![1]!.trim())) fail('the @for item must be a simple name', headStart)
+    if (!m) fail('CL0014', 'expected "item of list" in @for', headStart)
+    if (!/^[A-Za-z_$][\w$]*$/.test(m![1]!.trim())) fail('CL0014', 'the @for item must be a simple name', headStart)
     const itemStart = at + first.start + m!.indices![1]![0]
-    if (FOR_IMPLICIT.includes(m![1]!.trim())) fail(`"${m![1]!.trim()}" is an implicit @for variable: name the item something else`, itemStart)
+    if (FOR_IMPLICIT.includes(m![1]!.trim())) fail('CL0014', `"${m![1]!.trim()}" is an implicit @for variable: name the item something else`, itemStart)
     const listStart = at + first.start + m!.indices![2]![0]
     let track: string | null = null
     let trackStart = -1
@@ -742,26 +743,26 @@ export function parse(source: string, file: string): ParsedFile {
           const a = /^([A-Za-z_$][\w$]*)\s*=\s*(\S+)$/.exec(part.trim())
           const start = from + lead
           from += part.length + 1
-          if (!a) fail('let takes name = $index (or $count, $first, $last, $even, $odd), separated by commas', start)
+          if (!a) fail('CL0015', 'let takes name = $index (or $count, $first, $last, $even, $odd), separated by commas', start)
           const [, name, of] = a!
-          if (!FOR_IMPLICIT.includes(of!)) fail(`let takes the row's $index, $count, $first, $last, $even or $odd: ${name} = ${of}`, start)
-          if (FOR_IMPLICIT.includes(name!)) fail(`"${name}" is an implicit @for variable: name the alias something else`, start)
-          if (name === m![1]!.trim()) fail(`"${name}" is this @for's item: name the alias something else`, start)
-          if (aliases.some((x) => x.name === name)) fail(`"${name}" is named twice in this @for`, start)
+          if (!FOR_IMPLICIT.includes(of!)) fail('CL0015', `let takes the row's $index, $count, $first, $last, $even or $odd: ${name} = ${of}`, start)
+          if (FOR_IMPLICIT.includes(name!)) fail('CL0015', `"${name}" is an implicit @for variable: name the alias something else`, start)
+          if (name === m![1]!.trim()) fail('CL0015', `"${name}" is this @for's item: name the alias something else`, start)
+          if (aliases.some((x) => x.name === name)) fail('CL0015', `"${name}" is named twice in this @for`, start)
           aliases.push({ name: name!, of: of!, start })
         }
         continue
       }
       const t = /^track\s+([\s\S]+)$/d.exec(clause.text)
       // #842 P10: located at the clause, not the loop's head
-      if (clause.text === 'track') fail(`track needs the row's key: track ${m![1]!.trim()}.id (or another unique key)`, at + clause.start)
-      if (!t) fail(`unknown @for clause "${clause.text}": a clause is track key or let name = $index`, at + clause.start)
-      if (track !== null) fail('only one track per @for', at + clause.start)
+      if (clause.text === 'track') fail('CL0016', `track needs the row's key: track ${m![1]!.trim()}.id (or another unique key)`, at + clause.start)
+      if (!t) fail('CL0016', `unknown @for clause "${clause.text}": a clause is track key or let name = $index`, at + clause.start)
+      if (track !== null) fail('CL0016', 'only one track per @for', at + clause.start)
       track = t![1]!.trim()
       trackStart = at + clause.start + t!.indices![1]![0]
     }
     while (/\s/.test(source[i] ?? '')) i++
-    if (source[i] !== '{') fail('expected { to open the block', i)
+    if (source[i] !== '{') fail('CL0011', 'expected { to open the block', i)
     i++
     const body = children({ tag: '@for', start, block: true })
     let empty: TemplateNode[] | null = null
@@ -770,12 +771,12 @@ export function parse(source: string, file: string): ParsedFile {
     if (/^@empty[\s{]/.test(source.slice(i, i + 7))) {
       i += 6
       while (/\s/.test(source[i] ?? '')) i++
-      if (source[i] !== '{') fail('expected { to open the block', i)
+      if (source[i] !== '{') fail('CL0011', 'expected { to open the block', i)
       i++
       empty = children({ tag: '@empty', start, block: true })
       const after = i
       while (/\s/.test(source[i] ?? '')) i++
-      if (/^@empty[\s{]/.test(source.slice(i, i + 7))) fail('only one @empty per @for', i)
+      if (/^@empty[\s{]/.test(source.slice(i, i + 7))) fail('CL0017', 'only one @empty per @for', i)
       i = after
     } else i = save
     return { type: 'for', item: m![1]!, list: m![2]!.trim(), track, headStart, itemStart, listStart, trackStart, aliases, children: body, empty, start }
@@ -788,11 +789,11 @@ export function parse(source: string, file: string): ParsedFile {
     const { cond, condStart } = condition('@slot')
     // A quoted name, then optionally what the slot passes, named as a function parameter: { item }, props.
     const m = /^(['"])([\w-]+)\1\s*(?:,\s*([\s\S]*\S))?\s*$/.exec(cond)
-    if (!m) fail(`@slot needs a quoted name, like @slot('aside'), or @slot('row', { item }) for a slot that passes data`, start)
+    if (!m) fail('CL0018', `@slot needs a quoted name, like @slot('aside'), or @slot('row', { item }) for a slot that passes data`, start)
     const params = m![3]
     const paramsStart = params === undefined ? undefined : condStart + cond.indexOf(params, m![1]!.length * 2 + m![2]!.length)
     while (/\s/.test(source[i] ?? '')) i++
-    if (source[i] !== '{') fail('expected { to open the block', i)
+    if (source[i] !== '{') fail('CL0011', 'expected { to open the block', i)
     i++
     return { type: 'fill', name: m![2]!, ...(params !== undefined ? { params, paramsStart } : {}), children: children({ tag: '@slot', start, block: true }), start }
   }
@@ -815,12 +816,12 @@ export function parse(source: string, file: string): ParsedFile {
     while (i < source.length) {
       if (source.startsWith('{{--', i)) {
         const end = source.indexOf('--}}', i)
-        if (end === -1) fail('unclosed {{-- comment', i)
+        if (end === -1) fail('CL0019', 'unclosed {{-- comment', i)
         ;(out.comments ??= []).push([i, end + 4])
         flush(); i = end + 4; textStart = i
       } else if (source.startsWith('<!--', i)) {
         const end = source.indexOf('-->', i + 4)
-        if (end === -1) fail('unclosed <!-- comment', i)
+        if (end === -1) fail('CL0019', 'unclosed <!-- comment', i)
         text += source.slice(i, end + 3) // kept verbatim as static text: no tags, no holes inside
         i = end + 3
       } else if (source[i] === '@' && /^@if[\s(]/.test(source.slice(i, i + 4))) {
@@ -830,15 +831,15 @@ export function parse(source: string, file: string): ParsedFile {
       } else if (source[i] === '@' && /^@await[\s(]/.test(source.slice(i, i + 7))) {
         flush(); nodes.push(awaitBlock()); textStart = i
       } else if (source[i] === '@' && /^@placeholder\s*\{/.test(source.slice(i, i + 40)) && strayAfterBlock()) {
-        fail('@placeholder follows an @if (its last branch): it shows while a branch\'s lazy children load', i)
+        fail('CL0017', '@placeholder follows an @if (its last branch): it shows while a branch\'s lazy children load', i)
       } else if (source[i] === '@' && /^@(then|catch)[\s(]/.test(source.slice(i, i + 7))) {
-        fail(`${/^@\w+/.exec(source.slice(i))![0]} without @await before it`, i)
+        fail('CL0017', `${/^@\w+/.exec(source.slice(i))![0]} without @await before it`, i)
       } else if (source[i] === '@' && /^@(else|empty)[\s({]/.test(source.slice(i, i + 7)) && strayAfterBlock()) {
         // Right after a block's closing } that didn't take it (#842): it would be printed as page text. Anywhere else
         // (after a hole's }}, in a sentence) it is text.
         const before = strayAfterBlock()
-        if (source.startsWith('@else', i)) fail(before === 'for' ? "@else follows @if, not @for: a @for's empty content is @empty { … }" : `@else without @if before it (it follows @${before === 'fill' ? 'slot' : before})`, i)
-        fail(before === 'if' ? "@empty follows @for, not @if: an @if's other content is @else { … }" : `@empty without @for before it (it follows @${before === 'fill' ? 'slot' : before})`, i)
+        if (source.startsWith('@else', i)) fail('CL0017', before === 'for' ? "@else follows @if, not @for: a @for's empty content is @empty { … }" : `@else without @if before it (it follows @${before === 'fill' ? 'slot' : before})`, i)
+        fail('CL0017', before === 'if' ? "@empty follows @for, not @if: an @if's other content is @else { … }" : `@empty without @for before it (it follows @${before === 'fill' ? 'slot' : before})`, i)
       } else if (source[i] === '@' && /^@for[\s(]/.test(source.slice(i, i + 5))) {
         flush(); nodes.push(forBlock()); textStart = i
       } else if (source[i] === '@' && /^@slot[\s(]/.test(source.slice(i, i + 6))) {
@@ -853,7 +854,7 @@ export function parse(source: string, file: string): ParsedFile {
 
       } else if (source.startsWith('{{', i)) {
         const end = holeEnd(i + 2)
-        if (end === -1) fail('unclosed {{', i)
+        if (end === -1) fail('CL0019', 'unclosed {{', i)
         flush()
         nodes.push({ type: 'expr', expr: source.slice(i + 2, end).trim(), start: i })
         i = end + 2; textStart = i
@@ -864,11 +865,11 @@ export function parse(source: string, file: string): ParsedFile {
           // #842 P10: an element's closing tag inside a block that isn't closed: name the block.
           const before = source.slice(0, parent.start)
           const where = `${before.split('\n').length}:${parent.start - before.lastIndexOf('\n')}`
-          fail(`unexpected closing tag </${tag}>: the ${parent.tag} block opened at ${where} is still open, close it with } first`, start)
+          fail('CL0020', `unexpected closing tag </${tag}>: the ${parent.tag} block opened at ${where} is still open, close it with } first`, start)
         }
-        if (!parent || tag !== parent.tag) fail(`unexpected closing tag </${tag}>`, start)
+        if (!parent || tag !== parent.tag) fail('CL0020', `unexpected closing tag </${tag}>`, start)
         const gt = source.indexOf('>', i)
-        if (gt === -1) fail(`unclosed </${tag}>`, start)
+        if (gt === -1) fail('CL0019', `unclosed </${tag}>`, start)
         flush(); i = gt + 1
         return nodes
       } else if (source[i] === '<' && /[A-Za-z]/.test(source[i + 1] ?? '')) {
@@ -877,75 +878,75 @@ export function parse(source: string, file: string): ParsedFile {
         const tag = at(TAG_NAME, i + 1)!
         i += 1 + tag.length
         const list = attrs()
-        if (i >= source.length) fail(`unclosed <${tag}>`, start)
+        if (i >= source.length) fail('CL0019', `unclosed <${tag}>`, start)
         const selfClosing = source.startsWith('/>', i)
         i += selfClosing ? 2 : 1
         if (tag === 'script' && list.some((a) => a.name === 'inline')) {
           // <script inline>: written out as is and run where it stands (e.g. in <head>, before the first paint).
           const bound = list.find((a) => a.kind !== 'static')
-          if (bound) fail('an inline script takes static attributes only', bound.start)
+          if (bound) fail('CL0021', 'an inline script takes static attributes only', bound.start)
           const end = source.indexOf('</script>', i)
-          if (end === -1) fail('unclosed <script inline>', start)
+          if (end === -1) fail('CL0019', 'unclosed <script inline>', start)
           const kids: TemplateNode[] = selfClosing ? [] : [{ type: 'text', value: source.slice(i, end), start: i }]
           nodes.push({ type: 'element', tag, attrs: list.filter((a) => a.name !== 'inline'), children: kids, start })
           i = selfClosing ? i : end + '</script>'.length
         } else if (tag === 'script' && list.some((a) => a.kind === 'static' && a.name === 'type' && a.value === 'application/ld+json')) {
           // JSON-LD: static JSON as written, or one {{ }} hole holding the whole value, written as JSON.
           const bound = list.find((a) => a.kind !== 'static')
-          if (bound) fail('a JSON-LD script takes static attributes only', bound.start)
+          if (bound) fail('CL0021', 'a JSON-LD script takes static attributes only', bound.start)
           const end = source.indexOf('</script>', i)
-          if (end === -1) fail('unclosed <script type="application/ld+json">', start)
+          if (end === -1) fail('CL0019', 'unclosed <script type="application/ld+json">', start)
           const body = selfClosing ? '' : source.slice(i, end)
           const hole = /^\s*\{\{([\s\S]*)\}\}\s*$/.exec(body)
           const at = i + body.indexOf('{{')
-          if (!hole && body.includes('{{')) fail('JSON-LD takes static JSON, or one {{ }} hole holding the whole value ({{ { "@type": "Article", headline: title } }})', at)
+          if (!hole && body.includes('{{')) fail('CL0022', 'JSON-LD takes static JSON, or one {{ }} hole holding the whole value ({{ { "@type": "Article", headline: title } }})', at)
           const kids: TemplateNode[] = hole ? [{ type: 'expr', expr: hole[1]!.trim(), start: at, json: true }] : body ? [{ type: 'text', value: body, start: i }] : []
           nodes.push({ type: 'element', tag, attrs: list, children: kids, start })
           i = selfClosing ? i : end + '</script>'.length
         } else if (tag === 'script' && list.some((a) => a.name === 'server')) {
           // <script server>: the component's server-only script (#430), run at render; it can await.
-          if (parent) fail('<script server> must be at the top level (it runs once per render, before the template)', start)
-          if (out.serverScript) fail('only one <script server> block is allowed', start)
+          if (parent) fail('CL0023', '<script server> must be at the top level (it runs once per render, before the template)', start)
+          if (out.serverScript) fail('CL0003', 'only one <script server> block is allowed', start)
           const other = list.find((a) => a.name !== 'server' && a.name !== 'lang')
-          if (other) fail('<script server> takes no other attributes than lang="ts"', other.start)
+          if (other) fail('CL0021', '<script server> takes no other attributes than lang="ts"', other.start)
           const end = source.indexOf('</script>', i)
-          if (end === -1) fail('unclosed <script server>', start)
+          if (end === -1) fail('CL0019', 'unclosed <script server>', start)
           out.serverScript = { ...scriptComponents(script(source.slice(i, end), i, list)), tag: start, end: end + '</script>'.length }
           i = end + '</script>'.length
         } else if (tag === 'script') {
-          if (parent) fail('<script> must be at the top level (a component script); add `inline` for a script that runs where it stands', start)
-          if (out.script) fail('only one <script> block is allowed', start)
+          if (parent) fail('CL0023', '<script> must be at the top level (a component script); add `inline` for a script that runs where it stands', start)
+          if (out.script) fail('CL0003', 'only one <script> block is allowed', start)
           const end = source.indexOf('</script>', i)
-          if (end === -1) fail('unclosed <script>', start)
+          if (end === -1) fail('CL0019', 'unclosed <script>', start)
           out.script = scriptComponents(script(source.slice(i, end), i, list))
           i = end + '</script>'.length
         } else if (tag === 'style' && !parent) {
           // A top-level <style> is the component's stylesheet. One inside markup (a layout's <head>) stays HTML.
           const end = source.indexOf('</style>', i)
-          if (end === -1) fail('unclosed <style>', start)
+          if (end === -1) fail('CL0019', 'unclosed <style>', start)
           const hole = source.slice(i, end).indexOf('{{')
-          if (hole !== -1) fail('{{ }} holes are not supported in a component <style>: set a CSS custom property from the template instead (style="--x: {{ x }}")', i + hole)
+          if (hole !== -1) fail('CL0024', '{{ }} holes are not supported in a component <style>: set a CSS custom property from the template instead (style="--x: {{ x }}")', i + hole)
           const mode = list.some((a) => a.name === 'scoped') ? 'scoped' : list.some((a) => a.name === 'global') ? 'global' : 'plain'
           const checked = styleAttrs(list)
-          if (checked.error) fail(checked.error.text, checked.error.at)
+          if (checked.error) fail(checked.error.code, checked.error.text, checked.error.at)
           const css = source.slice(i, end)
           const bad = styleCss(css, mode === 'scoped', STYLE_HEAD.exec(css)?.[0].length ?? 0)
-          if (bad) fail(bad.text, i + bad.at)
+          if (bad) fail(bad.code, bad.text, i + bad.at)
           if (checked.warnings.length) (out.warnings ??= []).push(...checked.warnings.map((w) => ({ text: w.text, start: w.at })))
           out.styles.push({ css, mode, start: i, tag: start })
           i = end + '</style>'.length
         } else if (list.some((a) => a.name === 'verbatim')) {
           // Everything up to </tag> is text: no holes, tags or directives.
           const attr = list.find((a) => a.name === 'verbatim')!
-          if (attr.kind !== 'static' || attr.value !== true) fail('verbatim takes no value', attr.start)
-          if (out.imports.some((imp) => imp.name === tag)) fail('verbatim only works on HTML elements, not components', attr.start)
+          if (attr.kind !== 'static' || attr.value !== true) fail('CL0025', 'verbatim takes no value', attr.start)
+          if (out.imports.some((imp) => imp.name === tag)) fail('CL0025', 'verbatim only works on HTML elements, not components', attr.start)
           let kids: TemplateNode[] = []
           if (!selfClosing && !VOID.has(tag)) {
             // </tag>, in any case and with space before the > (as a formatter may lay it out: #2020)
             const end = new RegExp(`</${tag}\\s*>`, 'giy')
             let close = -1
             for (let j = source.indexOf('</', i); j !== -1; j = source.indexOf('</', j + 2)) { end.lastIndex = j; if (end.test(source)) { close = j; break } }
-            if (close === -1) fail(`unclosed <${tag} verbatim>`, start)
+            if (close === -1) fail('CL0019', `unclosed <${tag} verbatim>`, start)
             kids = [{ type: 'raw', value: source.slice(i, close), start: i }]
             i = end.lastIndex
           }
@@ -966,7 +967,7 @@ export function parse(source: string, file: string): ParsedFile {
         i = end
       }
     }
-    if (parent) fail(parent.block ? `unclosed ${parent.tag} block` : `unclosed <${parent.tag}>`, parent.start)
+    if (parent) fail('CL0019', parent.block ? `unclosed ${parent.tag} block` : `unclosed <${parent.tag}>`, parent.start)
     flush()
     return nodes
   }
@@ -983,20 +984,20 @@ export function parse(source: string, file: string): ParsedFile {
   const declaredAt = new Map<string, number>()
   for (const d of [...out.inputs, ...out.contexts].sort((x, y) => x.nameStart - y.nameStart)) {
     // (a prop read as props.name is no local of its own: any name, #1474)
-    if (d.name.startsWith('__cl_') && !out.props?.keys.includes(d.name)) fail(`"${d.name}": names starting with __cl_ are the compiler's: rename it`, d.nameStart)
+    if (d.name.startsWith('__cl_') && !out.props?.keys.includes(d.name)) fail('CL0026', `"${d.name}": names starting with __cl_ are the compiler's: rename it`, d.nameStart)
     const was = declaredAt.get(d.name)
-    if (was !== undefined) fail(`"${d.name}" is declared twice: also at line ${line(was)}`, d.nameStart)
+    if (was !== undefined) fail('CL0002', `"${d.name}" is declared twice: also at line ${line(was)}`, d.nameStart)
     declaredAt.set(d.name, d.nameStart)
   }
   const sent = new Map<string, number>()
   for (const e of [...out.events].sort((x, y) => x.nameStart - y.nameStart)) {
     const was = sent.get(e.name)
-    if (was !== undefined) fail(`@event "${e.name}" is declared twice: also at line ${line(was)}`, e.nameStart)
+    if (was !== undefined) fail('CL0002', `@event "${e.name}" is declared twice: also at line ${line(was)}`, e.nameStart)
     sent.set(e.name, e.nameStart)
   }
   // #830: an @input (or a destructured prop) is a local, so class or 'data-x' can't be one. const props = defProps<T>()
   // reads props.class: the compiler binds such a prop to a __cl_ local (propLocal).
-  for (const i of out.inputs) if (!bindable(i.name) && !out.props?.keys.includes(i.name)) fail(unbindable(i.name), i.nameStart)
+  for (const i of out.inputs) if (!bindable(i.name) && !out.props?.keys.includes(i.name)) fail('CL0008', unbindable(i.name), i.nameStart)
   if (out.attrs?.name === '$attrs') {
     // @attrs fields: a type when the file declares or imports one of that name (before or after it), else a tag
     const a = out.attrs
@@ -1005,7 +1006,7 @@ export function parse(source: string, file: string): ParsedFile {
     }
     // $attrs is the directive's own name: an input or a script binding of it would be declared twice
     const input = out.inputs.find((x) => x.name === '$attrs')
-    if (input) fail('$attrs is the attributes @attrs takes: name this input otherwise', input.nameStart)
+    if (input) fail('CL0027', '$attrs is the attributes @attrs takes: name this input otherwise', input.nameStart)
     // (a script binding of it: ir.ts, which reads the script's top-level declarations)
   }
   return out

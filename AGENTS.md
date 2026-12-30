@@ -77,7 +77,7 @@ Releases are automated from `main` (see RELEASE.md): never run `npm publish` or 
 - **Removable wiring.** Everything wired inside an `@if` branch or `@for` row (effects, event handlers, nested blocks) is created inside a `scope()` from `runtime/signals.ts` and disposed when the branch or row is removed. Row wiring looks markers up only within its row (`Ctx` in `runtime/dom.ts`).
 - **Escape everything dynamic.** Server holes go through `escape()`; attributes through `attr()` (escaped, URL-checked via `runtime/attrs.ts`, shared with the browser); island props through `island()`; the client writes text nodes and `setAttribute` only.
 - **Generated names start with `__cl_`** so they never collide with author code.
-- **Errors are located.** Compile errors are `ClarusError` with `file:line:col message`. Never let a raw acorn error escape.
+- **Errors are located and coded.** Compile errors are `ClarusError` with `file:line:col message`. Never let a raw acorn error escape. An error in a file `test/compiler/error-codes.test.ts` covers (the parser so far, #2076) takes a code: an existing one when it enforces the same rule, else the next number in `src/compiler/codes.ts`, with its page in `packages/clarusjs/errors/` (copied to `packages/docs/src/pages/errors/`). A published code is never reused or renamed (RELEASE.md, Versioning).
 - **Compiled output stays readable.** Fixture folders in `test/compiler/fixtures/` pin it: `input.tscl` and the expected
   `server.js`, `client.js` and `check.txt` (check's diagnostics). Change them deliberately: run
   `UPDATE=1 pnpm --filter clarusjs exec vitest run test/compiler/fixtures.test.ts` and review the diff. A new

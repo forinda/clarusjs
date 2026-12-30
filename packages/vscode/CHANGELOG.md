@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The bundled compiler gives its template syntax errors a code (`CL0001`…), explained by `clarusjs explain CL0019` and at clarusjs.com/errors. The problems panel shows them as before; the code and its link come in a later release (#2076).
+- `clarusjs check` sees ambient declarations in plain `.ts` files outside `src/` (`declare global`), as `tsc` does (#2086).
+
 ## 0.11.0
 
 - Format Document on a file with Windows line ends (CRLF) keeps `\r\n` and is stable, and `@transition` around an `@await` formats (#2066, #2067).

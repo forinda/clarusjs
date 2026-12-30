@@ -1,6 +1,7 @@
 // <script lang="ts">: TypeScript in, JavaScript out, with every character at the same place. Type-only syntax is
 // replaced by spaces (newlines kept), as Node's type stripping does, so the compiler reads the result as before and its
 // errors stay located; type checking reads the original. Syntax that would need generated code is an error.
+import type { Code } from './codes.ts'
 import { Parser } from 'acorn'
 import { tsPlugin } from '@sveltejs/acorn-typescript'
 import { ClarusError } from './errors.ts'
@@ -31,7 +32,9 @@ function names(p: N): string[] {
 
 export class StripError extends Error {
   readonly pos: number
-  constructor(message: string, pos: number) { super(message); this.pos = pos }
+  /** its code, once script errors have codes (#2076) */
+  readonly code?: Code
+  constructor(message: string, pos: number, code?: Code) { super(message); this.pos = pos; if (code) this.code = code }
 }
 
 /**

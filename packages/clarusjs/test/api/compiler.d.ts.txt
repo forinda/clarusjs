@@ -46,7 +46,8 @@ export declare class ClarusError extends Error {
     file: string;
     line: number;
     column: number;
-    constructor(text: string, file: string, source: string, offset: number);
+    code?: string;
+    constructor(text: string, file: string, source: string, offset: number, code?: string);
 }
 
 // compile

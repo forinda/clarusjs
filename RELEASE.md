@@ -29,6 +29,10 @@ From 1.0, semver:
 - **major:** removals and changes to anything 1.0 froze (the template syntax and script form, the plugin's options,
   the documented exports, the CLI's commands, flags and exit codes, the frozen tier of the HTML contract in `docs/architecture.md` §5; its build tier may change in a minor).
 
+Error codes (`CL0001`…, `src/compiler/codes.ts`, #2076) are contract once published: a code is never reused, renamed or
+given another meaning, only deprecated, and its page in `packages/clarusjs/errors/` stays, saying what replaced it. A new
+code takes the next number. The wording of an error's message stays free to change in any release.
+
 Exports tagged `@stability experimental` may change in a minor even after 1.0, marked **Breaking (experimental)** in the
 changeset. `pnpm test` checks the bump (`test/changesets.test.ts`): a changeset marked **Breaking** is at least a minor
 before 1.0 and a major from 1.0; **Breaking (experimental)** is at least a minor.
