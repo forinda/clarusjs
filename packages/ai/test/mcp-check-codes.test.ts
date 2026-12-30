@@ -39,7 +39,7 @@ test('check: a built-in lint rule\'s finding has its code line too; a TypeScript
   const lines = r.text.split('\n')
   const ts = lines.findIndex((l) => l.startsWith('src/pages/index.tscl:2:9 error TS2339'))
   expect(ts, r.text).not.toBe(-1)
-  expect(lines[ts + 1]).not.toMatch(/CL\d{4}: clarusjs explain/)
+  expect(lines[ts + 1]).not.toMatch(/CL\d{4}: explain with code/)
   const img = lines.findIndex((l) => l.startsWith('src/pages/index.tscl:3:1 warning img-alt'))
   expect(lines[img + 1]).toBe('  CL0083: explain with code CL0083, or https://clarusjs.com/errors/CL0083')
 }, 60_000)

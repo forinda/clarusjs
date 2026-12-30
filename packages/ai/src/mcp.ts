@@ -118,8 +118,9 @@ export function createMcp(options: McpOptions): { handle(message: unknown): Prom
       },
       async run(args) {
         // An error code (#2076): its explanation, shipped in the clarusjs package, so no build is needed
-        const code = str(args.code)
-        if (code !== undefined) {
+        if (args.code !== undefined) {
+          // Checked as given: an empty or non-string code is refused too, never taken for no code
+          const code = typeof args.code === 'string' ? args.code : ''
           if (!/^cl\d{4}$/i.test(code)) throw new Refused('code is an error code from check: CL and four digits, such as CL0004')
           if (args.route !== undefined || args.flow !== undefined) throw new Refused('give code or route, not both (flow goes with a route)')
           const run = await runClarus(['explain', ...(args.json === true ? ['--json'] : []), '--root', rootOf(args), '--', code], options.cwd)

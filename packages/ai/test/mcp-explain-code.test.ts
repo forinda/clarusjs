@@ -42,6 +42,11 @@ test('explain: something not a code is refused without running anything, and a c
     expect(r.isError).toBe(true)
     expect(r.text).toContain('CL and four digits')
   }
+  for (const args of [{ code: '' }, { code: '', route: '/' }, { code: 4 }]) {
+    const r = await call(args)
+    expect(r.isError, JSON.stringify(args)).toBe(true)
+    expect(r.text).toContain('CL and four digits')
+  }
   const both = await call({ code: 'CL0004', route: '/' })
   expect(both.isError).toBe(true)
   expect(both.text).toContain('code or route')

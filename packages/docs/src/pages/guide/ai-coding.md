@@ -34,7 +34,7 @@ The tools add up to one habit: write, check, fix, until `check` is clean.
 
 Make it part of "done" in your own instructions too: CI that runs `clarusjs check --strict` catches what an agent missed.
 
-## Fixing what check reports {since=0.44.4}
+## Fixing what check reports
 
 Most errors and warnings have a code, and the message already says what to do:
 
@@ -45,7 +45,7 @@ src/pages/index.tscl:1:9 error clarus: <script lang> takes "ts"
      = see clarusjs explain CL0004, or https://clarusjs.com/errors/CL0004
 ```
 
-When the fix isn't plain from the message, the code's explanation says why the rule exists, with a wrong and a right example. An agent reads it with `npx clarusjs explain CL0004`, or the MCP server's `explain` tool with `code` (`json` gives the fields):
+When the fix isn't plain from the message, the code's explanation says why the rule exists, with a wrong and a right example. An agent reads it with `npx clarusjs explain CL0004` {since=0.44.2}, or the MCP server's `explain` tool with `code` (`@clarusjs/ai` 0.2.5 or later; `json` gives the fields):
 
 ```json
 { "code": "CL0004", "title": "A script is JavaScript or TypeScript", "area": "parse", "url": "https://clarusjs.com/errors/CL0004", "text": "# CL0004: …" }
@@ -68,7 +68,7 @@ It speaks the [Model Context Protocol](https://modelcontextprotocol.io) over std
 | `compile` | One component, without a project: whether it's an island, its server and client output, warnings and lint findings |
 | `docs_search` | The sections of these docs that match a query, with their URLs |
 
-The server tells the agent to run `check` after editing `.tscl` files. `check` and `explain` load the project's `vite.config` and TypeScript, so they run only on the folder the server was started in, or one of its workspace packages that uses clarusjs (matched by `pnpm-workspace.yaml` or `package.json` `workspaces`, with a `package.json` listing `clarusjs`, not under `node_modules`): an agent can't be talked into running a vendored or downloaded folder's config. `docs_search` reads this site's `llms-full.txt` ([what it is](/docs-sites/llms-txt)), fetched once a day and cached in `~/.cache/clarusjs`.
+The server tells the agent to run `check` after editing `.tscl` files. `check` and `explain` for a route load the project's `vite.config` and TypeScript (`explain` with a code doesn't), so they run only on the folder the server was started in, or one of its workspace packages that uses clarusjs (matched by `pnpm-workspace.yaml` or `package.json` `workspaces`, with a `package.json` listing `clarusjs`, not under `node_modules`): an agent can't be talked into running a vendored or downloaded folder's config. `docs_search` reads this site's `llms-full.txt` ([what it is](/docs-sites/llms-txt)), fetched once a day and cached in `~/.cache/clarusjs`.
 
 ### Claude Code
 

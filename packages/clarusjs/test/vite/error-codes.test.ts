@@ -65,3 +65,19 @@ test("an error found while looking for islands (before Vite's transforms) names 
   expect(lines[0]).toMatch(/src[\\/]pages[\\/]index\.tscl:2:4 unclosed \{\{$/)
   expect(lines[1]).toBe('see clarusjs explain CL0019, or https://clarusjs.com/errors/CL0019')
 }, 60_000)
+
+test("a page source's error keeps its code line, without a place in the converted text Vite would draw from the original", async () => {
+  // The converter adds lines, so the compiler's line is the converted text's, not the .note file's.
+  const root = project({ 'src/pages/index.note': 'hello\nsecond\nthird\nunrelated fourth line\n', 'src/pages/about.tscl': '<h1>About</h1>\n' })
+  const logger = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
+  const plugin = clarusjs({ sources: [{ extension: '.note', toTscl: (code) => `\n\n\n<p>{{ ${code.split('\\n')[0]} </p>\n` }] })
+  const server = await createServer({ root, configFile: false, customLogger: logger, server: { middlewareMode: true, ws: false }, plugins: [plugin] })
+  try {
+    const err = await server.environments.ssr.transformRequest('/src/pages/index.note').then(() => undefined, (e: { message: string; loc?: unknown; frame?: string }) => e)
+    expect(err).toBeDefined()
+    expect(err!.message).toContain('see clarusjs explain CL0019, or https://clarusjs.com/errors/CL0019')
+    expect(err!.frame ?? '').not.toContain('unrelated fourth line')
+  } finally {
+    await server.close()
+  }
+}, 60_000)

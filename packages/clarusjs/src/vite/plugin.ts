@@ -789,7 +789,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           // #884 P2: the script's lines map to the .tscl (stack traces, DevTools); the rest maps to nothing
           return { code: out.code, map: out.map ?? null, moduleType: 'js' }
         } catch (err) {
-          if (err instanceof ClarusError) this.error(coded(err), { line: err.line, column: err.column - 1 })
+          // Its place, for Vite's frame, only in a .tscl: a page source's error is at a line of the converted text, and
+          // Vite draws the frame from the file as written
+          if (err instanceof ClarusError) this.error(coded(err), src ? undefined : { line: err.line, column: err.column - 1 })
           throw err
         }
       },
