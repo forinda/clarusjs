@@ -66,7 +66,14 @@ export function position(floating: HTMLElement, anchor: Element, options: Positi
   const options_ = { passive: true, capture: true }
   window.addEventListener('scroll', place, options_)
   window.addEventListener('resize', place, options_)
+  // Its size or the anchor's changing (content that grows after opening) places it again (#2044), as Floating UI's
+  // autoUpdate does. ponytail: position: fixed is off under a transformed ancestor (its containing block); the upgrade
+  // is offsetting by that ancestor's box.
+  const resized = new ResizeObserver(() => place())
+  resized.observe(floating)
+  if (anchor instanceof Element) resized.observe(anchor) // not a virtual anchor (the caret: an object with getBoundingClientRect)
   return () => {
+    resized.disconnect()
     window.removeEventListener('scroll', place, options_)
     window.removeEventListener('resize', place, options_)
   }
