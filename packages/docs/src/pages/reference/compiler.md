@@ -101,7 +101,7 @@ console.log(inputs.map((i) => `${i.name}: ${i.type}`))
 lint(source: string, file: string, levels?: LintConfig, rules?: LintRuleDef[], options?: { envPrefix?: string | string[] }): LintMessage[]
 ```
 
-Runs the [lint rules](/guide/lint) on one `.tscl` file: the built-in ones and `rules`, at their `levels` (`'warn'` by default, `'error'` or `'off'`). Each finding has its `rule`, `severity` (`'warning'` or `'error'`), `message`, `file`, `line`, `column` and `start` offset, and a `fix` when it has one. A `{{-- clarusjs-ignore --}}` comment skips its line and the next. `options.envPrefix` is Vite's (`'VITE_'` by default), for the rule on environment variables in browser code; `clarusjs check` passes the project's. Like `parse`, it throws a located `ClarusError` for a syntax error.
+Runs the [lint rules](/guide/lint) on one `.tscl` file: the built-in ones and `rules`, at their `levels` (`'warn'` by default, `'error'` or `'off'`). Each finding has its `rule`, a built-in rule's `code` {since=0.44.4} (`CL0083`, explained at [/errors](/errors)), `severity` (`'warning'` or `'error'`), `message`, `file`, `line`, `column` and `start` offset, and a `fix` when it has one. A `{{-- clarusjs-ignore --}}` comment skips its line and the next. `options.envPrefix` is Vite's (`'VITE_'` by default), for the rule on environment variables in browser code; `clarusjs check` passes the project's. Like `parse`, it throws a located `ClarusError` for a syntax error.
 
 ```ts
 import { lint } from 'clarusjs/compiler'

@@ -34,8 +34,12 @@ test('check: a coded error comes with its code and the page that explains it', a
   expect(lines[at + 1]).toBe('  CL0004: clarusjs explain CL0004, or https://clarusjs.com/errors/CL0004')
 }, 60_000)
 
-test('check: a diagnostic without a code (a TypeScript error, a lint finding) has no such line', async () => {
+test('check: a built-in lint rule\'s finding has its code line too; a TypeScript error has none', async () => {
   const r = await check(project({ 'src/pages/index.tscl': '@input n: number\n<p>{{ n.foo }}</p>\n<img src="/a.png" />\n' }))
-  expect(r.text).toContain('src/pages/index.tscl:2:9 error TS2339')
-  expect(r.text).not.toMatch(/CL\d{4}: clarusjs explain/)
+  const lines = r.text.split('\n')
+  const ts = lines.findIndex((l) => l.startsWith('src/pages/index.tscl:2:9 error TS2339'))
+  expect(ts, r.text).not.toBe(-1)
+  expect(lines[ts + 1]).not.toMatch(/CL\d{4}: clarusjs explain/)
+  const img = lines.findIndex((l) => l.startsWith('src/pages/index.tscl:3:1 warning img-alt'))
+  expect(lines[img + 1]).toBe('  CL0083: clarusjs explain CL0083, or https://clarusjs.com/errors/CL0083')
 }, 60_000)

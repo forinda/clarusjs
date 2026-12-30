@@ -347,7 +347,15 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     // reported once, below.
     if (!src) {
       try {
-        for (const m of parsed ? lintParsed(parsed, source, file, options.lint, options.lintRules, { envPrefix: options.envPrefix }) : lint(source, file, options.lint, options.lintRules, { envPrefix: options.envPrefix })) diagnostics.push({ file, line: m.line, column: m.column, severity: m.severity, code: m.rule, message: m.message })
+        for (const m of parsed ? lintParsed(parsed, source, file, options.lint, options.lintRules, { envPrefix: options.envPrefix }) : lint(source, file, options.lint, options.lintRules, { envPrefix: options.envPrefix })) {
+          const d: Diagnostic = { file, line: m.line, column: m.column, severity: m.severity, code: m.rule, message: m.message }
+          // A built-in rule's code (#2076): as a coded error's, its id, url and frame
+          if (m.code) {
+            Object.assign(d, { id: m.code, url: ERRORS_URL + m.code })
+            frames.set(d, frame(source.split('\n')[d.line - 1] ?? '', d.line, d.column, m.code))
+          }
+          diagnostics.push(d)
+        }
       } catch {}
     }
     // A compile error where its author wrote it: a page source's is placed in the source file when its text is found.

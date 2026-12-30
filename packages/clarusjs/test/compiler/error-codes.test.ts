@@ -13,7 +13,7 @@ const errors = resolve(pkg, 'errors')
 const codes = Object.keys(CODES)
 const pages = readdirSync(errors).filter((f) => /^CL\d{4}\.md$/.test(f)).map((f) => f.slice(0, -3))
 // The files whose every error has a code, phase by phase (#2076): the parser, the compiler's checks, then the script
-// analysis and the style checks (phase 3). lint.ts's rules get theirs next.
+// analysis and the style checks (phase 3). lint.ts's rules have theirs by rule (lint-codes.test.ts).
 const COVERED = ['src/compiler/parse.ts', 'src/compiler/ir.ts', 'src/compiler/index.ts', 'src/compiler/icon.ts', 'src/compiler/emit-fill.ts', 'src/compiler/components.ts',
   'src/compiler/script.ts', 'src/compiler/factories.ts', 'src/compiler/loops.ts', 'src/compiler/strip-types.ts', 'src/compiler/style-check.ts', 'src/compiler/scoped-css.ts']
 
@@ -60,7 +60,11 @@ test.each(codes)('%s: its page has a title and a description, a wrong example th
   // A warning's code: the wrong example compiles and warns with it
   let thrown: unknown, warned: ClarusError[] = []
   try { warned = compileBoth(p.wrong!, p.file, p.options) } catch (e) { thrown = e }
-  if (thrown) expect((thrown as ClarusError).code, (thrown as Error).message).toBe(code)
+  // A lint rule's code: the wrong example compiles, and lint reports it with this code
+  if (CODES[code as keyof typeof CODES].area === 'lint') {
+    expect(thrown, 'a lint rule\'s wrong example compiles').toBeUndefined()
+    expect(lint(p.wrong!, p.file).map((m) => m.code), 'lint reports the wrong example with this code').toContain(code)
+  } else if (thrown) expect((thrown as ClarusError).code, (thrown as Error).message).toBe(code)
   else expect(warned.map((w) => w.code), 'the wrong example fails, or warns, with this code').toContain(code)
   expect(compileBoth(p.right!, p.file, p.options).map((w) => w.message), 'the right example compiles without a warning').toEqual([])
   // and does what it shows (#2088 review: a counter on a plain `let` compiled, and never counted)
