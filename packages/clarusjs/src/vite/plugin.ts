@@ -153,6 +153,18 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   const folders = resolveFolders(options)
   const pageFolders = folders.filter((f) => !f.api)
   const inPages = (rel: string) => !!folderOf(rel, pageFolders)
+  // A file's path from the root as the page folders spell it: Vite reads a linked package's at its real path (#2087).
+  const fromRoot = (root: string, file: string) => {
+    const rel = relative(root, file).split(sep).join('/')
+    if (inPages(rel)) return rel
+    for (const f of pageFolders) {
+      const dir = normalizePath(real(resolve(root, f.dir))) + '/'
+      if (normalizePath(file).startsWith(dir)) return f.dir + '/' + normalizePath(file).slice(dir.length)
+    }
+    return rel
+  }
+  // A page file fromRoot found only by its folder's real path: one in a linked package.
+  const linkedPage = (file: string) => !inPages(relative(root, file).split(sep).join('/')) && inPages(fromRoot(root, file))
   // Component files of every kind, read as .tscl text (a source's output, or the file itself).
   // Page sources only apply under src/pages: elsewhere (src/parts, …) their files are plain files, not components.
   // The project's path aliases (set in the config hook, once the root and Vite's own aliases are known).
@@ -204,10 +216,11 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     pages: (root) => pageFolders.flatMap((p) => files.find(resolve(root, p.dir))).filter((f) => isPageFile(f.split(sep).join('/'))),
     layouts: (file, root) => layoutsFor(root, file, options.layouts ?? [], folders),
     compileOptions: (file, root) => {
-      // A page's folder and config layouts (#456): its template is wrapped in them.
-      const layouts = files.layouts(file, root)
+      // A page's folder and config layouts (#456), by its path in its folder (a linked package's page: #2087).
+      const page = resolve(root, fromRoot(root, file))
+      const layouts = files.layouts(page, root)
       // A folder layout's own fills go to the layouts around it (#850 P2).
-      const parentLayouts = layouts ? undefined : parentLayoutsFor(root, file, options.layouts ?? [], folders)
+      const parentLayouts = layouts ? undefined : parentLayoutsFor(root, page, options.layouts ?? [], folders)
       return {
         file: fileId(file), // one name in every build, however the file was reached (#1742)
         scope: scopeFor(root, file),
@@ -238,7 +251,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const src = sources.find((x) => file.endsWith(x.extension))
       if (!src) return code
       // Real paths on both sides: the app root may be a symlink or a Windows short name while the file is resolved
-      const rel = relative(real(appRoot), real(file)).split(sep).join('/')
+      const rel = fromRoot(real(appRoot), real(file))
       return convert(src, code, file, { route: inPages(rel) ? routeFromFile(`/${rel}`, folders) : '', root: appRoot, addDependency: (dep) => onDependency?.(dep) })
     },
   }
@@ -634,6 +647,10 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         if (path.startsWith('/@fs/')) return path.slice(4) + query
         if (existsSync(resolve(root, `.${file}`))) return resolve(root, `.${path}`) + query
       }
+      // #2087: a linked package's page is the app's: a package it imports not found from there is found from the root.
+      if (importer && /^[^./\0]/.test(id) && !/^[a-z]+:/i.test(id) && linkedPage(importer.replace(/\?.*$/, ''))) {
+        return this.resolve(id, importer, { skipSelf: true }).then((found) => found ?? this.resolve(id, resolve(root, 'index.html'), { skipSelf: true }))
+      }
     } },
     // order 'pre': a page source's file is read as text before Vite's asset loader can claim it (.txt,
     // assetsInclude), so the transform converts the original text, never a URL module.
@@ -672,7 +689,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (id !== '\0' + ENTRY) {
         if (/[?&](raw|url|inline)\b/.test(id) || id.startsWith('\0')) return null
         const file = id.replace(/\?.*$/, '')
-        if (!sources.some((x) => file.endsWith(x.extension)) || !inPages(relative(root, file).split(sep).join('/'))) return null
+        if (!sources.some((x) => file.endsWith(x.extension)) || !inPages(fromRoot(root, file))) return null
         return readFileSync(file, 'utf8')
       }
       return serverEntry({ root, files, aliases, modes, extensions, options, base, command, publicDir, urls: builtUrls(), provides: pluginState.provides, envs: [...(envModule ? [{ owner: 'app', module: real(resolve(root, envModule)) }] : []), ...(pluginState.envs ?? [])] })
@@ -689,7 +706,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         // A page source's file is compiled from the .tscl text it produces: only under src/pages, and never when it is
         // imported as text or a URL (CHANGELOG.md?raw stays a string).
         const src = sources.find((x) => file.endsWith(x.extension))
-        const rel = relative(root, file).split(sep).join('/')
+        const rel = fromRoot(root, file)
         if (src && (/[?&](raw|url|inline)\b/.test(id) || !inPages(rel))) return null
         const code = src
           ? convert(src, raw, file, { route: inPages(rel) ? routeFromFile(`/${rel}`, folders) : '', root, addDependency: (dep) => this.addWatchFile(dep) })
@@ -715,7 +732,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         try { parsed = parseFile(file, code, files.names(root)) } catch { parsed = null } // compile reports it below
         for (const imp of parsed ? [...parsed.imports, ...parsed.dataImports, ...parsed.cssImports] : []) {
           if (/^[./]/.test(imp.from) || /^[a-z]+:/i.test(imp.from)) continue
-          if (await this.resolve(imp.from.replace(/\?.*$/, ''), id)) continue
+          const spec = imp.from.replace(/\?.*$/, '')
+          // this.resolve skips this plugin's own resolveId: a linked package's page tries the app too, as resolveId does (#2087)
+          if (await this.resolve(spec, id) ?? (linkedPage(file) ? await this.resolve(spec, resolve(root, 'index.html')) : null)) continue
           const before = code.slice(0, imp.start)
           const line = before.split('\n').length
           this.error(`${rel}:${line}:${imp.start - before.lastIndexOf('\n')} cannot resolve '${imp.from}': no file, package or path alias (~/, tsconfig paths, resolve.alias) matches it`)
