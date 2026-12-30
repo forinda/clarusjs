@@ -69,7 +69,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     rmSync(manifestFile, { force: true }) // a page reading the manifest must never see the previous build's
     let rendering: ReturnType<typeof progress> | undefined
     const onRoute = (_: number, total: number, route: string) => (rendering ??= progress('prerendering', total, say)).tick(route)
-    const { routes, readers, loaded, server } = await prerender(entry, out, manifestFile, undefined, onRoute)
+    const { routes, readers, loaded, server, pages: allPages = [] } = await prerender(entry, out, manifestFile, undefined, onRoute)
     // Pages a case-insensitive or normalising file system (macOS, Windows) would write as one file: one would be lost (#2015)
     for (const [a, b] of fileClashes(routes)) logger.warn(`clarusjs: ${a} and ${b} are one file on macOS and Windows (names compared ignoring case and accents' encoding): one page would replace the other there; rename one`)
     rendering?.done()
@@ -148,8 +148,9 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       writeFileSync(resolve(out, '404.html'), html)
     } else if (clientRoutes.includes('/404')) {
       builder.config.logger.warn("clarusjs: 404.tscl is a client route, so unknown addresses get the host's own page (Netlify's \"Page not found\"): the router can't load a page for an address no file or server has. Make it static or server in routes: https://clarusjs.com/guide/routing#error-pages")
-    } else if (!server.some((x) => x.route === '/404')) {
-      // #2098: a server-rendered 404 page answers unknown addresses itself (Node, createMiddleware(), an adapter's function)
+    } else if (!(allPages.includes('/404') && server.some((x) => x.route === '/404'))) {
+      // #2098: a server-rendered 404 page answers unknown addresses itself (Node, createMiddleware(), an adapter's function);
+      // an endpoint at /404 doesn't: the server answers unknown addresses with a page only
       builder.config.logger.warn("clarusjs: no 404 page: unknown addresses get the host's own page (Netlify's \"Page not found\"). Add 404.tscl to the pages folder (built ahead, or rendered on the server): https://clarusjs.com/guide/routing#error-pages")
     }
     // 500.html, for hosts that serve it when something fails: the 500 page, with links from the site root.

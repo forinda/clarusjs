@@ -33,3 +33,8 @@ test('a 404.tscl as a client route: a warning that says why it doesn\'t count, n
   expect(said).toMatch(/clarusjs: 404\.tscl is a client route/)
   expect(said).not.toMatch(/Add 404\.tscl/)
 }, 120_000)
+
+test('an endpoint at /404 is no 404 page: the warning stays (review)', async () => {
+  const said = await build({ 'index.tscl': '<p>home</p>\n', '404.ts': "export function GET() { return new Response('gone') }\n" }, {})
+  expect(said).toMatch(/clarusjs: no 404 page/)
+}, 120_000)

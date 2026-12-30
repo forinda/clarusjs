@@ -75,7 +75,7 @@ export function writeFlatPages(outDir: string, routes: string[], serverRoutes: s
  * routes rendered and those that read the route manifest (readManifest() from `manifestFile`). `onRoute` hears of
  * each route as it is written (how many so far, of how many), for a build's progress.
  */
-export async function prerender(serverEntry: string, outDir: string, manifestFile: string, only?: string[], onRoute?: (done: number, total: number, route: string) => void): Promise<{ routes: string[]; readers: string[]; loaded: string[]; server: { route: string; loader: boolean; cookies?: boolean }[] }> {
+export async function prerender(serverEntry: string, outDir: string, manifestFile: string, only?: string[], onRoute?: (done: number, total: number, route: string) => void): Promise<{ routes: string[]; readers: string[]; loaded: string[]; server: { route: string; loader: boolean; cookies?: boolean }[]; pages?: string[] }> {
   const script = `
     import { mkdirSync, writeFileSync, writeSync } from 'node:fs'
     import { dirname, resolve, sep } from 'node:path'
@@ -138,12 +138,12 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
     const server = []
     for (const route of handler.serverRoutes ?? []) server.push({ route, loader: await handler.hasLoader(route), cookies: await handler.readsCookies?.(route) ?? false })
     // Pages only: a prerendered endpoint's file is no page for the manifest, the link check or the sitemap.
-    writeSync(3, JSON.stringify({ routes: routes.filter((r) => !(handler.prerendered ?? []).includes(r)), readers, loaded, server }) + '\\n')
+    writeSync(3, JSON.stringify({ routes: routes.filter((r) => !(handler.prerendered ?? []).includes(r)), readers, loaded, server, pages: handler.routes ?? [] }) + '\\n')
   `
   const args = ['--input-type=module', '-e', script, serverEntry, outDir, ...(only ? [JSON.stringify(only)] : [])]
   const env = { ...process.env, CLARUS_MANIFEST: manifestFile }
   const child = spawn(process.execPath, args, { env, stdio: ['ignore', 'pipe', 'pipe', 'pipe'] })
-  type Result = { routes: string[]; readers: string[]; loaded: string[]; server: { route: string; loader: boolean; cookies?: boolean }[] }
+  type Result = { routes: string[]; readers: string[]; loaded: string[]; server: { route: string; loader: boolean; cookies?: boolean }[]; pages?: string[] }
   let result: Result | undefined
   let stderr = ''
   let pending = ''
