@@ -168,10 +168,19 @@ export function makeCore(options: EditorCoreOptions<any>, binding?: Binding): Ed
   const listeners: Record<string, Set<(info: any) => void>> = {}
   const emit = (event: keyof EditorEvents | '', info?: unknown) => { for (const fn of [...(listeners[event] ?? [])]) fn(info) }
   let snapshot: EditorSnapshot | undefined
-  const changed = () => {
-    snapshot = undefined
-    emit('')
+  // Each change's notifications, with its own values, in the order the changes happened: one made while listeners
+  // run (a subscriber's setValue()) is told after the change it came from (#2112 review). A listener that throws
+  // doesn't stop later ones from being told.
+  const queue: (() => void)[] = []
+  let draining = false
+  const notify = (fn: () => void) => {
+    queue.push(fn)
+    if (draining) return
+    draining = true
+    try { while (queue.length) queue.shift()!() } finally { draining = false }
   }
+  // The snapshot goes stale before anything can read the change (a plugin view, the binding's effects)
+  const stale = () => { snapshot = undefined }
 
   const parse = (value: string | object | undefined): Node => {
     if (value === undefined || value === '') return schema.topNodeType.createAndFill()!
@@ -277,19 +286,25 @@ export function makeCore(options: EditorCoreOptions<any>, binding?: Binding): Ed
       // #1233: the value is published before the view updates, so a plugin view's update() reads the value that goes
       // with the document it's given; the binding's signals in a batch, so what they wake runs after, with the view
       // updated too.
+      stale()
+      let state = next
+      const value = docChanged ? serialize(next.doc) : lastEmitted
       wrap(() => {
         if (docChanged) {
-          lastEmitted = serialize(next.doc)
+          lastEmitted = value
           length = docLength(next.doc)
-          binding?.doc(lastEmitted, length)
+          binding?.doc(value, length)
         }
         view.updateState(next)
-        binding?.state(view.state, editable)
+        state = view.state
+        binding?.state(state, editable)
       })
-      changed()
-      emit('transaction', { transaction: tr, state: view.state, prev, docChanged })
-      if (docChanged) emit('update', { value: lastEmitted })
-      else if (!view.state.selection.eq(prev.selection)) emit('selectionUpdate', { state: view.state })
+      notify(() => {
+        emit('')
+        emit('transaction', { transaction: tr, state, prev, docChanged })
+        if (docChanged) emit('update', { value })
+        else if (!state.selection.eq(prev.selection)) emit('selectionUpdate', { state })
+      })
     },
   })
 
@@ -320,9 +335,10 @@ export function makeCore(options: EditorCoreOptions<any>, binding?: Binding): Ed
   // used; use()'s after-editor ones after them (#1515).
   const added: Plugin[] = [], before: Plugin[] = [], after: Plugin[] = []
   const reconfigure = () => {
+    stale()
     view.updateState(view.state.reconfigure({ plugins: [...added, ...before, ...plugins, ...after] }))
     binding?.state(view.state, editable)
-    changed()
+    notify(() => emit(''))
   }
   const add = (list: Plugin[], to: Plugin[], last?: boolean) => {
     if (last) to.push(...list)
@@ -336,17 +352,23 @@ export function makeCore(options: EditorCoreOptions<any>, binding?: Binding): Ed
   }
 
   const core: EditorCore = {
-    get: () => (snapshot ??= {
-      value: lastEmitted,
-      length,
-      over: maxLength !== undefined && length > maxLength,
-      editable,
-      // ponytail: a canSend that reads the app's own state (its attachments) is asked again at the editor's next
-      // change, not when that state changes; createEditor()'s `sendable` signal follows both. Upgrade path: a
-      // `refresh()` for the app to call.
-      sendable: sendable(view.state.doc),
-      state: view.state,
-    }),
+    get() {
+      if (snapshot) return snapshot
+      const doc = view.state.doc
+      let can: boolean | undefined
+      return (snapshot = {
+        value: lastEmitted,
+        length,
+        over: maxLength !== undefined && length > maxLength,
+        editable,
+        // Asked when read, once per snapshot: a canSend can read the rest of the snapshot (#2112 review).
+        // ponytail: a canSend that reads the app's own state (its attachments) is asked again at the editor's next
+        // change, not when that state changes; createEditor()'s `sendable` signal follows both. Upgrade path: a
+        // `refresh()` for the app to call.
+        get sendable() { return (can ??= sendable(doc)) },
+        state: view.state,
+      })
+    },
     subscribe: (listener) => core.on('' as never, listener),
     on(event, listener) {
       (listeners[event] ??= new Set()).add(listener)
@@ -359,10 +381,11 @@ export function makeCore(options: EditorCoreOptions<any>, binding?: Binding): Ed
     setEditable(on) {
       if (on === editable) return
       editable = on
+      stale()
       // the view reads editable and its attributes again; the state's followers too (a toolbar's disabled buttons)
       view.setProps({})
       binding?.state(view.state, editable)
-      changed()
+      notify(() => emit(''))
     },
     maxLength,
     view,

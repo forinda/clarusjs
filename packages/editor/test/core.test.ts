@@ -138,3 +138,39 @@ test('a page that imports only the core bundles none of the clarusjs runtime but
   const runtime = chunks.flatMap((c) => c.moduleIds).filter((id) => /clarusjs[\\/](src|dist)[\\/]runtime[\\/]/.test(id)).map((id) => id.replace(/.*[\\/]runtime[\\/]/, ''))
   expect(runtime.filter((m) => !/^(index|attrs)\.(ts|js)$/.test(m))).toEqual([])
 }, 120_000)
+
+// #2112 review
+test('an effect that sets the value back while the editor changes: the document follows it (the snapshot is fresh)', async () => {
+  const { effect } = await import('clarusjs/runtime')
+  const ed = createEditor({ element: mount(), extensions: composerExtensions(), format: 'html', value: '<p>ok</p>' })
+  const stop = effect(() => { if (String(ed.value.get()).includes('X')) ed.value.set('<p>ok</p>') })
+  ed.view.dispatch(ed.view.state.tr.insertText('X', 1))
+  stop()
+  expect(ed.value.get()).toBe('<p>ok</p>')
+  expect(ed.get().value).toBe('<p>ok</p>')
+  expect(ed.view.dom.innerHTML).toContain('>ok<')
+})
+
+test('a transaction dispatched while listeners run: each event has its own state, in dispatch order', () => {
+  const ed = core({ value: '<p>a</p>' })
+  let once = true
+  ed.subscribe(() => { if (once) { once = false; ed.setValue('<p>b</p>') } })
+  const seen: { value: string; doc: string }[] = []
+  ed.on('transaction', ({ state }) => seen.push({ value: String(ed.get().value), doc: state.doc.textContent }))
+  const updates: unknown[] = []
+  ed.on('update', ({ value }) => updates.push(value))
+  ed.view.dispatch(ed.view.state.tr.insertText('x', 1))
+  expect(seen.map((s) => s.doc)).toEqual(['xa', 'b'])
+  expect(updates).toEqual(['<p>xa</p>', '<p>b</p>'])
+  expect(ed.get().value).toBe('<p>b</p>')
+})
+
+test('a canSend that reads the editor: no recursion in get(), and createEditor() builds', () => {
+  const ed = core({ onSend: () => {}, canSend: ({ editor }) => editor.get().editable && !editor.get().over })
+  type(ed, 'hi')
+  expect(ed.get().sendable).toBe(true)
+  const signals = createEditor({ element: mount(), extensions: composerExtensions(), format: 'html', onSend: () => {}, canSend: ({ editor }) => editor.length.get() > 0 })
+  expect(signals.sendable.get()).toBe(false)
+  signals.view.dispatch(signals.view.state.tr.insertText('a'))
+  expect(signals.sendable.get()).toBe(true)
+})
