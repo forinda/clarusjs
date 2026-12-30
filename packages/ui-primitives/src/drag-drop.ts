@@ -20,8 +20,8 @@ export interface DragDropOptions {
 /**
  * Items (`[data-drag]`) dragged between zones (`[data-drop]`) inside `root`. The pointer drags after 4 px; the item
  * follows it, the zone under it gets data-over and the item it would land before data-drop-before. On the keyboard:
- * Space or Enter picks the focused item up, ↑ ↓ move its place, ← → the zone, Space drops, Escape cancels. A zone's
- * name is its aria-label.
+ * Space or Enter picks the focused item up, ↑ ↓ move its place, ← → the zone, Space drops, Escape or focus leaving the item
+ * cancels. A zone's name is its aria-label.
  * @returns Stops it.
  */
 export function dragDrop(root: HTMLElement, options: DragDropOptions): () => void {
@@ -110,11 +110,15 @@ export function dragDrop(root: HTMLElement, options: DragDropOptions): () => voi
     }],
     [root, 'pointerup', () => { pending = null; end(true) }],
     [root, 'pointercancel', () => { pending = null; end(false) }],
+    // Focus leaving the held item (Tab away) cancels (#2042): the keys then belong to wherever it went
+    // (from the item or a control inside it), and forgets a pointer press so the next move doesn't start it again
+    [root, 'focusout', (event: FocusEvent) => { if (drag?.item.contains(event.target as Node) && !drag.item.contains(event.relatedTarget as Node)) pending = null, end(false) }],
     // Escape anywhere (a field inside the held item too) cancels
     [document, 'keydown', (event: KeyboardEvent) => { if ((pending || drag) && event.key === 'Escape') pending = null, end(false) }],
   ]
   for (const [t, type, fn] of on) t.addEventListener(type, fn)
   return () => {
+    end(false) // stopped mid-drag: no marks or transform left (#2042)
     for (const [t, type, fn] of on) t.removeEventListener(type, fn)
     status?.remove()
   }
