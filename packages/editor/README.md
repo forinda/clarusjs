@@ -73,6 +73,9 @@ pieces.
 
 `createEditor()` and extensions written as plain objects.
 
+`createEditorCore()` (`@clarusjs/editor/core`) is the same editor without clarusjs signals, for another framework or
+none: a snapshot from `get()`, `subscribe()`, and events through `on()`.
+
 ### On the server
 
 `@clarusjs/editor/server` has no DOM and no view code. Check what the browser sends with the same extensions it ran,
