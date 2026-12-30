@@ -165,7 +165,7 @@
     @apply pt-(--ui-space-2) px-(--ui-space-2) pb-(--ui-space-1) text-(color:--ui-muted) text-(length:--ui-text-xs) font-(--ui-weight-semibold);
   }
   :where([data-part='suggestion'][aria-selected='true']) {
-    @apply bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:**:text-inherit;
+    @apply bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-[calc(var(--ui-focus-width)_*_-1)] forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:**:text-inherit;
   }
   :where([data-toggle='closed']:not(:has(> [data-part='toggle-content']))) > :where(:not(:first-child)),
   :where([data-toggle='closed']) > :where([data-part='toggle-content']) > :where(:not(:first-child)) {

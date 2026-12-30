@@ -235,8 +235,12 @@
       scale: 0.96;
     }
   }
+  /* The highlighted option is where focus is (aria-activedescendant): a focus ring, inset so the list's edge doesn't clip
+     it, as the tint alone is too faint against the popover (#2038, WCAG 2.4.7 and 1.4.11). */
   :where([data-part='option'][data-highlighted]) {
     background: var(--ui-accent-soft);
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: calc(var(--ui-focus-width) * -1);
   }
   /* An option already picked: bold, and a check at its end (aria-selected says so to screen readers). */
   :where([data-part='option'][aria-selected='true']) {
