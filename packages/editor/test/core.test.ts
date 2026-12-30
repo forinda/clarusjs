@@ -144,8 +144,15 @@ test('an effect that sets the value back while the editor changes: the document 
   const { effect } = await import('clarusjs/runtime')
   const ed = createEditor({ element: mount(), extensions: composerExtensions(), format: 'html', value: '<p>ok</p>' })
   const stop = effect(() => { if (String(ed.value.get()).includes('X')) ed.value.set('<p>ok</p>') })
+  const updates: unknown[] = []
+  const states: string[] = []
+  ed.on('update', ({ value }) => updates.push(value))
+  ed.on('transaction', ({ state }) => states.push(state.doc.textContent))
   ed.view.dispatch(ed.view.state.tr.insertText('X', 1))
   stop()
+  // the effect's change is told after the one it came from: the last event is the final state
+  expect(updates).toEqual(['<p>Xok</p>', '<p>ok</p>'])
+  expect(states).toEqual(['Xok', 'ok'])
   expect(ed.value.get()).toBe('<p>ok</p>')
   expect(ed.get().value).toBe('<p>ok</p>')
   expect(ed.view.dom.innerHTML).toContain('>ok<')
@@ -169,7 +176,13 @@ test('a canSend that reads the editor: no recursion in get(), and createEditor()
   const ed = core({ onSend: () => {}, canSend: ({ editor }) => editor.get().editable && !editor.get().over })
   type(ed, 'hi')
   expect(ed.get().sendable).toBe(true)
-  const signals = createEditor({ element: mount(), extensions: composerExtensions(), format: 'html', onSend: () => {}, canSend: ({ editor }) => editor.length.get() > 0 })
+  const first: string[] = []
+  const signals = createEditor({ element: mount(), extensions: composerExtensions(), format: 'html', onSend: () => {}, canSend: ({ editor }) => {
+    if (!first.length) first.push(typeof editor.length?.get)
+    return editor.length.get() > 0
+  } })
+  // the first canSend already has the signals
+  expect(first).toEqual(['function'])
   expect(signals.sendable.get()).toBe(false)
   signals.view.dispatch(signals.view.state.tr.insertText('a'))
   expect(signals.sendable.get()).toBe(true)

@@ -173,11 +173,14 @@ export function makeCore(options: EditorCoreOptions<any>, binding?: Binding): Ed
   // doesn't stop later ones from being told.
   const queue: (() => void)[] = []
   let draining = false
-  const notify = (fn: () => void) => {
-    queue.push(fn)
+  const drain = () => {
     if (draining) return
     draining = true
     try { while (queue.length) queue.shift()!() } finally { draining = false }
+  }
+  const notify = (fn: () => void) => {
+    queue.push(fn)
+    drain()
   }
   // The snapshot goes stale before anything can read the change (a plugin view, the binding's effects)
   const stale = () => { snapshot = undefined }
@@ -287,7 +290,6 @@ export function makeCore(options: EditorCoreOptions<any>, binding?: Binding): Ed
       // with the document it's given; the binding's signals in a batch, so what they wake runs after, with the view
       // updated too.
       stale()
-      let state = next
       const value = docChanged ? serialize(next.doc) : lastEmitted
       wrap(() => {
         if (docChanged) {
@@ -296,15 +298,18 @@ export function makeCore(options: EditorCoreOptions<any>, binding?: Binding): Ed
           binding?.doc(value, length)
         }
         view.updateState(next)
-        state = view.state
+        const state = view.state
         binding?.state(state, editable)
+        // Queued here, before the binding's effects run (at the batch's end): a change one of them makes is told
+        // after this one (#2112 review)
+        queue.push(() => {
+          emit('')
+          emit('transaction', { transaction: tr, state, prev, docChanged })
+          if (docChanged) emit('update', { value })
+          else if (!state.selection.eq(prev.selection)) emit('selectionUpdate', { state })
+        })
       })
-      notify(() => {
-        emit('')
-        emit('transaction', { transaction: tr, state, prev, docChanged })
-        if (docChanged) emit('update', { value })
-        else if (!state.selection.eq(prev.selection)) emit('selectionUpdate', { state })
-      })
+      drain()
     },
   })
 

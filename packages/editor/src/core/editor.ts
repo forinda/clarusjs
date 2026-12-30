@@ -71,8 +71,9 @@ export function createEditor(options: EditorOptions & { element: HTMLElement }):
       editor = Object.assign(core, {
         value, length, editable, state: current as ReadSignal<EditorState>,
         over: derived(() => core.maxLength !== undefined && length.get() > core.maxLength),
-        sendable: derived(() => sendable(current.get().doc)),
       }) as unknown as Editor
+      // after the signals are attached: a derived runs at once, and canSend may read them (#2112 review)
+      editor.sendable = derived(() => sendable(current.get().doc))
       // the value or editable set from outside (a parent's [(value)], editable.set(false)): the core follows
       stops = [
         effect(() => {
