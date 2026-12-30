@@ -1,6 +1,6 @@
 {
   "name": "@clarusjs/prettier-plugin",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Format clarusjs .tscl components with Prettier",
   "license": "MIT",
   "type": "module",
@@ -30,7 +30,7 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "peerDependencies": {
-    "clarusjs": ">=0.44.0",
+    "clarusjs": ">=0.44.1",
     "prettier": "^3.6.0"
   },
   "devDependencies": {

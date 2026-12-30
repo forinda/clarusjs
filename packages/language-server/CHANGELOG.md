@@ -1,5 +1,21 @@
 # @clarusjs/language-server
 
+## 0.12.1
+
+### Patch Changes
+
+- [#2072](https://github.com/forinda/clarusjs/pull/2072) [`db9af24`](https://github.com/forinda/clarusjs/commit/db9af24c4438256fd8ae36022d45874f851861c3) Thanks [@forinda](https://github.com/forinda)! - A `.tscl` file saved with a UTF-8 byte order mark (as some Windows editors do) reads as without one: a directive on its first line is a directive again, so `clarusjs check`, `clarusjs migrate` and the build no longer report a false "a component has one root element", and `check --fix` no longer wraps the directive in a `<div>` ([#2019](https://github.com/forinda/clarusjs/issues/2019)).
+
+- [#2072](https://github.com/forinda/clarusjs/pull/2072) [`425e9dc`](https://github.com/forinda/clarusjs/commit/425e9dc1bf89d13784ae287f96ee0c233f3c41cf) Thanks [@forinda](https://github.com/forinda)! - Semantic tokens no longer colour `{{ }}` or `@if` inside an HTML comment, which the compiler copies as text ([#2065](https://github.com/forinda/clarusjs/issues/2065)).
+
+- [#2072](https://github.com/forinda/clarusjs/pull/2072) [`9bd7b93`](https://github.com/forinda/clarusjs/commit/9bd7b93ba12c01542c244bd6d35c3b7d63af213c) Thanks [@forinda](https://github.com/forinda)! - Moving a folder of components, or a Markdown page, rewrites the `@import`s that reach it (and a moved page's own relative imports), as moving one `.tscl` file already did: the server now asks to hear of folder moves, and expands each into the files it holds ([#2062](https://github.com/forinda/clarusjs/issues/2062)).
+
+- [#2072](https://github.com/forinda/clarusjs/pull/2072) [`d07aa15`](https://github.com/forinda/clarusjs/commit/d07aa150d0d913ddc83b89678542b44e38c38097) Thanks [@forinda](https://github.com/forinda)! - A `.tscl` file outside every workspace folder (VS Code opened on a single file) is read with its own app: the nearest folder with a `package.json` gives its by-name components and aliases, instead of the server's working folder, which gave false errors such as `[(value)] on <text-field>` ([#2064](https://github.com/forinda/clarusjs/issues/2064)).
+
+- [#2072](https://github.com/forinda/clarusjs/pull/2072) [`2f8cc1d`](https://github.com/forinda/clarusjs/commit/2f8cc1d69552fb2bba87b4a8553e70a7cf5d4097) Thanks [@forinda](https://github.com/forinda)! - Format Document in a monorepo app uses the Prettier config at the root of the trusted folder, as `prettier --write` does, instead of formatting with no config ([#2063](https://github.com/forinda/clarusjs/issues/2063)).
+
+- [#2072](https://github.com/forinda/clarusjs/pull/2072) [`0a50df5`](https://github.com/forinda/clarusjs/commit/0a50df5ac75e37cbf8e5106f9cbabac6d0138e5e) Thanks [@forinda](https://github.com/forinda)! - A `verbatim` element's content is text to the language server, as it is to the compiler: renaming a component, or finding its references, no longer edits or lists a code sample that shows it, and semantic tokens no longer colour template syntax inside one ([#2061](https://github.com/forinda/clarusjs/issues/2061)).
+
 ## 0.12.0
 
 ### Minor Changes
