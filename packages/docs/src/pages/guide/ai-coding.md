@@ -30,9 +30,28 @@ The tools add up to one habit: write, check, fix, until `check` is clean.
 
 1. The agent writes or edits `.tscl` files, following `AGENTS.md` and the skill.
 2. It runs `check` (the MCP tool, or `npx clarusjs check`): type errors in templates and scripts, and the [lint rules](/guide/lint), each at `file.tscl:line:col`.
-3. It fixes what's reported, using `compile` to see what a component turns into and `docs_search` for syntax it isn't sure of, and checks again.
+3. It fixes what's reported, using `compile` to see what a component turns into and `docs_search` for syntax it isn't sure of, and checks again. A diagnostic with a code it doesn't understand, it looks up first ([below](#fixing-what-check-reports)).
 
 Make it part of "done" in your own instructions too: CI that runs `clarusjs check --strict` catches what an agent missed.
+
+## Fixing what check reports {since=0.44.4}
+
+Most errors and warnings have a code, and the message already says what to do:
+
+```text
+src/pages/index.tscl:1:9 error clarus: <script lang> takes "ts"
+   1 | <script lang="js">
+     |         ^
+     = see clarusjs explain CL0004, or https://clarusjs.com/errors/CL0004
+```
+
+When the fix isn't plain from the message, the code's explanation says why the rule exists, with a wrong and a right example. An agent reads it with `npx clarusjs explain CL0004`, or the MCP server's `explain` tool with `code` (`json` gives the fields):
+
+```json
+{ "code": "CL0004", "title": "A script is JavaScript or TypeScript", "area": "parse", "url": "https://clarusjs.com/errors/CL0004", "text": "# CL0004: …" }
+```
+
+Then it fixes the line (here `<script lang="ts">`) and runs `check` again. `check --json` gives each coded diagnostic's `id` and `url`, and the MCP `check` tool names the code under its line. Every code is listed at [errors](/errors); a code never changes meaning, while a message's wording can.
 
 ## The MCP server
 
@@ -45,7 +64,7 @@ It speaks the [Model Context Protocol](https://modelcontextprotocol.io) over std
 | Tool | What it does |
 |---|---|
 | `check` | [Type-checks](/guide/type-checking) and [lints](/guide/lint) the project, with your installed clarusjs: errors and warnings at `file:line:col` |
-| `explain` | Where each part of a built route runs: rendering, data, islands and their JavaScript (after `vite build`); with `flow`, one navigation to it step by step ([`--flow`](/reference/cli#tracing-a-navigation)) |
+| `explain` | Where each part of a built route runs: rendering, data, islands and their JavaScript (after `vite build`); with `flow`, one navigation to it step by step ([`--flow`](/reference/cli#tracing-a-navigation)); with `code`, what an error code means ([below](#fixing-what-check-reports)) |
 | `compile` | One component, without a project: whether it's an island, its server and client output, warnings and lint findings |
 | `docs_search` | The sections of these docs that match a query, with their URLs |
 

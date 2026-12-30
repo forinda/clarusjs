@@ -18,7 +18,7 @@ const VERSION: string = JSON.parse(readFileSync(new URL('../package.json', impor
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] // newest first
 // The navigations `clarusjs explain --flow` traces (#1546).
 const FLOWS = ['full', 'fragment', 'back', 'client', 'endpoint']
-const INSTRUCTIONS = `Tools for clarusjs (.tscl components compiled to server HTML plus small islands). After writing or changing .tscl files, run check and fix what it reports before calling the work done: it type-checks templates and scripts and runs the template lint rules. Use compile to see what a component turns into (and whether it ships JavaScript), explain for where a built route's parts run, and docs_search to look up syntax and APIs.`
+const INSTRUCTIONS = `Tools for clarusjs (.tscl components compiled to server HTML plus small islands). After writing or changing .tscl files, run check and fix what it reports before calling the work done: it type-checks templates and scripts and runs the template lint rules. When a diagnostic has a code (CL0004) and the fix isn't plain from the message, call explain with its code: why the rule exists, a wrong and a right example. Fix it, then run check again. Use compile to see what a component turns into (and whether it ships JavaScript), explain for where a built route's parts run (or, with code, what an error code means), and docs_search to look up syntax and APIs.`
 
 type Message = { jsonrpc: '2.0'; id?: number | string; method: string; params?: Record<string, unknown> }
 type Result = { content: { type: 'text'; text: string }[]; isError?: boolean }
@@ -98,24 +98,34 @@ export function createMcp(options: McpOptions): { handle(message: unknown): Prom
         let diagnostics: { file: string; line: number; column: number; severity: string; code: string; message: string; id?: string; url?: string }[]
         try { diagnostics = JSON.parse(run.stdout) } catch { return reply(run.stderr || run.stdout || 'clarusjs check failed', true) }
         if (!diagnostics.length) return reply('No errors.')
-        const lines = diagnostics.map((d) => `${d.file}:${d.line}:${d.column} ${d.severity} ${d.code}: ${d.message}` + (d.id && d.url ? `\n  ${d.id}: clarusjs explain ${d.id}, or ${d.url}` : ''))
+        const lines = diagnostics.map((d) => `${d.file}:${d.line}:${d.column} ${d.severity} ${d.code}: ${d.message}` + (d.id && d.url ? `\n  ${d.id}: explain with code ${d.id}, or ${d.url}` : ''))
         const errors = diagnostics.filter((d) => d.severity === 'error').length
         return reply(`${lines.join('\n')}\n\n${errors} errors, ${diagnostics.length - errors} warnings`, errors > 0)
       },
     },
     {
       name: 'explain',
-      description: "Where each part of a built route runs: rendering (build, server, browser), data, islands with their size and attach mode, JavaScript and CSS. With flow, one navigation to the route step by step (full load, fragment, back, client route, or a request as fetch() makes it): where each step runs (browser, host, server), what it is (hook, handle, guard, load, layout-load, render, swap, attach, file, endpoint), its file, and whether it went on or answered; for questions like \"is this page guarded on client navigation?\". Needs `vite build` first. Without a route, lists the routes.",
+      description: "Where each part of a built route runs: rendering (build, server, browser), data, islands with their size and attach mode, JavaScript and CSS. With flow, one navigation to the route step by step (full load, fragment, back, client route, or a request as fetch() makes it): where each step runs (browser, host, server), what it is (hook, handle, guard, load, layout-load, render, swap, attach, file, endpoint), its file, and whether it went on or answered; for questions like \"is this page guarded on client navigation?\". Needs `vite build` first. Without a route, lists the routes. Or, with code, what an error code from check means (CL0004): why the rule exists, a wrong and a right example, and the fix; no build needed.",
       inputSchema: {
         type: 'object',
         properties: {
           route: { type: 'string', description: 'A route such as /guide/intro' },
+          code: { type: 'string', description: 'An error code from check, such as CL0004 (instead of route)' },
           flow: { type: 'string', enum: FLOWS, description: 'Trace one navigation of this kind to the route' },
           json: { type: 'boolean', description: 'The answer as JSON (the manifest entry, or with flow the trace: { route, flow, steps: [{ where, kind, file, outcome }] })' },
           root: { type: 'string', description: "The project's folder, inside the server's folder" },
         },
       },
       async run(args) {
+        // An error code (#2076): its explanation, shipped in the clarusjs package, so no build is needed
+        const code = str(args.code)
+        if (code !== undefined) {
+          if (!/^cl\d{4}$/i.test(code)) throw new Refused('code is an error code from check: CL and four digits, such as CL0004')
+          if (args.route !== undefined || args.flow !== undefined) throw new Refused('give code or route, not both (flow goes with a route)')
+          const run = await runClarus(['explain', ...(args.json === true ? ['--json'] : []), '--root', rootOf(args), '--', code], options.cwd)
+          if (run.stopped) return reply(run.stderr, true)
+          return run.status ? reply(run.stderr.trim() || run.stdout.trim(), true) : reply(run.stdout.trim())
+        }
         const flow = str(args.flow)
         if (flow !== undefined && !FLOWS.includes(flow)) throw new Refused(`flow must be one of ${FLOWS.join(', ')}`)
         const route = str(args.route)

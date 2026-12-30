@@ -1,5 +1,5 @@
 // #2076: the MCP check tool gives a coded error's code and where it's explained, as `clarusjs check` prints them, so
-// an agent can look the rule up (clarusjs explain CL…) before fixing it.
+// an agent can look the rule up (the explain tool with its code) before fixing it.
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
@@ -31,7 +31,7 @@ test('check: a coded error comes with its code and the page that explains it', a
   const at = lines.findIndex((l) => l.startsWith('src/pages/index.tscl:1:9 error'))
   expect(at, r.text).not.toBe(-1)
   expect(lines[at]).toContain('<script lang> takes "ts"')
-  expect(lines[at + 1]).toBe('  CL0004: clarusjs explain CL0004, or https://clarusjs.com/errors/CL0004')
+  expect(lines[at + 1]).toBe('  CL0004: explain with code CL0004, or https://clarusjs.com/errors/CL0004')
 }, 60_000)
 
 test('check: a built-in lint rule\'s finding has its code line too; a TypeScript error has none', async () => {
@@ -41,5 +41,5 @@ test('check: a built-in lint rule\'s finding has its code line too; a TypeScript
   expect(ts, r.text).not.toBe(-1)
   expect(lines[ts + 1]).not.toMatch(/CL\d{4}: clarusjs explain/)
   const img = lines.findIndex((l) => l.startsWith('src/pages/index.tscl:3:1 warning img-alt'))
-  expect(lines[img + 1]).toBe('  CL0083: clarusjs explain CL0083, or https://clarusjs.com/errors/CL0083')
+  expect(lines[img + 1]).toBe('  CL0083: explain with code CL0083, or https://clarusjs.com/errors/CL0083')
 }, 60_000)

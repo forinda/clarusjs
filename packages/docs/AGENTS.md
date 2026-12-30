@@ -280,6 +280,10 @@ type-checks templates and scripts (`file.tscl:line:col`) and runs the template l
 labels without a field, unused inputs…). With the clarusjs MCP server (`npx @clarusjs/ai mcp`), use its `check`,
 `compile` and `docs_search` tools.
 
+Most diagnostics have a code (`CL0004`), and their message says what to do. When the fix isn't plain, read the code's
+explanation: why the rule exists, a wrong and a right example. Run `npx clarusjs explain CL0004`, or call
+the MCP server's `explain` tool with that code. Fix it, then run check again.
+
 Docs: https://clarusjs.com/guide/getting-started · syntax: https://clarusjs.com/reference/template-syntax · all of
 it for agents: https://clarusjs.com/llms-full.txt
 <!-- clarusjs:end -->

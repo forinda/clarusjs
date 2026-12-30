@@ -7,7 +7,7 @@ description: "Every clarusjs error code, CL0001 onwards: what each means, why, a
 
 <p class="td-lead">An error clarusjs reports can have a code, <code>CL</code> and four digits, that stays the same across versions while its message's wording may change. The template parser's errors, the compiler's checks, the errors and warnings from a component's script and styles, and the lint rules have codes. Each page says what happened, why the rule exists, and shows a wrong and a right example.</p>
 
-Run `clarusjs explain CL0004` to read a page in the terminal, offline: the pages ship in the `clarusjs` package. `clarusjs check --json` gives a coded error's code as `id`, with its `url` here; a diagnostic without a code has neither. The MCP server's `check` names the page under each coded error, and editors show the code as a link to it.
+Run `clarusjs explain CL0004` to read a page in the terminal, offline: the pages ship in the `clarusjs` package. `clarusjs check --json` gives a coded error's code as `id`, with its `url` here; a diagnostic without a code has neither. `vite build` and the dev server put the same line under a coded error or warning, with the source line it points at. The MCP server's `check` names the page under each coded error, and its `explain` tool takes a code (`code: "CL0004"`) and returns the page; editors show the code as a link to it. For agents, see [Fixing what check reports](/guide/ai-coding#fixing-what-check-reports).
 
 ## Template syntax (the parser)
 
