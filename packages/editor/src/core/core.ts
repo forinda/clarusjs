@@ -8,7 +8,7 @@ import { keymap } from 'prosemirror-keymap'
 import { DOMParser, DOMSerializer, Node, type Schema } from 'prosemirror-model'
 import { EditorState, Plugin, Selection, TextSelection, type Command, type PluginSpec, type Transaction } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
-import type { Extension } from './extension.ts'
+import type { CommandsOf, EditorCan, EditorChain, EditorCommands, Extension } from './extension.ts'
 import { docLength } from './length.ts'
 import { fromText, posAtOffset } from './from-text.ts'
 import { composing, toPlugins, type EditorPlugin } from './plugin.ts'
@@ -20,7 +20,7 @@ import { buildSchema } from './schema.ts'
  */
 export type EditorCoreOptions<E = EditorCore> = {
   element: HTMLElement
-  extensions: Extension[]
+  extensions: readonly Extension<any>[]
   /** How the value is given and emitted: ProseMirror JSON, or HTML. */
   format: 'json' | 'html'
   value?: string | object
@@ -91,7 +91,7 @@ export type EditorEvents = {
  * A running editor, framework-free.
  * @see https://clarusjs.com/guide/editor-composer#the-core
  */
-export type EditorCore = {
+export type EditorCore<C = {}> = {
   /** The editor's state now: the same object until it changes. */
   get(): EditorSnapshot
   /** Called after every change (a transaction, `setEditable`); returns how to stop. */
@@ -107,9 +107,19 @@ export type EditorCore = {
   maxLength: number | undefined
   /** Runs a command by name (`bold`, `link`, `undo`…), with its arguments: false when it can't run. */
   run(name: string, ...args: unknown[]): boolean
+  /** Whether a command could run now, by name; with no arguments, each command's check and a chain's (`can().bold()`). */
   can(name: string, ...args: unknown[]): boolean
+  can(): EditorCan<C>
+  /** The extensions' commands, typed by them: `editor.commands.bold()`, true when it ran. */
+  commands: EditorCommands<C>
+  /** Commands one after another, as one transaction (or none, when one can't run): `editor.chain().focus().bold().run()`. */
+  chain(): EditorChain<C>
   /** Whether a mark or block is active at the selection, by command name (`bold`) or mark or node name (`strong`). */
   active(name: string, ...args: unknown[]): boolean
+  /** `active()`, under the name other editors give it: `isActive('link')`, `isActive('heading', 2)`. */
+  isActive(name: string, ...args: unknown[]): boolean
+  /** The attributes of a mark at the selection, or of the nearest node of a type around it (`{}` when there is none). */
+  getAttributes(name: string): Record<string, unknown>
   /** Adds a ProseMirror plugin, before the editor's own (its keys come first); returns how to remove it. */
   addPlugin(spec: PluginSpec<any>): () => void
   /** Adds a plugin made with `definePlugin()`, in its priority's place; returns how to remove it. */
@@ -149,8 +159,8 @@ const ALIASES: Record<string, string> = { bold: 'strong', italic: 'em', codeBloc
  * editor.on('update', ({ value }) => save(value))
  * @see https://clarusjs.com/guide/editor-composer#the-core
  */
-export function createEditorCore(options: EditorCoreOptions): EditorCore {
-  return makeCore(options)
+export function createEditorCore<X extends readonly Extension<any>[]>(options: EditorCoreOptions & { extensions: X }): EditorCore<CommandsOf<X>> {
+  return makeCore(options) as EditorCore<any>
 }
 
 /** The core, with createEditor()'s binding when it has one. @internal */
@@ -341,6 +351,25 @@ export function makeCore(options: EditorCoreOptions<any>, binding?: Binding): Ed
   }
   // read-only: no command runs (the toolbar's buttons disable, as can() says)
   const command = (name: string, args: unknown[]) => (editable ? commands[name]?.(...args) : undefined)
+  // A chain's commands share one transaction: each sees the state as the ones before left it (Tiptap's chainable
+  // state). dry: only asked (can().chain()), as each command's check against the state now.
+  const chain = (dry?: boolean) => {
+    const steps: (Command | undefined)[] = []
+    let focus = false
+    const self: any = new Proxy({}, {
+      get: (_, name: string) => name === 'then' ? undefined : name === 'focus' ? () => ((focus = true), self) : name === 'run' ? () => {
+        const tr = view.state.tr
+        const state = Object.create(view.state, { tr: { get: () => tr }, doc: { get: () => tr.doc }, selection: { get: () => tr.selection }, storedMarks: { get: () => tr.storedMarks } })
+        if (!steps.every((c) => c?.(state, dry ? undefined : () => {}, view))) return false
+        if (!dry && (tr.docChanged || tr.selectionSet || tr.storedMarksSet)) view.dispatch(tr)
+        if (!dry && focus) view.focus()
+        return true
+      } : (...args: unknown[]) => (steps.push(command(name, args)), self),
+    })
+    return self
+  }
+  // a command's name (bold, bulletList) or a type's (strong, bullet_list), for active() and getAttributes()
+  const typeName = (name: string) => ALIASES[name] ?? (schema.marks[name] || schema.nodes[name] ? name : name.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase()))
 
   // The plugins around the editor's own: addPlugin's (the latest first), then use()'s before-editor ones, in the order
   // used; use()'s after-editor ones after them (#1515).
@@ -402,12 +431,28 @@ export function makeCore(options: EditorCoreOptions<any>, binding?: Binding): Ed
     view,
     schema,
     run: (name, ...args) => command(name, args)?.(view.state, view.dispatch, view) ?? false,
-    can: (name, ...args) => command(name, args)?.(view.state) ?? false,
+    can: ((name?: string, ...args: unknown[]) => name === undefined
+      ? new Proxy({}, { get: (_, n: string) => n === 'chain' ? () => chain(true) : (...a: unknown[]) => core.can(n, ...a) })
+      : command(name, args)?.(view.state) ?? false) as EditorCore['can'],
+    commands: Object.fromEntries(Object.keys(commands).map((name) => [name, (...args: unknown[]) => core.run(name, ...args)])),
+    chain: () => chain(),
+    isActive: (name, ...args) => core.active(name, ...args),
+    getAttributes(name) {
+      const n = typeName(name)
+      const { $from, from, to, empty } = view.state.selection
+      const mark = schema.marks[n]
+      if (mark) {
+        let found = mark.isInSet(empty ? view.state.storedMarks ?? $from.marks() : [])
+        if (!empty) view.state.doc.nodesBetween(from, to, (node) => { found ??= mark.isInSet(node.marks) })
+        return { ...found?.attrs }
+      }
+      for (let d = $from.depth; d >= 0; d--) if ($from.node(d).type.name === n) return { ...$from.node(d).attrs }
+      return {}
+    },
     active(name, ...args) {
       // an extension's own state first (#1140)
       if (actives[name]) return actives[name]!(view.state, ...args)
-      // a command's name (bold, bulletList) or a type's (strong, bullet_list)
-      const n = ALIASES[name] ?? (schema.marks[name] || schema.nodes[name] ? name : name.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase()))
+      const n = typeName(name)
       const { $from, from, to, empty } = view.state.selection
       const mark = schema.marks[n]
       if (mark) return empty ? !!mark.isInSet(view.state.storedMarks ?? $from.marks()) : view.state.doc.rangeHasMark(from, to, mark)

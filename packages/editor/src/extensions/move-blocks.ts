@@ -43,7 +43,7 @@ const caretBlock = ({ selection }: EditorState) =>
  * click or Enter calls `onHandle(pos)` (a block menu of your own).
  * @see https://clarusjs.com/guide/editor-composer#blocks
  */
-export function moveBlocks(options: { handle?: boolean; onHandle?: (pos: number, view: EditorView) => void } = {}): Extension {
+export function moveBlocks(options: { handle?: boolean; onHandle?: (pos: number, view: EditorView) => void } = {}) {
   return defineExtension({
     name: 'moveBlocks',
     commands: () => ({ moveBlockUp: () => move(-1), moveBlockDown: () => move(1) }),

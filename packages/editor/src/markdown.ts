@@ -7,8 +7,8 @@ import { buildSchema } from './core/schema.ts'
 
 export type { MarkdownWriter }
 
-const schemas = new WeakMap<Extension[], Schema>()
-const schemaOf = (extensions: Extension[]) => {
+const schemas = new WeakMap<readonly Extension<any>[], Schema>()
+const schemaOf = (extensions: readonly Extension<any>[]) => {
   let s = schemas.get(extensions)
   if (!s) schemas.set(extensions, (s = buildSchema(extensions)))
   return s
@@ -78,7 +78,7 @@ function block(node: Node): string {
  * const prompt = toMarkdown(message.body, richTextExtensions())
  * @see https://clarusjs.com/guide/editor-composer#markdown
  */
-export function toMarkdown(value: Node | object | string, extensions: Extension[]): string {
+export function toMarkdown(value: Node | object | string, extensions: readonly Extension<any>[]): string {
   const doc = typeof value === 'object' && value !== null && 'nodeSize' in value ? (value as Node) : schemaOf(extensions).nodeFromJSON(typeof value === 'string' ? JSON.parse(value) : value)
   return writer.blocks(doc)
 }

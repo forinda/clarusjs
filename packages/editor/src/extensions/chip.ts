@@ -56,7 +56,7 @@ function parseRuleOf(name: string, render: (attrs: Attrs) => DOMOutputSpec, name
  * const tag = chip({ name: 'tag', attrs: { id: {}, label: {} }, text: (a) => '#' + a.label })
  * @see https://clarusjs.com/guide/editor-composer#chips
  */
-export function chip(options: ChipOptions): Extension {
+export function chip(options: ChipOptions) {
   const { name, text } = options
   const names = Object.keys(options.attrs)
   const render = options.render ?? ((a: Attrs) => ['span', { 'data-chip': name, ...Object.fromEntries(names.map((n) => [`data-${n}`, String(a[n])])) }, text(a)])

@@ -14,8 +14,8 @@ import type { Format } from './core/plain-text.ts'
 export type { Format }
 
 const BASE = [base]
-const schemas = new WeakMap<Extension[], Schema>()
-const schemaOf = (extensions: Extension[]) => {
+const schemas = new WeakMap<readonly Extension<any>[], Schema>()
+const schemaOf = (extensions: readonly Extension<any>[]) => {
   let s = schemas.get(extensions)
   if (!s) schemas.set(extensions, (s = buildSchema(extensions)))
   return s
@@ -80,7 +80,7 @@ function renderProblem(doc: Node): string | undefined {
  * if (!result.ok) return new Response(result.error, { status: 422 })
  * @see https://clarusjs.com/guide/editor-composer#on-the-server
  */
-export function validate(value: string | object, extensions: Extension[], options: { format?: Format; maxLength?: number } = {}): { ok: true; doc: object } | { ok: false; error: string } {
+export function validate(value: string | object, extensions: readonly Extension<any>[], options: { format?: Format; maxLength?: number } = {}): { ok: true; doc: object } | { ok: false; error: string } {
   let doc: Node
   const schema = schemaOf(extensions)
   try {
@@ -105,7 +105,7 @@ export function validate(value: string | object, extensions: Extension[], option
  * length(json) // 3 for "👨‍👩‍👧ab"
  * @see https://clarusjs.com/guide/editor-composer#limits
  */
-export function length(value: object, extensions: Extension[] = BASE): number {
+export function length(value: object, extensions: readonly Extension<any>[] = BASE): number {
   return docLength(Node.fromJSON(schemaOf(extensions), value))
 }
 
@@ -152,7 +152,7 @@ function nodeHTML(node: Node): string {
  * const html = renderHTML(message.body, composerExtensions())
  * @see https://clarusjs.com/guide/editor-composer#on-the-server
  */
-export function renderHTML(value: string | object, extensions: Extension[], options: { format?: Format } = {}): string {
+export function renderHTML(value: string | object, extensions: readonly Extension<any>[], options: { format?: Format } = {}): string {
   const doc = parse(value, schemaOf(extensions), options.format ?? 'json')
   let html = ''
   doc.forEach((child) => { html += nodeHTML(child) })

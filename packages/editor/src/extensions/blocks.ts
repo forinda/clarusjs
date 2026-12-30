@@ -23,7 +23,9 @@ const depthOf = (state: EditorState, type: NodeType | undefined) => {
   return -1
 }
 
-const headings = new Map<string, Extension>()
+/** heading()'s extension: its commands typed. */
+type HeadingExtension = Extension<{ heading: (level?: number) => Command; paragraph: () => Command }>
+const headings = new Map<string, HeadingExtension>()
 /**
  * Headings, `<h1>` to `<h6>`, of the levels given (1 to 3 by default; a level outside them is refused, by the
  * server too): the commands `heading(level)` and `paragraph()`, Mod-Alt-<level>, and `## ` as you type.
@@ -31,7 +33,7 @@ const headings = new Map<string, Extension>()
  * editor(el, { extensions: [base, heading({ levels: [2, 3] }), markdownShortcuts] })
  * @see https://clarusjs.com/guide/editor-composer#blocks
  */
-export function heading(options: { levels?: number[] } = {}): Extension {
+export function heading(options: { levels?: number[] } = {}): HeadingExtension {
   const levels = [...new Set(options.levels ?? [1, 2, 3])].filter((l) => l >= 1 && l <= 6).sort()
   const key = levels.join()
   let ext = headings.get(key)

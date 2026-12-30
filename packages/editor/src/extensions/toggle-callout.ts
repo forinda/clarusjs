@@ -99,7 +99,7 @@ const EMOJI = ['💡', '📌', '⚠️', '✅']
  * callout({ emoji: '💡', pick: (current, set, button) => openEmojiPicker(button, set) })
  * @see https://clarusjs.com/guide/editor-composer#blocks
  */
-export function callout(options: { emoji?: string; pick?: (current: string, set: (emoji: string) => void, button: HTMLElement) => void } = {}): Extension {
+export function callout(options: { emoji?: string; pick?: (current: string, set: (emoji: string) => void, button: HTMLElement) => void } = {}) {
   const emoji = options.emoji ?? EMOJI[0]!
   return defineExtension({
     name: 'callout',
