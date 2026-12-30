@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A lint finding links to its rule's explanation in the problems panel (`img-alt` → clarusjs.com/errors/CL0083); its code stays the rule's name. The bundled compiler gives every built-in lint rule a code (`CL0080`…`CL0098`) (#2076).
 - The problems panel shows a coded error or warning's code (`CL0028`), linked to the page that explains it; a lint finding keeps its rule's name. The bundled compiler gives its script and style errors and warnings codes too (`CL0059`…`CL0079`), so every error it reports has one (#2076).
 - A component whose root is a `<fragment>` or a lone `<slot />` is told it renders no element, not to "wrap these in one" (#2099).
 - A project that maps `~` itself (`"~/*": ["./src/client/*"]` in tsconfig `paths`) gets its own mapping in go-to-definition and the other features that follow an `@import`, instead of the built-in `~/` → `src/` (#2096).

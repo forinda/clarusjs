@@ -53,7 +53,7 @@ test('a compile error lint also reports (#810: one-root) is shown once, as lint\
 test('#304: lint findings are warnings at their place, tagged with their rule; an ignore comment skips one', async () => {
   const { project, file } = await setup()
   const found = diagnosticsFor(project, file, '<p>\n  <img src="/a.png" />\n</p>\n')
-  expect(found).toEqual([{ range: { start: { line: 1, character: 2 }, end: { line: 1, character: 3 } }, message: expect.stringContaining('<img> without alt'), severity: 2, code: 'img-alt', source: 'clarusjs' }])
+  expect(found).toEqual([{ range: { start: { line: 1, character: 2 }, end: { line: 1, character: 3 } }, message: expect.stringContaining('<img> without alt'), severity: 2, code: 'img-alt', codeDescription: { href: 'https://clarusjs.com/errors/CL0083' }, source: 'clarusjs' }])
   expect(diagnosticsFor(project, file, '{{-- clarusjs-ignore img-alt --}}\n<img src="/a.png" />\n')).toEqual([])
 })
 
