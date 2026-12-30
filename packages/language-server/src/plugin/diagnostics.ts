@@ -76,13 +76,25 @@ const sameAt = (a: Diagnostic, b: Diagnostic): boolean => a.message === b.messag
 /** The lint findings on the lines of `range` that have a fix, as quick fixes. */
 export function quickFixes(project: Project, path: string, text: string, range: Range): CodeAction[] {
   let found
-  try { found = lintOf(project, path, text) } catch { return [] }
+  try { found = lintOf(project, path, text) } catch (err) { return errorFix(project, path, text, range, err) }
   return found.flatMap((m) => {
     const fix = (m as { fix?: { start: number; end: number; text: string } }).fix
     if (!fix || m.line - 1 < range.start.line || m.line - 1 > range.end.line) return []
     const edit = { range: { start: positionAt(text, fix.start), end: positionAt(text, fix.end) }, newText: fix.text }
     return [{ title: `Fix ${m.rule} (clarusjs)`, kind: 'quickfix', diagnostics: [lintDiagnostic(m)], edit: { changes: { [URI.file(path).toString()]: [edit] } } }]
   })
+}
+
+/**
+ * A template error's certain fix (#2076 P4: a repeated import), as a quick fix: lint can't run on a file that doesn't
+ * parse, so this is the one it has. A project's older clarusjs gives errors without fixes.
+ */
+function errorFix(project: Project, path: string, text: string, range: Range, err: unknown): CodeAction[] {
+  if (!(err instanceof project.compiler.ClarusError)) return []
+  const e = err as InstanceType<typeof project.compiler.ClarusError> & { fix?: { start: number; end: number; text: string }[] }
+  if (!e.fix?.length || e.line - 1 < range.start.line || e.line - 1 > range.end.line) return []
+  const edits = e.fix.map((f) => ({ range: { start: positionAt(text, f.start), end: positionAt(text, f.end) }, newText: f.text }))
+  return [{ title: `Fix ${e.code ?? 'it'} (clarusjs)`, kind: 'quickfix', diagnostics: [diagnostic(e, 1)], edit: { changes: { [URI.file(path).toString()]: edits } } }]
 }
 
 /**
@@ -101,14 +113,20 @@ function lintDiagnostic(m: { rule: string; code?: string; message: string; line:
  * A located compiler error or warning (1 error, 2 warning) as a diagnostic: its message without the location, and its
  * code linked to the page that explains it (#2076). A project's older clarusjs gives errors without codes.
  */
-function diagnostic(err: { message: string; file: string; line: number; column: number; code?: string }, severity: 1 | 2): Diagnostic {
+function diagnostic(err: { message: string; file: string; line: number; column: number; code?: string; related?: { file: string; line: number; column: number; label: string }[] }, severity: 1 | 2): Diagnostic {
   const start = fromLineColumn(err.line, err.column)
+  // Its other places (#2076 P4), such as where a name was first declared
+  const related = err.related?.map((r) => {
+    const at = fromLineColumn(r.line, r.column)
+    return { location: { uri: URI.file(r.file).toString(), range: { start: at, end: { line: at.line, character: at.character + 1 } } }, message: r.label }
+  })
   return {
     range: { start, end: { line: start.line, character: start.character + 1 } },
     message: err.message.slice(`${err.file}:${err.line}:${err.column} `.length),
     severity,
     source: 'clarusjs',
     ...(err.code ? { code: err.code, codeDescription: { href: `https://clarusjs.com/errors/${err.code}` } } : {}),
+    ...(related?.length ? { relatedInformation: related } : {}),
   }
 }
 

@@ -94,11 +94,16 @@ export function createMcp(options: McpOptions): { handle(message: unknown): Prom
       async run(args) {
         const run = await runClarus(['check', rootOf(args), '--json'], options.cwd)
         if (run.stopped) return reply(run.stderr, true) // what it printed before that is partial, even if it parses
-        // id and url: a coded error's (#2076), as `clarusjs check` gives them since 0.44.4
-        let diagnostics: { file: string; line: number; column: number; severity: string; code: string; message: string; id?: string; url?: string }[]
+        // id and url: a coded error's (#2076), and related and fix (#2076 P4), as `clarusjs check` gives them since 0.44.4
+        let diagnostics: { file: string; line: number; column: number; severity: string; code: string; message: string; id?: string; url?: string; related?: { file: string; line: number; column: number; label: string }[]; fix?: unknown[] }[]
         try { diagnostics = JSON.parse(run.stdout) } catch { return reply(run.stderr || run.stdout || 'clarusjs check failed', true) }
         if (!diagnostics.length) return reply('No errors.')
-        const lines = diagnostics.map((d) => `${d.file}:${d.line}:${d.column} ${d.severity} ${d.code}: ${d.message}` + (d.id && d.url ? `\n  ${d.id}: explain with code ${d.id}, or ${d.url}` : ''))
+        const lines = diagnostics.map((d) => [
+          `${d.file}:${d.line}:${d.column} ${d.severity} ${d.code}: ${d.message}`,
+          ...(d.related ?? []).map((r) => `  note: ${r.label}, ${r.file}:${r.line}:${r.column}`),
+          ...(d.fix?.length ? ['  fix: npx clarusjs check --fix applies it'] : []),
+          ...(d.id && d.url ? [`  ${d.id}: explain with code ${d.id}, or ${d.url}`] : []),
+        ].join('\n'))
         const errors = diagnostics.filter((d) => d.severity === 'error').length
         return reply(`${lines.join('\n')}\n\n${errors} errors, ${diagnostics.length - errors} warnings`, errors > 0)
       },
