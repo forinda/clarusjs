@@ -187,3 +187,17 @@ test('a canSend that reads the editor: no recursion in get(), and createEditor()
   signals.view.dispatch(signals.view.state.tr.insertText('a'))
   expect(signals.sendable.get()).toBe(true)
 })
+
+test("a plugin's change callback that sets the value: the change is told after the one it came from", async () => {
+  const { definePlugin } = await import('../src/core/plugin.ts')
+  const ed = core({ value: '<p>ok</p>' })
+  ed.use(definePlugin<EditorCore>({ change(editor, { doc }) { if (doc && String(editor.get().value).includes('X')) editor.setValue('<p>ok</p>') } }))
+  const updates: unknown[] = []
+  const states: string[] = []
+  ed.on('update', ({ value }) => updates.push(value))
+  ed.on('transaction', ({ state }) => states.push(state.doc.textContent))
+  ed.view.dispatch(ed.view.state.tr.insertText('X', 1))
+  expect(updates).toEqual(['<p>Xok</p>', '<p>ok</p>'])
+  expect(states).toEqual(['Xok', 'ok'])
+  expect(ed.get().value).toBe('<p>ok</p>')
+})
