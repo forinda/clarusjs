@@ -1,4 +1,5 @@
 // Syntax tree → IR: static HTML chunks, holes (reactive or not), child components, events. Build-time checks live here.
+import type { Code } from './codes.ts'
 import { modifierError, splitEvent, targetWarning } from './events.ts'
 import { extendedAttrs, propertyOf } from './element-attrs.ts'
 import { parseExpressionAt } from 'acorn'
@@ -228,35 +229,35 @@ const iconBodies = new WeakMap<object, string>()
 export function lower(parsed: ParsedFile, file: string, source: string, options: { collapseWhitespace?: boolean; icon?: IconResolver; base?: string; passedBound?: string[] | '*'; passable?: WeakSet<object> } = {}): ComponentIR {
   // Vite's base for root-relative URL attributes; none at '/' (the output is then exactly as without one).
   const base = options.base && options.base !== '/' ? options.base : undefined
-  const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
+  const fail = (code: Code | undefined, text: string, at: number): never => { throw new ClarusError(text, file, source, at, code) }
   // $attrs is @attrs's own name: a top-level binding of it in the script (an import too) would be declared twice
   if (parsed.attrs?.name === '$attrs' && parsed.script) {
     let declared: ReturnType<typeof scriptDeclarations> = []
     try { declared = scriptDeclarations(parsed.script.code) } catch { /* the script's own error comes later, located */ }
     // a var in a block or a loop head is hoisted to the component's scope too (not one inside a nested function)
     const at = declared.find((d) => d.name === '$attrs')?.start ?? (hoistsVar(parsed.script.code, '$attrs') ? parsed.script.code.indexOf('$attrs') : undefined)
-    if (at !== undefined) fail('$attrs is the attributes @attrs takes: name this binding otherwise', parsed.script.start + at)
+    if (at !== undefined) fail('CL0027', '$attrs is the attributes @attrs takes: name this binding otherwise', parsed.script.start + at)
   }
   preloadAssets(parsed)
   // An inner @for's $index on an outer loop's list (#585): the wrong row, silently.
   const outer = outerIndexIn(parsed.nodes)
-  if (outer) fail(outer.message, outer.start)
+  if (outer) fail(undefined, outer.message, outer.start) // the script analysis's, coded with script.ts (#2076 phase 3)
   const split = parsed.script ? splitImports(parsed.script.code, file, source, parsed.script.start) : { imports: [], body: '' }
   // let: off while a fill that receives data inside an island is lowered, as plain server HTML (#472).
   let stateful = isIsland(parsed, file, source)
   const island = stateful // stateful is off while a fill that receives data is lowered; this stays (#1990 review)
   // A component sends its events from its script (#442).
-  if (parsed.events.length && !parsed.script) fail('@event needs a <script> that sends it with emit(\'name\', value)', parsed.events[0]!.start)
+  if (parsed.events.length && !parsed.script) fail('CL0028', '@event needs a <script> that sends it with emit(\'name\', value)', parsed.events[0]!.start)
   // Context (#465): an island has no incoming context in the browser, so it can't read any yet.
   // ponytail: lift by serializing the island's incoming context into its props.
   // An island's context is written into the page: only through a public typed key, which says the provider allows it.
-  if (stateful) for (const c of parsed.contexts) if (!c.key) fail(`context "${c.name}" is read in an island (a component with a <script> or @model), where its value is written into the page: read it through a typed key made public for that, contextKey<T>('${c.name}', { public: true }), or read it in a component without a script`, c.start)
+  if (stateful) for (const c of parsed.contexts) if (!c.key) fail('CL0029', `context "${c.name}" is read in an island (a component with a <script> or @model), where its value is written into the page: read it through a typed key made public for that, contextKey<T>('${c.name}', { public: true }), or read it in a component without a script`, c.start)
   // (a context named as an input: parse.ts, with every name declared twice, #1915)
   const warnings: ClarusError[] = []
   const ss = parsed.serverScript
   // ponytail: not in an island yet: its names would be gone when the island re-renders in the browser. Lift it when
   // islands can take server values as props automatically.
-  if (ss && stateful) fail('<script server> runs on the server only, and this component is an island (it has a <script> or a @model input): load the data in a parent, or in a page\'s <script server>, and pass it to the island as props', ss.tag)
+  if (ss && stateful) fail('CL0029', '<script server> runs on the server only, and this component is an island (it has a <script> or a @model input): load the data in a parent, or in a page\'s <script server>, and pass it to the island as props', ss.tag)
   const server = ss ? serverScriptParts(ss.code, file, source, ss.start) : undefined
   // This component's @model inputs: fields bound to them take their path from the parent (see modelPath).
   const modelNames = new Set(parsed.inputs.filter((i) => i.model).map((i) => i.name))
@@ -288,7 +289,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   }
   // #1131: the script's own state, derived or shared where the compiler needs the runtime's
   const shadow = parsed.script ? runtimeShadow(parsed.script.code, split.imports, inputNames.size > 0) : undefined
-  if (shadow) fail(shadow.message, parsed.script!.start + shadow.start)
+  if (shadow) fail(undefined, shadow.message, parsed.script!.start + shadow.start)
   // defAttrs()'s variable (or $attrs) in an island: an input too, set again when a parent re-renders it.
   if (stateful && !server && parsed.attrs && !signals.has(parsed.attrs.name)) {
     signals.set(parsed.attrs.name, 'input')
@@ -304,15 +305,15 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
    * form = { ...form, name: value }, and `rows[$index].name` gives rows = rows.map((r, i) => i === $index ? … : r).
    */
   const writeBack = (path: string, value: string, name: string, at: number): string => {
-    if (!stateful) fail(`[(${name})] needs a <script> with state to write back to`, at)
-    const invalid = () => fail(`[(${name})] needs a variable or a property path (form.name, rows[$index].name) to write back to, not "${path}"`, at)
+    if (!stateful) fail('CL0028', `[(${name})] needs a <script> with state to write back to`, at)
+    const invalid = () => fail('CL0030', `[(${name})] needs a variable or a property path (form.name, rows[$index].name) to write back to, not "${path}"`, at)
     const parsed = pathSegments(path) ?? invalid()
     const { root, segments } = parsed
     if (loopNames.has(root)) {
       const added: string[] = []
       const row = rowPath(root, added)
       const like = row === undefined ? `rows[$index].name` : row + path.slice(root.length)
-      fail(`[(${name})] can't write back to the row variable "${root}": bind the list by index, like [(${name})]="${like}"${added.length ? `, with ${added.join(', ')} on the outer @for` : ''}`, at)
+      fail('CL0030', `[(${name})] can't write back to the row variable "${root}": bind the list by index, like [(${name})]="${like}"${added.length ? `, with ${added.join(', ')} on the outer @for` : ''}`, at)
     }
     // #1299: into a state, a shared store or a model, the path assigned as written: compiled as a path write (a copy
     // along the path, nothing else copied).
@@ -345,9 +346,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // #883 S4: as [(x)] on a row name (see writeBack). ownRowNames: the row names a handler hasn't declared for itself.
   const ownRowNames = (handler: string) => { const own = scriptNames(handler); return new Set([...loopNames].filter((n) => !own.has(n))) }
   const rowWrite = (name: string, at: number): never =>
-    fail(`a handler can't write to the row variable "${name}": that changes this row's copy, not the list, so the list's next update undoes it. Change the list instead, by $index or by key (rows = rows.map(…))`, at)
+    fail('CL0032', `a handler can't write to the row variable "${name}": that changes this row's copy, not the list, so the list's next update undoes it. Change the list instead, by $index or by key (rows = rows.map(…))`, at)
   const readOnly = (name: string, at: number): never =>
-    fail(`${inScript(name) ? `prop ${name} is read-only: props` : `@input ${name} is read-only: inputs`} belong to the parent. Copy it to change it here: let local = state(${name})`, at)
+    fail('CL0032', `${inScript(name) ? `prop ${name} is read-only: props` : `@input ${name} is read-only: inputs`} belong to the parent. Copy it to change it here: let local = state(${name})`, at)
   if (parsed.script && inputNames.size) for (const w of writesTo(parsed.script.code, inputNames)) readOnly(w.name, parsed.script.start + w.start)
   // State changed in place (items.push(x), form.a = 1) notifies nothing, so the page doesn't update (#350): a warning
   // with the copy to write, in the script here and in event handlers below.
@@ -359,14 +360,14 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   const lens = split.imports.flatMap((imp) => importedAs(imp.text, 'clarusjs/runtime')).find((x) => x.name === 'lens')
   if (lens && parsed.script) for (const l of lensesOfState(split.body, lens.name, writable)) {
     const store = signals.get(l.name) === 'shared' && sharedStore(split.body, l.name)
-    fail(store
+    fail('CL0045', store
       ? `lens() takes a store, and ${l.name} is this island's name for one: lens the store itself, let part = shared(lens(${store}, ${l.keys}))`
       : `lens() takes a store (a signal from a .ts module), and ${l.name} is this island's own state: read and write the part directly (${l.path} = …)`, parsed.script.start + l.start)
   }
   if (parsed.script) for (const m of mutationsOf(parsed.script.code, stateNames, undefined, writable)) warnings.push(new ClarusError(m.message, file, source, parsed.script.start + m.start))
   for (const d of parsed.dataImports) {
     // In an island the import is bundled for the browser, like a script import.
-    if (stateful && d.from.startsWith('node:')) fail(`\`${d.from}\` can't be imported in an island: its imports are bundled for the browser`, d.start)
+    if (stateful && d.from.startsWith('node:')) fail('CL0029', `\`${d.from}\` can't be imported in an island: its imports are bundled for the browser`, d.start)
     if (stateful) for (const name of importNames(d.clause)) scriptScope.add(name)
   }
   const components = new Set(parsed.imports.map((i) => i.name))
@@ -395,7 +396,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     const root = pathSegments(path)?.root
     if (!engineScope || !root) return
     if (engineScope.root === null) engineScope.root = root
-    else if (engineScope.root !== root) fail(`fields under [engine] bind one object: found ${engineScope.root} and ${root}`, at)
+    else if (engineScope.root !== root) fail('CL0030', `fields under [engine] bind one object: found ${engineScope.root} and ${root}`, at)
   }
   let blockCount = 0
   let forCount = 0
@@ -510,7 +511,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     checkExpr(expr, file, source, at)
     const found = source.indexOf(expr, at)
     for (const w of writesTo(expr, new Set([...scriptScope, ...loopNames, ...row, ...parsed.inputs.map((i) => i.name)]), true)) {
-      fail(`this expression writes ${w.name}: a template expression runs at every render, so it can only read. Change ${w.name} in an event handler or an effect()`, (found === -1 ? at : found) + w.start)
+      fail('CL0032', `this expression writes ${w.name}: a template expression runs at every render, so it can only read. Change ${w.name} in an event handler or an effect()`, (found === -1 ? at : found) + w.start)
     }
   }
 
@@ -525,7 +526,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // A block in raw text (#842): its markers would be literal text in an island, so the browser can't find them. An SVG
   // <style> is parsed as markup, so they stay Comment nodes there ({{ }} holes in it are still refused, as CSS).
   const blockInRawText = (kind: string, rawText: string | undefined, at: number) => {
-    if (stateful && rawText && !(inSvg && rawText === 'style')) fail(`@${kind} inside <${rawText}> is not supported in an interactive component (raw text can't hold the block's update markers): ${RAW_TEXT_INSTEAD[rawText] ?? 'compute it on the server'}`, at)
+    if (stateful && rawText && !(inSvg && rawText === 'style')) fail('CL0033', `@${kind} inside <${rawText}> is not supported in an interactive component (raw text can't hold the block's update markers): ${RAW_TEXT_INSTEAD[rawText] ?? 'compute it on the server'}`, at)
   }
   // Rows straight inside <table> (#842): the HTML parser moves them into a <tbody> of its own, away from the markers an
   // island's block puts around them. parentTag: the element being lowered into; viaBlock: the block in between, if any.
@@ -556,12 +557,12 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
 
   function visit(node: TemplateNode, rawText?: string): void {
     if (node.type === 'text') return emitStatic(text(node.value))
-    if (node.type === 'fill') return fail('@slot only works directly inside a component tag', node.start)
+    if (node.type === 'fill') return fail('CL0034', '@slot only works directly inside a component tag', node.start)
     if (node.type === 'if') {
       const tr = node.transition
       if (tr) {
         // The wrapper only does something in the browser: a component without an island has no code there.
-        if (!stateful) fail('@transition runs in the browser: this component needs a <script> or a @model input (an island)', tr.start)
+        if (!stateful) fail('CL0028', '@transition runs in the browser: this component needs a <script> or a @model input (an island)', tr.start)
         if (tr.name !== null) readExpr(tr.name, tr.nameStart)
         if (tr.options !== null) readExpr(tr.options, tr.optionsStart)
       }
@@ -594,7 +595,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         if (node.placeholder) {
           const lazy = new Set(parsed.imports.filter((x) => x.lazy).map((x) => x.name))
           const holds = (nodes: TemplateNode[]): boolean => nodes.some((c) => (c.type === 'element' && lazy.has(c.tag)) || ('children' in c && Array.isArray(c.children) && holds(c.children as TemplateNode[])) || (c.type === 'if' && c.branches.some((x) => holds(x.children))))
-          if (!stateful || !node.branches.some((x) => holds(x.children))) fail('@placeholder shows in an island while a branch\'s lazy children load: this @if has none (import one with ?lazy)', node.placeholder.start)
+          if (!stateful || !node.branches.some((x) => holds(x.children))) fail('CL0037', '@placeholder shows in an island while a branch\'s lazy children load: this @if has none (import one with ?lazy)', node.placeholder.start)
           placeholder = []
           out = placeholder
           scopeKey = `${block}.${node.branches.length}`
@@ -612,7 +613,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     if (node.type === 'await') {
       const tr = node.transition
       if (tr) {
-        if (!stateful) fail('@transition runs in the browser: this component needs a <script> or a @model input (an island)', tr.start)
+        if (!stateful) fail('CL0028', '@transition runs in the browser: this component needs a <script> or a @model input (an island)', tr.start)
         if (tr.name !== null) readExpr(tr.name, tr.nameStart)
         if (tr.options !== null) readExpr(tr.options, tr.optionsStart)
       }
@@ -641,7 +642,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     if (node.type === 'for') {
       const tr = node.transition
       if (tr) {
-        if (!stateful) fail('@transition runs in the browser: this component needs a <script> or a @model input (an island)', tr.start)
+        if (!stateful) fail('CL0028', '@transition runs in the browser: this component needs a <script> or a @model input (an island)', tr.start)
         if (tr.name !== null) readExpr(tr.name, tr.nameStart)
         if (tr.options !== null) readExpr(tr.options, tr.optionsStart)
       }
@@ -654,7 +655,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       // the row: an error (since 0.38; clarusjs migrate renames them). A loop that renders only on the server has no such
       // row, so its names stay free.
       if (stateful) for (const [name, start] of [[node.item.trim(), node.itemStart], ...node.aliases.map((x) => [x.name, x.start])] as [string, number][]) {
-        if (name.startsWith('__cl_')) fail(`"${name}": names starting with __cl_ are the compiler's in an island's @for: rename it, or run clarusjs migrate`, start)
+        if (name.startsWith('__cl_')) fail('CL0026', `"${name}": names starting with __cl_ are the compiler's in an island's @for: rename it, or run clarusjs migrate`, start)
       }
       const parent = out
       const parentScope = scopeKey
@@ -667,25 +668,25 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         inBlock('for', node.start, () => children.forEach((child) => visit(child, rawText)))
         return list
       }
-      if (node.track !== null && referencesNames(node.track, new Set([...FOR_IMPLICIT.filter((x) => x !== '$index'), ...node.aliases.filter((a) => a.of !== '$index').map((a) => a.name)]))) fail('track can use the item and $index, not $count, $first, $last, $even or $odd (a key must not change when the list grows)', node.trackStart)
+      if (node.track !== null && referencesNames(node.track, new Set([...FOR_IMPLICIT.filter((x) => x !== '$index'), ...node.aliases.filter((a) => a.of !== '$index').map((a) => a.name)]))) fail('CL0016', 'track can use the item and $index, not $count, $first, $last, $even or $odd (a key must not change when the list grows)', node.trackStart)
       // A key that doesn't read the row (#842): every row gets the same one (a function, `track byId`, is never called).
       if (node.track !== null) {
         const t = node.track
         const kind = exprKind(t)
         const item = node.item.trim()
-        if (kind === 'ArrowFunctionExpression' || kind === 'FunctionExpression') fail(`track takes the row's key, not a function: name the key, track ${item}.id, or call a function with the row, track key(${item})`, node.trackStart)
+        if (kind === 'ArrowFunctionExpression' || kind === 'FunctionExpression') fail('CL0016', `track takes the row's key, not a function: name the key, track ${item}.id, or call a function with the row, track key(${item})`, node.trackStart)
         if (!referencesNames(t, new Set([item, '$index', ...node.aliases.filter((a) => a.of === '$index').map((a) => a.name)]))) {
-          fail(`track ${t} doesn't read the row (${item} or $index), so every row would get the same key: ${kind === 'Identifier' ? `call it with the row, track ${t}(${item}), or ` : ''}name the row's key, track ${item}.id`, node.trackStart)
+          fail('CL0016', `track ${t} doesn't read the row (${item} or $index), so every row would get the same key: ${kind === 'Identifier' ? `call it with the row, track ${t}(${item}), or ` : ''}name the row's key, track ${item}.id`, node.trackStart)
         }
       }
-      if (block >= 0 && node.track === null) warnings.push(new ClarusError('@for without track: rows are matched by position, so a row\'s state moves to another item when the list changes order; add track item.id (or another unique key)', file, source, node.start))
+      if (block >= 0 && node.track === null) warnings.push(new ClarusError('@for without track: rows are matched by position, so a row\'s state moves to another item when the list changes order; add track item.id (or another unique key)', file, source, node.start, 'CL0038'))
       // #845 N4: kept by position, an outer row gets another item when the list changes order, and its inner @for finds
       // none of its keys: every inner row is rebuilt (reverse 100 groups of 100: 50,000 nodes added and 50,000 removed).
       if (block >= 0 && node.track !== null && ['$index', ...node.aliases.filter((x) => x.of === '$index').map((x) => x.name)].includes(unwrapped(node.track))) {
         const inner = forIn(node.children)
         if (inner) {
           const item = node.item.trim()
-          warnings.push(new ClarusError(`@for tracked by $index keeps rows by position: when ${node.list.trim()} changes order, each row gets another ${item}, and its inner @for (over ${inner.list.trim()}) rebuilds every row it holds; track ${item} by a key of its own, track ${item}.id`, file, source, node.start))
+          warnings.push(new ClarusError(`@for tracked by $index keeps rows by position: when ${node.list.trim()} changes order, each row gets another ${item}, and its inner @for (over ${inner.list.trim()}) rebuilds every row it holds; track ${item} by a key of its own, track ${item}.id`, file, source, node.start, 'CL0038'))
         }
       }
       loops.push({ item: node.item.trim(), list: node.list, index: node.aliases.find((a) => a.of === '$index')?.name, track: node.track, aliases: node.aliases })
@@ -703,7 +704,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     if (node.type === 'expr') {
       readExpr(node.expr, node.start)
       if (node.json) {
-        if (stateful) fail('JSON-LD is rendered on the server: put it in a component with neither a <script> nor an @model (a layout or page)', node.start)
+        if (stateful) fail('CL0029', 'JSON-LD is rendered on the server: put it in a component with neither a <script> nor an @model (a layout or page)', node.start)
         out.push({ kind: 'hole', expr: node.expr, reactive: false, index: -1, json: true, at: node.start })
         return
       }
@@ -711,9 +712,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const reactive = reads && !head
       // CSS from data: escape() makes it safe for HTML, not for CSS, so no hole in any <style> (a layout's <head>, an
       // <svg>, a branch), as in a component's own.
-      if (rawText === 'style') fail(`{{ }} holes are not supported in a <style>: ${RAW_TEXT_INSTEAD.style}`, node.start)
+      if (rawText === 'style') fail('CL0024', `{{ }} holes are not supported in a <style>: ${RAW_TEXT_INSTEAD.style}`, node.start)
       // Raw text can't hold update markers (#778): say what to write instead.
-      if (reads && rawText) fail(`reactive {{ }} inside <${rawText}> is not supported in an interactive component (raw text can't hold update markers): ${RAW_TEXT_INSTEAD[rawText] ?? 'compute it on the server'}`, node.start)
+      if (reads && rawText) fail('CL0033', `reactive {{ }} inside <${rawText}> is not supported in an interactive component (raw text can't hold update markers): ${RAW_TEXT_INSTEAD[rawText] ?? 'compute it on the server'}`, node.start)
       out.push({ kind: 'hole', expr: rowReadsFor(node.expr), reactive, index: reactive ? holeCount++ : -1, at: node.start })
       return
     }
@@ -739,10 +740,10 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const paths: { name: string; expr: string }[] = []
       const listens: { name: string; handler: string }[] = []
       for (const a of node.attrs) {
-        if (a.kind === 'prop' && a.name === 'use') fail('[use] is for elements: put it on an element inside the component', a.start)
+        if (a.kind === 'prop' && a.name === 'use') fail('CL0042', '[use] is for elements: put it on an element inside the component', a.start)
         // [...]="props" (#406): every key a prop, first, so props written on the tag win.
         if (a.kind === 'prop' && a.name === '...') {
-          if (props.some((p) => p.name === '...')) fail('one [...] per element', a.start)
+          if (props.some((p) => p.name === '...')) fail('CL0043', 'one [...] per element', a.start)
           readExpr(a.expr, a.start)
           props.unshift({ name: '...', expr: a.expr })
           // A root that is a component takes what this one was passed (fallThrough in index.ts): its marks too, by the
@@ -766,7 +767,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
           // A bound one (#825 P1) is every class form folded into one (foldComponent in class-style.ts).
           if (a.kind === 'prop') { readExpr(a.expr, a.start); classExpr = a.expr }
           else if (a.kind === 'static' && typeof a.value === 'string') cls = a.value
-          else fail('class on a component is a value: class="…", or a bound [class]', a.start)
+          else fail('CL0042', 'class on a component is a value: class="…", or a bound [class]', a.start)
           continue
         }
         if (a.name === '__cl_passclass') { passClass = true; continue } // a root component takes this one's __cl_class (#826)
@@ -783,8 +784,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         }
         else if (a.kind === 'event') {
           // (change)="…": the child's @event change (#442), handled in this island with $event (the value) and $info.
-          if (!stateful) fail('event bindings need a <script> with state; this component is static', a.start)
-          if (a.name.includes('.')) fail(`(${a.name}): modifiers are for elements' DOM events; handle it in the handler`, a.start)
+          if (!stateful) fail('CL0028', 'event bindings need a <script> with state; this component is static', a.start)
+          if (a.name.includes('.')) fail('CL0042', `(${a.name}): modifiers are for elements' DOM events; handle it in the handler`, a.start)
           checkHandler(a.expr, file, source, a.start, signals)
           const found = source.indexOf(a.expr, a.start)
           for (const w of writesTo(a.expr, ownRowNames(a.expr))) rowWrite(w.name, (found === -1 ? a.start : found) + w.start)
@@ -802,9 +803,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         }
         else if (a.kind === 'static' && a.name === 'attach') {
           // When the island's code loads in the browser (see runtime/loader.ts).
-          if (typeof a.value !== 'string' || !ATTACH_MODES.includes(a.value)) fail(`attach must be one of ${ATTACH_MODES.join(', ')}`, a.start)
+          if (typeof a.value !== 'string' || !ATTACH_MODES.includes(a.value)) fail('CL0042', `attach must be one of ${ATTACH_MODES.join(', ')}`, a.start)
           attach = a.value as string
-        } else fail(`component <${node.tag}> only takes [prop], [(prop)] and (event) bindings and attach="…"`, a.start)
+        } else fail('CL0042', `component <${node.tag}> only takes [prop], [(prop)] and (event) bindings and attach="…"`, a.start)
       }
       // Content is rendered here, in this component's scope, and handed to the child for its slots.
       const hasContent = node.children.some((c) => c.type !== 'text' || c.value.trim())
@@ -831,7 +832,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const fills: { name: string; params?: string; index?: number; nodes: IRNode[] }[] = []
       for (const child of node.children) {
         if (child.type !== 'fill') continue
-        if (fills.some((f) => f.name === child.name)) fail(`slot "${child.name}" is filled twice`, child.start)
+        if (fills.some((f) => f.name === child.name)) fail('CL0034', `slot "${child.name}" is filled twice`, child.start)
         let nodes: IRNode[]
         if (child.params !== undefined) {
           slotParamsCheck(child.params, file, source, child.paramsStart!)
@@ -841,7 +842,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
           // when a region can re-run a fill function there.
           if (stateful) {
             const wired = wiredIn(child.children)
-            if (wired) fail(`a fill that receives data inside an island shows the data it receives: ${wired.what} would need that data in the browser, which isn't supported yet. Move it outside the @slot, or render this component outside the island`, wired.start)
+            if (wired) fail('CL0035', `a fill that receives data inside an island shows the data it receives: ${wired.what} would need that data in the browser, which isn't supported yet. Move it outside the @slot, or render this component outside the island`, wired.start)
             stateful = false
             nodes = lowerList(child.children)
             stateful = true
@@ -853,9 +854,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const rest = node.children.filter((c) => c.type !== 'fill')
       // Whitespace around @slot blocks is not content for the default slot.
       const children = rest.every((c) => c.type === 'text' && !c.value.trim()) ? [] : lowerList(rest)
-      if (children.length && fills.some((f) => f.name === 'default')) fail('the default slot is filled twice: by @slot(\'default\') and by content outside any @slot', node.start)
+      if (children.length && fills.some((f) => f.name === 'default')) fail('CL0034', 'the default slot is filled twice: by @slot(\'default\') and by content outside any @slot', node.start)
       scopeKey = parentScope
-      if (stateful && rendersNow && parsed.imports.some((x) => x.lazy && x.name === node.tag)) fail(`${node.tag} is imported with ?lazy, which in an island goes in an @if branch or outside blocks: an @${rendersNow === 'for' ? 'for row' : 'await branch'} renders at once. Import it without ?lazy`, node.start)
+      if (stateful && rendersNow && parsed.imports.some((x) => x.lazy && x.name === node.tag)) fail('CL0039', `${node.tag} is imported with ?lazy, which in an island goes in an @if branch or outside blocks: an @${rendersNow === 'for' ? 'for row' : 'await branch'} renders at once. Import it without ?lazy`, node.start)
       out.push({ kind: 'component', name: node.tag, props, ...(models.length ? { models } : {}), ...(listens.length ? { listens } : {}), children, fills, region, ...(attach ? { attach } : {}), ...(paths.length ? { paths } : {}), ...(cls ? { class: cls } : {}), ...(classExpr ? { classExpr } : {}), ...(passClass ? { passClass } : {}), ...(marks.length ? { marks } : {}), ...(given ? { given } : {}) })
       return
     }
@@ -864,17 +865,17 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       // #1263: directly in a @for row, a row template: its fill renders each row, in the browser through the fill's module
       const where = scopeKey?.startsWith('s') ? realScope : scopeKey
       const row = stateful && !!where && /^f\d+$/.test(where)
-      if (stateful && where !== undefined && !row) fail('in an island, <slot /> goes outside @if, @for and @await blocks and component content: the browser re-renders those, and slot content only exists on the server', node.start)
+      if (stateful && where !== undefined && !row) fail('CL0035', 'in an island, <slot /> goes outside @if, @for and @await blocks and component content: the browser re-renders those, and slot content only exists on the server', node.start)
       let name = 'default'
       const props: { name: string; expr: string }[] = []
       for (const a of node.attrs) {
         if (a.kind === 'static' && a.name === 'name' && typeof a.value === 'string' && a.value) name = a.value
         // A bound name (#862 item 7) would otherwise be data called "name", given to the default slot: an error, so a
         // dynamic slot name can be added later without changing what this compiles to.
-        else if (a.kind === 'prop' && a.name === 'name') fail('a slot\'s name is fixed: write name="…" (to pass data to the fill, give it another name, [item]="…")', a.start)
+        else if (a.kind === 'prop' && a.name === 'name') fail('CL0036', 'a slot\'s name is fixed: write name="…" (to pass data to the fill, give it another name, [item]="…")', a.start)
         // What the slot passes to its content (#455): [item]="r".
         else if (a.kind === 'prop' && /^[A-Za-z_$][\w$]*$/.test(a.name)) { readExpr(a.expr, a.start + a.name.length + 4); props.push({ name: a.name, expr: a.expr }) }
-        else fail('<slot> only takes name="…", and the data it passes to its fill as [item]="expression"', a.start)
+        else fail('CL0036', '<slot> only takes name="…", and the data it passes to its fill as [item]="expression"', a.start)
       }
       // Fallback content belongs to this component: its holes read this component's inputs.
       const fallback: IRNode[] = []
@@ -887,18 +888,18 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       node.children.forEach((child) => visit(child, rawText))
       out = parent
       // ponytail: island slots are plain holes for server HTML. Data, and fallbacks that change, would need the slot in the browser.
-      if (stateful && !row && props.length) fail('in an island, a slot outside a @for passes no data: render the component outside the island to use [name]="…" on <slot>, or place the slot in the @for, as a row template', node.start)
-      if (row && !props.length) fail(`a slot in an island's @for is a row template: pass it the row, <slot name="${name}" [item]="…">`, node.start)
+      if (stateful && !row && props.length) fail('CL0035', 'in an island, a slot outside a @for passes no data: render the component outside the island to use [name]="…" on <slot>, or place the slot in the @for, as a row template', node.start)
+      if (row && !props.length) fail('CL0035', `a slot in an island's @for is a row template: pass it the row, <slot name="${name}" [item]="…">`, node.start)
       if (row) rowSlots.add(name)
-      if (stateful && wired() !== before) fail('in an island, a slot\'s fallback content is rendered once, on the server: it can\'t read state or inputs, or bind events. Keep it to plain content, or show changing content with @if (!$slots.name) { … } beside the slot', node.start)
+      if (stateful && wired() !== before) fail('CL0035', 'in an island, a slot\'s fallback content is rendered once, on the server: it can\'t read state or inputs, or bind events. Keep it to plain content, or show changing content with @if (!$slots.name) { … } beside the slot', node.start)
       out.push({ kind: 'slot', name, props, fallback, ...(row ? { row, index: holeCount++ } : {}) })
       return
     }
     // Tag names are case-insensitive in HTML: <SCRIPT> is a <script>, so the rules below (checked by lowercase name)
     // would not see it. Elements with such rules are written in lowercase.
     const lower = node.tag.toLowerCase()
-    if (lower !== node.tag && CASE_CHECKED.has(lower)) fail(`write <${lower}> in lowercase (HTML reads <${node.tag}> as <${lower}>, and its rules apply to the lowercase name)`, node.start)
-    if (stateful && lower === 'tr' && parentTag === 'table' && viaBlock) fail(`in an interactive component, rows a @${viaBlock.kind} renders straight inside <table> lose their place: the browser moves them into a <tbody> of its own. Wrap them in one: <table><tbody>@${viaBlock.kind} (…) { <tr>…</tr> }</tbody></table>`, viaBlock.start)
+    if (lower !== node.tag && CASE_CHECKED.has(lower)) fail('CL0040', `write <${lower}> in lowercase (HTML reads <${node.tag}> as <${lower}>, and its rules apply to the lowercase name)`, node.start)
+    if (stateful && lower === 'tr' && parentTag === 'table' && viaBlock) fail('CL0041', `in an interactive component, rows a @${viaBlock.kind} renders straight inside <table> lose their place: the browser moves them into a <tbody> of its own. Wrap them in one: <table><tbody>@${viaBlock.kind} (…) { <tr>…</tr> }</tbody></table>`, viaBlock.start)
     const outerSelect = selectModel // restored after this element: a <select>'s binding reaches its options only
     const outerLoop = loopNames // bindOnce() may add to it: restored after this element
     const lets: { name: string; expr: string }[] = [] // this element's values read once: its nodes go in them
@@ -911,7 +912,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const [name, ...mods] = attr.name.split('.')
       const a = { ...attr, name: name! }
       const bindable = (a.name === 'value' && ['input', 'select', 'textarea'].includes(tag)) || (a.name === 'checked' && tag === 'input')
-      if (!bindable) fail(`[(${a.name})] on <${tag}>: an element binds two ways only with [(value)] (input, select, textarea) or [(checked)]`, a.start)
+      if (!bindable) fail('CL0031', `[(${a.name})] on <${tag}>: an element binds two ways only with [(value)] (input, select, textarea) or [(checked)]`, a.start)
       const type = a.name === 'checked' || tag === 'select' ? 'change' : 'input'
       sameRoot(a.expr, a.start)
       // A radio group (#267): [(value)] on each radio binds one value: checked when it equals the radio's value, and
@@ -922,12 +923,12 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const typeAttr = node.attrs.find((x) => x.kind === 'static' && x.name.toLowerCase() === 'type')
       const inputType = typeAttr?.kind === 'static' && typeof typeAttr.value === 'string' ? (decodeText(typeAttr.value) ?? typeAttr.value).trim().toLowerCase() : 'text'
       // #1932: a file field's value is the browser's (C:\fakepath\name); a script may only clear it
-      if (inputType === 'file' && a.name === 'value') fail('[(value)] on <input type="file">: a file field can\'t be bound two ways (its value is a fake path); read its files in (change)="files = $event.target.files", or use clarusjs/forms, which posts them', a.start)
+      if (inputType === 'file' && a.name === 'value') fail('CL0031', '[(value)] on <input type="file">: a file field can\'t be bound two ways (its value is a fake path); read its files in (change)="files = $event.target.files", or use clarusjs/forms, which posts them', a.start)
       const path = { kind: 'prop' as const, name: 'data-cl-path', expr: modelPath(a.expr, modelNames), start: a.start }
       if (mods.length) {
         const wrong = mods.find((m) => !['trim', 'number', 'lazy'].includes(m))
-        if (wrong) fail(`unknown modifier .${wrong} on [(${a.name})]: use .trim, .number or .lazy`, a.start)
-        if (a.name !== 'value' || !(tag === 'textarea' || tag === 'input' && !['checkbox', 'radio'].includes(inputType))) fail(`.${mods[0]} is for [(value)] on a text field or <textarea>`, a.start)
+        if (wrong) fail('CL0031', `unknown modifier .${wrong} on [(${a.name})]: use .trim, .number or .lazy`, a.start)
+        if (a.name !== 'value' || !(tag === 'textarea' || tag === 'input' && !['checkbox', 'radio'].includes(inputType))) fail('CL0031', `.${mods[0]} is for [(value)] on a text field or <textarea>`, a.start)
         let v = mods.includes('trim') ? '$event.target.value.trim()' : '$event.target.value'
         if (mods.includes('number') || inputType === 'number' || inputType === 'range') v = `((__cl_v) => (isNaN(parseFloat(__cl_v)) ? __cl_v : parseFloat(__cl_v)))(${v})`
         const write = writeBack(a.expr, v, a.name, a.start)
@@ -940,7 +941,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       // value; toggling adds or removes it.
       if (a.name === 'value' && tag === 'input' && inputType === 'checkbox') {
         const own = node.attrs.find((x) => x.name === 'value' && (x.kind === 'static' || x.kind === 'prop'))
-        if (!own) return fail("a checkbox bound with [(value)] needs a value (value=\"…\" or [value]): it's what goes into the array; for a boolean, use [(checked)]", a.start)
+        if (!own) return fail('CL0031', "a checkbox bound with [(value)] needs a value (value=\"…\" or [value]): it's what goes into the array; for a boolean, use [(checked)]", a.start)
         const mine = own.kind === 'static' ? staticValue(own.value) : `(${(own as { expr: string }).expr})`
         // #1906: an object value is compared by value (as Vue's looseEqual): props and state are decoded apart, so the
         // same option is another object. Its value attribute is left out (it would read [object Object]).
@@ -985,7 +986,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       }
       if (a.name === 'value' && tag === 'input' && inputType === 'radio') {
         const own = node.attrs.find((x) => x.name === 'value' && (x.kind === 'static' || x.kind === 'prop'))
-        if (!own) return fail("a radio bound with [(value)] needs a value (value=\"…\" or [value]): it's what the radio writes when picked", a.start)
+        if (!own) return fail('CL0031', "a radio bound with [(value)] needs a value (value=\"…\" or [value]): it's what the radio writes when picked", a.start)
         const mine = own.kind === 'static' ? staticValue(own.value) : `(${(own as { expr: string }).expr})`
         return [
           { kind: 'prop', name: 'checked', expr: `(${a.expr}) === ${mine}`, start: a.start },
@@ -1059,12 +1060,12 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     if (lets.length) out = []
     // Spread (#405): one per element, never where it could set what loads; and the forms that look like a binding.
     for (const a of node.attrs) {
-      if (a.name.startsWith('{')) fail(`${a.name} isn't a binding: spread with [...]="${a.name.replace(/^\{\.*|\}$/g, '')}"`, a.start)
-      if (a.kind === 'prop' && a.name.includes('.') && a.name !== '...' && !/^(class|style)\./.test(a.name)) fail(`[${a.name}]: only class. and style. take a . ([class.name], [style.prop])`, a.start)
+      if (a.name.startsWith('{')) fail('CL0043', `${a.name} isn't a binding: spread with [...]="${a.name.replace(/^\{\.*|\}$/g, '')}"`, a.start)
+      if (a.kind === 'prop' && a.name.includes('.') && a.name !== '...' && !/^(class|style)\./.test(a.name)) fail('CL0009', `[${a.name}]: only class. and style. take a . ([class.name], [style.prop])`, a.start)
     }
     const spreads = node.attrs.filter((a) => a.kind === 'prop' && a.name === '...')
-    if (spreads.length > 1) fail('one [...] per element', spreads[1]!.start)
-    if (spreads.length && SPREAD_REFUSED.has(node.tag.toLowerCase())) fail(`[...] can't spread onto <${node.tag}>: it could set what the element loads (write its attributes one by one)`, spreads[0]!.start)
+    if (spreads.length > 1) fail('CL0043', 'one [...] per element', spreads[1]!.start)
+    if (spreads.length && SPREAD_REFUSED.has(node.tag.toLowerCase())) fail('CL0043', `[...] can't spread onto <${node.tag}>: it could set what the element loads (write its attributes one by one)`, spreads[0]!.start)
     emitStatic(`<${node.tag}`)
     const elementEvents = attrs.filter((a) => a.kind === 'event')
     const dynamic: Extract<IRNode, { kind: 'attr' }>[] = []
@@ -1075,13 +1076,13 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       if (a.kind === 'static' && options.passable?.has(a)) out.push({ kind: 'static', html: a.value === true ? ` ${a.name}` : ` ${a.name}="${base ? baseUrl(base, a.name, a.value) : a.value}"`, unless: a.name })
       else if (a.kind === 'static') emitStatic(a.value === true ? ` ${a.name}` : ` ${a.name}="${base ? baseUrl(base, a.name, a.value) : a.value}"`)
       else if (a.kind === 'event') {
-        if (!stateful) fail('event bindings need a <script> with state; this component is static', a.start)
+        if (!stateful) fail('CL0028', 'event bindings need a <script> with state; this component is static', a.start)
         const { type, mods } = splitEvent(a.name)
         const wrong = modifierError(type, mods)
-        if (wrong) fail(wrong, a.start)
+        if (wrong) fail('CL0058', wrong, a.start)
         // A custom element dispatches its own events, (document:keydown) among them; components don't come here.
         const target = node.tag.includes('-') ? null : targetWarning(type)
-        if (target) warnings.push(new ClarusError(target, file, source, a.start))
+        if (target) warnings.push(new ClarusError(target, file, source, a.start, 'CL0058'))
         checkHandler(a.expr, file, source, a.start, signals)
         const found = source.indexOf(a.ts ?? a.expr, a.start)
         const exprStart = found === -1 ? a.start : found // a generated handler ([(value)]): at the binding
@@ -1107,36 +1108,36 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         out.push(node_)
       } else if (a.kind === 'prop' && a.name === 'use') {
         // [use]="behaviour" (#464): the browser calls it with this element; what it returns, when the element goes.
-        if (!stateful) fail('[use] needs a <script> (an island): behaviours run in the browser', a.start)
+        if (!stateful) fail('CL0028', '[use] needs a <script> (an island): behaviours run in the browser', a.start)
         readExpr(a.expr, a.start)
         const index = useCount++
         emitStatic(` data-cl-u="${index}"`)
         out.push({ kind: 'use', expr: a.expr, index })
       } else if (a.kind === 'prop' && a.name === 'engine') {
         // [engine]="f": this element's form (and its fields) belong to the forms engine f (clarusjs/forms).
-        if (!stateful) fail('[engine] needs a <script> (an island): the forms engine runs in the browser', a.start)
+        if (!stateful) fail('CL0028', '[engine] needs a <script> (an island): the forms engine runs in the browser', a.start)
         readExpr(a.expr, a.start)
         const index = formCount++
         emitStatic(` data-cl-form="${index}"`)
         out.push({ kind: 'connect', expr: a.expr, index })
         engine = true
       } else {
-        if (/^on/i.test(a.name)) fail(`use (${a.name.slice(2).toLowerCase()}) for events, not an ${a.name} attribute`, a.start)
+        if (/^on/i.test(a.name)) fail('CL0044', `use (${a.name.slice(2).toLowerCase()}) for events, not an ${a.name} attribute`, a.start)
         // srcdoc is a whole HTML document: binding data into it is HTML injection, so it stays static.
-        if (a.name.toLowerCase() === 'srcdoc') fail('srcdoc cannot be bound; write it as a static attribute', a.start)
+        if (a.name.toLowerCase() === 'srcdoc') fail('CL0044', 'srcdoc cannot be bound; write it as a static attribute', a.start)
         // These would be junk attributes (innerhtml="…"), not the element's content (#831).
-        if (/^(inner|outer)html$|^(textcontent|innertext)$/i.test(a.name)) fail(`[${a.name}] would set an attribute, not the element's content: write the text as its content, {{ value }} (escaped), or for HTML built on the server, {{ h(…) }} from clarusjs/views`, a.start)
+        if (/^(inner|outer)html$|^(textcontent|innertext)$/i.test(a.name)) fail('CL0044', `[${a.name}] would set an attribute, not the element's content: write the text as its content, {{ value }} (escaped), or for HTML built on the server, {{ h(…) }} from clarusjs/views`, a.start)
         const loads = loadingUrl(node.tag, a.name, node.attrs)
         // #800: a page of this site, its path written here and only values after it, each URL-encoded: they can't
         // change the origin or the scheme (src="/stores/{{ slug }}?preview={{ mode }}"). The path starts with a written
         // path character after its /: a value there, if empty, could leave //host with what follows, and so could a tab or
         // line break (the browser strips them) or an entity (&#47;, decoded), so only plain URL path characters count.
         const framed = !!loads && /^i?frame$/i.test(node.tag) && a.name.toLowerCase() === 'src' && a.kind === 'interp' && typeof a.parts[0] === 'string' && /^\/[\w.~%!$'()*+,;=:@-]/.test(a.parts[0])
-        if (loads && !framed && !(a.kind === 'prop' && a.asset)) fail(`${a.name} on <${node.tag}> ${loads}, so it can't come from data: write it as a static attribute${/^i?frame$/i.test(node.tag) && a.name.toLowerCase() === 'src' ? ', or as a path of this site with values after it: src="/path/{{ value }}" (each value is URL-encoded)' : ''}`, a.start)
+        if (loads && !framed && !(a.kind === 'prop' && a.asset)) fail('CL0044', `${a.name} on <${node.tag}> ${loads}, so it can't come from data: write it as a static attribute${/^i?frame$/i.test(node.tag) && a.name.toLowerCase() === 'src' ? ', or as a path of this site with values after it: src="/path/{{ value }}" (each value is URL-encoded)' : ''}`, a.start)
         const exprs = a.kind === 'prop' ? [{ expr: a.expr, start: a.start }] : a.parts.filter((p) => typeof p !== 'string')
         for (const e of exprs) readExpr(e.expr, e.start)
         const prop = a.kind === 'prop' && !attributeOnly.has(a) ? propertyOf(node.tag, a.name) : undefined
-        if (prop?.only && !stateful) warnings.push(new ClarusError(`[${a.name}] is a property with no attribute: only the browser sets it, so it needs a <script> with state (an island)`, file, source, a.start))
+        if (prop?.only && !stateful) warnings.push(new ClarusError(`[${a.name}] is a property with no attribute: only the browser sets it, so it needs a <script> with state (an island)`, file, source, a.start, 'CL0028'))
         // In an island a property is set once at least, even from a value that never changes.
         const reactive = stateful && !head && (!!prop || exprs.some((e) => referencesNames(e.expr, scriptScope) || referencesNames(e.expr, loopNames)))
         const written = a.kind === 'prop' ? { expr: rowReadsFor(a.expr) } : { parts: a.parts.map((p) => (typeof p === 'string' ? p : { expr: framed ? `encodeURIComponent((${rowReadsFor(p.expr)}) ?? '')` : rowReadsFor(p.expr) })) }
@@ -1206,7 +1207,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     if (island && lower === 'cl-head') {
       const kind = blocks.at(-1)
       // The server moves it into <head>; the browser renders the block again where the block is, in the body
-      if (kind) warnings.push(new ClarusError(`<cl-head> inside an island's @${kind}: the server puts its tags in <head>, but when the browser renders the @${kind} again they land in the body; move it out of the @${kind} (an island's <cl-head> renders once, as the server renders it)`, file, source, node.start))
+      if (kind) warnings.push(new ClarusError(`<cl-head> inside an island's @${kind}: the server puts its tags in <head>, but when the browser renders the @${kind} again they land in the body; move it out of the @${kind} (an island's <cl-head> renders once, as the server renders it)`, file, source, node.start, 'CL0046'))
     }
     // The HTML parser drops one line break right after <pre> or <listing> (#1912), as after <textarea>: before content
     // that starts with a {{ }}, one is written, so a value starting with a line break keeps it. Written text keeps what
@@ -1294,7 +1295,7 @@ function wiredIn(nodes: TemplateNode[]): { what: string; start: number } | undef
 
 /** What a fill receives, as a function parameter ({ item }, props): checked to be one, located. */
 function slotParamsCheck(params: string, file: string, source: string, at: number): void {
-  const bad = () => { throw new ClarusError('a fill names what its slot passes like a function parameter: @slot(\'row\', { item }) or @slot(\'row\', props)', file, source, at) }
+  const bad = () => { throw new ClarusError('a fill names what its slot passes like a function parameter: @slot(\'row\', { item }) or @slot(\'row\', props)', file, source, at, 'CL0034') }
   try {
     const node = parseExpressionAt(`(${params}) => 0`, 0, { ecmaVersion: 'latest' }) as unknown as { type: string; params?: unknown[]; end: number }
     if (node.type !== 'ArrowFunctionExpression' || node.params?.length !== 1 || node.end !== params.length + 7) bad()

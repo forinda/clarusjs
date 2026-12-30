@@ -42,7 +42,7 @@ export function emitFill(ir: ComponentIR, index: number, source: string): string
   for (const name of fill.params.match(/[A-Za-z_$][\w$]*/g) ?? []) declared.delete(name)
   for (const expr of expressions(fill.nodes)) {
     const name = [...declared].find((d) => referencesNames(expr, new Set([d])))
-    if (name) throw new ClarusError(`this fill renders rows in the browser (an island's row template), where the page's '${name}' doesn't exist: pass it through the slot, <slot name="${fill.name}" [${name}]="…">, or render it outside the fill`, ir.file, source, at)
+    if (name) throw new ClarusError(`this fill renders rows in the browser (an island's row template), where the page's '${name}' doesn't exist: pass it through the slot, <slot name="${fill.name}" [${name}]="…">, or render it outside the fill`, ir.file, source, at, 'CL0035')
   }
   const used = new Set(walk(fill.nodes).flatMap((n) => (n.kind === 'component' ? [n.name] : [])))
   const alone: ComponentIR = {

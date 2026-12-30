@@ -711,7 +711,7 @@ test('errors only the compiler finds (a slot inside component content in an isla
   const result = check({ root, typescript })
   expect(result.exitCode).toBe(1)
   expect(result.diagnostics).toEqual([
-    { file: 'src/components/menu-bar.tscl', line: 7, column: 8, severity: 'error', code: 'clarus', message: expect.stringContaining('<slot /> goes outside') },
+    { file: 'src/components/menu-bar.tscl', line: 7, column: 8, severity: 'error', code: 'clarus', message: expect.stringContaining('<slot /> goes outside'), id: 'CL0035', url: 'https://clarusjs.com/errors/CL0035' },
   ])
 })
 
@@ -722,7 +722,7 @@ test('a child of an island with a <script server> is an error, as the build repo
   const result = checkProject({ root, typescript })
   expect(result.exitCode).toBe(1)
   expect(result.diagnostics).toEqual([
-    { file: 'src/components/server-note.tscl', line: 1, column: 1, severity: 'error', code: 'clarus', message: expect.stringContaining('<script server> runs on the server only, and this component renders in the browser') },
+    { file: 'src/components/server-note.tscl', line: 1, column: 1, severity: 'error', code: 'clarus', message: expect.stringContaining('<script server> runs on the server only, and this component renders in the browser'), id: 'CL0029', url: 'https://clarusjs.com/errors/CL0029' },
   ])
   // The same child under a static page only: rendered on the server, so nothing to report.
   const fine = project({ 'src/components/server-note.tscl': child, 'src/pages/index.tscl': `@import serverNote from '../components/server-note.tscl'\n<server-note />\n` })

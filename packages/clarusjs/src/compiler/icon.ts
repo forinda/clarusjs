@@ -1,5 +1,6 @@
 // <icon name="set:name" />: a built-in tag, drawn at compile time from the icon sets the caller resolves (the compiler
 // stays pure: clarusjs/vite, clarusjs check and the editor pass `resolveIcon` from clarusjs/icons).
+import type { Code } from './codes.ts'
 import { parse as acornParse, parseExpressionAt } from 'acorn'
 import type { IconLookup } from '../icons.ts'
 import { ClarusError } from './errors.ts'
@@ -19,25 +20,25 @@ const LABELS = new Set(['aria-label', 'aria-labelledby'])
 
 /** `<icon>` as the `<svg>` it renders and the body that goes inside it; throws a located error when it can't. */
 export function iconElement(node: Element, file: string, source: string, icon: IconResolver | undefined): { svg: Element; body: string } {
-  const fail = (text: string): never => { throw new ClarusError(text, file, source, node.start) }
+  const fail = (code: Code, text: string): never => { throw new ClarusError(text, file, source, node.start, code) }
   const name = node.attrs.find((a) => a.name === 'name')
-  if (!name) return fail('<icon> needs a name: <icon name="lucide:rocket" />')
-  if (name.kind !== 'static' || name.value === true) return fail(`a bound name needs [map], the icons it picks from: <icon [name]="tab" [map]="{ home: 'lucide:house', team: 'lucide:users' }" />`)
-  if (node.children.some((c) => c.type !== 'text' || c.value.trim())) return fail('<icon> takes no content')
-  if (!icon) return fail('icons are resolved at build time: <icon> needs clarusjs/vite or clarusjs check (the playground has no icon sets)')
+  if (!name) return fail('CL0055', '<icon> needs a name: <icon name="lucide:rocket" />')
+  if (name.kind !== 'static' || name.value === true) return fail('CL0055', `a bound name needs [map], the icons it picks from: <icon [name]="tab" [map]="{ home: 'lucide:house', team: 'lucide:users' }" />`)
+  if (node.children.some((c) => c.type !== 'text' || c.value.trim())) return fail('CL0055', '<icon> takes no content')
+  if (!icon) return fail('CL0056', 'icons are resolved at build time: <icon> needs clarusjs/vite or clarusjs check (the playground has no icon sets)')
   const id = name.value
   // Iconify names: lowercase letters, digits and hyphens, as set:icon (this also keeps a name inside @iconify-json/).
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) return fail(`<icon> name is set:icon, like lucide:rocket (got '${id}')`)
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) return fail('CL0055', `<icon> name is set:icon, like lucide:rocket (got '${id}')`)
   let found: IconLookup
   try {
     found = icon(id)
   } catch (e) {
-    return fail((e as Error).message)
+    return fail('CL0056', (e as Error).message)
   }
   if ('missing' in found) {
-    if (found.missing === 'set') return fail(`no icon set '${found.set}': install it with pnpm add -D @iconify-json/${found.set}`)
+    if (found.missing === 'set') return fail('CL0056', `no icon set '${found.set}': install it with pnpm add -D @iconify-json/${found.set}`)
     const mean = found.suggestions.length ? ` (did you mean ${found.suggestions.map((s) => `'${s}'`).join(' or ')}?)` : ''
-    return fail(`no icon '${id.slice(found.set.length + 1)}' in ${found.set}${mean}`)
+    return fail('CL0056', `no icon '${id.slice(found.set.length + 1)}' in ${found.set}${mean}`)
   }
   const { data } = found
   const own = node.attrs.filter((a) => a !== name && a.name !== 'map')
@@ -66,16 +67,16 @@ type Node = { type: string; [k: string]: any } // ESTree, as acorn gives it
 // branch per distinct icon, each a static <icon> with the tag's other attributes. null for an <icon> without [map].
 // The map is an object literal on the tag or a top-level const of the component's script: read here, at build time.
 export function iconMap(node: Element, parsed: ParsedFile, file: string, source: string): If | null {
-  const fail = (text: string): never => { throw new ClarusError(text, file, source, node.start) }
+  const fail = (code: Code, text: string): never => { throw new ClarusError(text, file, source, node.start, code) }
   const map = node.attrs.find((a) => a.name === 'map')
   const name = node.attrs.find((a) => a.name === 'name')
   if (!map) return null
-  if (map.kind !== 'prop' || name?.kind !== 'prop') return fail(`[map] needs a bound [name], the key it picks: <icon [name]="tab" [map]="{ home: 'lucide:house' }" />`)
+  if (map.kind !== 'prop' || name?.kind !== 'prop') return fail('CL0055', `[map] needs a bound [name], the key it picks: <icon [name]="tab" [map]="{ home: 'lucide:house' }" />`)
   const unread = `[map] is an object literal or a const in this component's <script> (an imported map can't be read at build time)`
   // ponytail: any binding of the name anywhere in the template, not only around this tag (iconMap has no scope);
   // stricter than needed, and renaming fixes it. Scope-aware lookup if that ever bites.
   const bare = /^\s*([A-Za-z_$][\w$]*)\s*$/.exec(map.expr)?.[1]
-  if (bare && templateNames(parsed.nodes).has(bare)) return fail(`[map] "${bare}" is also a name in this template (a @for, @await or slot binding), so it isn't the script's const: rename one of them`)
+  if (bare && templateNames(parsed.nodes).has(bare)) return fail('CL0055', `[map] "${bare}" is also a name in this template (a @for, @await or slot binding), so it isn't the script's const: rename one of them`)
   let obj: Node | undefined
   try {
     const expr = parseExpressionAt(map.expr, 0, { ecmaVersion: 'latest' }) as unknown as Node
@@ -88,14 +89,14 @@ export function iconMap(node: Element, parsed: ParsedFile, file: string, source:
       }
     }
   } catch {}
-  if (!obj) return fail(unread)
+  if (!obj) return fail('CL0055', unread)
   const icons = new Map<string, string[]>() // icon → the keys that pick it, in the map's order
   for (const p of obj.properties as Node[]) {
     const key = p.type === 'Property' && !p.computed ? (p.key.type === 'Identifier' ? p.key.name : p.key.value) : undefined
-    if (typeof key !== 'string' || p.value.type !== 'Literal' || typeof p.value.value !== 'string') return fail(`[map] values are 'set:name' strings, keyed by name: { home: 'lucide:house' }`)
+    if (typeof key !== 'string' || p.value.type !== 'Literal' || typeof p.value.value !== 'string') return fail('CL0055', `[map] values are 'set:name' strings, keyed by name: { home: 'lucide:house' }`)
     icons.set(p.value.value, [...(icons.get(p.value.value) ?? []), key])
   }
-  if (!icons.size) return fail(`[map] is empty: give it at least one key, { home: 'lucide:house' }`)
+  if (!icons.size) return fail('CL0055', `[map] is empty: give it at least one key, { home: 'lucide:house' }`)
   const rest = node.attrs.filter((a) => a !== map && a !== name)
   const pick = `(${name.expr})`
   return {

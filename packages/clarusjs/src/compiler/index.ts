@@ -1,4 +1,5 @@
 // Public compiler entry. Pure: string in, string out.
+import type { Code } from './codes.ts'
 import { emitClient } from './emit-client.ts'
 import { ClarusError } from './errors.ts'
 import { emitServer } from './emit-server.ts'
@@ -137,7 +138,7 @@ export type CompileResult = {
 export function compile(source: string, options: CompileOptions): CompileResult {
   const front = frontOf(source, options)
   if (!front.wrapper || options.fill !== undefined) return emitLowered(front.page, options)
-  if (options.renderImports) throw new ClarusError('this page is an island (it has a <script> or a @model input), and its layouts are rendered in the browser here (a client route): make the route static or server, move the script into a component the page uses, or add @layout none', options.file, source, 0)
+  if (options.renderImports) throw new ClarusError('this page is an island (it has a <script> or a @model input), and its layouts are rendered in the browser here (a client route): make the route static or server, move the script into a component the page uses, or add @layout none', options.file, source, 0, 'CL0048')
   // An island page with layouts: one module, the page's render under another name and the wrapper's as the module's.
   const page = emitLowered(front.page, options)
   if (options.target === 'client') return page
@@ -211,7 +212,7 @@ function emitLowered({ ir, css, cssLines, warnings, source, serverScript, server
   // #1263: one of its fills, as a browser module
   if (options.fill !== undefined) return { ...mapped(emitFill(ir, options.fill, source)), stateful: false, css: '', warnings: [] }
   // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
-  if (options.renderImports && serverScript !== undefined) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, serverScript)
+  if (options.renderImports && serverScript !== undefined) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, serverScript, 'CL0029')
   if (options.target === 'client') return { ...mapped(emitClient(ir, options.hot, track)), stateful: ir.stateful, css, cssLines, warnings: [...warnings] }
   if (ir.stateful && !options.clientUrl) throw new Error(`[clarusjs] ${options.file}: clientUrl is required to compile a stateful component for the server`)
   return { ...mapped(emitServer(ir, options.clientUrl ?? '', options.renderImports, options.loader, options.classMerge, options.fillUrl, track)), stateful: ir.stateful, css, cssLines, warnings: [...warnings] }
@@ -222,7 +223,7 @@ function lowerFront(source: string, options: CompileOptions): Front {
   stripTemplate(parsed.nodes, options.file, source) // TypeScript in expressions (#1048): check reads it as written
   // #847: the plugin gives a folder layout no layouts, so its @layout would do nothing.
   if (parsed.layoutStart !== undefined && FOLDER_LAYOUT.test(options.file)) {
-    throw new ClarusError("@layout in a folder layout: a +layout.tscl can't choose its own layouts yet (it is always inside the folder and config layouts above it)", options.file, source, parsed.layoutStart)
+    throw new ClarusError("@layout in a folder layout: a +layout.tscl can't choose its own layouts yet (it is always inside the folder and config layouts above it)", options.file, source, parsed.layoutStart, 'CL0047')
   }
   // A page (the plugin gives every page its layouts, [] for none): its own <cl-head>s are marked, so the server lets
   // their tags win over its layouts' whatever the document order (#850·5).
@@ -238,10 +239,10 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   const parentFills = FOLDER_LAYOUT.test(options.file) ? takeParentFills(parsed, source, options) : undefined
   // #810, before <fragment>s are unwrapped: a root <fragment> is several roots
   const severalRoots = oneRoot(parsed.nodes, options.file)
-  if (severalRoots !== undefined) throw new ClarusError(ONE_ROOT, options.file, source, severalRoots)
+  if (severalRoots !== undefined) throw new ClarusError(ONE_ROOT, options.file, source, severalRoots, 'CL0049')
   // #944: the factories' old names, an error since 0.38 (clarusjs migrate renames them)
   const old = parsed.script?.oldFactories?.[0]
-  if (old) throw new ClarusError(deprecatedFactory(old.name), options.file, source, old.start)
+  if (old) throw new ClarusError(deprecatedFactory(old.name), options.file, source, old.start, 'CL0050')
   const fragmentRoot = unwrapFragments(parsed, options.file, source)
   if (options.components) autoImport(parsed, options.components, options.file, source)
   // A parent fill is content passed to a component: these passes, not the root's (one root, fallthrough, its scope class)
@@ -267,12 +268,12 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   for (const s of parsed.styles) if (s.mode === 'scoped') scopeCss(s.css, id, names, vars)
   for (const w of parsed.warnings ?? []) warnings.push(new ClarusError(w.text, options.file, source, w.start))
   // #1475: a parent's class and style on a component's tag fall through to its root, so such a prop is set only by page or island props
-  for (const i of parsed.inputs) if (i.name === 'class' || i.name === 'style') warnings.push(new ClarusError(`"${i.name}" as a prop: a parent's ${i.name}="…" on this component goes to its root element, not to this prop; name it for what it means (tone, variant)`, options.file, source, i.nameStart))
+  for (const i of parsed.inputs) if (i.name === 'class' || i.name === 'style') warnings.push(new ClarusError(`"${i.name}" as a prop: a parent's ${i.name}="…" on this component goes to its root element, not to this prop; name it for what it means (tone, variant)`, options.file, source, i.nameStart, 'CL0051'))
   const bodyRoot = parsed.nodes.some((n) => n.type === 'element' && n.tag === 'body')
   // #1736: <html> is the document, not the component's markup: it gets no scope class, nor does anything inside it
   const htmlRoot = parsed.nodes.some((n) => n.type === 'element' && n.tag === 'html')
   const scoped = parsed.styles.find((st) => st.mode === 'scoped')
-  if (htmlRoot && scoped) warnings.push(new ClarusError("<style scoped> matches nothing here: this component's top-level element is <html>, which (and everything in it) doesn't get the component's scope class. Use <style global> for a full-document layout's styles", options.file, source, scoped.tag))
+  if (htmlRoot && scoped) warnings.push(new ClarusError("<style scoped> matches nothing here: this component's top-level element is <html>, which (and everything in it) doesn't get the component's scope class. Use <style global> for a full-document layout's styles", options.file, source, scoped.tag, 'CL0052'))
   const cssLines: [number, number][] = []
   const lines = (text: string) => text.split('\n').length - 1
   const lineAt = (at: number) => 1 + lines(source.slice(0, at))
@@ -304,7 +305,7 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   if (ir.stateful) {
     const tops = (nodes: TemplateNode[]): TemplateNode[] => nodes.flatMap((n) => (n.type === 'if' ? ifBranches(n).flatMap((b) => tops(b.children)) : n.type === 'for' ? tops([...n.children, ...(n.empty ?? [])]) : [n]))
     const part = tops(parsed.nodes).find((n) => n.type === 'element' && /^(tr|td|th|tbody|thead|tfoot|caption|col|colgroup)$/.test(n.tag))
-    if (part?.type === 'element') throw new ClarusError(`this component is an island (it has browser work), and its top-level <${part.tag}> can't sit in a table inside the island's <cl-island> wrapper: the browser moves the wrapper out of the table. Wrap the table in the island instead (put the <table> in this component), or keep the rows static and make an island of what's inside a cell`, options.file, source, part.start)
+    if (part?.type === 'element') throw new ClarusError(`this component is an island (it has browser work), and its top-level <${part.tag}> can't sit in a table inside the island's <cl-island> wrapper: the browser moves the wrapper out of the table. Wrap the table in the island instead (put the <table> in this component), or keep the rows static and make an island of what's inside a cell`, options.file, source, part.start, 'CL0041')
   }
   warnings.push(...ir.warnings)
   return { ir, css, ...(css && { cssLines }), warnings, source, ...(parsed.serverScript ? { serverScript: parsed.serverScript.tag, serverEnd: parsed.serverScript.end } : {}) }
@@ -358,22 +359,22 @@ const ID_LISTS = ['aria-describedby', 'aria-labelledby', 'aria-controls', 'aria-
 function checkExtends(parsed: ReturnType<typeof parse>, file: string, source: string): void {
   const ext = parsed.extends
   const da = parsed.attrs
-  if (da && ext) throw new ClarusError('@extends puts the attributes on the root, defAttrs() where you place them: use one', file, source, ext.start)
+  if (da && ext) throw new ClarusError('@extends puts the attributes on the root, defAttrs() where you place them: use one', file, source, ext.start, 'CL0053')
   if (!ext) return
-  const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
-  if (!knownElement(ext.tag)) fail(`@extends ${ext.tag}: clarusjs knows the attributes of ${Object.keys(ELEMENT_ATTRS).join(', ')}`, ext.start)
+  const fail = (code: Code, text: string, at: number): never => { throw new ClarusError(text, file, source, at, code) }
+  if (!knownElement(ext.tag)) fail('CL0053', `@extends ${ext.tag}: clarusjs knows the attributes of ${Object.keys(ELEMENT_ATTRS).join(', ')}`, ext.start)
   const top = rootNodes
   const nodes = top(parsed.nodes)
   const is = (list: TemplateNode[]) => list.length === 1 && list[0]!.type === 'element' && list[0]!.tag === ext.tag
   // Its own [...] spread takes the place of the passed attributes (see fallOnto): they would be dropped.
   const spread = (el: TemplateNode) => el.type === 'element' && el.attrs.some((a) => a.kind === 'prop' && a.name === '...')
-  for (const r of [nodes, ...(nodes[0]?.type === 'if' ? nodes[0].branches.map((b) => top(b.children)) : [])]) if (is(r) && spread(r[0]!)) fail(`@extends ${ext.tag}: its root has its own [...] spread, which takes the place of the attributes passed to it; pass what it spreads as inputs instead`, r[0]!.start)
+  for (const r of [nodes, ...(nodes[0]?.type === 'if' ? nodes[0].branches.map((b) => top(b.children)) : [])]) if (is(r) && spread(r[0]!)) fail('CL0053', `@extends ${ext.tag}: its root has its own [...] spread, which takes the place of the attributes passed to it; pass what it spreads as inputs instead`, r[0]!.start)
   if (is(nodes)) return
   const first = nodes[0]
   const wrong = `@extends ${ext.tag}: the root must be a <${ext.tag}>, where the attributes land`
-  if (nodes.length !== 1 || first!.type !== 'if') return fail(wrong, (nodes[0] ?? { start: ext.start }).start)
-  if (parsed.script || parsed.inputs.some((i) => i.model)) fail(`@extends ${ext.tag}: an island's root must be one <${ext.tag}> (it re-renders an @if in the browser, without the passed attributes)`, first.start)
-  if (first.branches.at(-1)!.cond !== null || !first.branches.every((b) => is(top(b.children)))) fail(wrong, first.start)
+  if (nodes.length !== 1 || first!.type !== 'if') return fail('CL0053', wrong, (nodes[0] ?? { start: ext.start }).start)
+  if (parsed.script || parsed.inputs.some((i) => i.model)) fail('CL0053', `@extends ${ext.tag}: an island's root must be one <${ext.tag}> (it re-renders an @if in the browser, without the passed attributes)`, first.start)
+  if (first.branches.at(-1)!.cond !== null || !first.branches.every((b) => is(top(b.children)))) fail('CL0053', wrong, first.start)
 }
 
 /**
@@ -383,7 +384,7 @@ function checkExtends(parsed: ReturnType<typeof parse>, file: string, source: st
  */
 function unwrapFragments(parsed: ReturnType<typeof parse>, file: string, source: string): boolean {
   const reserved = parsed.imports.find((i) => i.name === 'fragment')
-  if (reserved) throw new ClarusError('fragment is reserved: <fragment> groups elements without rendering one; import the component under another name', file, source, reserved.start)
+  if (reserved) throw new ClarusError('fragment is reserved: <fragment> groups elements without rendering one; import the component under another name', file, source, reserved.start, 'CL0054')
   // Every list of child nodes, whatever holds it: elements, @if branches, @for (and its @empty), @await parts, fills.
   const isNode = (x: unknown) => !!x && typeof x === 'object' && 'type' in x
   const holders = (n: TemplateNode): { children: TemplateNode[] }[] => {
@@ -401,7 +402,7 @@ function unwrapFragments(parsed: ReturnType<typeof parse>, file: string, source:
       for (const key of ['pending', 'empty']) if (Array.isArray(r[key])) r[key] = flat(r[key] as TemplateNode[])
       for (const h of holders(n)) h.children = flat(h.children)
       if (n.type !== 'element' || n.tag !== 'fragment') return [n]
-      if (n.attrs.length) throw new ClarusError('<fragment> renders no element: attributes and events can\'t land on it', file, source, n.start)
+      if (n.attrs.length) throw new ClarusError('<fragment> renders no element: attributes and events can\'t land on it', file, source, n.start, 'CL0054')
       return n.children
     })
   const root = fragmentRoot(parsed.nodes)
@@ -591,7 +592,7 @@ function wrapInLayouts(parsed: ReturnType<typeof parse>, layouts: string[], slot
     if (k < 0) {
       const meant = closest(node.name, slots.flat())
       const each = layouts.map((l, i) => `${l.replace(/^\//, '')}: ${slots[i]?.length ? slots[i]!.join(', ') : 'no named slots'}`).join('; ')
-      throw new ClarusError(`no layout of this page has a slot "${node.name}": ${meant ? `did you mean "${meant}"? ` : ''}(${each})`, file ?? '', source, node.start)
+      throw new ClarusError(`no layout of this page has a slot "${node.name}": ${meant ? `did you mean "${meant}"? ` : ''}(${each})`, file ?? '', source, node.start, 'CL0047')
     }
     if (k < layouts.length - 1) at.set(node, k)
   }
@@ -637,16 +638,16 @@ function takeParentFills(parsed: ReturnType<typeof parse>, source: string, optio
   const fills = parsed.nodes.filter((n): n is Extract<TemplateNode, { type: 'fill' }> => n.type === 'fill')
   if (!fills.length) return []
   parsed.nodes = parsed.nodes.filter((n) => n.type !== 'fill')
-  const fail = (text: string, at: number): never => { throw new ClarusError(text, options.file, source, at) }
+  const fail = (code: Code, text: string, at: number): never => { throw new ClarusError(text, options.file, source, at, code) }
   const deflt = fills.find((f) => f.name === 'default')
-  if (deflt) fail("@slot('default') in a folder layout fills nothing: its own template is what goes around the page", deflt.start)
-  if (isIsland(parsed, options.file, source)) fail("this island layout can't fill its parent layouts' slots: they're outside its island (move the script into a component the layout uses)", fills[0]!.start)
+  if (deflt) fail('CL0047', "@slot('default') in a folder layout fills nothing: its own template is what goes around the page", deflt.start)
+  if (isIsland(parsed, options.file, source)) fail('CL0048', "this island layout can't fill its parent layouts' slots: they're outside its island (move the script into a component the layout uses)", fills[0]!.start)
   const parents = options.parentLayouts
   if (!parents) return []
   // Its fills render in the layouts around it, before its own markup, each set up apart (#850 P2): a <script server>
   // would run twice (and an awaiting one after its fills were needed).
   // ponytail: one setup per render shared by fills() and render() would lift this; the page would pass it to both.
-  if (parsed.serverScript) fail("this folder layout fills its parent layouts' slots, so it can't have a <script server>: its fills and its own markup would each run it. Load its data in a +layout.load.ts, or move the script into a component the layout uses", parsed.serverScript.tag)
+  if (parsed.serverScript) fail('CL0048', "this folder layout fills its parent layouts' slots, so it can't have a <script server>: its fills and its own markup would each run it. Load its data in a +layout.load.ts, or move the script into a component the layout uses", parsed.serverScript.tag)
   const slots = options.layoutSlots
   const to = new Map<number, TemplateNode[]>()
   for (const fill of fills) {
@@ -654,7 +655,7 @@ function takeParentFills(parsed: ReturnType<typeof parse>, source: string, optio
     if (k < 0) {
       const meant = closest(fill.name, slots?.flat() ?? [])
       const each = parents.length ? parents.map((l, i) => `${l.replace(/^\//, '')}: ${slots?.[i]?.length ? slots[i]!.join(', ') : 'no named slots'}`).join('; ') : 'no layouts are around it'
-      fail(`no layout around this layout has a slot "${fill.name}": ${meant ? `did you mean "${meant}"? ` : ''}(${each})`, fill.start)
+      fail('CL0047', `no layout around this layout has a slot "${fill.name}": ${meant ? `did you mean "${meant}"? ` : ''}(${each})`, fill.start)
     }
     to.set(k, [...(to.get(k) ?? []), fill])
   }
@@ -673,7 +674,7 @@ const SELF = '\0clarusjs-page'
  */
 function islandFront(parsed: ReturnType<typeof parse>, source: string, options: CompileOptions): Front {
   const fill = parsed.nodes.find((n) => n.type === 'fill')
-  if (fill) throw new ClarusError("this island page can't fill its layouts' slots: its content is inside the island (put it in the layout, or move the script into a component the page uses)", options.file, source, fill.start)
+  if (fill) throw new ClarusError("this island page can't fill its layouts' slots: its content is inside the island (put it in the layout, or move the script into a component the page uses)", options.file, source, fill.start, 'CL0048')
   const page = lowerParsed(parsed, source, { ...options, layouts: undefined })
   const outer = parse('', options.file)
   outer.imports.push({ name: '__cl_page', from: SELF, start: 0 })

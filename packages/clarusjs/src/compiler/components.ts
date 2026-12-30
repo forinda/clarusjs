@@ -111,7 +111,7 @@ export function autoImport(parsed: ParsedFile, names: ComponentNames, file: stri
       if (node.type === 'element') {
         const found = node.tag.includes('-') && !imported.has(node.tag) ? names[node.tag] : undefined
         if (Array.isArray(found)) {
-          throw new ClarusError(`<${node.tag}> could be ${found.join(' or ')}: use its full name, or @import the one you mean`, file, source, node.start)
+          throw new ClarusError(`<${node.tag}> could be ${found.join(' or ')}: use its full name, or @import the one you mean`, file, source, node.start, 'CL0057')
         }
         if (found) {
           parsed.imports.push({ name: node.tag, from: found, start: 0 })
