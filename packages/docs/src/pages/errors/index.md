@@ -5,7 +5,7 @@ description: "Every clarusjs error code, CL0001 onwards: what each means, why, a
 
 # Error codes
 
-<p class="td-lead">An error clarusjs reports can have a code, <code>CL</code> and four digits, that stays the same across versions while its message's wording may change. The template parser's errors have codes so far; the rest of the compiler's and the lint rules' follow. Each page says what happened, why the rule exists, and shows a wrong and a right example.</p>
+<p class="td-lead">An error clarusjs reports can have a code, <code>CL</code> and four digits, that stays the same across versions while its message's wording may change. The template parser's errors and most of the compiler's checks have codes so far; errors and warnings from a component's script analysis or its styles (a write to a list's copy, an inner loop's <code>$index</code>), and the lint rules, follow. Each page says what happened, why the rule exists, and shows a wrong and a right example.</p>
 
 Run `clarusjs explain CL0004` to read a page in the terminal, offline: the pages ship in the `clarusjs` package. `clarusjs check --json` gives a coded error's code as `id`, with its `url` here; a diagnostic without a code has neither.
 
@@ -40,3 +40,41 @@ Run `clarusjs explain CL0004` to read a page in the terminal, offline: the pages
 | [CL0025](/errors/CL0025) | verbatim is a bare attribute of an HTML element |
 | [CL0026](/errors/CL0026) | Names starting with __cl_ are reserved |
 | [CL0027](/errors/CL0027) | An input named $attrs |
+
+## Components and templates (the compiler)
+
+Most of the compiler's warnings have codes too: the compiler gives them, and the build prints them, but the component still builds. Those that come from the script analysis or the styles have none yet.
+
+| Code | Rule |
+|---|---|
+| [CL0028](/errors/CL0028) | Browser work needs an island |
+| [CL0029](/errors/CL0029) | Server-only work in an island |
+| [CL0030](/errors/CL0030) | A two-way binding writes to a variable or path |
+| [CL0031](/errors/CL0031) | Which elements bind two ways |
+| [CL0032](/errors/CL0032) | Writing to what the component doesn't own |
+| [CL0033](/errors/CL0033) | Blocks and holes inside raw-text elements |
+| [CL0034](/errors/CL0034) | Where a slot fill goes |
+| [CL0035](/errors/CL0035) | Slots inside an island |
+| [CL0036](/errors/CL0036) | A slot element's attributes |
+| [CL0037](/errors/CL0037) | A placeholder needs a lazy child |
+| [CL0038](/errors/CL0038) | A list's rows need a key |
+| [CL0039](/errors/CL0039) | Lazy components in an island's blocks |
+| [CL0040](/errors/CL0040) | Element names are lowercase |
+| [CL0041](/errors/CL0041) | Table parts in an island |
+| [CL0042](/errors/CL0042) | What a component tag takes |
+| [CL0043](/errors/CL0043) | Spreading attributes |
+| [CL0044](/errors/CL0044) | Attributes that can't come from data |
+| [CL0045](/errors/CL0045) | lens() takes a store |
+| [CL0046](/errors/CL0046) | Head tags inside an island's block |
+| [CL0047](/errors/CL0047) | A layout's slots and fills |
+| [CL0048](/errors/CL0048) | Islands and layouts |
+| [CL0049](/errors/CL0049) | A component has one root element |
+| [CL0050](/errors/CL0050) | A renamed script function |
+| [CL0051](/errors/CL0051) | A prop named like an attribute |
+| [CL0052](/errors/CL0052) | Scoped styles around the html element |
+| [CL0053](/errors/CL0053) | @extends and the element it stands for |
+| [CL0054](/errors/CL0054) | The fragment element |
+| [CL0055](/errors/CL0055) | How an icon is written |
+| [CL0056](/errors/CL0056) | An icon that can't be found |
+| [CL0057](/errors/CL0057) | A component tag that could be two components |
+| [CL0058](/errors/CL0058) | Event names and modifiers |

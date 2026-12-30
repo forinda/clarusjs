@@ -37,3 +37,11 @@ test('a diagnostic without a code (a TypeScript error) has no id, and its text i
   expect(result.diagnostics.map((d) => d.id)).toEqual([undefined])
   expect(result.text.split('\n')).toHaveLength(1)
 })
+
+test('#2076: a coded warning gets its id, url and frame too', () => {
+  const root = project({ 'src/pages/index.tscl': "<script>\n  let rows = state([{ id: 1 }])\n</script>\n<ul>\n  @for (row of rows) {\n    <li><input type=\"checkbox\" /> {{ row.id }}</li>\n  }\n</ul>\n" })
+  const result = check({ root, typescript, lint: { 'multi-word-name': 'off' } })
+  const d = result.diagnostics.find((x) => x.id === 'CL0038')
+  expect(d).toMatchObject({ severity: 'warning', line: 5, url: 'https://clarusjs.com/errors/CL0038' })
+  expect(result.text).toContain('= see clarusjs explain CL0038, or https://clarusjs.com/errors/CL0038')
+})

@@ -15,7 +15,7 @@ import { compile, ClarusError } from '../compiler/index.ts'
 import { COMPONENT_DIRS, componentIndex } from '../compiler/components.ts'
 import { componentNames, shippingPackages } from './libraries.ts'
 import type { ComponentNames } from '../compiler/components.ts'
-import { documentIn, documentIslandMessage, findClarusFiles, refuseQueryNames, packageOf as packageOfFile, reachableComponents } from './build.ts'
+import { documentIn, documentIslandMessage, findClarusFiles, refuseQueryNames, packageOf as packageOfFile, reachableComponents, unresolvedMessage } from './build.ts'
 /**
  * Bare imports of packages' components, to pre-bundle (#1166); other packages' as `pkg > dep`. ponytail: a pattern,
  * not the parser.
@@ -54,7 +54,7 @@ import { resolveFolders } from './folders.ts'
 import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, CHUNK_TOKEN, clientOut, serverOut, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, fillEntry, scopeFor, sourceName } from './shared.ts'
 // The browser app's module, as Vite names it (forward slashes on every platform).
 const APP = real(here('../runtime/app')).replace(/\\/g, '/')
-import { clientPages, componentLoaderOf, id as fileId, isStateful, layoutFillsOf, layoutsFor, layoutSlotsOf, layoutWarnings, parentLayoutsFor, pageGraph, parseFile, rowFills, type Files } from './graph.ts'
+import { clientPages, componentLoaderOf, id as fileId, isStateful, layoutFillsOf, layoutsFor, layoutSlotsOf, layoutWarnings, parentLayoutsFor, pageGraph, parseFile, rowFills, importedFile, type Files } from './graph.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { componentCss, STYLE_SUFFIX, styleGroups, writeStyles, quietLogger } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
@@ -378,7 +378,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // resolve.tsconfigPaths: that only applies to files the tsconfig includes, and .tscl files never are. Regexes:
       // a string find only matches itself, or itself followed by '/'.
       const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      const own = projectAliases(projectRoot).map((a) => ({ find: new RegExp(`^${escape(a.find)}${a.exact ? '$' : a.find.endsWith('/') ? '' : '(?=/|$)'}`), replacement: a.replacement }))
+      // The built-in ~/ only when the project maps ~ nowhere, its Vite config included (#2096).
+      const own = projectAliases(projectRoot).filter((a) => !a.builtin || aliases.some((x) => x.builtin)).map((a) => ({ find: new RegExp(`^${escape(a.find)}${a.exact ? '$' : a.find.endsWith('/') ? '' : '(?=/|$)'}`), replacement: a.replacement }))
       const config: UserConfig = {
         appType: 'custom',
         resolve: {
@@ -486,7 +487,18 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         // Client routes: each page's render function for the browser (the router was added above).
         // Stylesheets imported by pages and components: each goes through Vite's CSS pipeline as its own entry.
         for (const sheet of new Set([...graph.values()].flatMap((p) => p.css))) {
-          if (!existsSync(sheet)) throw new Error(`clarusjs: imported stylesheet not found: ${relative(appRoot, sheet)}`)
+          if (!existsSync(sheet)) {
+            // #2097: at the @import that names it, as check reports it
+            for (const file of new Set([...files.pages(appRoot), ...[...graph.values()].flatMap((p) => p.components)])) {
+              let parsed
+              try { parsed = parseFile(file, files.read(file, appRoot), files.names(appRoot)) } catch { continue }
+              const imp = parsed.cssImports.find((c) => importedFile(appRoot, file, c.from, aliases) === sheet)
+              if (!imp) continue
+              const before = files.read(file, appRoot).slice(0, imp.start)
+              throw new Error(`${relative(appRoot, file).split(sep).join('/')}:${before.split('\n').length}:${imp.start - before.lastIndexOf('\n')} ${unresolvedMessage(imp.from)}`)
+            }
+            throw new Error(`clarusjs: imported stylesheet not found: ${relative(appRoot, sheet)}`)
+          }
           add(`css/${sourceName(appRoot, sheet).replace(/\.css$/, '')}`, sheet)
         }
         for (const file of client.values()) add(renderEntry(entryName(appRoot, file)), `${file}?render`)
@@ -737,7 +749,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           if (await this.resolve(spec, id) ?? (linkedPage(file) ? await this.resolve(spec, resolve(root, 'index.html')) : null)) continue
           const before = code.slice(0, imp.start)
           const line = before.split('\n').length
-          this.error(`${rel}:${line}:${imp.start - before.lastIndexOf('\n')} cannot resolve '${imp.from}': no file, package or path alias (~/, tsconfig paths, resolve.alias) matches it`)
+          this.error(`${rel}:${line}:${imp.start - before.lastIndexOf('\n')} ${unresolvedMessage(imp.from)}`)
         }
         try {
           // A ?render module runs in the browser: its child components must be render modules too.

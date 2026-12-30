@@ -3,7 +3,7 @@ import { resolveAlias, type Alias } from './aliases.ts'
 import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, readdirSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, relative, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import type { ComponentNames } from '../compiler/components.ts'
 import { kebabOf } from '../compiler/parse.ts'
 import { parseFile } from './graph.ts'
@@ -75,7 +75,7 @@ export function writeFlatPages(outDir: string, routes: string[], serverRoutes: s
  * routes rendered and those that read the route manifest (readManifest() from `manifestFile`). `onRoute` hears of
  * each route as it is written (how many so far, of how many), for a build's progress.
  */
-export async function prerender(serverEntry: string, outDir: string, manifestFile: string, only?: string[], onRoute?: (done: number, total: number, route: string) => void): Promise<{ routes: string[]; readers: string[]; loaded: string[]; server: { route: string; loader: boolean; cookies?: boolean }[] }> {
+export async function prerender(serverEntry: string, outDir: string, manifestFile: string, only?: string[], onRoute?: (done: number, total: number, route: string) => void): Promise<{ routes: string[]; readers: string[]; loaded: string[]; server: { route: string; loader: boolean; cookies?: boolean }[]; pages?: string[] }> {
   const script = `
     import { mkdirSync, writeFileSync, writeSync } from 'node:fs'
     import { dirname, resolve, sep } from 'node:path'
@@ -138,12 +138,12 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
     const server = []
     for (const route of handler.serverRoutes ?? []) server.push({ route, loader: await handler.hasLoader(route), cookies: await handler.readsCookies?.(route) ?? false })
     // Pages only: a prerendered endpoint's file is no page for the manifest, the link check or the sitemap.
-    writeSync(3, JSON.stringify({ routes: routes.filter((r) => !(handler.prerendered ?? []).includes(r)), readers, loaded, server }) + '\\n')
+    writeSync(3, JSON.stringify({ routes: routes.filter((r) => !(handler.prerendered ?? []).includes(r)), readers, loaded, server, pages: handler.routes ?? [] }) + '\\n')
   `
   const args = ['--input-type=module', '-e', script, serverEntry, outDir, ...(only ? [JSON.stringify(only)] : [])]
   const env = { ...process.env, CLARUS_MANIFEST: manifestFile }
   const child = spawn(process.execPath, args, { env, stdio: ['ignore', 'pipe', 'pipe', 'pipe'] })
-  type Result = { routes: string[]; readers: string[]; loaded: string[]; server: { route: string; loader: boolean; cookies?: boolean }[] }
+  type Result = { routes: string[]; readers: string[]; loaded: string[]; server: { route: string; loader: boolean; cookies?: boolean }[]; pages?: string[] }
   let result: Result | undefined
   let stderr = ''
   let pending = ''
@@ -207,6 +207,42 @@ export function importFile(root: string, file: string, from: string, aliases: Al
     const found = spec.startsWith('.') ? resolve(dirname(file), spec) : spec.startsWith('/') ? resolve(root, spec.slice(1)) : resolveAlias(spec, aliases) ?? resolvePackage(root, file, spec)
     return found ? realpathSync(found) : undefined
   } catch { return undefined } // an unresolvable import is reported when the component compiles
+}
+
+// The message for an import nothing matches, the same from the build and from clarusjs check (#2097).
+export const unresolvedMessage = (from: string) => `cannot resolve '${from}': no file, package or path alias (~/, tsconfig paths, resolve.alias) matches it`
+
+// Vite tries these after a path written without its extension, as a module import may be ('./lib/name', './lib').
+const TRY = ['', '.ts', '.js', '.mts', '.mjs', '.tsx', '.jsx', '.json', '/index.ts', '/index.js']
+
+/**
+ * #2097: whether an @import of `file` points nowhere, resolved as the build does: a relative or root path, a path alias,
+ * one of Vite's own regex aliases (`vite`: its resolve.alias), or a package. A URL or a virtual module (`x:…`) isn't
+ * checked. A package counts once its folder is there: its exports may name an import condition only, which require
+ * can't resolve and Vite can. Where this can't tell, it says the import resolves (the build still checks it): a
+ * package.json "imports" specifier (#name), whose conditions are Vite's to pick, and a package's subpath.
+ */
+export function unresolvedImport(root: string, file: string, from: string, aliases: Alias[], vite: unknown = []): boolean {
+  const spec = from.replace(/\?.*$/, '')
+  if (/^[a-z][\w+.-]*:/i.test(spec)) return false
+  const aliased = spec.startsWith('.') || spec.startsWith('/') ? undefined : resolveAlias(spec, aliases)
+  // An alias to a package name ('source-package' → 'target-package') is a package import.
+  if (aliased !== undefined && !isAbsolute(aliased) && !aliased.startsWith('.')) return unresolvedImport(root, file, aliased.replace(/\\/g, '/'), [], vite)
+  const path = spec.startsWith('.') ? resolve(dirname(file), spec) : spec.startsWith('/') ? resolve(root, spec.slice(1)) : aliased
+  if (path) {
+    // A module path written with its output extension ('./config.js' for config.ts), as TypeScript and Vite take it.
+    const swapped = /\.[mc]?jsx?$/.test(path) ? ['.ts', '.tsx', '.mts', '.cts'].map((x) => path.replace(/\.[mc]?jsx?$/, x)) : []
+    return !TRY.some((x) => existsSync(path + x)) && !swapped.some((p) => existsSync(p))
+  }
+  if (spec.startsWith('#')) return false
+  const list = Array.isArray(vite) ? vite : []
+  if (list.some((a: { find?: unknown }) => a?.find instanceof RegExp && a.find.test(spec))) return false
+  if (resolvePackage(root, file, spec)) return false
+  const name = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]!
+  for (let dir = dirname(file); ; dir = dirname(dir)) {
+    if (existsSync(resolve(dir, 'node_modules', name, 'package.json'))) return false
+    if (dirname(dir) === dir) return true
+  }
 }
 
 /**

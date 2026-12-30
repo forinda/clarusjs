@@ -2318,8 +2318,9 @@ test('#1168: on a phone, the home page (no sidebar) has ☰, opening the section
   await page.getByRole('button', { name: 'Open menu' }).click()
   await expect(menu).toBeVisible()
   await page.setViewportSize({ width: 1100, height: 800 })
-  expect(await page.locator('#td_site-menu').evaluate((el) => el.matches(':popover-open'))).toBe(false)
-  expect(await page.locator('main').evaluate((el) => (el as HTMLElement).inert)).toBe(false)
+  // The menu closes on the media query's change event, after the resize: wait for it rather than read at once
+  await expect.poll(() => page.locator('#td_site-menu').evaluate((el) => el.matches(':popover-open'))).toBe(false)
+  await expect.poll(() => page.locator('main').evaluate((el) => (el as HTMLElement).inert)).toBe(false)
   // Wider, the section links are in the header and ☰ is gone
   await expect(page.getByRole('button', { name: 'Open menu' })).toBeHidden()
   await expect(page.locator('.td-site-header .td-top-nav')).toBeVisible()
