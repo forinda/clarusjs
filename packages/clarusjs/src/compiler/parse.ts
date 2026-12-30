@@ -125,7 +125,7 @@ export type ParsedFile = {
   styles: { css: string; mode: 'scoped' | 'global' | 'plain'; start: number; tag: number }[]
   cssImports: { from: string; start: number }[] // @import './x.css': stylesheets the component needs
   /** Things that parse but likely aren't meant (an attribute a <style> ignores): compile() gives them as warnings. */
-  warnings?: { text: string; start: number }[]
+  warnings?: { text: string; start: number; code?: string }[]
   /** `@layout none` (#456): the page renders without its folder and config layouts. `layoutStart`: where it is. */
   layout?: 'none'
   layoutStart?: number
@@ -932,7 +932,7 @@ export function parse(source: string, file: string): ParsedFile {
           const css = source.slice(i, end)
           const bad = styleCss(css, mode === 'scoped', STYLE_HEAD.exec(css)?.[0].length ?? 0)
           if (bad) fail(bad.code, bad.text, i + bad.at)
-          if (checked.warnings.length) (out.warnings ??= []).push(...checked.warnings.map((w) => ({ text: w.text, start: w.at })))
+          if (checked.warnings.length) (out.warnings ??= []).push(...checked.warnings.map((w) => ({ text: w.text, start: w.at, code: w.code })))
           out.styles.push({ css, mode, start: i, tag: start })
           i = end + '</style>'.length
         } else if (list.some((a) => a.name === 'verbatim')) {

@@ -5,7 +5,7 @@ import type { Code } from './codes.ts'
 import type { Attr } from './parse.ts'
 import { blankCss } from './scoped-css.ts'
 
-export type StyleProblem = { text: string; at: number; /** its code, once style errors have codes (#2076) */ code?: Code }
+export type StyleProblem = { text: string; at: number; /** its code (#2076) */ code: Code }
 
 const LANGS = new Set(['css', 'postcss'])
 const KNOWN = ['scoped', 'global', 'lang']
@@ -18,23 +18,23 @@ export function styleAttrs(attrs: Attr[]): { error?: StyleProblem; warnings: Sty
   for (const a of attrs) {
     const value = a.kind === 'static' ? a.value : undefined
     if (a.name === 'lang' && typeof value === 'string' && !LANGS.has(value.toLowerCase())) {
-      return { error: { text: `<style lang="${value}">: clarusjs compiles plain CSS, with no preprocessor. Write CSS (CSS nesting covers most of what Sass and Less do), or compile the file to .css and @import it in the template`, at: a.start }, warnings }
+      return { error: { text: `<style lang="${value}">: clarusjs compiles plain CSS, with no preprocessor. Write CSS (CSS nesting covers most of what Sass and Less do), or compile the file to .css and @import it in the template`, at: a.start, code: 'CL0075' }, warnings }
     }
     if (a.kind === 'static' && (a.name === 'scoped' || a.name === 'global')) {
-      if (value !== true) warnings.push({ text: a.name === 'scoped' ? `scoped takes no value: <style scoped="${value}"> is still scoped. Write <style scoped>, or <style> for a global stylesheet` : `global takes no value: write <style global>`, at: a.start })
+      if (value !== true) warnings.push({ text: a.name === 'scoped' ? `scoped takes no value: <style scoped="${value}"> is still scoped. Write <style scoped>, or <style> for a global stylesheet` : `global takes no value: write <style global>`, at: a.start, code: 'CL0075' })
       continue
     }
     if (a.kind === 'static' && a.name === 'type' && value === 'text/css') continue
     if (a.kind === 'static' && a.name === 'lang') continue // lang="css" or "postcss"
     if (a.name === 'module') {
-      warnings.push({ text: '<style module>: clarusjs doesn\'t compile CSS modules, so this block is a plain, global stylesheet. Use <style scoped> to scope its rules to the component', at: a.start })
+      warnings.push({ text: '<style module>: clarusjs doesn\'t compile CSS modules, so this block is a plain, global stylesheet. Use <style scoped> to scope its rules to the component', at: a.start, code: 'CL0075' })
       continue
     }
     const near = KNOWN.find((k) => distance(a.name, k) <= 2)
-    warnings.push({ text: `<style> ignores ${a.name}: it takes scoped, global or lang="css"${near ? ` (did you mean ${near}?)` : ''}`, at: a.start })
+    warnings.push({ text: `<style> ignores ${a.name}: it takes scoped, global or lang="css"${near ? ` (did you mean ${near}?)` : ''}`, at: a.start, code: 'CL0075' })
   }
   const scoped = attrs.find((a) => a.name === 'scoped'), global = attrs.find((a) => a.name === 'global')
-  if (scoped && global) warnings.push({ text: '<style> takes scoped or global, not both: this block is scoped', at: Math.max(scoped.start, global.start) })
+  if (scoped && global) warnings.push({ text: '<style> takes scoped or global, not both: this block is scoped', at: Math.max(scoped.start, global.start), code: 'CL0075' })
   return { warnings }
 }
 
@@ -49,16 +49,16 @@ export function styleCss(css: string, scoped: boolean, head: number): StyleProbl
   const open: number[] = []
   for (let i = 0; i < b.length; i++) {
     const c = b[i]!
-    if (c === '/' && b[i + 1] === '*') return { text: 'unclosed comment: end it with */', at: i }
-    if (c === '"' || c === "'") return { text: `unterminated string: close it with ${c} on the same line`, at: i }
+    if (c === '/' && b[i + 1] === '*') return { text: 'unclosed comment: end it with */', at: i, code: 'CL0076' }
+    if (c === '"' || c === "'") return { text: `unterminated string: close it with ${c} on the same line`, at: i, code: 'CL0076' }
     if (c === '{') open.push(i)
     else if (c === '}') {
-      if (open.pop() === undefined) return { text: 'unexpected }: no { before it opens a rule. Remove it, or add the { it closes', at: i }
+      if (open.pop() === undefined) return { text: 'unexpected }: no { before it opens a rule. Remove it, or add the { it closes', at: i, code: 'CL0076' }
     } else if (c === '@' && scoped && !open.length && i >= head && /^@import(?![\w-])/.test(b.slice(i, i + 8))) {
-      return { text: '@import must come before every rule in a <style scoped> block (comments too): after one it ends up inside the component\'s @scope, where browsers ignore it. Move it to the top of the block', at: i }
+      return { text: '@import must come before every rule in a <style scoped> block (comments too): after one it ends up inside the component\'s @scope, where browsers ignore it. Move it to the top of the block', at: i, code: 'CL0077' }
     }
   }
-  if (open.length) return { text: 'unclosed {: close the rule with }', at: open[open.length - 1]! }
+  if (open.length) return { text: 'unclosed {: close the rule with }', at: open[open.length - 1]!, code: 'CL0076' }
   return undefined
 }
 

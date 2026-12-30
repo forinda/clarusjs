@@ -65,7 +65,28 @@ export const CODES = {
   CL0056: { area: 'compile', title: "An icon that can't be found" },
   CL0057: { area: 'compile', title: 'A component tag that could be two components' },
   CL0058: { area: 'compile', title: 'Event names and modifiers' },
-} as const satisfies Record<string, { area: 'parse' | 'compile'; title: string }>
+  CL0059: { area: 'script', title: "A script that doesn't parse" },
+  CL0060: { area: 'script', title: "An expression or event handler that doesn't parse" },
+  CL0061: { area: 'script', title: 'TypeScript in a JavaScript script' },
+  CL0062: { area: 'script', title: 'TypeScript that needs generated code' },
+  CL0063: { area: 'script', title: 'A type assertion in angle brackets' },
+  CL0064: { area: 'script', title: 'A component script exports types only' },
+  CL0065: { area: 'script', title: "Top-level await in an island's script" },
+  CL0066: { area: 'script', title: 'How state is read and written' },
+  CL0067: { area: 'script', title: 'provide() is for context' },
+  CL0068: { area: 'script', title: 'Names the compiler gives a meaning' },
+  CL0069: { area: 'compile', title: "An inner loop's $index on an outer list" },
+  CL0070: { area: 'script', title: 'Where and how a declaration is written' },
+  CL0071: { area: 'script', title: "A declaration's type is read from this script" },
+  CL0072: { area: 'script', title: "defProps()'s defaults and destructuring" },
+  CL0073: { area: 'script', title: "defModel()'s get and set" },
+  CL0074: { area: 'script', title: 'defContext() reads through a typed key' },
+  CL0075: { area: 'style', title: "A style block's attributes" },
+  CL0076: { area: 'style', title: "CSS that doesn't parse" },
+  CL0077: { area: 'style', title: '@import in a scoped style block' },
+  CL0078: { area: 'style', title: "Scoped rules match the component's own elements" },
+  CL0079: { area: 'script', title: "A change the page doesn't see" },
+} as const satisfies Record<string, { area: 'parse' | 'compile' | 'script' | 'style'; title: string }>
 
 /** A code clarusjs gives an error: `CL` and four digits. */
 export type Code = keyof typeof CODES

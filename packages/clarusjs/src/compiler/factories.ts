@@ -13,6 +13,7 @@ import { freeNames } from './free-names.ts'
 import { Parser } from 'acorn'
 import { tsPlugin } from '@sveltejs/acorn-typescript'
 import { StripError } from './strip-types.ts'
+import type { Code } from './codes.ts'
 
 type N = { type: string; start: number; end: number; [k: string]: any }
 const TS = Parser.extend(tsPlugin() as never)
@@ -57,7 +58,7 @@ function typeAt(text: string, at: number): N {
     return ast.body[0].declarations[0].id.typeAnnotation.typeAnnotation
   } catch (e) {
     const err = e as { message: string; pos?: number }
-    throw new StripError(`this JSDoc type doesn't parse: ${err.message.replace(/\s*\(\d+:\d+\)$/, '')}`, err.pos ?? at)
+    throw new StripError(`this JSDoc type doesn't parse: ${err.message.replace(/\s*\(\d+:\d+\)$/, '')}`, err.pos ?? at, 'CL0071')
   }
 }
 
@@ -118,7 +119,7 @@ export function factories(code: string, js: string = code, options: { js?: boole
       if (text === undefined) continue
       const name = /^\}\s*([A-Za-z_$][\w$]*)/.exec(c.text.slice(open + text.length + 1))?.[1]
       if (!name) continue
-      if (typedefs.has(name)) throw new StripError(`@typedef ${name} is declared twice in this script: give one another name`, c.start + at)
+      if (typedefs.has(name)) throw new StripError(`@typedef ${name} is declared twice in this script: give one another name`, c.start + at, 'CL0002')
       if (!/^\s*(object|Object)\s*$/.test(text)) { typedefs.set(name, typeAt(text, c.start + open + 1)); continue }
       const list: N[] = []
       for (const m of c.text.matchAll(/@property\s*\{/g)) {
@@ -141,29 +142,29 @@ export function factories(code: string, js: string = code, options: { js?: boole
   const body = ast.body as N[]
   let seenProps = false
   const imported = new Set(body.filter((s) => s.type === 'ImportDeclaration').flatMap((s) => (s.specifiers as N[]).map((x) => x.local.name as string)))
-  const fail = (message: string, at: number): never => { throw new StripError(message, at) }
+  const fail = (code: Code, message: string, at: number): never => { throw new StripError(message, at, code) }
   const importSource = (local: string): string | undefined => {
     for (const s of body) if (s.type === 'ImportDeclaration' && (s.specifiers as N[]).some((x) => x.local.name === local)) return s.source.value
     return undefined
   }
   // The members of a type the compiler can read: written inline, or an interface / object type alias in this script.
   const members = (t: N | undefined, what: string, at = 0): N[] => {
-    if (!t) return fail(options.js ? `${what}(): its type is the JSDoc ${howTo(what)}` : `${what}<T>() needs its type: ${howTo(what)}`, at)
+    if (!t) return fail('CL0071', options.js ? `${what}(): its type is the JSDoc ${howTo(what)}` : `${what}<T>() needs its type: ${howTo(what)}`, at)
     if (t.type === 'TSTypeLiteral') return t.members
     if (options.js && t.type === 'TSTypeReference' && t.typeName.type === 'Identifier') {
       const def = typedefs.get(t.typeName.name)
       if (Array.isArray(def)) return def
       if (def?.type === 'TSTypeLiteral') return def.members
-      return fail(`${what}(): the compiler reads the type's members, so ${t.typeName.name} is an object type written in the @type, or a @typedef in this script ({{ … }}, or {object} with @property lines), not imported`, t.start)
+      return fail('CL0071', `${what}(): the compiler reads the type's members, so ${t.typeName.name} is an object type written in the @type, or a @typedef in this script ({{ … }}, or {object} with @property lines), not imported`, t.start)
     }
     if (t.type === 'TSTypeReference' && t.typeName.type === 'Identifier') {
-      const generic = () => fail(`${what}<${t.typeName.name}<…>>(): a generic type isn't read (its members would name its parameters); write the members here, or declare a non-generic interface`, t.start)
+      const generic = () => fail('CL0071', `${what}<${t.typeName.name}<…>>(): a generic type isn't read (its members would name its parameters); write the members here, or declare a non-generic interface`, t.start)
       if (t.typeArguments?.params?.length || t.typeParameters?.params?.length) generic()
       for (const s of body) {
         const d = s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s
         if ((d.type === 'TSInterfaceDeclaration' || d.type === 'TSTypeAliasDeclaration') && d.id.name === t.typeName.name && d.typeParameters?.params?.length) generic()
         if (d.type === 'TSInterfaceDeclaration' && d.id.name === t.typeName.name) {
-          if (d.extends?.length) fail(`${what}<${d.id.name}>(): an interface that extends another isn't read (write its members here)`, d.start)
+          if (d.extends?.length) fail('CL0071', `${what}<${d.id.name}>(): an interface that extends another isn't read (write its members here)`, d.start)
           return d.body.body
         }
         if (d.type === 'TSTypeAliasDeclaration' && d.id.name === t.typeName.name && d.typeAnnotation.type === 'TSTypeLiteral') return d.typeAnnotation.members
@@ -175,14 +176,14 @@ export function factories(code: string, js: string = code, options: { js?: boole
       const n = t.typeName.name as string
       const one = (n[0]!.toLowerCase() + n.slice(1)).replace(/(?<=.)(Type|Props)$/, '')
       const prop = what === 'defProps' ? `, take it as one prop (defProps<{ ${one}: ${n} }>()), or destructure it (const { name } = defProps<${n}>()), and the pattern names the props` : ''
-      fail(`${what}<${n}>(): ${n} is imported from '${from}', and the compiler reads the members from this file only: write them here with the imported types (${what}<{ name: ${n}['name'] }>())${prop}`, t.start)
+      fail('CL0071', `${what}<${n}>(): ${n} is imported from '${from}', and the compiler reads the members from this file only: write them here with the imported types (${what}<{ name: ${n}['name'] }>())${prop}`, t.start)
     }
-    return fail(`${what}<T>(): the compiler reads T's members, so T is written here (${what}<{ … }>()) or declared in this script as an interface or object type, not imported`, t.start)
+    return fail('CL0071', `${what}<T>(): the compiler reads T's members, so T is written here (${what}<{ … }>()) or declared in this script as an interface or object type, not imported`, t.start)
   }
   // A type's text as written; in JSDoc, without the comment's ` * ` line markers (spaces: the same length, so positions stay)
   const typeText = (t: N) => (options.js ? code.slice(t.start, t.end).replace(/(\n[ \t]*)\*/g, '$1 ') : code.slice(t.start, t.end))
   const named = (m: N, what: string) => {
-    if (m.type !== 'TSPropertySignature' || m.computed || !(m.key.type === 'Identifier' || (m.key.type === 'Literal' && typeof m.key.value === 'string'))) fail(`${what}: each member is a name and its type (name: Type)`, m.start)
+    if (m.type !== 'TSPropertySignature' || m.computed || !(m.key.type === 'Identifier' || (m.key.type === 'Literal' && typeof m.key.value === 'string'))) fail('CL0071', `${what}: each member is a name and its type (name: Type)`, m.start)
     const type = m.typeAnnotation?.typeAnnotation as N | undefined
     if (m.typeText) return { name: String(m.key.name ?? m.key.value), nameStart: m.key.start, type: m.typeText as string, typeStart: m.typeStart as number }
     return { name: String(m.key.name ?? m.key.value), nameStart: m.key.start, type: type ? typeText(type) : 'any', typeStart: type?.start ?? m.key.start }
@@ -190,7 +191,7 @@ export function factories(code: string, js: string = code, options: { js?: boole
   // () => value, or () => ({ … }): the value's source text.
   const returned = (fn: N | undefined, what: string): N | undefined => {
     if (!fn) return undefined
-    if (fn.type !== 'ArrowFunctionExpression' || fn.params.length || fn.body.type === 'BlockStatement') fail(`${what}: the default is a function returning it, () => value`, fn.start)
+    if (fn.type !== 'ArrowFunctionExpression' || fn.params.length || fn.body.type === 'BlockStatement') fail('CL0070', `${what}: the default is a function returning it, () => value`, fn.start)
     return fn.body
   }
   // #833·8: defModel(() => d, { get, set }): an object written there, of get and set only. They run as the model is
@@ -214,14 +215,14 @@ export function factories(code: string, js: string = code, options: { js?: boole
   }
   const modelOptions = (o: N | undefined): N | undefined => {
     if (!o) return undefined
-    if (o.type !== 'ObjectExpression') fail('defModel(): its options are an object written here, { get(v) { … }, set(v) { … } }', o.start)
+    if (o.type !== 'ObjectExpression') fail('CL0073', 'defModel(): its options are an object written here, { get(v) { … }, set(v) { … } }', o.start)
     for (const p of o.properties as N[]) {
       const key = p.type === 'Property' && !p.computed ? (p.key.name ?? p.key.value) : undefined
-      if (key !== 'get' && key !== 'set') fail(`defModel(): its options are { get, set }: ${key === undefined ? 'a spread or a computed key' : `"${key}"`} isn't one`, p.start)
+      if (key !== 'get' && key !== 'set') fail('CL0073', `defModel(): its options are { get, set }: ${key === undefined ? 'a spread or a computed key' : `"${key}"`} isn't one`, p.start)
       const fn = p.value as N
-      if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(fn.type)) fail(`defModel(): ${key} is a function of the value, ${key}: (v) => …`, fn.start)
+      if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(fn.type)) fail('CL0073', `defModel(): ${key} is a function of the value, ${key}: (v) => …`, fn.start)
       const late = early(fn)
-      if (late) fail(`defModel(): get and set run before the script: "${late.name}" isn't set yet (use an import, or a constant written in them)`, late.start)
+      if (late) fail('CL0073', `defModel(): get and set run before the script: "${late.name}" isn't set yet (use an import, or a constant written in them)`, late.start)
     }
     return o
   }
@@ -234,7 +235,7 @@ export function factories(code: string, js: string = code, options: { js?: boole
     const x = n as N
     if (x.type === 'CallExpression' && x.callee.type === 'Identifier' && /^def(Props|Model|Events|Context|Attrs)$/.test(x.callee.name) && !placed.has(x)) {
       const how = x.callee.name === 'defModel' ? 'let value = defModel<T>()' : x.callee.name === 'defProps' ? 'const props = defProps<T>(), or const { name } = defProps<T>()' : RENAMED[Object.keys(OLD).find((k) => OLD[k] === x.callee.name)!] ?? "const attrs = defAttrs<'input'>()"
-      fail(`${x.callee.name}() is a declaration at the top of the script: ${how}`, x.callee.start)
+      fail('CL0070', `${x.callee.name}() is a declaration at the top of the script: ${how}`, x.callee.start)
     }
     for (const k in x) if (k !== 'loc' && typeof x[k] === 'object') walk(x[k])
   }
@@ -248,7 +249,7 @@ export function factories(code: string, js: string = code, options: { js?: boole
     if (Object.hasOwn(OLD, call.callee.name)) out.old.push({ name: call.callee.name, start: call.callee.start })
     const args = call.typeArguments ?? call.typeParameters
     out.calls.push({ name: call.callee.name, start: call.callee.start, ...(args ? { typeArgs: [args.start, args.end] as [number, number] } : {}) })
-    if (stmt.declarations.length > 1) fail(`${kind}(): one declaration per statement`, stmt.start)
+    if (stmt.declarations.length > 1) fail('CL0070', `${kind}(): one declaration per statement`, stmt.start)
     const t = options.js ? jsdocType(stmt.start) : ((call.typeArguments ?? call.typeParameters)?.params?.[0] as N | undefined)
     // JavaScript: its JSDoc goes with it (left alone it would type whatever statement comes next)
     const own = options.js ? commentBefore(stmt.start) : undefined
@@ -258,24 +259,24 @@ export function factories(code: string, js: string = code, options: { js?: boole
       // const props = defProps<T>() (read props.name), or const { name, size = 'sm' } = defProps<T>() (read name: the compiler
       // binds it, reactive, as it does an @input's name)
       const pattern = d.id.type === 'ObjectPattern' ? (d.id as N) : undefined
-      if (d.id.type !== 'Identifier' && !pattern) fail('defProps(): const props = defProps<Props>(…) and read props.name, or const { name } = defProps<Props>(…)', d.id.start)
-      if (seenProps) fail('defProps(): one per component', stmt.start)
+      if (d.id.type !== 'Identifier' && !pattern) fail('CL0070', 'defProps(): const props = defProps<Props>(…) and read props.name, or const { name } = defProps<Props>(…)', d.id.start)
+      if (seenProps) fail('CL0003', 'defProps(): one per component', stmt.start)
       seenProps = true
       const defaults = returned(call.arguments[0], 'defProps()')
-      if (defaults && defaults.type !== 'ObjectExpression') fail('defProps(): the defaults are an object, () => ({ name: value })', defaults.start)
+      if (defaults && defaults.type !== 'ObjectExpression') fail('CL0072', 'defProps(): the defaults are an object, () => ({ name: value })', defaults.start)
       const given = new Map<string, N>()
       for (const p of (defaults?.properties ?? []) as N[]) {
-        if (p.type !== 'Property' || p.computed || !(p.key.type === 'Identifier' || (p.key.type === 'Literal' && typeof p.key.value === 'string'))) fail('defProps(): each default is name: value', p.start)
+        if (p.type !== 'Property' || p.computed || !(p.key.type === 'Identifier' || (p.key.type === 'Literal' && typeof p.key.value === 'string'))) fail('CL0072', 'defProps(): each default is name: value', p.start)
         given.set(p.key.name ?? p.key.value, p.value)
       }
       // the pattern's names, each a prop by its own name, with an optional default (= value)
       const bound = new Map<string, N | undefined>()
       const bindings = new Map<string, number>() // where the pattern names each
       for (const p of (pattern?.properties ?? []) as N[]) {
-        if (p.type === 'RestElement') fail('defProps(): a ...rest element isn\'t supported: name each prop, or read props.name from const props = defProps<T>()', p.start)
+        if (p.type === 'RestElement') fail('CL0072', 'defProps(): a ...rest element isn\'t supported: name each prop, or read props.name from const props = defProps<T>()', p.start)
         const local = p.value.type === 'AssignmentPattern' ? p.value.left : p.value
-        if (p.computed || p.key.type !== 'Identifier' || local.type !== 'Identifier' || local.name !== p.key.name) fail(`defProps(): a prop is read by its own name; renaming it (${code.slice(p.start, p.end)}) isn't supported: read ${propRead(p, code)} from const props = defProps<T>()`, p.start)
-        if (p.value.type === 'AssignmentPattern' && given.has(p.key.name)) fail(`defProps(): "${p.key.name}" has a default twice (in the pattern and in the callback): keep one`, p.value.right.start)
+        if (p.computed || p.key.type !== 'Identifier' || local.type !== 'Identifier' || local.name !== p.key.name) fail('CL0072', `defProps(): a prop is read by its own name; renaming it (${code.slice(p.start, p.end)}) isn't supported: read ${propRead(p, code)} from const props = defProps<T>()`, p.start)
+        if (p.value.type === 'AssignmentPattern' && given.has(p.key.name)) fail('CL0072', `defProps(): "${p.key.name}" has a default twice (in the pattern and in the callback): keep one`, p.value.right.start)
         bound.set(p.key.name, p.value.type === 'AssignmentPattern' ? p.value.right : undefined)
         bindings.set(p.key.name, local.start)
       }
@@ -294,26 +295,26 @@ export function factories(code: string, js: string = code, options: { js?: boole
         const p = (pattern!.properties as N[]).find((x) => x.key?.name === name)!
         return { type: 'TSPropertySignature', start: p.start, end: p.end, key: p.key, optional: !!value || given.has(name), computed: false, typeText: `${t!.typeName.name}['${name}']`, typeStart: t!.start }
       }) : undefined
-      if (options.js && !t && !pattern) fail(`defProps(): its type is the JSDoc ${howTo('defProps')}; or destructure it, const { name } = defProps(), and the pattern names the props`, stmt.start)
+      if (options.js && !t && !pattern) fail('CL0071', `defProps(): its type is the JSDoc ${howTo('defProps')}; or destructure it, const { name } = defProps(), and the pattern names the props`, stmt.start)
       const list = [...(untyped ?? imported ?? members(t, 'defProps', stmt.start))].sort((a, b) => rank(a) - rank(b)) // stable: the rest keep the type's order
       const keys = new Set(list.map((m) => named(m, 'defProps').name))
-      for (const [name] of bound) if (!keys.has(name)) fail(`defProps(): "${name}" isn't a prop`, (pattern!.properties as N[]).find((p) => p.key?.name === name)!.start)
+      for (const [name] of bound) if (!keys.has(name)) fail('CL0072', `defProps(): "${name}" isn't a prop`, (pattern!.properties as N[]).find((p) => p.key?.name === name)!.start)
       for (const m of list) {
         const decl = named(m, 'defProps')
         const value = given.get(decl.name) ?? bound.get(decl.name)
-        if (value && !m.optional) fail(`defProps(): "${decl.name}" is required, so it takes no default (make it optional: ${decl.name}?:)`, value.start)
+        if (value && !m.optional) fail('CL0072', `defProps(): "${decl.name}" is required, so it takes no default (make it optional: ${decl.name}?:)`, value.start)
         // #1913: the props, and so their defaults, are read before the script: a let, const or class of it isn't set yet
         // (an earlier prop of the pattern is)
         const late = value && early(value, new Set(bound.keys()))
-        if (late) fail(`defProps(): a default is read before the script runs: "${late.name}" isn't set yet (use an import, or a value written in the default)`, late.start)
+        if (late) fail('CL0072', `defProps(): a default is read before the script runs: "${late.name}" isn't set yet (use an import, or a value written in the default)`, late.start)
         given.delete(decl.name)
         const doc = m.jsdoc ? m.doc : docBefore(m.start)
         out.inputs.push({ ...decl, ...(bindings.has(decl.name) ? { bindingStart: bindings.get(decl.name)! } : {}), start: m.start, ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : m.optional ? { optional: true as const } : {}), ...(doc ? { doc } : {}) })
       }
-      for (const [name, value] of given) fail(`defProps(): "${name}" isn't a prop`, value.start)
+      for (const [name, value] of given) fail('CL0072', `defProps(): "${name}" isn't a prop`, value.start)
       if (!pattern) out.props = { name: d.id.name, keys: [...keys], nameStart: d.id.start }
     } else if (kind === 'defModel') {
-      if (stmt.kind !== 'let' || d.id.type !== 'Identifier') fail('defModel(): let name = defModel<Type>(() => default); the variable is the model, written to update the parent', stmt.start)
+      if (stmt.kind !== 'let' || d.id.type !== 'Identifier') fail('CL0070', 'defModel(): let name = defModel<Type>(() => default); the variable is the model, written to update the parent', stmt.start)
       // defModel(undefined, { get, set }): no fallback, so a required model can have options (#1788 review)
       const first = call.arguments[0] as N | undefined
       const value = returned(first?.type === 'Identifier' && first.name === 'undefined' ? undefined : first, 'defModel()')
@@ -321,7 +322,7 @@ export function factories(code: string, js: string = code, options: { js?: boole
       const doc = docBefore(stmt.start)
       out.inputs.push({ name: d.id.name, nameStart: d.id.start, type: t ? typeText(t) : 'any', typeStart: t?.start ?? d.id.start, start: stmt.start, model: true, ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(opts ? { options: js.slice(opts.start, opts.end), optionsTs: code.slice(opts.start, opts.end), optionsStart: opts.start } : {}), ...(doc ? { doc } : {}) })
     } else if (kind === 'defContext') {
-      if (stmt.kind !== 'const' || d.id.type !== 'Identifier') fail('defContext(): const name = defContext(key, () => fallback)', stmt.start)
+      if (stmt.kind !== 'const' || d.id.type !== 'Identifier') fail('CL0070', 'defContext(): const name = defContext(key, () => fallback)', stmt.start)
       // defContext(tabsKey, …): a typed key (an imported name, or a.b); defContext<T>(…): the variable's name is the context's
       const [first, second] = call.arguments as N[]
       const keyed = first && (first.type === 'Identifier' || first.type === 'MemberExpression')
@@ -329,21 +330,21 @@ export function factories(code: string, js: string = code, options: { js?: boole
       // An imported key (or a.b on an imported namespace): the lookup runs before the script, where a local isn't set yet.
       // keys.themeKey or keys['themeKey']; keys[which] would read a script variable before the script runs
       const root = (n: N): N | undefined => (n.type !== 'MemberExpression' ? n : n.computed && !(n.property.type === 'Literal' && typeof n.property.value === 'string') ? undefined : root(n.object))
-      if (keyed && !imported.has(root(first)?.name)) fail(`defContext(${code.slice(first.start, first.end)}): the key is imported from a .ts module (it's read before this script runs), e.g. import { themeKey } from './context.ts'`, first.start)
-      if (!keyed) fail("defContext() reads through a typed key: defContext(themeKey, () => fallback), with themeKey = contextKey<T>('theme', { public: true }) in a .ts module (an island's context is written into the page, so the key says it may be)", call.start)
+      if (keyed && !imported.has(root(first)?.name)) fail('CL0074', `defContext(${code.slice(first.start, first.end)}): the key is imported from a .ts module (it's read before this script runs), e.g. import { themeKey } from './context.ts'`, first.start)
+      if (!keyed) fail('CL0074', "defContext() reads through a typed key: defContext(themeKey, () => fallback), with themeKey = contextKey<T>('theme', { public: true }) in a .ts module (an island's context is written into the page, so the key says it may be)", call.start)
       const value = returned(keyed ? second : first, 'defContext()')
       const doc = docBefore(stmt.start)
       out.contexts.push({ name: d.id.name, nameStart: d.id.start, type: keyed ? `__cl_ContextOf<typeof ${code.slice(first.start, first.end)}>` : t ? typeText(t) : 'any', typeStart: keyed ? first.start : t?.start ?? d.id.start, start: stmt.start, ...(keyed ? { key: code.slice(first.start, first.end) } : {}), ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
     } else if (kind === 'defAttrs') {
       // #825 P5: const attrs = defAttrs<'input'>(): the tag decides which names pass, as @extends does
-      if (stmt.kind !== 'const' || d.id.type !== 'Identifier' || call.arguments.length) fail("defAttrs(): const attrs = defAttrs<'input'>(), then <input [...]=\"attrs\" />", stmt.start)
-      if (out.attrs) fail('a component has one defAttrs()', stmt.start)
+      if (stmt.kind !== 'const' || d.id.type !== 'Identifier' || call.arguments.length) fail('CL0070', "defAttrs(): const attrs = defAttrs<'input'>(), then <input [...]=\"attrs\" />", stmt.start)
+      if (out.attrs) fail('CL0003', 'a component has one defAttrs()', stmt.start)
       // The type argument is check's alone: a tag ('input'), an element interface, an alias or an imported type. A tag
       // names the element for tooling; whatever it is, every name that isn't a prop passes.
       const lit = t?.type === 'TSLiteralType' && typeof t.literal?.value === 'string' ? t.literal : undefined
       out.attrs = { name: d.id.name, nameStart: d.id.start, start: stmt.start, ...(lit ? { tag: lit.value as string, tagStart: lit.start } : t ? { type: typeText(t), typeStart: t.start } : {}) }
     } else {
-      if (d.id.type !== 'Identifier' || d.id.name !== 'emit') fail('defEvents(): const emit = defEvents<{ name: Type }>(), then emit(\'name\', value)', d.id.start)
+      if (d.id.type !== 'Identifier' || d.id.name !== 'emit') fail('CL0070', 'defEvents(): const emit = defEvents<{ name: Type }>(), then emit(\'name\', value)', d.id.start)
       out.emitStart = d.id.start
       for (const m of members(t, 'defEvents', stmt.start)) { const doc = m.jsdoc ? m.doc : docBefore(m.start); out.events.push({ ...named(m, 'defEvents'), start: m.start, ...(doc ? { doc } : {}) }) }
     }
