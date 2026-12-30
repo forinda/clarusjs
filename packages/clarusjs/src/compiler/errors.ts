@@ -21,16 +21,26 @@ export class ClarusError extends Error {
   column: number
   /** The rule it breaks, as `CL` and four digits (#2076): set on every error and warning the compiler reports. */
   code?: string
+  /** Another place in the file the error is about (#2076), such as where a name was first declared, with a label. */
+  related?: { file: string; line: number; column: number; label: string }[]
+  /** Edits to the source that certainly fix it (#2076), as a lint finding's fix: offsets into the source. */
+  fix?: { start: number; end: number; text: string }[]
 
-  constructor(text: string, file: string, source: string, offset: number, code?: string) {
-    const before = source.slice(0, offset)
-    const line = before.split('\n').length
-    const column = offset - (before.lastIndexOf('\n') + 1) + 1
+  constructor(text: string, file: string, source: string, offset: number, code?: string, more?: { related?: { at: number; label: string }[]; fix?: { start: number; end: number; text: string }[] }) {
+    const { line, column } = place(source, offset)
     super(`${file}:${line}:${column} ${text}`)
     this.name = 'ClarusError'
     this.file = file
     this.line = line
     this.column = column
     if (code) this.code = code
+    if (more?.related?.length) this.related = more.related.map(({ at, label }) => ({ file, ...place(source, at), label }))
+    if (more?.fix?.length) this.fix = more.fix
   }
+}
+
+/** An offset's 1-based line and column. */
+function place(source: string, offset: number): { line: number; column: number } {
+  const before = source.slice(0, offset)
+  return { line: before.split('\n').length, column: offset - (before.lastIndexOf('\n') + 1) + 1 }
 }

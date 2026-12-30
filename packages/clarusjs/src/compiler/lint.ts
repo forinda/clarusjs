@@ -922,7 +922,7 @@ export function lintParsed(parsed: ParsedFile, source: string, file: string, con
  * @stability stable
  * @see https://clarusjs.com/reference/compiler#applyfixes
  */
-export function applyFixes(source: string, messages: readonly LintMessage[]): string {
+export function applyFixes(source: string, messages: readonly Pick<LintMessage, 'fix'>[]): string {
   const fixes = messages.flatMap((m) => (m.fix ? [m.fix] : [])).sort((a, b) => a.start - b.start)
   const kept: LintFix[] = []
   for (const f of fixes) if (!kept.length || f.start >= kept.at(-1)!.end) kept.push(f)

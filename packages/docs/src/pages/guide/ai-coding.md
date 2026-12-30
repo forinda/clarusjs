@@ -51,7 +51,7 @@ When the fix isn't plain from the message, the code's explanation says why the r
 { "code": "CL0004", "title": "A script is JavaScript or TypeScript", "area": "parse", "url": "https://clarusjs.com/errors/CL0004", "text": "# CL0004: …" }
 ```
 
-Then it fixes the line (here `<script lang="ts">`) and runs `check` again. `check --json` gives each coded diagnostic's `id` and `url`, and the MCP `check` tool names the code under its line. Every code is listed at [errors](/errors); a code never changes meaning, while a message's wording can.
+Then it fixes the line (here `<script lang="ts">`) and runs `check` again. `check --json` gives each coded diagnostic's `id` and `url`, and the MCP `check` tool names the code under its line. An error about two places (a name declared twice) has a note naming the other one, and one with a certain fix (a repeated import) says `check --fix` applies it. Every code is listed at [errors](/errors); a code never changes meaning, while a message's wording can.
 
 ## The MCP server
 

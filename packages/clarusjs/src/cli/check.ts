@@ -33,6 +33,10 @@ export type Diagnostic = {
   id?: string
   /** Where the code is explained (#2076). */
   url?: string
+  /** Other places the error is about (#2076), such as where a name was first declared. */
+  related?: { file: string; line: number; column: number; label: string }[]
+  /** Edits to the file that certainly fix it (#2076), offsets into its text: what --fix applies. */
+  fix?: { start: number; end: number; text: string }[]
 }
 export type CheckResult = { diagnostics: Diagnostic[]; exitCode: 0 | 1; text: string; json: string; /** With fix: the files it rewrote. */ fixed?: string[] }
 
@@ -59,10 +63,11 @@ function declaresAmbient(text: string): boolean {
 
 const ERRORS_URL = 'https://clarusjs.com/errors/'
 /** The source line with a caret under the column, and where the code is explained, as rustc prints it (#2076). */
-function frame(text: string, line: number, column: number, code: string): string[] {
+function frame(text: string, line: number, column: number, code: string, related: NonNullable<Diagnostic['related']> = []): string[] {
   const gutter = String(line).length + 4
   const pad = text.slice(0, column - 1).replace(/[^\t]/g, ' ') // a tab stays a tab, so the caret lines up
-  return [`${String(line).padStart(gutter - 1)} | ${text}`, `${' '.repeat(gutter)}| ${pad}^`, `${' '.repeat(gutter)}= see clarusjs explain ${code}, or ${ERRORS_URL}${code}`]
+  const notes = related.map((r) => `${' '.repeat(gutter)}= note: ${r.label}, ${r.file}:${r.line}:${r.column}`)
+  return [`${String(line).padStart(gutter - 1)} | ${text}`, `${' '.repeat(gutter)}| ${pad}^`, ...notes, `${' '.repeat(gutter)}= see clarusjs explain ${code}, or ${ERRORS_URL}${code}`]
 }
 const posix = (path: string) => path.split(sep).join('/')
 
@@ -320,7 +325,14 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     // fix: lint's fixes, written to the file (.tscl only: a page source's text is generated), before anything is checked.
     if (options.fix && path.endsWith('.tscl')) {
       let next = original
-      try { next = applyFixes(original, lint(original, file, options.lint, options.lintRules, { envPrefix: options.envPrefix })) } catch {} // a syntax error: reported below
+      // A compile error's certain fix first (#2076 P4: a repeated import), one at a time as each is found, then lint's.
+      // A syntax error without one is reported below.
+      for (let round = 0; round < 20; round++) {
+        try { next = applyFixes(next, lint(next, file, options.lint, options.lintRules, { envPrefix: options.envPrefix })); break } catch (err) {
+          if (!(err instanceof ClarusError) || !err.fix) break
+          next = applyFixes(next, err.fix.map((fix) => ({ fix })))
+        }
+      }
       if (next !== original) {
         try {
           writeFileSync(path, next)
@@ -364,9 +376,12 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
       const lines = source.split('\n')
       const at = src ? inSource(original, source, lines.slice(0, err.line - 1).reduce((n, l) => n + l.length + 1, 0) + err.column - 1) : null
       const d: Diagnostic = { file, ...(src ? (at === null ? { line: 1, column: 1 } : position(original, at)) : { line: err.line, column: err.column }), severity, code: 'clarus', message }
+      // Its other places and fix (#2076 P4): a .tscl's only, a page source's are in the text it generates
+      if (!src && err.related) d.related = err.related.map((r) => ({ ...r, file }))
+      if (!src && err.fix) d.fix = err.fix
       if (err.code) {
         Object.assign(d, { id: err.code, url: ERRORS_URL + err.code })
-        frames.set(d, frame((src ? original : source).split('\n')[d.line - 1] ?? '', d.line, d.column, err.code))
+        frames.set(d, frame((src ? original : source).split('\n')[d.line - 1] ?? '', d.line, d.column, err.code, d.related))
       }
       diagnostics.push(d)
     }
