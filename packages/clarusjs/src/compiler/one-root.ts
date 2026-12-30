@@ -4,6 +4,19 @@ import { rootNodes, type TemplateNode } from './parse.ts'
 
 // The message, compiler and lint alike.
 export const ONE_ROOT: string = 'a component has one root element: wrap these in one (clarusjs migrate does it)'
+// #2099: a lone root that is a wrapper already, but renders no element (a parent's class and attributes, an island,
+// need one).
+const NO_ELEMENT: Record<string, string> = {
+  fragment: "a component's root is one element, and <fragment> renders no element: make the root an element (<div>, <dl>…) with the fragment's children in it (clarusjs migrate does it)",
+  slot: "a component's root is one element, and a <slot /> renders no element of its own: put it inside one, <div><slot /></div> (clarusjs migrate does it)",
+}
+
+/** The message for where oneRoot() found the rule broken: ONE_ROOT, or what's wrong with a lone <fragment> or <slot> root. */
+export function oneRootMessage(nodes: TemplateNode[]): string {
+  const top = roots(nodes)
+  const [first] = top
+  return (top.length === 1 && first!.type === 'element' && NO_ELEMENT[first!.tag]) || ONE_ROOT
+}
 
 // ponytail: pages and layouts known by their folder; a config layout kept elsewhere is reported. A flag from the
 // plugin (it knows them) if that matters.

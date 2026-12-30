@@ -7,7 +7,7 @@ import { awaitLists, FOR_IMPLICIT, ifBranches, importNames, kebabOf, parse, root
 import { boundNames, formName, parseScript, referencesNames, scriptDeclarations, scriptNames, snapshots, splitImports, storeRead, unnotifiedLets } from './script.ts'
 import { deprecatedFactory, OLD } from './factories.ts'
 import { parseExpressionAt, tokenizer } from 'acorn'
-import { ONE_ROOT, oneRoot } from './one-root.ts'
+import { ONE_ROOT, oneRoot, oneRootMessage } from './one-root.ts'
 import { closest, misspeltEvent, splitEvent, targetWarning } from './events.ts'
 import { ARIA, HTML_ATTRS, propertyOf } from './element-attrs.ts'
 import { isIsland } from './ir.ts'
@@ -451,7 +451,7 @@ export const lintRules: LintRuleDef[] = [
         // A self-closing one (<fragment />, no closing tag) renders nothing: no fix.
         ? first!.end === undefined ? undefined : { start: first!.start, end: first!.end, text: source.slice(first!.start, first!.end).replace(/^<fragment/, '<div').replace(/<\/fragment\s*>$/, '</div>') }
         : { start: first!.start, end, text: `${moved}<div>${nl}${kept}${close}</div>` }
-      report(at, ONE_ROOT, fix)
+      report(at, oneRootMessage(parsed.nodes), fix)
     },
   },
   {

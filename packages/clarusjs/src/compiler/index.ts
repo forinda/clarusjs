@@ -19,7 +19,7 @@ export { parse } from './parse.ts'
 export { componentIndex, COMPONENT_DIRS, libraryNames, withLibraries, type ComponentNames, type Library } from './components.ts'
 import { foldClass, PASSED_STYLE } from './class-style.ts'
 import { scopeCss } from './scoped-css.ts'
-import { ONE_ROOT, oneRoot, roots } from './one-root.ts'
+import { oneRoot, oneRootMessage, roots } from './one-root.ts'
 export { checkIcons, type IconResolver } from './icon.ts'
 import type { IconResolver } from './icon.ts'
 export { applyFixes, lint, lintRules, type LintFix, type LintRule, type LintLevel, type LintConfig, type LintMessage, type LintRuleDef, type LintContext, type LintElement } from './lint.ts'
@@ -239,7 +239,7 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   const parentFills = FOLDER_LAYOUT.test(options.file) ? takeParentFills(parsed, source, options) : undefined
   // #810, before <fragment>s are unwrapped: a root <fragment> is several roots
   const severalRoots = oneRoot(parsed.nodes, options.file)
-  if (severalRoots !== undefined) throw new ClarusError(ONE_ROOT, options.file, source, severalRoots, 'CL0049')
+  if (severalRoots !== undefined) throw new ClarusError(oneRootMessage(parsed.nodes), options.file, source, severalRoots, 'CL0049')
   // #944: the factories' old names, an error since 0.38 (clarusjs migrate renames them)
   const old = parsed.script?.oldFactories?.[0]
   if (old) throw new ClarusError(deprecatedFactory(old.name), options.file, source, old.start, 'CL0050')

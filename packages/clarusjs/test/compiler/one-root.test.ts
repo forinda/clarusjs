@@ -23,13 +23,14 @@ test('several roots: a compile error, at the second root', () => {
 
 test('also an error: a <fragment> root, @for or @await at the top, a lone <slot />, an @if without @else or with several in a branch, text', () => {
   for (const src of [
-    '<fragment><h2>a</h2><p>b</p></fragment>',
     '@for (x of [1]) { <li>{{ x }}</li> }',
     '@await (p) { <p>…</p> } @then (v) { <p>{{ v }}</p> }',
-    '<slot />',
     '@if (a) { <p>x</p><p>y</p> } @else { <p>z</p> }',
     'Hello',
   ]) expect(roots(src), src).toEqual([`src/components/x.tscl:1:1 ${MSG}`])
+  // #2099: a <fragment> or a lone <slot /> is one wrapper already: the message says it renders no element
+  expect(roots('<fragment><h2>a</h2><p>b</p></fragment>')).toEqual([expect.stringMatching(/^src\/components\/x\.tscl:1:1 .*<fragment> renders no element/)])
+  expect(roots('<slot />')).toEqual([expect.stringMatching(/^src\/components\/x\.tscl:1:1 .*<slot \/> renders no element of its own/)])
 })
 
 test('one root at most: an @if chain without @else, of one element each', () => {
