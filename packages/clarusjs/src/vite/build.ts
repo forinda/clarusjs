@@ -209,6 +209,33 @@ export function importFile(root: string, file: string, from: string, aliases: Al
   } catch { return undefined } // an unresolvable import is reported when the component compiles
 }
 
+// The message for an import nothing matches, the same from the build and from clarusjs check (#2097).
+export const unresolvedMessage = (from: string) => `cannot resolve '${from}': no file, package or path alias (~/, tsconfig paths, resolve.alias) matches it`
+
+// Vite tries these after a path written without its extension, as a module import may be ('./lib/name', './lib').
+const TRY = ['', '.ts', '.js', '.mts', '.mjs', '.tsx', '.jsx', '.json', '/index.ts', '/index.js']
+
+/**
+ * #2097: whether an @import of `file` points nowhere, resolved as the build does: a relative or root path, a path alias,
+ * one of Vite's own regex aliases (`vite`: its resolve.alias), or a package. A URL or a virtual module (`x:…`) isn't
+ * checked. A package counts once its folder is there: its exports may name an import condition only, which require
+ * can't resolve and Vite can.
+ */
+export function unresolvedImport(root: string, file: string, from: string, aliases: Alias[], vite: unknown = []): boolean {
+  const spec = from.replace(/\?.*$/, '')
+  if (/^[a-z][\w+.-]*:/i.test(spec)) return false
+  const path = spec.startsWith('.') ? resolve(dirname(file), spec) : spec.startsWith('/') ? resolve(root, spec.slice(1)) : resolveAlias(spec, aliases)
+  if (path) return !TRY.some((x) => existsSync(path + x))
+  const list = Array.isArray(vite) ? vite : []
+  if (list.some((a: { find?: unknown }) => a?.find instanceof RegExp && a.find.test(spec))) return false
+  if (resolvePackage(root, file, spec)) return false
+  const name = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]!
+  for (let dir = dirname(file); ; dir = dirname(dir)) {
+    if (existsSync(resolve(dir, 'node_modules', name, 'package.json'))) return false
+    if (dirname(dir) === dir) return true
+  }
+}
+
 /**
  * #1642: where a page renders the document (`<html>`): its own `<html>`, or a component that renders one (through the
  * components it uses too). An island page there can't work: its `<cl-island>` would wrap

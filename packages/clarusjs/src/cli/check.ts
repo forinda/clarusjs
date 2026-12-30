@@ -17,7 +17,7 @@ import { writeRouteTypes } from '../check/route-types.ts'
 import { missingContexts } from '../check/contexts.ts'
 import { slotPlacedTwice } from '../check/slot-twice.ts'
 import { generateTs, islandInputMessage, toSourceOffset, unknownEventMessage, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
-import { documentIn, documentIslandMessage, findClarusFiles, importedComponents, importFile, reachableComponents } from '../vite/build.ts'
+import { documentIn, documentIslandMessage, findClarusFiles, importedComponents, importFile, reachableComponents, unresolvedImport, unresolvedMessage } from '../vite/build.ts'
 import { layoutsFor, parentLayoutsFor, parseFile } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
@@ -362,6 +362,12 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
       }
       diagnostics.push(d)
     }
+    // #2097: an @import that points nowhere fails the build; it fails check too, where it's written.
+    if (!src && parsed) {
+      for (const imp of [...parsed.imports, ...parsed.dataImports, ...parsed.cssImports]) {
+        if (unresolvedImport(root, path, imp.from, aliases, options.viteAliases)) located(new ClarusError(unresolvedMessage(imp.from), file, source, imp.start))
+      }
+    }
     // Its folder and config layouts wrap a page (#847): its top-level @slot fills are theirs, as in the build.
     const layouts = layoutsFor(root, path, options.layouts ?? [], folders)
     // A folder layout's own fills are the layouts' around it (#850 P2), typed by their slots.
@@ -446,7 +452,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
       // A package's (or an outside folder's) component, or one of this project's own .tscl files.
       const target = virtualOf.get(file) ?? (file.startsWith(appRoot + sep) ? resolve(virtualRoot, `${relative(appRoot, file)}.ts`) : undefined)
       if (target) paths[`${spec}.ts`] = [`./${posix(relative(resolve(root, '.clarusjs'), target))}`]
-    } catch {} // an unresolvable import is reported by the template compiler
+    } catch {} // an unresolvable import is reported where it's written (#2097, unresolvedImport)
   }
   for (const path of components) {
     touch()
@@ -628,6 +634,21 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   if (run.status !== 0 && !seen && !timedOut) diagnostics.push({ file: configFile, line: 1, column: 1, severity: 'error', code: 'tsc', message: `TypeScript exited with ${run.status ?? run.signal ?? run.error?.message}: ${`${run.stderr}\n${run.stdout}`.trim().split('\n')[0] || 'no output'}` })
   const errorLines = new Set(diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.file}:${d.line}`))
   diagnostics.push(...compilerOnly.filter((d) => !errorLines.has(`${d.file}:${d.line}`)))
+  // #2097: an @import reported as unresolved where it's written isn't reported again by TypeScript, as the generated
+  // module it can't find (`'./menu.tscl.ts'`, at 1:1 of generated code).
+  const unresolvedAt = new Map<string, Set<string>>()
+  for (const d of diagnostics) {
+    const m = /^cannot resolve '([^']+)'/.exec(d.message)
+    if (d.code === 'clarus' && m) (unresolvedAt.get(d.file) ?? unresolvedAt.set(d.file, new Set()).get(d.file)!).add(m[1]!.replace(/\?.*$/, ''))
+  }
+  if (unresolvedAt.size) {
+    const again = (d: Diagnostic) => {
+      const m = d.code === 'TS2307' ? /^Cannot find module '([^']+)'/.exec(d.message) : null
+      const specs = m && unresolvedAt.get(d.file)
+      return !!specs && [...specs].some((spec) => m![1] === spec || m![1] === `${spec}.ts` || m![1]!.replace(/\.ts$/, '') === spec.replace(/\.ts$/, ''))
+    }
+    for (let i = diagnostics.length - 1; i >= 0; i--) if (again(diagnostics[i]!)) diagnostics.splice(i, 1)
+  }
   diagnostics.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column)
   return {
     diagnostics,
