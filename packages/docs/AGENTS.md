@@ -80,10 +80,10 @@ Vite runs it (`vite`, `vite build`).
   bindings still land on the root. Every name the parent writes that isn't a prop passes, attribute
   values only (a string, number or boolean; `style` may be an object): a value the component reads, or an object or a
   function, is a prop. The type argument (a tag, `HTMLInputElement`, or any type, imported too) types the parent's tag
-  for `clarusjs check`. Without a script: `@attrs input` and `[...]="$attrs"`. To group
-  several without an element, wrap them in `<fragment>` (it renders only its children and takes no attributes). A
-  component whose root is a `<fragment>` takes nothing from its parent: `clarusjs check` reports any attribute, `class`
-  or `(event)` written on its tag.
+  for `clarusjs check`. Without a script: `@attrs input` and `[...]="$attrs"`. Several
+  elements at the top, a root `<fragment>` or a lone root `<slot />` (neither renders an element), or an `@for`,
+  `@await` or text at the top: a compile error (CL0049); `clarusjs migrate` wraps them in a `<div>`. Inside the root,
+  `<fragment>` groups elements without one (it renders only its children and takes no attributes).
 
 To pick components at runtime (widgets from settings, a generated layout), build them in server code with `h(name,
 props, children)` from `clarusjs/views` (a component's path or a tag), return the result from `load()` and put it in
