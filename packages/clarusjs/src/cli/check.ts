@@ -255,6 +255,37 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   }
   const views: { file: string; source: string }[] = []
   const fixed: string[] = []
+  // fix: every .tscl file's fixes, written before anything is read (.tscl only: a page source's text is generated), so
+  // the component graph below sees the fixed files (#2076 P4 review: a fix can make an island parse). A template error's
+  // certain fix first (a repeated import, a factory's old name), one at a time as each is found, then lint's; an error's
+  // fix is applied with its lint rule off too. An error without one is reported below.
+  if (options.fix) for (const path of pageFiles.filter((p) => p.endsWith('.tscl'))) {
+    const file = posix(relative(root, path))
+    const original = readFileSync(path, 'utf8')
+    const errorFix = (text: string) => {
+      try { compile(text, { file, target: 'server', components: names }) } catch (err) { if (err instanceof ClarusError && err.fix) return err.fix }
+      return undefined
+    }
+    let next = original
+    for (let round = 0; round < 20; round++) {
+      try { next = applyFixes(next, lint(next, file, options.lint, options.lintRules, { envPrefix: options.envPrefix })) } catch (err) {
+        if (!(err instanceof ClarusError) || !err.fix) break
+        next = applyFixes(next, err.fix.map((fix) => ({ fix })))
+        continue
+      }
+      const fix = errorFix(next)
+      if (!fix) break
+      next = applyFixes(next, fix.map((f) => ({ fix: f })))
+    }
+    if (next !== original) {
+      try {
+        writeFileSync(path, next)
+        fixed.push(file)
+      } catch (err) {
+        diagnostics.push({ file, line: 1, column: 1, severity: 'error', code: 'fix', message: `--fix could not write ${file}: ${(err as Error).message}` })
+      }
+    }
+  }
   // Children of islands render in the browser too: the build compiles them as render modules (?render), which can't
   // hold a <script server>. They are what an island reaches, the island itself aside. An island as the compiler decides
   // it (isIsland): a script that only declares (imports, types, defProps()) is not one, and ships nothing (#767).
@@ -322,27 +353,6 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     const original = readFileSync(path, 'utf8')
     const src = sources.find((x) => path.endsWith(x.extension))
     let source = original
-    // fix: lint's fixes, written to the file (.tscl only: a page source's text is generated), before anything is checked.
-    if (options.fix && path.endsWith('.tscl')) {
-      let next = original
-      // A compile error's certain fix first (#2076 P4: a repeated import), one at a time as each is found, then lint's.
-      // A syntax error without one is reported below.
-      for (let round = 0; round < 20; round++) {
-        try { next = applyFixes(next, lint(next, file, options.lint, options.lintRules, { envPrefix: options.envPrefix })); break } catch (err) {
-          if (!(err instanceof ClarusError) || !err.fix) break
-          next = applyFixes(next, err.fix.map((fix) => ({ fix })))
-        }
-      }
-      if (next !== original) {
-        try {
-          writeFileSync(path, next)
-          fixed.push(file)
-          source = next
-        } catch (err) {
-          diagnostics.push({ file, line: 1, column: 1, severity: 'error', code: 'fix', message: `--fix could not write ${file}: ${(err as Error).message}` })
-        }
-      }
-    }
     try {
       if (src) source = src.toTscl(original, path, { route: routeFromFile(`/${file}`, folders), root, addDependency: () => {} })
     } catch (err) {

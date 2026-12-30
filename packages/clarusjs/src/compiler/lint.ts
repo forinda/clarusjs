@@ -6,7 +6,7 @@ import { ClarusError } from './errors.ts'
 import type { Code } from './codes.ts'
 import { awaitLists, FOR_IMPLICIT, ifBranches, importNames, kebabOf, parse, rootNodes, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
 import { boundNames, formName, parseScript, referencesNames, scriptDeclarations, scriptNames, snapshots, splitImports, storeRead, unnotifiedLets } from './script.ts'
-import { deprecatedFactory, OLD } from './factories.ts'
+import { deprecatedFactory, OLD, plainName } from './factories.ts'
 import { parseExpressionAt, tokenizer } from 'acorn'
 import { ONE_ROOT, oneRoot, oneRootMessage } from './one-root.ts'
 import { closest, misspeltEvent, splitEvent, targetWarning } from './events.ts'
@@ -737,12 +737,12 @@ export const lintRules: LintRuleDef[] = [
     // #944: props(), model(), events() and context() are defProps(), defModel(), defEvents() and defContext(); the old names work for
     // one minor. The fix renames the call, unless the script declares the new name itself (it would hide the factory).
     name: 'deprecated-factory',
-    check({ parsed, report }) {
+    check({ parsed, source, report }) {
       const old = parsed.script?.oldFactories
       if (!old?.length) return
       let declared: Set<string>
       try { declared = new Set(scriptDeclarations(parsed.script!.code).map((d) => d.name)) } catch { declared = new Set(Object.values(OLD)) }
-      for (const o of old) report(o.start, deprecatedFactory(o.name), declared.has(OLD[o.name]!) ? undefined : { start: o.start, end: o.start + o.name.length, text: OLD[o.name]! })
+      for (const o of old) report(o.start, deprecatedFactory(o.name), declared.has(OLD[o.name]!) || !plainName(source, o) ? undefined : { start: o.start, end: o.start + o.name.length, text: OLD[o.name]! })
     },
   },
   {

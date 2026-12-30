@@ -32,3 +32,12 @@ test('its fix is a quick fix that removes the repeat', async () => {
   expect(fix!.edit!.changes![URI.file(file).toString()]).toEqual([{ range: { start: { line: 1, character: 0 }, end: { line: 2, character: 0 } }, newText: '' }])
   expect(quickFixes(project, file, repeat, { start: { line: 2, character: 0 }, end: { line: 2, character: 0 } })).toEqual([])
 })
+
+test("a compile error's fix is offered when lint runs clean too (its rule ignored): a factory's old name", async () => {
+  const { project, file } = await setup()
+  // An ignore comment covers its own line and the next
+  const text = '{{-- clarusjs-ignore deprecated-factory --}}\n<script lang="ts">const p = props<{ a: string }>()</script>\n<p>{{ p.a }}</p>\n'
+  const fixes = quickFixes(project, file, text, { start: { line: 1, character: 0 }, end: { line: 1, character: 0 } })
+  expect(fixes.map((f) => f.title)).toEqual(['Fix CL0050 (clarusjs)'])
+  expect(fixes[0]!.edit!.changes![URI.file(file).toString()]).toEqual([{ range: { start: { line: 1, character: 28 }, end: { line: 1, character: 33 } }, newText: 'defProps' }])
+})

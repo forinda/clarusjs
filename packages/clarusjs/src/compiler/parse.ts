@@ -259,12 +259,16 @@ export function parse(source: string, file: string): ParsedFile {
       throw e
     }
   }
-  const component = (name: string, from: string, start: number) => {
+  // directive: a template @import, whose line is its whole statement; a script import's line need not be (two on one
+  // line, or one over several), so it gets no fix.
+  const directives = new Set<number>()
+  const component = (name: string, from: string, start: number, directive = false) => {
+    if (directive) directives.add(start)
     const first = out.imports.find((imp) => imp.name === name)
     if (first) {
       // The same import written again: removing the repeat (its line) is the fix
       const line = (at: number) => source.slice(at, source.indexOf('\n', at) === -1 ? source.length : source.indexOf('\n', at) + 1)
-      const repeat = line(start).trimEnd() === line(first.start).trimEnd()
+      const repeat = directive && directives.has(first.start) && line(start).trimEnd() === line(first.start).trimEnd()
       fail('CL0002', `${name} is imported twice: keep one import of it`, start, { ...also(first.start, 'first imported here'), ...(repeat ? { fix: [{ start, end: start + line(start).length, text: '' }] } : {}) })
     }
     // #1315: ./x.tscl?lazy (or ?lazy&prefetch=idle) is the same component, loaded in islands when first needed
@@ -308,7 +312,7 @@ export function parse(source: string, file: string): ParsedFile {
       out.dataImports.push({ clause: m[1]!, from: m[3]!, start: i, clauseStart: lineStart + (m as RegExpExecArray).indices![1]![0] })
     } else if ((m = line.match(IMPORT_RE))) {
       // A default import of a .tscl file is a component; of anything else, data.
-      if (isComponent(m[3]!)) component(m[1]!, m[3]!, i)
+      if (isComponent(m[3]!)) component(m[1]!, m[3]!, i, true)
       else out.dataImports.push({ clause: m[1]!, from: m[3]!, start: i, clauseStart: lineStart + line.indexOf(m[1]!, 7) })
     }
     else if ((m = CSS_IMPORT_RE.exec(line))) {

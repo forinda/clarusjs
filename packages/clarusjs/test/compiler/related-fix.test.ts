@@ -68,3 +68,16 @@ test('an import repeated as written has a fix removing the repeat; a different o
   expect(e.fix).toEqual([{ start: second, end: second + "@import infoCard from './info-card.tscl'\n".length, text: '' }])
   expect(thrown("@import infoCard from './a.tscl'\n@import infoCard from './b.tscl'\n<info-card />\n").fix).toBeUndefined()
 })
+
+test('a factory name written with an escape gets no fix (its token is longer than the name)', () => {
+  expect(thrown('<script lang="ts">\n  const p = pr\\u006fps<{ a: string }>()\n</script>\n<p>{{ p.a }}</p>\n').fix).toBeUndefined()
+})
+
+// Two script imports of one name are the script parser's error (CL0059) before this check sees them; an import in the
+// script and an @import of the same name reach it.
+test("an import in the script and an @import of one name get no fix: only a template @import's line is its whole statement", () => {
+  const source = "@import infoCard from './c.tscl'\n<script lang=\"ts\">\n  import infoCard from './c.tscl'\n</script>\n<info-card />\n"
+  const e = thrown(source)
+  expect(e.code).toBe('CL0002')
+  expect(e.fix).toBeUndefined()
+})

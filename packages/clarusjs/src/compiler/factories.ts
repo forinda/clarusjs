@@ -358,3 +358,10 @@ function propRead(p: N, code: string): string {
   if (p.computed) return `props[${code.slice(p.key.start, p.key.end)}]`
   return typeof key === 'string' && /^[A-Za-z_$][\w$]*$/.test(key) ? `props.${key}` : `props[${JSON.stringify(String(key)).replace(/^"|"$/g, "'")}]`
 }
+
+/**
+ * Whether an old factory's call is written as its plain name, so renaming the name's characters renames the call (a
+ * name written with an escape, `pr\u006fps`, is longer in the source: no fix is offered for it).
+ */
+export const plainName = (source: string, old: { name: string; start: number }): boolean =>
+  source.startsWith(old.name, old.start) && !/[\w$\\]/.test(source[old.start + old.name.length] ?? '')

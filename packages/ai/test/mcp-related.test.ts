@@ -18,9 +18,9 @@ function project(files: Record<string, string>): string {
   symlinkSync(resolve(workspace, 'packages/clarusjs/node_modules/typescript'), resolve(root, 'node_modules/typescript'), 'junction')
   return root
 }
-const check = async (root: string) => {
+const check = async (root: string, args: Record<string, unknown> = {}) => {
   const server = createMcp({ cwd: root, fetch: (async () => new Response('')) as typeof fetch, cacheDir: mkdtempSync(resolve(tmpdir(), 'clarus-mcp-cache-')) })
-  const r = (await server.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'check', arguments: {} } })) as { result: { content: { text: string }[] } }
+  const r = (await server.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'check', arguments: args } })) as { result: { content: { text: string }[] } }
   return r.result.content.map((c) => c.text).join('\n')
 }
 
@@ -35,4 +35,18 @@ test('check: a note names the other place, and a fixable error says check --fix 
     '  fix: npx clarusjs check --fix applies it',
     '  CL0002: explain with code CL0002, or https://clarusjs.com/errors/CL0002',
   ])
+}, 60_000)
+
+test('check of a workspace package: the fix command names its folder, so it fixes the files checked', async () => {
+  const page = "@import infoCard from '../components/info-card.tscl'\n@import infoCard from '../components/info-card.tscl'\n<info-card />\n"
+  const root = project({
+    'pnpm-workspace.yaml': "packages:\n  - 'apps/*'\n",
+    'apps/my site/package.json': '{ "name": "site", "dependencies": { "clarusjs": "*" } }\n',
+    'apps/my site/src/pages/index.tscl': page,
+    'apps/my site/src/components/info-card.tscl': '<p>card</p>\n',
+  })
+  mkdirSync(resolve(root, 'apps/my site/node_modules'), { recursive: true })
+  symlinkSync(resolve(workspace, 'packages/clarusjs'), resolve(root, 'apps/my site/node_modules/clarusjs'), 'junction')
+  const text = await check(root, { root: 'apps/my site' })
+  expect(text, text).toContain("  fix: npx clarusjs check 'apps/my site' --fix applies it")
 }, 60_000)

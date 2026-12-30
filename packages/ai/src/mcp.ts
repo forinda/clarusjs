@@ -83,6 +83,13 @@ export function createMcp(options: McpOptions): { handle(message: unknown): Prom
     if (rel && (rel.split(sep).some((p) => p.toLowerCase() === 'node_modules') || !inWorkspace(base, path) || !usesClarus(root))) throw new Refused(`root ${String(args.root)} is not a clarusjs project of this workspace (a package of pnpm-workspace.yaml or package.json workspaces, whose package.json lists clarusjs, not under node_modules)`)
     return root
   }
+  // The checked folder as the fix command's argument, from the server's folder (where the agent runs it), quoted for a
+  // shell when it needs to be; none for the server's folder itself.
+  const folderArg = (root: string): string => {
+    const rel = relative(realpathSync.native(options.cwd), root).split(sep).join('/')
+    if (!rel) return ''
+    return `${/^[\w@%+=:,./-]+$/.test(rel) ? rel : `'${rel.replaceAll("'", "'\\''")}'`} `
+  }
   const cacheDir = options.cacheDir ?? resolve(homedir(), '.cache', 'clarusjs')
   let docs: Promise<string> | undefined
 
@@ -92,7 +99,8 @@ export function createMcp(options: McpOptions): { handle(message: unknown): Prom
       description: 'Type-check and lint the clarusjs project (every .tscl file and page, and the .ts they use): errors and warnings at file:line:col, as `clarusjs check` reports them; a coded error (CL0004) names the page that explains it. Run it after editing. It loads the project\'s vite.config and TypeScript, so it runs only on the server\'s folder or one of its workspace packages that uses clarusjs.',
       inputSchema: { type: 'object', properties: { root: { type: 'string', description: "The server's folder (the default) or one of its workspace packages whose package.json lists clarusjs" } } },
       async run(args) {
-        const run = await runClarus(['check', rootOf(args), '--json'], options.cwd)
+        const root = rootOf(args)
+        const run = await runClarus(['check', root, '--json'], options.cwd)
         if (run.stopped) return reply(run.stderr, true) // what it printed before that is partial, even if it parses
         // id and url: a coded error's (#2076), and related and fix (#2076 P4), as `clarusjs check` gives them since 0.44.4
         let diagnostics: { file: string; line: number; column: number; severity: string; code: string; message: string; id?: string; url?: string; related?: { file: string; line: number; column: number; label: string }[]; fix?: unknown[] }[]
@@ -101,7 +109,7 @@ export function createMcp(options: McpOptions): { handle(message: unknown): Prom
         const lines = diagnostics.map((d) => [
           `${d.file}:${d.line}:${d.column} ${d.severity} ${d.code}: ${d.message}`,
           ...(d.related ?? []).map((r) => `  note: ${r.label}, ${r.file}:${r.line}:${r.column}`),
-          ...(d.fix?.length ? ['  fix: npx clarusjs check --fix applies it'] : []),
+          ...(d.fix?.length ? [`  fix: npx clarusjs check ${folderArg(root)}--fix applies it`] : []),
           ...(d.id && d.url ? [`  ${d.id}: explain with code ${d.id}, or ${d.url}`] : []),
         ].join('\n'))
         const errors = diagnostics.filter((d) => d.severity === 'error').length

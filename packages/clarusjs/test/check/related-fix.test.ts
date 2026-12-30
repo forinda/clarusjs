@@ -53,3 +53,24 @@ test('an error without another place or a fix has neither', () => {
   expect(d).not.toHaveProperty('related')
   expect(d).not.toHaveProperty('fix')
 })
+
+test('--fix applies a compile error\'s fix with its lint rule off (a factory\'s old name)', () => {
+  const page = '<script lang="ts">\n  const p = props<{ a: string }>()\n</script>\n<p>{{ p.a }}</p>\n'
+  const root = project({ 'src/pages/index.tscl': page })
+  const after = check({ root, typescript, lint: { 'multi-word-name': 'off', 'deprecated-factory': 'off' }, fix: true })
+  expect(readFileSync(resolve(root, 'src/pages/index.tscl'), 'utf8')).toBe(page.replace('props<', 'defProps<'))
+  expect(after.diagnostics.filter((x) => x.id === 'CL0050')).toEqual([])
+})
+
+test('--fix fixes the files before the component graph is read: an island fixed by it is checked as one', () => {
+  const root = project({
+    'src/pages/index.tscl': "@import counterBox from '../components/counter-box.tscl'\n<counter-box />\n",
+    'src/components/counter-box.tscl': "@import infoLabel from './info-label.tscl'\n@import infoLabel from './info-label.tscl'\n<script>\n  let n = state(0)\n</script>\n<button (click)=\"n++\">{{ n }} <info-label /></button>\n",
+    'src/components/info-label.tscl': '<script server>\n  const label = "hi"\n</script>\n<span>{{ label }}</span>\n',
+  })
+  const fixing = check({ root, typescript, lint: { 'multi-word-name': 'off' }, fix: true })
+  const again = check({ root, typescript, lint: { 'multi-word-name': 'off' } })
+  const errors = (r: typeof fixing) => r.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.file}:${d.line} ${d.message}`)
+  expect(errors(again).some((e) => e.startsWith('src/components/info-label.tscl'))).toBe(true)
+  expect(errors(fixing)).toEqual(errors(again))
+})

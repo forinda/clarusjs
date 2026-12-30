@@ -9,7 +9,7 @@ import { walk } from './html-expr.ts'
 import { isIsland, lower, SPREAD_REFUSED, type ComponentIR } from './ir.ts'
 import { autoImport, type ComponentNames } from './components.ts'
 import { ELEMENT_ATTRS, knownElement } from './element-attrs.ts'
-import { deprecatedFactory, OLD } from './factories.ts'
+import { deprecatedFactory, OLD, plainName } from './factories.ts'
 import { scriptDeclarations } from './script.ts'
 import { closest } from './events.ts'
 import { stripTemplate } from './strip-types.ts'
@@ -248,7 +248,7 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
     const all = parsed.script!.oldFactories!
     let declared: Set<string>
     try { declared = new Set(scriptDeclarations(parsed.script!.code).map((d) => d.name)) } catch { declared = new Set(Object.values(OLD)) }
-    const fix = all.some((o) => declared.has(OLD[o.name]!)) ? undefined : all.map((o) => ({ start: o.start, end: o.start + o.name.length, text: OLD[o.name]! }))
+    const fix = all.some((o) => declared.has(OLD[o.name]!) || !plainName(source, o)) ? undefined : all.map((o) => ({ start: o.start, end: o.start + o.name.length, text: OLD[o.name]! }))
     throw new ClarusError(deprecatedFactory(old.name), options.file, source, old.start, 'CL0050', fix && { fix })
   }
   const fragmentRoot = unwrapFragments(parsed, options.file, source)

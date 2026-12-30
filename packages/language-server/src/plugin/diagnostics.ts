@@ -77,12 +77,19 @@ const sameAt = (a: Diagnostic, b: Diagnostic): boolean => a.message === b.messag
 export function quickFixes(project: Project, path: string, text: string, range: Range): CodeAction[] {
   let found
   try { found = lintOf(project, path, text) } catch (err) { return errorFix(project, path, text, range, err) }
-  return found.flatMap((m) => {
+  const linted: CodeAction[] = found.flatMap((m) => {
     const fix = (m as { fix?: { start: number; end: number; text: string } }).fix
     if (!fix || m.line - 1 < range.start.line || m.line - 1 > range.end.line) return []
     const edit = { range: { start: positionAt(text, fix.start), end: positionAt(text, fix.end) }, newText: fix.text }
     return [{ title: `Fix ${m.rule} (clarusjs)`, kind: 'quickfix', diagnostics: [lintDiagnostic(m)], edit: { changes: { [URI.file(path).toString()]: [edit] } } }]
   })
+  // A template that parses can still fail to compile with a certain fix (a factory's old name, its lint rule ignored or
+  // off, #2076 P4 review); offered unless lint's fix makes the same edit.
+  let failed: unknown
+  try { project.compiler.compile(text, { file: path, target: 'client', components: project.componentNames() }) } catch (err) { failed = err }
+  const same = (a: CodeAction, b: CodeAction) => JSON.stringify(Object.values(a.edit?.changes ?? {})[0]?.[0]) === JSON.stringify(Object.values(b.edit?.changes ?? {})[0]?.[0])
+  const compiled = failed === undefined ? [] : errorFix(project, path, text, range, failed).filter((e) => !linted.some((l) => same(l, e)))
+  return [...linted, ...compiled]
 }
 
 /**
