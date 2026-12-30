@@ -82,6 +82,8 @@ test('#1987 review: recent searches can be removed without a keyboard: a named b
   let { dialog, input } = await open(page)
   await expect(dialog.getByRole('button', { name: 'Clear recent searches' })).toHaveCount(0) // none yet
   await input.fill('fragment navig')
+  // the results come a moment later: Enter before them opens nothing (CI #2942)
+  await expect(dialog.getByRole('option').first()).toContainText('Fragment navigation')
   await input.press('Enter')
   await expect(page).toHaveURL(/\/guide\/fragment-navigation/)
   await page.reload()
