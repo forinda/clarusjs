@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // #465: where the browser has no interest invokers (interestfor), the tooltip trigger island shows and hides its
-// tooltip itself: focus and blur at once, hover after a delay, Escape closes.
+// tooltip itself: focus and blur at once, hover after a delay, Escape closes (a real keydown bubbles: #2040 listens on the document).
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -28,7 +28,7 @@ test('the trigger shows its tooltip on focus and hover, and hides it on blur and
   attach(document.querySelector('cl-island'), { target: 'tip' })
   button.dispatchEvent(new FocusEvent('focus'))
   expect(open).toBe(true)
-  button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   expect(open).toBe(false)
   vi.useFakeTimers()
   button.dispatchEvent(new PointerEvent('pointerenter'))
@@ -102,7 +102,7 @@ test('#681 preview card trigger, without interest invokers: opens after its dela
   // Focus opens it at once; Escape closes it
   link.dispatchEvent(new FocusEvent('focus'))
   expect(open).toBe(true)
-  link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   expect(open).toBe(false)
   vi.useRealTimers()
 })
@@ -121,7 +121,7 @@ test('#1256: tooltipTrigger() describes any element: a focusable wrapper around 
   expect(wrap.style.getPropertyValue('anchor-name')).toBe('--why')
   wrap.focus()
   expect(open).toBe(true)
-  wrap.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  wrap.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   expect(open).toBe(false)
   wrap.blur()
   vi.useFakeTimers()
