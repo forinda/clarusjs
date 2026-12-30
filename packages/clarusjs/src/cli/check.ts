@@ -463,6 +463,12 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     compilerOptions: {
       ...(hasConfig ? {} : { strict: true, target: 'ES2023', module: 'ESNext', moduleResolution: 'Bundler', lib: ['ES2023', 'DOM', 'DOM.Iterable'] }),
       noEmit: true,
+      // Where output would go doesn't apply: it emits nothing, and an inherited outDir (or rootDir) roots the program at
+      // .clarusjs/, which puts every source outside it (TS6059, #2077). null clears the project's value.
+      outDir: null,
+      declarationDir: null,
+      rootDir: null,
+      composite: false,
       allowImportingTsExtensions: true,
       noImplicitAny: false,
       skipLibCheck: true,
