@@ -1,5 +1,13 @@
 # @clarusjs/ui
 
+## 0.10.1
+
+### Patch Changes
+
+- [#2080](https://github.com/forinda/clarusjs/pull/2080) [`362df61`](https://github.com/forinda/clarusjs/commit/362df61effe686f2270c0059c2f27bcb91b3f217) Thanks [@forinda](https://github.com/forinda)! - The highlighted option of a combobox, listbox or autocomplete (`[data-part='option'][data-highlighted]`) and the editor's selected suggestion get a focus ring, inset inside the list, besides their tint: they are where focus is (`aria-activedescendant`), and the tint alone was 1.19:1 against the popover in light, 1.07:1 in dark ([#2038](https://github.com/forinda/clarusjs/issues/2038), WCAG 2.4.7 and 1.4.11).
+- Updated dependencies [[`04a6a07`](https://github.com/forinda/clarusjs/commit/04a6a0724d8d91aa90a9269e770be4bc7a7f92c8), [`8fceef5`](https://github.com/forinda/clarusjs/commit/8fceef5b0ca51e091ef7c1a429452bb88ee634e9), [`4aa8a26`](https://github.com/forinda/clarusjs/commit/4aa8a26ace156357183f58e1138e7bfa4e820d6b), [`713d9dd`](https://github.com/forinda/clarusjs/commit/713d9dda5ffe4725a3d470a8022faa8391038b1a), [`183c146`](https://github.com/forinda/clarusjs/commit/183c146be0e376fe0b416c47faea7d1313dddc9d), [`2b9e44e`](https://github.com/forinda/clarusjs/commit/2b9e44e4c4a5e25ca90bf3c1c1fcd27fe5e51adf), [`a0c3a67`](https://github.com/forinda/clarusjs/commit/a0c3a67c8a5d0a1436ecc07772c76d5408e1ae7c), [`1d6ad16`](https://github.com/forinda/clarusjs/commit/1d6ad16d63c51f9cb3ed4b6189e601b50377480b)]:
+  - @clarusjs/ui-primitives@0.11.4
+
 ## 0.10.0
 
 ### Minor Changes
