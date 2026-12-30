@@ -1,11 +1,11 @@
 // Path aliases, one list for every place that resolves an import (dev, build, prerender, the plugin's own component
-// and stylesheet discovery, clarusjs check): built-in ~/ → src/, the project's tsconfig.json (or jsconfig.json)
+// and stylesheet discovery, clarusjs check): built-in ~/ → src/ (unless the project maps ~ itself), the project's tsconfig.json (or jsconfig.json)
 // `paths`, and Vite's `resolve.alias` entries with a string `find`.
 import { existsSync, readFileSync } from 'node:fs'
 import { normalize, resolve } from 'node:path'
 
 /** `find` ending in '/' is a prefix; otherwise it matches itself, and (unless `exact`) itself followed by '/…'. */
-export type Alias = { find: string; replacement: string; exact?: boolean }
+export type Alias = { find: string; replacement: string; exact?: boolean; /** The built-in ~/ → src/, kept only when the project doesn't map ~ itself (#2096). */ builtin?: true }
 
 /** tsconfig/jsconfig text: JSON with comments and trailing commas. */
 function readJsonc(text: string): unknown {
@@ -16,7 +16,7 @@ function readJsonc(text: string): unknown {
 
 /** The project's aliases; `vite`: the Vite config's `resolve.alias` (an object or a list). */
 export function projectAliases(root: string, vite: unknown = []): Alias[] {
-  const aliases: Alias[] = [{ find: '~/', replacement: resolve(root, 'src') + '/' }]
+  const aliases: Alias[] = []
   // ponytail: one config file and no `extends` chain; projects that keep paths in a base config can repeat them.
   const config = ['tsconfig.json', 'jsconfig.json'].map((name) => resolve(root, name)).find(existsSync)
   if (config) {
@@ -34,6 +34,8 @@ export function projectAliases(root: string, vite: unknown = []): Alias[] {
   for (const { find, replacement } of list as { find: unknown; replacement: unknown }[]) {
     if (typeof find === 'string' && typeof replacement === 'string') aliases.push({ find, replacement })
   }
+  // ~/ is src/ unless the project maps ~ itself, in its tsconfig or Vite config (#2096): then theirs is the only one.
+  if (!aliases.some((a) => a.find === '~/' || (a.find === '~' && !a.exact))) aliases.push({ find: '~/', replacement: resolve(root, 'src') + '/', builtin: true })
   // Longest first, so '~/ui/' wins over '~/'.
   return aliases.sort((a, b) => b.find.length - a.find.length)
 }

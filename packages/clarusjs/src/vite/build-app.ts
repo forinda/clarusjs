@@ -146,8 +146,11 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       const html = rootLinks(readFileSync(resolve(out, routeToFile('/404')), 'utf8'), basePath(builder.config.base))
       writeFileSync(resolve(out, routeToFile('/404')), html)
       writeFileSync(resolve(out, '404.html'), html)
-    } else {
-      builder.config.logger.warn("clarusjs: no 404 page: unknown addresses get the host's own page (Netlify's \"Page not found\"). Add 404.tscl to the pages folder (a page built ahead, not a client route): https://clarusjs.com/guide/routing#error-pages")
+    } else if (clientRoutes.includes('/404')) {
+      builder.config.logger.warn("clarusjs: 404.tscl is a client route, so unknown addresses get the host's own page (Netlify's \"Page not found\"): the router can't load a page for an address no file or server has. Make it static or server in routes: https://clarusjs.com/guide/routing#error-pages")
+    } else if (!server.some((x) => x.route === '/404')) {
+      // #2098: a server-rendered 404 page answers unknown addresses itself (Node, createMiddleware(), an adapter's function)
+      builder.config.logger.warn("clarusjs: no 404 page: unknown addresses get the host's own page (Netlify's \"Page not found\"). Add 404.tscl to the pages folder (built ahead, or rendered on the server): https://clarusjs.com/guide/routing#error-pages")
     }
     // 500.html, for hosts that serve it when something fails: the 500 page, with links from the site root.
     if (pageRoutes.includes('/500') && !clientRoutes.includes('/500')) {
