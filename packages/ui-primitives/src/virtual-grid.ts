@@ -79,7 +79,12 @@ export function virtualGrid(viewport: HTMLElement, options: VirtualGridOptions):
     update()
     requestAnimationFrame(() => cell()?.focus())
   }
-  const stop = effect(() => { n = rows(); update() })
+  // Fewer rows (filtered): the current cell is one that exists, so Tab into the grid reaches it (#2043)
+  const stop = effect(() => { n = rows(); row = Math.max(0, Math.min(n - 1, row)); update() })
+  // The viewport grown or shrunk: the range follows (#2043); with a cell focused, scrolled first so that cell stays in
+  // it and keeps focus (#2043 review). Not on scroll: scrolling away from the focused cell is the reader's to do.
+  const resized = new ResizeObserver(() => (viewport.contains(document.activeElement) && document.activeElement != viewport ? show() : update()))
+  resized.observe(viewport)
   const KEYS: Record<string, (ctrl: boolean, page: number) => void> = {
     ArrowDown: () => row++, ArrowUp: () => row--, ArrowRight: () => { col += sign() }, ArrowLeft: () => { col -= sign() },
     PageDown: (_, p) => { row += p }, PageUp: (_, p) => { row -= p },
@@ -104,5 +109,5 @@ export function virtualGrid(viewport: HTMLElement, options: VirtualGridOptions):
     }],
   ]
   for (const [type, fn] of on) viewport.addEventListener(type, fn)
-  return () => { stop(); for (const [type, fn] of on) viewport.removeEventListener(type, fn) }
+  return () => { stop(); resized.disconnect(); for (const [type, fn] of on) viewport.removeEventListener(type, fn) }
 }

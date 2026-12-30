@@ -26,6 +26,8 @@ export interface VirtualListOptions {
  */
 export function virtualList(viewport: HTMLElement, options: VirtualListOptions): () => void {
   const { count, onRange, size = 40, overscan = 4 } = options
+  // ponytail: measured sizes are kept by index, so rows inserted above shift them onto other rows until each is measured
+  // again; a key per row (options.key) would keep them where they belong.
   const sizes = new Map<number, number>()
   const at = (i: number) => sizes.get(i) ?? size
   // ponytail: sums rows from the top on each update (O(n)); a prefix-sum tree if lists reach hundreds of thousands
@@ -51,12 +53,19 @@ export function virtualList(viewport: HTMLElement, options: VirtualListOptions):
     viewport.dataset.clStill = ''
     try { onRange(range) } finally { own ?? queueMicrotask(() => delete viewport.dataset.clStill) }
     // The rows it renders, measured once they're in
-    requestAnimationFrame(() => { for (const row of viewport.querySelectorAll('[data-index]')) measure.observe(row) })
+    // and the ones recycled out no longer watched (#2043)
+    requestAnimationFrame(() => {
+      for (const row of rows) if (!row.isConnected) measure.unobserve(row), rows.delete(row)
+      for (const row of viewport.querySelectorAll('[data-index]')) measure.observe(row), rows.add(row)
+    })
   }
+  const rows = new Set<Element>()
+  // The rows' sizes, and the viewport's own (#2043): grown or shrunk, the range follows
   const measure = new ResizeObserver((entries) => {
-    for (const e of entries) { const row = e.target as HTMLElement; if (row.offsetHeight) sizes.set(Number(row.dataset.index), row.offsetHeight) }
+    for (const e of entries) { const row = e.target as HTMLElement; if (row.dataset.index && row.offsetHeight) sizes.set(Number(row.dataset.index), row.offsetHeight) }
     update()
   })
+  measure.observe(viewport)
   const stop = effect(() => { n = count(); update() })
   const STEP = {
     ArrowDown: (i) => i + 1, ArrowUp: (i) => i - 1, PageDown: (i, p) => i + p, PageUp: (i, p) => i - p, Home: () => 0, End: () => n - 1,
