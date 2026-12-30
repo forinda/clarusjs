@@ -17,7 +17,7 @@ export interface TooltipTriggerOptions {
 /**
  * Describes `el` by the tooltip `target` (aria-describedby) and anchors it there. Where the browser has interest invokers
  * (interestfor, on a button or link) the browser shows and hides it; elsewhere this does: on hover (after `delay`) and
- * focus, kept open while the pointer is on the tooltip, closed on Escape, blur or leaving.
+ * focus, kept open while the pointer is on the tooltip, closed on Escape (wherever focus is), blur or leaving, and when it stops.
  * @returns Stops it.
  * @example
  * <span tabindex="0" [use]="(el) => tooltipTrigger(el, { target: 'why' })"><button type="submit" disabled>Publish</button></span>
@@ -52,6 +52,7 @@ export function tooltipTrigger(el: HTMLElement, options: TooltipTriggerOptions):
     clearTimeout(timer)
     if (!shown?.matches(':popover-open')) return
     shown.hidePopover()
+    shown = null // closed: shown again by another trigger of it, it's that one's to close (#2040 review)
     if (g) g.until = Date.now() + (Number(group!.dataset.tooltipGroup) || 300)
   }
   // Warm: one of the group's tooltips open, or one closed less than the skip delay ago
@@ -67,12 +68,12 @@ export function tooltipTrigger(el: HTMLElement, options: TooltipTriggerOptions):
     [el, 'pointerleave', leave],
     [el, 'focus', open],
     [el, 'blur', close],
-    [el, 'keydown', key],
+    [document as unknown as HTMLElement, 'keydown', key], // Escape wherever focus is: a hover tooltip too (#2040, WCAG 1.4.13)
   ]
   for (const [node, type, fn] of on) node.addEventListener(type, fn)
   return () => {
-    clearTimeout(timer)
+    close() // removed while open (an @if): hidden, not left on screen (#2040)
     for (const [node, type, fn] of on) node.removeEventListener(type, fn)
-    for (const t of tips) { t.removeEventListener('pointerenter', stay); t.removeEventListener('pointerleave', leave) }
+    for (const t of tips) { t.removeEventListener('pointerenter', stay); t.removeEventListener('pointerleave', leave); g?.tips.delete(t) }
   }
 }

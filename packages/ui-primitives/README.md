@@ -39,7 +39,7 @@ pnpm add @clarusjs/ui-primitives
 | `tooltipTrigger(el, { target, delay })` (`tooltip-trigger.js`) | describes any element by its `<tooltip>` (a link, a focusable wrapper around a disabled button): hover, focus, Escape and blur, where the browser has no `interestfor` |
 | `tree(el, { onSelect, onToggle })` (`tree.js`) | a `role="tree"`: levels, closed groups hidden, one tab stop, ↓ ↑ Home End, → opens or goes in, ← closes or goes up, a letter jumps, Enter, Space or a click selects |
 
-Each is its own module, with no dependencies. The first eight come from the index too (the index's, all eight: about 3.6 KB gzip); import the rest by their path, as in `@clarusjs/ui-primitives/drag-drop.js`. Guide: https://clarusjs.com/guide/ui-primitives
+Each is its own module, with no dependencies. The first eight come from the index too (the index's, all eight: about 3.8 KB gzip); import the rest by their path, as in `@clarusjs/ui-primitives/drag-drop.js`. Guide: https://clarusjs.com/guide/ui-primitives
 
 ## Parts
 

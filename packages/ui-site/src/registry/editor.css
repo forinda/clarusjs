@@ -308,9 +308,12 @@
     font-size: var(--ui-text-xs);
     font-weight: var(--ui-weight-semibold);
   }
+  /* The selected suggestion is where focus is (aria-activedescendant): a focus ring too (#2038). */
   :where([data-part='suggestion'][aria-selected='true']) {
     background: var(--ui-accent-soft);
     color: var(--ui-accent-soft-fg);
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: calc(var(--ui-focus-width) * -1);
   }
   /* Toggle and callout blocks (@clarusjs/editor's toggle and callout): a closed toggle shows its first block only, as
      rendered on the server and in the editor (where its blocks sit in toggle-content, beside the chevron). */

@@ -34,7 +34,8 @@ export interface Toast {
   /** false: no icon. */
   icon?: boolean
 }
-type Store = { items: Toast[], listeners: Set<() => void>, next: number }
+// own: the toasts given a duration (#2046 review): kept by updates, whatever its value
+type Store = { items: Toast[], listeners: Set<() => void>, next: number, own?: Set<number> }
 const g = globalThis as { __clToasts?: Store, __clToasters?: Record<string, Store> }
 const make = (): Store => ({ items: [], listeners: new Set(), next: 1 })
 // How long a toast stays when nothing says: until dismissed with an action or while loading, else 5 s
@@ -47,13 +48,17 @@ export function createToaster(name?: string) {
   const notify = () => { for (const listener of store.listeners) listener() }
   const toast = (message: string, options: ToastOptions = {}): number => {
     const id = store.next++
+    if (options.duration !== undefined) (store.own ??= new Set()).add(id)
     store.items = [...store.items, { id, message, action: options.action, type: options.type, icon: options.icon, duration: options.duration ?? lasts(options) }]
     notify()
     return id
   }
-  /** Changes a toast in place (#1257): its message, type, action; its timer starts again. */
+  /** Changes a toast in place (#1257): its message, type, action; its timer starts again. A duration it was given is
+   * kept (#2046); the default one follows the update (loading, then success: 5 s). */
   const updateToast = (id: number, patch: Partial<Omit<Toast, 'id'>>) => {
-    store.items = store.items.map((t) => (t.id === id ? { ...t, ...patch, duration: patch.duration ?? lasts({ ...t, ...patch }) } : t))
+    const own = (store.own ??= new Set())
+    if (patch.duration !== undefined) own.add(id)
+    store.items = store.items.map((t) => (t.id === id ? { ...t, ...patch, duration: own.has(id) ? patch.duration ?? t.duration : lasts({ ...t, ...patch }) } : t))
     notify()
   }
   /** A loading toast for `promise`, then its success or its error (the promise is returned as it is). */
@@ -66,10 +71,10 @@ export function createToaster(name?: string) {
   return {
     toast: Object.assign(toast, { promise }),
     updateToast,
-    dismissToast: (id: number) => { store.items = store.items.filter((t) => t.id !== id); notify() },
+    dismissToast: (id: number) => { store.items = store.items.filter((t) => t.id !== id); store.own?.delete(id); notify() },
     toasts: (): Toast[] => store.items,
     subscribe: (listener: () => void) => { store.listeners.add(listener); listener(); return () => { store.listeners.delete(listener) } },
-    clear: () => { store.items = []; notify() },
+    clear: () => { store.items = []; store.own?.clear(); notify() },
   }
 }
 const main = createToaster()

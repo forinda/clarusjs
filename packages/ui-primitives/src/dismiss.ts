@@ -20,7 +20,7 @@ export interface DismissOptions {
 }
 
 /**
- * Calls `onDismiss` when Escape is pressed while `el` is the topmost layer, or when a pointer goes down outside it
+ * Calls `onDismiss` when Escape is pressed while `el` is the topmost layer (one nothing inside handled first), or when a pointer goes down outside it
  * (and outside the layers opened after it, and `exclude()`); with `focusOutside`, also when focus moves there. Before that, `el` gets a cancelable `cl:dismiss`
  * event (`detail.reason`); preventDefault() keeps it open.
  * @returns Stops it (when the layer closes).
@@ -34,7 +34,8 @@ export function dismiss(el: HTMLElement, options: DismissOptions): () => void {
     if (el.dispatchEvent(new CustomEvent('cl:dismiss', { detail: { reason }, cancelable: true }))) options.onDismiss(reason, event)
   }
   const keydown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || layers.at(-1) !== el) return
+    // Not one a control inside handled (a combobox closing its list) or an IME's, cancelling its composition (#2041)
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || layers.at(-1) !== el) return
     close('escape-key', event)
   }
   const outside = (target: Node) => ![...layers.slice(layers.indexOf(el)), ...(options.exclude?.() ?? [])].some((x) => x?.contains(target))
@@ -53,7 +54,8 @@ export function dismiss(el: HTMLElement, options: DismissOptions): () => void {
   document.addEventListener('pointerdown', pointerdown, true)
   document.addEventListener('focusin', focusin)
   return () => {
-    layers.splice(layers.indexOf(el), 1)
+    const at = layers.indexOf(el)
+    if (at > -1) layers.splice(at, 1) // stopped twice: the second time removes no other layer (#2041)
     document.removeEventListener('keydown', keydown)
     document.removeEventListener('pointerdown', pointerdown, true)
     document.removeEventListener('focusin', focusin)
