@@ -1,5 +1,11 @@
 # clarusjs
 
+## 0.44.3
+
+### Patch Changes
+
+- [#2092](https://github.com/forinda/clarusjs/pull/2092) [`4c75651`](https://github.com/forinda/clarusjs/commit/4c75651ce30396716309487a95ef608602d92192) Thanks [@forinda](https://github.com/forinda)! - `clarusjs check` keeps the project's `noImplicitAny` instead of forcing it off ([#2091](https://github.com/forinda/clarusjs/issues/2091)). Off, it changed TypeScript's inference, so a strict project got errors `tsc` doesn't give: an array filled after `const xs = []` typed `never[]`, and `(...args) => f(...args)` refused as a spread. Implicit-any errors in a component's script, which may be plain JavaScript, are still left out, and a project without a tsconfig checks as before.
+
 ## 0.44.2
 
 ### Patch Changes
