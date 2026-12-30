@@ -29,9 +29,9 @@ src/pages/index.tscl:2:4 error clarus: unclosed {{
 | Option | Meaning |
 |---|---|
 | `dir` | project folder (default: the current folder) |
-| `--json` | print diagnostics as JSON: file, line, column, severity (`error` or `warning`), code, message, and for an error with an [error code](/errors) {since=0.44.2} its `id` (`CL0019`) and `url`. Files `--fix` rewrote are listed on stderr |
+| `--json` | print diagnostics as JSON: file, line, column, severity (`error` or `warning`), code, message, and for an error with an [error code](/errors) {since=0.44.2} its `id` (`CL0019`) and `url`, and when it has them {since=0.44.4} its `related` places (`{ file, line, column, label }`) and its `fix`. Files `--fix` rewrote are listed on stderr |
 | `--strict` | fail on [lint](/guide/lint) warnings too |
-| `--fix` | apply lint [fixes](/guide/lint#fixes) to the `.tscl` files, then check |
+| `--fix` | apply lint [fixes](/guide/lint#fixes) to the `.tscl` files, and a template error's certain fix {since=0.44.4} (a repeated import), then check |
 
 It also runs your [plugins'](/reference/plugins) setup and reports, as errors on `vite.config.ts`, what a build or server start would fail on:
 

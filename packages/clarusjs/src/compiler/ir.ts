@@ -229,7 +229,7 @@ const iconBodies = new WeakMap<object, string>()
 export function lower(parsed: ParsedFile, file: string, source: string, options: { collapseWhitespace?: boolean; icon?: IconResolver; base?: string; passedBound?: string[] | '*'; passable?: WeakSet<object> } = {}): ComponentIR {
   // Vite's base for root-relative URL attributes; none at '/' (the output is then exactly as without one).
   const base = options.base && options.base !== '/' ? options.base : undefined
-  const fail = (code: Code | undefined, text: string, at: number): never => { throw new ClarusError(text, file, source, at, code) }
+  const fail = (code: Code | undefined, text: string, at: number, related?: { at: number; label: string }): never => { throw new ClarusError(text, file, source, at, code, related && { related: [related] }) }
   // $attrs is @attrs's own name: a top-level binding of it in the script (an import too) would be declared twice
   if (parsed.attrs?.name === '$attrs' && parsed.script) {
     let declared: ReturnType<typeof scriptDeclarations> = []
@@ -743,7 +743,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         if (a.kind === 'prop' && a.name === 'use') fail('CL0042', '[use] is for elements: put it on an element inside the component', a.start)
         // [...]="props" (#406): every key a prop, first, so props written on the tag win.
         if (a.kind === 'prop' && a.name === '...') {
-          if (props.some((p) => p.name === '...')) fail('CL0043', 'one [...] per element', a.start)
+          if (props.some((p) => p.name === '...')) fail('CL0043', 'one [...] per element', a.start, { at: node.attrs.find((x) => x.kind === 'prop' && x.name === '...')!.start, label: 'the first [...]' })
           readExpr(a.expr, a.start)
           props.unshift({ name: '...', expr: a.expr })
           // A root that is a component takes what this one was passed (fallThrough in index.ts): its marks too, by the
@@ -832,7 +832,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const fills: { name: string; params?: string; index?: number; nodes: IRNode[] }[] = []
       for (const child of node.children) {
         if (child.type !== 'fill') continue
-        if (fills.some((f) => f.name === child.name)) fail('CL0034', `slot "${child.name}" is filled twice`, child.start)
+        if (fills.some((f) => f.name === child.name)) fail('CL0034', `slot "${child.name}" is filled twice`, child.start, { at: node.children.find((c) => c.type === 'fill' && c.name === child.name)!.start, label: 'first filled here' })
         let nodes: IRNode[]
         if (child.params !== undefined) {
           slotParamsCheck(child.params, file, source, child.paramsStart!)
@@ -1064,7 +1064,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       if (a.kind === 'prop' && a.name.includes('.') && a.name !== '...' && !/^(class|style)\./.test(a.name)) fail('CL0009', `[${a.name}]: only class. and style. take a . ([class.name], [style.prop])`, a.start)
     }
     const spreads = node.attrs.filter((a) => a.kind === 'prop' && a.name === '...')
-    if (spreads.length > 1) fail('CL0043', 'one [...] per element', spreads[1]!.start)
+    if (spreads.length > 1) fail('CL0043', 'one [...] per element', spreads[1]!.start, { at: spreads[0]!.start, label: 'the first [...]' })
     if (spreads.length && SPREAD_REFUSED.has(node.tag.toLowerCase())) fail('CL0043', `[...] can't spread onto <${node.tag}>: it could set what the element loads (write its attributes one by one)`, spreads[0]!.start)
     emitStatic(`<${node.tag}`)
     const elementEvents = attrs.filter((a) => a.kind === 'event')

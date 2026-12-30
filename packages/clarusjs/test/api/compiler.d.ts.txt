@@ -1,5 +1,5 @@
 // applyFixes
-export declare function applyFixes(source: string, messages: readonly LintMessage[]): string;
+export declare function applyFixes(source: string, messages: readonly Pick<LintMessage, 'fix'>[]): string;
 
 // Attr
 export type Attr = {
@@ -47,7 +47,28 @@ export declare class ClarusError extends Error {
     line: number;
     column: number;
     code?: string;
-    constructor(text: string, file: string, source: string, offset: number, code?: string);
+    related?: {
+        file: string;
+        line: number;
+        column: number;
+        label: string;
+    }[];
+    fix?: {
+        start: number;
+        end: number;
+        text: string;
+    }[];
+    constructor(text: string, file: string, source: string, offset: number, code?: string, more?: {
+        related?: {
+            at: number;
+            label: string;
+        }[];
+        fix?: {
+            start: number;
+            end: number;
+            text: string;
+        }[];
+    });
 }
 
 // compile

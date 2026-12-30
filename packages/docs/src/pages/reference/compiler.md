@@ -157,12 +157,18 @@ const fixed = applyFixes(source, lint(source, 'src/components/card.tscl'))
 ## ClarusError
 
 ```ts
-class ClarusError extends Error { file: string; line: number; column: number; code?: string }
+class ClarusError extends Error {
+  file: string; line: number; column: number; code?: string
+  related?: { file: string; line: number; column: number; label: string }[]
+  fix?: { start: number; end: number; text: string }[]
+}
 ```
 
 A compile error pointing at a place in a `.tscl` file. Its message reads `file:line:column text` (1-based), and the place is also in `file`, `line` and `column`. `compile()` and `parse()` throw it, and `compile()`'s warnings are `ClarusError`s too.
 
 `code` {since=0.44.2} names the rule the error breaks, `CL` and four digits (`CL0019`). It's stable across versions where the message's wording isn't, so match on it rather than the text. Each code is explained at [/errors/CL0019](/errors/CL0019) and by `clarusjs explain CL0019`. The template parser's own errors have one, and so do the compiler's checks and warnings, and those from a component's script and its `<style>` {since=0.44.4}. Keep a fallback for a `ClarusError` whose `code` is undefined: an older clarusjs's, or a check of the compiler's own.
+
+`related` {since=0.44.4} lists the other places an error is about, such as where a name was first declared (`label: 'first declared here'`) or where a block that's still open began. `fix` {since=0.44.4} holds edits that certainly fix it, offsets into the source, as a lint finding's `fix`: a repeated import's removal, or a factory's old name renamed. [`applyFixes`](#applyfixes) applies them (`applyFixes(source, err.fix.map((fix) => ({ fix })))`); most errors have neither.
 
 ```ts
 try {

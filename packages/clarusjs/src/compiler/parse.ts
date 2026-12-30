@@ -199,7 +199,9 @@ export function parse(source: string, file: string): ParsedFile {
   const out: ParsedFile = { inputs: [], events: [], contexts: [], imports: [], typeImports: [], types: [], dataImports: [], styles: [], cssImports: [], nodes: [] }
   let i = source.charCodeAt(0) === 0xfeff ? 1 : 0 // a byte order mark is not content (#2019)
   const at = (re: RegExp, pos: number) => matchAt(re, source, pos)
-  const fail = (code: Code | undefined, text: string, at: number): never => { throw new ClarusError(text, file, source, at, code) }
+  const fail = (code: Code | undefined, text: string, at: number, more?: ConstructorParameters<typeof ClarusError>[5]): never => { throw new ClarusError(text, file, source, at, code, more) }
+  const also = (at: number, label: string) => ({ related: [{ at, label }] })
+  let scriptTag = 0 // the component <script>'s tag, for a second one's error
   const atLineStart = (at: number) => /^\uFEFF?[ \t]*$/.test(source.slice(source.lastIndexOf('\n', at - 1) + 1, at))
   // A /** … */ at the top, followed by a directive: that declaration's doc (kept for editors, not page text).
   let doc: string | undefined
@@ -218,7 +220,7 @@ export function parse(source: string, file: string): ParsedFile {
     for (const e of made.events) out.events.push({ ...e, start: start + e.start, nameStart: start + e.nameStart, typeStart: start + e.typeStart })
     if (made.props) out.props = { ...made.props, nameStart: start + made.props.nameStart }
     if (made.emitStart !== undefined) out.emitStart = start + made.emitStart
-    if (made.attrs && out.attrs) fail('CL0002', '@attrs and defAttrs() both take the passed attributes: use one', start + made.attrs.start)
+    if (made.attrs && out.attrs) fail('CL0002', '@attrs and defAttrs() both take the passed attributes: use one', start + made.attrs.start, also(out.attrs.start, '@attrs here'))
     if (made.attrs) out.attrs = { ...made.attrs, nameStart: start + made.attrs.nameStart, start: start + made.attrs.start, ...(made.attrs.tagStart !== undefined ? { tagStart: start + made.attrs.tagStart } : {}), ...(made.attrs.typeStart !== undefined ? { typeStart: start + made.attrs.typeStart } : {}) }
   }
   const old = (made: ReturnType<typeof factories>, start: number) => (made.old.length ? { oldFactories: made.old.map((o) => ({ name: o.name, start: start + o.start })) } : {})
@@ -238,7 +240,7 @@ export function parse(source: string, file: string): ParsedFile {
         declare(made, start)
         return { code: blanked(code, made), start, factories: made.blank, factoryRefs: made.refs, factoryCalls: made.calls, ...old(made, start) }
       } catch (e) {
-        if (e instanceof StripError) fail(e.code, e.message, start + e.pos)
+        if (e instanceof StripError) fail(e.code, e.message, start + e.pos, e.related && { related: e.related.map((r) => ({ at: start + r.pos, label: r.label })) })
         if (e instanceof ClarusError) throw e // a declaration conflict (@attrs with defAttrs()), as in TypeScript
         // not JavaScript the factories' reader parses: left to the compiler's own errors, as before
         return { code, start }
@@ -253,12 +255,22 @@ export function parse(source: string, file: string): ParsedFile {
       declare(made, start)
       return { code: jsCode, start, ts: code, typeImports: js.typeImports, typeDecls: js.typeDecls, ...(js.stayingExports.length ? { stayingExports: js.stayingExports } : {}), ...(made.blank.length ? { factories: made.blank, factoryRefs: made.refs, factoryCalls: made.calls } : {}), ...old(made, start) }
     } catch (e) {
-      if (e instanceof StripError) fail(e.code, e.message, start + e.pos)
+      if (e instanceof StripError) fail(e.code, e.message, start + e.pos, e.related && { related: e.related.map((r) => ({ at: start + r.pos, label: r.label })) })
       throw e
     }
   }
-  const component = (name: string, from: string, start: number) => {
-    if (out.imports.some((imp) => imp.name === name)) fail('CL0002', `${name} is imported twice: keep one import of it`, start)
+  // directive: a template @import, whose line is its whole statement; a script import's line need not be (two on one
+  // line, or one over several), so it gets no fix.
+  const directives = new Set<number>()
+  const component = (name: string, from: string, start: number, directive = false) => {
+    if (directive) directives.add(start)
+    const first = out.imports.find((imp) => imp.name === name)
+    if (first) {
+      // The same import written again: removing the repeat (its line) is the fix
+      const line = (at: number) => source.slice(at, source.indexOf('\n', at) === -1 ? source.length : source.indexOf('\n', at) + 1)
+      const repeat = directive && directives.has(first.start) && line(start).trimEnd() === line(first.start).trimEnd()
+      fail('CL0002', `${name} is imported twice: keep one import of it`, start, { ...also(first.start, 'first imported here'), ...(repeat ? { fix: [{ start, end: start + line(start).length, text: '' }] } : {}) })
+    }
     // #1315: ./x.tscl?lazy (or ?lazy&prefetch=idle) is the same component, loaded in islands when first needed
     const q = /\?(.*)$/.exec(from)?.[1]
     if (q === undefined) return void out.imports.push({ name, from, start })
@@ -300,7 +312,7 @@ export function parse(source: string, file: string): ParsedFile {
       out.dataImports.push({ clause: m[1]!, from: m[3]!, start: i, clauseStart: lineStart + (m as RegExpExecArray).indices![1]![0] })
     } else if ((m = line.match(IMPORT_RE))) {
       // A default import of a .tscl file is a component; of anything else, data.
-      if (isComponent(m[3]!)) component(m[1]!, m[3]!, i)
+      if (isComponent(m[3]!)) component(m[1]!, m[3]!, i, true)
       else out.dataImports.push({ clause: m[1]!, from: m[3]!, start: i, clauseStart: lineStart + line.indexOf(m[1]!, 7) })
     }
     else if ((m = CSS_IMPORT_RE.exec(line))) {
@@ -316,13 +328,13 @@ export function parse(source: string, file: string): ParsedFile {
     }
     else if ((m = /^@attrs(?:\s+(\S[\s\S]*?))?\s*$/.exec(line))) {
       // @attrs [tag | type]: defAttrs() without a script; the template places them with [...]="$attrs"
-      if (out.attrs) out.attrs.name === '$attrs' ? fail('CL0003', 'a component has one @attrs', i) : fail('CL0002', '@attrs and defAttrs() both take the passed attributes: use one', i)
+      if (out.attrs) out.attrs.name === '$attrs' ? fail('CL0003', 'a component has one @attrs', i, also(out.attrs.start, 'the first @attrs')) : fail('CL0002', '@attrs and defAttrs() both take the passed attributes: use one', i, also(out.attrs.start, 'defAttrs() here'))
       const t = m[1]
       const at = t ? lineStart + line.indexOf(t, 6) : i
       out.attrs = { name: '$attrs', nameStart: i, start: i, ...(t && /^[a-z][a-z0-9-]*$/.test(t) ? { tag: t, tagStart: at } : t ? { type: t, typeStart: at } : {}) }
     }
     else if ((m = /^@extends(?:\s+(\S+))?\s*$/.exec(line))) {
-      if (out.extends) fail('CL0003', 'a component has one @extends', i)
+      if (out.extends) fail('CL0003', 'a component has one @extends', i, also(out.extends.start, 'the first @extends'))
       if (!m[1]) fail('CL0001', '@extends takes an element name: @extends button', i)
       out.extends = { tag: m[1]!, start: i }
     } else if ((m = /^@layout(?:\s+(\S+))?\s*$/.exec(line))) {
@@ -459,8 +471,10 @@ export function parse(source: string, file: string): ParsedFile {
     const end = typeEnd(pos, `@${kind} ${name}`, true) // type arguments (Array<…>) may span lines too
     const type = source.slice(pos, end).trimEnd().replace(/;$/, '').trimEnd()
     if (!type || (kind === 'interface' && !type.includes('{'))) malformed()
-    if (out.types.some((t) => t.name === name)) fail('CL0002', `@type ${name} is declared twice`, i)
-    if (out.typeImports.some((t) => typeNames(t.clause).includes(name))) fail('CL0002', `@type ${name} is already imported with @import type`, i)
+    const declared = out.types.find((t) => t.name === name)
+    if (declared) fail('CL0002', `@type ${name} is declared twice`, i, also(declared.start, 'first declared here'))
+    const imported = out.typeImports.find((t) => typeNames(t.clause).includes(name))
+    if (imported) fail('CL0002', `@type ${name} is already imported with @import type`, i, also(imported.start, 'imported here'))
     out.types.push({ kind, name, ...(params ? { params } : {}), type, start: i, nameStart, typeStart: pos, ...takeDoc() })
     i = eol(end)
   }
@@ -865,7 +879,7 @@ export function parse(source: string, file: string): ParsedFile {
           // #842 P10: an element's closing tag inside a block that isn't closed: name the block.
           const before = source.slice(0, parent.start)
           const where = `${before.split('\n').length}:${parent.start - before.lastIndexOf('\n')}`
-          fail('CL0020', `unexpected closing tag </${tag}>: the ${parent.tag} block opened at ${where} is still open, close it with } first`, start)
+          fail('CL0020', `unexpected closing tag </${tag}>: the ${parent.tag} block opened at ${where} is still open, close it with } first`, start, also(parent.start, `the ${parent.tag} block opened here`))
         }
         if (!parent || tag !== parent.tag) fail('CL0020', `unexpected closing tag </${tag}>`, start)
         const gt = source.indexOf('>', i)
@@ -906,7 +920,7 @@ export function parse(source: string, file: string): ParsedFile {
         } else if (tag === 'script' && list.some((a) => a.name === 'server')) {
           // <script server>: the component's server-only script (#430), run at render; it can await.
           if (parent) fail('CL0023', '<script server> must be at the top level (it runs once per render, before the template)', start)
-          if (out.serverScript) fail('CL0003', 'only one <script server> block is allowed', start)
+          if (out.serverScript) fail('CL0003', 'only one <script server> block is allowed', start, also(out.serverScript.tag, 'the first <script server>'))
           const other = list.find((a) => a.name !== 'server' && a.name !== 'lang')
           if (other) fail('CL0021', '<script server> takes no other attributes than lang="ts"', other.start)
           const end = source.indexOf('</script>', i)
@@ -915,7 +929,8 @@ export function parse(source: string, file: string): ParsedFile {
           i = end + '</script>'.length
         } else if (tag === 'script') {
           if (parent) fail('CL0023', '<script> must be at the top level (a component script); add `inline` for a script that runs where it stands', start)
-          if (out.script) fail('CL0003', 'only one <script> block is allowed', start)
+          if (out.script) fail('CL0003', 'only one <script> block is allowed', start, also(scriptTag, 'the first <script>'))
+          scriptTag = start
           const end = source.indexOf('</script>', i)
           if (end === -1) fail('CL0019', 'unclosed <script>', start)
           out.script = scriptComponents(script(source.slice(i, end), i, list))
@@ -986,13 +1001,13 @@ export function parse(source: string, file: string): ParsedFile {
     // (a prop read as props.name is no local of its own: any name, #1474)
     if (d.name.startsWith('__cl_') && !out.props?.keys.includes(d.name)) fail('CL0026', `"${d.name}": names starting with __cl_ are the compiler's: rename it`, d.nameStart)
     const was = declaredAt.get(d.name)
-    if (was !== undefined) fail('CL0002', `"${d.name}" is declared twice: also at line ${line(was)}`, d.nameStart)
+    if (was !== undefined) fail('CL0002', `"${d.name}" is declared twice: also at line ${line(was)}`, d.nameStart, also(was, 'first declared here'))
     declaredAt.set(d.name, d.nameStart)
   }
   const sent = new Map<string, number>()
   for (const e of [...out.events].sort((x, y) => x.nameStart - y.nameStart)) {
     const was = sent.get(e.name)
-    if (was !== undefined) fail('CL0002', `@event "${e.name}" is declared twice: also at line ${line(was)}`, e.nameStart)
+    if (was !== undefined) fail('CL0002', `@event "${e.name}" is declared twice: also at line ${line(was)}`, e.nameStart, also(was, 'first declared here'))
     sent.set(e.name, e.nameStart)
   }
   // #830: an @input (or a destructured prop) is a local, so class or 'data-x' can't be one. const props = defProps<T>()

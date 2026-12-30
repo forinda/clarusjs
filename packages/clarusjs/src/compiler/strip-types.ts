@@ -34,7 +34,9 @@ export class StripError extends Error {
   readonly pos: number
   /** its code (#2076) */
   readonly code: Code
-  constructor(message: string, pos: number, code: Code) { super(message); this.pos = pos; this.code = code }
+  /** Another place it's about (#2076), as an offset in the same code */
+  readonly related?: { pos: number; label: string }[]
+  constructor(message: string, pos: number, code: Code, related?: { pos: number; label: string }[]) { super(message); this.pos = pos; this.code = code; if (related) this.related = related }
 }
 
 /**

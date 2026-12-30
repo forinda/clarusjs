@@ -140,9 +140,9 @@ export function factories(code: string, js: string = code, options: { js?: boole
   const howTo = (what: string) => (options.js ? `/** @type {{ name: Type }} */ above it (or the name of a @typedef in this script)` : `${what}<{ … }>(), or the name of an interface in this script`)
   const out: Factories = { inputs: [], events: [], contexts: [], blank: [], calls: [], refs: [], old: [] }
   const body = ast.body as N[]
-  let seenProps = false
+  let seenProps: number | undefined // the first defProps()'s statement
   const imported = new Set(body.filter((s) => s.type === 'ImportDeclaration').flatMap((s) => (s.specifiers as N[]).map((x) => x.local.name as string)))
-  const fail = (code: Code, message: string, at: number): never => { throw new StripError(message, at, code) }
+  const fail = (code: Code, message: string, at: number, related?: { pos: number; label: string }): never => { throw new StripError(message, at, code, related && [related]) }
   const importSource = (local: string): string | undefined => {
     for (const s of body) if (s.type === 'ImportDeclaration' && (s.specifiers as N[]).some((x) => x.local.name === local)) return s.source.value
     return undefined
@@ -260,8 +260,8 @@ export function factories(code: string, js: string = code, options: { js?: boole
       // binds it, reactive, as it does an @input's name)
       const pattern = d.id.type === 'ObjectPattern' ? (d.id as N) : undefined
       if (d.id.type !== 'Identifier' && !pattern) fail('CL0070', 'defProps(): const props = defProps<Props>(…) and read props.name, or const { name } = defProps<Props>(…)', d.id.start)
-      if (seenProps) fail('CL0003', 'defProps(): one per component', stmt.start)
-      seenProps = true
+      if (seenProps !== undefined) fail('CL0003', 'defProps(): one per component', stmt.start, { pos: seenProps, label: 'the first defProps()' })
+      seenProps = stmt.start
       const defaults = returned(call.arguments[0], 'defProps()')
       if (defaults && defaults.type !== 'ObjectExpression') fail('CL0072', 'defProps(): the defaults are an object, () => ({ name: value })', defaults.start)
       const given = new Map<string, N>()
@@ -338,7 +338,7 @@ export function factories(code: string, js: string = code, options: { js?: boole
     } else if (kind === 'defAttrs') {
       // #825 P5: const attrs = defAttrs<'input'>(): the tag decides which names pass, as @extends does
       if (stmt.kind !== 'const' || d.id.type !== 'Identifier' || call.arguments.length) fail('CL0070', "defAttrs(): const attrs = defAttrs<'input'>(), then <input [...]=\"attrs\" />", stmt.start)
-      if (out.attrs) fail('CL0003', 'a component has one defAttrs()', stmt.start)
+      if (out.attrs) fail('CL0003', 'a component has one defAttrs()', stmt.start, { pos: out.attrs.start, label: 'the first defAttrs()' })
       // The type argument is check's alone: a tag ('input'), an element interface, an alias or an imported type. A tag
       // names the element for tooling; whatever it is, every name that isn't a prop passes.
       const lit = t?.type === 'TSLiteralType' && typeof t.literal?.value === 'string' ? t.literal : undefined
@@ -358,3 +358,10 @@ function propRead(p: N, code: string): string {
   if (p.computed) return `props[${code.slice(p.key.start, p.key.end)}]`
   return typeof key === 'string' && /^[A-Za-z_$][\w$]*$/.test(key) ? `props.${key}` : `props[${JSON.stringify(String(key)).replace(/^"|"$/g, "'")}]`
 }
+
+/**
+ * Whether an old factory's call is written as its plain name, so renaming the name's characters renames the call (a
+ * name written with an escape, `pr\u006fps`, is longer in the source: no fix is offered for it).
+ */
+export const plainName = (source: string, old: { name: string; start: number }): boolean =>
+  source.startsWith(old.name, old.start) && !/[\w$\\]/.test(source[old.start + old.name.length] ?? '')

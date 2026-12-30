@@ -9,7 +9,8 @@ import { walk } from './html-expr.ts'
 import { isIsland, lower, SPREAD_REFUSED, type ComponentIR } from './ir.ts'
 import { autoImport, type ComponentNames } from './components.ts'
 import { ELEMENT_ATTRS, knownElement } from './element-attrs.ts'
-import { deprecatedFactory } from './factories.ts'
+import { deprecatedFactory, OLD, plainName } from './factories.ts'
+import { scriptDeclarations } from './script.ts'
 import { closest } from './events.ts'
 import { stripTemplate } from './strip-types.ts'
 import { awaitLists, fragmentRoot, ifBranches, parse, rootNodes, type Attr, type TemplateNode } from './parse.ts'
@@ -242,7 +243,14 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   if (severalRoots !== undefined) throw new ClarusError(oneRootMessage(parsed.nodes), options.file, source, severalRoots, 'CL0049')
   // #944: the factories' old names, an error since 0.38 (clarusjs migrate renames them)
   const old = parsed.script?.oldFactories?.[0]
-  if (old) throw new ClarusError(deprecatedFactory(old.name), options.file, source, old.start, 'CL0050')
+  if (old) {
+    // The fix renames every old call, unless the script declares a new name itself (as the lint rule's does)
+    const all = parsed.script!.oldFactories!
+    let declared: Set<string>
+    try { declared = new Set(scriptDeclarations(parsed.script!.code).map((d) => d.name)) } catch { declared = new Set(Object.values(OLD)) }
+    const fix = all.some((o) => declared.has(OLD[o.name]!) || !plainName(source, o)) ? undefined : all.map((o) => ({ start: o.start, end: o.start + o.name.length, text: OLD[o.name]! }))
+    throw new ClarusError(deprecatedFactory(old.name), options.file, source, old.start, 'CL0050', fix && { fix })
+  }
   const fragmentRoot = unwrapFragments(parsed, options.file, source)
   if (options.components) autoImport(parsed, options.components, options.file, source)
   // A parent fill is content passed to a component: these passes, not the root's (one root, fallthrough, its scope class)

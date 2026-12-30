@@ -84,7 +84,8 @@ test('every error the covered files make has a CL code, or passes on one made wi
   }
 })
 
-// A ClarusError or StripError made in a covered file names its code too (on the same line, as its last argument): but
+// A ClarusError or StripError made in a covered file names its code too (on the same line, as its last argument, or
+// before its related places and fix, #2076 P4): but
 // one made only for its line and column (''), and a check of the compiler itself. A problem found and reported later
 // (a style problem, a write to a copy) has a required `code` in its type.
 const UNCODED = [/^new ClarusError\('', /, /^new ClarusError\(`no fill number /]
@@ -92,7 +93,7 @@ test('every ClarusError and StripError made in the covered files has a code, but
   for (const file of COVERED) {
     const source = readFileSync(resolve(pkg, file), 'utf8')
     const made = source.split('\n').flatMap((line) => line.match(/new (?:ClarusError|StripError)\(.*/g) ?? [])
-    expect(made.filter((m) => !/, (?:'CL\d{4}'|(?:[\w.]+\.)?code)\)/.test(m) && !UNCODED.some((u) => u.test(m))), file).toEqual([])
+    expect(made.filter((m) => !/, (?:'CL\d{4}'|(?:[\w.]+\.)?code)(?:, [^;]*)?\)/.test(m) && !UNCODED.some((u) => u.test(m))), file).toEqual([])
   }
 })
 
