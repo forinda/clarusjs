@@ -43,7 +43,7 @@ Run `clarusjs explain CL0004` to read a page in the terminal, offline: the pages
 
 ## Components and templates (the compiler)
 
-Most of the compiler's warnings have codes too: the compiler gives them, and the build prints them, but the component still builds. Those that come from the script analysis or the styles have none yet.
+The compiler's warnings have codes too: the compiler gives them, and the build prints them, but the component still builds. Those from the script analysis and the styles are listed below with their errors.
 
 | Code | Rule |
 |---|---|
