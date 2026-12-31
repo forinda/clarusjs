@@ -70,6 +70,8 @@ let uid = 0
 export function suggestion(list: HTMLElement, options: Omit<SuggestionOptions, 'editor'> & { editor: Element }): () => void
 export function suggestion<E extends Omit<EditorCore, 'use'>>(list: HTMLElement, options: SuggestionOptions<E> & { editor: E }): () => void
 export function suggestion<E extends Omit<EditorCore, 'use'> = Editor>(list: HTMLElement, options: SuggestionOptions<E>): () => void
+// last, so Parameters<typeof suggestion> gives the element form's options, with an Editor, as before (#2117 review)
+export function suggestion(list: HTMLElement, options: SuggestionOptions): () => void
 export function suggestion<E extends Omit<EditorCore, 'use'> = Editor>(list: HTMLElement, options: SuggestionOptions<E>): () => void {
   const ed = editorFor<E>(options.editor, 'suggestion')
   const { view } = ed

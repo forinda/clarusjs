@@ -3,7 +3,7 @@
 // blur, and while the pointer drags a selection. Imports no ProseMirror: it loads with the parts.
 import { position } from '@clarusjs/ui-primitives/position.js'
 import type { EditorState } from 'prosemirror-state'
-import { editorFor, type EditorTarget } from './target.ts'
+import { editorFor, follow, type EditorTarget } from './target.ts'
 
 /** A press on these inside the bubble takes focus (a field); on anything else it keeps the editor's selection. */
 const FIELDS = 'input, textarea, select, [contenteditable]'
@@ -55,8 +55,7 @@ export function bubble(el: HTMLElement, options: { editor: EditorTarget; show?: 
     if (visible) unposition = position(el, anchor, { side: 'top' })
   }
 
-  update()
-  const stop = ed.subscribe(update)
+  const stop = follow(ed, update)
   const inside = (node: EventTarget | null) => node instanceof Node && (view.dom.contains(node) || el.contains(node))
   const focusin = () => {
     focused = true

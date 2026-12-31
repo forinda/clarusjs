@@ -3,7 +3,7 @@
 // one tab stop, with the arrow keys between its buttons (ui-primitives' rovingFocus). It follows the editor through
 // subscribe(), so it runs on an editor made without clarusjs too (#2074 P3).
 import { rovingFocus } from '@clarusjs/ui-primitives/roving-focus.js'
-import { editorFor, type EditorTarget } from './target.ts'
+import { editorFor, follow, type EditorTarget } from './target.ts'
 import { linkRange } from '../core/link-range.ts'
 import { overflow, TOOLS } from './overflow.ts'
 
@@ -115,8 +115,7 @@ export function toolbar(el: HTMLElement, options: { editor: EditorTarget; onLink
       for (const b of all) b.tabIndex = b === first ? 0 : -1
     }
   }
-  sync()
-  const stop = ed.subscribe(sync)
+  const stop = follow(ed, sync)
   const stopOverflow = options.overflow ? overflow(el, options.overflow, sync) : undefined
 
   return () => {
