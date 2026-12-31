@@ -151,6 +151,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     if (typeof card.url !== 'string' || !card.url || (/^[a-z][\w+.-]*:/i.test(card.url) && !(URL.canParse(card.url) && new URL(card.url).host))) throw new Error('clarusjs: site.image.url must be a URL or a path from the site\'s root')
     for (const k of ['width', 'height'] as const) if (card[k] !== undefined && !(Number.isInteger(card[k]) && card[k]! > 0)) throw new Error(`clarusjs: site.image.${k} must be a whole number of pixels, got ${card[k]}`)
   }
+  checkHeadTags(options.head?.tags)
   const extensions = ['.tscl', ...sources.map((src) => src.extension)]
   // The route folders (#1620): page folders first, then the API folders. `inPages`: a path from the root is in a page folder.
   const folders = resolveFolders(options)
@@ -820,4 +821,25 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       return configureDev(server, files, options, (file) => fileRe.test(file), devtools)
     } },
   }
+}
+
+/**
+ * head.tags, checked when the plugin is made (#2116): Vite loads vite.config.ts without type-checking it, and a wrong
+ * shape otherwise fails every request inside the handler, with an error that names neither the option nor the entry.
+ */
+function checkHeadTags(tags: unknown): void {
+  if (tags === undefined) return
+  const got = (v: unknown) => { try { return JSON.stringify(v) ?? String(v) } catch { return String(v) } }
+  if (!Array.isArray(tags)) throw new Error(`clarusjs: head.tags must be a list of tags, such as [['meta', { name: 'description', content: 'Hello' }]]; got ${got(tags)}`)
+  tags.forEach((tag: unknown, i) => {
+    const at = `head.tags[${i}]`
+    if (!Array.isArray(tag)) throw new Error(`clarusjs: ${at} must be a tag, [name, attributes, content?], such as ['meta', { name: 'description', content: 'Hello' }]; got ${got(tag)}`)
+    const [name, attrs, content] = tag as unknown[]
+    if (typeof name !== 'string' || !/^[a-z][a-z0-9-]*$/i.test(name)) throw new Error(`clarusjs: ${at}[0], the tag's name, must be a name such as 'meta', got ${got(name)}`)
+    if (!attrs || typeof attrs !== 'object' || Array.isArray(attrs)) throw new Error(`clarusjs: ${at}[1], the attributes, must be an object such as { name: 'description' }, got ${got(attrs)}`)
+    for (const [key, value] of Object.entries(attrs)) {
+      if (typeof value !== 'string' && value !== true) throw new Error(`clarusjs: ${at}[1].${key} must be a string, or true for an attribute with no value, got ${got(value)}`)
+    }
+    if (content !== undefined && typeof content !== 'string') throw new Error(`clarusjs: ${at}[2], the content, must be a string, got ${got(content)}`)
+  })
 }

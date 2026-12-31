@@ -36,7 +36,7 @@ const stores = ((globalThis as { __clStores?: AsyncLocalStorage<Map<object, unkn
 /** #837 P1: a page render's table of shared island data (runtime/server.ts island()), written as the page's data block. */
 const pageData = ((globalThis as { __clPageData?: AsyncLocalStorage<Table> }).__clPageData ??= new AsyncLocalStorage())
 /** A step of a request in the dev trace (#1655): what ran, its file, how long it took, and whether it answered. @internal */
-export type TraceStep = { step: 'handle' | 'guard' | 'load' | 'endpoint' | 'render'; file: string; ms: number; answered: boolean }
+export type TraceStep = { step: 'handle' | 'guard' | 'csrf' | 'load' | 'endpoint' | 'render'; file: string; ms: number; answered: boolean }
 // The store key of a request's trace steps: there only when the handler traces (vite dev; server/trace.ts).
 const TRACE = {}
 // The store key of the first unexpected error a traced request met (handleTrace()).
@@ -439,7 +439,8 @@ export type HandleError = (context: { error: unknown; request: Request; locals: 
 
 /**
  * `handleTrace()` in src/server.ts: hears each request once it is answered, with its status, its time and every step
- * that ran (`handle`, each `guard`, `load`, the `endpoint`, the `render`), each with its file and time in ms, in the
+ * that ran (`handle`, each `guard`, `csrf` when a write from another site was refused, `load`, the `endpoint`, the
+ * `render`), each with its file and time in ms, in the
  * order they finished, and the unexpected error if there was one. Forward it to your logs or OpenTelemetry; it can't
  * change the answer, and it isn't awaited (the response doesn't wait for it). An error it throws is logged. With
  * none, nothing is timed. It adds no `Server-Timing` header: that is a `vite dev` feature, since file names show the
@@ -455,7 +456,7 @@ export type HandleError = (context: { error: unknown; request: Request; locals: 
  * @stability stable
  * @see https://clarusjs.com/reference/server#handletrace
  */
-export type HandleTrace = (trace: { request: Request; status: number; ms: number; steps: { step: 'handle' | 'guard' | 'load' | 'endpoint' | 'render'; file: string; ms: number }[]; error?: unknown }) => void | Promise<void>
+export type HandleTrace = (trace: { request: Request; status: number; ms: number; steps: { step: 'handle' | 'guard' | 'csrf' | 'load' | 'endpoint' | 'render'; file: string; ms: number }[]; error?: unknown }) => void | Promise<void>
 
 /**
  * An endpoint's handler (`export function GET(…)` in src/pages/api/items.ts): the request, its route params, cookies
@@ -1293,6 +1294,9 @@ export function createHandler(
         // For a defineHandler() without its own bodyLimit (#1619): its file's config.bodyLimit (#1609), its folders'
         // (+config.ts, #1621; api.dirs, #1620), else the site's; not enumerable, so not in what a handler spreads.
         Object.defineProperty(context, SITE_LIMIT, { value: fileLimit(mod) ?? folderLimit(found.route.file) ?? siteLimit })
+        // A write from another site never reaches the endpoint: the trace names the check (#2121)
+        const refused = refusedWrite(found.route.file, mod, request, options)
+        if (refused) return timed('csrf', found.route.file, () => refused)
         const response = await timed('endpoint', found.route.file, () => callEndpoint(found.route.file, mod, context, { ...options, report }))
         if (response) return response
       }
@@ -1425,6 +1429,8 @@ export function createHandler(
         if (mode !== 'server') return refuse(`: ${found.route.path} takes a POST only as a 'server' route (routes in vite.config.ts): a static or client route is built once, as files`)
         const context = { request, params: found.params, cookies, locals, url, platform: platforms.get(request), fetch: fetchFor(request) }
         Object.defineProperty(context, SITE_LIMIT, { value: fileLimit(mod) ?? folderLimit(found.route.file) ?? siteLimit })
+        const refused = refusedWrite(dataFile, { POST: mod!.POST, csrf: mod!.csrf }, request, options)
+        if (refused) return timed('csrf', dataFile, () => refused)
         const answer = (await timed('endpoint', dataFile, () => callEndpoint(dataFile, { POST: mod!.POST, csrf: mod!.csrf }, context, { ...options, report })))!
         posted = (answer as unknown as Record<symbol, Posted | undefined>)[FAILED]
         // Its action failed (threw): the site's 500 page, as a GET whose load() throws gets (#2002)
@@ -1967,9 +1973,9 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
     if (method === 'OPTIONS') return new Response(null, { status: 204, headers: { allow } })
     return new Response('Method Not Allowed', { status: 405, headers: { allow, 'content-type': 'text/plain; charset=utf-8' } })
   }
-  if (!SAFE.has(method) && mod.csrf !== false && !sameOrigin(request, options.site?.url, options.csrf?.trustedOrigins)) {
-    return new Response('Forbidden: cross-site request', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8' } })
-  }
+  // Refused before it's called (refusedWrite()), as its own trace step; checked again for a caller that didn't
+  const refused = refusedWrite(file, mod, request, options)
+  if (refused) return refused
   let response: unknown
   try {
     // A thrown Response (redirect(), error(): as other frameworks have them thrown) is the answer, as returned (#1939)
@@ -2043,6 +2049,21 @@ function watched(response: Response, what: string, report: (err: unknown) => Pro
  * header, a write carrying cookies is refused (a browser acting for the visitor, unidentified); one without cookies
  * (a server or a script) has nothing of the visitor's to abuse, and is allowed.
  */
+/**
+ * 403 for a write from another site, when the endpoint has a handler for the method (one without answers 405 first);
+ * undefined when the write may go on. In dev it says which write and why (#2121): nothing else in the output does.
+ */
+function refusedWrite(file: string, mod: EndpointModule, request: Request, options: { site?: SiteOptions; csrf?: { trustedOrigins?: string[] }; dev?: boolean }): Response | undefined {
+  const method = request.method.toUpperCase()
+  if (SAFE.has(method) || mod.csrf === false || !handlerFor(mod, method)) return undefined
+  if (sameOrigin(request, options.site?.url, options.csrf?.trustedOrigins)) return undefined
+  if (options.dev) {
+    const why = request.headers.has('origin') || request.headers.has('referer') ? 'it came from another site' : 'it sent cookies with no Origin or Referer to tell where it came from'
+    console.warn(`[clarusjs] ${method} ${new URL(request.url).pathname} (${file}) was refused as a cross-site write (403): ${why}. A browser sends Origin; a script or curl sends Origin or Referer itself, or the endpoint opts out with export const csrf = false (https://clarusjs.com/reference/server#endpoints)`)
+  }
+  return new Response('Forbidden: cross-site request', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8' } })
+}
+
 function sameOrigin(request: Request, site?: string, trusted: string[] = []): boolean {
   // A browser says cross-site for another registrable domain: only csrf.trustedOrigins may write from there
   const cross = request.headers.get('sec-fetch-site') === 'cross-site'
