@@ -1008,13 +1008,28 @@ test('stepper (#1219): follows form() steps; complete, current and upcoming, eac
   const step = (name: string) => steps.getByRole('listitem').filter({ hasText: name })
   await expect(step('Contact')).toHaveAttribute('aria-current', 'step')
   await expect(step('Shipping')).toContainText('not started')
+  // only the current step's fields show: a step's own display rule mustn't override hidden (#2146)
+  const shown = () => page.locator('form.demo fieldset[data-cl-step]').evaluateAll((els) => els.filter((el) => el.checkVisibility()).map((el) => el.id))
+  await expect.poll(shown).toEqual(['order-contact'])
   await page.getByLabel('Name').fill('Ada')
   await page.getByLabel('Email').fill('ada@example.com')
   await page.getByRole('button', { name: 'Next' }).first().click()
   await expect(step('Shipping')).toHaveAttribute('aria-current', 'step')
+  await expect.poll(shown).toEqual(['order-shipping'])
   await expect(step('Contact')).toHaveAttribute('data-state', 'complete')
   await expect(step('Contact')).toContainText('complete')
   await expect(step('Contact').locator('[data-part="stepper-marker"]')).toHaveText('✓')
+})
+
+// #2146: the forms engine keeps a hidden step hidden under a page's own display rule, as an app's stylesheet might set
+// (this site has no reset that hides [hidden] for it)
+test('stepper: a step stays hidden under fieldset { display: grid } from the page', async ({ page }) => {
+  await page.goto('/components/stepper')
+  const steps = page.getByRole('list', { name: 'Checkout' })
+  await page.locator('cl-island[data-cl-ready]', { has: steps }).first().waitFor({ state: 'attached' })
+  await page.addStyleTag({ content: 'fieldset { display: grid }' })
+  const shown = () => page.locator('form.demo fieldset[data-cl-step]').evaluateAll((els) => els.filter((el) => el.checkVisibility()).map((el) => el.id))
+  await expect.poll(shown).toEqual(['order-contact'])
 })
 
 test('#1194 #1195 a component page says when to use it, what to pick instead, and its keys', async ({ page }) => {

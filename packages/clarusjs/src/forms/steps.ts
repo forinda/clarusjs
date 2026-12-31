@@ -8,7 +8,12 @@
 import { untrack } from '../runtime/index.ts'
 import { registerSteps, type StepCore, type StepKit } from './index.ts'
 
+// Hidden wins over a step's own display rule (fieldset { display: grid } beats the browser's [hidden], #2146): one
+// sheet on the document, from the first form with steps, kept across head swaps as the loader's is
+let guard: CSSStyleSheet | undefined
+
 function steps(c: StepCore): StepKit {
+  if (!guard) (guard = new CSSStyleSheet()).replaceSync('[data-cl-step][hidden]{display:none!important}'), document.adoptedStyleSheets.push(guard)
   const { roots, current, checking } = c
   const passed = new Set<string>() // steps left with next()
   let run: AbortController | undefined // the step checks running (options.steps), from next() or submit()

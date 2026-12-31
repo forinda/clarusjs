@@ -27,6 +27,14 @@ function mount(values = { name: '', plan: '' }) {
 }
 const fill = (el: HTMLInputElement, value: string) => { el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })) }
 
+test('#2146: a hidden step stays hidden under the page\'s own display rule: the steps add one guard sheet, once', () => {
+  const guards = () => document.adoptedStyleSheets.filter((sh) => [...sh.cssRules].some((r) => r.cssText.includes('[data-cl-step][hidden]')))
+  mount()
+  mount()
+  expect(guards()).toHaveLength(1)
+  expect(guards()[0]!.cssRules[0]!.cssText).toMatch(/\[data-cl-step\]\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}/)
+})
+
 test('the first step shows; the others are hidden; the form is marked as having steps', () => {
   const { f, step } = mount()
   expect(step('details').hidden).toBe(false)
