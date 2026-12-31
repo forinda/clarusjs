@@ -89,7 +89,7 @@ export function safeSpec(spec: DOMOutputSpec, attrs?: Record<string, unknown>): 
  * const schema = buildSchema(composerExtensions())
  * @see https://clarusjs.com/guide/editor-composer#extensions
  */
-export function buildSchema(extensions: Extension[]): Schema {
+export function buildSchema(extensions: readonly Extension<any>[]): Schema {
   const names = new Set(extensions.map((e) => e.name))
   for (const e of extensions) {
     for (const r of e.requires ?? []) if (!names.has(r)) fail(`"${e.name}" requires "${r}"`)

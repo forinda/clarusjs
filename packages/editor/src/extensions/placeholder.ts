@@ -12,7 +12,7 @@ const isEmpty = (doc: Node) => doc.childCount === 1 && doc.firstChild!.isTextblo
  * createEditor({ extensions: [...composerExtensions(), placeholder('Reply…')] })
  * @see https://clarusjs.com/guide/editor-composer#extensions
  */
-export function placeholder(text: string): Extension {
+export function placeholder(text: string) {
   return defineExtension({
     name: 'placeholder',
     plugins: () => [new Plugin({

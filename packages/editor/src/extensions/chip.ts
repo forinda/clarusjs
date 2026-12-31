@@ -56,13 +56,14 @@ function parseRuleOf(name: string, render: (attrs: Attrs) => DOMOutputSpec, name
  * const tag = chip({ name: 'tag', attrs: { id: {}, label: {} }, text: (a) => '#' + a.label })
  * @see https://clarusjs.com/guide/editor-composer#chips
  */
-export function chip(options: ChipOptions): Extension {
+// Generic over the name, so its command is typed as it (a computed key alone would be any string)
+export function chip<N extends string>(options: ChipOptions & { name: N }): Extension<Record<N, (attrs: Attrs, range?: { from: number; to: number }) => Command>> {
   const { name, text } = options
   const names = Object.keys(options.attrs)
   const render = options.render ?? ((a: Attrs) => ['span', { 'data-chip': name, ...Object.fromEntries(names.map((n) => [`data-${n}`, String(a[n])])) }, text(a)])
   const parseDOM = options.parseDOM ?? [parseRuleOf(name, render, names)]
   const required = names.filter((n) => !('default' in options.attrs[n]!))
-  return defineExtension({
+  return (defineExtension({
     name,
     requires: ['base'],
     nodes: {
@@ -99,5 +100,5 @@ export function chip(options: ChipOptions): Extension {
         return state.tr.replaceWith(start, end, schema.nodes[name]!.create(attrs))
       })],
     } : {}),
-  })
+  }) as never)
 }

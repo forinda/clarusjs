@@ -3,19 +3,20 @@
 import { batch, derived, effect, state, untrack, type ReadSignal, type Signal } from 'clarusjs/runtime'
 import type { EditorState } from 'prosemirror-state'
 import { makeCore, type EditorCore, type EditorCoreOptions } from './core.ts'
+import type { CommandsOf, Extension } from './extension.ts'
 import type { EditorPlugin } from './plugin.ts'
 
 /**
  * What `createEditor()` takes.
  * @see https://clarusjs.com/guide/editor-composer#the-core
  */
-export type EditorOptions = Omit<EditorCoreOptions<Editor>, 'element'>
+export type EditorOptions = Omit<EditorCoreOptions<Editor<any>>, 'element'>
 
 /**
  * A running editor: the core (`get`, `subscribe`, `on`, commands, send) with clarusjs signals.
  * @see https://clarusjs.com/guide/editor-composer#the-core
  */
-export type Editor = Omit<EditorCore, 'use'> & {
+export type Editor<C = {}> = Omit<EditorCore<C>, 'use'> & {
   /** The value in the chosen format; setting it replaces the document. */
   value: Signal<string | object>
   /** The length in graphemes, a mention counting as its label. */
@@ -46,7 +47,7 @@ const same = (a: unknown, b: unknown) => a === b || (typeof a === 'object' && ty
  * effect(() => console.log(editor.length.get()))
  * @see https://clarusjs.com/guide/editor-composer#the-core
  */
-export function createEditor(options: EditorOptions & { element: HTMLElement }): Editor {
+export function createEditor<X extends readonly Extension<any>[]>(options: EditorOptions & { element: HTMLElement; extensions: X }): Editor<CommandsOf<X>> {
   let editor!: Editor
   let stops: (() => void)[] = []
   const value = state<string | object>('')
@@ -88,5 +89,5 @@ export function createEditor(options: EditorOptions & { element: HTMLElement }):
     },
     destroy: () => { for (const stop of stops) stop() },
   })
-  return editor
+  return editor as never
 }

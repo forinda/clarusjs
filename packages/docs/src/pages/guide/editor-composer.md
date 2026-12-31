@@ -203,6 +203,27 @@ const editor = createEditor({ element, extensions: composerExtensions(), format:
 
 Without `onSend` the editor has no send, as for a document rather than a composer: Enter is a new line, Ctrl/⌘+Enter is left to an extension or a plugin to bind, and `send()` returns `false`. `value` is already the new document when a plugin view's `update()` runs.
 
+### Commands
+
+Besides `run(name, ...args)`, the editor has its extensions' commands as functions, typed by the extensions you give it (`@clarusjs/editor` 0.6.3 or later):
+
+```ts
+const editor = createEditor({ element, extensions: [base, bold, italic, link, history], format: 'html' })
+
+editor.commands.bold()                          // true when it ran
+editor.commands.link('https://clarusjs.com')    // typed: link takes an href
+editor.chain().focus().bold().italic().run()    // one transaction, one undo step
+editor.can().link(href)                         // could it run now? Nothing changes
+editor.can().chain().bold().link(href).run()    // could the whole chain run?
+```
+
+- **`commands`** has one function per command of the extensions given. Each returns `true` when the command ran, as `run()` does.
+- **`chain()`** collects commands and runs them with `run()`, as one transaction: one change, one undo step. If any of them can't run, none do and `run()` returns `false`. `focus()` in a chain focuses the editor once it has run.
+- **`can()`** with no arguments asks each command, or a chain, whether it could run, without changing anything: for a toolbar button's `disabled`. `can(name, ...args)` still answers by name.
+- **`isActive()`** is `active()` under the name other editors use (`isActive('heading', 2)`). **`getAttributes(name)`** gives the attributes of a mark at the selection (`getAttributes('link').href`) or of the nearest node of that type around it, and `{}` when there's none.
+
+The types come from the list itself. An extension made with `defineExtension()` carries its commands' names and arguments, so `editor.commands.nope()` and `editor.commands.link()` (no href) are type errors. `composerExtensions()` and `richTextExtensions()` stay plain `Extension[]`, so you can add to them, and an editor made from them accepts any command name, as `run()` does.
+
 ### Without clarusjs
 
 `createEditorCore()`, from `@clarusjs/editor/core` (`@clarusjs/editor` 0.6.2 or later), is the same editor with no clarusjs signals, so it runs with another framework or none. It takes the same options. It gives the same commands, `send()`, `view` and `schema`, and its state comes in two forms:

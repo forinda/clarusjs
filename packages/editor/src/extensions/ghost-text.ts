@@ -31,7 +31,7 @@ const dismiss: Command = (state, dispatch) => {
  * ghostText({ suggest: (before, signal) => fetch('/complete', { method: 'POST', body: before, signal }).then((r) => r.text()) })
  * @see https://clarusjs.com/guide/editor-composer#extensions
  */
-export function ghostText(options: { suggest: (before: string, signal: AbortSignal) => Promise<string> | AsyncIterable<string>; delay?: number }): Extension {
+export function ghostText(options: { suggest: (before: string, signal: AbortSignal) => Promise<string> | AsyncIterable<string>; delay?: number }) {
   const delay = options.delay ?? 600
   const hintId = `cl-ghost-hint-${++uid}`
   return defineExtension({
