@@ -2,7 +2,7 @@
 // Vite (TypeScript in packages works) and checked as one table at build and in dev; the server entry checks them again
 // when the server starts (hosts set secrets at run time).
 import { createHash } from 'node:crypto'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import { runnerImport, type AliasOptions } from 'vite'
 import { contractOf, envTable, parseEnv, type EnvContract } from '../env.ts'
@@ -32,7 +32,9 @@ export async function loadContracts(list: ContractModule[], root: string, alias?
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e)
     const named = list.filter(({ module: m }) => why.includes(m)) // the importer, when the error names it
-    const which = (named.length ? named : list).map(({ owner, module: m }) => `${relative(root, m).replace(/\\/g, '/')} (${owner})`).join(', ')
+    // each path's long form (.native): on Windows a short-named root (RUNNER~1) and the long one Vite gives agree
+    const real = (p: string) => { try { return realpathSync.native(p) } catch { return p } }
+    const which = (named.length ? named : list).map(({ owner, module: m }) => `${relative(real(root), real(m)).replace(/\\/g, '/')} (${owner})`).join(', ')
     throw new Error(`couldn't load the env contract ${which}: ${why}. It's loaded before Vite's module graph, with the app's aliases (the paths of the project's own tsconfig.json (not one it extends) and resolve.alias) but no other plugin`, { cause: e })
   }
   return list.map(({ owner, module: name }, i) => [owner, contractOf(owner, name, module.default[i]!)])

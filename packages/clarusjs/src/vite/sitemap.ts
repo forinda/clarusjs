@@ -43,13 +43,14 @@ export function gitDates(root: string, dir: string): Map<string, number> {
   let top: string
   let log: string
   try {
-    real = realpathSync(shown)
+    // .native, as git writes paths: Windows' short names (C:\Users\RUNNER~1) in their long form, so the two compare
+    real = realpathSync.native(shown)
     if (!statSync(real).isDirectory()) {
       file = real
       real = dirname(real)
       shown = dirname(shown)
     }
-    top = realpathSync(git(real, ['rev-parse', '--show-toplevel']).trim())
+    top = realpathSync.native(git(real, ['rev-parse', '--show-toplevel']).trim())
     // -z: file names exactly as they are (git quotes non-ASCII names otherwise), each ended by NUL; \x01 starts a
     // commit. -M: renames as R<score> old new, 100 when the content is the same. Paths from the top of the tree.
     log = git(top, ['log', '--format=%x01%H %ct', '-z', '--name-status', '-M'])
