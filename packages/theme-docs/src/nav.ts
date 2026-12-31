@@ -426,8 +426,11 @@ export function enWithin(of: LabelsOf | undefined, key: LabelKey, outer: LabelKe
 }
 
 export function sectionKey(sections: readonly Section[], path: string): string {
-  // Not linked from any sidebar item: the section named by the page's first path segment (#1685), as VitePress does
-  return (sections.find((s) => flat(s).some((i) => i.href === path)) ?? sections.find((s) => s.key === path.split('/')[1]))?.key ?? ''
+  // Not linked from any sidebar item: the section named by the page's first path segment (#1685), as VitePress does;
+  // else the section of the closest item the page sits under, by whole segments (/errors/CL0003 under /errors, #2142)
+  const under = (href: string) => href !== '/' && path.startsWith(href.replace(/\/$/, '') + '/')
+  const parent = sections.flatMap((s) => flat(s).filter((i) => under(i.href)).map((i) => ({ key: s.key, length: i.href.length }))).sort((a, b) => b.length - a.length)[0]
+  return (sections.find((s) => flat(s).some((i) => i.href === path)) ?? sections.find((s) => s.key === path.split('/')[1]))?.key ?? parent?.key ?? ''
 }
 
 /** Sidebar groups for the page's section (none outside the sections). */
