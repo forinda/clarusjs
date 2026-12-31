@@ -116,6 +116,53 @@ export async function render<N extends ViewName>(name: N, props: ViewProps<N>): 
   return (await load()).render(props as object)
 }
 
+/** Called by the server entry: each .tscl view's CSS, loaded when it's rendered as a document. @internal */
+export function registerViewStyles(files: Record<string, () => Promise<string[]>>): void {
+  styles.__clViewCss = new Map(Object.entries(files).map(([file, load]) => [viewName(file), load]))
+}
+const styles = globalThis as { __clViewCss?: Map<string, () => Promise<string[]>> }
+
+/**
+ * `renderDocument()`'s options.
+ * @stability stable
+ * @see https://clarusjs.com/reference/server#renderdocument
+ */
+export type DocumentOptions = {
+  /** Gets the whole document and returns what renderDocument() gives: a CSS inliner for email (juice), say. */
+  transform?(html: string): string | Promise<string>
+}
+
+/**
+ * Render a view as a whole HTML document, for an email or a file: a doctype, its `<cl-head>` contents in the head, and
+ * the view's and its components' CSS in one `<style>` there (the CSS a page gets). A view that is a document already
+ * (`<html>…`) keeps its own; one that isn't is wrapped. `transform` runs last (an inliner such as juice). A view that
+ * renders an island is refused: a document such as an email runs no JavaScript.
+ * @example
+ * ```ts
+ * import { renderDocument } from 'clarusjs/views'
+ * const html = await renderDocument('emails/welcome', { name })
+ * ```
+ * @stability stable
+ * @see https://clarusjs.com/reference/server#renderdocument
+ */
+export async function renderDocument<N extends ViewName>(name: N, props: ViewProps<N>, options: DocumentOptions = {}): Promise<string> {
+  let body = (await render(name, props)).trim()
+  const island = /<cl-island\b[^>]*\bc="([^"]*)"/.exec(body)
+  if (island) throw new Error(`clarusjs: renderDocument("${name}") rendered an island (${island[1]}): a document such as an email runs no JavaScript. Render the island's state as HTML, or use render() for part of a page`)
+  // Its <cl-head> tags go to the head, as a page's do
+  let moved = ''
+  body = body.replace(/<cl-head\b[^>]*>([\s\S]*?)<\/cl-head\s*>/gi, (_, tags: string) => { moved += tags.trim(); return '' })
+  // A <style>'s text can't end its element early (the CSS is the app's own, but a string in it could hold `</style`)
+  const css = (await styles.__clViewCss?.get(name)?.())?.filter(Boolean).join('\n').replace(/<\/style/gi, '<\\/style') ?? ''
+  const head = moved + (css ? `<style>${css}</style>` : '')
+  let doc: string
+  if (/<html[\s>]/i.test(body)) {
+    doc = !head ? body : /<\/head\s*>/i.test(body) ? body.replace(/<\/head\s*>/i, (end) => head + end) : body.replace(/<html\b[^>]*>/i, (open) => `${open}<head>${head}</head>`)
+    if (!/^<!doctype/i.test(doc)) doc = `<!doctype html>\n${doc}`
+  } else doc = `<!doctype html>\n<html><head><meta charset="utf-8">${head}</head><body>${body}</body></html>`
+  return options.transform ? options.transform(doc) : doc
+}
+
 /**
  * HTML that `h()` built: a template's `{{ }}` inserts it as it is (any other value is escaped). Only `h()` makes one,
  * from escaped parts; data (JSON) can't. It's for server-rendered pages and components: it can't be sent to the

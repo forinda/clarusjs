@@ -1,0 +1,10 @@
+<script lang="ts">
+  // The receipt email's button (#2120 P2): its <style> reaches the email's one <style> through renderDocument().
+  const { href, label } = defProps<{ href: string; label: string }>()
+</script>
+
+<a class="email-button" [href]="href">{{ label }}</a>
+
+<style>
+  .email-button { background: #0b5; color: #fff; padding: 8px 16px; text-decoration: none; }
+</style>

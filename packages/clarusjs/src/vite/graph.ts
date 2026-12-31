@@ -103,7 +103,8 @@ export function importedFile(root: string, file: string, from: string, aliases: 
   return found && realpathSync(found)
 }
 
-export function pageGraph(root: string, files: Files, aliases: Alias[] = []): Map<string, { css: string[]; components: string[] }> {
+// Walks a file's components (by import and by tag) and stylesheets, each file parsed once per walker.
+function walker(root: string, files: Files, aliases: Alias[]) {
   const deps = new Map<string, { css: string[]; components: string[] }>()
   const names = files.names(root)
   const read = (file: string) => {
@@ -130,6 +131,22 @@ export function pageGraph(root: string, files: Files, aliases: Alias[] = []): Ma
     for (const c of components) if (existsSync(c)) collect(c, out, seen)
     for (const sheet of css) if (!out.includes(sheet)) out.push(sheet)
   }
+  return collect
+}
+
+/**
+ * One view's stylesheets and components, itself included (#2120 P2: renderDocument() puts their CSS in its <style>).
+ * Walked when its CSS is first asked for, not for every view up front.
+ */
+export function viewGraph(root: string, files: Files, file: string, aliases: Alias[] = []): { css: string[]; components: string[] } {
+  const css: string[] = []
+  const seen = new Set<string>()
+  walker(root, files, aliases)(file, css, seen)
+  return { css, components: [...seen] }
+}
+
+export function pageGraph(root: string, files: Files, aliases: Alias[] = []): Map<string, { css: string[]; components: string[] }> {
+  const collect = walker(root, files, aliases)
   const pages = new Map<string, { css: string[]; components: string[] }>()
   for (const file of files.pages(root)) {
     const css: string[] = []
