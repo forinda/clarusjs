@@ -36,7 +36,7 @@ const stores = ((globalThis as { __clStores?: AsyncLocalStorage<Map<object, unkn
 /** #837 P1: a page render's table of shared island data (runtime/server.ts island()), written as the page's data block. */
 const pageData = ((globalThis as { __clPageData?: AsyncLocalStorage<Table> }).__clPageData ??= new AsyncLocalStorage())
 /** A step of a request in the dev trace (#1655): what ran, its file, how long it took, and whether it answered. @internal */
-export type TraceStep = { step: 'handle' | 'guard' | 'csrf' | 'load' | 'endpoint' | 'render'; file: string; ms: number; answered: boolean }
+export type TraceStep = { step: 'handle' | 'guard' | 'around' | 'csrf' | 'load' | 'endpoint' | 'render'; file: string; ms: number; answered: boolean }
 // The store key of a request's trace steps: there only when the handler traces (vite dev; server/trace.ts).
 const TRACE = {}
 // The store key of the first unexpected error a traced request met (handleTrace()).
@@ -344,6 +344,32 @@ export type GuardContext<P extends RouteParams = Params> = Omit<LoadContext<P>, 
 export type Guard = (context: GuardContext) => Response | void | Promise<Response | void>
 type GuardModule = { guard?: Guard }
 
+/**
+ * What a folder's `+around.ts` gets (#2127): the request as its guards had it, after they allowed it.
+ * @stability stable
+ * @see https://clarusjs.com/reference/server#around
+ */
+export type AroundContext<P extends RouteParams = Params> = GuardContext<P>
+/**
+ * A folder's `+around.ts` export (#2127): runs around what every route under the folder answers (pages, their `POST`
+ * and data, endpoints), after its guards allowed the request, outer folders first. `next()` gives the answer of what's
+ * inside; return it, changed or not, or a Response of your own without calling `next()`.
+ * @example
+ * ```ts
+ * // src/pages/account/+around.ts
+ * import type { AroundContext } from 'clarusjs/server'
+ * export async function around(context: AroundContext, next: () => Promise<Response>) {
+ *   const response = await next()
+ *   response.headers.set('cache-control', 'private, no-store')
+ *   return response
+ * }
+ * ```
+ * @stability stable
+ * @see https://clarusjs.com/reference/server#around
+ */
+export type Around = (context: AroundContext, next: () => Promise<Response>) => Response | Promise<Response>
+type AroundModule = { around?: Around }
+
 const GUARD_EXTENSIONS = ['ts', 'js', 'mts', 'mjs']
 /**
  * @internal The folders over a route file, outer first, from the root ('src/pages', 'src/pages/admin'); x.tscl counts as
@@ -374,8 +400,8 @@ export function folderChain(file: string, folders: Folder[] = PAGES): string[] {
   return [...new Set(out.sort((a, b) => a[0] - b[0]).map(([, dir]) => dir))]
 }
 /** @internal The +guard files over a page file, outer first; x.tscl counts as inside x/. */
-export function guardFiles(file: string, folders: Folder[] = PAGES): string[][] {
-  return folderChain(file, folders).map((dir) => GUARD_EXTENSIONS.map((ext) => `${dir}/+guard.${ext}`))
+export function guardFiles(file: string, folders: Folder[] = PAGES, kind = 'guard'): string[][] {
+  return folderChain(file, folders).map((dir) => GUARD_EXTENSIONS.map((ext) => `${dir}/+${kind}.${ext}`))
 }
 
 /**
@@ -456,7 +482,7 @@ export type HandleError = (context: { error: unknown; request: Request; locals: 
  * @stability stable
  * @see https://clarusjs.com/reference/server#handletrace
  */
-export type HandleTrace = (trace: { request: Request; status: number; ms: number; steps: { step: 'handle' | 'guard' | 'csrf' | 'load' | 'endpoint' | 'render'; file: string; ms: number }[]; error?: unknown }) => void | Promise<void>
+export type HandleTrace = (trace: { request: Request; status: number; ms: number; steps: { step: 'handle' | 'guard' | 'around' | 'csrf' | 'load' | 'endpoint' | 'render'; file: string; ms: number }[]; error?: unknown }) => void | Promise<void>
 
 /**
  * An endpoint's handler (`export function GET(…)` in src/pages/api/items.ts): the request, its route params, cookies
@@ -663,6 +689,8 @@ export function createHandler(
     data?: Record<string, () => Promise<DataModule>>
     /** Folder guards (#457): each src/pages folder's +guard.ts → its module. */
     guards?: Record<string, () => Promise<GuardModule>>
+    /** Folder around hooks (#2127): each folder's +around.ts → its module. */
+    arounds?: Record<string, () => Promise<AroundModule>>
     modes?: ModeTable
     /** Client routes (as their files name them) → URL of the page's browser render module. */
     client?: Record<string, string>
@@ -784,6 +812,7 @@ export function createHandler(
   }
   const data = options.data ?? {}
   const guards = options.guards ?? {}
+  const arounds = options.arounds ?? {}
   // The errors each request reported, by its store (or the request): once per request, not once per error object (#1999)
   const heard = new WeakMap<object, WeakSet<object>>()
   /** An unexpected error, to handleError() (src/server.ts) when there is one. Never throws: the answer is decided already. */
@@ -832,9 +861,40 @@ export function createHandler(
     }
     return undefined
   }
+  /**
+   * The +around.ts of each folder above a route's file (#2127), outer first, around `inner` (what the route answers).
+   * Undefined when none is there. Like a guard, one runs per request: over a route built once it's an error.
+   */
+  async function arounded(file: string, once: boolean, context: GuardContext, inner: () => Promise<Response>): Promise<Response | undefined> {
+    const keys = guardFiles(file, folders, 'around').map((names) => names.map((name) => `/${name}`).find((name) => arounds[name])).filter((k): k is string => !!k)
+    if (!keys.length) return undefined
+    const route = routeFromFile(`/${file.replace(/^\//, '')}`, folders)
+    if (once) throw new Error(`${keys[0]!.slice(1)}: an around hook runs per request, on 'server' routes and on a 'client' route's data; ${route} is built once (a public file): make it 'server' or 'client', or move the hook into the folder it wraps`)
+    const step = async (i: number): Promise<Response> => {
+      if (i === keys.length) return inner()
+      const key = keys[i]!
+      let answer: unknown
+      try {
+        const mod = await arounds[key]!()
+        if (typeof mod.around !== 'function') throw new Error('it exports no function named around')
+        let inside: Promise<Response> | undefined // next() called twice gives the one answer
+        answer = await timed('around', key.slice(1), () => mod.around!({ ...context, url: context.url }, () => (inside ??= step(i + 1))))
+      } catch (err) {
+        if ((err as Error)?.message?.startsWith(`${key.slice(1)}: `) || failures.has(err as never)) throw err
+        throw new Error(`${key.slice(1)}: around() failed: ${(err as Error)?.message ?? err}`, { cause: err })
+      }
+      if (!(answer instanceof Response)) throw new Error(`${key.slice(1)}: around() returned ${JSON.stringify(answer) ?? typeof answer}: return the Response next() gives, or one of your own`)
+      return answer
+    }
+    return step(0)
+  }
   const modes = options.modes ?? {}
-  /** A client route under a +guard (#1545): its markup stays public files, its __data.json is answered per request. */
-  const guardedData = (route: Route) => modeFor(route.path, modes) === 'client' && guardFiles(route.file, folders).some((names) => names.some((name) => guards[`/${name}`]))
+  /**
+   * A client route under a +guard (#1545) or a +around.ts (#2127): its markup stays public files, its __data.json is
+   * answered per request.
+   */
+  const guardedData = (route: Route) => modeFor(route.path, modes) === 'client' && (['guard', 'around'] as const).some((kind) =>
+    guardFiles(route.file, folders, kind).some((names) => names.some((name) => (kind === 'guard' ? guards : arounds)[`/${name}`])))
   const loaderUrl = options.loaderUrl ?? '/cl-loader.js'
   // A fragment from another deploy than the page's is refused by the navigator, which then loads the page (#923).
   const buildMeta = options.build && options.fragments ? `<meta name="cl-build" content="${escape(options.build)}">` : ''
@@ -1258,7 +1318,7 @@ export function createHandler(
    * `statusPage`: the 404, 500 or another status's page for a request already answered (sitePage). Its folder guards run
    * only when it has a load() of its own, which may count on them (#1297); whatever answers, it is returned as is.
    */
-  async function answer(request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }, statusPage = false): Promise<Response> {
+  async function answer(request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }, statusPage = false, inside = false): Promise<Response> {
     const onlyNotFound = !statusPage && !!(platforms.get(request) as Record<symbol, unknown> | undefined)?.[NOT_FOUND]
     // An endpoint answers where no page does (pages win a shared path).
     if (endpointRoutes.length && !onlyNotFound) {
@@ -1269,11 +1329,17 @@ export function createHandler(
         // Its folders' guards first (#457), per request like the endpoint.
         try {
           // A prerendered one (#872) is built once, a public file: under a guard it fails, in dev too, as a static page does.
-          const stop = await guarded(found.route.file, built(found.route), { request, params: found.params, cookies, locals, url: new URL(request.url), platform: platforms.get(request), fetch: fetchFor(request) })
+          const context = { request, params: found.params, cookies, locals, url: new URL(request.url), platform: platforms.get(request), fetch: fetchFor(request) }
+          const stop = inside ? undefined : await guarded(found.route.file, built(found.route), context)
           if (stop) {
             visitor.only = true
             // As callEndpoint() answers HEAD: the guard's answer without its body.
             return request.method === 'HEAD' ? new Response(null, stop) : stop
+          }
+          // Its folders' +around.ts (#2127), around the rest: this same answer again, inside them
+          if (!inside) {
+            const wrapped = await arounded(found.route.file, built(found.route), context, () => answer(request, cookies, locals, visitor, false, true))
+            if (wrapped) return wrapped
           }
         } catch (err) {
           await report(err, request, locals)
@@ -1388,7 +1454,7 @@ export function createHandler(
         return fail(`${found.route.file}: component loaders don't run in client routes yet (${componentFiles.map((f) => f.replace(/^\//, '')).join(', ')}); make the route 'static' or 'server'`)
       }
       // A guard over a route built once would never run in production: an error.
-      if (mode === 'static' && !statusPage) {
+      if (mode === 'static' && !statusPage && !inside) {
         try {
           await guarded(found.route.file, true, { params: found.params, locals, request, cookies, url: new URL(request.url), platform: platforms.get(request), fetch: fetchFor(request) })
         } catch (err) {
@@ -1400,8 +1466,13 @@ export function createHandler(
       try {
         // A status page renders within this request, whatever its mode: its guards run per request when they run.
         const guard = !statusPage || data[`/${found.route.file.replace(/\.[^./]+$/, '.load.ts')}`]
-        const stop = guard && !publicShell ? await guarded(found.route.file, !statusPage && mode !== 'server' && !perData, { params: found.params, locals, request: pageRequest, cookies, url, platform: platforms.get(request), fetch: fetchFor(request) }) : undefined
+        const stop = guard && !publicShell && !inside ? await guarded(found.route.file, !statusPage && mode !== 'server' && !perData, { params: found.params, locals, request: pageRequest, cookies, url, platform: platforms.get(request), fetch: fetchFor(request) }) : undefined
         if (stop) return errored(stop)
+        // Its folders' +around.ts (#2127), after the guards, around the rest: this same answer again, inside them
+        if (!inside && !statusPage && !publicShell) {
+          const wrapped = await arounded(found.route.file, mode !== 'server' && !perData, { params: found.params, locals, request: pageRequest, cookies, url, platform: platforms.get(request), fetch: fetchFor(request) }, () => answer(request, cookies, locals, visitor, false, true))
+          if (wrapped) return wrapped
+        }
       } catch (err) {
         return fail((err as Error).message, err)
       }

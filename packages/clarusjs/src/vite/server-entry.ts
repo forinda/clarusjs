@@ -247,6 +247,8 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     // Endpoints: the other .ts files in the route folders, exporting GET, POST, … (see the server reference).
     // .well-known's guards and configs too (#1669 review): its endpoints are found, so its +guard.ts must run.
     `  guards: { ...${mg(dirs.map((d) => `${d}/**/+guard.{ts,js,mts,mjs}`))}, ...import.meta.glob(${glob(dirs.map((d) => `${d}/.well-known/**/+guard.{ts,js,mts,mjs}`))}, { exhaustive: true }) },\n` +
+    // Folder around hooks (#2127), as guards are found: pages' and endpoints' folders, .well-known's too.
+    `  arounds: { ...${mg(dirs.map((d) => `${d}/**/+around.{ts,js,mts,mjs}`))}, ...import.meta.glob(${glob(dirs.map((d) => `${d}/.well-known/**/+around.{ts,js,mts,mjs}`))}, { exhaustive: true }) },\n` +
     // Folder options for endpoints (#1621), loaded with the server: a route's body limit is known before its body is read.
     `  configs: { ...${mg(dirs.map((d) => `${d}/**/+config.{ts,js,mts,mjs}`), '{ eager: true }')}, ...import.meta.glob(${glob(dirs.map((d) => `${d}/.well-known/**/+config.{ts,js,mts,mjs}`))}, { eager: true, exhaustive: true }) },\n` +
     `  endpoints: __cl_endpoints,\n` +

@@ -1,0 +1,109 @@
+// #2127: a folder's +around.ts wraps what every route under it answers, after the guards allowed the request: outer
+// folder first, around(context, next) gets the answer next() gives and returns the one sent. Returning without calling
+// next() answers instead (an allowance spent); calling it then changing the answer adds headers or counts. Pages
+// (GET and POST), a client route's __data.json and endpoints all go through it; a route built once can't have one.
+import { expect, test } from 'vitest'
+import { createHandler } from '../../src/server/handler.ts'
+
+const order: string[] = []
+const h = createHandler(
+  {
+    '/src/pages/index.tscl': async () => ({ render: () => '<h1>home</h1>' }),
+    '/src/pages/account/index.tscl': async () => ({ render: (p: any) => `<h1>account ${p.who}</h1>` }),
+    '/src/pages/account/codes/index.tscl': async () => ({ render: () => '<h1>codes</h1>' }),
+    '/src/pages/app/index.tscl': async () => ({ render: () => '<h1>app</h1>' }),
+    '/src/pages/public/index.tscl': async () => ({ render: () => '<h1>public</h1>' }),
+  },
+  {
+    modes: { '/account/*': 'server', '/account': 'server', '/app': 'client' },
+    client: { '/src/pages/app/index.tscl': '/app.js' },
+    data: {
+      '/src/pages/account/index.load.ts': async () => ({ load: ({ locals }: any) => { order.push('load'); return { who: locals.who } } }),
+      '/src/pages/account/codes/index.load.ts': async () => ({ load: () => ({}), POST: () => { order.push('post'); return new Response(null, { status: 303, headers: { location: '/account/codes?sent=1' } }) } }),
+      '/src/pages/app/index.load.ts': async () => ({ load: () => ({ n: 1 }) }),
+    },
+    guards: {
+      '/src/pages/account/+guard.ts': async () => ({ guard: ({ cookies, locals }: any) => { order.push('guard'); if (!cookies.get('user')) return new Response('sign in', { status: 401 }); locals.who = cookies.get('user') } }),
+    },
+    arounds: {
+      '/src/pages/account/+around.ts': async () => ({
+        around: async ({ locals }: any, next: () => Promise<Response>) => {
+          order.push(`outer ${locals.who}`)
+          const response = await next()
+          order.push(`outer got ${response.status}`)
+          response.headers.set('cache-control', 'private, no-store')
+          return response
+        },
+      }),
+      '/src/pages/account/codes/+around.ts': async () => ({
+        around: ({ request }: any, next: () => Promise<Response>) => {
+          order.push('codes')
+          if (new URL(request.url).searchParams.has('spent')) return new Response(null, { status: 303, headers: { location: '/account/codes?too-many=1' } })
+          return next()
+        },
+      }),
+      '/src/pages/app/+around.ts': async () => ({ around: async (_: unknown, next: () => Promise<Response>) => { const r = await next(); r.headers.set('x-app', '1'); return r } }),
+    },
+    endpoints: { '/src/pages/account/api.ts': async () => ({ GET: ({ locals }: any) => { order.push('endpoint'); return Response.json({ who: locals.who }) } }) },
+  },
+)
+const get = (path: string, init: RequestInit = {}) => h.fetch(new Request(`https://x.test${path}`, { ...init, headers: { cookie: 'user=ada', origin: 'https://x.test', ...init.headers } }))
+
+test('a page: guard, then outer and inner arounds, then load; the outer one sets a header on the answer', async () => {
+  order.length = 0
+  const r = await get('/account')
+  expect(await r.text()).toContain('<h1>account ada</h1>')
+  expect(r.headers.get('cache-control')).toBe('private, no-store')
+  expect(order).toEqual(['guard', 'outer ada', 'load', 'outer got 200'])
+})
+
+test('nested: both run, outer first; an inner one returning without next() is the answer, which the outer still sees', async () => {
+  order.length = 0
+  const r = await get('/account/codes?spent=1')
+  expect(r.status).toBe(303)
+  expect(r.headers.get('location')).toBe('/account/codes?too-many=1')
+  expect(r.headers.get('cache-control')).toBe('private, no-store')
+  expect(order).toEqual(['guard', 'outer ada', 'codes', 'outer got 303'])
+})
+
+test("a page's POST and an endpoint go through it too", async () => {
+  order.length = 0
+  const posted = await get('/account/codes', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'x=1' })
+  expect(posted.status).toBe(303)
+  expect(order).toEqual(['guard', 'outer ada', 'codes', 'post', 'outer got 303'])
+  order.length = 0
+  const api = await get('/account/api')
+  expect(await api.json()).toEqual({ who: 'ada' })
+  expect(api.headers.get('cache-control')).toBe('private, no-store')
+  expect(order).toEqual(['guard', 'outer ada', 'endpoint', 'outer got 200'])
+})
+
+test('a request the guard refuses never reaches the around hooks', async () => {
+  order.length = 0
+  const r = await h.fetch(new Request('https://x.test/account'))
+  expect(r.status).toBe(401)
+  expect(order).toEqual(['guard'])
+})
+
+test("a client route's __data.json goes through it", async () => {
+  const r = await h.fetch(new Request('https://x.test/app/__data.json'))
+  expect(r.headers.get('x-app')).toBe('1')
+})
+
+test('a page without one is untouched', async () => {
+  const r = await h.fetch(new Request('https://x.test/public'))
+  expect(r.headers.get('cache-control')).not.toBe('private, no-store')
+})
+
+test('an around over a route built once is an error naming it; one returning no Response is an error naming it', async () => {
+  const page = async () => ({ render: () => 'x' })
+  const once = createHandler({ '/src/pages/docs/index.tscl': page }, { arounds: { '/src/pages/docs/+around.ts': async () => ({ around: (_: unknown, next: () => Promise<Response>) => next() }) } })
+  const r = await once.fetch(new Request('https://x.test/docs'))
+  expect(r.status).toBe(500)
+  const bad = createHandler({ '/src/pages/a/index.tscl': page }, { modes: { '/a': 'server' }, arounds: { '/src/pages/a/+around.ts': async () => ({ around: (() => 'nope') as never }) } })
+  const errors: unknown[] = []
+  const r2 = await createHandler({ '/src/pages/a/index.tscl': page }, { dev: true, modes: { '/a': 'server' }, arounds: { '/src/pages/a/+around.ts': async () => ({ around: (() => 'nope') as never }) } }).fetch(new Request('https://x.test/a')).catch((e: Error) => { errors.push(e.message); return undefined })
+  expect(r2 === undefined || r2.status === 500).toBe(true)
+  expect((await bad.fetch(new Request('https://x.test/a'))).status).toBe(500)
+  expect(String(errors[0] ?? '')).toMatch(/src\/pages\/a\/\+around\.ts: around\(\) returned "nope": return the Response next\(\) gives, or one of your own/)
+})

@@ -5,6 +5,12 @@ export declare const app: App;
 export interface App {
 }
 
+// Around
+export type Around = (context: AroundContext, next: () => Promise<Response>) => Response | Promise<Response>;
+
+// AroundContext
+export type AroundContext<P extends RouteParams = Params> = GuardContext<P>;
+
 // CookieOptions
 export type CookieOptions = {
     path?: string;
@@ -133,7 +139,7 @@ export type HandleTrace = (trace: {
     status: number;
     ms: number;
     steps: {
-        step: 'handle' | 'guard' | 'csrf' | 'load' | 'endpoint' | 'render';
+        step: 'handle' | 'guard' | 'around' | 'csrf' | 'load' | 'endpoint' | 'render';
         file: string;
         ms: number;
     }[];

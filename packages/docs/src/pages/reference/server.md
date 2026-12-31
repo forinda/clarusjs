@@ -262,12 +262,12 @@ type HandleTrace = (trace: {
   request: Request
   status: number
   ms: number
-  steps: { step: 'handle' | 'guard' | 'csrf' | 'load' | 'endpoint' | 'render'; file: string; ms: number }[]
+  steps: { step: 'handle' | 'guard' | 'around' | 'csrf' | 'load' | 'endpoint' | 'render'; file: string; ms: number }[]
   error?: unknown
 }) => void | Promise<void>
 ```
 
-A `csrf` step {since=0.44.5} is a write from another site refused (403) before the endpoint or page `POST` ran: its file is the endpoint's, and no `endpoint` step follows.
+An `around` step {since=0.45.0} is a folder's [`+around.ts`](#around), timed with what it wraps. A `csrf` step {since=0.44.5} is a write from another site refused (403) before the endpoint or page `POST` ran: its file is the endpoint's, and no `endpoint` step follows.
 
 An optional `handleTrace` export in `src/server.ts` hears each request once it is answered: its status, its time in ms, and every step that ran, with its file and time, in the order the steps finished. `error` is there when the request met an unexpected error (the one [`handleError()`](#handleerror) heard). Forward it to your logs or OpenTelemetry.
 
@@ -678,6 +678,15 @@ type GuardContext = Omit<LoadContext, 'status'>
 ```
 
 The type of a folder's `+guard.ts` `guard` export: `export const guard: Guard = …` checks what it returns. See [Guarding a folder](/guide/auth#guarding-a-folder).
+
+## Around {since=0.45.0}
+
+```ts
+type Around = (context: AroundContext, next: () => Promise<Response>) => Response | Promise<Response>
+type AroundContext = GuardContext
+```
+
+The type of a folder's `+around.ts` `around` export: it runs around every page (`GET` and `POST`), client route data and endpoint under the folder, once its guards allowed the request, outer folders first. `next()` gives the route's answer (called twice, the same one); return it, changed or not, or a `Response` of your own without calling it. In the [trace](#handletrace), its step is `around`. See [Around a folder's routes](/guide/auth#around-a-folders-routes).
 
 ## render()
 
