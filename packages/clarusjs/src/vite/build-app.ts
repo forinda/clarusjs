@@ -16,7 +16,7 @@ import { checkRedirects, writeRedirects } from './redirects.ts'
 import { checkHeaders, headerConflicts, headersCode, headersFor, readHeaders, writeHeaders } from './headers.ts'
 import { cspHeader } from './csp.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
-import { gitDates, sitemapFiles } from './sitemap.ts'
+import { gitDates, isShallow, sitemapFiles } from './sitemap.ts'
 import { islandWhy, mayShip, routeParts, type Files } from './graph.ts'
 import type { Alias } from './aliases.ts'
 import { checkRouteClash, endpointFiles } from './server-entry.ts'
@@ -275,7 +275,16 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     if (errors.length) throw new Error(`clarusjs: broken links:\n  ${errors.join('\n  ')}`)
     // sitemap.xml: static pages (not client shells, not noindex), dated by their source file's last commit.
     if (options.site && options.sitemap !== false) {
-      const dates = new Map(files.folders.filter((f) => !f.api).flatMap((f) => [...gitDates(builder.config.root, f.dir)]))
+      // A shallow clone's oldest commit stands for all before it (#2132): every page would get that date, so none do
+      const shallow = isShallow(builder.config.root)
+      if (shallow) builder.config.logger.warn("clarusjs: sitemap: this is a shallow clone, so the pages' git dates would all be its one commit's: none are written. Clone the full history (actions/checkout's fetch-depth: 0), or set a page's own with <meta name=\"sitemap:lastmod\">")
+      const dates = new Map(shallow ? [] : files.folders.filter((f) => !f.api).flatMap((f) => [...gitDates(builder.config.root, f.dir)]))
+      // A page's date: its file's or its .load.ts's last change, whichever is newer (#2132): the data is its content too
+      const dateOf = (file: string | undefined) => {
+        if (!file) return undefined
+        const own = dates.get(file), data = dates.get(file.replace(/\.[^./\\]+$/, '.load.ts'))
+        return own === undefined ? data : data === undefined ? own : Math.max(own, data)
+      }
       const epoch = process.env.SOURCE_DATE_EPOCH ? Number(process.env.SOURCE_DATE_EPOCH) : undefined
       const exclude = (typeof options.sitemap === 'object' ? options.sitemap.exclude ?? [] : [])
         .map((p) => new RegExp(`^${p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*\*|\*/g, (s) => (s === '**' ? '.*' : '[^/]+'))}$`))
@@ -306,7 +315,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       // Pages kept out (exclude, their own opt-out, noindex): include doesn't bring them back.
       const keptOut = new Set(pages.filter(({ path, meta }) => meta.out || exclude.some((re) => re.test(path))).map((p) => p.path))
       const listedPages = pages.filter(({ path }) => !keptOut.has(path))
-      const entries = listedPages.map(({ path, meta }) => ({ path, lastmod: meta.lastmod ?? dates.get(fileOf(path) ?? '') ?? epoch, images: meta.images, alternates: meta.alternates }))
+      const entries = listedPages.map(({ path, meta }) => ({ path, lastmod: meta.lastmod ?? dateOf(fileOf(path)) ?? epoch, images: meta.images, alternates: meta.alternates }))
       // URLs the build can't list (server routes, client routes): from the config, an array or a function.
       const include = typeof options.sitemap === 'object' ? options.sitemap.include : undefined
       const extra = typeof include === 'function' ? await include() : include ?? []

@@ -1,33 +1,88 @@
 // sitemap.xml for the built static pages, with each page's last change from git (one `git log` for all of them).
 import { execFileSync } from 'node:child_process'
-import { resolve } from 'node:path'
+import { readFileSync, realpathSync, statSync } from 'node:fs'
+import { basename, dirname, resolve } from 'node:path'
 import { basePath } from '../server/head.ts'
 
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
+const git = (cwd: string, args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 })
+
+/**
+ * The commits git blame skips (#2132): blame.ignoreRevsFile, else .git-blame-ignore-revs at the top of the work tree
+ * (the name GitHub reads), one hash per line, # comments. Mechanical commits (a reformat, a rename sweep) listed there
+ * don't date a page either.
+ */
+function ignoredRevs(cwd: string): string[] {
+  try {
+    const top = git(cwd, ['rev-parse', '--show-toplevel']).trim()
+    let file = '.git-blame-ignore-revs'
+    try { file = git(cwd, ['config', 'blame.ignoreRevsFile']).trim() || file } catch {} // unset: exits 1
+    return readFileSync(resolve(top, file), 'utf8').split('\n').map((l) => l.replace(/#.*/, '').trim().toLowerCase()).filter((l) => /^[0-9a-f]{7,40}$/.test(l))
+  } catch {
+    return []
+  }
+}
+
 /**
  * Newest commit time (unix seconds) of every file under `dir` that git knows, by absolute path. One `git log` lists
- * commits newest first with the files each touched, so a file's first appearance is its last change. Not a git
- * repository (or no git): an empty map.
+ * commits newest first with what each changed, so a file's first change seen is its last (#2132): a commit listed in
+ * .git-blame-ignore-revs changes no date (a file it adds is still dated by it), and a pure rename keeps the content's
+ * date. A `dir` behind a symlink (a workspace package in node_modules) is read where it really is, keyed by `dir`'s
+ * path. Not a git repository (or no git): an empty map.
  * @internal clarusjs's own build and server code call this; apps don't.
  */
 export function gitDates(root: string, dir: string): Map<string, number> {
   const dates = new Map<string, number>()
+  // `dir` may be one file too (the docs site dates its changelog so): its folder is read, for that file only
+  let shown = resolve(root, dir)
+  let only = '.'
+  let real: string
   let log: string
   try {
-    // -z: file names exactly as they are (git quotes non-ASCII names otherwise), each ended by NUL; \x01 starts a commit.
-    log = execFileSync('git', ['log', '--format=%x01%ct', '-z', '--name-only', '--relative', '--', dir], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 })
+    real = realpathSync(shown)
+    if (!statSync(real).isDirectory()) {
+      only = basename(real)
+      real = dirname(real)
+      shown = dirname(shown)
+    }
+    // -z: file names exactly as they are (git quotes non-ASCII names otherwise), each ended by NUL; \x01 starts a
+    // commit. -M: renames as R<score> old new, 100 when the content is the same.
+    log = git(real, ['log', '--format=%x01%H %ct', '-z', '--name-status', '-M', '--relative', '--', only])
   } catch {
     return dates
   }
+  const ignored = ignoredRevs(real)
+  const later = new Map<string, string>() // a path older commits name → the path it has now (renamed since)
+  const date = (path: string, time: number) => {
+    const now = later.get(path) ?? path
+    for (const key of [resolve(shown, now), resolve(real, now)]) if (!dates.has(key)) dates.set(key, time)
+  }
   for (const commit of log.split('\x01').slice(1)) {
-    const [time, ...files] = commit.split('\0')
-    for (const file of files.map((f) => f.replace(/^\n/, '')).filter(Boolean)) {
-      const path = resolve(root, file)
-      if (!dates.has(path)) dates.set(path, Number(time))
+    const [head = '', ...parts] = commit.split('\0').map((p) => p.replace(/^\n+/, ''))
+    const [hash = '', at] = head.split(' ')
+    const time = Number(at)
+    const skip = ignored.some((rev) => hash.startsWith(rev))
+    for (let i = 0; i < parts.length; i++) {
+      const status = parts[i]!
+      if (!status) continue
+      if (/^[RC]/.test(status)) {
+        const from = parts[++i]!, to = parts[++i]!
+        const now = later.get(to) ?? to
+        if (status[0] === 'R') later.set(from, now)
+        if (status !== 'R100' && !skip) date(to, time) // a rename with changes, or a copy: a change
+        continue
+      }
+      const path = parts[++i]!
+      if (status === 'A' || (!skip && status !== 'D')) date(path, time)
     }
   }
   return dates
+}
+
+/** Whether `root` is in a shallow clone (#2132), whose oldest commit stands for all history before it. @internal */
+export function isShallow(root: string): boolean {
+  try { return git(root, ['rev-parse', '--is-shallow-repository']).trim() === 'true' } catch { return false }
 }
 
 /**
@@ -71,8 +126,13 @@ export function sitemapFiles(siteUrl: string, base: string, pages: Parameters<ty
     bytes += size
   }
   if (chunks.length === 1) return [{ file: 'sitemap.xml', xml: sitemapXml(siteUrl, base, pages) }]
-  const parts = chunks.map((chunk, i) => ({ file: `sitemap-${i + 1}.xml`, xml: sitemapXml(siteUrl, base, chunk) }))
+  const parts = chunks.map((chunk, i) => ({ file: `sitemap-${i + 1}.xml`, xml: sitemapXml(siteUrl, base, chunk), chunk }))
   const root = new URL(basePath(base), siteUrl.replace(/\/?$/, '/'))
-  const entries = parts.map((p) => `<sitemap><loc>${xml(new URL(p.file, root).href)}</loc></sitemap>\n`).join('')
-  return [...parts, { file: 'sitemap.xml', xml: `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}</sitemapindex>\n` }]
+  // Each sitemap dated by its newest page (#2132), so a crawler can skip the ones that didn't change
+  const newest = (chunk: typeof pages) => chunk.reduce<number | undefined>((max, p) => (p.lastmod !== undefined && (max === undefined || p.lastmod > max) ? p.lastmod : max), undefined)
+  const entries = parts.map(({ file, chunk }) => {
+    const time = newest(chunk)
+    return `<sitemap><loc>${xml(new URL(file, root).href)}</loc>${time === undefined ? '' : `<lastmod>${new Date(time * 1000).toISOString().slice(0, 10)}</lastmod>`}</sitemap>\n`
+  }).join('')
+  return [...parts.map(({ file, xml }) => ({ file, xml })), { file: 'sitemap.xml', xml: `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}</sitemapindex>\n` }]
 }
