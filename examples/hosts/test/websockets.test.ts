@@ -59,7 +59,8 @@ describe.each(hosts)('%s', (name, start, skip) => {
     expect(await open(`${ws()}/ws`, { origin: 'https://evil.example' })).toBe(403)
   })
 
-  test.skipIf(skip || name.startsWith('vite'))('an upgrade on any other path is refused', async () => {
+  // vite dev leaves them to Vite's HMR socket; vite preview has no other listener unless it proxies (#2119 review)
+  test.skipIf(skip || name === 'vite dev')('an upgrade on any other path is refused', async () => {
     expect(await open(`${ws()}/other`, { origin: host.url })).toBeGreaterThanOrEqual(400)
   })
 
@@ -75,17 +76,22 @@ describe.each(hosts)('%s', (name, start, skip) => {
 
   test.skipIf(skip)('an upgrade on a path that isn\'t a URL path is refused, and the server stays up', async () => {
     const { port } = new URL(host.url)
+    let timedOut = false
     const answer = await new Promise<string>((done) => {
       const raw = connect(Number(port), '127.0.0.1', () => raw.write('GET // HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n'))
       let got = ''
-      raw.on('data', (d) => { got += d })
+      // an answer's status line is enough: a host may keep the connection alive after it
+      raw.on('data', (d) => { got += d; if (got.includes('\r\n')) { done(got); raw.destroy() } })
       raw.on('close', () => done(got))
       raw.on('error', () => done(got))
-      raw.setTimeout(2000, () => raw.destroy())
+      // hang-sized: a host that refuses answers at once; one left open is the failure this tells apart (#2119 review)
+      raw.setTimeout(10_000, () => { timedOut = true; raw.destroy() })
     })
     expect(answer).not.toMatch(/^HTTP\/1\.1 101/)
+    // vite dev leaves the path to Vite's own listener, which may keep it open; every other host refuses it
+    if (name !== 'vite dev') expect(timedOut).toBe(false)
     expect((await fetch(host.url + '/')).status).toBe(200)
-  })
+  }, 20_000)
 
   test.skipIf(skip)('the site is still answered on the same server', async () => {
     expect(await (await fetch(host.url + '/')).text()).toContain('Served by the host</h1>')
@@ -101,4 +107,22 @@ describe.each(hosts)('%s', (name, start, skip) => {
     sockets.push(hmr)
     expect(JSON.parse(await next(hmr)).type).toBe('connected')
   })
+})
+
+// #2119 review: under a base, the page opens withBase('/ws'), /docs/ws, and the socket is taken there
+describe('under a base', () => {
+  let server: ViteDevServer | undefined
+  afterAll(async () => { await server?.close() })
+  test('vite dev takes the socket at the base\'s /ws', async () => {
+    server = await createServer({ root, base: '/docs/', logLevel: 'silent', server: { port: 0, host: '127.0.0.1' } })
+    await server.listen()
+    const url = `ws://127.0.0.1:${(server.httpServer!.address() as AddressInfo).port}`
+    const origin = url.replace(/^ws/, 'http')
+    const socket = await open(`${url}/docs/ws`, { origin })
+    expect(socket).toBeInstanceOf(WebSocket)
+    const answer = next(socket as WebSocket)
+    ;(socket as WebSocket).send('hi')
+    expect(await answer).toBe('echo: hi')
+    ;(socket as WebSocket).terminate()
+  }, 30_000)
 })

@@ -138,7 +138,8 @@ const refuse = (socket: Duplex, status: string) => {
   socket.on('error', () => socket.destroy()).end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
 }
 
-export function attachSockets(server: Server, { others = 'refuse' } = {}) {
+// path: under a base ('/docs/'), the base's /ws (/docs/ws): what the page's withBase('/ws') opens
+export function attachSockets(server: Server, { others = 'refuse', path = '/ws' } = {}) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
   sockets.on('connection', (ws) => {
     ws.on('error', () => ws.terminate()) // a malformed frame: without it, the error ends the process
@@ -146,7 +147,7 @@ export function attachSockets(server: Server, { others = 'refuse' } = {}) {
   })
   server.on('upgrade', (request, socket, head) => {
     // the path as sent: new URL() throws on some (`//`), and nothing here would catch it
-    if ((request.url ?? '/').split('?', 1)[0] !== '/ws') {
+    if ((request.url ?? '/').split('?', 1)[0] !== path) {
       if (others === 'refuse') refuse(socket, '404 Not Found')
       return // 'leave': another listener's (Vite's HMR)
     }
@@ -167,17 +168,23 @@ attachSockets(app.listen(3000)) // app.listen() gives the http server
 
 ### In dev and preview
 
-`vite dev` and `vite preview` run on an HTTP server too, which Vite's HMR socket shares. The same function, as a plugin, takes `/ws` and leaves every other upgrade to Vite:
+`vite dev` and `vite preview` run on an HTTP server too, which Vite's HMR socket shares. The same function, as a plugin, takes `/ws` under Vite's base. In dev it leaves every other upgrade to Vite; preview has no other listener unless it proxies, so it refuses them, rather than leave them open:
 
 ```ts [vite.config.ts]
+import type { Server } from 'node:http'
 import { defineConfig, type Plugin } from 'vite'
 import clarusjs from 'clarusjs/vite'
 import { attachSockets } from './sockets.ts'
 
+const under = (base: string) => base.replace(/\/$/, '') + '/ws' // '/docs/' → /docs/ws
+
+// httpServer is typed http.Server | Http2SecureServer: this site's is http.Server
 const sockets = (): Plugin => ({
   name: 'site-sockets',
-  configureServer(server) { if (server.httpServer) attachSockets(server.httpServer, { others: 'leave' }) },
-  configurePreviewServer(server) { attachSockets(server.httpServer, { others: 'leave' }) },
+  configureServer(server) { if (server.httpServer) attachSockets(server.httpServer as Server, { others: 'leave', path: under(server.config.base) }) },
+  configurePreviewServer(server) {
+    attachSockets(server.httpServer as Server, { others: server.config.preview.proxy ? 'leave' : 'refuse', path: under(server.config.base) })
+  },
 })
 
 export default defineConfig({ plugins: [clarusjs(), sockets()] })
@@ -185,7 +192,7 @@ export default defineConfig({ plugins: [clarusjs(), sockets()] })
 
 ### Bun and Deno
 
-Both upgrade a `Request` in the fetch handler, before it reaches the site:
+Both upgrade a `Request` in the fetch handler, before it reaches the site. Under a base, compare with the base's path (`/docs/ws`), as the page opens it:
 
 ```ts [bun.ts]
 Bun.serve({
@@ -233,8 +240,9 @@ Open the socket in a [`[use]`](/guide/events#on-an-element-use) function, so it 
     return () => { ws.close(); socket = undefined }
   }
   function send() {
-    if (!draft) return
-    socket?.send(draft)
+    // a closing socket drops what it's sent: keep the draft until one is open
+    if (!draft || socket?.readyState !== WebSocket.OPEN) return
+    socket.send(draft)
     draft = ''
   }
 </script>
@@ -256,7 +264,7 @@ Open the socket in a [`[use]`](/guide/events#on-an-element-use) function, so it 
 
 - **Netlify and Vercel functions** answer a request and end, so they can't hold a socket. For updates from the server, use [server-sent events](/guide/streaming) (`eventStream()`), or a hosted socket service.
 - **Cloudflare Workers** take sockets through `WebSocketPair`, and keep them across requests with Durable Objects. That isn't one of the tested recipes here.
-- Behind a proxy, pass the upgrade on. With nginx, that's `proxy_http_version 1.1` and `Upgrade` and `Connection` headers.
+- Behind a proxy, pass the upgrade on, with the public `Host`: the origin check compares the page's origin with it. With nginx, that's `proxy_http_version 1.1`, the `Upgrade` and `Connection` headers, and `proxy_set_header Host $http_host` (nginx otherwise sends the upstream's address, and every browser socket is refused with 403).
 
 ## The host's objects as `platform`
 

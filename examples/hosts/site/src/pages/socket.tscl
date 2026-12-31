@@ -16,8 +16,9 @@
     return () => { ws.close(); socket = undefined }
   }
   function send() {
-    if (!draft) return
-    socket?.send(draft)
+    // a closing socket drops what it's sent: keep the draft until one is open
+    if (!draft || socket?.readyState !== WebSocket.OPEN) return
+    socket.send(draft)
     draft = ''
   }
 </script>
