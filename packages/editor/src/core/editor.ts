@@ -4,6 +4,7 @@ import { batch, derived, effect, state, untrack, type ReadSignal, type Signal } 
 import type { EditorState } from 'prosemirror-state'
 import { makeCore, type EditorCore, type EditorCoreOptions } from './core.ts'
 import type { CommandsOf, Extension } from './extension.ts'
+import { followers } from './follow.ts'
 import type { EditorPlugin } from './plugin.ts'
 
 /**
@@ -75,6 +76,12 @@ export function createEditor<X extends readonly Extension<any>[]>(options: Edito
       }) as unknown as Editor
       // after the signals are attached: a derived runs at once, and canSend may read them (#2112 review)
       editor.sendable = derived(() => sendable(current.get().doc))
+      // behaviours follow it as an effect: the signals their callbacks read wake them too (#2117 review)
+      followers.set(editor, (update) => effect(() => {
+        current.get()
+        editable.get()
+        update()
+      }))
       // the value or editable set from outside (a parent's [(value)], editable.set(false)): the core follows
       stops = [
         effect(() => {

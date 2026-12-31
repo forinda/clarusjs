@@ -256,6 +256,24 @@ editor.subscribe(() => (button.disabled = !editor.get().sendable))
 
 A page that imports only the core bundles nothing reactive from clarusjs: only the attribute checks the schema uses. `createEditor()` is this editor with its signals added, so it has `get()`, `subscribe()` and `on()` too. A plugin gets the editor it was added to, so a plugin for the core (`definePlugin<EditorCore>({…})`) reads `get()`, not signals.
 
+The `toolbar`, `bubble` and `suggestion` [behaviours](#behaviours) take this editor itself as `editor`, as well as the element the `editor` behaviour runs on (`@clarusjs/editor` 0.6.3 or later). They still own the keyboard and ARIA (one tab stop, `aria-pressed`, the combobox's `aria-activedescendant`), and your markup stays yours. A page using them bundles nothing reactive from clarusjs either.
+
+```js
+import { createEditorCore } from '@clarusjs/editor/core'
+import { composerExtensions } from '@clarusjs/editor/extensions'
+import { toolbar } from '@clarusjs/editor/toolbar'
+import { suggestion } from '@clarusjs/editor/suggestion'
+
+const editor = createEditorCore({ element, extensions: composerExtensions(), format: 'json' })
+const stops = [
+  toolbar(bar, { editor }),   // <div aria-label="Formatting"><button data-command="bold">…</div>
+  suggestion(list, { editor, char: '@', search: findPeople, pick: (item, range, e) => e.run('mention', item, range) }),
+]
+// later: stops.forEach((stop) => stop()); editor.destroy()
+```
+
+`pick` gets the editor given: the core editor here, an `Editor` when `editor` is an element.
+
 ## Extensions
 
 An extension is a plain object: the nodes and marks it adds, its commands by name, keys, input rules and ProseMirror plugins, and the extensions it `requires` or `conflicts` with. Its `active` states answer `editor.active(name, ...args)`, which also sets a toolbar button's `aria-pressed`: `active: () => ({ heading: (state, level) => … })` answers `active('heading', 2)`. Without one, `active()` checks for a mark at the selection, or a node anywhere around it, by its type's name or a command-style name (`bulletList` is true inside a list item). An object argument checks that node's attributes: `active('heading', { level: 2 })`. A node's or mark's `render` describes its HTML without a DOM, so the server renders with the same specs.
@@ -635,7 +653,6 @@ The parts are made of behaviours, each `(element, options) → dispose` for `[us
   - Escape hides it until the selection changes, and it stays hidden while the pointer drags a selection.
   - A press on a button inside keeps the editor's selection; one on a field inside takes focus.
 - **`suggestion`'s options:** an item's `hint` shows as `data-part="suggestion-hint"`. Items in a row with the same `group` come under a heading (`data-part="suggestion-group"`, `role="presentation"`), which the arrow keys pass by. `render(item, li)` fills an option your own way (an avatar, an icon, a description). The behaviour keeps the option's id, role and `aria-selected`, so the combobox stays the same.
-- **`toolbar`** wires buttons named by `data-command` (`bold`, `italic`, `code`, `link`, `codeBlock`) to it, with `aria-pressed`, `disabled` and one tab stop.
 - **`suggestion`** opens a list for a trigger character, with your `search` and `pick`.
 - **`content`** shows a value as the editor shows it (a sent message, a stored comment), through the schema.
 - **`onEditor(id, wire)`** wires anything to the editor of the field with that id, now or once it runs: it's how the parts find their field.

@@ -2,24 +2,22 @@
 // show(state) holds and the editor, or the bubble itself, has focus. Hidden on Escape until the selection changes, on
 // blur, and while the pointer drags a selection. Imports no ProseMirror: it loads with the parts.
 import { position } from '@clarusjs/ui-primitives/position.js'
-import { effect } from 'clarusjs/runtime'
 import type { EditorState } from 'prosemirror-state'
-import { editorOf } from '../core/registry.ts'
+import { editorFor, follow, type EditorTarget } from './target.ts'
 
 /** A press on these inside the bubble takes focus (a field); on anything else it keeps the editor's selection. */
 const FIELDS = 'input, textarea, select, [contenteditable]'
 
 /**
- * A bubble on `el` for the editor on `options.editor`; returns the dispose. `show` decides when (by default, a
+ * A bubble on `el` for `options.editor` (an editor, or the element the editor behaviour runs on); returns the dispose. `show` decides when (by default, a
  * selection that isn't empty); it's placed above the selection (below when there's no room) by ui-primitives'
  * `position()`.
  * @example
  * <div [use]="(el) => bubble(el, { editor: field })"><div role="toolbar" …>…</div></div>
  * @see https://clarusjs.com/guide/editor-composer#behaviours
  */
-export function bubble(el: HTMLElement, options: { editor: Element; show?: (state: EditorState) => boolean }): () => void {
-  const ed = editorOf(options.editor)
-  if (!ed) throw new Error('@clarusjs/editor: bubble() needs the element the editor behaviour runs on')
+export function bubble(el: HTMLElement, options: { editor: EditorTarget; show?: (state: EditorState) => boolean }): () => void {
+  const ed = editorFor(options.editor, 'bubble')
   const { view } = ed
   const show = options.show ?? ((state: EditorState) => !state.selection.empty)
   el.dataset.part ||= 'bubble'
@@ -57,10 +55,7 @@ export function bubble(el: HTMLElement, options: { editor: Element; show?: (stat
     if (visible) unposition = position(el, anchor, { side: 'top' })
   }
 
-  const stop = effect(() => {
-    ed.state.get()
-    update()
-  })
+  const stop = follow(ed, update)
   const inside = (node: EventTarget | null) => node instanceof Node && (view.dom.contains(node) || el.contains(node))
   const focusin = () => {
     focused = true

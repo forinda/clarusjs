@@ -1,9 +1,9 @@
 // The toolbar behaviour, for [use] on an element holding buttons: each button's data-command names a command it runs
 // on the editor, with data-args (a JSON array) its arguments. aria-pressed follows what's active at the selection, disabled what can't run there; the toolbar is
-// one tab stop, with the arrow keys between its buttons (ui-primitives' rovingFocus).
+// one tab stop, with the arrow keys between its buttons (ui-primitives' rovingFocus). It follows the editor through
+// subscribe(), so it runs on an editor made without clarusjs too (#2074 P3).
 import { rovingFocus } from '@clarusjs/ui-primitives/roving-focus.js'
-import { effect } from 'clarusjs/runtime'
-import { editorOf } from '../core/registry.ts'
+import { editorFor, follow, type EditorTarget } from './target.ts'
 import { linkRange } from '../core/link-range.ts'
 import { overflow, TOOLS } from './overflow.ts'
 
@@ -28,7 +28,7 @@ export type LinkRequest = {
 }
 
 /**
- * A toolbar for the editor on `options.editor`; returns the dispose. The `link` button, and Mod-k when there is one,
+ * A toolbar for `options.editor` (an editor, or the element the editor behaviour runs on); returns the dispose. The `link` button, and Mod-k when there is one,
  * calls `options.onLink` for your own address field; without it, the browser's prompt asks, or a selected link is
  * unlinked. With `overflow`, the buttons past its width hide, last first, into a More menu (`data-part="tool-more"`
  * and `"tool-menu"`) that runs the same commands with the same state.
@@ -39,9 +39,8 @@ export type LinkRequest = {
  * </div>
  * @see https://clarusjs.com/guide/editor-composer#behaviours
  */
-export function toolbar(el: HTMLElement, options: { editor: Element; onLink?: (request: LinkRequest) => void; overflow?: { label?: string } }): () => void {
-  const ed = editorOf(options.editor)
-  if (!ed) throw new Error('@clarusjs/editor: toolbar() needs the element the editor behaviour runs on')
+export function toolbar(el: HTMLElement, options: { editor: EditorTarget; onLink?: (request: LinkRequest) => void; overflow?: { label?: string } }): () => void {
+  const ed = editorFor(options.editor, 'toolbar')
   if (!el.hasAttribute('role')) el.setAttribute('role', 'toolbar')
   // the toolbar's own buttons that show (an overflow menu's items are the menu's)
   const buttons = () => [...el.querySelectorAll<HTMLButtonElement>(`${TOOLS}:not([hidden])`)]
@@ -107,7 +106,7 @@ export function toolbar(el: HTMLElement, options: { editor: Element; onLink?: (r
       const args = argsOf(b)
       b.setAttribute(b.hasAttribute('role') ? 'aria-checked' : 'aria-pressed', String(!!args && ed.active(command, ...args)))
       // link asks for its address: there whenever the editor is editable
-      b.disabled = command === 'link' ? !ed.editable.get() : !args || !ed.can(command, ...args)
+      b.disabled = command === 'link' ? !ed.get().editable : !args || !ed.can(command, ...args)
     }
     // one Tab stop among the enabled buttons (rovingFocus gave none while every tool was disabled)
     const all = buttons()
@@ -116,10 +115,7 @@ export function toolbar(el: HTMLElement, options: { editor: Element; onLink?: (r
       for (const b of all) b.tabIndex = b === first ? 0 : -1
     }
   }
-  const stop = effect(() => {
-    ed.state.get()
-    sync()
-  })
+  const stop = follow(ed, sync)
   const stopOverflow = options.overflow ? overflow(el, options.overflow, sync) : undefined
 
   return () => {
