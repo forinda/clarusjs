@@ -241,3 +241,36 @@ test("review: an inner answer that fails after a hook gave up on it is no unhand
     expect(unhandled).toEqual([])
   } finally { process.off('unhandledRejection', on) }
 })
+
+test("review: a hook's own body that errors still cancels the inner answer it replaced; so does handle()'s", async () => {
+  const cancelled: string[] = []
+  const stream = (name: string) => new Response(new ReadableStream({ pull(c) { c.enqueue(new TextEncoder().encode('tick')) }, cancel() { cancelled.push(name) } }))
+  const failing = () => new Response(new ReadableStream({ pull() { throw new Error('broke') } }))
+  const site = createHandler(
+    { '/src/pages/index.tscl': async () => ({ render: () => 'x' }) },
+    {
+      arounds: { '/src/pages/e/+around.ts': async () => ({ around: async (_: unknown, next: () => Promise<Response>) => { await next(); return failing() } }) },
+      endpoints: { '/src/pages/e/api.ts': async () => ({ GET: () => stream('around') }), '/src/pages/h/api.ts': async () => ({ GET: () => stream('handle') }) },
+      hooks: { handle: async ({ request, resolve }: { request: Request; resolve: () => Promise<Response> }) => { if (new URL(request.url).pathname === '/h/api') { await resolve(); return failing() } } },
+    } as never,
+  )
+  await expect((await site.fetch(new Request('https://x.test/e/api'))).text()).rejects.toThrow()
+  await expect((await site.fetch(new Request('https://x.test/h/api'))).text()).rejects.toThrow()
+  await new Promise((r) => setTimeout(r, 0))
+  expect(cancelled.sort()).toEqual(['around', 'handle'])
+})
+
+test("review: a HEAD request to an endpoint whose hook answers with its own stream cancels that stream", async () => {
+  let stopped = false
+  const site = createHandler(
+    { '/src/pages/index.tscl': async () => ({ render: () => 'x' }) },
+    {
+      arounds: { '/src/pages/s/+around.ts': async () => ({ around: () => new Response(new ReadableStream({ pull(c) { c.enqueue(new TextEncoder().encode(':')) }, cancel() { stopped = true } })) }) },
+      endpoints: { '/src/pages/s/api.ts': async () => ({ GET: () => new Response('x') }) },
+    },
+  )
+  const r = await site.fetch(new Request('https://x.test/s/api', { method: 'HEAD' }))
+  expect(r.body).toBe(null)
+  await new Promise((r) => setTimeout(r, 0))
+  expect(stopped).toBe(true)
+})

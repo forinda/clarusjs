@@ -905,7 +905,7 @@ export function createHandler(
       // The hook's own body may read the inner one late (a stream whose pull() takes it): dropped once it's sent
       const reader = answer.body.getReader()
       const body = new ReadableStream<Uint8Array>({
-        async pull(c) { const { done, value } = await reader.read(); if (done) c.close(), drop(); else c.enqueue(value) },
+        async pull(c) { const { done, value } = await reader.read().catch((err) => (drop(), Promise.reject(err))); if (done) c.close(), drop(); else c.enqueue(value) }, // an error drops it too
         cancel(why) { drop(); return reader.cancel(why) },
       })
       return new Response(body, { status: answer.status, statusText: answer.statusText, headers: answer.headers })
@@ -1243,7 +1243,7 @@ export function createHandler(
         if (!resolved || !kept.body || kept.body === answered?.body) return kept.body ? kept : (drop(), kept)
         const reader = kept.body.getReader()
         const body = new ReadableStream<Uint8Array>({
-          async pull(c) { const { done, value } = await reader.read(); if (done) c.close(), drop(); else c.enqueue(value) },
+          async pull(c) { const { done, value } = await reader.read().catch((err) => (drop(), Promise.reject(err))); if (done) c.close(), drop(); else c.enqueue(value) }, // an error drops it too
           cancel(why) { drop(); return reader.cancel(why) },
         })
         return new Response(body, { status: kept.status, statusText: kept.statusText, headers: kept.headers })
@@ -1396,7 +1396,10 @@ export function createHandler(
           if (wrapped) {
             // Not the route's own answer (a hook's, with next() called or not): the visitor's, as handle()'s is
             if (wrapped !== inner) visitor.only = true
-            return request.method === 'HEAD' && wrapped !== inner ? new Response(null, wrapped) : wrapped
+            if (request.method !== 'HEAD' || wrapped === inner) return wrapped
+            // a hook's body HEAD doesn't send is cancelled, as an endpoint's own is (an event stream stops)
+            if (wrapped.body && !wrapped.body.locked) wrapped.body.cancel().catch(() => {})
+            return new Response(null, wrapped)
           }
         }
         const response = await timed('endpoint', found.route.file, () => callEndpoint(found.route.file, mod, context, { ...options, report }))
