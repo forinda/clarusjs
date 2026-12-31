@@ -30,7 +30,7 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "peerDependencies": {
-    "clarusjs": ">=0.44.4",
+    "clarusjs": ">=0.45.0",
     "prettier": "^3.6.0"
   },
   "devDependencies": {
