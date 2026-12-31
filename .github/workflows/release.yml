@@ -77,7 +77,7 @@ jobs:
       # it published in this run, so a failed publish (or its re-run) leaves a tagged, published version without one.
       # Its notes are its CHANGELOG's section, as changesets writes them.
       - name: Create missing GitHub releases
-        if: always() && steps.changesets.outcome != 'cancelled' && steps.changesets.outputs.hasChangesets != 'true'
+        if: always() && steps.changesets.outcome != 'cancelled' && steps.changesets.outputs['has-changesets'] != 'true'
         run: |
           pnpm -r ls --depth -1 --json | node -e '
             for (const p of JSON.parse(require("fs").readFileSync(0, "utf8"))) if (!p.private && p.name && p.version) console.log(`${p.name}@${p.version}\t${p.path}`)
@@ -100,7 +100,7 @@ jobs:
       # skips it, and a re-run then publishes nothing. So it runs unless versions are pending (the Version Packages PR
       # is open) or the run was cancelled; --missing finds what no run archived yet, and does nothing otherwise.
       - name: Archive the previous docs version
-        if: always() && steps.changesets.outcome != 'cancelled' && steps.changesets.outputs.hasChangesets != 'true'
+        if: always() && steps.changesets.outcome != 'cancelled' && steps.changesets.outputs['has-changesets'] != 'true'
         run: |
           pnpm --filter @clarusjs/docs exec clarusjs-docs-versions snapshot --missing --upload
           git diff --quiet -- packages/docs/versions.json && exit 0
