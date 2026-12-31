@@ -55,7 +55,8 @@ export function loadServerEnv(all: Record<string, string>, prefixes: string[], r
 
 /**
  * .clarusjs/env.d.ts: the named variables as strings, on import.meta.env and process.env. Written on every dev, build
- * and check run (#2125), with none when the app sets no env option, so a tsconfig can include it from the start.
+ * and check run (#2125), with none when neither the app nor a plugin (ctx.extend()) sets env, so a tsconfig can
+ * include it from the start.
  */
 export function writeEnvTypes(root: string, env: EnvOption = {}): void {
   const lines = (keys: string[] = [], indent: string) => keys.map((k) => `${indent}readonly ${k}: string\n`).join('')
