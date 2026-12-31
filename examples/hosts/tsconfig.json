@@ -3,6 +3,6 @@
     "target": "es2023", "module": "nodenext", "moduleResolution": "nodenext", "strict": true, "noEmit": true,
     "allowImportingTsExtensions": true, "skipLibCheck": true, "types": ["node"]
   },
-  "include": ["hosts", "test", "site/plugin", "site/src/**/*.ts", "site/vite.config.ts"],
+  "include": ["hosts", "test", "site/plugin", "site/src/**/*.ts", "site/vite.config.ts", "site/sockets.ts", "site/origin.ts", "vitest.config.ts"],
   "exclude": ["hosts/bun.ts", "hosts/deno.ts"]
 }

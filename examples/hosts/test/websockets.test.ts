@@ -1,0 +1,80 @@
+// #2118: WebSockets beside the site. The handler is fetch(Request) → Response, so each host takes the upgrade itself:
+// an echo on /ws, a foreign page's Origin refused (a socket isn't covered by CORS), any other path's upgrade refused,
+// and the site still answered on the same server. In dev and preview, a Vite plugin does the same and leaves Vite's
+// HMR socket be.
+import type { AddressInfo } from 'node:net'
+import { createServer, preview, type ViteDevServer } from 'vite'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import WebSocket from 'ws'
+import type { Running } from '../hosts/listen.ts'
+import { has, node, root, script } from './start.ts'
+
+let hmrToken = '' // Vite's HMR socket asks for its token (the page's /@vite/client has it)
+const dev = async (): Promise<Running> => {
+  const server: ViteDevServer = await createServer({ root, logLevel: 'silent', server: { port: 0, host: '127.0.0.1' } })
+  await server.listen()
+  hmrToken = server.config.webSocketToken
+  return { url: `http://127.0.0.1:${(server.httpServer!.address() as AddressInfo).port}`, close: () => server.close() }
+}
+
+const previewed = async (): Promise<Running> => {
+  const server = await preview({ root, logLevel: 'silent', preview: { port: 0, host: '127.0.0.1' } })
+  return { url: `http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}`, close: () => server.close() }
+}
+
+const hosts: [string, () => Promise<Running>, boolean?][] = [
+  ['express', node('express')],
+  ['bun', script('bun', ['hosts/bun.ts']), !has('bun')],
+  ['deno', script('deno', ['run', '--allow-net', '--allow-read', '--allow-env', 'hosts/deno.ts']), !has('deno')],
+  ['vite dev', dev],
+  ['vite preview', previewed],
+]
+
+/** Opens a socket: the open socket, or the status the upgrade was refused with (0: no answer). */
+const open = (url: string, options: { origin?: string; protocol?: string } = {}) => new Promise<WebSocket | number>((done) => {
+  const ws = new WebSocket(url, options.protocol ?? [], { headers: options.origin ? { origin: options.origin } : {} })
+  ws.once('open', () => done(ws))
+  ws.once('unexpected-response', (_request, response) => { done(response.statusCode ?? 0); ws.terminate() })
+  ws.once('error', () => done(0))
+})
+const next = (ws: WebSocket) => new Promise<string>((done) => ws.once('message', (data) => done(String(data))))
+
+describe.each(hosts)('%s', (name, start, skip) => {
+  let host: Running
+  const sockets: WebSocket[] = []
+  beforeAll(async () => { if (!skip) host = await start() }, 60_000)
+  afterAll(async () => { for (const ws of sockets) ws.terminate(); await host?.close() })
+  const ws = () => host.url.replace(/^http/, 'ws')
+
+  test.skipIf(skip)('a socket on /ws echoes what it gets, from a page of the site\'s own origin', async () => {
+    const socket = await open(`${ws()}/ws`, { origin: host.url })
+    expect(socket).toBeInstanceOf(WebSocket)
+    sockets.push(socket as WebSocket)
+    const answer = next(socket as WebSocket)
+    ;(socket as WebSocket).send('hello')
+    expect(await answer).toBe('echo: hello')
+  })
+
+  test.skipIf(skip)('an upgrade from another origin is refused', async () => {
+    expect(await open(`${ws()}/ws`, { origin: 'https://evil.example' })).toBe(403)
+  })
+
+  test.skipIf(skip || name.startsWith('vite'))('an upgrade on any other path is refused', async () => {
+    expect(await open(`${ws()}/other`, { origin: host.url })).toBeGreaterThanOrEqual(400)
+  })
+
+  test.skipIf(skip)('the site is still answered on the same server', async () => {
+    expect(await (await fetch(host.url + '/')).text()).toContain('Served by the host</h1>')
+  })
+
+  test.skipIf(skip)('the page that opens the socket ships as an island', async () => {
+    expect(await (await fetch(host.url + '/socket')).text()).toContain('<cl-island')
+  })
+
+  test.skipIf(skip || name !== 'vite dev')('Vite\'s HMR socket still connects', async () => {
+    // Vite says connected as it opens: listened for from the start
+    const hmr = new WebSocket(`${ws()}/?token=${hmrToken}`, 'vite-hmr', { headers: { origin: host.url } })
+    sockets.push(hmr)
+    expect(JSON.parse(await next(hmr)).type).toBe('connected')
+  })
+})

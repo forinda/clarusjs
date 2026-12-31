@@ -110,6 +110,143 @@ h3 2 (the server inside Nitro) and Deno follow the same pattern, with h3's `serv
 
 With a fetch handler, the host decides how large a request may be. A [`defineHandler()`](/reference/server#definehandler) endpoint still answers `413` past its own `bodyLimit` (1 MB by default). Plugin values, such as [`useLocals()`](/reference/server#uselocals) and `app`, work in every host above. Each request keeps its own values across `await`, including under concurrent requests.
 
+## WebSockets
+
+The site's handler answers a `Request` with a `Response`. A WebSocket upgrade isn't one, so the server around it takes the upgrade itself, next to the site. Each recipe here is tested in [`examples/hosts`](https://github.com/forinda/clarusjs/tree/main/examples/hosts) (`test/websockets.test.ts`). Each test covers an echo on `/ws`, an upgrade from another origin refused, another path's upgrade refused, and the site still answered on the same server.
+
+**Check the origin.** A browser sends the page's `Origin` with an upgrade, and CORS doesn't apply to sockets. A page on another site could open one with your users' cookies. Accept only your own origin, or none (a client that isn't a browser):
+
+```ts [origin.ts]
+export const sameOrigin = (origin: string | null | undefined, host: string | null | undefined) => {
+  if (!origin) return true
+  try { return new URL(origin).host === host } catch { return false }
+}
+```
+
+### Node
+
+Express, Fastify and Koa don't see upgrades: they arrive as the HTTP server's `upgrade` event. With [`ws`](https://github.com/websockets/ws):
+
+```ts [sockets.ts]
+import type { Server } from 'node:http'
+import { WebSocketServer } from 'ws'
+import { sameOrigin } from './origin.ts'
+
+export function attachSockets(server: Server, { others = 'refuse' } = {}) {
+  const sockets = new WebSocketServer({ noServer: true })
+  sockets.on('connection', (ws) => ws.on('message', (data) => ws.send(`echo: ${data}`)))
+  server.on('upgrade', (request, socket, head) => {
+    if (new URL(request.url ?? '/', 'http://host').pathname !== '/ws') {
+      if (others === 'refuse') socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
+      return // 'leave': another listener's (Vite's HMR)
+    }
+    if (!sameOrigin(request.headers.origin, request.headers.host)) return void socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
+    sockets.handleUpgrade(request, socket, head, (ws) => sockets.emit('connection', ws, request))
+  })
+}
+```
+
+```ts [server.ts]
+const app = express()
+app.use(await createMiddleware('.'))
+attachSockets(app.listen(3000)) // app.listen() gives the http server
+```
+
+`clarusjs serve` takes no upgrades. A site with sockets runs in a server of its own, as above.
+
+### In dev and preview
+
+`vite dev` and `vite preview` run on an HTTP server too, which Vite's HMR socket shares. The same function, as a plugin, takes `/ws` and leaves every other upgrade to Vite:
+
+```ts [vite.config.ts]
+import { defineConfig, type Plugin } from 'vite'
+import clarusjs from 'clarusjs/vite'
+import { attachSockets } from './sockets.ts'
+
+const sockets = (): Plugin => ({
+  name: 'site-sockets',
+  configureServer(server) { if (server.httpServer) attachSockets(server.httpServer, { others: 'leave' }) },
+  configurePreviewServer(server) { attachSockets(server.httpServer, { others: 'leave' }) },
+})
+
+export default defineConfig({ plugins: [clarusjs(), sockets()] })
+```
+
+### Bun and Deno
+
+Both upgrade a `Request` in the fetch handler, before it reaches the site:
+
+```ts [bun.ts]
+Bun.serve({
+  async fetch(request, server) {
+    const { pathname } = new URL(request.url)
+    if (pathname === '/ws') {
+      if (!sameOrigin(request.headers.get('origin'), request.headers.get('host'))) return new Response(null, { status: 403 })
+      return server.upgrade(request) ? undefined : new Response('Expected a WebSocket', { status: 426 })
+    }
+    if (site.isServerPath(pathname)) return site.fetch(request, { server })
+    // …the site's files, as above
+  },
+  websocket: { message(ws, message) { ws.send(`echo: ${message}`) } },
+})
+```
+
+```ts [deno.ts]
+if (pathname === '/ws') {
+  if (!sameOrigin(request.headers.get('origin'), request.headers.get('host'))) return new Response(null, { status: 403 })
+  if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('Expected a WebSocket', { status: 426 })
+  const { socket, response } = Deno.upgradeWebSocket(request)
+  socket.onmessage = (event) => socket.send(`echo: ${event.data}`)
+  return response
+}
+```
+
+### In the page
+
+Open the socket in a [`[use]`](/guide/events#on-an-element-use) function, so it closes when its element goes. Build the URL with `withBase()`, so it keeps the site's base, and switch to `wss:` on an https page:
+
+```tscl [src/pages/socket.tscl]
+<script lang="ts">
+  import { withBase } from 'clarusjs/navigation'
+  let messages = state<string[]>([])
+  let draft = state('')
+  let open = state(false)
+  let socket: WebSocket | undefined
+  function connect() {
+    const url = new URL(withBase('/ws'), location.href)
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+    const ws = (socket = new WebSocket(url))
+    ws.onopen = () => { open = true }
+    ws.onclose = () => { open = false }
+    ws.onmessage = (event) => { messages = [...messages, String(event.data)] }
+    return () => { ws.close(); socket = undefined }
+  }
+  function send() {
+    if (!draft) return
+    socket?.send(draft)
+    draft = ''
+  }
+</script>
+
+<section [use]="connect">
+  <form (submit)="$event.preventDefault(); send()">
+    <input aria-label="Message" [(value)]="draft" />
+    <button type="submit" [disabled]="!open">Send</button>
+  </form>
+  <ul>
+    @for (message of messages; track $index) {
+      <li>{{ message }}</li>
+    }
+  </ul>
+</section>
+```
+
+### Where sockets don't fit
+
+- **Netlify and Vercel functions** answer a request and end, so they can't hold a socket. For updates from the server, use [server-sent events](/guide/streaming) (`eventStream()`), or a hosted socket service.
+- **Cloudflare Workers** take sockets through `WebSocketPair`, and keep them across requests with Durable Objects. That isn't one of the tested recipes here.
+- Behind a proxy, pass the upgrade on. With nginx, that's `proxy_http_version 1.1` and `Upgrade` and `Connection` headers.
+
 ## The host's objects as `platform`
 
 `load()`, guards and endpoints get the host's request objects as [`platform`](/reference/server#platform). On Node, through `createMiddleware()`, `createListener()`, `clarusjs serve`, `vite dev` and `vite preview`, it is `{ req, res }`, with whatever your middleware put on them, such as Express's `req.user`. With a fetch handler, it is the second argument you pass to `fetch()`, for example Hono's `{ c }` above.

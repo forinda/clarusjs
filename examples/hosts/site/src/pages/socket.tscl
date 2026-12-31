@@ -1,0 +1,36 @@
+<script lang="ts">
+  // The site's WebSocket from the browser (#2118): opened in [use], so it closes when the element goes. Its URL keeps
+  // the site's base and goes wss: on an https page.
+  import { withBase } from 'clarusjs/navigation'
+  let messages = state<string[]>([])
+  let draft = state('')
+  let open = state(false)
+  let socket: WebSocket | undefined
+  function connect() {
+    const url = new URL(withBase('/ws'), location.href)
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+    const ws = (socket = new WebSocket(url))
+    ws.onopen = () => { open = true }
+    ws.onclose = () => { open = false }
+    ws.onmessage = (event) => { messages = [...messages, String(event.data)] }
+    return () => { ws.close(); socket = undefined }
+  }
+  function send() {
+    if (!draft) return
+    socket?.send(draft)
+    draft = ''
+  }
+</script>
+
+<section [use]="connect">
+  <h1>Socket</h1>
+  <form (submit)="$event.preventDefault(); send()">
+    <input aria-label="Message" [(value)]="draft" />
+    <button type="submit" [disabled]="!open">Send</button>
+  </form>
+  <ul id="messages">
+    @for (message of messages; track $index) {
+      <li>{{ message }}</li>
+    }
+  </ul>
+</section>
