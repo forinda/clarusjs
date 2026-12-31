@@ -1,5 +1,6 @@
 // #2120 P1: template engines, from the app's options and from a plugin, in a real build: render() in an endpoint of
 // the built server renders a template through its engine, with an include; and the engine options' mistakes.
+import { pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -19,7 +20,7 @@ const fetchBuilt = (path: string) => execFileSync(process.execPath, ['--input-ty
   const server = await import(process.argv[1])
   const r = await server.default.fetch(new Request('https://x.test' + process.argv[2]))
   console.log(r.status + ' ' + await r.text())
-`, resolve(root, 'dist/server/index.mjs'), path], { encoding: 'utf8' }).trim()
+`, pathToFileURL(resolve(root, 'dist/server/index.mjs')).href, path], { encoding: 'utf8' }).trim() // a file URL: import() takes no C:\ path on Windows
 
 const build = (options: Parameters<typeof clarusjs>[0], plugins: PluginOption[] = []) => createBuilder({ root, logLevel: 'silent', configFile: false, plugins: [clarusjs(options), ...plugins] }).then((b) => b.buildApp())
 
