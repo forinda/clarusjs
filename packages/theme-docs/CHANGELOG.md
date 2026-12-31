@@ -1,5 +1,11 @@
 # @clarusjs/theme-docs
 
+## 0.21.1
+
+### Patch Changes
+
+- [#2143](https://github.com/forinda/clarusjs/pull/2143) [`8c7e7b7`](https://github.com/forinda/clarusjs/commit/8c7e7b71643ae0406bcff0a2bb941757e56785e9) Thanks [@forinda](https://github.com/forinda)! - A page that isn't in the sidebar but sits under an item's path (`/errors/CL0003` under `/errors`) now gets that item's sidebar ([#2142](https://github.com/forinda/clarusjs/issues/2142)). Before, it had none unless its first path segment named a section. The closest item wins, matched by whole path segments. A root `/` item is no page's parent.
+
 ## 0.21.0
 
 ### Minor Changes
