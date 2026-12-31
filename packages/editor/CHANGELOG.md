@@ -1,5 +1,16 @@
 # @clarusjs/editor
 
+## 0.6.3
+
+### Patch Changes
+
+- [#2117](https://github.com/forinda/clarusjs/pull/2117) [`47be8ba`](https://github.com/forinda/clarusjs/commit/47be8ba2c4f17b2497b904f3662a33c17ed3c319) Thanks [@forinda](https://github.com/forinda)! - The `toolbar()`, `bubble()` and `suggestion()` behaviours run on an editor made without clarusjs ([#2074](https://github.com/forinda/clarusjs/issues/2074)): their `editor` option takes the editor itself (from `createEditorCore()` or `createEditor()`) as well as the element the `editor` behaviour runs on. They follow it through `subscribe()` instead of clarusjs signals, so a page with the core and these behaviours bundles nothing reactive from clarusjs. `suggestion()`'s `pick` gets the editor given; with an element, it's an `Editor`, as before.
+
+- [#2114](https://github.com/forinda/clarusjs/pull/2114) [`8f96955`](https://github.com/forinda/clarusjs/commit/8f9695587ab228816b954ece7d328f69f1de2f29) Thanks [@forinda](https://github.com/forinda)! - Typed commands ([#2074](https://github.com/forinda/clarusjs/issues/2074)): `editor.commands.bold()` runs an extension's command, `editor.chain().focus().bold().italic().run()` runs several as one transaction (all or none), and `editor.can()` asks whether a command or a chain could run without changing anything. `isActive()` is `active()` under the usual name, and `getAttributes(name)` gives a mark's or node's attributes at the selection. The commands are typed from the extensions given: `defineExtension()` keeps each command's name and arguments, and `createEditor()` and `createEditorCore()` infer them from the list. `run(name, ...args)` and `can(name, ...args)` stay. `composerExtensions()` and `richTextExtensions()` still return `Extension[]`, so lists built from them keep accepting any command name.
+- Updated dependencies [[`2595e27`](https://github.com/forinda/clarusjs/commit/2595e277b24f9c83deb4df3ff802f73d6d11f7e7), [`a22cb1d`](https://github.com/forinda/clarusjs/commit/a22cb1d94301bab4c799e1cc2b8f5d6515f04488), [`06d012e`](https://github.com/forinda/clarusjs/commit/06d012e14b5e0c3ed4254e8f8306ae9e8cfeca0e), [`b9b54db`](https://github.com/forinda/clarusjs/commit/b9b54db26ce1397b41e894268f5729dbd76db7c3), [`d838abe`](https://github.com/forinda/clarusjs/commit/d838abe20776a3d7f79ef16139c6e2caf79f8fc6), [`6d6a245`](https://github.com/forinda/clarusjs/commit/6d6a245a5b50959f5ff7546c1faaf627c89afe00), [`01f88f7`](https://github.com/forinda/clarusjs/commit/01f88f70b5c39adacc685301c1535346cd942388), [`6b60716`](https://github.com/forinda/clarusjs/commit/6b607165a012cb6ab29d2392d9c883a9b95444b0), [`c862b10`](https://github.com/forinda/clarusjs/commit/c862b103ac8ed1cc7341cfa21c8e424a921b2d2c), [`f8e5838`](https://github.com/forinda/clarusjs/commit/f8e5838cc7760287566aecfd3b38fd018065d3d4), [`d4926e0`](https://github.com/forinda/clarusjs/commit/d4926e0a42d45b4474ab4b48bdc11f722b7ee215), [`d815724`](https://github.com/forinda/clarusjs/commit/d815724796285ac597522e6fefeed8074d727868), [`7be4cfc`](https://github.com/forinda/clarusjs/commit/7be4cfc8df1129dc431721e9f38d40045bd907c0), [`a36dcb3`](https://github.com/forinda/clarusjs/commit/a36dcb3b00fae4ccda594907bc57f46cd2b47904)]:
+  - clarusjs@0.45.0
+  - @clarusjs/ui-primitives@0.11.5
+
 ## 0.6.2
 
 ### Patch Changes
