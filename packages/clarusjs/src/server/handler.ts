@@ -865,6 +865,7 @@ export function createHandler(
    * The +around.ts of each folder above a route's file (#2127), outer first, around `inner` (what the route answers).
    * Undefined when none is there. Like a guard, one runs per request: over a route built once it's an error.
    */
+  const hooked = (file: string) => guardFiles(file, folders, 'around').some((names) => names.some((name) => arounds[`/${name}`]))
   async function arounded(file: string, once: boolean, context: GuardContext, inner: () => Promise<Response>): Promise<Response | undefined> {
     const keys = guardFiles(file, folders, 'around').map((names) => names.map((name) => `/${name}`).find((name) => arounds[name])).filter((k): k is string => !!k)
     if (!keys.length) return undefined
@@ -1355,23 +1356,24 @@ export function createHandler(
         // (+config.ts, #1621; api.dirs, #1620), else the site's; not enumerable, so not in what a handler spreads.
         Object.defineProperty(context, SITE_LIMIT, { value: fileLimit(mod) ?? folderLimit(found.route.file) ?? siteLimit })
         // A write from another site never reaches the endpoint: the trace names the check (#2121)
-        const refused = refusedWrite(found.route.file, mod, request, options)
+        const refused = refusedWrite(found.route.file, mod, request, options, !inside && hooked(found.route.file))
         if (refused) return timed('csrf', found.route.file, () => refused)
         // Its folders' +around.ts (#2127), after the guards and the cross-site write check (a hook may count or spend):
         // this same answer again, inside them. Answered by a hook alone, it's the visitor's, as a guard's answer is.
         if (!inside) {
-          let reached = false
+          let inner: Response | undefined
           let wrapped: Response | undefined
           try {
-            wrapped = await arounded(found.route.file, built(found.route), context, () => { reached = true; return answer(request, cookies, locals, visitor, false, true) })
+            wrapped = await arounded(found.route.file, built(found.route), context, async () => (inner = await answer(request, cookies, locals, visitor, false, true)))
           } catch (err) {
             await report(err, request, locals)
             if (options.dev) throw err
             return failure((err as Error).message, err)
           }
           if (wrapped) {
-            if (!reached) visitor.only = true
-            return request.method === 'HEAD' && !reached ? new Response(null, wrapped) : wrapped
+            // Not the route's own answer (a hook's, with next() called or not): the visitor's, as handle()'s is
+            if (wrapped !== inner) visitor.only = true
+            return request.method === 'HEAD' && wrapped !== inner ? new Response(null, wrapped) : wrapped
           }
         }
         const response = await timed('endpoint', found.route.file, () => callEndpoint(found.route.file, mod, context, { ...options, report }))
@@ -1483,9 +1485,10 @@ export function createHandler(
         if (!inside && !statusPage && !publicShell) {
           // A cross-site write is refused before the hooks (#2127 review): a hook may count or spend
           const loadFile = `/${found.route.file.replace(/\.[^./]+$/, '.load.ts')}`
-          if (request.method === 'POST' && data[loadFile]) {
-            const m = await data[loadFile]!()
-            const refused = typeof m.POST === 'function' ? refusedWrite(loadFile.slice(1), { POST: m.POST, csrf: m.csrf }, request, options) : undefined
+          // Any write, not only a POST the page takes: one it doesn't take is a 405 after the hooks, which mustn't see it
+          if (!SAFE.has(request.method.toUpperCase()) && hooked(found.route.file)) {
+            const m = data[loadFile] ? await data[loadFile]!() : undefined
+            const refused = refusedWrite(loadFile.slice(1), { POST: m?.POST, csrf: m?.csrf }, request, options, true)
             if (refused) return timed('csrf', loadFile.slice(1), () => refused)
           }
           const wrapped = await arounded(found.route.file, mode !== 'server' && !perData, { params: found.params, locals, request: pageRequest, cookies, url, platform: platforms.get(request), fetch: fetchFor(request) }, () => answer(request, cookies, locals, visitor, false, true))
@@ -2142,9 +2145,10 @@ function watched(response: Response, what: string, report: (err: unknown) => Pro
  * 403 for a write from another site, when the endpoint has a handler for the method (one without answers 405 first);
  * undefined when the write may go on. In dev it says which write and why (#2121): nothing else in the output does.
  */
-function refusedWrite(file: string, mod: EndpointModule, request: Request, options: { site?: SiteOptions; csrf?: { trustedOrigins?: string[] }; dev?: boolean }): Response | undefined {
+function refusedWrite(file: string, mod: EndpointModule, request: Request, options: { site?: SiteOptions; csrf?: { trustedOrigins?: string[] }; dev?: boolean }, anyMethod = false): Response | undefined {
   const method = request.method.toUpperCase()
-  if (SAFE.has(method) || mod.csrf === false || !handlerFor(mod, method)) return undefined
+  // anyMethod (#2127 review): before around hooks, a write with no handler is refused too, not only after them (a 405)
+  if (SAFE.has(method) || mod.csrf === false || (!anyMethod && !handlerFor(mod, method))) return undefined
   if (sameOrigin(request, options.site?.url, options.csrf?.trustedOrigins)) return undefined
   if (options.dev) {
     const why = request.headers.has('origin') || request.headers.has('referer') ? 'it came from another site' : 'it sent cookies with no Origin or Referer to tell where it came from'

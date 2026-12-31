@@ -147,3 +147,35 @@ test("review: a store a +around.ts module sets as it loads is everyone's", async
   expect((await site.fetch(new Request('https://x.test/s'))).headers.get('x-mode')).toBe('loaded')
   expect((await site.fetch(new Request('https://x.test/s'))).headers.get('x-mode')).toBe('loaded')
 })
+
+test('review: a cross-site write with a method the route has no handler for never reaches a hook either; without a hook it is a 405 as before', async () => {
+  const ran: string[] = []
+  const site = createHandler(
+    { '/src/pages/w/index.tscl': async () => ({ render: () => 'w' }), '/src/pages/open/index.tscl': async () => ({ render: () => 'o' }) },
+    {
+      modes: { '/w': 'server', '/w/*': 'server', '/open': 'server' },
+      arounds: { '/src/pages/w/+around.ts': async () => ({ around: (_: unknown, next: () => Promise<Response>) => { ran.push('around'); return next() } }) },
+      endpoints: { '/src/pages/w/api.ts': async () => ({ GET: () => new Response('read') }), '/src/pages/open/api.ts': async () => ({ GET: () => new Response('read') }) },
+      site: { url: 'https://x.test' },
+    },
+  )
+  const cross = (path: string, method: string) => site.fetch(new Request(`https://x.test${path}`, { method, headers: { origin: 'https://evil.test' }, body: 'a=1' }))
+  expect((await cross('/w/api', 'DELETE')).status).toBe(403)
+  expect((await cross('/w', 'PUT')).status).toBe(405) // a page takes no PUT: answered before guards and hooks
+  expect((await cross('/w', 'POST')).status).toBe(403)
+  expect(ran).toEqual([])
+  expect((await cross('/open/api', 'DELETE')).status).toBe(405)
+})
+
+test("review: a hook that calls next() but sends a Response of its own makes it the visitor's", async () => {
+  const site = createHandler(
+    { '/src/pages/index.tscl': async () => ({ render: () => 'x' }) },
+    {
+      arounds: { '/src/pages/q/+around.ts': async () => ({ around: async (_: unknown, next: () => Promise<Response>) => { await next(); return new Response('replaced') } }) },
+      endpoints: { '/src/pages/q/api.ts': async () => ({ GET: () => Response.json({ public: true }) }) },
+    },
+  )
+  const r = await site.fetch(new Request('https://x.test/q/api'))
+  expect(await r.text()).toBe('replaced')
+  expect(r.headers.get('cache-control')).toBe('private, no-store')
+})

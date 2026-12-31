@@ -189,7 +189,7 @@ export function around({ locals }: AroundContext, next: () => Promise<Response>)
 ```
 
 - **After the guards, outer folders first:** `account/+around.ts` wraps `account/codes/+around.ts`, which wraps the route. A request a guard refused never reaches them, nor does a write from another site ([refused first](/reference/server#endpoints)), so it never counts or spends for one.
-- **An answer a hook gives alone** (without `next()`) is the visitor's, sent `private, no-store` unless it sets its own `Cache-Control`.
+- **An answer that isn't the route's own** (a hook's, whether it called `next()` or not) is the visitor's, sent `private, no-store` unless it sets its own `Cache-Control`.
 - **Every route under the folder:** its pages (`GET`, and a [form's `POST`](/guide/forms)), a client route's `__data.json`, and its endpoints.
 - **It gets what a guard gets**, after the guards set `locals`.
 - **Per request, as guards are:** one over a static route fails the build. Over a client route it wraps the data, not the public shell.
