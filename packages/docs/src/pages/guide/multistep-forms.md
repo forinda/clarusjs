@@ -41,7 +41,7 @@ A step is a section of the form marked `data-cl-step`, with an `id`. Make each a
 ```
 
 - **One step shows at a time.** The engine marks the form `data-cl-steps`, the shown step `data-cl-current`, and the others `hidden`.
-- **Style a step with `:not([hidden])`.** A `display` rule on a step beats the browser's `[hidden] { display: none }`, so `fieldset { display: grid }` would show every step at once. Write `fieldset:not([hidden]) { display: grid }` instead.
+- **A hidden step stays hidden under your own styles.** A `display` rule beats the browser's `[hidden] { display: none }`, so `fieldset { display: grid }` would show every step at once. The engine adds `[data-cl-step][hidden] { display: none !important }` to the page, so you don't have to scope the rule {since=0.45.1}.
 - **The `id` is the step's name** in the URL hash (`#plan`) and in `f.go('plan')`, so make it unique on the page.
 - **Only the last step's button submits.** The others are `type="button"` with `(click)="f.next()"`. Enter in a field of an earlier step means Next too: the engine checks that step and moves on, and never sends the whole form, or shows a later step's errors, from there.
 

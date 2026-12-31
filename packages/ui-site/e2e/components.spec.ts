@@ -1021,6 +1021,17 @@ test('stepper (#1219): follows form() steps; complete, current and upcoming, eac
   await expect(step('Contact').locator('[data-part="stepper-marker"]')).toHaveText('✓')
 })
 
+// #2146: the forms engine keeps a hidden step hidden under a page's own display rule, as an app's stylesheet might set
+// (this site has no reset that hides [hidden] for it)
+test('stepper: a step stays hidden under fieldset { display: grid } from the page', async ({ page }) => {
+  await page.goto('/components/stepper')
+  const steps = page.getByRole('list', { name: 'Checkout' })
+  await page.locator('cl-island[data-cl-ready]', { has: steps }).first().waitFor({ state: 'attached' })
+  await page.addStyleTag({ content: 'fieldset { display: grid }' })
+  const shown = () => page.locator('form.demo fieldset[data-cl-step]').evaluateAll((els) => els.filter((el) => el.checkVisibility()).map((el) => el.id))
+  await expect.poll(shown).toEqual(['order-contact'])
+})
+
 test('#1194 #1195 a component page says when to use it, what to pick instead, and its keys', async ({ page }) => {
   await page.goto('/components/menu')
   await expect(page.getByRole('heading', { name: 'When to use', level: 2 })).toBeVisible()
