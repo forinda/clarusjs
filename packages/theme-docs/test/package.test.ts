@@ -6,7 +6,8 @@ import { expect, test } from 'vitest'
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 
 test('Tailwind is a dev dependency: nothing a site installs with the theme pulls it in', () => {
-  expect(pkg.dependencies).toBeUndefined()
+  // Its one dependency is the icon set its sidebar draws, read at build time (#2135): nothing of it reaches a browser
+  expect(pkg.dependencies).toEqual({ '@iconify-json/lucide': expect.any(String) })
   expect(Object.keys(pkg.peerDependencies)).toEqual(['clarusjs', 'mermaid'])
   expect(pkg.peerDependenciesMeta).toEqual({ mermaid: { optional: true } }) // only a site that draws diagrams installs it
   expect(pkg.devDependencies.tailwindcss).toBe('4.3.5')

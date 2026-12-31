@@ -5954,6 +5954,19 @@ test('#1191: a fence\'s {.error} is a class on its block, for CSS to style', asy
   await expect(block).toContainText('clicks is not defined')
 })
 
+test('#2135: a map imported from a module draws the same icons, and ships nothing either', async ({ page }) => {
+  const scripts: string[] = []
+  page.on('request', (r) => { if (r.resourceType() === 'script') scripts.push(r.url()) })
+  await page.goto('/guide/icons')
+  const shared = page.locator('.icon-map-shared svg')
+  await expect(shared).toHaveCount(3)
+  // the module's map is the script const's: the same three icons, in the same order
+  const bodies = (l: typeof shared) => l.evaluateAll((els) => els.map((el) => el.innerHTML))
+  expect(await bodies(shared)).toEqual(await bodies(page.locator('.icon-map-static svg')))
+  await expect(page.locator('cl-island[c="icon-map-shared"]')).toHaveCount(0)
+  expect(scripts.filter((u) => /icon-map-shared|status-icons/.test(u))).toEqual([])
+})
+
 test('#2134: a stateless component whose [map] is a const in its script ships no JavaScript', async ({ page }) => {
   const scripts: string[] = []
   page.on('request', (r) => { if (r.resourceType() === 'script') scripts.push(r.url()) })

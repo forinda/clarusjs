@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { iconNames, iconSets, iconSvg, resolveIcon } from '../src/icons.ts'
+import { iconModule, iconNames, iconSets, iconSvg, resolveIcon } from '../src/icons.ts'
 
 /** A project with the given sets installed; returns a page file inside it. */
 function project(sets: Record<string, object>): { root: string; file: string } {
@@ -93,4 +93,23 @@ test('a set that changes on disk is read again (a long dev session, a pnpm updat
   const later = new Date(Date.now() + 5000)
   utimesSync(path, later, later)
   expect(resolveIcon('test:rocket', file)).toMatchObject({ data: { body: '<rect/>' } })
+})
+
+test('#2135 iconModule: the text of the module an <icon [map]> imports, resolved as the app resolves it', () => {
+  const { root, file } = project({})
+  const w = (path: string, text: string) => { mkdirSync(join(root, path, '..'), { recursive: true }); writeFileSync(join(root, path), text) }
+  w('src/pages/icons.ts', 'export const A = {}')
+  w('src/lib/nav-icons.ts', 'export const B = {}')
+  w('src/lib/group/index.ts', 'export const C = {}')
+  w('node_modules/some-theme/package.json', JSON.stringify({ name: 'some-theme', exports: { './icons.ts': './icons.ts' } }))
+  w('node_modules/some-theme/icons.ts', 'export const D = {}')
+  const aliases = [{ find: '~/', replacement: join(root, 'src') + '/' }]
+  expect(iconModule('./icons.ts', file)).toBe('export const A = {}')
+  expect(iconModule('./icons', file)).toBe('export const A = {}') // extensionless
+  expect(iconModule('./icons.js', file)).toBe('export const A = {}') // .js for its .ts, as TypeScript writes it
+  expect(iconModule('~/lib/nav-icons', file, aliases)).toBe('export const B = {}')
+  expect(iconModule('../lib/group', file)).toBe('export const C = {}') // a folder's index
+  expect(iconModule('some-theme/icons.ts', file)).toBe('export const D = {}')
+  expect(iconModule('./nowhere', file)).toBeUndefined()
+  expect(iconModule('~/lib/nav-icons', file)).toBeUndefined() // no alias given: not a path
 })

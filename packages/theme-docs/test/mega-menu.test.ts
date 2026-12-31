@@ -40,7 +40,7 @@ test('#1985: isMega is true for a menu with a described section', () => {
 test('#1985: a described menu is a panel of sections with icon, title and description; the current one is marked', () => {
   const panel = html.match(/<span popover id="td_top-menu-guide"[^>]*>([\s\S]*?)<\/span><\/span>/)![0]
   expect(panel).toContain('class="td-mega"')
-  expect(panel).toMatch(/<a href="\/guide\/start" aria-current="true"><svg data-icon="book"[\s\S]*?<span class="td-mega-title">Guide<\/span><span class="td-mega-text">Build a site, step by step<\/span><\/a>/)
+  expect(panel).toMatch(/<a href="\/guide\/start" aria-current="true"><svg[^>]*data-icon="book"[\s\S]*?<span class="td-mega-title">Guide<\/span><span class="td-mega-text">Build a site, step by step<\/span><\/a>/)
   expect(panel).toMatch(/<a href="\/ref\/api"><span class="td-mega-title">Reference<\/span><span class="td-mega-text">Every API, option and attribute<\/span><\/a>/)
 })
 

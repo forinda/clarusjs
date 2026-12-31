@@ -5,6 +5,7 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { componentIndex, type ComponentNames, type ParsedFile } from 'clarusjs/compiler'
+import { iconModuleFile } from 'clarusjs/icons'
 import { projectAliases, resolveAlias, type Alias } from '../../clarusjs/src/vite/aliases.ts' // the build's own rules, bundled
 import { installedLibraryNames } from '../../clarusjs/src/vite/libraries.ts' // likewise
 import { blankFences, blankOut, scan } from './blank.ts'
@@ -183,6 +184,15 @@ export class Project {
     const aliased = resolveAlias(specifier, (this.aliases ??= projectAliases(this.root)))
     if (aliased) return resolve(aliased)
     try { return createRequire(from).resolve(specifier) } catch { return undefined }
+  }
+
+  /**
+   * The text of the module an `<icon [map]>` in `from` imports its map from (#2135), resolved as the build resolves it,
+   * open in the editor or saved. ponytail: Vite's own resolve.alias entries aren't read, as for resolve().
+   */
+  iconModule(specifier: string, from: string): string | undefined {
+    const file = iconModuleFile(specifier, from, (this.aliases ??= projectAliases(this.root)))
+    return file === undefined ? undefined : (this.textOf(file) ?? readFileSync(file, 'utf8'))
   }
 
   /** Does the nearest tsconfig.json (up to the root) run the clarusjs content mapper? */

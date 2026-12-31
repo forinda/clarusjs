@@ -68,3 +68,50 @@ test('clarusjs check: a known icon is no error', () => {
   const root = site('<p><icon name="test:rocket" /></p>\n')
   expect(check({ root, typescript }).diagnostics.filter((d) => d.severity === 'error')).toEqual([])
 })
+
+// #2135: a map imported from a module, shared by two components
+const SHARED = {
+  'src/nav-icons.ts': "export const NAV = { home: 'test:rocket', team: 'test:star' } as const\n",
+  'src/components/nav-item.tscl': "<script lang=\"ts\">\n  import { NAV } from '~/nav-icons.ts'\n  const { k } = defProps<{ k: keyof typeof NAV }>()\n</script>\n<a href=\"#\"><icon [name]=\"k\" [map]=\"NAV\" /> {{ k }}</a>\n",
+  'src/components/nav-tab.tscl': "@import { NAV } from '../nav-icons.ts'\n<script lang=\"ts\">\n  let k = state<keyof typeof NAV>('home')\n</script>\n<button type=\"button\" (click)=\"k = 'team'\"><icon [name]=\"k\" [map]=\"NAV\" /></button>\n",
+}
+function shared(page: string, more: Record<string, string> = {}): string {
+  const root = site(page)
+  install(root, 'test', { rocket: { body: '<path d="M4 20 20 4"/>' }, star: { body: '<circle r="1"/>' } })
+  for (const [path, text] of Object.entries({ ...SHARED, ...more })) { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
+  return root
+}
+
+test('#2135 vite build: two components share a map from a module; the stateless one ships nothing, the island only its icons', async () => {
+  const root = shared('<html><head><title>N</title></head><body><nav-item k="team" /><nav-tab /></body></html>\n')
+  await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs()] })).buildApp()
+  const html = readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')
+  expect(html).toMatch(/<a href="#"[^>]*><svg[^>]*><circle r="1"\/><\/svg> team<\/a>/)
+  expect(html).not.toContain('c="nav-item"') // not an island
+  expect(html).toContain('c="nav-tab"')
+})
+
+test('#2135 dev: an edited map module draws the new icon, without a restart', async () => {
+  const root = shared('<html><head><title>N</title></head><body><nav-item k="home" /></body></html>\n')
+  const server = await createServer({ root, configFile: false, logLevel: 'silent', server: { port: 0 }, plugins: [clarusjs()] })
+  await server.listen()
+  try {
+    const url = server.resolvedUrls!.local[0]!
+    expect(await (await fetch(url)).text()).toContain('<path d="M4 20 20 4"/></svg>')
+    writeFileSync(resolve(root, 'src/nav-icons.ts'), "export const NAV = { home: 'test:star', team: 'test:star' } as const\n")
+    await expect.poll(async () => (await (await fetch(url)).text()).includes('<circle r="1"/></svg>'), { timeout: 20_000 }).toBe(true)
+  } finally {
+    await server.close()
+  }
+}, 60_000)
+
+test('#2135 clarusjs check: [name] is typed against an imported map\'s keys, and a missing export is an error at the tag', () => {
+  const root = shared('<p><nav-item k="home" /></p>\n', {
+    'src/components/bad-key.tscl': "<script lang=\"ts\">\n  import { NAV } from '~/nav-icons.ts'\n  const { k } = defProps<{ k: string }>()\n</script>\n<p><icon [name]=\"k\" [map]=\"NAV\" /></p>\n",
+    'src/components/no-export.tscl': "@import { GONE } from '../nav-icons.ts'\n<p><icon [name]=\"'a'\" [map]=\"GONE\" /></p>\n",
+  })
+  const errors = check({ root, typescript }).diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.file}:${d.line} ${d.message}`)
+  expect(errors).toContainEqual(expect.stringMatching(/^src\/components\/bad-key\.tscl:5 .*not assignable to parameter of type '"home" \| "team"'/))
+  expect(errors).toContain("src/components/no-export.tscl:2 [map] GONE: '../nav-icons.ts' has no export const GONE = { … } (an object literal of 'set:name' strings)")
+  expect(errors.filter((e) => !/bad-key|no-export/.test(e))).toEqual([])
+}, 120_000)

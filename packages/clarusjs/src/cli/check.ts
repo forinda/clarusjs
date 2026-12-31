@@ -12,7 +12,7 @@ import { applyFixes, lint, lintParsed, type LintConfig, type LintRuleDef } from 
 import { checkIcons } from '../compiler/icon.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { parse } from '../compiler/parse.ts'
-import { resolveIcon } from '../icons.ts'
+import { iconModule, resolveIcon } from '../icons.ts'
 import { writeRouteTypes } from '../check/route-types.ts'
 import { missingContexts } from '../check/contexts.ts'
 import { slotPlacedTwice } from '../check/slot-twice.ts'
@@ -434,7 +434,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     // Its warnings too (#874: @for without track, a state changed in place…), as the build prints them; one lint
     // reports at the same place (one-root, an error since 0.38) is lint's, as in the editor.
     if (generatedOk) try {
-      const { warnings, stateful } = compile(source, { file, target: 'client', components: names, icon: (name) => resolveIcon(name, path), renderImports: inIslands.has(realpathSync(path)), layouts, parentLayouts })
+      const { warnings, stateful } = compile(source, { file, target: 'client', components: names, icon: (name) => resolveIcon(name, path), iconModule: (spec) => iconModule(spec, path, aliases), renderImports: inIslands.has(realpathSync(path)), layouts, parentLayouts })
       // #1962: an island's content for a slot its component places twice, when it holds a block
       if (stateful && parsed) warnings.push(...slotPlacedTwice(parsed, file, source, (from) => {
         const found = from.replace(/\?.*$/, '').endsWith('.tscl') ? importFile(root, path, from, aliases) : undefined
@@ -451,7 +451,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     }
     // <icon> names, against the sets installed for this package (a template error was reported above).
     try {
-      for (const err of checkIcons(parsed ?? parse(source, file), file, source, (name) => resolveIcon(name, path))) located(err)
+      for (const err of checkIcons(parsed ?? parse(source, file), file, source, (name) => resolveIcon(name, path), (spec) => iconModule(spec, path, aliases))) located(err)
     } catch {}
   }
 

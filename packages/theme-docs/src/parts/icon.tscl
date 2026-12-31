@@ -1,25 +1,10 @@
-{{-- A sidebar group's icon (#369), by name: see parts/icons.ts. Decorative: the group's title says what it is. --}}
+{{-- A sidebar group's icon (#369), by name: drawn at build time from Lucide (parts/icons.ts, #2135). Decorative: the group's title says what it is. --}}
 <script lang="ts">
-  import { ICONS } from './icons.ts'
+  import { GROUP_ICONS } from './icons.ts'
   import type { GroupIcon } from '../nav.ts'
   const props = defProps<{
     name: GroupIcon
   }>()
 </script>
 
-<svg
-  [data-icon]="props.name"
-  width="14"
-  height="14"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
-  aria-hidden="true"
->
-  @for (d of ICONS[props.name] ?? []; track d) {
-    <path [d]="d"></path>
-  }
-</svg>
+<icon [name]="props.name" [map]="GROUP_ICONS" [data-icon]="props.name" width="14" height="14" />

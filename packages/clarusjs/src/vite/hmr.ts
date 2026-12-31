@@ -101,7 +101,18 @@ export function reloadPages(server: ViteDevServer, data: { t: number; islands: s
  * swap in place). Loaded means a module it imported (with an id): a stylesheet that only watches the file (Tailwind
  * scanning a template for classes) puts a file-only entry in the browser's graph, and updates the CSS but not the markup.
  */
-export function hotUpdate(environment: string, { file, modules, server, timestamp }: HotUpdateOptions, isComponent: (file: string) => boolean, edits: StyleEdits): EnvironmentModuleNode[] | void {
+export function hotUpdate(environment: string, options: HotUpdateOptions, isComponent: (file: string) => boolean, edits: StyleEdits, mapReaders: (file: string) => string[] = () => []): EnvironmentModuleNode[] | void {
+  const { file, server, timestamp } = options
+  let { modules } = options
+  // A module <icon [map]>s import their maps from (#2135): the components reading it compile again, as if edited
+  const readers = mapReaders(file)
+  if (readers.length) {
+    const graph = server.environments[environment]?.moduleGraph
+    const more = readers.flatMap((c) => [...(graph?.getModulesByFile(c) ?? [])])
+    for (const m of more) graph!.invalidateModule(m)
+    if (environment === 'client') return [...modules, ...more]
+    modules = [...modules, ...more]
+  }
   // Only the CSS in its <style> changed (#728): Vite's update of its stylesheet (note.tscl.css) is all the page needs.
   // No reload, no island swap; the server's compiled markup is unchanged. (The stylesheet watches the component: its
   // update comes from the file's watch entry, kept; an island's module isn't.)

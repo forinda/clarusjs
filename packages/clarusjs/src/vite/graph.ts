@@ -40,7 +40,7 @@ export type Files = {
 }
 
 /** What compile() lowers a file with, past its path: the rest (target, clientUrl, hot…) only its emit reads. */
-export type FrontOptions = Partial<Pick<CompileOptions, 'file'>> & Pick<CompileOptions, 'scope' | 'collapseWhitespace' | 'layouts' | 'layoutSlots' | 'layoutFills' | 'parentLayouts' | 'components' | 'base'>
+export type FrontOptions = Partial<Pick<CompileOptions, 'file'>> & Pick<CompileOptions, 'scope' | 'collapseWhitespace' | 'layouts' | 'layoutSlots' | 'layoutFills' | 'parentLayouts' | 'components' | 'base' | 'iconModule'>
 
 // What the plugin learns from each file, kept per source text for the life of the process. Vite's builder resolves the
 // config again for each environment (the config hook runs three times in one build), and the page graph, reachable

@@ -1,27 +1,28 @@
-// The sidebar groups' icons (#369): 24×24 outline paths, drawn with currentColor (Lucide, ISC licence).
+// The sidebar groups' icons (#369), by name, from Lucide (@iconify-json/lucide, ISC licence): <icon> draws each one at
+// build time (#2135), so nothing here reaches the browser.
 import type { GroupIcon } from '../nav.ts'
 
-export const ICONS: Record<GroupIcon, string[]> = {
-  info: ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z', 'M12 16v-4', 'M12 8h.01'],
-  code: ['m16 18 6-6-6-6', 'm8 6-6 6 6 6'],
-  box: ['M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z', 'm3.3 7 8.7 5 8.7-5', 'M12 22V12'],
-  shield: ['M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z'],
-  download: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'm7 10 5 5 5-5', 'M12 15V3'],
-  book: ['M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20'],
-  terminal: ['m4 17 6-6-6-6', 'M12 19h8'],
-  sparkles: ['M9.94 14.06 8 20l-1.94-5.94L0 12l6.06-1.94L8 4l1.94 6.06L16 12Z', 'M20 3v4', 'M22 5h-4'],
-  layers: ['m12 2 10 5-10 5L2 7Z', 'm2 17 10 5 10-5', 'm2 12 10 5 10-5'],
-  wrench: ['M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'],
-  rocket: ['M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z', 'm12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z'],
-  file: ['M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5Z', 'M14 2v6h6'],
-  form: ['M12 20h-1a2 2 0 0 1-2-2a2 2 0 0 1-2 2H6m7-12h7a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-7m-8 0H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h1m1-4h1a2 2 0 0 1 2 2a2 2 0 0 1 2-2h1M9 6v12'],
-  pointer: ['M14 4.1L12 6M5.1 8l-2.9-.8M6 12l-1.9 2M7.2 2.2L8 5.1m1.037 4.59a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z'],
-  table: ['M12 3v18','M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z','M3 9h18M3 15h18'],
-  panel: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z','M3 9h18M9 21V9'],
-  overlay: ['M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z','M10 4v4M2 8h20M6 4v4'],
-  menu: ['M4 5h16M4 12h16M4 19h16'],
-  chart: ['M3 3v16a2 2 0 0 0 2 2h16m-3-4V9m-5 8V5M8 17v-3'],
-  message: ['M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z'],
-  image: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z','M7 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0','m21 15l-3.086-3.086a2 2 0 0 0-2.828 0L6 21'],
-  grid: ['M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1z','M15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1z','M15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1z','M4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1z'],
-}
+export const GROUP_ICONS = {
+  info: 'lucide:info',
+  code: 'lucide:code',
+  box: 'lucide:box',
+  shield: 'lucide:shield',
+  download: 'lucide:download',
+  book: 'lucide:book',
+  terminal: 'lucide:terminal',
+  sparkles: 'lucide:sparkles',
+  layers: 'lucide:layers',
+  wrench: 'lucide:wrench',
+  rocket: 'lucide:rocket',
+  file: 'lucide:file',
+  form: 'lucide:text-cursor-input',
+  pointer: 'lucide:mouse-pointer-click',
+  table: 'lucide:table',
+  panel: 'lucide:panels-top-left',
+  overlay: 'lucide:app-window',
+  menu: 'lucide:menu',
+  chart: 'lucide:chart-column',
+  message: 'lucide:message-square',
+  image: 'lucide:image',
+  grid: 'lucide:layout-grid',
+} as const satisfies Record<GroupIcon, `lucide:${string}`>

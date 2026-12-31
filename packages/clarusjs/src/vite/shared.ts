@@ -6,10 +6,18 @@ import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { scopeId } from '../compiler/index.ts'
-import { resolveIcon } from '../icons.ts'
+import { iconModuleFile, resolveIcon } from '../icons.ts'
 
 /** <icon> names, found in the sets installed for the package `file` is in (clarusjs/icons). */
 export const iconsFor = (file: string) => (name: string) => resolveIcon(name, file)
+
+/** The modules <icon [map]>s import their maps from (#2135), resolved through the app's aliases; `seen` hears each file. */
+export const iconModulesFor = (file: string, aliases: () => { find: string; replacement: string; exact?: boolean }[], seen?: (path: string) => void) => (spec: string) => {
+  const path = iconModuleFile(spec, file, aliases())
+  if (path === undefined) return undefined
+  seen?.(path)
+  return readFileSync(path, 'utf8')
+}
 
 // From src/ (workspace, tests) our siblings are .ts files; from the published dist/ they are .js.
 export const ext = import.meta.url.endsWith('.ts') ? '.ts' : '.js'

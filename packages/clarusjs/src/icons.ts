@@ -3,7 +3,8 @@
 // pure. Nothing here reaches a browser.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { resolveAlias } from './vite/aliases.ts'
 
 /**
  * An icon as the compiler draws it: its SVG body and its box (`viewBox="left top width height"`).
@@ -159,4 +160,38 @@ export function iconNames(set: string, fromFile: string): string[] {
  */
 export function iconSvg(data: IconData, attrs = ''): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${data.left} ${data.top} ${data.width} ${data.height}"${attrs ? ' ' + attrs : ''}>${data.body}</svg>`
+}
+
+/**
+ * Where the module `specifier` an `<icon [map]>` imports from is (#2135), resolved from `fromFile` as the app's imports
+ * are: relative, through `aliases` (the plugin's: `~/`, tsconfig paths, `resolve.alias`), or a package's export;
+ * extensionless, `.js` for a `.ts`, or a folder's index. Undefined when there's no such file.
+ * @internal the Vite plugin watches it; apps call iconModule().
+ */
+export function iconModuleFile(specifier: string, fromFile: string, aliases: { find: string; replacement: string; exact?: boolean }[] = []): string | undefined {
+  const file = (path: string) => { try { return statSync(path).isFile() } catch { return false } }
+  const base = resolveAlias(specifier, aliases) ?? (specifier.startsWith('.') ? resolve(dirname(fromFile), specifier) : isAbsolute(specifier) ? specifier : undefined)
+  if (base !== undefined) {
+    const tried = [base, base.replace(/\.(m?)js$/, '.$1ts'), ...['.ts', '.mts', '.js', '.mjs', '/index.ts', '/index.js'].map((ext) => base + ext)]
+    return tried.find(file)
+  }
+  try {
+    const found = createRequire(join(packageDir(fromFile), 'package.json')).resolve(specifier)
+    return file(found) ? found : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The text of the module an `<icon [map]>` imports its map from (#2135), for the compiler's `iconModule` option; the
+ * compiler reads the map's object literal from it and never runs the module. Undefined when there's no such module.
+ * @example
+ * iconModule('./nav-icons.ts', '/app/src/components/nav.tscl') // "export const NAV = { home: 'lucide:house' }\n"
+ * @stability stable
+ * @see https://clarusjs.com/guide/icons#picking-from-a-map
+ */
+export function iconModule(specifier: string, fromFile: string, aliases?: { find: string; replacement: string; exact?: boolean }[]): string | undefined {
+  const path = iconModuleFile(specifier, fromFile, aliases)
+  return path === undefined ? undefined : readFileSync(path, 'utf8')
 }

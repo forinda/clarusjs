@@ -3,7 +3,7 @@ import type { Code } from './codes.ts'
 import { modifierError, splitEvent, targetWarning } from './events.ts'
 import { extendedAttrs, propertyOf } from './element-attrs.ts'
 import { parseExpressionAt } from 'acorn'
-import { iconElement, iconMap, type IconResolver } from './icon.ts'
+import { iconElement, iconMap, type IconModuleReader, type IconResolver } from './icon.ts'
 import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
@@ -252,7 +252,7 @@ const shortFile = (file: string) => { const f = file.replace(/\\/g, '/'); return
  */
 const iconBodies = new WeakMap<object, string>()
 
-export function lower(parsed: ParsedFile, file: string, source: string, options: { collapseWhitespace?: boolean; icon?: IconResolver; base?: string; passedBound?: string[] | '*'; passable?: WeakSet<object> } = {}): ComponentIR {
+export function lower(parsed: ParsedFile, file: string, source: string, options: { collapseWhitespace?: boolean; icon?: IconResolver; iconModule?: IconModuleReader; base?: string; passedBound?: string[] | '*'; passable?: WeakSet<object> } = {}): ComponentIR {
   // Vite's base for root-relative URL attributes; none at '/' (the output is then exactly as without one).
   const base = options.base && options.base !== '/' ? options.base : undefined
   const fail = (code: Code | undefined, text: string, at: number, related?: { at: number; label: string }): never => { throw new ClarusError(text, file, source, at, code, related && { related: [related] }) }
@@ -747,7 +747,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     // <icon name="set:name" />: the icon as an <svg>, drawn now (a component imported as icon wins).
     if (node.tag === 'icon' && !components.has('icon')) {
       // [map] (#777): the @if chain it stands for, over static icons
-      const chain = iconMap(node, parsed, file, source)
+      const chain = iconMap(node, parsed, file, source, options.iconModule)
       if (chain) return visit(chain, rawText)
       const { svg, body } = iconElement(node, file, source, options.icon)
       iconBodies.set(svg, body)

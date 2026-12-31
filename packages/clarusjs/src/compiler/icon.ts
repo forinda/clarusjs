@@ -1,11 +1,12 @@
 // <icon name="set:name" />: a built-in tag, drawn at compile time from the icon sets the caller resolves (the compiler
 // stays pure: clarusjs/vite, clarusjs check and the editor pass `resolveIcon` from clarusjs/icons).
 import type { Code } from './codes.ts'
-import { parse as acornParse, parseExpressionAt } from 'acorn'
+import { parseExpressionAt } from 'acorn'
 import type { IconLookup } from '../icons.ts'
 import { ClarusError } from './errors.ts'
 import { awaitLists, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
-import { boundNames } from './script.ts'
+import { boundNames, parseScript } from './script.ts'
+import { stripTypes } from './strip-types.ts'
 
 /**
  * Finds an icon by `set:name` for `<icon>`: `resolveIcon` from clarusjs/icons, bound to the file being compiled.
@@ -13,6 +14,15 @@ import { boundNames } from './script.ts'
  * @see https://clarusjs.com/guide/icons
  */
 export type IconResolver = (name: string) => IconLookup
+
+/**
+ * Reads the module an `<icon [map]>` imports its map from (#2135): its text, or undefined when there's no such module.
+ * `iconModule` from clarusjs/icons, bound to the file being compiled. The compiler reads the map from the text; it never
+ * runs the module.
+ * @stability experimental
+ * @see https://clarusjs.com/guide/icons#picking-from-a-map
+ */
+export type IconModuleReader = (specifier: string) => string | undefined
 
 type Element = Extract<TemplateNode, { type: 'element' }>
 // What names an svg: a title attribute doesn't (only a <title> child would), so a titled icon stays hidden.
@@ -66,13 +76,13 @@ type Node = { type: string; [k: string]: any } // ESTree, as acorn gives it
 // `<icon [name]="x" [map]="{ key: 'set:name' }" />` (#777) as the @if chain over static icons that it means: one
 // branch per distinct icon, each a static <icon> with the tag's other attributes. null for an <icon> without [map].
 // The map is an object literal on the tag or a top-level const of the component's script: read here, at build time.
-export function iconMap(node: Element, parsed: ParsedFile, file: string, source: string): If | null {
+export function iconMap(node: Element, parsed: ParsedFile, file: string, source: string, read?: IconModuleReader): If | null {
   const fail = (code: Code, text: string): never => { throw new ClarusError(text, file, source, node.start, code) }
   const map = node.attrs.find((a) => a.name === 'map')
   const name = node.attrs.find((a) => a.name === 'name')
   if (!map) return null
   if (map.kind !== 'prop' || name?.kind !== 'prop') return fail('CL0055', `[map] needs a bound [name], the key it picks: <icon [name]="tab" [map]="{ home: 'lucide:house' }" />`)
-  const unread = `[map] is an object literal or a const in this component's <script> (an imported map can't be read at build time)`
+  const unread = `[map] is an object literal, a const in this component's <script>, or an export const imported from a module`
   // ponytail: any binding of the name anywhere in the template, not only around this tag (iconMap has no scope);
   // stricter than needed, and renaming fixes it. Scope-aware lookup if that ever bites.
   const bare = /^\s*([A-Za-z_$][\w$]*)\s*$/.exec(map.expr)?.[1]
@@ -81,14 +91,27 @@ export function iconMap(node: Element, parsed: ParsedFile, file: string, source:
   try {
     const expr = parseExpressionAt(map.expr, 0, { ecmaVersion: 'latest' }) as unknown as Node
     if (expr.type === 'ObjectExpression') obj = expr
-    else if (expr.type === 'Identifier' && parsed.script) {
-      for (const st of (acornParse(parsed.script.code, { ecmaVersion: 'latest', sourceType: 'module' }) as unknown as Node).body as Node[]) {
+    else if (expr.type === 'Identifier') {
+      for (const st of parsed.script ? (parseScript(parsed.script.code).body as Node[]) : []) {
         const decl = st.type === 'ExportNamedDeclaration' ? st.declaration : st
         if (decl?.type !== 'VariableDeclaration' || decl.kind !== 'const') continue
-        for (const d of decl.declarations as Node[]) if (d.id.type === 'Identifier' && d.id.name === expr.name && d.init?.type === 'ObjectExpression') obj = d.init
+        for (const d of decl.declarations as Node[]) if (d.id.type === 'Identifier' && d.id.name === expr.name && literalOf(d.init)) obj = literalOf(d.init)
+      }
+      // #2135: a map imported from a module, read from the module's text (an export const of an object literal)
+      if (!obj) {
+        const from = importOf(parsed, expr.name)
+        if (from) {
+          if (!read) return fail('CL0055', `[map] ${expr.name} is imported, and an imported map is read at build time: it needs clarusjs/vite or clarusjs check`)
+          const text = read(from.module)
+          if (text === undefined) return fail('CL0055', `[map] ${expr.name}: no module '${from.module}'`)
+          obj = exportedConst(text, from.name)
+          if (!obj) return fail('CL0055', `[map] ${expr.name}: '${from.module}' has no export const ${from.name} = { … } (an object literal of 'set:name' strings)`)
+        }
       }
     }
-  } catch {}
+  } catch (e) {
+    if (e instanceof ClarusError) throw e
+  }
   if (!obj) return fail('CL0055', unread)
   const icons = new Map<string, string[]>() // icon → the keys that pick it, in the map's order
   for (const p of obj.properties as Node[]) {
@@ -107,6 +130,37 @@ export function iconMap(node: Element, parsed: ParsedFile, file: string, source:
       condStart: name.start,
       children: [{ ...node, attrs: [{ kind: 'static', name: 'name', value: id, start: name.start }, ...rest] }],
     })),
+  }
+}
+
+// The module and export name `local` is imported from, as a named import (`import { MAP as local } from '…'`): by the
+// script, or by the template's @import.
+function importOf(parsed: ParsedFile, local: string): { module: string; name: string } | undefined {
+  const code = [...parsed.dataImports.map((d) => `import ${d.clause} from ${JSON.stringify(d.from)}`), parsed.script?.code ?? ''].join('\n')
+  for (const st of parseScript(code).body as Node[]) {
+    if (st.type !== 'ImportDeclaration' || st.importKind === 'type') continue
+    for (const s of st.specifiers as Node[]) {
+      if (s.type === 'ImportSpecifier' && s.importKind !== 'type' && s.local.name === local) return { module: String(st.source.value), name: s.imported.type === 'Identifier' ? s.imported.name : String(s.imported.value) }
+    }
+  }
+}
+
+// An object literal, through `as const` and `satisfies`.
+function literalOf(init: Node | null | undefined): Node | undefined {
+  while (init && /^TS(As|Satisfies)Expression$/.test(init.type)) init = init.expression
+  return init?.type === 'ObjectExpression' ? init : undefined
+}
+
+// `export const name = { … }` in a module's text (`as const` and `satisfies` included), as its object literal.
+function exportedConst(text: string, name: string): Node | undefined {
+  let body: Node[]
+  try { body = parseScript(stripTypes(text).code).body as Node[] } catch { return undefined } // a .ts module: types out first
+  for (const st of body) {
+    const decl = st.type === 'ExportNamedDeclaration' ? st.declaration : undefined
+    if (decl?.type !== 'VariableDeclaration' || decl.kind !== 'const') continue
+    for (const d of decl.declarations as Node[]) {
+      if (d.id.type === 'Identifier' && d.id.name === name && literalOf(d.init)) return literalOf(d.init)
+    }
   }
 }
 
@@ -134,7 +188,7 @@ function templateNames(nodes: TemplateNode[], out = new Set<string>()): Set<stri
  * @stability experimental
  * @see https://clarusjs.com/guide/icons
  */
-export function checkIcons(parsed: ParsedFile, file: string, source: string, icon: IconResolver | undefined): ClarusError[] {
+export function checkIcons(parsed: ParsedFile, file: string, source: string, icon: IconResolver | undefined, read?: IconModuleReader): ClarusError[] {
   const components = new Set(parsed.imports.map((i) => i.name))
   const errors: ClarusError[] = []
   const walk = (nodes: TemplateNode[]): void => {
@@ -142,7 +196,7 @@ export function checkIcons(parsed: ParsedFile, file: string, source: string, ico
       if (node.type === 'element') {
         if (node.tag === 'icon' && !components.has('icon')) {
           try {
-            const chain = iconMap(node, parsed, file, source)
+            const chain = iconMap(node, parsed, file, source, read)
             if (chain) { walk(chain.branches.flatMap((b) => b.children)); continue }
             iconElement(node, file, source, icon)
           } catch (e) {
