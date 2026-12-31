@@ -732,6 +732,35 @@ Guide: [Emails](/guide/emails).
 - **`<style scoped>` is `@scope` CSS,** which most email clients ignore and juice doesn't inline: in an email, use a plain `<style>` and class names of your own.
 - **Server code only,** like `render()`.
 
+## renderText() {since=0.44.5}
+
+```ts
+function renderText<N extends ViewName>(name: N, props: ViewProps<N>): Promise<string>
+```
+
+From `clarusjs/views`. Renders a view, as [`render()`](#render) does, as plain text: the text part of an email beside [`renderDocument()`](#renderdocument)'s HTML.
+
+- **Blocks** (`<p>`, `<div>`, headings, tables…) are paragraphs, separated by a blank line; a `<br>` breaks the line.
+- **`<h1>` and `<h2>`** are underlined with `=` and `-`.
+- **List items** start with `- `, or `1. `, `2. ` in an `<ol>`.
+- **A table row** is a line, its cells separated by a tab.
+- **A link** shows its address in brackets after its text, unless the text is the address (or a `#` link).
+- **An image** gives its `alt`, and nothing without one.
+- **Text** has its entities decoded and its whitespace collapsed, except in a `<pre>`, which is kept as written.
+- **Left out:** the head, `<style>`, `<script>`, `<template>`, comments and `<cl-head>`.
+
+```ts
+import { renderText } from 'clarusjs/views'
+const text = await renderText('emails/receipt', { name, total })
+```
+
+Guide: [Emails](/guide/emails#a-plain-text-version).
+
+### Caveats
+
+- **Lines aren't wrapped,** and a nested list isn't indented.
+- **A view that renders an island** renders as text anyway, without its script: an email shows no island.
+
 ## Template engines {since=0.44.5}
 
 ```ts
