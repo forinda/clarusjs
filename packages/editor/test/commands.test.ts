@@ -146,3 +146,58 @@ test('a custom extension made with defineExtension() is typed too', () => {
   // @ts-expect-error: not one of its colours
   ed.commands.highlight('red')
 })
+
+// #2114 review
+test('a chain with undo or redo among other commands is refused: history state does not advance within a chain', () => {
+  const ed = make([base, bold, history])
+  selectAll(ed)
+  ed.commands.bold()
+  ed.commands.bold()
+  expect(ed.chain().undo().undo().run()).toBe(false)
+  expect(ed.chain().bold().undo().run()).toBe(false)
+  expect(ed.chain().undo().run()).toBe(true)
+  expect(ed.get().value).toBe('<p><strong>hello world</strong></p>')
+})
+
+test('can().chain() asks each command against what the ones before would leave', async () => {
+  const { codeBlock } = await import('../src/extensions/code-block.ts')
+  const ed = make([base, bold, codeBlock])
+  selectAll(ed)
+  expect(ed.can().chain().codeBlock().bold().run()).toBe(ed.chain().codeBlock().bold().run())
+  expect(ed.get().value).toBe('<p>hello world</p>')
+})
+
+test('a chain whose commands only set metadata is dispatched', () => {
+  const ping = defineExtension({ name: 'ping', commands: () => ({ ping: () => (state, dispatch) => { dispatch?.(state.tr.setMeta('ping', true)); return true } }) })
+  const ed = make([base, ping])
+  const metas: unknown[] = []
+  ed.on('transaction', ({ transaction }) => metas.push(transaction.getMeta('ping')))
+  expect(ed.chain().ping().run()).toBe(true)
+  expect(metas).toEqual([true])
+})
+
+test('a chain made before the editor went read-only doesn\'t run', () => {
+  const ed = make([base, bold])
+  selectAll(ed)
+  const later = ed.chain().bold()
+  ed.setEditable(false)
+  expect(later.run()).toBe(false)
+  expect(ed.get().value).toBe('<p>hello world</p>')
+})
+
+test('getAttributes() of a selected node (an image)', async () => {
+  const { image } = await import('../src/extensions/blocks.ts')
+  const { NodeSelection } = await import('prosemirror-state')
+  const ed = make([base, image], '<p><img src="https://clarusjs.com/a.png" alt="a"></p>')
+  ed.view.dispatch(ed.view.state.tr.setSelection(NodeSelection.create(ed.view.state.doc, 1)))
+  expect(ed.getAttributes('image')).toMatchObject({ src: 'https://clarusjs.com/a.png', alt: 'a' })
+})
+
+test('a chip\'s command is typed by its name', async () => {
+  const { chip } = await import('../src/extensions/chip.ts')
+  const variable = chip({ name: 'variable', attrs: { name: {} }, text: (a) => String(a.name) })
+  const ed = make([base, bold, variable])
+  expect(ed.commands.variable({ name: 'x' })).toBe(true)
+  // @ts-expect-error: no such command
+  ed.commands.nonexistent
+})

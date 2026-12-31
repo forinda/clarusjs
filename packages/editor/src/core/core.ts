@@ -352,19 +352,24 @@ export function makeCore(options: EditorCoreOptions<any>, binding?: Binding): Ed
   // read-only: no command runs (the toolbar's buttons disable, as can() says)
   const command = (name: string, args: unknown[]) => (editable ? commands[name]?.(...args) : undefined)
   // A chain's commands share one transaction: each sees the state as the ones before left it (Tiptap's chainable
-  // state). dry: only asked (can().chain()), as each command's check against the state now.
+  // state), dry (can().chain()) too, which then dispatches nothing. Commands are looked up when it runs, so a chain
+  // made before the editor went read-only doesn't run. Plugin states don't advance within a chain, so undo and redo
+  // only run alone in one (#2114 review).
   const chain = (dry?: boolean) => {
-    const steps: (Command | undefined)[] = []
+    const steps: [string, unknown[]][] = []
     let focus = false
     const self: any = new Proxy({}, {
       get: (_, name: string) => name === 'then' ? undefined : name === 'focus' ? () => ((focus = true), self) : name === 'run' ? () => {
+        if (steps.length > 1 && steps.some(([n]) => n === 'undo' || n === 'redo')) return false
         const tr = view.state.tr
         const state = Object.create(view.state, { tr: { get: () => tr }, doc: { get: () => tr.doc }, selection: { get: () => tr.selection }, storedMarks: { get: () => tr.storedMarks } })
-        if (!steps.every((c) => c?.(state, dry ? undefined : () => {}, view))) return false
-        if (!dry && (tr.docChanged || tr.selectionSet || tr.storedMarksSet)) view.dispatch(tr)
-        if (!dry && focus) view.focus()
+        if (!steps.every(([n, args]) => command(n, args)?.(state, () => {}, view))) return false
+        if (dry) return true
+        // what ran may have set only metadata (a ghost text's dismissal): dispatched all the same
+        if (steps.length) view.dispatch(tr)
+        if (focus) view.focus()
         return true
-      } : (...args: unknown[]) => (steps.push(command(name, args)), self),
+      } : (...args: unknown[]) => (steps.push([name, args]), self),
     })
     return self
   }
@@ -446,6 +451,9 @@ export function makeCore(options: EditorCoreOptions<any>, binding?: Binding): Ed
         if (!empty) view.state.doc.nodesBetween(from, to, (node) => { found ??= mark.isInSet(node.marks) })
         return { ...found?.attrs }
       }
+      // a selected node (an image) first: it isn't among $from's ancestors
+      const selected = (view.state.selection as { node?: Node }).node
+      if (selected?.type.name === n) return { ...selected.attrs }
       for (let d = $from.depth; d >= 0; d--) if ($from.node(d).type.name === n) return { ...$from.node(d).attrs }
       return {}
     },
