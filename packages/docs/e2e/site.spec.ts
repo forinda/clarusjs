@@ -3533,6 +3533,17 @@ test('sitemap: /releases is dated by the changelog it is built from (its own las
   expect(readFileSync(new URL('../dist/client/releases/index.html', import.meta.url), 'utf8')).not.toContain('sitemap:lastmod')
 })
 
+test('#2132: a release page is dated by its own tag, not by the template every release page shares', async () => {
+  const { execFileSync } = await import('node:child_process')
+  const tagged = execFileSync('git', ['for-each-ref', 'refs/tags/clarusjs@0.1.0', '--format=%(creatordate:short)'], { encoding: 'utf8' }).trim()
+  test.skip(!tagged, 'this clone has no release tags')
+  const sitemap = readFileSync(new URL('../dist/client/sitemap.xml', import.meta.url), 'utf8')
+  expect(sitemap).toContain(`<url><loc>https://clarusjs.com/releases/0.1.0</loc><lastmod>${tagged}</lastmod>`)
+  expect(readFileSync(new URL('../dist/client/releases/0.1.0/index.html', import.meta.url), 'utf8')).not.toContain('sitemap:lastmod')
+  // and no page of the site is left undated (the error pages come through a symlinked folder)
+  expect([...sitemap.matchAll(/<url><loc>[^<]*<\/loc>(?!<lastmod>)/g)]).toEqual([])
+})
+
 test('getting started: create the project, its scripts and files, run it; from a Vite template too', async ({ page }) => {
   await page.goto('/guide/getting-started')
   const content = page.locator('main')

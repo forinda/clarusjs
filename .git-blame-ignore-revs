@@ -1,0 +1,7 @@
+# Mechanical commits: git blame skips them (git config blame.ignoreRevsFile .git-blame-ignore-revs; GitHub reads this
+# file itself), and so do the docs site's sitemap dates (#2132): a page they touched didn't change for its readers.
+
+# docs: kebab-case component tags in the docs site's components, pages and samples
+7bab67f6a2817c9cf1cfb630054bc28e89a3b6a1
+# feat(theme-docs)!: prefix the theme's classes with td- (#915·8)
+7bc126c475a515eefa112a2baf240529374f2e22
