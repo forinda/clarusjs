@@ -73,12 +73,34 @@ jobs:
           # Signed provenance on every tarball: the "Verified" badge on npm.
           NPM_CONFIG_PROVENANCE: 'true'
 
+      # Each published package's GitHub release, if the publish step didn't make it: changesets makes one only for what
+      # it published in this run, so a failed publish (or its re-run) leaves a tagged, published version without one.
+      # Its notes are its CHANGELOG's section, as changesets writes them.
+      - name: Create missing GitHub releases
+        if: always() && steps.changesets.outcome != 'cancelled' && steps.changesets.outputs.hasChangesets != 'true'
+        run: |
+          pnpm -r ls --depth -1 --json | node -e '
+            for (const p of JSON.parse(require("fs").readFileSync(0, "utf8"))) if (!p.private && p.name && p.version) console.log(`${p.name}@${p.version}\t${p.path}`)
+          ' | while IFS=$'\t' read -r tag dir; do
+            git rev-parse -q --verify "refs/tags/$tag" > /dev/null || continue   # not released
+            gh release view "$tag" > /dev/null 2>&1 && continue                  # has one
+            npm view "$tag" version > /dev/null 2>&1 || continue                  # not on npm
+            version="${tag##*@}"
+            awk -v head="## $version" '$0 == head { f = 1; next } /^## / { if (f) exit } f' "$dir/CHANGELOG.md" | sed '1{/^$/d}' > /tmp/notes.md
+            gh release create "$tag" --verify-tag --title "$tag" --notes-file /tmp/notes.md
+          done
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       # Versioned docs (#129): once a new clarusjs line is out, the previous one's docs are archived from its tag
       # (built under /v<version>/, attached to its GitHub release) and listed in versions.json, through a PR, so the
       # next docs deploy serves them. Nothing to do for a patch: the script archives only versions not listed yet.
       # A PR opened with GITHUB_TOKEN doesn't start CI; the docs build checks it again when it merges.
+      # Not only when this run published: a publish that fails after npm took a package (a 409 on a staged version)
+      # skips it, and a re-run then publishes nothing. So it runs unless versions are pending (the Version Packages PR
+      # is open) or the run was cancelled; --missing finds what no run archived yet, and does nothing otherwise.
       - name: Archive the previous docs version
-        if: steps.changesets.outputs.published == 'true'
+        if: always() && steps.changesets.outcome != 'cancelled' && steps.changesets.outputs.hasChangesets != 'true'
         run: |
           pnpm --filter @clarusjs/docs exec clarusjs-docs-versions snapshot --missing --upload
           git diff --quiet -- packages/docs/versions.json && exit 0
