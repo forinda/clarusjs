@@ -1,27 +1,10 @@
 // #1627: one built site, served by each host's recipe (hosts/*.ts), checked the same way: a page rendered per request,
 // an endpoint's POST body, a static file, the host's own route next to the site, a body over the limit answered 413
 // as problem details, and the plugin's values (app.greeting, useLocals().visitor) right in concurrent requests.
-import { spawn, spawnSync } from 'node:child_process'
-import { resolve } from 'node:path'
-import { createBuilder } from 'vite'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import type { Running } from '../hosts/listen.ts'
+import { has, node, root, script } from './start.ts'
 
-const root = resolve(import.meta.dirname, '../site')
-beforeAll(async () => { await (await createBuilder({ root, logLevel: 'silent' })).buildApp() }, 120_000)
-
-// Bun and Deno run the recipe as a script (it prints its address); skipped where the runtime isn't installed
-// (CI's hosts job sets REQUIRE_RUNTIMES to the ones it installs, bun, so a missing one fails there instead)
-const has = (bin: string) => spawnSync(bin, ['--version']).status === 0 || (process.env.REQUIRE_RUNTIMES ?? '').split(',').includes(bin)
-const script = (bin: string, args: string[]) => async (): Promise<Running> => {
-  const child = spawn(bin, [...args, root], { cwd: resolve(import.meta.dirname, '..'), stdio: ['ignore', 'pipe', 'inherit'] })
-  const url = await new Promise<string>((done, fail) => {
-    child.stdout.on('data', (d: Buffer) => { const m = /http:\/\/\S+/.exec(String(d)); if (m) done(m[0]) })
-    child.once('exit', (code) => fail(new Error(`${bin} exited with ${code}`)))
-  })
-  return { url, close: async () => { child.kill() } }
-}
-const node = (name: string) => async () => (await import(`../hosts/${name}.ts`)).start(root) as Promise<Running>
 
 const hosts: [string, () => Promise<Running>, boolean?][] = [
   ['express', node('express')],
