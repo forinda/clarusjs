@@ -133,7 +133,7 @@ export type HandleTrace = (trace: {
     status: number;
     ms: number;
     steps: {
-        step: 'handle' | 'guard' | 'load' | 'endpoint' | 'render';
+        step: 'handle' | 'guard' | 'csrf' | 'load' | 'endpoint' | 'render';
         file: string;
         ms: number;
     }[];
