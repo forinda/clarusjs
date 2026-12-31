@@ -4,6 +4,7 @@
 
 import { baseUrl } from '../runtime/attrs.ts'
 import { attrHtml, escape, HTML } from '../runtime/html.ts'
+import { maskRaw } from './swap.ts'
 
 // The site's base (Vite's), for the URL attributes h() writes: the handler sets it.
 // The base h() gives URLs: the handler's own, for the whole request (load() and render; createHandler() keeps it in an
@@ -47,8 +48,11 @@ export function registerViews(files: Registry): void {
   const from = new Map<string, string>()
   for (const [file, load] of Object.entries(files)) {
     const name = viewName(file)
-    // a .tscl and a template (or two engines' templates) with one name: render(name) couldn't tell them apart
-    if (from.has(name)) throw new Error(`clarusjs: two views are named "${name}": ${from.get(name)} and ${file}. Rename one`)
+    // a .tscl and a template (or two engines' templates) with one name: render(name) couldn't tell them apart. Two
+    // .tscl views with one name (page folders in two src/ trees, #2122 review) stay as before: the later one.
+    // ponytail: a page folder outside src/ shares its names with src/'s; distinct names for those would change render()
+    const prev = from.get(name)
+    if (prev && !(prev.endsWith('.tscl') && file.endsWith('.tscl'))) throw new Error(`clarusjs: two views are named "${name}": ${prev} and ${file}. Rename one`)
     from.set(name, file)
     views.set(name, load)
   }
@@ -147,17 +151,27 @@ export type DocumentOptions = {
  */
 export async function renderDocument<N extends ViewName>(name: N, props: ViewProps<N>, options: DocumentOptions = {}): Promise<string> {
   let body = (await render(name, props)).trim()
-  const island = /<cl-island\b[^>]*\bc="([^"]*)"/.exec(body)
+  // Real tags only (#2122 review): comments and raw text (scripts, styles, titles) blanked, at the same offsets
+  const island = /<cl-island\b[^>]*\bc="([^"]*)"/.exec(maskRaw(body))
   if (island) throw new Error(`clarusjs: renderDocument("${name}") rendered an island (${island[1]}): a document such as an email runs no JavaScript. Render the island's state as HTML, or use render() for part of a page`)
   // Its <cl-head> tags go to the head, as a page's do
   let moved = ''
-  body = body.replace(/<cl-head\b[^>]*>([\s\S]*?)<\/cl-head\s*>/gi, (_, tags: string) => { moved += tags.trim(); return '' })
+  const heads = [...maskRaw(body).matchAll(/<cl-head\b[^>]*>[\s\S]*?<\/cl-head\s*>/gi)]
+  for (const m of heads.reverse()) {
+    const block = body.slice(m.index, m.index + m[0].length)
+    moved = block.replace(/^<cl-head\b[^>]*>|<\/cl-head\s*>$/gi, '').trim() + moved
+    body = body.slice(0, m.index) + body.slice(m.index + m[0].length)
+  }
   // A <style>'s text can't end its element early (the CSS is the app's own, but a string in it could hold `</style`)
   const css = (await styles.__clViewCss?.get(name)?.())?.filter(Boolean).join('\n').replace(/<\/style/gi, '<\\/style') ?? ''
   const head = moved + (css ? `<style>${css}</style>` : '')
+  const masked = maskRaw(body)
+  const html = /<html\b[^>]*>/i.exec(masked)
   let doc: string
-  if (/<html[\s>]/i.test(body)) {
-    doc = !head ? body : /<\/head\s*>/i.test(body) ? body.replace(/<\/head\s*>/i, (end) => head + end) : body.replace(/<html\b[^>]*>/i, (open) => `${open}<head>${head}</head>`)
+  if (html) {
+    const end = /<\/head\s*>/i.exec(masked)
+    const at = end ? end.index : html.index + html[0].length
+    doc = !head ? body : body.slice(0, at) + (end ? head : `<head>${head}</head>`) + body.slice(at)
     if (!/^<!doctype/i.test(doc)) doc = `<!doctype html>\n${doc}`
   } else doc = `<!doctype html>\n<html><head><meta charset="utf-8">${head}</head><body>${body}</body></html>`
   return options.transform ? options.transform(doc) : doc

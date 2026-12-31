@@ -12,8 +12,8 @@ afterEach(() => { if (root) rmSync(root, { recursive: true, force: true }) })
 
 test('viewsDeclaration() names each template, with data of any shape', () => {
   const d = viewsDeclaration([], { templates: ['src/emails/welcome.ejs', 'src/notes/short.hbs'] })
-  expect(d).toContain('    "emails/welcome": Record<string, unknown>')
-  expect(d).toContain('    "notes/short": Record<string, unknown>')
+  expect(d).toContain('    "emails/welcome": object')
+  expect(d).toContain('    "notes/short": object')
 })
 
 test('check writes the engines\' templates into .clarusjs/views.d.ts, beside the .tscl views', () => {
@@ -24,7 +24,7 @@ test('check writes the engines\' templates into .clarusjs/views.d.ts, beside the
   w('src/emails/notes.txt', 'not a template')
   check({ root, engineExtensions: ['.ejs'] })
   const d = readFileSync(resolve(root, '.clarusjs/views.d.ts'), 'utf8')
-  expect(d).toContain('"emails/welcome": Record<string, unknown>')
+  expect(d).toContain('"emails/welcome": object')
   expect(d).toContain('"pages/index": ')
   expect(d).not.toContain('emails/notes')
 })

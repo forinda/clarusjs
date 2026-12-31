@@ -27,6 +27,11 @@ beforeAll(async () => {
   w('src/emails/plain.tscl', '<html lang="en"><head><title>Plain</title></head><body><p>Plain</p></body></html>\n')
   w('src/emails/live.tscl', '<script lang="ts">\n  let n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n')
   w('src/pages/index.tscl', '<h1>Home</h1>\n')
+  // #2122 review: a page's layout brings its CSS; a stylesheet only a view imports brings its files to dist/client
+  w('src/pages/+layout.tscl', '<div class="shell"><slot /></div>\n<style>\n  .shell { padding: 1px; }\n</style>\n')
+  w('src/emails/fancy.tscl', "@import './fancy.css'\n<p class=\"fancy\">Fancy</p>\n")
+  w('src/emails/fancy.css', '.fancy { background: url(./big.woff2); }\n')
+  writeFileSync(resolve(root, 'src/emails/big.woff2'), Buffer.alloc(8192, 7)) // over assetsInlineLimit: a file, not a data: URL
   w('src/pages/api/mail.ts', "import { renderDocument } from 'clarusjs/views'\n" +
     'export async function GET({ request }: { request: Request }) {\n  const q = new URL(request.url).searchParams\n' +
     "  try {\n    return new Response(await renderDocument(q.get('view') as never, { name: q.get('name') ?? '' }, q.has('upper') ? { transform: async (html) => html.toUpperCase() } : {}))\n" +
@@ -63,6 +68,20 @@ test('transform() gets the whole document and returns what is sent', () => {
 
 test('a view with an island is refused', () => {
   expect(fetchBuilt('/api/mail?view=emails/live')).toBe('500 clarusjs: renderDocument("emails/live") rendered an island (live): a document such as an email runs no JavaScript. Render the island\'s state as HTML, or use render() for part of a page')
+})
+
+test('a page rendered as a document gets its layout\'s CSS too', () => {
+  const doc = fetchBuilt('/api/mail?view=pages/index')
+  expect(doc).toMatch(/<style>[^<]*\.shell\s*\{\s*padding:\s*1px/)
+  expect(doc).toMatch(/<div class="shell[^"]*">/)
+})
+
+test('a file a view\'s own stylesheet links is in the built site', async () => {
+  const { existsSync } = await import('node:fs')
+  const doc = fetchBuilt('/api/mail?view=emails/fancy')
+  const url = doc.match(/url\(([^)]+\.woff2)\)/)?.[1]
+  expect(url).toMatch(/^\/assets\//)
+  expect(existsSync(resolve(root, 'dist/client', url!.slice(1)))).toBe(true)
 })
 
 test('vite dev renders the same document', async () => {

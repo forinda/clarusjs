@@ -141,8 +141,24 @@ function walker(root: string, files: Files, aliases: Alias[]) {
 export function viewGraph(root: string, files: Files, file: string, aliases: Alias[] = []): { css: string[]; components: string[] } {
   const css: string[] = []
   const seen = new Set<string>()
-  walker(root, files, aliases)(file, css, seen)
+  const collect = walker(root, files, aliases)
+  // A page's folder and config layouts wrap it (#2122 review), as pageGraph() walks them
+  for (const layout of pageLayouts(root, file, files)) collect(resolve(root, `.${layout}`), css, seen)
+  collect(file, css, seen)
   return { css, components: [...seen] }
+}
+
+/**
+ * The stylesheets every .tscl view under src/ imports (#2122 review): renderDocument() inlines them, so the client
+ * build emits the files they link (fonts, images) even when no page reaches them.
+ */
+export function viewSheets(root: string, files: Files, aliases: Alias[] = []): string[] {
+  const collect = walker(root, files, aliases)
+  const css: string[] = []
+  const seen = new Set<string>()
+  const src = resolve(root, 'src')
+  for (const f of files.find(src)) if (f.endsWith('.tscl')) collect(resolve(src, f), css, seen)
+  return css
 }
 
 export function pageGraph(root: string, files: Files, aliases: Alias[] = []): Map<string, { css: string[]; components: string[] }> {

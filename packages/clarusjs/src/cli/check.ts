@@ -239,8 +239,10 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   const pageFiles = [...new Set([resolve(root, 'src'), ...pageFolders.map((f) => resolve(root, f.dir))].flatMap((dir) => findClarusFiles(dir, exts)))]
     .filter((f) => f.endsWith('.tscl') || inPages(f))
   const checked = new Set(pageFiles.map((f) => { try { return realpathSync(f) } catch { return f } }))
+  // Engines' templates (#2120): views too, so an app of endpoints and templates alone is checked (#2122 review)
+  const templates = options.engineExtensions?.length ? findClarusFiles(resolve(root, 'src'), options.engineExtensions).map((f) => posix(relative(root, f))) : []
   // Nothing to check (#873): a wrong folder fails, rather than passing as "No errors."
-  if (!pageFiles.length) {
+  if (!pageFiles.length && !templates.length) {
     // The last page went (#1669 review): the previous run's declarations and generated files go too, or an editor
     // keeps checking against them.
     if (existsSync(resolve(root, '.clarusjs'))) {
@@ -516,7 +518,6 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   // can add .clarusjs/views.d.ts to their own tsconfig's include and get the same types in their editor.
   mkdirSync(resolve(root, '.clarusjs'), { recursive: true })
   // #2120: the engines' templates under src/, named as the server entry registers them
-  const templates = options.engineExtensions?.length ? findClarusFiles(resolve(root, 'src'), options.engineExtensions).map((f) => posix(relative(root, f))) : []
   writeFileSync(resolve(root, '.clarusjs/views.d.ts'), viewsDeclaration(views, {
     templates,
     builtinTilde: aliases.some((a) => a.builtin),

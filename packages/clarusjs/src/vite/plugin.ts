@@ -54,7 +54,7 @@ import { resolveFolders } from './folders.ts'
 import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, CHUNK_TOKEN, clientOut, serverOut, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, fillEntry, scopeFor, sourceName } from './shared.ts'
 // The browser app's module, as Vite names it (forward slashes on every platform).
 const APP = real(here('../runtime/app')).replace(/\\/g, '/')
-import { clientPages, componentLoaderOf, id as fileId, isStateful, layoutFillsOf, layoutsFor, layoutSlotsOf, layoutWarnings, parentLayoutsFor, pageGraph, viewGraph, parseFile, rowFills, importedFile, type Files } from './graph.ts'
+import { clientPages, componentLoaderOf, id as fileId, isStateful, layoutFillsOf, layoutsFor, layoutSlotsOf, layoutWarnings, parentLayoutsFor, pageGraph, viewGraph, viewSheets, parseFile, rowFills, importedFile, type Files } from './graph.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { componentCss, STYLE_SUFFIX, styleGroups, styleOrder, writeStyles, quietLogger } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
@@ -142,7 +142,10 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (src.extension === '.tscl') throw new Error('clarusjs: .tscl files are compiled directly; a source needs its own extension')
     }
     // #2120: template engines, for server views
+    const engineFor = new Map<string, string>()
     options.engines?.forEach((e, i) => {
+      if (engineFor.has(e.extension)) throw new Error(`clarusjs: engines lists ${e.extension} twice (${engineFor.get(e.extension)} and ${e.module}): one engine renders an extension`)
+      engineFor.set(e.extension, e.module)
       if (!/^\.[\w-]+$/.test(e.extension)) throw new Error(`clarusjs: an engine extension must look like ".ejs", got "${e.extension}"`)
       if (e.extension === '.tscl') throw new Error('clarusjs: .tscl files are compiled directly; an engine needs its own extension')
       if (sources.some((s) => s.extension === e.extension)) throw new Error(`clarusjs: ${e.extension} is a page source's extension; an engine needs its own`)
@@ -502,8 +505,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         }
         finding.done(`${islands} of ${components.length} components`)
         // Client routes: each page's render function for the browser (the router was added above).
-        // Stylesheets imported by pages and components: each goes through Vite's CSS pipeline as its own entry.
-        for (const sheet of new Set([...graph.values()].flatMap((p) => p.css))) {
+        // Stylesheets imported by pages and components: each goes through Vite's CSS pipeline as its own entry. Those
+        // only views import too (#2122 review): renderDocument() inlines them, and the files they link must be built.
+        for (const sheet of new Set([...[...graph.values()].flatMap((p) => p.css), ...viewSheets(appRoot, files, aliases)])) {
           if (!existsSync(sheet)) {
             // #2097: at the @import that names it, as check reports it
             for (const file of new Set([...files.pages(appRoot), ...[...graph.values()].flatMap((p) => p.components)])) {

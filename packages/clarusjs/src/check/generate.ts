@@ -1181,7 +1181,7 @@ export function viewsDeclaration(views: { file: string; source: string; parsed?:
     entries.push(`    ${JSON.stringify(file.replace(/^src\//, '').replace(/\.[^./]+$/, ''))}: ${ns}.Inputs`)
   })
   // an engine's template declares no inputs: its data is any object (#2120)
-  for (const file of options.templates ?? []) entries.push(`    ${JSON.stringify(file.replace(/^src\//, '').replace(/\.[^./]+$/, ''))}: Record<string, unknown>`)
+  for (const file of options.templates ?? []) entries.push(`    ${JSON.stringify(file.replace(/^src\//, '').replace(/\.[^./]+$/, ''))}: object`)
   lines.splice(1, 0, ...[...modules].map(([from, alias]) => `import * as ${alias} from ${JSON.stringify(from)}`))
   lines.push("declare module 'clarusjs/views' {", '  interface Views {', ...entries, '  }', '}', 'export {}', '')
   return lines.join('\n')

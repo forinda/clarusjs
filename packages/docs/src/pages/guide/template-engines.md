@@ -75,7 +75,7 @@ export default definePlugin({
 })
 ```
 
-Two engines for one extension, or an engine on `.tscl` or a page source's extension, is an error.
+The app's engine for an extension wins over a plugin's. Two plugins adding one extension, an extension listed twice in `engines`, or an engine on `.tscl` or a page source's extension, is an error.
 
 ## Types
 
@@ -86,5 +86,5 @@ Two engines for one extension, or an engine on `.tscl` or a page source's extens
 - **Escaping is the engine's.** clarusjs inserts what the engine returns as it is. EJS's `<%= %>` and Handlebars' `{{ }}` escape; `<%- %>` and `{{{ }}}` don't, so keep those for your own HTML.
 - **Never render a name or a template from request data.** An engine runs the code in its templates.
 - **Server code only.** Pages and components stay `.tscl`: islands, routing and the page's HTML depend on it.
-- **The engine's library is yours.** It's bundled into the server. EJS uses Node's `fs` and `path`, so on Cloudflare Workers pick a pure one, such as Handlebars or Mustache.
+- **The engine's library is yours,** and the built server imports it from `node_modules` where it runs: put it in `dependencies`. The Vercel and Cloudflare adapters bundle the server with its dependencies instead. EJS uses Node's `fs` and `path`, so on Cloudflare Workers pick a pure one, such as Handlebars or Mustache.
 - `vite build` and `clarusjs check` warn when an engine has no templates under `src/`, and when a template is in a page folder.
