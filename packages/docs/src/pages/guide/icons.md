@@ -80,7 +80,18 @@ The demo's map is a `const` in its `<script>`; in a list, the item names the key
 ```
 
 - **It's the `@if` you'd write:** one branch per icon in the map, each drawn at build time, so a typo in the map is a build error. A key that isn't in the map draws nothing.
-- **The map** is an object literal on the tag, or a top-level `const` of the component's own `<script>` (`as const` is fine). Its values are `'set:name'` strings. An imported map can't be read at build time. A script statement makes a component an island, so in a component without state, write the map on the tag.
+- **The map** is an object literal on the tag, or a top-level `const` of the component's own `<script>` (`as const` is fine). Its values are `'set:name'` strings. An imported map can't be read at build time. The `const` is read when the site builds, so it doesn't make a component an island: one without state still ships no JavaScript {since=0.45.0}.
+- **Without state, it stays HTML:** this status badge takes its key as a prop, so it ships no JavaScript.
+
+  ```tscl
+  <script lang="ts">
+    const { status } = defProps<{ status: 'ok' | 'warn' | 'down' }>()
+    const STATUS = { ok: 'lucide:circle-check', warn: 'lucide:triangle-alert', down: 'lucide:circle-x' } as const
+  </script>
+  <span><icon [name]="status" [map]="STATUS" /> {{ status }}</span>
+  ```
+
+  <p><icon-map-static status="ok" /><icon-map-static status="warn" /><icon-map-static status="down" /></p>
 - **`clarusjs check` types `[name]`** against the map's keys: a value that may not be one is an error at `[name]`. Give a state its keys' type, `state<'overview' | 'vendors'>('overview')`.
 - **In an island,** only the map's icons ride in its JavaScript.
 

@@ -8,7 +8,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, hoistsVar, scriptDeclarations, checkServerGlobals, importedAs, lensesOfState, sharedStore, exprKind, firstStatement, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, useIds, type Signals } from './script.ts'
+import { parseScript, analyzeScript, hoistsVar, scriptDeclarations, checkServerGlobals, importedAs, lensesOfState, sharedStore, exprKind, firstStatement, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, useIds, type Signals } from './script.ts'
 import { propLocal } from './shared.ts'
 
 /** An expression without the parentheses around it: `( (i) )` is `i` (a name in parentheses is the same key). */
@@ -150,7 +150,10 @@ export function islandReason(parsed: ParsedFile, file: string, source: string): 
   if (parsed.script) {
     const split = splitImports(parsed.script.code, file, source, parsed.script.start)
     // const id = useId() only names ids (#1526): the server makes them, and a component with nothing else ships nothing.
-    const body = useIds(split.imports.map((x) => x.text), split.body).reduce((b, n) => b.slice(0, n.start) + ' '.repeat(n.end - n.start) + b.slice(n.end), split.body)
+    // An <icon [map]>'s const is read at build time (#2134): a declaration too.
+    const blank = (b: string, n: { start: number; end: number }) => b.slice(0, n.start) + ' '.repeat(n.end - n.start) + b.slice(n.end)
+    const ids = useIds(split.imports.map((x) => x.text), split.body).reduce(blank, split.body)
+    const body = mapConsts(parsed, ids).reduce(blank, ids)
     const first = hasStatements(body) ? firstStatement(body) : undefined
     if (first !== undefined) return { because: 'script', detail: 'code in its <script>', at: at(parsed.script.start + first) }
     const ev = parsed.events[0]
@@ -160,6 +163,29 @@ export function islandReason(parsed: ParsedFile, file: string, source: string): 
   }
   const model = parsed.inputs.find((i) => i.model)
   return model ? { because: 'model', detail: `model ${model.name}`, at: at(model.start) } : undefined
+}
+
+/**
+ * #2134: the top-level `const NAME = { … }` statements (`as const` and `satisfies` too) of a script body whose every
+ * name an `<icon [map]="NAME">` reads: iconMap() reads them at build time, so they are declarations, not code.
+ */
+type N = { type: string; start: number; end: number; [k: string]: any } // ESTree
+function mapConsts(parsed: ParsedFile, body: string): { start: number; end: number }[] {
+  const maps = new Set<string>()
+  const walk = (nodes: TemplateNode[]): void => {
+    for (const n of nodes) {
+      if (n.type === 'element' && n.tag === 'icon') for (const a of n.attrs) if (a.name === 'map' && a.kind === 'prop') maps.add(a.expr.trim())
+      walk(n.type === 'element' || n.type === 'fill' ? n.children : n.type === 'if' ? n.branches.flatMap((b) => b.children) : n.type === 'for' ? [...n.children, ...(n.empty ?? [])] : n.type === 'await' ? awaitLists(n).flat() : [])
+    }
+  }
+  walk(parsed.nodes)
+  if (!maps.size || parsed.imports.some((i) => i.name === 'icon')) return []
+  const literal = (e: N | null | undefined): boolean => e?.type === 'ObjectExpression' || (!!e && /^TS(As|Satisfies)Expression$/.test(e.type) && literal(e.expression))
+  try {
+    return (parseScript(body).body as N[]).filter((st) => st.kind === 'const' && (st.declarations as N[]).every((d) => maps.has(d.id.name) && literal(d.init)))
+  } catch {
+    return [] // the compiler reports it
+  }
 }
 
 /** The first thing in a template that needs the browser: an event or two-way binding, [use], [engine], or a transition. */

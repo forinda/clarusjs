@@ -2,6 +2,7 @@
 import { expect, test } from 'vitest'
 import { checkIcons, compile, parse, ClarusError, type CompileOptions } from '../../src/compiler/index.ts'
 import { importCode } from '../helpers.ts'
+import { isIsland } from '../../src/compiler/ir.ts'
 
 const ICONS: Record<string, { body: string; width: number; height: number; left: number; top: number }> = {
   'test:rocket': { body: '<path d="M1 1"/>', width: 24, height: 24, left: 0, top: 0 },
@@ -186,4 +187,21 @@ test('#1669 review: only the names a pattern binds hide a [map] name, not its pr
   const run = (body: string) => () => compile(`${script}${body}`, { file: 'c.tscl', target: 'server', icon, scope: 'x', clientUrl: '/c.js' })
   expect(run(`<list>@slot('row', { ICONS: row }) {<p><icon [name]="row" [map]="ICONS" /></p>}</list>`)).not.toThrow()
   expect(run(`<list>@slot('row', { ICONS }) {<p><icon [name]="'home'" [map]="ICONS" /></p>}</list>`)).toThrow(/\[map\] "ICONS" is also a name/)
+})
+
+test('#2134: a const only an <icon [map]> reads keeps a component stateless; other code, or a map that is not only literals, still makes an island', () => {
+  const island = (script: string, template = '<icon [name]="kind" [map]="ICONS" />') =>
+    isIsland(parse(`<script lang="ts">\n  const { kind } = defProps<{ kind: 'a' | 'b' }>()\n${script}\n</script>\n${template}\n`, 'x.tscl'), 'x.tscl', '')
+  expect(island("  const ICONS = { a: 'test:rocket', b: 'test:star' }")).toBe(false)
+  expect(island("  const ICONS = { a: 'test:rocket', b: 'test:star' } as const")).toBe(false)
+  expect(island("  const ICONS = { a: 'test:rocket', b: 'test:star' } satisfies Record<string, string>")).toBe(false)
+  // the const is code when the template doesn't use it as a map, or shares its statement with another name
+  expect(island("  const ICONS = { a: 'test:rocket', b: 'test:star' }", '<p>{{ kind }}</p>')).toBe(true)
+  expect(island("  const ICONS = { a: 'test:rocket' }, n = Date.now()")).toBe(true)
+  expect(island("  const ICONS = { a: 'test:rocket', b: 'test:star' }\n  console.log(ICONS)")).toBe(true)
+  // a let, or a value worked out, is code
+  expect(island("  let ICONS = { a: 'test:rocket', b: 'test:star' }")).toBe(true)
+  expect(island("  const ICONS = pick()")).toBe(true)
+  // a component of the project's own named icon takes the tag: its [map] is a prop like any other
+  expect(isIsland(parse("@import icon from './my-icon.tscl'\n<script lang=\"ts\">\n  const ICONS = { a: 'x' }\n</script>\n<icon [map]=\"ICONS\" />\n", 'x.tscl'), 'x.tscl', '')).toBe(true)
 })

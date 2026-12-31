@@ -1,0 +1,7 @@
+{{-- #2134: a top-level const that only an <icon [map]> reads is read at build time: the component stays stateless. --}}
+<script lang="ts">
+  const { kind } = defProps<{ kind: 'launch' | 'fav' }>()
+  const ICONS = { launch: 'test:rocket', fav: 'test:star' } as const
+</script>
+
+<span class="nav-icon"><icon [name]="kind" [map]="ICONS" /></span>
