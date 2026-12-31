@@ -46,5 +46,14 @@ test("and through the app's resolve.alias", async () => {
 test('a specifier that resolves nowhere names the contract and says how it is loaded', async () => {
   const root = site({ 'src/env.ts': "import { defineEnv } from 'clarusjs/env'\nimport { POOL } from '#nowhere/defaults'\nexport const env = defineEnv({ server: {} })\nvoid POOL\n" })
   await expect(loadContracts([{ owner: 'app', module: resolve(root, 'src/env.ts') }], root)).rejects.toThrow(
-    /^couldn't load the env contract src\/env\.ts \(app\): .*#nowhere\/defaults.*\. It's loaded before Vite's module graph, with the project's tsconfig paths and resolve\.alias/s)
+    /^couldn't load the env contract src\/env\.ts \(app\): .*#nowhere\/defaults.*\. It's loaded before Vite's module graph, with the app's aliases \(the paths of the project's own tsconfig\.json \(not one it extends\) and resolve\.alias\)/s)
 }, 60_000)
+
+test("review: paths a tsconfig inherits (extends) fail at the contract, naming it, as the app's own imports don't see them either", async () => {
+  const root = site({ ...files,
+    'tsconfig.base.json': JSON.stringify({ compilerOptions: { baseUrl: '.', paths: { '#base/*': ['./src/common/*'] } } }),
+    'tsconfig.json': JSON.stringify({ extends: './tsconfig.base.json' }),
+    'src/env.ts': "import { defineEnv, v } from 'clarusjs/env'\nimport { POOL } from '#base/defaults'\nexport const env = defineEnv({ server: { T_2129_POOL: v.number().default(POOL) } })",
+  })
+  await expect(createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ env: './src/env.ts' })] })).rejects.toThrow(/couldn't load the env contract src\/env\.ts \(app\): .*#base\/defaults.*the paths of the project's own tsconfig\.json \(not one it extends\)/s)
+}, 120_000)

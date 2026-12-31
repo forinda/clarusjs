@@ -32,7 +32,7 @@ env.server.POOL_SIZE  // number, from clarusjs-db's contract
 env.server.MODE       // 'test' | 'live'
 ```
 
-The plugin loads the contract itself, before Vite's module graph: it imports through the project's tsconfig `paths` and the app's `resolve.alias` (`import { isProd } from '@/common/env'`), extensionless as anywhere else, but no other Vite plugin runs on it {since=0.45.0}. An import that doesn't resolve fails the build naming the contract. `clarusjs check` reads the tsconfig `paths` but not `resolve.alias`.
+The plugin loads the contract itself, before Vite's module graph: it imports through the app's aliases, as its other modules do: the `paths` of the project's own `tsconfig.json` (not one it `extends`) and `resolve.alias` (`import { isProd } from '@/common/env'`), extensionless as anywhere else, but no other Vite plugin runs on it {since=0.45.0}. An import that doesn't resolve fails the build naming the contract. `clarusjs check` reads the tsconfig `paths` but not `resolve.alias`.
 
 ## defineEnv()
 

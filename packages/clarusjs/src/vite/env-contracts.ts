@@ -23,16 +23,17 @@ export async function loadContracts(list: ContractModule[], root: string, alias?
   const file = resolve(root, `.clarusjs/env-contracts-${createHash('sha256').update(code).digest('hex').slice(0, 12)}.mjs`)
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, code)
-  // Outside Vite's module graph, so no other plugin runs on them; the project's tsconfig paths and the app's
-  // resolve.alias do apply (#2129), so a contract imports the app's helpers as every other module does.
+  // Outside Vite's module graph, so no other plugin runs on them; the app's aliases (its tsconfig paths and
+  // resolve.alias, as the plugin passes them) do apply (#2129), so a contract imports the app's helpers as every other
+  // module does.
   let module: { default: { default?: unknown; env?: unknown }[] }
   try {
-    ({ module } = await runnerImport<typeof module>(file, { root, configFile: false, logLevel: 'silent', resolve: { tsconfigPaths: true, ...(alias ? { alias } : {}) } }))
+    ({ module } = await runnerImport<typeof module>(file, { root, configFile: false, logLevel: 'silent', resolve: alias ? { alias } : {} }))
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e)
     const named = list.filter(({ module: m }) => why.includes(m)) // the importer, when the error names it
     const which = (named.length ? named : list).map(({ owner, module: m }) => `${relative(root, m).replace(/\\/g, '/')} (${owner})`).join(', ')
-    throw new Error(`couldn't load the env contract ${which}: ${why}. It's loaded before Vite's module graph, with the project's tsconfig paths and resolve.alias but no other plugin`, { cause: e })
+    throw new Error(`couldn't load the env contract ${which}: ${why}. It's loaded before Vite's module graph, with the app's aliases (the paths of the project's own tsconfig.json (not one it extends) and resolve.alias) but no other plugin`, { cause: e })
   }
   return list.map(({ owner, module: name }, i) => [owner, contractOf(owner, name, module.default[i]!)])
 }
