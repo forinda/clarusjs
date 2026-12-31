@@ -8,3 +8,4 @@ An `<icon [map]>` can name a map imported from a module, from a component's `<sc
 - `clarusjs check` types `[name]` against the imported map's keys, and the editor reads the map too, unsaved edits included.
 - In dev, editing the map module draws the new icons.
 - New: `iconModule(specifier, fromFile, aliases?)` from `clarusjs/icons`, the compiler's `iconModule` option, and a fifth `iconModule` parameter to `checkIcons()`.
+- `clarusjs check`'s `views.d.ts` now declares an `@import`ed value that an `@input` type names with `typeof` (`@input status: keyof typeof STATUS`), as it already did for a script's imports.

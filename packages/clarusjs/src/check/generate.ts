@@ -1137,9 +1137,13 @@ export function viewsDeclaration(views: { file: string; source: string; parsed?:
     const fromHere = (spec: string) => (spec.startsWith('.') ? `../${joinPath(file.split('/').slice(0, -1).join('/'), spec)}` : options.alias?.(spec) ?? (builtinTilde && spec.startsWith('~/') ? `../src/${spec.slice(2)}` : spec))
     // A value import a script type names with typeof (theme: typeof themeKey): declared by its type, never imported.
     const scriptTypes = [parsed.script, parsed.serverScript].flatMap((s) => (s?.typeDecls ?? []).map((d) => d.text)).join('\n') + parsed.inputs.map((i) => i.type).join('\n')
-    for (const s of [parsed.script, parsed.serverScript]) {
-      if (!s?.ts) continue
-      for (const m of s.code.matchAll(/^\s*import\s+(\{[^}]*\}|\*\s+as\s+[\w$]+|[\w$]+)\s+from\s+(['"])(.+?)\2/gm)) {
+    // ...and a template's @import values (an @input's keyof typeof MAP, #2135), as [clause, , from]
+    const valueImports = [
+      ...[parsed.script, parsed.serverScript].flatMap((s) => (s?.ts ? [...s.code.matchAll(/^\s*import\s+(\{[^}]*\}|\*\s+as\s+[\w$]+|[\w$]+)\s+from\s+(['"])(.+?)\2/gm)] : [])),
+      ...parsed.dataImports.map((d) => ['', d.clause.trim(), '', d.from]),
+    ]
+    {
+      for (const m of valueImports) {
         // import * as theme: typeof theme.themeKey needs the namespace itself
         if (m[1]!.startsWith('*')) {
           const local = m[1]!.replace(/^\*\s+as\s+/, '')
