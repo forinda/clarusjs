@@ -862,7 +862,7 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
 
 /** Whether an expression depends on being in the browser: reads `browser` (the name, not a property of that name), or
  * asks `typeof window` / `typeof document`. ponytail: an alias of either is not seen. */
-export function browserTest(node: unknown, parent?: N, key?: string): boolean {
+function browserTest(node: unknown, parent?: N, key?: string): boolean {
   if (!node || typeof node !== 'object') return false
   if (Array.isArray(node)) return node.some((x) => browserTest(x, parent, key))
   const n = node as N

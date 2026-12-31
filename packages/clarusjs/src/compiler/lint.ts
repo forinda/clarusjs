@@ -5,7 +5,7 @@
 import { ClarusError } from './errors.ts'
 import type { Code } from './codes.ts'
 import { awaitLists, FOR_IMPLICIT, ifBranches, importNames, kebabOf, parse, rootNodes, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
-import { boundNames, browserTest, formName, parseScript, referencesNames, scriptDeclarations, scriptNames, snapshots, splitImports, storeRead, unnotifiedLets } from './script.ts'
+import { boundNames, formName, parseScript, referencesNames, scriptDeclarations, scriptNames, snapshots, splitImports, storeRead, unnotifiedLets } from './script.ts'
 import { deprecatedFactory, OLD, plainName } from './factories.ts'
 import { parseExpressionAt, tokenizer } from 'acorn'
 import { ONE_ROOT, oneRoot, oneRootMessage } from './one-root.ts'
@@ -584,75 +584,131 @@ export const lintRules: LintRuleDef[] = [
     // #2133: a browser-only global the server render reaches is a 500 (ReferenceError) when the page renders, though
     // the build is clean. A component's script runs on the server too, effect() and derived() callbacks included; code
     // under a browser test (if (browser), its early return, &&, ?:) and other functions' bodies (event handlers,
-    // onDispose) don't. ponytail: a function the top level calls is not followed, nor an alias of browser.
+    // onDispose) don't. Names resolve by scope. ponytail: a function the top level calls is not followed, nor an alias
+    // of browser, nor a test through a variable (const ok = browser).
     name: 'browser-global',
     check({ file, source, parsed, report }) {
       const script = parsed.script
       if (!script) return
       let ast: N
       try { ast = parseScript(script.code, file, source, script.start) as N } catch { return } // the compiler says so
-      const own = new Set<string>()
-      const bind = (p: N | null | undefined): void => {
+      const bind = (p: N | null | undefined, into: Set<string>): void => {
         if (!p) return
-        if (p.type === 'Identifier') own.add(p.name)
-        else if (p.type === 'ObjectPattern') p.properties.forEach((x: N) => bind(x.type === 'RestElement' ? x.argument : x.value))
-        else if (p.type === 'ArrayPattern') p.elements.forEach(bind)
-        else if (p.type === 'RestElement') bind(p.argument)
-        else if (p.type === 'AssignmentPattern') bind(p.left)
-        else if (p.type === 'TSParameterProperty') bind(p.parameter)
+        if (p.type === 'Identifier') into.add(p.name)
+        else if (p.type === 'ObjectPattern') p.properties.forEach((x: N) => bind(x.type === 'RestElement' ? x.argument : x.value, into))
+        else if (p.type === 'ArrayPattern') p.elements.forEach((x: N | null) => bind(x, into))
+        else if (p.type === 'RestElement') bind(p.argument, into)
+        else if (p.type === 'AssignmentPattern') bind(p.left, into)
+        else if (p.type === 'TSParameterProperty') bind(p.parameter, into)
       }
-      const declare = (n: unknown): void => {
-        if (!n || typeof n !== 'object') return
-        if (Array.isArray(n)) return n.forEach(declare)
+      // The names a block's own statements declare (let, const, class, function, an import)
+      const lexical = (stmts: N[], into: Set<string>): Set<string> => {
+        for (let d of stmts) {
+          if (/^Export(Named|Default)Declaration$/.test(d?.type) && d.declaration) d = d.declaration
+          if (d?.type === 'VariableDeclaration' && d.kind !== 'var') d.declarations.forEach((x: N) => bind(x.id, into))
+          else if (/^(Class|Function)Declaration$/.test(d?.type) && d.id) into.add(d.id.name)
+          else if (d?.type === 'ImportDeclaration') d.specifiers.forEach((x: N) => into.add(x.local.name))
+        }
+        return into
+      }
+      // A function's (or the script's) var declarations, hoisted out of its blocks but not out of nested functions
+      const hoisted = (n: unknown, into: Set<string>): Set<string> => {
+        if (!n || typeof n !== 'object') return into
+        if (Array.isArray(n)) return n.forEach((x) => hoisted(x, into)), into
         const x = n as N
-        if (x.type === 'VariableDeclarator') bind(x.id)
-        else if (/^(Function|Class)(Declaration|Expression)$/.test(x.type) || x.type === 'ArrowFunctionExpression') { if (x.id) own.add(x.id.name); x.params?.forEach(bind) }
-        else if (/^Import(Default|Namespace)?Specifier$/.test(x.type)) own.add(x.local.name)
-        else if (x.type === 'CatchClause') bind(x.param)
-        for (const k in x) if (k !== 'type') declare(x[k])
+        if (/Function/.test(x.type)) return into
+        if (x.type === 'VariableDeclaration' && x.kind === 'var') x.declarations.forEach((d: N) => bind(d.id, into))
+        for (const k in x) if (k !== 'type') hoisted(x[k], into)
+        return into
       }
-      declare(ast)
-      const not = (t: N) => t.type === 'UnaryExpression' && t.operator === '!' && browserTest(t.argument)
+      // Whether a test, true or false, means the code runs in a browser: browser, typeof window !== 'undefined', !, &&, ||
+      const kind = (t: N): [string, string] | undefined => {
+        if (t.type !== 'BinaryExpression' || !/^[!=]==?$/.test(t.operator)) return
+        const [u, l] = t.left.type === 'UnaryExpression' ? [t.left, t.right] : [t.right, t.left]
+        if (u.type === 'UnaryExpression' && u.operator === 'typeof' && u.argument.type === 'Identifier' && /^(window|document)$/.test(u.argument.name) && l.type === 'Literal' && typeof l.value === 'string') return [t.operator[0]!, l.value]
+      }
+      const when = (t: N | null | undefined, truth: boolean): boolean => {
+        if (!t) return false
+        if (t.type === 'Identifier') return truth && t.name === 'browser'
+        if (t.type === 'UnaryExpression' && t.operator === '!') return when(t.argument, !truth)
+        if (t.type === 'LogicalExpression' && (t.operator === '&&') === truth) return when(t.left, truth) || when(t.right, truth) // true && …: both hold
+        if (t.type === 'LogicalExpression' && t.operator !== '??') return when(t.left, truth) && when(t.right, truth)
+        const k = kind(t)
+        return !!k && (k[1] === 'undefined') === ((k[0] === '!') === truth) // typeof window !== 'undefined' true, === false
+      }
       const exits = (s: N): boolean => s.type === 'ReturnStatement' || s.type === 'ThrowStatement' || (s.type === 'BlockStatement' && s.body.some(exits))
       const seen = new Set<number>()
-      // run: whether the server render runs this code
-      const walk = (node: unknown, run: boolean, parent?: N, key?: string): void => {
+      type Scopes = Set<string>[]
+      // run: whether the server render runs this code; scopes: the names declared around it
+      const walk = (node: unknown, run: boolean, scopes: Scopes, parent?: N, key?: string): void => {
         if (!node || typeof node !== 'object') return
         if (Array.isArray(node)) {
           let on = run
           for (const s of node as N[]) {
-            walk(s, on, parent, key)
-            if (s?.type === 'IfStatement' && not(s.test) && exits(s.consequent)) on = false // if (!browser) return
+            walk(s, on, scopes, parent, key)
+            if (s?.type === 'IfStatement' && when(s.test, false) && exits(s.consequent)) on = false // if (!browser) return
           }
           return
         }
         const n = node as N
-        if (n.type?.startsWith('TS')) return n.expression ? walk(n.expression, run, n, 'expression') : undefined // a type
+        if (n.type?.startsWith('TS')) return n.expression ? walk(n.expression, run, scopes, n, 'expression') : undefined // a type
+        if (n.type === 'ImportDeclaration') return // its export names aren't reads
         if (/^(Function(Declaration|Expression)|ArrowFunctionExpression)$/.test(n.type)) {
-          const called = parent?.type === 'CallExpression' && key === 'arguments' && parent.callee.type === 'Identifier' && /^(effect|derived)$/.test(parent.callee.name)
-          return walk(n.body, run && called, n, 'body')
+          const called = run && parent?.type === 'CallExpression' && key === 'arguments' && parent.callee.type === 'Identifier' && /^(effect|derived)$/.test(parent.callee.name)
+          const own = hoisted(n.body, new Set(n.type === 'FunctionExpression' && n.id ? [n.id.name] : []))
+          n.params.forEach((p: N) => bind(p, own))
+          walk(n.params, called, [...scopes, own], n, 'params') // defaults run when it's called
+          return walk(n.body, called, [...scopes, own], n, 'body')
+        }
+        if (n.type === 'BlockStatement' || n.type === 'StaticBlock') return walk(n.body, run, [...scopes, lexical(n.body, new Set())], n, 'body')
+        if (n.type === 'SwitchStatement') {
+          walk(n.discriminant, run, scopes, n, 'discriminant')
+          return walk(n.cases, run, [...scopes, lexical(n.cases.flatMap((c: N) => c.consequent), new Set())], n, 'cases')
+        }
+        if (n.type === 'CatchClause') {
+          const own = new Set<string>()
+          bind(n.param, own)
+          return walk(n.body, run, [...scopes, own], n, 'body')
+        }
+        if (/^For(In|Of)?Statement$/.test(n.type)) {
+          const d = n.init ?? n.left
+          const own = d?.type === 'VariableDeclaration' && d.kind !== 'var' ? lexical([d], new Set()) : new Set<string>()
+          for (const k of ['init', 'test', 'update', 'left', 'right', 'body']) walk(n[k], run, [...scopes, own], n, k)
+          return
+        }
+        if (n.type === 'ClassBody') {
+          for (const m of n.body as N[]) {
+            if (m.computed) walk(m.key, run, scopes, m, 'key')
+            // an instance field's value runs at new, a method when called: a static field's and a static block run now
+            if (m.type === 'StaticBlock' || (m.type === 'PropertyDefinition' && m.static)) walk(m.type === 'StaticBlock' ? m : m.value, run, scopes, m, 'value')
+          }
+          return
         }
         if (n.type === 'IfStatement' || n.type === 'ConditionalExpression') {
-          walk(n.test, run, n, 'test')
-          walk(n.consequent, run && !(browserTest(n.test) && !not(n.test)), n, 'consequent')
-          return walk(n.alternate, run && !not(n.test), n, 'alternate')
+          walk(n.test, run, scopes, n, 'test')
+          walk(n.consequent, run && !when(n.test, true), scopes, n, 'consequent')
+          return walk(n.alternate, run && !when(n.test, false), scopes, n, 'alternate')
         }
         if (n.type === 'LogicalExpression') {
-          walk(n.left, run, n, 'left')
-          const guarded = n.operator === '&&' ? browserTest(n.left) && !not(n.left) : n.operator === '||' && not(n.left)
-          return walk(n.right, run && !guarded, n, 'right')
+          walk(n.left, run, scopes, n, 'left')
+          const guarded = (n.operator === '&&' && when(n.left, true)) || (n.operator === '||' && when(n.left, false))
+          return walk(n.right, run && !guarded, scopes, n, 'right')
         }
         if (n.type === 'UnaryExpression' && n.operator === 'typeof' && n.argument.type === 'Identifier') return
         if (n.type === 'Identifier') {
-          if (!run || !SERVERLESS.has(n.name) || own.has(n.name) || seen.has(n.start)) return
+          if (!run || !SERVERLESS.has(n.name) || scopes.some((s) => s.has(n.name)) || seen.has(n.start)) return
           if ((parent?.type === 'MemberExpression' && key === 'property' && !parent.computed) || (/^(Property|MethodDefinition|PropertyDefinition)$/.test(parent?.type ?? '') && key === 'key' && !parent!.computed)) return
           seen.add(n.start)
           return report(script.start + n.start, `${n.name} doesn't exist on the server, and a component's script runs in the server render too (effect() and derived() included): put it under if (browser), with browser from clarusjs/runtime, or in an event handler`)
         }
-        if (n.type === 'Property' && n.shorthand) return walk(n.value, run, n, 'value')
-        for (const k in n) if (k !== 'type' && k !== 'typeAnnotation' && k !== 'returnType' && k !== 'typeParameters' && k !== 'label') walk(n[k], run, n, k)
+        if (n.type === 'Property' && n.shorthand) return walk(n.value, run, scopes, n, 'value')
+        for (const k in n) if (k !== 'type' && k !== 'typeAnnotation' && k !== 'returnType' && k !== 'typeParameters' && k !== 'label') walk(n[k], run, scopes, n, k)
       }
-      walk(ast.body, true, ast, 'body')
+      // The component's own names (defProps(), defContext(), defAttrs()), which parsing takes out of the script
+      const own = new Set([...parsed.inputs, ...parsed.contexts].map((i) => i.name))
+      if (parsed.props) own.add(parsed.props.name)
+      if (parsed.attrs) own.add(parsed.attrs.name)
+      walk(ast.body, true, [hoisted(ast.body, lexical(ast.body, own))], ast, 'body')
     },
   },
   {

@@ -879,3 +879,22 @@ test('#2133 browser-global: a browser-only global the server render reaches, out
   expect(lint("<script lang=\"ts\">\n  let w = state(window.innerWidth)\n</script>\n<p>{{ w }}</p>\n", file, { 'browser-global': 'error' })[0]?.severity).toBe('error')
   expect(at('  // {{-- clarusjs-ignore browser-global --}}\n  document.title')).toEqual([])
 })
+
+test('#2133 review: browser-global resolves names by scope, reads guard polarity, and skips what the render does not run', () => {
+  const at = (body: string) => lint(`<script lang="ts">\n  import { browser } from 'clarusjs/runtime'\n${body}\n</script>\n<p>x</p>\n`, file).filter((m) => m.rule === 'browser-global').map((m) => `${m.line}:${m.column}`)
+  // a component's own names, which parsing takes out of the script
+  expect(at('  const { location } = defProps<{ location: string }>()\n  console.log(location)')).toEqual([])
+  // a parameter, block binding or catch parameter hides the global only inside its scope
+  expect(at('  function handler(document: Document) { return document.title }\n  document.title')).toEqual(['4:3'])
+  expect(at("  { const window = 1; window }\n  try {} catch (history) { history }\n  window")).toEqual(['5:3'])
+  expect(at('  var location = 1\n  location')).toEqual([])
+  // a default of a callback the render calls runs too
+  expect(at('  const w = derived((value = window.innerWidth) => value)')).toEqual(['3:30'])
+  // a test that lets the server through guards nothing
+  expect(at("  if (typeof window === 'undefined') document.title")).toEqual(['3:38'])
+  expect(at('  let on = false\n  if (!browser || on) document.title\n  on || window.close()')).toEqual(['4:23', '5:9'])
+  expect(at("  if (typeof window === 'undefined') {} else document.title\n  if (browser && on) document.title\n  let on = true")).toEqual([])
+  // an import's export name; an instance field (runs at new, not at the class)
+  expect(at("  import { document as doc } from './safe.js'\n  doc.title")).toEqual([])
+  expect(at('  class Widget { title = document.title; static w = window.name }')).toEqual(['3:53'])
+})
