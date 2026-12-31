@@ -206,3 +206,38 @@ test('review: the inner answer a hook replaces, or throws after, is cancelled (a
   await new Promise((r) => setTimeout(r, 0))
   expect(cancelled.sort()).toEqual(['a', 'b', 'c'])
 })
+
+test('review: a hook that gives up on next() (a timeout) answers at once, though the inner answer never comes', async () => {
+  const site = createHandler(
+    { '/src/pages/index.tscl': async () => ({ render: () => 'x' }) },
+    {
+      arounds: { '/src/pages/t/+around.ts': async () => ({ around: (_: unknown, next: () => Promise<Response>) => { void next(); return new Response('timed out', { status: 504 }) } }) },
+      endpoints: { '/src/pages/t/api.ts': async () => ({ GET: () => new Promise<Response>(() => {}) }) },
+    },
+  )
+  const r = await site.fetch(new Request('https://x.test/t/api'))
+  expect(r.status).toBe(504)
+  expect(await r.text()).toBe('timed out')
+})
+
+test("review: an inner answer that fails after a hook gave up on it is no unhandled rejection", async () => {
+  const unhandled: unknown[] = []
+  const on = (e: unknown) => unhandled.push(e)
+  process.on('unhandledRejection', on)
+  try {
+    const site = createHandler(
+      { '/src/pages/index.tscl': async () => ({ render: () => 'x' }) },
+      {
+        arounds: { '/src/pages/f/+around.ts': async () => ({ around: (_: unknown, next: () => Promise<Response>) => { void next(); return new Response('gave up', { status: 504 }) } }) },
+        // in dev an endpoint's error is thrown (for the dev server to show): the inner answer rejects, late
+        endpoints: { '/src/pages/f/api.ts': async () => ({ GET: async () => { await new Promise((r) => setTimeout(r, 10)); throw new Error('failed late') } }) },
+        dev: true,
+      },
+    )
+    const quiet = console.error
+    console.error = () => {}
+    try { expect((await site.fetch(new Request('https://x.test/f/api'))).status).toBe(504) } finally { setTimeout(() => { console.error = quiet }, 100) }
+    await new Promise((r) => setTimeout(r, 100))
+    expect(unhandled).toEqual([])
+  } finally { process.off('unhandledRejection', on) }
+})

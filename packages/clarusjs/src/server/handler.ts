@@ -876,13 +876,20 @@ export function createHandler(
       const key = keys[i]!
       let answer: unknown
       let inside: Promise<Response> | undefined // next() called twice gives the one answer
+      let given: Response | undefined // that answer, once it came: never waited for here (a hook may time it out)
       // The inner answer a hook doesn't send (it threw, or sent its own) is cancelled, as handle()'s is (#2001): an
       // event stream behind it stops. Unless something reads it (locked: a stream of the hook's that wraps it).
       const drop = () => void inside?.then((r) => { if (r.body && !r.body.locked) r.body.cancel().catch(() => {}) }, () => {})
       try {
         const mod = await arounds[key]!()
         if (typeof mod.around !== 'function') throw new Error('it exports no function named around')
-        answer = await timed('around', key.slice(1), () => mod.around!({ ...context, url: context.url }, () => (inside ??= step(i + 1))))
+        answer = await timed('around', key.slice(1), () => mod.around!({ ...context, url: context.url }, () => {
+          if (!inside) {
+            inside = step(i + 1).then((r) => (given = r))
+            inside.catch(() => {}) // a hook that doesn't wait for it: its failure isn't an unhandled rejection
+          }
+          return inside
+        }))
       } catch (err) {
         drop()
         if ((err as Error)?.message?.startsWith(`${key.slice(1)}: `) || failures.has(err as never)) throw err
@@ -892,10 +899,9 @@ export function createHandler(
         drop()
         throw new Error(`${key.slice(1)}: around() returned ${JSON.stringify(answer) ?? typeof answer}: return the Response next() gives, or one of your own`)
       }
-      const given = inside && (await inside.catch(() => undefined))
-      if (!given || answer === given) return answer
+      if (!inside || answer === given) return answer
       if (!answer.body) return drop(), answer
-      if (answer.body === given.body) return answer
+      if (answer.body === given?.body) return answer
       // The hook's own body may read the inner one late (a stream whose pull() takes it): dropped once it's sent
       const reader = answer.body.getReader()
       const body = new ReadableStream<Uint8Array>({
