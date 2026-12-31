@@ -782,7 +782,7 @@ export function createHandler(
     for (const dir of folderChain(file, folders).reverse()) if (folderLimits.has(dir)) return folderLimits.get(dir)
     return folderOf(file, folders)?.bodyLimit
   }
-  options = { ...options, data: detached(options.data), guards: detached(options.guards), componentData: detached(options.componentData), endpoints: detached(options.endpoints) }
+  options = { ...options, data: detached(options.data), guards: detached(options.guards), arounds: detached(options.arounds), componentData: detached(options.componentData), endpoints: detached(options.endpoints) }
   // Static routes first, then dynamic ones with more fixed segments first: /users/new beats /users/[id] (byOrder).
   const routes: Route[] = Object.entries(pages)
     .filter(([file]) => isPageFile(file))
@@ -1329,17 +1329,11 @@ export function createHandler(
         // Its folders' guards first (#457), per request like the endpoint.
         try {
           // A prerendered one (#872) is built once, a public file: under a guard it fails, in dev too, as a static page does.
-          const context = { request, params: found.params, cookies, locals, url: new URL(request.url), platform: platforms.get(request), fetch: fetchFor(request) }
-          const stop = inside ? undefined : await guarded(found.route.file, built(found.route), context)
+          const stop = inside ? undefined : await guarded(found.route.file, built(found.route), { request, params: found.params, cookies, locals, url: new URL(request.url), platform: platforms.get(request), fetch: fetchFor(request) })
           if (stop) {
             visitor.only = true
             // As callEndpoint() answers HEAD: the guard's answer without its body.
             return request.method === 'HEAD' ? new Response(null, stop) : stop
-          }
-          // Its folders' +around.ts (#2127), around the rest: this same answer again, inside them
-          if (!inside) {
-            const wrapped = await arounded(found.route.file, built(found.route), context, () => answer(request, cookies, locals, visitor, false, true))
-            if (wrapped) return wrapped
           }
         } catch (err) {
           await report(err, request, locals)
@@ -1363,6 +1357,23 @@ export function createHandler(
         // A write from another site never reaches the endpoint: the trace names the check (#2121)
         const refused = refusedWrite(found.route.file, mod, request, options)
         if (refused) return timed('csrf', found.route.file, () => refused)
+        // Its folders' +around.ts (#2127), after the guards and the cross-site write check (a hook may count or spend):
+        // this same answer again, inside them. Answered by a hook alone, it's the visitor's, as a guard's answer is.
+        if (!inside) {
+          let reached = false
+          let wrapped: Response | undefined
+          try {
+            wrapped = await arounded(found.route.file, built(found.route), context, () => { reached = true; return answer(request, cookies, locals, visitor, false, true) })
+          } catch (err) {
+            await report(err, request, locals)
+            if (options.dev) throw err
+            return failure((err as Error).message, err)
+          }
+          if (wrapped) {
+            if (!reached) visitor.only = true
+            return request.method === 'HEAD' && !reached ? new Response(null, wrapped) : wrapped
+          }
+        }
         const response = await timed('endpoint', found.route.file, () => callEndpoint(found.route.file, mod, context, { ...options, report }))
         if (response) return response
       }
@@ -1470,6 +1481,13 @@ export function createHandler(
         if (stop) return errored(stop)
         // Its folders' +around.ts (#2127), after the guards, around the rest: this same answer again, inside them
         if (!inside && !statusPage && !publicShell) {
+          // A cross-site write is refused before the hooks (#2127 review): a hook may count or spend
+          const loadFile = `/${found.route.file.replace(/\.[^./]+$/, '.load.ts')}`
+          if (request.method === 'POST' && data[loadFile]) {
+            const m = await data[loadFile]!()
+            const refused = typeof m.POST === 'function' ? refusedWrite(loadFile.slice(1), { POST: m.POST, csrf: m.csrf }, request, options) : undefined
+            if (refused) return timed('csrf', loadFile.slice(1), () => refused)
+          }
           const wrapped = await arounded(found.route.file, mode !== 'server' && !perData, { params: found.params, locals, request: pageRequest, cookies, url, platform: platforms.get(request), fetch: fetchFor(request) }, () => answer(request, cookies, locals, visitor, false, true))
           if (wrapped) return wrapped
         }

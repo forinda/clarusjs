@@ -107,3 +107,43 @@ test('an around over a route built once is an error naming it; one returning no 
   expect((await bad.fetch(new Request('https://x.test/a'))).status).toBe(500)
   expect(String(errors[0] ?? '')).toMatch(/src\/pages\/a\/\+around\.ts: around\(\) returned "nope": return the Response next\(\) gives, or one of your own/)
 })
+
+test('review: a cross-site POST, to an endpoint or a page, is refused before any around hook runs', async () => {
+  const ran: string[] = []
+  const site = createHandler(
+    { '/src/pages/w/index.tscl': async () => ({ render: () => 'w' }) },
+    {
+      modes: { '/w': 'server', '/w/*': 'server' },
+      data: { '/src/pages/w/index.load.ts': async () => ({ load: () => ({}), POST: () => new Response('posted') }) },
+      arounds: { '/src/pages/w/+around.ts': async () => ({ around: (_: unknown, next: () => Promise<Response>) => { ran.push('around'); return next() } }) },
+      endpoints: { '/src/pages/w/api.ts': async () => ({ POST: () => new Response('done') }) },
+      site: { url: 'https://x.test' },
+    },
+  )
+  const cross = (path: string) => site.fetch(new Request(`https://x.test${path}`, { method: 'POST', headers: { origin: 'https://evil.test', 'content-type': 'application/x-www-form-urlencoded' }, body: 'a=1' }))
+  expect((await cross('/w/api')).status).toBe(403)
+  expect((await cross('/w')).status).toBe(403)
+  expect(ran).toEqual([])
+})
+
+test("review: an endpoint answered by a hook alone is the visitor's: private, no-store", async () => {
+  const site = createHandler(
+    { '/src/pages/index.tscl': async () => ({ render: () => 'x' }) },
+    {
+      arounds: { '/src/pages/q/+around.ts': async () => ({ around: () => new Response('too many', { status: 429 }) }) },
+      endpoints: { '/src/pages/q/api.ts': async () => ({ GET: () => Response.json({ public: true }) }) },
+    },
+  )
+  const r = await site.fetch(new Request('https://x.test/q/api'))
+  expect(r.status).toBe(429)
+  expect(r.headers.get('cache-control')).toBe('private, no-store')
+})
+
+test("review: a store a +around.ts module sets as it loads is everyone's", async () => {
+  const site = createHandler(
+    { '/src/pages/s/index.tscl': async () => ({ render: () => 's' }) },
+    { modes: { '/s': 'server' }, arounds: { '/src/pages/s/+around.ts': () => import('../fixtures/stores/around-store.ts') as never } },
+  )
+  expect((await site.fetch(new Request('https://x.test/s'))).headers.get('x-mode')).toBe('loaded')
+  expect((await site.fetch(new Request('https://x.test/s'))).headers.get('x-mode')).toBe('loaded')
+})
