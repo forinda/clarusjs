@@ -1,7 +1,7 @@
 // sitemap.xml for the built static pages, with each page's last change from git (one `git log` for all of them).
 import { execFileSync } from 'node:child_process'
 import { readFileSync, realpathSync, statSync } from 'node:fs'
-import { basename, dirname, resolve } from 'node:path'
+import { dirname, relative, resolve, sep } from 'node:path'
 import { basePath } from '../server/head.ts'
 
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -28,35 +28,41 @@ function ignoredRevs(cwd: string): string[] {
  * Newest commit time (unix seconds) of every file under `dir` that git knows, by absolute path. One `git log` lists
  * commits newest first with what each changed, so a file's first change seen is its last (#2132): a commit listed in
  * .git-blame-ignore-revs changes no date (a file it adds is still dated by it), and a pure rename keeps the content's
- * date. A `dir` behind a symlink (a workspace package in node_modules) is read where it really is, keyed by `dir`'s
- * path. Not a git repository (or no git): an empty map.
+ * date. The whole tree's history is read, so a file moved into `dir` unchanged keeps the date it had outside. A `dir`
+ * behind a symlink (a workspace package in node_modules) is read where it really is, keyed by `dir`'s path. Not a git
+ * repository (or no git): an empty map. ponytail: one log of every commit and path (0.2 s for 5,000 commits here); a
+ * history too big for it can be scoped to the folder again, losing what came in from outside.
  * @internal clarusjs's own build and server code call this; apps don't.
  */
 export function gitDates(root: string, dir: string): Map<string, number> {
   const dates = new Map<string, number>()
   // `dir` may be one file too (the docs site dates its changelog so): its folder is read, for that file only
   let shown = resolve(root, dir)
-  let only = '.'
   let real: string
+  let file: string | undefined
+  let top: string
   let log: string
   try {
     real = realpathSync(shown)
     if (!statSync(real).isDirectory()) {
-      only = basename(real)
+      file = real
       real = dirname(real)
       shown = dirname(shown)
     }
+    top = realpathSync(git(real, ['rev-parse', '--show-toplevel']).trim())
     // -z: file names exactly as they are (git quotes non-ASCII names otherwise), each ended by NUL; \x01 starts a
-    // commit. -M: renames as R<score> old new, 100 when the content is the same.
-    log = git(real, ['log', '--format=%x01%H %ct', '-z', '--name-status', '-M', '--relative', '--', only])
+    // commit. -M: renames as R<score> old new, 100 when the content is the same. Paths from the top of the tree.
+    log = git(top, ['log', '--format=%x01%H %ct', '-z', '--name-status', '-M'])
   } catch {
     return dates
   }
   const ignored = ignoredRevs(real)
   const later = new Map<string, string>() // a path older commits name → the path it has now (renamed since)
   const date = (path: string, time: number) => {
-    const now = later.get(path) ?? path
-    for (const key of [resolve(shown, now), resolve(real, now)]) if (!dates.has(key)) dates.set(key, time)
+    const at = resolve(top, later.get(path) ?? path)
+    if (file ? at !== file : !at.startsWith(real + sep)) return // outside what was asked for
+    const own = relative(real, at)
+    for (const key of [resolve(shown, own), at]) if (!dates.has(key)) dates.set(key, time)
   }
   for (const commit of log.split('\x01').slice(1)) {
     const [head = '', ...parts] = commit.split('\0').map((p) => p.replace(/^\n+/, ''))

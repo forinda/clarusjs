@@ -112,3 +112,17 @@ test('review: one file, not a folder, is dated too (the docs site dates its chan
   expect(dates.get(file)).toBe(at('2024-01-01T00:00:00Z'))
   expect(dates.has(resolve(root, 'pkg/other.md'))).toBe(false)
 }, 30_000)
+
+test('review: a file moved unchanged into the folder (or the one file asked for) keeps the date it had outside', () => {
+  const { root, w, commit } = repo()
+  w('old/location.md', 'content'); w('pages/other.md', 'o'); commit('one', '2024-01-01T00:00:00Z')
+  git(root, 'mv old/location.md pages/entered.md'); commit('move in', '2024-02-01T00:00:00Z')
+  w('pages/a.md', 'a'); commit('a', '2024-03-01T00:00:00Z')
+  git(root, 'mv pages/a.md pages/b.md'); commit('rename', '2024-04-01T00:00:00Z')
+  const dates = gitDates(root, 'pages')
+  expect(dates.get(resolve(root, 'pages/entered.md'))).toBe(at('2024-01-01T00:00:00Z'))
+  expect(dates.get(resolve(root, 'pages/b.md'))).toBe(at('2024-03-01T00:00:00Z'))
+  expect(dates.has(resolve(root, 'old/location.md'))).toBe(false) // outside the folder: not listed
+  expect([...gitDates(root, 'pages/entered.md')]).toEqual([[resolve(root, 'pages/entered.md'), at('2024-01-01T00:00:00Z')]])
+  expect(gitDates(root, 'pages/b.md').get(resolve(root, 'pages/b.md'))).toBe(at('2024-03-01T00:00:00Z'))
+}, 30_000)
