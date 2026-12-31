@@ -5,7 +5,7 @@
 import { ClarusError } from './errors.ts'
 import type { Code } from './codes.ts'
 import { awaitLists, FOR_IMPLICIT, ifBranches, importNames, kebabOf, parse, rootNodes, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
-import { boundNames, formName, parseScript, referencesNames, scriptDeclarations, scriptNames, snapshots, splitImports, storeRead, unnotifiedLets } from './script.ts'
+import { boundNames, browserTest, formName, parseScript, referencesNames, scriptDeclarations, scriptNames, snapshots, splitImports, storeRead, unnotifiedLets } from './script.ts'
 import { deprecatedFactory, OLD, plainName } from './factories.ts'
 import { parseExpressionAt, tokenizer } from 'acorn'
 import { ONE_ROOT, oneRoot, oneRootMessage } from './one-root.ts'
@@ -18,7 +18,7 @@ import { isIsland } from './ir.ts'
  * @stability stable
  * @see https://clarusjs.com/guide/lint#rules
  */
-export type LintRule = 'unused-input' | 'variant-selector' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import' | 'state-snapshot' | 'spread-shadowed' | 'foreign-store'
+export type LintRule = 'unused-input' | 'variant-selector' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import' | 'state-snapshot' | 'spread-shadowed' | 'foreign-store' | 'browser-global'
 /**
  * Each rule's level, built-in or a project's, keyed by rule name.
  * @stability stable
@@ -91,6 +91,9 @@ export type LintContext = {
 export type LintRuleDef = { name: string; check(context: LintContext): void }
 
 // Libraries whose signals are read as .value (a Preact or Vue ref, an Angular-style signal polyfill).
+// Globals a browser has and the server (Node 22 and later, workers) doesn't: navigator and WebSocket exist in Node.
+type N = { type: string; start: number; end: number; [key: string]: any } // an ESTree node
+const SERVERLESS = new Set(['window', 'document', 'localStorage', 'sessionStorage', 'location', 'history', 'EventSource', 'matchMedia', 'IntersectionObserver', 'ResizeObserver', 'MutationObserver', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'getComputedStyle', 'customElements', 'indexedDB', 'alert', 'confirm', 'prompt'])
 const SIGNAL_LIBRARIES = /^(@preact\/signals(-core|-react)?|@vue\/reactivity|vue|signal-polyfill|@angular\/core|alien-signals|@maverick-js\/signals|usignal)(\/|$)/
 
 // SVG elements a component may hold without an <svg> around them (camelCase ones are skipped by their case).
@@ -359,7 +362,7 @@ function htmlNesting({ source, parsed, components, report }: LintContext): void 
 
 // Each built-in rule's code (#2076): one-root and deprecated-factory enforce the compile errors CL0049's and CL0050's
 // rules, so they have those codes. A project's own rules have none.
-const RULE_CODES: Record<LintRule, Code> = { 'unused-input': 'CL0080', 'variant-selector': 'CL0081', 'unused-import': 'CL0082', 'img-alt': 'CL0083', 'label-field': 'CL0084', 'accessible-name': 'CL0085', 'multi-word-name': 'CL0086', 'for-shadow': 'CL0087', 'for-outer-row': 'CL0088', 'factory-shadow': 'CL0089', 'server-env-in-browser': 'CL0090', 'event-name': 'CL0091', 'attribute-name': 'CL0092', 'non-reactive-update': 'CL0093', 'html-nesting': 'CL0094', 'script-css-import': 'CL0095', 'state-snapshot': 'CL0096', 'spread-shadowed': 'CL0097', 'foreign-store': 'CL0098', 'one-root': 'CL0049', 'deprecated-factory': 'CL0050' }
+const RULE_CODES: Record<LintRule, Code> = { 'unused-input': 'CL0080', 'variant-selector': 'CL0081', 'unused-import': 'CL0082', 'img-alt': 'CL0083', 'label-field': 'CL0084', 'accessible-name': 'CL0085', 'multi-word-name': 'CL0086', 'for-shadow': 'CL0087', 'for-outer-row': 'CL0088', 'factory-shadow': 'CL0089', 'server-env-in-browser': 'CL0090', 'event-name': 'CL0091', 'attribute-name': 'CL0092', 'non-reactive-update': 'CL0093', 'html-nesting': 'CL0094', 'script-css-import': 'CL0095', 'state-snapshot': 'CL0096', 'spread-shadowed': 'CL0097', 'foreign-store': 'CL0098', 'browser-global': 'CL0099', 'one-root': 'CL0049', 'deprecated-factory': 'CL0050' }
 
 /** @internal A rule's code: a built-in rule's, by the rule itself (a project's rule of the same name has none). */
 export function ruleCode(rule: LintRuleDef): Code | undefined {
@@ -575,6 +578,81 @@ export const lintRules: LintRuleDef[] = [
           }
         }
       }
+    },
+  },
+  {
+    // #2133: a browser-only global the server render reaches is a 500 (ReferenceError) when the page renders, though
+    // the build is clean. A component's script runs on the server too, effect() and derived() callbacks included; code
+    // under a browser test (if (browser), its early return, &&, ?:) and other functions' bodies (event handlers,
+    // onDispose) don't. ponytail: a function the top level calls is not followed, nor an alias of browser.
+    name: 'browser-global',
+    check({ file, source, parsed, report }) {
+      const script = parsed.script
+      if (!script) return
+      let ast: N
+      try { ast = parseScript(script.code, file, source, script.start) as N } catch { return } // the compiler says so
+      const own = new Set<string>()
+      const bind = (p: N | null | undefined): void => {
+        if (!p) return
+        if (p.type === 'Identifier') own.add(p.name)
+        else if (p.type === 'ObjectPattern') p.properties.forEach((x: N) => bind(x.type === 'RestElement' ? x.argument : x.value))
+        else if (p.type === 'ArrayPattern') p.elements.forEach(bind)
+        else if (p.type === 'RestElement') bind(p.argument)
+        else if (p.type === 'AssignmentPattern') bind(p.left)
+        else if (p.type === 'TSParameterProperty') bind(p.parameter)
+      }
+      const declare = (n: unknown): void => {
+        if (!n || typeof n !== 'object') return
+        if (Array.isArray(n)) return n.forEach(declare)
+        const x = n as N
+        if (x.type === 'VariableDeclarator') bind(x.id)
+        else if (/^(Function|Class)(Declaration|Expression)$/.test(x.type) || x.type === 'ArrowFunctionExpression') { if (x.id) own.add(x.id.name); x.params?.forEach(bind) }
+        else if (/^Import(Default|Namespace)?Specifier$/.test(x.type)) own.add(x.local.name)
+        else if (x.type === 'CatchClause') bind(x.param)
+        for (const k in x) if (k !== 'type') declare(x[k])
+      }
+      declare(ast)
+      const not = (t: N) => t.type === 'UnaryExpression' && t.operator === '!' && browserTest(t.argument)
+      const exits = (s: N): boolean => s.type === 'ReturnStatement' || s.type === 'ThrowStatement' || (s.type === 'BlockStatement' && s.body.some(exits))
+      const seen = new Set<number>()
+      // run: whether the server render runs this code
+      const walk = (node: unknown, run: boolean, parent?: N, key?: string): void => {
+        if (!node || typeof node !== 'object') return
+        if (Array.isArray(node)) {
+          let on = run
+          for (const s of node as N[]) {
+            walk(s, on, parent, key)
+            if (s?.type === 'IfStatement' && not(s.test) && exits(s.consequent)) on = false // if (!browser) return
+          }
+          return
+        }
+        const n = node as N
+        if (n.type?.startsWith('TS')) return n.expression ? walk(n.expression, run, n, 'expression') : undefined // a type
+        if (/^(Function(Declaration|Expression)|ArrowFunctionExpression)$/.test(n.type)) {
+          const called = parent?.type === 'CallExpression' && key === 'arguments' && parent.callee.type === 'Identifier' && /^(effect|derived)$/.test(parent.callee.name)
+          return walk(n.body, run && called, n, 'body')
+        }
+        if (n.type === 'IfStatement' || n.type === 'ConditionalExpression') {
+          walk(n.test, run, n, 'test')
+          walk(n.consequent, run && !(browserTest(n.test) && !not(n.test)), n, 'consequent')
+          return walk(n.alternate, run && !not(n.test), n, 'alternate')
+        }
+        if (n.type === 'LogicalExpression') {
+          walk(n.left, run, n, 'left')
+          const guarded = n.operator === '&&' ? browserTest(n.left) && !not(n.left) : n.operator === '||' && not(n.left)
+          return walk(n.right, run && !guarded, n, 'right')
+        }
+        if (n.type === 'UnaryExpression' && n.operator === 'typeof' && n.argument.type === 'Identifier') return
+        if (n.type === 'Identifier') {
+          if (!run || !SERVERLESS.has(n.name) || own.has(n.name) || seen.has(n.start)) return
+          if ((parent?.type === 'MemberExpression' && key === 'property' && !parent.computed) || (/^(Property|MethodDefinition|PropertyDefinition)$/.test(parent?.type ?? '') && key === 'key' && !parent!.computed)) return
+          seen.add(n.start)
+          return report(script.start + n.start, `${n.name} doesn't exist on the server, and a component's script runs in the server render too (effect() and derived() included): put it under if (browser), with browser from clarusjs/runtime, or in an event handler`)
+        }
+        if (n.type === 'Property' && n.shorthand) return walk(n.value, run, n, 'value')
+        for (const k in n) if (k !== 'type' && k !== 'typeAnnotation' && k !== 'returnType' && k !== 'typeParameters' && k !== 'label') walk(n[k], run, n, k)
+      }
+      walk(ast.body, true, ast, 'body')
     },
   },
   {

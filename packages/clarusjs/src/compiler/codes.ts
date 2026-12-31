@@ -105,6 +105,7 @@ export const CODES = {
   CL0096: { area: 'lint', title: 'A value worked out once from state' },
   CL0097: { area: 'lint', title: "A spread's attribute written again" },
   CL0098: { area: 'lint', title: "Another library's store in the template" },
+  CL0099: { area: 'lint', title: 'A browser-only global in the server render' },
 } as const satisfies Record<string, { area: 'parse' | 'compile' | 'script' | 'style' | 'lint'; title: string }>
 
 /** A code clarusjs gives an error: `CL` and four digits. */

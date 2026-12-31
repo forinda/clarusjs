@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The bundled compiler's new lint rule `browser-global` (CL0099) warns about a component's script reading `window`, `document`, `localStorage` or another browser-only global where the server render runs it, outside `if (browser)` (#2133).
 - A template error about two places links the other one (a name declared twice links its first declaration), and a repeated import has a quick fix that removes it (#2076).
 - A lint finding links to its rule's explanation in the problems panel (`img-alt` → clarusjs.com/errors/CL0083); its code stays the rule's name. The bundled compiler gives every built-in lint rule a code (`CL0080`…`CL0098`) (#2076).
 - The problems panel shows a coded error or warning's code (`CL0028`), linked to the page that explains it; a lint finding keeps its rule's name. The bundled compiler gives its script and style errors and warnings codes too (`CL0059`…`CL0079`), so every error it reports has one (#2076).
