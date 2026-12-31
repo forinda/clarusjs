@@ -45,3 +45,8 @@ test('long runs of spaces are trimmed in linear time (review)', () => {
   expect(htmlToText(`<pre>a${' \t'.repeat(100_000)}\n${' '.repeat(100_000)}</pre>`)).toBe('a\n')
   expect(performance.now() - start).toBeLessThan(20_000) // a hang-sized bound: quadratic trimming takes minutes here
 })
+
+test("review: an <ol>'s start and an <li>'s value number the list as the HTML does", () => {
+  expect(htmlToText('<ol start="3"><li>Pay</li><li value="8">Wait</li><li>Finish</li></ol>')).toBe('3. Pay\n8. Wait\n9. Finish\n')
+  expect(htmlToText('<ol start="x"><li>A</li></ol><ul><li value="5">B</li></ul>')).toBe('1. A\n\n- B\n')
+})

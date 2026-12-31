@@ -41,6 +41,8 @@ export function htmlToText(html: string): string {
     out += text
   }
   const block = (n: number) => { pending = Math.max(pending, n) }
+  // <ol start> and <li value>: a whole number, else the default. ponytail: <ol reversed> counts up still
+  const whole = (v: string | undefined, or: number) => (v !== undefined && /^\s*[-+]?\d+\s*$/.test(v) ? parseInt(v, 10) : or)
   const re = /<!--[\s\S]*?-->|<!\w[^>]*>|<(\/?)([a-zA-Z][\w-]*)\b([^>]*)>|([^<]+)/g
   for (let m = re.exec(html); m; m = re.exec(html)) {
     const [, close, rawTag, attrs = '', text] = m
@@ -60,8 +62,13 @@ export function htmlToText(html: string): string {
       else if (tag === 'hr') { block(2); emit('---'); block(2) }
       else if (tag === 'img') { const alt = attr(attrs, 'alt')?.replace(/\s+/g, ' ').trim(); if (alt) emit(alt) }
       else if (tag === 'a') links.push({ href: attr(attrs, 'href'), start: out.length })
-      else if (tag === 'ul' || tag === 'ol') { block(lists.length ? 1 : 2); lists.push({ ordered: tag === 'ol', n: 0 }) }
-      else if (tag === 'li') { block(1); const list = lists.at(-1); emit(list?.ordered ? `${++list.n}. ` : '- ') }
+      else if (tag === 'ul' || tag === 'ol') { block(lists.length ? 1 : 2); lists.push({ ordered: tag === 'ol', n: tag === 'ol' ? whole(attr(attrs, 'start'), 1) - 1 : 0 }) }
+      else if (tag === 'li') {
+        block(1)
+        const list = lists.at(-1)
+        if (list?.ordered) list.n = whole(attr(attrs, 'value'), list.n + 1) - 1 // <li value> numbers it, and the ones after
+        emit(list?.ordered ? `${++list.n}. ` : '- ')
+      }
       else if (tag === 'tr') { block(1); cell = 0 }
       else if (tag === 'td' || tag === 'th') { if (cell++) { flush(); out = trimEnd(out) + '\t' } }
       else if (tag === 'pre') { block(2); pre++ }
