@@ -415,9 +415,10 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const sent = Object.fromEntries(Object.entries(browserVars).filter(([k]) => prefixes.some((p) => k.startsWith(p))))
       const contractProblem = await contracts.then((c) => checkContracts(c, process.env, sent), (e: Error) => `clarusjs: env: ${e.message}`)
       const missing = [required, contractProblem].filter(Boolean).join('\n') || undefined
+      // Written first, and with no env option too (#2125): the types match the config even when the build fails below
+      if (!env.isPreview) writeEnvTypes(projectRoot, options.env as EnvOption | undefined)
       if (missing && env.command === 'build' && !env.isPreview) throw new Error(missing)
       envWarning = missing && !env.isPreview ? missing : undefined
-      if (options.env && !env.isPreview) writeEnvTypes(projectRoot, options.env as EnvOption)
       // Packages that ship components are bundled for server rendering: Node can't load a .tscl file itself.
       const shipping = new Set<string>()
       // What a long first read is doing (a large Markdown site: minutes, before Vite prints anything). The config is
