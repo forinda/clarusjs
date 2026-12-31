@@ -900,10 +900,12 @@ test('#1125: every page is one document, <html> first and every stylesheet in <h
   expect(await page.locator('body link[rel="stylesheet"]').count()).toBe(0)
 })
 
-test('last updated: each page shows the last commit date of its source file from git', async ({ page }) => {
+test('last updated: each page shows the last commit date of its source file from git, skipping .git-blame-ignore-revs (#2132)', async ({ page }) => {
   const { execFileSync } = await import('node:child_process')
+  const ignored = readFileSync(resolve(import.meta.dirname, '../../../.git-blame-ignore-revs'), 'utf8').split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean)
   for (const [path, file] of [['/guide/lists', 'guide/lists.md'], ['/guide/verbatim', 'guide/verbatim.tscl']]) {
-    const seconds = Number(execFileSync('git', ['log', '-1', '--format=%ct', '--', file], { cwd: resolve(import.meta.dirname, '../src/pages'), encoding: 'utf8' }))
+    const log = execFileSync('git', ['log', '--format=%H %ct', '--', file], { cwd: resolve(import.meta.dirname, '../src/pages'), encoding: 'utf8' }).trim().split('\n')
+    const seconds = Number(log.map((line) => line.split(' ')).find(([hash]) => !ignored.some((rev) => hash!.startsWith(rev)))![1])
     await page.goto(path)
     const time = page.locator('.td-page-footer p.td-updated time')
     await expect(time, path).toHaveAttribute('datetime', new Date(seconds * 1000).toISOString())
