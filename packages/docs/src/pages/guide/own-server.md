@@ -112,7 +112,7 @@ With a fetch handler, the host decides how large a request may be. A [`defineHan
 
 ## WebSockets
 
-The site's handler answers a `Request` with a `Response`. A WebSocket upgrade isn't one, so the server around it takes the upgrade itself, next to the site. Each recipe here is tested in [`examples/hosts`](https://github.com/forinda/clarusjs/tree/main/examples/hosts) (`test/websockets.test.ts`). Each test covers an echo on `/ws`, an upgrade from another origin refused, another path's upgrade refused, and the site still answered on the same server.
+The site's handler answers a `Request` with a `Response`. A WebSocket upgrade isn't one, so the server around it takes the upgrade itself, next to the site. Each recipe here is tested in [`examples/hosts`](https://github.com/forinda/clarusjs/tree/main/examples/hosts) (`test/websockets.test.ts`). Each test covers an echo on `/ws`, an upgrade from another origin refused, another path's upgrade refused, and the site still answered on the same server. A malformed frame, or an upgrade on a path that isn't one, closes that socket and nothing else.
 
 **Check the origin.** A browser sends the page's `Origin` with an upgrade, and CORS doesn't apply to sockets. A page on another site could open one with your users' cookies. Accept only your own origin, or none (a client that isn't a browser):
 
@@ -129,18 +129,29 @@ Express, Fastify and Koa don't see upgrades: they arrive as the HTTP server's `u
 
 ```ts [sockets.ts]
 import type { Server } from 'node:http'
+import type { Duplex } from 'node:stream'
 import { WebSocketServer } from 'ws'
 import { sameOrigin } from './origin.ts'
 
+// a reset while it's answered mustn't throw out of the process
+const refuse = (socket: Duplex, status: string) => {
+  socket.on('error', () => socket.destroy()).end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
+}
+
 export function attachSockets(server: Server, { others = 'refuse' } = {}) {
-  const sockets = new WebSocketServer({ noServer: true })
-  sockets.on('connection', (ws) => ws.on('message', (data) => ws.send(`echo: ${data}`)))
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
+  sockets.on('connection', (ws) => {
+    ws.on('error', () => ws.terminate()) // a malformed frame: without it, the error ends the process
+    ws.on('message', (data) => ws.send(`echo: ${data}`))
+  })
   server.on('upgrade', (request, socket, head) => {
-    if (new URL(request.url ?? '/', 'http://host').pathname !== '/ws') {
-      if (others === 'refuse') socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
+    // the path as sent: new URL() throws on some (`//`), and nothing here would catch it
+    if ((request.url ?? '/').split('?', 1)[0] !== '/ws') {
+      if (others === 'refuse') refuse(socket, '404 Not Found')
       return // 'leave': another listener's (Vite's HMR)
     }
-    if (!sameOrigin(request.headers.origin, request.headers.host)) return void socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
+    socket.on('error', () => socket.destroy())
+    if (!sameOrigin(request.headers.origin, request.headers.host)) return refuse(socket, '403 Forbidden')
     sockets.handleUpgrade(request, socket, head, (ws) => sockets.emit('connection', ws, request))
   })
 }

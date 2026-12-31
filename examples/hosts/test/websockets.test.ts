@@ -2,7 +2,7 @@
 // an echo on /ws, a foreign page's Origin refused (a socket isn't covered by CORS), any other path's upgrade refused,
 // and the site still answered on the same server. In dev and preview, a Vite plugin does the same and leaves Vite's
 // HMR socket be.
-import type { AddressInfo } from 'node:net'
+import { connect, type AddressInfo } from 'node:net'
 import { createServer, preview, type ViteDevServer } from 'vite'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import WebSocket from 'ws'
@@ -61,6 +61,30 @@ describe.each(hosts)('%s', (name, start, skip) => {
 
   test.skipIf(skip || name.startsWith('vite'))('an upgrade on any other path is refused', async () => {
     expect(await open(`${ws()}/other`, { origin: host.url })).toBeGreaterThanOrEqual(400)
+  })
+
+  // #2118 review: what a client sends can't take the server down
+  test.skipIf(skip)('a malformed frame closes that socket only', async () => {
+    const socket = (await open(`${ws()}/ws`, { origin: host.url })) as WebSocket
+    const closed = new Promise((done) => socket.once('close', done))
+    // RSV1 set with no extension agreed: a protocol error at the server
+    ;(socket as unknown as { _socket: { write(b: Buffer): void } })._socket.write(Buffer.from([0xc1, 0x80, 0, 0, 0, 0]))
+    await closed
+    expect((await fetch(host.url + '/')).status).toBe(200)
+  })
+
+  test.skipIf(skip)('an upgrade on a path that isn\'t a URL path is refused, and the server stays up', async () => {
+    const { port } = new URL(host.url)
+    const answer = await new Promise<string>((done) => {
+      const raw = connect(Number(port), '127.0.0.1', () => raw.write('GET // HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n'))
+      let got = ''
+      raw.on('data', (d) => { got += d })
+      raw.on('close', () => done(got))
+      raw.on('error', () => done(got))
+      raw.setTimeout(2000, () => raw.destroy())
+    })
+    expect(answer).not.toMatch(/^HTTP\/1\.1 101/)
+    expect((await fetch(host.url + '/')).status).toBe(200)
   })
 
   test.skipIf(skip)('the site is still answered on the same server', async () => {
