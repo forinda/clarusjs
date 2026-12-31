@@ -15,7 +15,7 @@ import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
 import type { CheckSource } from './check.ts'
 import type { LintConfig, LintRuleDef } from '../compiler/lint.ts'
 
-type Plugin = { name?: string; api?: { sources?: CheckSource[]; lint?: LintConfig; lintRules?: LintRuleDef[]; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; env?: EnvOption; routes?: ModeTable; folders?: Folder[]; layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; envModule?: string; app?: ClarusOptions } }
+type Plugin = { name?: string; api?: { sources?: CheckSource[]; engines?: { extension: string }[]; lint?: LintConfig; lintRules?: LintRuleDef[]; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; env?: EnvOption; routes?: ModeTable; folders?: Folder[]; layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; envModule?: string; app?: ClarusOptions } }
 
 /** Vite's plugins option: plugins, falsy entries, nested arrays and promises of any of these. */
 async function flatten(plugins: unknown): Promise<Plugin[]> {
@@ -24,7 +24,7 @@ async function flatten(plugins: unknown): Promise<Plugin[]> {
   return value && typeof value === 'object' ? [value as Plugin] : []
 }
 
-type Project = { /** #1819: what the no-effect checks read: the config file, its headers, public/ and the assets folder. */ noEffect?: { configFile: string; headers?: Record<string, unknown> | false; publicDir?: string; assetsDir?: string; siteUrl?: string }; sources: CheckSource[]; viteAliases: unknown; lint: LintConfig | undefined; lintRules: LintRuleDef[]; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; env?: EnvOption; envPrefix?: string | string[]; /** The build's output folder, absolute (#2079). */ outDir?: string; routes?: ModeTable; folders?: Folder[]; layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; provides?: { module: string }[]; setupError?: string; problems?: { file: string; message: string }[] }
+type Project = { /** #1819: what the no-effect checks read: the config file, its headers, public/ and the assets folder. */ noEffect?: { configFile: string; headers?: Record<string, unknown> | false; publicDir?: string; assetsDir?: string; siteUrl?: string }; sources: CheckSource[]; /** #2120: the template engines' extensions */ engineExtensions?: string[]; viteAliases: unknown; lint: LintConfig | undefined; lintRules: LintRuleDef[]; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; env?: EnvOption; envPrefix?: string | string[]; /** The build's output folder, absolute (#2079). */ outDir?: string; routes?: ModeTable; folders?: Folder[]; layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; provides?: { module: string }[]; setupError?: string; problems?: { file: string; message: string }[] }
 const none: Project = { sources: [], viteAliases: undefined, lint: undefined, lintRules: [] }
 
 // The config file Vite reads, in its order, for an error raised while loading it
@@ -96,7 +96,7 @@ export async function loadProject(root: string, { clashes: find = false } = {}):
   const api = plugin?.api
   // What plugins add with ctx.extend(), under the app's options, as the build merges them.
   // The app's whole options (redirects and headers too), so its values win as in the build.
-  let own = { ...api?.app, sources: api?.sources, lintRules: api?.lintRules, components: api?.components, env: api?.env, routes: api?.routes, layouts: api?.layouts } as ClarusOptions
+  let own = { ...api?.app, sources: api?.sources, engines: api?.engines, lintRules: api?.lintRules, components: api?.components, env: api?.env, routes: api?.routes, layouts: api?.layouts } as ClarusOptions
   // A clash between plugins' options fails the build: an error on the config, like the clashes below.
   const found: string[] = refused ? [refused] : []
   if (state.extensions?.length) {
@@ -104,5 +104,5 @@ export async function loadProject(root: string, { clashes: find = false } = {}):
   }
   if (find && plugin) found.push(...await clashes(state, resolve(root, loaded.config.root ?? '.'), api?.envModule))
   const problems = find && plugin ? found.map((message) => ({ file: configName(root, loaded.path), message })) : undefined
-  return { ...(problems ? { problems } : {}), sources: own.sources ?? [], viteAliases: loaded.config.resolve?.alias, lint: api?.lint, lintRules: own.lintRules ?? [], components: own.components, env: own.env as Project['env'], envPrefix: loaded.config.envPrefix, outDir: loaded.config.build?.outDir ? resolve(root, loaded.config.root ?? '.', loaded.config.build.outDir) : undefined, routes: own.routes, folders: api?.folders, layouts: own.layouts as Project['layouts'], provides: state.provides, setupError, ...(plugin ? { noEffect: { configFile: configName(root, loaded.path), headers: (own as { headers?: Record<string, unknown> | false }).headers, publicDir: loaded.config.publicDir === false ? undefined : resolve(root, loaded.config.root ?? '.', loaded.config.publicDir ?? 'public'), assetsDir: loaded.config.build?.assetsDir, siteUrl: (own as { site?: { url?: string } }).site?.url } } : {}) }
+  return { ...(problems ? { problems } : {}), sources: own.sources ?? [], engineExtensions: (own.engines ?? []).map((e) => e.extension), viteAliases: loaded.config.resolve?.alias, lint: api?.lint, lintRules: own.lintRules ?? [], components: own.components, env: own.env as Project['env'], envPrefix: loaded.config.envPrefix, outDir: loaded.config.build?.outDir ? resolve(root, loaded.config.root ?? '.', loaded.config.build.outDir) : undefined, routes: own.routes, folders: api?.folders, layouts: own.layouts as Project['layouts'], provides: state.provides, setupError, ...(plugin ? { noEffect: { configFile: configName(root, loaded.path), headers: (own as { headers?: Record<string, unknown> | false }).headers, publicDir: loaded.config.publicDir === false ? undefined : resolve(root, loaded.config.root ?? '.', loaded.config.publicDir ?? 'public'), assetsDir: loaded.config.build?.assetsDir, siteUrl: (own as { site?: { url?: string } }).site?.url } } : {}) }
 }

@@ -1,0 +1,17 @@
+<script lang="ts">
+  // The "Emails" guide's demo (#2120 P2): rendered with renderDocument(), a whole document with this view's and its
+  // button's CSS in one <style>. A plain <style>, not scoped: email clients ignore @scope.
+  import emailButton from '../components/email-button.tscl'
+  const { name, total } = defProps<{ name: string; total: string }>()
+</script>
+
+<div class="receipt">
+  <cl-head><title>Your receipt</title></cl-head>
+  <h1>Thanks, {{ name }}</h1>
+  <p>You paid <strong>{{ total }}</strong>.</p>
+  <email-button href="https://clarusjs.com/guide/emails" label="See your order" />
+</div>
+
+<style>
+  .receipt { font-family: system-ui, sans-serif; max-width: 480px; }
+</style>

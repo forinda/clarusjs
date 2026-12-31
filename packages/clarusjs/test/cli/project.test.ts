@@ -110,6 +110,16 @@ test("what plugins add with ctx.extend() reaches check: their page sources, lint
   expect(project.routes).toEqual({ '/app': 'static', '/x/*': 'server' })
 }, 30_000)
 
+test("#2120: the template engines reach check, the app's and a plugin's, as extensions", async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "const x = { name: 'clarusjs-x', clarusjs: { setup(ctx) { ctx.extend({ engines: [{ extension: '.hbs', module: '/abs/hbs.js' }] }) } } }",
+    "export default { plugins: [clarusjs({ engines: [{ extension: '.ejs', module: './src/engines/ejs.ts' }] }), x] }",
+    '',
+  ].join('\n'))
+  expect((await loadProject(root)).engineExtensions).toEqual(['.ejs', '.hbs'])
+}, 30_000)
+
 test('plugin clashes a build would fail on are reported: a key two plugins provide, an env variable declared two ways', async () => {
   const root = app([
     "import clarusjs from 'clarusjs/vite'",

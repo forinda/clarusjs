@@ -705,6 +705,51 @@ import { render } from 'clarusjs/views'
 const html = await render('components/pill', { text: 'new' })
 ```
 
+## renderDocument() {since=0.44.5}
+
+```ts
+function renderDocument<N extends ViewName>(name: N, props: ViewProps<N>, options?: DocumentOptions): Promise<string>
+type DocumentOptions = { transform?(html: string): string | Promise<string> }
+```
+
+From `clarusjs/views`. Renders a view, as [`render()`](#render) does, as a whole HTML document: for an email, or a file to save. Typed by the same registry.
+
+- **A doctype and a document.** A view that is a document already (`<html>…`) keeps its own; one that isn't is wrapped in `<html><head><meta charset="utf-8"></head><body>…</body></html>`.
+- **Its `<cl-head>` tags** move into the head, as a page's do.
+- **One `<style>` in the head:** its imported stylesheets, then the view's and its components' `<style>`s, in the order a page links them, as Vite builds them. A template engine's view has none.
+- **`transform`** gets the whole document last, and what it returns is what `renderDocument()` gives: a CSS inliner, such as juice.
+
+```ts
+import { renderDocument } from 'clarusjs/views'
+const html = await renderDocument('emails/receipt', { name, total })
+```
+
+Guide: [Emails](/guide/emails).
+
+### Caveats
+
+- **A view that renders an island is refused** (an error naming it): a document such as an email runs no JavaScript.
+- **`<style scoped>` is `@scope` CSS,** which most email clients ignore and juice doesn't inline: in an email, use a plain `<style>` and class names of your own.
+- **Server code only,** like `render()`.
+
+## Template engines {since=0.44.5}
+
+```ts
+type EngineRender = (template: string, data: Record<string, unknown>, context: EngineContext) => string | Promise<string>
+type EngineContext = { file: string; load(path: string, from?: string): string | undefined }
+```
+
+From `clarusjs/views`. An engine module's default export: it renders a template in another language (EJS, Handlebars) for [`render()`](#render). The [`engines`](/reference/vite-plugin#template-engines) option names the module and its extension. Recipes: [Template engines](/guide/template-engines).
+
+- **`template`**: the template's text. **`data`**: what `render(name, data)` was given.
+- **`context.file`**: the template's path from the app root (`/src/emails/welcome.ejs`).
+- **`context.load(path, from?)`**: another of the engine's templates (an include, a partial), by a path from the root, or relative to `from` (another template's file) or this one, with or without the extension; `undefined` when there's none. It reads only the engine's templates, which come with the build.
+
+### Caveats
+
+- **Escaping is the engine's:** what it returns is inserted as it is.
+- **Server code only,** in the built server: never render a template or a name taken from request data.
+
 ## h()
 
 ```ts

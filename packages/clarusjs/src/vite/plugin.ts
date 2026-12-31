@@ -54,12 +54,12 @@ import { resolveFolders } from './folders.ts'
 import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, CHUNK_TOKEN, clientOut, serverOut, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, fillEntry, scopeFor, sourceName } from './shared.ts'
 // The browser app's module, as Vite names it (forward slashes on every platform).
 const APP = real(here('../runtime/app')).replace(/\\/g, '/')
-import { clientPages, componentLoaderOf, id as fileId, isStateful, layoutFillsOf, layoutsFor, layoutSlotsOf, layoutWarnings, parentLayoutsFor, pageGraph, parseFile, rowFills, importedFile, type Files } from './graph.ts'
+import { clientPages, componentLoaderOf, id as fileId, isStateful, layoutFillsOf, layoutsFor, layoutSlotsOf, layoutWarnings, parentLayoutsFor, pageGraph, viewGraph, viewSheets, parseFile, rowFills, importedFile, type Files } from './graph.ts'
 import { isIsland } from '../compiler/ir.ts'
-import { componentCss, STYLE_SUFFIX, styleGroups, writeStyles, quietLogger } from './styles.ts'
+import { componentCss, STYLE_SUFFIX, styleGroups, styleOrder, writeStyles, quietLogger } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
 import { routeEndpointFiles, segmentWarnings, serverEntry } from './server-entry.ts'
-import { appRoutes, componentDirWarnings, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths, sharedPathWarnings } from './option-checks.ts'
+import { appRoutes, componentDirWarnings, engineWarnings, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths, sharedPathWarnings } from './option-checks.ts'
 import { hotUpdate, styleEdits } from './hmr.ts'
 import { buildApp } from './build-app.ts'
 import { setupPlugins, type PluginState } from '../plugin.ts'
@@ -67,7 +67,7 @@ import { frozenCopy, mergeOptions } from './merge-options.ts'
 import { configurePreview } from './preview.ts'
 import { configureDev, devManifest } from './dev-server.ts'
 import type { ClarusOptions, Source, SourceContext } from './options.ts'
-export type { ApiFolder, ApiOptions, ClarusOptions, LinkLevel, PagesFolder, Source, SourceContext } from './options.ts'
+export type { ApiFolder, ApiOptions, ClarusOptions, Engine, LinkLevel, PagesFolder, Source, SourceContext } from './options.ts'
 export type { HeadTag } from '../server/head.ts'
 export { clientUrlFor } from './shared.ts'
 
@@ -141,6 +141,16 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (!/^\.[\w-]+$/.test(src.extension)) throw new Error(`clarusjs: a source extension must look like ".md", got "${src.extension}"`)
       if (src.extension === '.tscl') throw new Error('clarusjs: .tscl files are compiled directly; a source needs its own extension')
     }
+    // #2120: template engines, for server views
+    const engineFor = new Map<string, string>()
+    options.engines?.forEach((e, i) => {
+      if (engineFor.has(e.extension)) throw new Error(`clarusjs: engines lists ${e.extension} twice (${engineFor.get(e.extension)} and ${e.module}): one engine renders an extension`)
+      engineFor.set(e.extension, e.module)
+      if (!/^\.[\w-]+$/.test(e.extension)) throw new Error(`clarusjs: an engine extension must look like ".ejs", got "${e.extension}"`)
+      if (e.extension === '.tscl') throw new Error('clarusjs: .tscl files are compiled directly; an engine needs its own extension')
+      if (sources.some((s) => s.extension === e.extension)) throw new Error(`clarusjs: ${e.extension} is a page source's extension; an engine needs its own`)
+      if (typeof e.module !== 'string' || !e.module) throw new Error(`clarusjs: engines[${i}] (${e.extension}) needs a module: the file whose default export renders a template`)
+    })
   }
   checkOptions()
   if (options.site && !/^https?:\/\/[^/]/.test(options.site.url)) throw new Error(`clarusjs: site.url must be an absolute http(s) URL, got "${options.site.url}"`)
@@ -335,12 +345,12 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   const pluginsReport = async () => devServer ? pluginReport(pluginState, devServer, await (contracts ?? Promise.resolve([])).catch(() => [])) : Promise.reject(new Error('clarusjs: plugins() needs the dev server'))
   const devtools = devtoolsApi({ endpoints, plugins: pluginsReport, panels: () => pluginState.panels ?? [],
     root: () => devServer?.config.root ?? root, files, modes: () => options.routes ?? {}, aliases: () => aliases, server: () => devServer,
-    checkOptions: () => ({ sources, viteAliases: devServer?.config.resolve.alias, lint: options.lint, lintRules: options.lintRules, components: options.components, envPrefix: devServer?.config.envPrefix, routes: options.routes, folders, layouts: options.layouts }),
+    checkOptions: () => ({ sources, engineExtensions: options.engines?.map((e) => e.extension), viteAliases: devServer?.config.resolve.alias, lint: options.lint, lintRules: options.lintRules, components: options.components, envPrefix: devServer?.config.envPrefix, routes: options.routes, folders, layouts: options.layouts }),
   })
   return {
     name: 'clarusjs',
     // For clarusjs check (src/cli/project.ts): the page sources it should type-check too.
-    api: { sources, get lint() { return options.lint }, get lintRules() { return options.lintRules }, get components() { return options.components }, get env() { return options.env }, envModule, app, get routes() { return options.routes }, get layouts() { return options.layouts }, folders, endpoints, devtools },
+    api: { sources, get engines() { return options.engines }, get lint() { return options.lint }, get lintRules() { return options.lintRules }, get components() { return options.components }, get env() { return options.env }, envModule, app, get routes() { return options.routes }, get layouts() { return options.layouts }, folders, endpoints, devtools },
     async config(userConfig, env) {
       // Vite makes its logger from customLogger after the config hooks: ours leaves out the minifier's warnings about
       // standard selectors it doesn't know yet (styles.ts), and delegates to the app's logger without changing it.
@@ -495,8 +505,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         }
         finding.done(`${islands} of ${components.length} components`)
         // Client routes: each page's render function for the browser (the router was added above).
-        // Stylesheets imported by pages and components: each goes through Vite's CSS pipeline as its own entry.
-        for (const sheet of new Set([...graph.values()].flatMap((p) => p.css))) {
+        // Stylesheets imported by pages and components: each goes through Vite's CSS pipeline as its own entry. Those
+        // only views import too (#2122 review): renderDocument() inlines them, and the files they link must be built.
+        for (const sheet of new Set([...[...graph.values()].flatMap((p) => p.css), ...viewSheets(appRoot, files, aliases)])) {
           if (!existsSync(sheet)) {
             // #2097: at the @import that names it, as check reports it
             for (const file of new Set([...files.pages(appRoot), ...[...graph.values()].flatMap((p) => p.components)])) {
@@ -587,6 +598,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const configFile = config.configFile ? relative(root, config.configFile).split(sep).join('/') : 'vite.config.ts'
       const noEffect = [
         ...componentDirWarnings(configFile, options.components?.dirs),
+        ...(options.engines?.length ? engineWarnings(root, configFile, options.engines.map((e) => e.extension), files.folders.filter((f) => !f.api).map((f) => f.dir)) : []),
         ...optionWarnings({ file: configFile, routes: options.routes, headers: options.headers, routeList: appRoutes(files.pages(root).map((f) => relative(root, f).split(sep).join('/')), routeEndpointFiles(root, files.folders), files.folders), publicFiles: config.publicDir ? publicPaths(config.publicDir) : [], assetsDir: config.build?.assetsDir, siteUrl: options.site?.url }),
         ...exportProblems(root, files.folders),
         ...folderLayoutWarnings(root, files.folders, options.layouts ?? [], extensions),
@@ -702,6 +714,17 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         this.addWatchFile(file)
         return componentCss(root, files, file)
       }
+      // renderDocument()'s CSS for a view (#2120 P2): its imported sheets, then its and its components' <style>s in the
+      // build's order (as a page links them), each as Vite's processed text. Only loaded when the view is rendered as a
+      // document, so no view's graph is walked before.
+      if (/[?&]view-css\b/.test(id)) {
+        const file = id.replace(/\?.*$/, '')
+        const { css, components } = viewGraph(root, files, file, aliases)
+        for (const c of components) this.addWatchFile(c)
+        const styled = components.filter((c) => { try { return componentCss(root, files, c) !== '' } catch { return false } }).sort(styleOrder(root, files))
+        const ids = [...css.map((sheet) => `${sheet}?inline`), ...styled.map((c) => `${c}${STYLE_SUFFIX}?inline`)].map((x) => normalizePath(x))
+        return ids.map((x, i) => `import __cl_css${i} from ${JSON.stringify(x)}\n`).join('') + `export default [${ids.map((_, i) => `__cl_css${i}`).join(', ')}]\n`
+      }
       // The script of a child a parent renders in the browser runs there on each render (#1484): its effects and
       // cleanups are the child island's, run by its attach, so here effect() runs nothing and onDispose() keeps nothing.
       if (id.startsWith(RENDER_RUNTIME)) return `export * from ${JSON.stringify(id.slice(RENDER_RUNTIME.length))}\nexport const browser = false\nexport const effect = () => () => {}\nexport const onDispose = () => {}\n`
@@ -719,8 +742,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     transform: {
       filter: { get id() { return fileRe } }, // read once the plugins' page sources are merged
       async handler(raw, id) {
-        // Imported as text, a URL or inline (component.tscl?raw for a code sample): Vite's, never compiled.
-        if (/[?&](raw|url|inline)\b/.test(id)) return null
+        // Imported as text, a URL or inline (component.tscl?raw for a code sample): Vite's, never compiled. ?view-css is
+        // the view's CSS list (load, above).
+        if (/[?&](raw|url|inline|view-css)\b/.test(id)) return null
         const file = id.replace(/\?.*$/, '')
         // The baseline is the file as on disk, as the next edit is read (hmr.ts): `raw` comes after `enforce: 'pre'`
         // plugins (highlightTemplates), which made every style-only edit look like a markup change (#889).

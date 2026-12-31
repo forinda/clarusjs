@@ -98,11 +98,11 @@ export default () => definePlugin({
 })
 ```
 
-A plugin can add `components` (`dirs`, `libraries`), `sources`, `lintRules`, `layouts`, `redirects`, `headers`, `csp` (`directives`), `head` (`tags`), `env` and `routes`. Switches (`compress`, `fragments`, `site`…) stay the app's: another key is an error naming the plugin.
+A plugin can add `components` (`dirs`, `libraries`), `sources`, `engines`, `lintRules`, `layouts`, `redirects`, `headers`, `csp` (`directives`), `head` (`tags`), `env` and `routes`. Switches (`compress`, `fragments`, `site`…) stay the app's: another key is an error naming the plugin.
 
 | Option | Merged | When two disagree |
 |---|---|---|
-| `components.libraries`, `sources`, `lintRules` | the app's, then each plugin's | the app's wins; two plugins adding the same library, extension or rule name is an error |
+| `components.libraries`, `sources`, `engines`, `lintRules` | the app's, then each plugin's | the app's wins; two plugins adding the same library, extension or rule name is an error |
 | `components.dirs`, `env` | joined, without repeats | none |
 | `layouts`, `head.tags` | the app's, then each plugin's (layouts: the app's outermost) | none |
 | `routes`, `redirects`, `headers` | key by key (`headers`: header by header) | the app's wins; two plugins with different values is an error naming both |

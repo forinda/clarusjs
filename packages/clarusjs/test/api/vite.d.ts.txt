@@ -32,6 +32,7 @@ export type ClarusOptions = {
     };
     fragments?: boolean;
     sources?: Source[];
+    engines?: Engine[];
     links?: {
         pages?: LinkLevel;
         anchors?: LinkLevel;
@@ -65,6 +66,12 @@ export type ClarusOptions = {
 
 // default
 export default function clarusjs(options?: ClarusOptions): Plugin;
+
+// Engine
+export type Engine = {
+    extension: string;
+    module: string;
+};
 
 // HeadTag
 export type HeadTag = [

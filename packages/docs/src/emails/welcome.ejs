@@ -1,0 +1,3 @@
+<h1>Welcome, <%= name %></h1>
+<p>Your account is ready.<% if (plan) { %> You're on the <strong><%= plan %></strong> plan.<% } %></p>
+<%- include('/emails/parts/footer.ejs') %>

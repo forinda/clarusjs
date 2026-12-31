@@ -12,6 +12,7 @@ import type { ClarusOptions } from './options.ts'
 export type PluginOptions = {
   components?: { dirs?: string[]; libraries?: NonNullable<ClarusOptions['components']>['libraries'] }
   sources?: ClarusOptions['sources']
+  engines?: ClarusOptions['engines']
   lintRules?: ClarusOptions['lintRules']
   layouts?: ClarusOptions['layouts']
   redirects?: ClarusOptions['redirects']
@@ -21,7 +22,7 @@ export type PluginOptions = {
   env?: EnvOption
   routes?: ClarusOptions['routes']
 }
-export const PLUGIN_OPTIONS = ['components', 'sources', 'lintRules', 'layouts', 'redirects', 'headers', 'csp', 'head', 'env', 'routes']
+export const PLUGIN_OPTIONS = ['components', 'sources', 'engines', 'lintRules', 'layouts', 'redirects', 'headers', 'csp', 'head', 'env', 'routes']
 
 type Extension = { owner: string; options: PluginOptions }
 const choose = 'Set it in clarusjs() to choose'
@@ -76,6 +77,20 @@ export function mergeOptions(app: ClarusOptions, extensions: Extension[]): Claru
   if (dirs || libraries) out.components = { ...app.components, ...(dirs && { dirs }), ...(libraries && { libraries }) }
   const sources = list('page source', app.sources, (o) => o.sources, (s) => s.extension)
   if (sources) out.sources = sources
+  // One plugin adding an extension twice (#2122 review), in one ctx.extend() call or two: the same engine is one (a
+  // setup run again); two modules clash
+  const byOwner = new Map<string, Map<string, string>>()
+  for (const { owner, options } of extensions) {
+    const seen = byOwner.get(owner) ?? new Map<string, string>()
+    byOwner.set(owner, seen)
+    for (const e of options.engines ?? []) {
+      const before = seen.get(e.extension)
+      if (before !== undefined && before !== e.module) throw new Error(`clarusjs: ${owner} adds template engine '${e.extension}' twice, with ${before} and ${e.module}: one engine renders an extension`)
+      seen.set(e.extension, e.module)
+    }
+  }
+  const engines = list('template engine', app.engines, (o) => o.engines, (e) => e.extension)
+  if (engines) out.engines = engines
   const lintRules = list('lint rule', app.lintRules, (o) => o.lintRules, (r) => r.name)
   if (lintRules) out.lintRules = lintRules
   // Layouts and head tags have no name: plugins' are added after the app's, as written.

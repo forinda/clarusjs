@@ -23,7 +23,7 @@ import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf, PAGES, type Folder } from '../server/folders.ts'
 import { routeEndpointFiles, routeProblems, segmentWarnings } from '../vite/server-entry.ts'
-import { appRoutes, componentDirWarnings, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths, sharedPathWarnings } from '../vite/option-checks.ts'
+import { appRoutes, componentDirWarnings, engineWarnings, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths, sharedPathWarnings } from '../vite/option-checks.ts'
 import { modeFor, type ModeTable } from '../server/modes.ts'
 
 /** A type error, a template error, or a lint finding (#304: `code` is the rule, usually a warning). */
@@ -199,7 +199,7 @@ export function check(options: Parameters<typeof checkLocked>[0]): CheckResult {
   try { return checkLocked(options, held.touch) } finally { held.release() }
 }
 
-function checkLocked(options: { root: string; noEffect?: { configFile: string; headers?: Record<string, unknown> | false; publicDir?: string; assetsDir?: string; siteUrl?: string }; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable; /** The route folders (#1620), resolved from the plugin's `pages` and `api.dirs`; default src/pages. */ folders?: Folder[]; /** The plugin's `layouts` option: config layouts wrap the pages they match, as folder layouts do (#847). */ layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; /** What a build would fail on in the plugins (clashes), each on the Vite config. */ problems?: { file: string; message: string }[]; /** @internal tests: how long tsc may run */ tscTimeout?: number; /** @internal tests: how often the lock is refreshed */ touchEvery?: number }, touch: () => void = () => {}): CheckResult {
+function checkLocked(options: { root: string; noEffect?: { configFile: string; headers?: Record<string, unknown> | false; publicDir?: string; assetsDir?: string; siteUrl?: string }; typescript?: string; sources?: CheckSource[]; /** #2120: the template engines' extensions, whose files under src/ are views */ engineExtensions?: string[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable; /** The route folders (#1620), resolved from the plugin's `pages` and `api.dirs`; default src/pages. */ folders?: Folder[]; /** The plugin's `layouts` option: config layouts wrap the pages they match, as folder layouts do (#847). */ layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; /** What a build would fail on in the plugins (clashes), each on the Vite config. */ problems?: { file: string; message: string }[]; /** @internal tests: how long tsc may run */ tscTimeout?: number; /** @internal tests: how often the lock is refreshed */ touchEvery?: number }, touch: () => void = () => {}): CheckResult {
   const root = resolve(options.root)
   // Automatic component imports (#458), named as the plugin names them.
   const names = componentNames(root, options.components)
@@ -239,8 +239,10 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   const pageFiles = [...new Set([resolve(root, 'src'), ...pageFolders.map((f) => resolve(root, f.dir))].flatMap((dir) => findClarusFiles(dir, exts)))]
     .filter((f) => f.endsWith('.tscl') || inPages(f))
   const checked = new Set(pageFiles.map((f) => { try { return realpathSync(f) } catch { return f } }))
+  // Engines' templates (#2120): views too, so an app of endpoints and templates alone is checked (#2122 review)
+  const templates = options.engineExtensions?.length ? findClarusFiles(resolve(root, 'src'), options.engineExtensions).map((f) => posix(relative(root, f))) : []
   // Nothing to check (#873): a wrong folder fails, rather than passing as "No errors."
-  if (!pageFiles.length) {
+  if (!pageFiles.length && !templates.length) {
     // The last page went (#1669 review): the previous run's declarations and generated files go too, or an editor
     // keeps checking against them.
     if (existsSync(resolve(root, '.clarusjs'))) {
@@ -337,6 +339,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   // #1819: an option or export that has no effect where it's written, on the file it's written in
   const noEffect = [
     ...(options.noEffect ? componentDirWarnings(options.noEffect.configFile, options.components?.dirs) : []),
+    ...(options.noEffect && options.engineExtensions?.length ? engineWarnings(root, options.noEffect.configFile, options.engineExtensions, pageFolders.map((f) => f.dir)) : []),
     ...(options.noEffect ? optionWarnings({ file: options.noEffect.configFile, routes: options.routes, headers: options.noEffect.headers, routeList: appRoutes(pageFiles.filter((f) => inPages(f) && isPageFile(posix(f))).map((f) => posix(relative(root, f))), routeEndpointFiles(root, folders), folders), publicFiles: options.noEffect.publicDir ? publicPaths(options.noEffect.publicDir) : [], assetsDir: options.noEffect.assetsDir, siteUrl: options.noEffect.siteUrl }) : []),
     ...exportProblems(root, folders),
     ...folderLayoutWarnings(root, folders, options.layouts ?? [], exts),
@@ -514,7 +517,9 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   // The view registry: every view's name → its inputs, so render(name, props) is checked. Declarations only, so apps
   // can add .clarusjs/views.d.ts to their own tsconfig's include and get the same types in their editor.
   mkdirSync(resolve(root, '.clarusjs'), { recursive: true })
+  // #2120: the engines' templates under src/, named as the server entry registers them
   writeFileSync(resolve(root, '.clarusjs/views.d.ts'), viewsDeclaration(views, {
+    templates,
     builtinTilde: aliases.some((a) => a.builtin),
     alias: (spec) => {
       const to = resolveAlias(spec, aliases)

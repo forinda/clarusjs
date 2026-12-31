@@ -4,6 +4,7 @@
 
 import { baseUrl } from '../runtime/attrs.ts'
 import { attrHtml, escape, HTML } from '../runtime/html.ts'
+import { maskRaw } from './swap.ts'
 
 // The site's base (Vite's), for the URL attributes h() writes: the handler sets it.
 // The base h() gives URLs: the handler's own, for the whole request (load() and render; createHandler() keeps it in an
@@ -41,9 +42,62 @@ export function viewName(file: string): string {
 // On globalThis: the bundled server and an app's own `import 'clarusjs/views'` may be two copies of this module.
 const store = globalThis as { __clViews?: Map<string, () => Promise<View>> }
 
-/** Called by the server entry with import.meta.glob('/src/**\/*.tscl'). @internal */
+/** Called by the server entry with import.meta.glob('/src/**\/*.tscl') and each engine's views. @internal */
 export function registerViews(files: Registry): void {
-  store.__clViews = new Map(Object.entries(files).map(([file, load]) => [viewName(file), load]))
+  const views = new Map<string, () => Promise<View>>()
+  const from = new Map<string, string>()
+  for (const [file, load] of Object.entries(files)) {
+    const name = viewName(file)
+    // a .tscl and a template (or two engines' templates) with one name: render(name) couldn't tell them apart. Two
+    // .tscl views with one name (page folders in two src/ trees, #2122 review) stay as before: the later one.
+    // ponytail: a page folder outside src/ shares its names with src/'s; distinct names for those would change render()
+    const prev = from.get(name)
+    if (prev && !(prev.endsWith('.tscl') && file.endsWith('.tscl'))) throw new Error(`clarusjs: two views are named "${name}": ${prev} and ${file}. Rename one`)
+    from.set(name, file)
+    views.set(name, load)
+  }
+  store.__clViews = views
+}
+
+/**
+ * What an engine module's render function gets besides the template and the data: the template's file (from the app
+ * root, `/src/emails/welcome.ejs`) and `load(path, from?)`, which gives another of the engine's templates (an include,
+ * a partial) by a path from the root or relative to `from` (another template's file, for a nested include; by default
+ * this one), with or without its extension; undefined if there's none.
+ * @stability stable
+ * @see https://clarusjs.com/reference/server#template-engines
+ */
+export type EngineContext = { file: string; load(path: string, from?: string): string | undefined }
+/**
+ * An engine module's default export (#2120): renders a template's text with the data `render(name, data)` was given.
+ * It runs in the built server. Escaping is the engine's: clarusjs inserts what it returns as it is.
+ * @stability stable
+ * @see https://clarusjs.com/reference/server#template-engines
+ */
+export type EngineRender = (template: string, data: Record<string, unknown>, context: EngineContext) => string | Promise<string>
+
+// a path from `dir` (or from the root, when it starts with /), with . and .. resolved; null once it leaves the root
+const joinPath = (dir: string, path: string): string | null => {
+  const out = path.startsWith('/') ? [] : dir.split('/').filter(Boolean)
+  for (const part of path.split('/')) {
+    if (part === '..') { if (!out.pop()) return null } else if (part && part !== '.') out.push(part)
+  }
+  return '/' + out.join('/')
+}
+
+/** An engine's templates (file → text, from the server entry's glob) as views rendered by `engine`. @internal */
+export function engineViews(templates: Record<string, string>, engine: EngineRender): Registry {
+  const ext = (file: string) => /\.[^./]+$/.exec(file)?.[0] ?? ''
+  const views: Registry = {}
+  for (const [file, template] of Object.entries(templates)) {
+    // only these templates: a path that leaves them, or the root, is no template
+    const load = (path: string, from = file) => {
+      const at = joinPath(from.slice(0, from.lastIndexOf('/')), path)
+      return at === null ? undefined : templates[at] ?? templates[at + ext(file)]
+    }
+    views[file] = async () => ({ render: (props?: object) => engine(template, (props ?? {}) as Record<string, unknown>, { file, load }) })
+  }
+  return views
 }
 
 /**
@@ -64,6 +118,63 @@ export async function render<N extends ViewName>(name: N, props: ViewProps<N>): 
   const load = views.get(name)
   if (!load) throw new Error(`clarusjs: no view "${name}"; views: ${[...views.keys()].sort().join(', ')}`)
   return (await load()).render(props as object)
+}
+
+/** Called by the server entry: each .tscl view's CSS, loaded when it's rendered as a document. @internal */
+export function registerViewStyles(files: Record<string, () => Promise<string[]>>): void {
+  styles.__clViewCss = new Map(Object.entries(files).map(([file, load]) => [viewName(file), load]))
+}
+const styles = globalThis as { __clViewCss?: Map<string, () => Promise<string[]>> }
+
+/**
+ * `renderDocument()`'s options.
+ * @stability stable
+ * @see https://clarusjs.com/reference/server#renderdocument
+ */
+export type DocumentOptions = {
+  /** Gets the whole document and returns what renderDocument() gives: a CSS inliner for email (juice), say. */
+  transform?(html: string): string | Promise<string>
+}
+
+/**
+ * Render a view as a whole HTML document, for an email or a file: a doctype, its `<cl-head>` contents in the head, and
+ * the view's and its components' CSS in one `<style>` there (the CSS a page gets). A view that is a document already
+ * (`<html>…`) keeps its own; one that isn't is wrapped. `transform` runs last (an inliner such as juice). A view that
+ * renders an island is refused: a document such as an email runs no JavaScript.
+ * @example
+ * ```ts
+ * import { renderDocument } from 'clarusjs/views'
+ * const html = await renderDocument('emails/welcome', { name })
+ * ```
+ * @stability stable
+ * @see https://clarusjs.com/reference/server#renderdocument
+ */
+export async function renderDocument<N extends ViewName>(name: N, props: ViewProps<N>, options: DocumentOptions = {}): Promise<string> {
+  let body = (await render(name, props)).trim()
+  // Real tags only (#2122 review): comments and raw text (scripts, styles, titles) blanked, at the same offsets
+  const island = /<cl-island\b[^>]*\bc="([^"]*)"/.exec(maskRaw(body))
+  if (island) throw new Error(`clarusjs: renderDocument("${name}") rendered an island (${island[1]}): a document such as an email runs no JavaScript. Render the island's state as HTML, or use render() for part of a page`)
+  // Its <cl-head> tags go to the head, as a page's do
+  let moved = ''
+  const heads = [...maskRaw(body).matchAll(/<cl-head\b[^>]*>[\s\S]*?<\/cl-head\s*>/gi)]
+  for (const m of heads.reverse()) {
+    const block = body.slice(m.index, m.index + m[0].length)
+    moved = block.replace(/^<cl-head\b[^>]*>|<\/cl-head\s*>$/gi, '').trim() + moved
+    body = body.slice(0, m.index) + body.slice(m.index + m[0].length)
+  }
+  // A <style>'s text can't end its element early (the CSS is the app's own, but a string in it could hold `</style`)
+  const css = (await styles.__clViewCss?.get(name)?.())?.filter(Boolean).join('\n').replace(/<\/style/gi, '<\\/style') ?? ''
+  const head = moved + (css ? `<style>${css}</style>` : '')
+  const masked = maskRaw(body)
+  const html = /<html\b[^>]*>/i.exec(masked)
+  let doc: string
+  if (html) {
+    const end = /<\/head\s*>/i.exec(masked)
+    const at = end ? end.index : html.index + html[0].length
+    doc = !head ? body : body.slice(0, at) + (end ? head : `<head>${head}</head>`) + body.slice(at)
+    if (!/^<!doctype/i.test(doc)) doc = `<!doctype html>\n${doc}`
+  } else doc = `<!doctype html>\n<html><head><meta charset="utf-8">${head}</head><body>${body}</body></html>`
+  return options.transform ? options.transform(doc) : doc
 }
 
 /**

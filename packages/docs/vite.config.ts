@@ -76,6 +76,8 @@ export default defineConfig({
         // Structured data for search engines; each page adds its own TechArticle in the layout.
         jsonLd: { '@context': 'https://schema.org', '@type': 'WebSite', name: 'clarusjs', url: 'https://clarusjs.com' },
       },
+      // EJS views for server code (#2120): src/emails/*.ejs, rendered by render() through src/engines/ejs.ts
+      engines: [{ extension: '.ejs', module: './src/engines/ejs.ts' }],
       // Markdown pages (src/pages/**/*.md), rendered in the docs layout.
       sources: [markdown({
         layout: '/src/layouts/docs.tscl',
