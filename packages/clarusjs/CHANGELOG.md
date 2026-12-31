@@ -1,5 +1,11 @@
 # clarusjs
 
+## 0.45.1
+
+### Patch Changes
+
+- [#2147](https://github.com/forinda/clarusjs/pull/2147) [`78f1aa3`](https://github.com/forinda/clarusjs/commit/78f1aa3a2134d48fce9e6d5d742a6c3592f7c1a9) Thanks [@forinda](https://github.com/forinda)! - A multistep form's hidden steps stay hidden under the page's own styles ([#2146](https://github.com/forinda/clarusjs/issues/2146)). A rule like `fieldset { display: grid }` beat the browser's `[hidden] { display: none }` and showed every step at once. `clarusjs/forms` now adds `[data-cl-step][hidden] { display: none !important }` to the document once, from the first form with steps. Pages without steps load nothing new.
+
 ## 0.45.0
 
 ### Minor Changes
