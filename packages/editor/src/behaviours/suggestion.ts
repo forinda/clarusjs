@@ -5,9 +5,10 @@
 // aborted), and answers are cached by query.
 import { position } from '@clarusjs/ui-primitives/position.js'
 import type { EditorState } from 'prosemirror-state'
+import type { EditorCore } from '../core/core.ts'
 import type { Editor } from '../core/editor.ts'
 import type { Emoji } from '../emoji.ts'
-import { editorOf } from '../core/registry.ts'
+import { editorFor } from './target.ts'
 
 /**
  * One suggestion: an id, the label shown, and for emoji the character.
@@ -27,15 +28,15 @@ export type SuggestionItem = {
  * What `suggestion()` takes.
  * @see https://clarusjs.com/guide/editor-composer#suggestions
  */
-export type SuggestionOptions = {
-  /** The element the `editor` behaviour runs on. */
-  editor: Element
+export type SuggestionOptions<E extends Omit<EditorCore, 'use'> = Editor> = {
+  /** The editor (from `createEditorCore()` or `createEditor()`), or the element the `editor` behaviour runs on. */
+  editor: Element | E
   /** The trigger: '@', '/', ':' or any string ('{{', '#'), matched literally after whitespace or a line's start. */
   char: string
   /** The items for what's typed after the character; `signal` aborts when a newer query replaces it. */
   search(query: string, signal: AbortSignal): Promise<SuggestionItem[]> | SuggestionItem[]
   /** Called with the chosen item and the range of the trigger and its query, to replace or run. */
-  pick(item: SuggestionItem, range: { from: number; to: number }, editor: Editor): void
+  pick(item: SuggestionItem, range: { from: number; to: number }, editor: E): void
   /** Characters to type after the trigger before it opens. Default 2 for ":", else 0. */
   minLength?: number
   /**
@@ -65,10 +66,13 @@ let uid = 0
  * <ul [use]="(el) => suggestion(el, { editor: field, char: '@', search: findPeople, pick: (item, range, e) => e.run('mention', item, range) })"></ul>
  * @see https://clarusjs.com/guide/editor-composer#suggestions
  */
-export function suggestion(list: HTMLElement, options: SuggestionOptions): () => void {
-  const ed = editorOf(options.editor)
-  if (!ed) throw new Error('@clarusjs/editor: suggestion() needs the element the editor behaviour runs on')
-  const { view, editable } = ed
+// pick() gets the editor given: an element's (an Editor), or the editor itself; a SuggestionOptions variable, as before
+export function suggestion(list: HTMLElement, options: Omit<SuggestionOptions, 'editor'> & { editor: Element }): () => void
+export function suggestion<E extends Omit<EditorCore, 'use'>>(list: HTMLElement, options: SuggestionOptions<E> & { editor: E }): () => void
+export function suggestion<E extends Omit<EditorCore, 'use'> = Editor>(list: HTMLElement, options: SuggestionOptions<E>): () => void
+export function suggestion<E extends Omit<EditorCore, 'use'> = Editor>(list: HTMLElement, options: SuggestionOptions<E>): () => void {
+  const ed = editorFor<E>(options.editor, 'suggestion')
+  const { view } = ed
   const char = options.char
   const min = options.minLength ?? (char === ':' ? 2 : 0)
   const esc = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&')
@@ -172,7 +176,7 @@ export function suggestion(list: HTMLElement, options: SuggestionOptions): () =>
     return { from: $from.pos - m[1]!.length - char.length, to: $from.pos, query: m[1]! } // the whole trigger (#1230)
   }
   function update(state: EditorState) {
-    const m = editable.get() ? match(state) : null // read-only: no list
+    const m = ed.get().editable ? match(state) : null // read-only: no list
     if (!m) dismissed = -1
     if (!m || m.from === dismissed) return void (range && close())
     const moved = range?.from !== m.from
