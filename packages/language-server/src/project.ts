@@ -187,8 +187,10 @@ export class Project {
   }
 
   /**
-   * The text of the module an `<icon [map]>` in `from` imports its map from (#2135), resolved as the build resolves it,
-   * open in the editor or saved. ponytail: Vite's own resolve.alias entries aren't read, as for resolve().
+   * The text of the module an `<icon [map]>` in `from` imports its map from (#2135), resolved as the build resolves it.
+   * ponytail: as saved on disk: the client sends only .tscl buffers, so an unsaved edit of the .ts module isn't seen
+   * (upgrade path: sync the modules a component reads its maps from). Vite's own resolve.alias entries aren't read,
+   * as for resolve().
    */
   iconModule(specifier: string, from: string): string | undefined {
     const file = iconModuleFile(specifier, from, (this.aliases ??= projectAliases(this.root)))

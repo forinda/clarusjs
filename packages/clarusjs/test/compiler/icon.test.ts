@@ -190,11 +190,17 @@ test('#1669 review: only the names a pattern binds hide a [map] name, not its pr
 })
 
 test('#2134: a const only an <icon [map]> reads keeps a component stateless; other code, or a map that is not only literals, still makes an island', () => {
-  const island = (script: string, template = '<icon [name]="kind" [map]="ICONS" />') =>
-    isIsland(parse(`<script lang="ts">\n  const { kind } = defProps<{ kind: 'a' | 'b' }>()\n${script}\n</script>\n${template}\n`, 'x.tscl'), 'x.tscl', '')
+  const island = (script: string, template = '<icon [name]="kind" [map]="ICONS" />') => {
+    const src = `<script lang="ts">\n  const { kind } = defProps<{ kind: 'a' | 'b' }>()\n${script}\n</script>\n${template}\n`
+    return isIsland(parse(src, 'x.tscl'), 'x.tscl', src)
+  }
   expect(island("  const ICONS = { a: 'test:rocket', b: 'test:star' }")).toBe(false)
   expect(island("  const ICONS = { a: 'test:rocket', b: 'test:star' } as const")).toBe(false)
   expect(island("  const ICONS = { a: 'test:rocket', b: 'test:star' } satisfies Record<string, string>")).toBe(false)
+  // a type naming it is no read (#2138 review)
+  expect(island("  type K = keyof typeof ICONS\n  const ICONS = { a: 'test:rocket', b: 'test:star' }")).toBe(false)
+  // another binding in the template reads it: that one still runs in the browser (#2138 review)
+  expect(island("  const ICONS = { a: 'test:rocket', b: 'test:star' }", '<icon [name]="kind" [map]="ICONS" /><input type="checkbox" [indeterminate]="!!ICONS.a" />')).toBe(true)
   // the const is code when the template doesn't use it as a map, or shares its statement with another name
   expect(island("  const ICONS = { a: 'test:rocket', b: 'test:star' }", '<p>{{ kind }}</p>')).toBe(true)
   expect(island("  const ICONS = { a: 'test:rocket' }, n = Date.now()")).toBe(true)
@@ -215,7 +221,7 @@ test('#2135: [map] may be an export const imported from a module, read from its 
   const render = async (src: string, props: object) => {
     const { code } = compile(src, { file: 'imp.tscl', target: 'server', icon, iconModule, scope: 'x' })
     // the module the import names, as it'd be built (the server module keeps the import)
-    const deps = { './icons.ts': 'export const NAV = {}', '~/lib/icons': 'export const NAV = {}' }
+    const deps = { './icons.ts': 'export const NAV = {}', '~/lib/icons': 'export const NAV = {}', './ts.ts': 'export const NAV = {}' }
     return ((await importCode(code, 'icon', deps, true)) as { render: (p?: object) => string }).render(props)
   }
   // a script import, renamed, and a template @import; the module is never run (it imports a type, which can't)
@@ -229,6 +235,10 @@ test('#2135: [map] may be an export const imported from a module, read from its 
   const fails = (src: string) => error(src, { icon, iconModule }).message.replace(/^\S+ /, '')
   expect(fails(`@import { NAV } from './nowhere.ts'\n@input k: string\n<p><icon [name]="k" [map]="NAV" /></p>`)).toBe("[map] NAV: no module './nowhere.ts'")
   expect(fails(`@import { MISSING } from './icons.ts'\n@input k: string\n<p><icon [name]="k" [map]="MISSING" /></p>`)).toBe("[map] MISSING: './icons.ts' has no export const MISSING = { … } (an object literal of 'set:name' strings)")
+  // a type-only specifier beside it (#2138 review), and a module with TypeScript a <script> can't hold (an enum, a class's
+  // private member): only the export is read
+  modules['./ts.ts'] = "export enum Status { Active }\nclass A { private x = 1 }\nexport const NAV = { home: 'test:rocket' }\n"
+  expect(await render(`@import { type Status, NAV } from './ts.ts'\n@input k: string\n<p><icon [name]="k" [map]="NAV" /></p>`, { k: 'home' })).toContain('<path d="M1 1"/>')
   modules['./bad.ts'] = "export const NAV = make()\n"
   expect(fails(`@import { NAV } from './bad.ts'\n@input k: string\n<p><icon [name]="k" [map]="NAV" /></p>`)).toContain("'./bad.ts' has no export const NAV")
 })

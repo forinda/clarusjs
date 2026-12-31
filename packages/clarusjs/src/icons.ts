@@ -170,16 +170,34 @@ export function iconSvg(data: IconData, attrs = ''): string {
  */
 export function iconModuleFile(specifier: string, fromFile: string, aliases: { find: string; replacement: string; exact?: boolean }[] = []): string | undefined {
   const file = (path: string) => { try { return statSync(path).isFile() } catch { return false } }
-  const base = resolveAlias(specifier, aliases) ?? (specifier.startsWith('.') ? resolve(dirname(fromFile), specifier) : isAbsolute(specifier) ? specifier : undefined)
-  if (base !== undefined) {
-    const tried = [base, base.replace(/\.(m?)js$/, '.$1ts'), ...['.ts', '.mts', '.js', '.mjs', '/index.ts', '/index.js'].map((ext) => base + ext)]
-    return tried.find(file)
-  }
-  try {
-    const found = createRequire(join(packageDir(fromFile), 'package.json')).resolve(specifier)
-    return file(found) ? found : undefined
-  } catch {
-    return undefined
+  const find = (base: string) => [base, base.replace(/\.(m?)js$/, '.$1ts'), ...['.ts', '.mts', '.js', '.mjs', '/index.ts', '/index.js'].map((ext) => base + ext)].find(file)
+  // an alias's target: a path, or a package name, resolved as that package (#2138 review)
+  const spec = resolveAlias(specifier, aliases) ?? specifier
+  if (spec.startsWith('.')) return find(resolve(dirname(fromFile), spec))
+  // /src/… from the project root, as Vite reads it
+  if (isAbsolute(spec)) return find(spec) ?? (spec[0] === '/' ? find(packageDir(fromFile) + spec) : undefined)
+  return packageFile(spec, packageDir(fromFile), file)
+}
+
+// A package's file for an import of `spec`: exports by import/module/node/default, else module or main (#2138 review).
+// ponytail: no `imports` field or app conditions; upgrade path: Vite's resolver (async: a compile can't call it).
+function packageFile(spec: string, from: string, file: (path: string) => boolean): string | undefined {
+  const [, name = '', sub = ''] = /^((?:@[^/]+\/)?[^/]+)(\/.*)?$/.exec(spec) ?? []
+  for (let dir = from; ; dir = dirname(dir)) {
+    const at = join(dir, 'node_modules', name)
+    if (file(join(at, 'package.json'))) {
+      const { exports: e, module, main } = JSON.parse(readFileSync(join(at, 'package.json'), 'utf8'))
+      // a target by its conditions, in their order (an array's items too: keys 0, 1…), * filled
+      const pick = (t: unknown, star: string): string | undefined => typeof t === 'string' ? t.replace('*', star)
+        : t && typeof t === 'object' ? Object.entries(t).flatMap(([k, v]) => (/^(\d+|import|module|node|default)$/.test(k) ? [pick(v, star)] : [])).find(Boolean) : undefined
+      const map = Object.keys(e ?? {}).some((k) => k[0] === '.') ? e : { '.': e }
+      const key = '.' + sub
+      const hit = e === undefined ? [sub ? key : module ?? main ?? './index.js'] : key in map ? [pick(map[key], '')]
+        : Object.entries(map).flatMap(([k, v]) => { const [a = '', b] = k.split('*'); return b !== undefined && key.startsWith(a) && key.endsWith(b) && key.length >= a.length + b.length ? [pick(v, key.slice(a.length, key.length - b.length))] : [] })
+      const path = hit[0] && join(at, hit[0])
+      return path && file(path) ? path : undefined
+    }
+    if (dirname(dir) === dir) return undefined
   }
 }
 
@@ -187,7 +205,7 @@ export function iconModuleFile(specifier: string, fromFile: string, aliases: { f
  * The text of the module an `<icon [map]>` imports its map from (#2135), for the compiler's `iconModule` option; the
  * compiler reads the map's object literal from it and never runs the module. Undefined when there's no such module.
  * @example
- * iconModule('./nav-icons.ts', '/app/src/components/nav.tscl') // "export const NAV = { home: 'lucide:house' }\n"
+ * iconModule('./icons.ts', file)
  * @stability stable
  * @see https://clarusjs.com/guide/icons#picking-from-a-map
  */

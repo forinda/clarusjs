@@ -111,5 +111,20 @@ test('#2135 iconModule: the text of the module an <icon [map]> imports, resolved
   expect(iconModule('../lib/group', file)).toBe('export const C = {}') // a folder's index
   expect(iconModule('some-theme/icons.ts', file)).toBe('export const D = {}')
   expect(iconModule('./nowhere', file)).toBeUndefined()
+  // #2138 review: /src/… from the project root, as Vite reads it; an alias to a package; a package's import condition
+  expect(iconModule('/src/lib/nav-icons.ts', file)).toBe('export const B = {}')
+  w('node_modules/map-pkg/package.json', JSON.stringify({ name: 'map-pkg', exports: { './plain': { types: './plain.d.ts', require: './plain.cjs', import: './plain.mjs' }, './only': { import: './only.mjs' }, './sub/*': './sub/*.ts' } }))
+  w('node_modules/map-pkg/plain.mjs', 'export const E = {}')
+  w('node_modules/map-pkg/plain.cjs', 'exports.E = {}')
+  w('node_modules/map-pkg/only.mjs', 'export const F = {}')
+  w('node_modules/map-pkg/sub/g.ts', 'export const G = {}')
+  w('node_modules/@scope/maps/package.json', JSON.stringify({ name: '@scope/maps', module: './esm.js', main: './cjs.js' }))
+  w('node_modules/@scope/maps/esm.js', 'export const H = {}')
+  expect(iconModule('map-pkg/plain', file)).toBe('export const E = {}')
+  expect(iconModule('map-pkg/only', file)).toBe('export const F = {}')
+  expect(iconModule('map-pkg/sub/g', file)).toBe('export const G = {}')
+  expect(iconModule('@scope/maps', file)).toBe('export const H = {}')
+  expect(iconModule('alias/plain', file, [{ find: 'alias', replacement: 'map-pkg' }])).toBe('export const E = {}')
+  expect(iconModule('map-pkg/missing', file)).toBeUndefined()
   expect(iconModule('~/lib/nav-icons', file)).toBeUndefined() // no alias given: not a path
 })

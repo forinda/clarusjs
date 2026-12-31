@@ -4,9 +4,9 @@ import type { Code } from './codes.ts'
 import { parseExpressionAt } from 'acorn'
 import type { IconLookup } from '../icons.ts'
 import { ClarusError } from './errors.ts'
-import { awaitLists, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
+import { awaitLists, valueClause, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
 import { boundNames, parseScript } from './script.ts'
-import { stripTypes } from './strip-types.ts'
+import { TS } from './strip-types.ts'
 
 /**
  * Finds an icon by `set:name` for `<icon>`: `resolveIcon` from clarusjs/icons, bound to the file being compiled.
@@ -136,7 +136,8 @@ export function iconMap(node: Element, parsed: ParsedFile, file: string, source:
 // The module and export name `local` is imported from, as a named import (`import { MAP as local } from '…'`): by the
 // script, or by the template's @import.
 function importOf(parsed: ParsedFile, local: string): { module: string; name: string } | undefined {
-  const code = [...parsed.dataImports.map((d) => `import ${d.clause} from ${JSON.stringify(d.from)}`), parsed.script?.code ?? ''].join('\n')
+  // inline type specifiers out (a JS parse)
+  const code = [...parsed.dataImports.flatMap((d) => { const c = valueClause(d.clause); return c === null ? [] : [`import ${c} from ${JSON.stringify(d.from)}`] }), parsed.script?.code ?? ''].join('\n')
   for (const st of parseScript(code).body as Node[]) {
     if (st.type !== 'ImportDeclaration' || st.importKind === 'type') continue
     for (const s of st.specifiers as Node[]) {
@@ -154,7 +155,8 @@ function literalOf(init: Node | null | undefined): Node | undefined {
 // `export const name = { … }` in a module's text (`as const` and `satisfies` included), as its object literal.
 function exportedConst(text: string, name: string): Node | undefined {
   let body: Node[]
-  try { body = parseScript(stripTypes(text).code).body as Node[] } catch { return undefined } // a .ts module: types out first
+  // any TypeScript (an enum…): a module isn't held to a <script>'s rules
+  try { body = (TS.parse(text, { ecmaVersion: 'latest', sourceType: 'module' }) as unknown as { body: Node[] }).body } catch { return undefined }
   for (const st of body) {
     const decl = st.type === 'ExportNamedDeclaration' ? st.declaration : undefined
     if (decl?.type !== 'VariableDeclaration' || decl.kind !== 'const') continue

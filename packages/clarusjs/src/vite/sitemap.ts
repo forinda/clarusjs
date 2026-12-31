@@ -43,7 +43,7 @@ export function gitDates(root: string, dir: string): Map<string, number> {
   let top: string
   let log: string
   try {
-    // .native, as git writes paths: Windows' short names (C:\Users\RUNNER~1) in their long form, so the two compare
+    // .native: Windows short names (RUNNER~1) long, as git writes them
     real = realpathSync.native(shown)
     if (!statSync(real).isDirectory()) {
       file = real

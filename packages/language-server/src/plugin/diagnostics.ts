@@ -21,6 +21,7 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
     // path: the trusted project's config layouts, loaded as check loads them.
     // ponytail: a +layout.tscl created or deleted while a page is open shows on the page's next edit: Volar keeps a
     // page's pull diagnostics until its text changes (interFileDependencies would switch the extension to push mode).
+    // So does a saved edit of a module an <icon [map]> imports its map from (#2135): the component shows it on its next edit.
     const app = appRootOf(path)
     const layouts = app === undefined ? undefined : folderLayouts(app, path)
     // A folder layout's own top-level fills go to the layouts around it (#850 P2, #1746), typed by their slots, as in

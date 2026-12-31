@@ -32,7 +32,7 @@ export async function loadContracts(list: ContractModule[], root: string, alias?
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e)
     const named = list.filter(({ module: m }) => why.includes(m)) // the importer, when the error names it
-    // each path's long form (.native): on Windows a short-named root (RUNNER~1) and the long one Vite gives agree
+    // long forms: a Windows short-named root (RUNNER~1) and Vite's path agree
     const real = (p: string) => { try { return realpathSync.native(p) } catch { return p } }
     const which = (named.length ? named : list).map(({ owner, module: m }) => `${relative(real(root), real(m)).replace(/\\/g, '/')} (${owner})`).join(', ')
     throw new Error(`couldn't load the env contract ${which}: ${why}. It's loaded before Vite's module graph, with the app's aliases (the paths of the project's own tsconfig.json (not one it extends) and resolve.alias) but no other plugin`, { cause: e })

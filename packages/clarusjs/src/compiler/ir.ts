@@ -153,7 +153,7 @@ export function islandReason(parsed: ParsedFile, file: string, source: string): 
     // An <icon [map]>'s const is read at build time (#2134): a declaration too.
     const blank = (b: string, n: { start: number; end: number }) => b.slice(0, n.start) + ' '.repeat(n.end - n.start) + b.slice(n.end)
     const ids = useIds(split.imports.map((x) => x.text), split.body).reduce(blank, split.body)
-    const body = mapConsts(parsed, ids).reduce(blank, ids)
+    const body = mapConsts(parsed, ids, source).reduce(blank, ids)
     const first = hasStatements(body) ? firstStatement(body) : undefined
     if (first !== undefined) return { because: 'script', detail: 'code in its <script>', at: at(parsed.script.start + first) }
     const ev = parsed.events[0]
@@ -170,19 +170,23 @@ export function islandReason(parsed: ParsedFile, file: string, source: string): 
  * name an `<icon [map]="NAME">` reads: iconMap() reads them at build time, so they are declarations, not code.
  */
 type N = { type: string; start: number; end: number; [k: string]: any } // ESTree
-function mapConsts(parsed: ParsedFile, body: string): { start: number; end: number }[] {
-  const maps = new Set<string>()
+function mapConsts(parsed: ParsedFile, body: string, source: string): { start: number; end: number }[] {
+  const maps = new Map<string, number>() // a map's name → the [map]s naming it
   const walk = (nodes: TemplateNode[]): void => {
     for (const n of nodes) {
-      if (n.type === 'element' && n.tag === 'icon') for (const a of n.attrs) if (a.name === 'map' && a.kind === 'prop') maps.add(a.expr.trim())
+      if (n.type === 'element' && n.tag === 'icon') for (const a of n.attrs) if (a.name === 'map' && a.kind === 'prop') maps.set(a.expr.trim(), (maps.get(a.expr.trim()) ?? 0) + 1)
       walk(n.type === 'element' || n.type === 'fill' ? n.children : n.type === 'if' ? n.branches.flatMap((b) => b.children) : n.type === 'for' ? [...n.children, ...(n.empty ?? [])] : n.type === 'await' ? awaitLists(n).flat() : [])
     }
   }
   walk(parsed.nodes)
   if (!maps.size || parsed.imports.some((i) => i.name === 'icon')) return []
+  // and read by those alone (#2138 review): the template (source but script) names it no more often; prose keeps an island
+  const script = parsed.script!
+  const template = source.slice(0, script.start) + source.slice(script.start + script.code.length)
+  const only = (name: string) => (template.match(new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}(?![\\w$])`, 'g'))?.length ?? 0) <= maps.get(name)!
   const literal = (e: N | null | undefined): boolean => e?.type === 'ObjectExpression' || (!!e && /^TS(As|Satisfies)Expression$/.test(e.type) && literal(e.expression))
   try {
-    return (parseScript(body).body as N[]).filter((st) => st.kind === 'const' && (st.declarations as N[]).every((d) => maps.has(d.id.name) && literal(d.init)))
+    return (parseScript(body).body as N[]).filter((st) => st.kind === 'const' && (st.declarations as N[]).every((d) => maps.has(d.id.name) && only(d.id.name) && literal(d.init)))
   } catch {
     return [] // the compiler reports it
   }
