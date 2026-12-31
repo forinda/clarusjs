@@ -262,10 +262,12 @@ type HandleTrace = (trace: {
   request: Request
   status: number
   ms: number
-  steps: { step: 'handle' | 'guard' | 'load' | 'endpoint' | 'render'; file: string; ms: number }[]
+  steps: { step: 'handle' | 'guard' | 'csrf' | 'load' | 'endpoint' | 'render'; file: string; ms: number }[]
   error?: unknown
 }) => void | Promise<void>
 ```
+
+A `csrf` step {since=0.44.5} is a write from another site refused (403) before the endpoint or page `POST` ran: its file is the endpoint's, and no `endpoint` step follows.
 
 An optional `handleTrace` export in `src/server.ts` hears each request once it is answered: its status, its time in ms, and every step that ran, with its file and time, in the order the steps finished. `error` is there when the request met an unexpected error (the one [`handleError()`](#handleerror) heard). Forward it to your logs or OpenTelemetry.
 
@@ -325,7 +327,7 @@ To have the params, query and body checked and typed by a schema first, wrap the
 ### Caveats
 
 - **Endpoints are server routes:** they need a server deploy (an adapter, or `dist/server/index.mjs` in your own server), unless they are [prerendered](#prerender).
-- **Writes from other sites are refused:** a request with any method but `GET`, `HEAD` and `OPTIONS` (`POST`, `PUT`, `PATCH`, `DELETE`, and any other a `fallback` takes) whose `Origin` is neither the request's own nor your `site.url` gets a 403, as does one the browser marks cross-site (`Sec-Fetch-Site`). This blocks cross-site request forgery. Without an `Origin`, the `Referer`'s origin is checked instead. A request with neither, from a server or a script, is allowed when it carries no `Cookie`: then it isn't a browser acting for a visitor. With a `Cookie` and neither header, it's refused. An `Origin` of `null` (an opaque origin, such as a sandboxed frame) is refused, unless the browser marks the request `Sec-Fetch-Site: same-origin`, as it does for a page of this site sent with `Referrer-Policy: no-referrer` {since=0.43.1}. Behind a proxy that ends HTTPS, set the [site's address](/guide/deploy#node), or the request's own origin is `http://…` and every browser's write is refused. In tests, send `Origin` with a request that carries a `Cookie`, as a browser does (see [Testing](/guide/testing#test-pages-and-endpoints)). Other origins of yours that write here (an app on another subdomain) go in the plugin's [`csrf.trustedOrigins`](/reference/vite-plugin#csrf). An endpoint that takes writes from anywhere, such as a webhook (which checks its own signature), exports `csrf = false`:
+- **Writes from other sites are refused:** a request with any method but `GET`, `HEAD` and `OPTIONS` (`POST`, `PUT`, `PATCH`, `DELETE`, and any other a `fallback` takes) whose `Origin` is neither the request's own nor your `site.url` gets a 403, as does one the browser marks cross-site (`Sec-Fetch-Site`). This blocks cross-site request forgery. Without an `Origin`, the `Referer`'s origin is checked instead. A request with neither, from a server or a script, is allowed when it carries no `Cookie`: then it isn't a browser acting for a visitor. With a `Cookie` and neither header, it's refused. In `vite dev`, each refusal is logged with its method, path, file and why, and the dev trace names `csrf` as what answered {since=0.44.5}. An `Origin` of `null` (an opaque origin, such as a sandboxed frame) is refused, unless the browser marks the request `Sec-Fetch-Site: same-origin`, as it does for a page of this site sent with `Referrer-Policy: no-referrer` {since=0.43.1}. Behind a proxy that ends HTTPS, set the [site's address](/guide/deploy#node), or the request's own origin is `http://…` and every browser's write is refused. In tests, send `Origin` with a request that carries a `Cookie`, as a browser does (see [Testing](/guide/testing#test-pages-and-endpoints)). Other origins of yours that write here (an app on another subdomain) go in the plugin's [`csrf.trustedOrigins`](/reference/vite-plugin#csrf). An endpoint that takes writes from anywhere, such as a webhook (which checks its own signature), exports `csrf = false`:
 
 ```ts
 // src/pages/api/webhooks/payments.ts

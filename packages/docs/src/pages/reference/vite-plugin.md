@@ -124,6 +124,8 @@ clarusjs({ redirects: { '/docs': '/guide/getting-started' } })
 
 Every page's `<head>`. `titleTemplate` (`'%s · Site'`) wraps the document's `<title>`, a page's `<cl-head>` `<title>` (since 0.38; `template="false"` keeps one as written) and a layout's `<cl-head>` `<title template>`. `tags` (`['meta', { name: 'theme-color', content: '#fff' }]`) go on every page, unless the page has its own tag with the same key: `title`, `meta` by `name`, `property`, `charset` or `http-equiv`, the canonical `link`, `base`.
 
+Each tag is a list, `['meta', { name: 'description', content: 'Hello' }]`, not an object: one written another way is a config error naming its place (`head.tags[0]`), in `vite dev`, `vite build` and `clarusjs check` {since=0.44.5}.
+
 A `meta` name's `media` is part of its key, so a light and a dark `theme-color` are two tags: `['meta', { name: 'theme-color', content: '#fff', media: '(prefers-color-scheme: light)' }]` and the same with `media: '(prefers-color-scheme: dark)'`. A page's tag replaces only the one with the same `media` (one without `media` replaces only the one without).
 
 A page adds its own tags anywhere in its template with `<cl-head>…</cl-head>`: they move into the `<head>` and win over the site's. A `<title>` there gets `titleTemplate` (since 0.38; `<title template="false">` keeps it as written); a layout's `<cl-head>` `<title>` is used as written unless it has `template`. For anything else, export `transformHead(head, page)` from `src/head.ts`: it gets the head's HTML and `{ route, path }`, and returns the new HTML.

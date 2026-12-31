@@ -90,7 +90,7 @@ The last request you sent is kept for each endpoint and method, so it's there wh
 
 ## Requests: what the dev server did
 
-The Requests tab lists the dev server's last 200 requests, newest first. Each shows its status and who answered it: `handle()`, a guard, a `load()`, an endpoint or the page's render. **All**, **2xx**, **3xx**, **4xx** and **5xx** show the requests of one status class, with a count each. Select one to see each step it went through and its time.
+The Requests tab lists the dev server's last 200 requests, newest first. Each shows its status and who answered it: `handle()`, a guard, the cross-site check (`csrf`), a `load()`, an endpoint or the page's render. **All**, **2xx**, **3xx**, **4xx** and **5xx** show the requests of one status class, with a count each. Select one to see each step it went through and its time.
 
 The same comes with every response in `vite dev`, so the browser's own Network panel shows it too:
 

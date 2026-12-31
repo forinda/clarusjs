@@ -1,5 +1,6 @@
 // What `clarusjs check` needs from the app's Vite config: the clarusjs plugin's page sources (Markdown, …) and
 // resolve.alias, so check sees the same pages and imports as the build. Read with Vite's own config loader.
+import { existsSync } from 'node:fs'
 import type { LibraryOption } from '../vite/libraries.ts'
 import type { EnvOption } from '../vite/env.ts'
 import { setupPlugins, type PluginState } from '../plugin.ts'
@@ -25,6 +26,9 @@ async function flatten(plugins: unknown): Promise<Plugin[]> {
 
 type Project = { /** #1819: what the no-effect checks read: the config file, its headers, public/ and the assets folder. */ noEffect?: { configFile: string; headers?: Record<string, unknown> | false; publicDir?: string; assetsDir?: string; siteUrl?: string }; sources: CheckSource[]; /** #2120: the template engines' extensions */ engineExtensions?: string[]; viteAliases: unknown; lint: LintConfig | undefined; lintRules: LintRuleDef[]; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; env?: EnvOption; envPrefix?: string | string[]; /** The build's output folder, absolute (#2079). */ outDir?: string; routes?: ModeTable; folders?: Folder[]; layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; provides?: { module: string }[]; setupError?: string; problems?: { file: string; message: string }[] }
 const none: Project = { sources: [], viteAliases: undefined, lint: undefined, lintRules: [] }
+
+// The config file Vite reads, in its order, for an error raised while loading it
+const configFile = (root: string) => resolve(root, ['vite.config.js', 'vite.config.mjs', 'vite.config.ts', 'vite.config.cjs', 'vite.config.mts', 'vite.config.cts'].find((f) => existsSync(resolve(root, f))) ?? 'vite.config.ts')
 
 // The config file from the root; its bare name when relative() can't say (Windows' short and long paths of one folder).
 const configName = (root: string, file: string) => {
@@ -61,7 +65,16 @@ async function clashes(state: PluginState, root: string, appEnv: unknown): Promi
 export async function loadProject(root: string, { clashes: find = false } = {}): Promise<Project> {
   let vite: typeof import('vite')
   try { vite = await import('vite') } catch { return none } // vite is a peer dependency
-  const loaded = await vite.loadConfigFromFile({ command: 'build', mode: 'production' }, undefined, resolve(root), 'silent')
+  let loaded: Awaited<ReturnType<typeof vite.loadConfigFromFile>>
+  try {
+    loaded = await vite.loadConfigFromFile({ command: 'build', mode: 'production' }, undefined, resolve(root), 'silent')
+  } catch (e) {
+    // The plugin refuses its options when it's made (head.tags, site.url; #2116): for check, an error on the config,
+    // located, rather than a crash with a stack
+    const message = e instanceof Error ? e.message : String(e)
+    if (find && message.startsWith('clarusjs: ')) return { ...none, problems: [{ file: configName(root, configFile(root)), message }] }
+    throw e
+  }
   if (!loaded) return none
   const plugin = (await flatten(loaded.config.plugins)).find((p) => p.name === 'clarusjs')
   // The plugins' setup, as a build runs it: what they provide, for check's .clarusjs/plugins.d.ts. A setup that throws
