@@ -417,7 +417,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const browserVars = { ...Object.fromEntries(Object.entries(process.env).filter(([k, v]) => v !== undefined && prefixes.some((p) => k.startsWith(p))) as [string, string][]), ...envFiles }
       // The env contracts (the app's, then each plugin's), loaded once, checked against this environment.
       // A module that fails to load (a syntax error) is reported as a problem (dev warns) and loaded again next time.
-      contracts ??= loadContracts([...(envModule ? [{ owner: 'app', module: real(resolve(projectRoot, envModule)) }] : []), ...(pluginState.envs ?? [])], projectRoot)
+      contracts ??= loadContracts([...(envModule ? [{ owner: 'app', module: real(resolve(projectRoot, envModule)) }] : []), ...(pluginState.envs ?? [])], projectRoot, userConfig.resolve?.alias)
         .catch((e) => { contracts = undefined; throw e })
       // The .env files' server variables reach process.env first, so the contracts see them; the browser side sees
       // only what Vite sends the browser (its prefixes).
