@@ -11,3 +11,14 @@ test('the error codes index links a code to its page', async ({ page }) => {
   await expect(page.locator('main h2')).toHaveText(['Why', 'Wrong', 'Right', 'See also'])
   await expect(page.locator('main pre')).toHaveCount(2)
 })
+
+// #2142: a code's page isn't listed in the sidebar (the index is), but sits under that item's path: it has the
+// Reference sidebar, as the index does
+test('a code page has the Reference sidebar', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/errors/CL0019')
+  const sidebar = page.locator('#td_sidebar')
+  await expect(sidebar).toBeVisible()
+  await expect(sidebar.locator('a[href="/errors"]').first()).toHaveText('Error codes')
+  await expect(sidebar.locator('a[href="/reference/template-syntax"]').first()).toBeVisible()
+})

@@ -96,6 +96,21 @@ test('#1192: groupOf gives the page\'s group (numbered from 1), its title, and t
   expect(groupOf(config, '/nowhere')).toBeUndefined()
 })
 
+test('#2142: an unlisted page under a sidebar item\'s path takes that item\'s section (the closest), by whole segments', () => {
+  const sections: Section[] = [
+    { key: 'guide', title: 'Guide', href: '/guide/intro', groups: [{ title: 'Start', items: [{ title: 'Home', href: '/' }, { title: 'Intro', href: '/guide/intro' }] }] },
+    { key: 'reference', title: 'Reference', href: '/reference/a', groups: [{ title: 'Project', items: [{ title: 'Errors', href: '/errors' }, { title: 'Release notes', href: '/releases' }] }] },
+    { key: 'more', title: 'More', href: '/more', groups: [{ title: 'Deep', items: [{ title: 'Deep notes', href: '/releases/archive' }] }] },
+  ]
+  expect(sectionKey(sections, '/errors/CL0003')).toBe('reference')
+  expect(groupsOf(sections, '/errors/CL0003')).toBe(sections[1]!.groups)
+  expect(sectionKey(sections, '/releases/0.30.0')).toBe('reference')
+  expect(sectionKey(sections, '/releases/archive/old')).toBe('more') // the closest item wins
+  expect(sectionKey(sections, '/errors-x')).toBe('') // a whole segment, not a prefix of one
+  expect(sectionKey(sections, '/elsewhere')).toBe('') // a root item ('/') is no one's parent
+  expect(sectionKey(sections, '/errors')).toBe('reference')
+})
+
 test('#1685: a page no sidebar item links to falls back to the section named by its first path segment, with no pager', () => {
   const sections: Section[] = [
     { key: 'guide', title: 'Guide', href: '/guide/intro', groups: [{ title: 'Start', items: [{ title: 'Intro', href: '/guide/intro' }, { title: 'Next', href: '/guide/next' }] }] },
