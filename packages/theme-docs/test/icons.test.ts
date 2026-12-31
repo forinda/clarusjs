@@ -1,14 +1,14 @@
-// The sidebar groups' icons: each name has path data, and component libraries get names for their usual groups.
+// The sidebar groups' icons: each name is a Lucide icon <icon> draws, and component libraries get names for their usual groups.
+import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
-import { ICONS } from '../src/parts/icons.ts'
+import { resolveIcon } from 'clarusjs/icons'
+import { GROUP_ICONS } from '../src/parts/icons.ts'
 
-test('every group icon is SVG path data', () => {
-  for (const [name, paths] of Object.entries(ICONS)) {
-    expect(paths.length, name).toBeGreaterThan(0)
-    for (const d of paths) expect(d, name).toMatch(/^[Mm][\d\s.,a-zA-Z-]+$/)
-  }
+test('every group icon is in the Lucide set the theme depends on (#2135)', () => {
+  const from = resolve(import.meta.dirname, '../src/parts/icon.tscl')
+  for (const [name, icon] of Object.entries(GROUP_ICONS)) expect(resolveIcon(icon, from), `${name}: ${icon}`).toHaveProperty('data')
 })
 
-test('names for a component library\'s groups: form, pointer, table, panel, overlay, menu, chart, message, image, grid', () => {
-  for (const name of ['form', 'pointer', 'table', 'panel', 'overlay', 'menu', 'chart', 'message', 'image', 'grid']) expect(ICONS, name).toHaveProperty(name)
+test("names for a component library's groups: form, pointer, table, panel, overlay, menu, chart, message, image, grid", () => {
+  for (const name of ['form', 'pointer', 'table', 'panel', 'overlay', 'menu', 'chart', 'message', 'image', 'grid']) expect(GROUP_ICONS, name).toHaveProperty(name)
 })

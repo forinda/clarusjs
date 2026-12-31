@@ -51,7 +51,7 @@ import { checkModes, checkPattern, modeFor, type ModeTable } from '../server/mod
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf } from '../server/folders.ts'
 import { resolveFolders } from './folders.ts'
-import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, CHUNK_TOKEN, clientOut, serverOut, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, fillEntry, scopeFor, sourceName } from './shared.ts'
+import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, CHUNK_TOKEN, clientOut, serverOut, clientUrlFor, entryName, here, iconsFor, iconModulesFor, pluginsOf, real, forgetReal, renderEntry, fillEntry, scopeFor, sourceName } from './shared.ts'
 // The browser app's module, as Vite names it (forward slashes on every platform).
 const APP = real(here('../runtime/app')).replace(/\\/g, '/')
 import { clientPages, componentLoaderOf, id as fileId, isStateful, layoutFillsOf, layoutsFor, layoutSlotsOf, layoutWarnings, parentLayoutsFor, pageGraph, viewGraph, viewSheets, parseFile, rowFills, importedFile, type Files } from './graph.ts'
@@ -183,6 +183,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   // Page sources only apply under src/pages: elsewhere (src/parts, …) their files are plain files, not components.
   // The project's path aliases (set in the config hook, once the root and Vite's own aliases are known).
   let aliases: Alias[] = []
+  const iconReaders = new Map<string, Set<string>>() // an icon map's module → the components that read it (#2135)
   // Components other plugins name (api.clarusComponents(root)): a docs theme's replacement for one of its parts, which
   // no page imports by path. Found like those under src/, so their styles and islands are built. Set in config.
   let extra: (appRoot: string) => string[] = () => []
@@ -244,6 +245,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         layoutFills: layoutFillsOf(root, layouts, files),
         parentLayouts,
         components: files.names(root),
+        iconModule: iconModulesFor(file, () => aliases), // #2135
         // Vite's base for root-relative URL attributes (a CDN base: page links stay as they are)
         base: /^https?:\/\//.test(base) ? '/' : base,
       }
@@ -806,9 +808,11 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           const fillUrl = consumer === 'server' && !renderQuery
             ? (i: number) => (urls ? urls.get(fillEntry(entryName(root, file), i)) : `${base.replace(/\/$/, '')}${clientUrlFor(root, file).replace(/\?.*$/, '')}?fill=${i}&import`)
             : undefined
+          // An imported icon map's module (#2135) is watched: an edited map compiles the component again
+          const iconModule = iconModulesFor(file, () => aliases, (path) => { this.addWatchFile(path); const key = path.split(sep).join('/'); (iconReaders.get(key) ?? iconReaders.set(key, new Set()).get(key)!).add(file) })
           const out = fillQuery
-            ? compile(code, { file, ...files.compileOptions(file, root), target: 'server', renderImports: true, fill: Number(fillQuery[1]), icon: iconsFor(file) })
-            : compile(code, { file, ...files.compileOptions(file, root), target, clientUrl, renderImports, loader, hot, icon: iconsFor(file), ...(classMerge ? { classMerge } : {}), ...(fillUrl ? { fillUrl } : {}) })
+            ? compile(code, { file, ...files.compileOptions(file, root), target: 'server', renderImports: true, fill: Number(fillQuery[1]), icon: iconsFor(file), iconModule })
+            : compile(code, { file, ...files.compileOptions(file, root), target, clientUrl, renderImports, loader, hot, icon: iconsFor(file), iconModule, ...(classMerge ? { classMerge } : {}), ...(fillUrl ? { fillUrl } : {}) })
           // Every component compiles for the server once: warnings from there, so each is said once.
           if (consumer === 'server' && !renderQuery) for (const w of out.warnings) this.warn(coded(w))
           // Vite draws its own line on a terminal while it transforms: ours only in CI logs, and the phase's summary.
@@ -836,7 +840,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     },
     // What an edit sends the browser: just a component's stylesheet, an island's own update, or a full reload (hmr.ts).
     hotUpdate(options) {
-      return hotUpdate(this.environment.name, options, (file) => fileRe.test(file), edits)
+      return hotUpdate(this.environment.name, options, (file) => fileRe.test(file), edits, (file) => [...(iconReaders.get(file) ?? [])])
     },
     // Pages through the server entry, redirects, components and layouts added or removed (dev-server.ts).
     // order 'pre': before Vite's console forwarding registers its listener (dev-server.ts's guardForwardConsole); the

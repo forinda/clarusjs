@@ -35,6 +35,7 @@ Compiles a `.tscl` component. For the server target, the result is a module whos
   - **`components`**: tag name → component path, for [automatic imports](/guide/components#automatic-imports): a tag the template uses that's listed here and not imported by the file is imported. Build it with `componentIndex(files, dirs).names` (both exported here): `files` are root-relative `.tscl` paths, `dirs` the folders to name them from (`COMPONENT_DIRS` by default). Without it, only `@import`ed components are components.
   - **`layouts`**: the page's [layouts](/guide/layouts), outermost first, as import specifiers (`'/src/pages/+layout.tscl'`). The template is wrapped in them, each getting the route's `path` and `params`; a page with `@layout none` isn't. The Vite plugin passes its folder and config layouts.
   - **`icon`**: `(name) => IconLookup`, finds the icons of [`<icon name="set:name" />`](/guide/icons). Pass `(name) => resolveIcon(name, file)` from `clarusjs/icons`; without it, `<icon>` is an error. The Vite plugin, `clarusjs check` and the editor pass it.
+  - **`iconModule`** {since=0.45.0}: `(specifier) => string | undefined`, the text of the module an `<icon [map]>` [imports its map from](/guide/icons#picking-from-a-map). Pass `(specifier) => iconModule(specifier, file, aliases)` from `clarusjs/icons`; without it, an imported map is an error. The compiler reads the map's object literal from the text and never runs the module.
 
 `CompileOptions` also has `loader` and `hot`, marked `@internal`: only the Vite plugin passes them, and they may change without notice.
 
@@ -184,15 +185,16 @@ try {
 Node only: it reads the [Iconify](https://icon-sets.iconify.design/) sets a project installs (`@iconify-json/<set>`), from the nearest `package.json` above a file. Sets found are cached; a missing one isn't, so installing it is enough.
 
 ```ts
-import { resolveIcon, iconSets, iconNames, iconSvg } from 'clarusjs/icons'
+import { resolveIcon, iconSets, iconNames, iconSvg, iconModule } from 'clarusjs/icons'
 ```
 
 - **`resolveIcon(name, fromFile)`**: `{ data }` for `set:name` (`{ body, width, height, left, top }`), or `{ missing: 'set', set }`, or `{ missing: 'icon', set, suggestions }` with the closest names. Throws for an alias that flips or rotates its icon (not supported yet).
 - **`iconSets(fromFile)`**: the installed sets, `{ prefix, name, total }`.
 - **`iconNames(set, fromFile)`**: the names in a set, sorted (none when it isn't installed).
 - **`iconSvg(data, attrs?)`**: a standalone `<svg>` for an icon.
+- **`iconModule(specifier, fromFile, aliases?)`** {since=0.45.0}: the text of the module `specifier` names, resolved from `fromFile` as the app's imports are (relative, through `aliases` such as `~/` and tsconfig `paths`, or a package's export; extensionless, `.js` for a `.ts`, or a folder's index). `undefined` when there's no such module.
 
-`checkIcons(parsed, file, source, icon)` from `clarusjs/compiler` returns every `<icon>` error in a file (compiling stops at the first). Experimental.
+`checkIcons(parsed, file, source, icon, iconModule?)` from `clarusjs/compiler` returns every `<icon>` error in a file (compiling stops at the first). Experimental.
 
 ## Types
 
@@ -200,6 +202,7 @@ Types these entry points export for your own code to use, beside the ones above.
 
 | Type | From | What it is |
 |---|---|---|
+| `IconModuleReader` | `clarusjs/compiler` | Reads the module an `<icon [map]>` imports its map from: `iconModule` from clarusjs/icons, bound to the file being compiled. |
 | `IconResolver` | `clarusjs/compiler` | Finds an icon by `set:name` for `<icon>`: `resolveIcon` from clarusjs/icons, bound to the file being compiled. |
 | `Library` | `clarusjs/compiler` | A component library an app uses, resolved: its package `name`, the `prefix` of its tags, and its `.tscl` files (posix, relative to the folder its package.json's `clarusjs.components` names). |
 | `LintContext` | `clarusjs/compiler` | What a rule's check() gets: the file, its syntax tree, every element in it, and report(). |

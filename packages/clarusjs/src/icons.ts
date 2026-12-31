@@ -3,7 +3,8 @@
 // pure. Nothing here reaches a browser.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { resolveAlias } from './vite/aliases.ts'
 
 /**
  * An icon as the compiler draws it: its SVG body and its box (`viewBox="left top width height"`).
@@ -159,4 +160,54 @@ export function iconNames(set: string, fromFile: string): string[] {
  */
 export function iconSvg(data: IconData, attrs = ''): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${data.left} ${data.top} ${data.width} ${data.height}"${attrs ? ' ' + attrs : ''}>${data.body}</svg>`
+}
+
+/**
+ * The file iconModule() reads (#2135), resolved as the app's imports are (relative, aliases, /src/…, packages).
+ * @internal the Vite plugin watches it
+ */
+export function iconModuleFile(specifier: string, fromFile: string, aliases: { find: string; replacement: string; exact?: boolean }[] = []): string | undefined {
+  const file = (path: string) => { try { return statSync(path).isFile() } catch { return false } }
+  const find = (base: string) => [base, base.replace(/\.(m?)js$/, '.$1ts'), ...['.ts', '.mts', '.js', '.mjs', '/index.ts', '/index.js'].map((ext) => base + ext)].find(file)
+  // an alias's target: a path, or a package name, resolved as that package (#2138 review)
+  const spec = resolveAlias(specifier, aliases) ?? specifier
+  if (spec.startsWith('.')) return find(resolve(dirname(fromFile), spec))
+  // /src/… from the project root, as Vite reads it
+  if (isAbsolute(spec)) return find(spec) ?? (spec[0] === '/' ? find(packageDir(fromFile) + spec) : undefined)
+  return packageFile(spec, packageDir(fromFile), file)
+}
+
+// A package's file for an import of `spec`: exports by import/module/node/default, else module or main (#2138 review).
+// ponytail: no `imports` field or app conditions; upgrade path: Vite's resolver (async: a compile can't call it).
+function packageFile(spec: string, from: string, file: (path: string) => boolean): string | undefined {
+  const [, name = '', sub = ''] = /^((?:@[^/]+\/)?[^/]+)(\/.*)?$/.exec(spec.replace(/\\/g, '/')) ?? [] // an alias's, on Windows: \
+  for (let dir = from; ; dir = dirname(dir)) {
+    const at = join(dir, 'node_modules', name)
+    if (file(join(at, 'package.json'))) {
+      const { exports: e, module, main } = JSON.parse(readFileSync(join(at, 'package.json'), 'utf8'))
+      // a target by its conditions, in their order (an array's items too: keys 0, 1…), * filled
+      const pick = (t: unknown, star: string): string | undefined => typeof t === 'string' ? t.replace('*', star)
+        : t && typeof t === 'object' ? Object.entries(t).flatMap(([k, v]) => (/^(\d+|import|module|node|default)$/.test(k) ? [pick(v, star)] : [])).find(Boolean) : undefined
+      const map = Object.keys(e ?? {}).some((k) => k[0] === '.') ? e : { '.': e }
+      const key = '.' + sub
+      const hit = e === undefined ? [sub ? key : module ?? main ?? './index.js'] : key in map ? [pick(map[key], '')]
+        : Object.entries(map).flatMap(([k, v]) => { const [a = '', b] = k.split('*'); return b !== undefined && key.startsWith(a) && key.endsWith(b) && key.length >= a.length + b.length ? [pick(v, key.slice(a.length, key.length - b.length))] : [] })
+      const path = hit[0] && join(at, hit[0])
+      return path && file(path) ? path : undefined
+    }
+    if (dirname(dir) === dir) return undefined
+  }
+}
+
+/**
+ * The text of the module an `<icon [map]>` imports its map from (#2135), for the compiler's `iconModule` option; the
+ * compiler reads the map's object literal from it and never runs the module. Undefined when there's no such module.
+ * @example
+ * iconModule('./icons.ts', '/app/src/nav.tscl')
+ * @stability stable
+ * @see https://clarusjs.com/guide/icons#picking-from-a-map
+ */
+export function iconModule(specifier: string, fromFile: string, aliases?: { find: string; replacement: string; exact?: boolean }[]): string | undefined {
+  const path = iconModuleFile(specifier, fromFile, aliases)
+  return path === undefined ? undefined : readFileSync(path, 'utf8')
 }

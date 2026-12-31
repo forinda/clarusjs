@@ -42,7 +42,8 @@ test('the sidebar groups components the way PrimeVue does, in its order', async 
   const order = ['Get started', 'Form', 'Button', 'Data', 'Panel', 'Overlay', 'Menu', 'Chart', 'Messages', 'Media', 'Misc']
   expect(titles.filter((t) => order.includes(t))).toEqual(order)
   // Each group shows its icon (an empty box looks broken).
-  expect(await sidebar.locator('.td-group-icon').evaluateAll((boxes) => boxes.filter((b) => !b.querySelector('svg path')).length)).toBe(0)
+  // Its shapes, whatever draws them (Lucide's grid is rects, #2135).
+  expect(await sidebar.locator('.td-group-icon').evaluateAll((boxes) => boxes.filter((b) => !b.querySelector('svg :is(path, rect, circle, line, polyline, ellipse)')).length)).toBe(0)
 })
 
 test('/components lists the components under the same groups', async ({ page }) => {

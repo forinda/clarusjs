@@ -2,6 +2,7 @@
 import { expect, test } from 'vitest'
 import { checkIcons, compile, parse, ClarusError, type CompileOptions } from '../../src/compiler/index.ts'
 import { importCode } from '../helpers.ts'
+import { isIsland } from '../../src/compiler/ir.ts'
 
 const ICONS: Record<string, { body: string; width: number; height: number; left: number; top: number }> = {
   'test:rocket': { body: '<path d="M1 1"/>', width: 24, height: 24, left: 0, top: 0 },
@@ -159,7 +160,7 @@ test('#777: errors at the tag: [map] without [name], a value not a literal set:n
   }
   expect(at(`<p><icon name="test:rocket" [map]="{ a: 'test:rocket' }" /></p>`)).toMatch(/^1:4 \[map\] needs a bound \[name\]/)
   expect(at(`<p><icon [name]="k" [map]="{ a: other }" /></p>`)).toMatch(/^1:4 \[map\] values are 'set:name' strings/)
-  expect(at(`@import { ICONS } from './icons.ts'\n<p><icon [name]="k" [map]="ICONS" /></p>`)).toMatch(/^2:4 \[map\] is an object literal or a const in this component's <script>/)
+  expect(at(`@import { ICONS } from './icons.ts'\n<p><icon [name]="k" [map]="ICONS" /></p>`)).toMatch(/^2:4 \[map\] ICONS is imported, and an imported map is read at build time: it needs clarusjs\/vite or clarusjs check/)
   expect(at(`<p><icon [name]="k" [map]="{ a: 'test:rockt' }" /></p>`)).toBe("1:4 no icon 'rockt' in test (did you mean 'rocket'?)")
 })
 
@@ -186,4 +187,67 @@ test('#1669 review: only the names a pattern binds hide a [map] name, not its pr
   const run = (body: string) => () => compile(`${script}${body}`, { file: 'c.tscl', target: 'server', icon, scope: 'x', clientUrl: '/c.js' })
   expect(run(`<list>@slot('row', { ICONS: row }) {<p><icon [name]="row" [map]="ICONS" /></p>}</list>`)).not.toThrow()
   expect(run(`<list>@slot('row', { ICONS }) {<p><icon [name]="'home'" [map]="ICONS" /></p>}</list>`)).toThrow(/\[map\] "ICONS" is also a name/)
+})
+
+test('#2134: a const only an <icon [map]> reads keeps a component stateless; other code, or a map that is not only literals, still makes an island', () => {
+  const island = (script: string, template = '<icon [name]="kind" [map]="ICONS" />') => {
+    const src = `<script lang="ts">\n  const { kind } = defProps<{ kind: 'a' | 'b' }>()\n${script}\n</script>\n${template}\n`
+    return isIsland(parse(src, 'x.tscl'), 'x.tscl', src)
+  }
+  expect(island("  const ICONS = { a: 'test:rocket', b: 'test:star' }")).toBe(false)
+  expect(island("  const ICONS = { a: 'test:rocket', b: 'test:star' } as const")).toBe(false)
+  expect(island("  const ICONS = { a: 'test:rocket', b: 'test:star' } satisfies Record<string, string>")).toBe(false)
+  // a type naming it is no read (#2138 review)
+  expect(island("  type K = keyof typeof ICONS\n  const ICONS = { a: 'test:rocket', b: 'test:star' }")).toBe(false)
+  // another binding in the template reads it: that one still runs in the browser (#2138 review)
+  expect(island("  const ICONS = { a: 'test:rocket', b: 'test:star' }", '<icon [name]="kind" [map]="ICONS" /><input type="checkbox" [indeterminate]="!!ICONS.a" />')).toBe(true)
+  // the const is code when the template doesn't use it as a map, or shares its statement with another name
+  expect(island("  const ICONS = { a: 'test:rocket', b: 'test:star' }", '<p>{{ kind }}</p>')).toBe(true)
+  expect(island("  const ICONS = { a: 'test:rocket' }, n = Date.now()")).toBe(true)
+  expect(island("  const ICONS = { a: 'test:rocket', b: 'test:star' }\n  console.log(ICONS)")).toBe(true)
+  // a let, or a value worked out, is code
+  expect(island("  let ICONS = { a: 'test:rocket', b: 'test:star' }")).toBe(true)
+  expect(island("  const ICONS = pick()")).toBe(true)
+  // a component of the project's own named icon takes the tag: its [map] is a prop like any other
+  expect(isIsland(parse("@import icon from './my-icon.tscl'\n<script lang=\"ts\">\n  const ICONS = { a: 'x' }\n</script>\n<icon [map]=\"ICONS\" />\n", 'x.tscl'), 'x.tscl', '')).toBe(true)
+})
+
+test('#2135: [map] may be an export const imported from a module, read from its text at build time', async () => {
+  const modules: Record<string, string> = {
+    './icons.ts': "export const NAV = { home: 'test:rocket', team: 'test:users' } as const\nexport const OTHER = { a: 'test:wide' }\n",
+    '~/lib/icons': "import type { X } from './x'\nconst inner = 1\nexport const NAV = { home: 'test:offset' } satisfies Record<string, string>\n",
+  }
+  const iconModule = (spec: string) => modules[spec]
+  const render = async (src: string, props: object) => {
+    const { code } = compile(src, { file: 'imp.tscl', target: 'server', icon, iconModule, scope: 'x' })
+    // the module the import names, as it'd be built (the server module keeps the import)
+    const deps = { './icons.ts': 'export const NAV = {}', '~/lib/icons': 'export const NAV = {}', './ts.ts': 'export const NAV = {}' }
+    return ((await importCode(code, 'icon', deps, true)) as { render: (p?: object) => string }).render(props)
+  }
+  // a script import, renamed, and a template @import; the module is never run (it imports a type, which can't)
+  const script = `<script lang="ts">\n  import { NAV as ICONS } from './icons.ts'\n  const { k } = defProps<{ k: 'home' | 'team' }>()\n</script>\n<p><icon [name]="k" [map]="ICONS" /></p>`
+  expect(await render(script, { k: 'team' })).toContain('<circle r="1"/>')
+  expect(await render(script, { k: 'home' })).toContain('<path d="M1 1"/>')
+  expect(await render(`@import { NAV } from '~/lib/icons'\n@input k: string\n<p><icon [name]="k" [map]="NAV" /></p>`, { k: 'home' })).toContain('viewBox="2 3 24 24"')
+  // it doesn't make a component an island: an import is a declaration
+  expect(isIsland(parse(script, 'imp.tscl'), 'imp.tscl', script)).toBe(false)
+  // errors at the tag: no such module, no such export, an export that isn't an object literal
+  const fails = (src: string) => error(src, { icon, iconModule }).message.replace(/^\S+ /, '')
+  expect(fails(`@import { NAV } from './nowhere.ts'\n@input k: string\n<p><icon [name]="k" [map]="NAV" /></p>`)).toBe("[map] NAV: no module './nowhere.ts'")
+  expect(fails(`@import { MISSING } from './icons.ts'\n@input k: string\n<p><icon [name]="k" [map]="MISSING" /></p>`)).toBe("[map] MISSING: './icons.ts' has no export const MISSING = { … } (an object literal of 'set:name' strings)")
+  // a type-only specifier beside it (#2138 review), and a module with TypeScript a <script> can't hold (an enum, a class's
+  // private member): only the export is read
+  modules['./ts.ts'] = "export enum Status { Active }\nclass A { private x = 1 }\nexport const NAV = { home: 'test:rocket' }\n"
+  expect(await render(`@import { type Status, NAV } from './ts.ts'\n@input k: string\n<p><icon [name]="k" [map]="NAV" /></p>`, { k: 'home' })).toContain('<path d="M1 1"/>')
+  modules['./bad.ts'] = "export const NAV = make()\n"
+  expect(fails(`@import { NAV } from './bad.ts'\n@input k: string\n<p><icon [name]="k" [map]="NAV" /></p>`)).toContain("'./bad.ts' has no export const NAV")
+})
+
+test('#2135: an edited map module compiles the component again (the front cache follows the module)', () => {
+  let text = "export const NAV = { home: 'test:rocket' }\n"
+  const src = `@import { NAV } from './icons.ts'\n@input k: string\n<p><icon [name]="k" [map]="NAV" /></p>`
+  const out = () => compile(src, { file: 'cache-2135.tscl', target: 'server', icon, iconModule: () => text, scope: 'x' }).code
+  expect(out()).toContain('M1 1')
+  text = "export const NAV = { home: 'test:users' }\n"
+  expect(out()).toContain('<circle r=')
 })

@@ -42,14 +42,17 @@ export function gitDates(root: string, dir: string): Map<string, number> {
   let file: string | undefined
   let top: string
   let log: string
+  let linked = false // behind a symlink: keyed by the real path too (a short name isn't one)
   try {
-    real = realpathSync(shown)
+    linked = realpathSync(shown) !== shown
+    // .native: Windows short names (RUNNER~1) long, as git writes them
+    real = realpathSync.native(shown)
     if (!statSync(real).isDirectory()) {
       file = real
       real = dirname(real)
       shown = dirname(shown)
     }
-    top = realpathSync(git(real, ['rev-parse', '--show-toplevel']).trim())
+    top = realpathSync.native(git(real, ['rev-parse', '--show-toplevel']).trim())
     // -z: file names exactly as they are (git quotes non-ASCII names otherwise), each ended by NUL; \x01 starts a
     // commit. -M: renames as R<score> old new, 100 when the content is the same. Paths from the top of the tree.
     log = git(top, ['log', '--format=%x01%H %ct', '-z', '--name-status', '-M'])
@@ -62,7 +65,7 @@ export function gitDates(root: string, dir: string): Map<string, number> {
     const at = resolve(top, later.get(path) ?? path)
     if (file ? at !== file : !at.startsWith(real + sep)) return // outside what was asked for
     const own = relative(real, at)
-    for (const key of [resolve(shown, own), at]) if (!dates.has(key)) dates.set(key, time)
+    for (const key of linked ? [resolve(shown, own), at] : [resolve(shown, own)]) if (!dates.has(key)) dates.set(key, time)
   }
   for (const commit of log.split('\x01').slice(1)) {
     const [head = '', ...parts] = commit.split('\0').map((p) => p.replace(/^\n+/, ''))

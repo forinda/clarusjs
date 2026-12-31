@@ -19,6 +19,13 @@ export type IconLookup = {
     suggestions: string[];
 };
 
+// iconModule
+export declare function iconModule(specifier: string, fromFile: string, aliases?: {
+    find: string;
+    replacement: string;
+    exact?: boolean;
+}[]): string | undefined;
+
 // iconNames
 export declare function iconNames(set: string, fromFile: string): string[];
 

@@ -1,0 +1,15 @@
+{{-- The Icons guide's stateless [map] example (#2134): the const is read when the site builds, so this ships nothing. --}}
+<script lang="ts">
+  const { status } = defProps<{ status: 'ok' | 'warn' | 'down' }>()
+  const STATUS = { ok: 'lucide:circle-check', warn: 'lucide:triangle-alert', down: 'lucide:circle-x' } as const
+</script>
+
+<span class="icon-map-static"><icon [name]="status" [map]="STATUS" /> {{ status }}</span>
+<style scoped>
+  .icon-map-static {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: 16px;
+  }
+</style>

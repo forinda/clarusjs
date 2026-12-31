@@ -160,5 +160,5 @@ test('1.0: every public export is stable but the compiler helpers', () => {
       if (docs.some((t) => /@stability experimental\b/.test(t))) experimental.push(`${entry} ${sym.name}`)
     }
   }
-  expect(experimental.sort()).toEqual(['checkIcons', 'COMPONENT_DIRS', 'componentIndex', 'ComponentNames', 'IconResolver', 'Library', 'libraryNames', 'withLibraries'].map((n) => `./compiler ${n}`).sort())
+  expect(experimental.sort()).toEqual(['checkIcons', 'COMPONENT_DIRS', 'componentIndex', 'ComponentNames', 'IconModuleReader', 'IconResolver', 'Library', 'libraryNames', 'withLibraries'].map((n) => `./compiler ${n}`).sort())
 }, 60_000)

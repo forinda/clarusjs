@@ -73,13 +73,13 @@ beforeAll(async () => {
 test('#1985: mobileNav: tabs renders the tab bar: tabs, Search (opens the search dialog), More with its sheet', () => {
   const bar = tabs.match(/<nav class="td-tab-bar"[\s\S]*?<\/nav>/)![0]
   expect(bar).toContain('aria-label="Shortcuts"')
-  expect(bar).toMatch(/<a href="\/learn"><svg data-icon="rocket"[\s\S]*?<span class="td-tab-label">Learn<\/span><\/a>/)
-  expect(bar).toMatch(/<a href="\/guide\/start" aria-current="true"><svg data-icon="book"[\s\S]*?<span class="td-tab-label">Docs<\/span><\/a>/)
+  expect(bar).toMatch(/<a href="\/learn"><svg[^>]*data-icon="rocket"[\s\S]*?<span class="td-tab-label">Learn<\/span><\/a>/)
+  expect(bar).toMatch(/<a href="\/guide\/start" aria-current="true"><svg[^>]*data-icon="book"[\s\S]*?<span class="td-tab-label">Docs<\/span><\/a>/)
   expect(bar).toMatch(/<button type="button" data-search-open>[\s\S]*?<span class="td-tab-label">Search<\/span><\/button>/)
   expect(bar).toMatch(/<button type="button" popovertarget="td_tab-more">[\s\S]*?More<\/span><\/button>/)
   // P5: the current menu's sections as tiles, the other menu as a row opening its panel, then the other links
   const sheet = bar.match(/<div id="td_tab-more"[\s\S]*<\/div>/)![0]
-  expect(sheet).toMatch(/<div class="td-tiles"><a href="\/guide\/start" aria-current="true"><svg data-icon="book"[\s\S]*?<span class="td-tile-title">Guide<\/span><\/a><a href="\/ref\/api"><span class="td-tile-title">Reference<\/span><\/a><\/div>/)
+  expect(sheet).toMatch(/<div class="td-tiles"><a href="\/guide\/start" aria-current="true"><svg[^>]*data-icon="book"[\s\S]*?<span class="td-tile-title">Guide<\/span><\/a><a href="\/ref\/api"><span class="td-tile-title">Reference<\/span><\/a><\/div>/)
   expect(sheet).toMatch(/<button type="button" class="td-sheet-row" popovertarget="td_tab-more-faq">Help<span aria-hidden="true">›<\/span><\/button><div id="td_tab-more-faq" class="td-tab-sheet td-sheet-panel" popover aria-label="Help"><button type="button" class="td-sheet-back" popovertarget="td_tab-more-faq" popovertargetaction="hide">[\s\S]*?Back[\s\S]*?<\/button><p class="td-sheet-title">Help<\/p><a href="\/faq">FAQ<\/a><a href="\/chat">Chat<\/a><\/div>/)
   expect(sheet).toMatch(/<\/div><a href="\/blog">Blog<\/a><\/div>$/)
   // Its tabs need no JavaScript (links, a popover, the search's own listener): the one island is the scroll behaviour (P4)

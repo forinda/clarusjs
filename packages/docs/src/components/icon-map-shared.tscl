@@ -1,0 +1,13 @@
+{{-- The Icons guide's shared-map example (#2135): its map is imported from a module, read when the site builds. --}}
+@import { STATUS } from '~/status-icons'
+@input status: keyof typeof STATUS
+
+<span class="icon-map-shared"><icon [name]="status" [map]="STATUS" /> {{ status }}</span>
+<style scoped>
+  .icon-map-shared {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: 16px;
+  }
+</style>

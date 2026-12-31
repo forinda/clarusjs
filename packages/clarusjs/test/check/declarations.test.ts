@@ -88,6 +88,14 @@ test('review (#670): a script type that names a value import with typeof still r
   expect(strictErrors(root, out, routesDeclaration([]))).toEqual([])
 })
 
+test('#2135: an @import value an @input type names with typeof resolves in views.d.ts too', () => {
+  const root = resolve(import.meta.dirname, '../../../docs')
+  const source = `@import { STATUS as S } from '~/status-icons'\n@input status: keyof typeof S\n<span><icon [name]="status" [map]="S" /></span>\n`
+  const out = viewsDeclaration([{ file: 'src/components/badge.tscl', source }])
+  expect(out).toContain('const S: typeof import("../src/status-icons").STATUS')
+  expect(strictErrors(root, out, routesDeclaration([]))).toEqual([])
+})
+
 test('review (#670): views.d.ts keeps generic, namespace and default type imports, from @import type and from a script', async () => {
   const { mkdtempSync, mkdirSync: mk, writeFileSync: wf } = await import('node:fs')
   const { tmpdir } = await import('node:os')

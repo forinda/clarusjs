@@ -21,8 +21,8 @@ export { componentIndex, COMPONENT_DIRS, libraryNames, withLibraries, type Compo
 import { foldClass, PASSED_STYLE } from './class-style.ts'
 import { scopeCss } from './scoped-css.ts'
 import { oneRoot, oneRootMessage, roots } from './one-root.ts'
-export { checkIcons, type IconResolver } from './icon.ts'
-import type { IconResolver } from './icon.ts'
+export { checkIcons, type IconModuleReader, type IconResolver } from './icon.ts'
+import type { IconModuleReader, IconResolver } from './icon.ts'
 export { applyFixes, lint, lintRules, type LintFix, type LintRule, type LintLevel, type LintConfig, type LintMessage, type LintRuleDef, type LintContext, type LintElement } from './lint.ts'
 export type { ParsedFile, InputDecl, EventDecl, ImportDecl, TemplateNode, Attr } from './parse.ts'
 /** @internal The language server's attribute knowledge: HTML names, ARIA values and roles, bindings set as properties. */
@@ -106,6 +106,11 @@ export type CompileOptions = {
   base?: string
   /** Finds `<icon name="set:name">` icons: `(name) => resolveIcon(name, file)` from clarusjs/icons. Without it, `<icon>` is an error. */
   icon?: IconResolver
+  /**
+   * Reads the module an `<icon [map]>` imports its map from (#2135): `(specifier) => iconModule(specifier, file)` from
+   * clarusjs/icons. Without it, an imported map is an error.
+   */
+  iconModule?: IconModuleReader
 }
 /**
  * `css`: the component's stylesheet (`<style scoped>` blocks wrapped in @scope, the others as written); '' without
@@ -178,21 +183,25 @@ type Front = { page: Lowered; wrapper?: Lowered }
 // function per call) by what it answered: asked again, it must answer the same.
 // ponytail: one entry per file (its latest source and options), for the life of the process.
 // The automatic names by what they hold (a record that may change between calls), serialized with the rest.
-const EMIT_ONLY = new Set(['target', 'clientUrl', 'hot', 'loader', 'icon', 'renderImports', 'classMerge', 'fill', 'fillUrl'])
-const fronts = new Map<string, { source: string; key: string; icons: Map<string, string>; front: Front }>()
+const EMIT_ONLY = new Set(['target', 'clientUrl', 'hot', 'loader', 'icon', 'iconModule', 'renderImports', 'classMerge', 'fill', 'fillUrl'])
+const fronts = new Map<string, { source: string; key: string; icons: Map<string, string>; modules: Map<string, string | undefined>; front: Front }>()
 
 function frontOf(source: string, options: CompileOptions): Front {
   const key = JSON.stringify(options, (k, v) => {
     if (EMIT_ONLY.has(k)) return undefined
     return k === 'base' && v === '/' ? undefined : v // the same as none
-  }) + (options.icon ? ' icon' : '')
+  }) + (options.icon ? ' icon' : '') + (options.iconModule ? ' modules' : '')
   const known = fronts.get(options.file)
   const same = (icons: Map<string, string>) => { try { return [...icons].every(([name, got]) => JSON.stringify(options.icon!(name)) === got) } catch { return false } }
-  if (known && known.source === source && known.key === key && same(known.icons)) return known.front
+  // and the modules its icon maps came from (#2135): an edited map is a new front
+  const unchanged = (modules: Map<string, string | undefined>) => { try { return [...modules].every(([spec, text]) => options.iconModule!(spec) === text) } catch { return false } }
+  if (known && known.source === source && known.key === key && same(known.icons) && unchanged(known.modules)) return known.front
   const icons = new Map<string, string>()
+  const modules = new Map<string, string | undefined>()
   const icon = options.icon && ((name: string) => { const got = options.icon!(name); icons.set(name, JSON.stringify(got)); return got })
-  const front = lowerFront(source, icon ? { ...options, icon } : options)
-  fronts.set(options.file, { source, key, icons, front })
+  const iconModule = options.iconModule && ((spec: string) => { const text = options.iconModule!(spec); modules.set(spec, text); return text })
+  const front = lowerFront(source, { ...options, ...(icon && { icon }), ...(iconModule && { iconModule }) })
+  fronts.set(options.file, { source, key, icons, modules, front })
   return front
 }
 
@@ -307,7 +316,7 @@ function lowerParsed(parsed: ReturnType<typeof parse>, source: string, options: 
   }
   // Lowered as components (__cl_fills_k) after the rest, so nothing above takes them for the layout's own markup.
   if (parentFills) parsed.nodes.push(...parentFills)
-  const ir = lower(parsed, options.file, source, { collapseWhitespace: options.collapseWhitespace, icon: options.icon, base: options.base, passedBound: shipping.get(parsed), passable })
+  const ir = lower(parsed, options.file, source, { collapseWhitespace: options.collapseWhitespace, icon: options.icon, iconModule: options.iconModule, base: options.base, passedBound: shipping.get(parsed), passable })
   // #1963: an island's <cl-island> wrapper isn't allowed inside a table, so the browser's parser moves it out before the
   // table and leaves its rows behind: attach can't find them. A table part at the top is an error where it is written.
   if (ir.stateful) {

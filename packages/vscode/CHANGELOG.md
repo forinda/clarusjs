@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An `<icon [map]>` may name a map imported from a module (#2135): the editor reads the module as it is saved, checks `[name]` against its keys, and reports a missing export at the tag.
+- The bundled compiler no longer counts a `const` that only an `<icon [map]>` reads as code, so a component holding one stays stateless (#2134).
 - The bundled compiler's new lint rule `browser-global` (CL0099) warns about a component's script reading `window`, `document`, `localStorage` or another browser-only global where the server render runs it, outside `if (browser)` (#2133).
 - A template error about two places links the other one (a name declared twice links its first declaration), and a repeated import has a quick fix that removes it (#2076).
 - A lint finding links to its rule's explanation in the problems panel (`img-alt` → clarusjs.com/errors/CL0083); its code stays the rule's name. The bundled compiler gives every built-in lint rule a code (`CL0080`…`CL0098`) (#2076).

@@ -39,7 +39,7 @@ export type Attr = {
 };
 
 // checkIcons
-export declare function checkIcons(parsed: ParsedFile, file: string, source: string, icon: IconResolver | undefined): ClarusError[];
+export declare function checkIcons(parsed: ParsedFile, file: string, source: string, icon: IconResolver | undefined, read?: IconModuleReader): ClarusError[];
 
 // ClarusError
 export declare class ClarusError extends Error {
@@ -94,6 +94,7 @@ export type CompileOptions = {
     hot?: string;
     base?: string;
     icon?: IconResolver;
+    iconModule?: IconModuleReader;
 };
 
 // CompileResult
@@ -130,6 +131,9 @@ export type EventDecl = {
     typeStart: number;
     doc?: string;
 };
+
+// IconModuleReader
+export type IconModuleReader = (specifier: string) => string | undefined;
 
 // IconResolver
 export type IconResolver = (name: string) => IconLookup;

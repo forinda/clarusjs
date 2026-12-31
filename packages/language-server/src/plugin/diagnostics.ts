@@ -21,6 +21,7 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
     // path: the trusted project's config layouts, loaded as check loads them.
     // ponytail: a +layout.tscl created or deleted while a page is open shows on the page's next edit: Volar keeps a
     // page's pull diagnostics until its text changes (interFileDependencies would switch the extension to push mode).
+    // So does a saved edit of a module an <icon [map]> imports its map from (#2135): the component shows it on its next edit.
     const app = appRootOf(path)
     const layouts = app === undefined ? undefined : folderLayouts(app, path)
     // A folder layout's own top-level fills go to the layouts around it (#850 P2, #1746), typed by their slots, as in
@@ -31,7 +32,7 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
     const parentLayouts = app === undefined || layouts || configured ? undefined : parentLayoutsFor(app, path, [])
     // The layouts' open text, saved or not (#1774 review); from disk when not open
     const layoutSlots = parentLayouts && layoutSlotsOf(app!, parentLayouts, { read: (file: string) => project.textOf(file) ?? readFileSync(file, 'utf8'), names: () => project.componentNames() } as Pick<Files, 'read' | 'names'> as Files)
-    const warnings = (compile(text, { file: path, target: 'client', icon: (name) => resolveIcon(name, path), components: project.componentNames(), ...(layouts ? { layouts } : {}), ...(parentLayouts ? { parentLayouts } : {}), ...(layoutSlots ? { layoutSlots } : {}) }).warnings ?? []).map((w) => diagnostic(w, 2))
+    const warnings = (compile(text, { file: path, target: 'client', icon: (name) => resolveIcon(name, path), iconModule: (spec) => project.iconModule(spec, path), components: project.componentNames(), ...(layouts ? { layouts } : {}), ...(parentLayouts ? { parentLayouts } : {}), ...(layoutSlots ? { layoutSlots } : {}) }).warnings ?? []).map((w) => diagnostic(w, 2))
     // Lint (#304), once the template compiles: the built-in rules at their default levels.
     // ponytail: the editor doesn't read the Vite config (its `lint` levels, `lintRules`); `clarusjs check` does.
     // Upgrade path: the trusted project's levels and rules, loaded as check loads them.
@@ -142,7 +143,7 @@ function iconErrors(project: Project, path: string, text: string): { message: st
   const { parse, checkIcons } = project.compiler
   if (!checkIcons) return []
   try {
-    return checkIcons(parse(text, path), path, text, (name) => resolveIcon(name, path))
+    return checkIcons(parse(text, path), path, text, (name) => resolveIcon(name, path), (spec) => project.iconModule(spec, path))
   } catch {
     return []
   }
