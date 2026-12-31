@@ -9,6 +9,7 @@ Nothing here has a date. Order within a section is rough priority.
 ## Compiler and templates
 
 - **Polymorphic components** and **`@extends` in the script form** (#830 P8, P10).
+- **Plain-text emails:** a text version of a view rendered with `renderDocument()`, to send beside its HTML (#2120).
 - **Callback props across islands**: sugar for passing a function to an island; `clarusjs check` already reports one (#833·4).
 - **Destructuring in the `@for` head** (#842 P9).
 - **Events and bindings inside a fill that receives data** in an island (#1263 part 3); today a located error.
