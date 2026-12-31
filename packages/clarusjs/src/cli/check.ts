@@ -590,7 +590,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
       rootDirs: ['..', './virtual', './types'], // ./types: each route's ./$types (#1725)
       paths,
     },
-    // env.d.ts: the env option's types (#602), when the app sets it. A missing file here is simply not matched.
+    // env.d.ts: the env option's types (#602), written on every run (#2125). A missing file here is simply not matched.
     // TypeScript 7.1's content mappers (an app's tsconfig may name clarusjs's): this check reads its own generated
     // files, and without --runExternalCode a mapper is TS18068.
     contentMappers: [],

@@ -84,6 +84,8 @@ clarusjs({
 { "include": ["src", ".clarusjs/env.d.ts"] }
 ```
 
+They write it on every run {since=0.44.5}, declaring no variables while neither the app nor a [plugin](/reference/plugins) sets `env`, so the tsconfig in [Getting started](/guide/getting-started) includes it from the start.
+
 `process.env.API_KEY` is then a `string`, not `string | undefined`, and `import.meta.env.VITE_SEARCH_URL` is a `string`. A misspelled name is still allowed: `process.env.API_KYE` is `string | undefined`, an error only where a `string` is required, and `import.meta.env.VITE_SERCH_URL` is `any`, as Vite types every name it doesn't know. To have TypeScript reject unknown `import.meta.env` names, turn on Vite's `strictImportMetaEnv` in a declaration file with no imports:
 
 ```ts [src/vite-env.d.ts]

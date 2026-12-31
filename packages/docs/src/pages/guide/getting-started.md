@@ -106,7 +106,7 @@ Both work: island scripts are JavaScript either way, and `@input` types are chec
     "rootDirs": [".", ".clarusjs/types"],
     "paths": { "~/*": ["./src/*"] }
   },
-  "include": ["src", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts", ".clarusjs/endpoints.d.ts", ".clarusjs/plugins.d.ts"]
+  "include": ["src", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts", ".clarusjs/endpoints.d.ts", ".clarusjs/plugins.d.ts", ".clarusjs/env.d.ts"]
 }
 ```
 ```json [jsconfig.json]
@@ -121,7 +121,7 @@ Both work: island scripts are JavaScript either way, and `@input` types are chec
     "rootDirs": [".", ".clarusjs/types"],
     "paths": { "~/*": ["./src/*"] }
   },
-  "include": ["src", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts", ".clarusjs/endpoints.d.ts", ".clarusjs/plugins.d.ts"]
+  "include": ["src", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts", ".clarusjs/endpoints.d.ts", ".clarusjs/plugins.d.ts", ".clarusjs/env.d.ts"]
 }
 ```
 :::

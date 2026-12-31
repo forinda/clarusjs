@@ -28,7 +28,8 @@ program
       const [{ loadProject }, { check }, { writeEnvTypes, writePluginTypes }] = await Promise.all([import('./project.ts'), import('./check.ts'), import('../vite/env.ts')])
       const project = await loadProject(dir, { clashes: true }).finally(() => { console.log = log })
       // The env option's types too (.clarusjs/env.d.ts), as dev and build write them: a fresh clone checks the same.
-      if (project.env) writeEnvTypes(dir, project.env)
+      // Without the option, a file declaring none (#2125), as they write it too.
+      writeEnvTypes(dir, project.env)
       // What plugins provide (.clarusjs/plugins.d.ts), typed for the app as the build writes it.
       writePluginTypes(dir, project.provides)
       if (project.setupError) console.error(`clarusjs: a plugin's setup failed, so the values it provides aren't typed: ${project.setupError}`)
