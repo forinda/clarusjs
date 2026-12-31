@@ -1,5 +1,5 @@
 // #2122 review: template engines and renderDocument() (#2120). Each case below failed before its fix.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
@@ -40,6 +40,9 @@ test('two engines for one extension in the app, or in one plugin with two module
     .toThrow('clarusjs: engines lists .ejs twice (./a.ts and ./b.ts): one engine renders an extension')
   expect(() => mergeOptions({}, [{ owner: 'mail', options: { engines: [{ extension: '.ejs', module: '/a.ts' }, { extension: '.ejs', module: '/b.ts' }] } }]))
     .toThrow("clarusjs: mail adds template engine '.ejs' twice, with /a.ts and /b.ts: one engine renders an extension")
+  // across two ctx.extend() calls of one plugin too (#2122 review, follow-up)
+  expect(() => mergeOptions({}, [{ owner: 'mail', options: { engines: [{ extension: '.ejs', module: '/a.ts' }] } }, { owner: 'mail', options: { engines: [{ extension: '.ejs', module: '/b.ts' }] } }]))
+    .toThrow("clarusjs: mail adds template engine '.ejs' twice, with /a.ts and /b.ts: one engine renders an extension")
   // the same engine twice (a setup run again) is one
   expect(mergeOptions({}, [{ owner: 'mail', options: { engines: [{ extension: '.ejs', module: '/a.ts' }, { extension: '.ejs', module: '/a.ts' }] } }]).engines).toEqual([{ extension: '.ejs', module: '/a.ts' }])
 })
@@ -56,3 +59,15 @@ test('renderDocument() finds real tags only: not in a comment, a script or a tit
   expect(await renderDocument('m/head', {})).toBe('<!doctype html>\n<html><head><!-- </head> --><title></head></title><style>p{}</style></head><body>B</body></html>')
   expect(await renderDocument('m/island', {})).toBe('<!doctype html>\n<html><head><meta charset="utf-8"></head><body><!-- <cl-island c="example"> --><p>B</p><script>"<cl-head>x</cl-head>"</script></body></html>')
 })
+
+test('render() takes an interface-typed value for a template\'s data, in a checked project', () => {
+  app({
+    'src/pages/index.tscl': '<h1>Home</h1>\n',
+    'src/emails/welcome.ejs': '<p>Hi <%= name %></p>',
+    'src/mail.ts': "import { render } from 'clarusjs/views'\ninterface Receipt { name: string }\nconst receipt: Receipt = { name: 'Ada' }\nexport const mail = () => render('emails/welcome', receipt)\n",
+  })
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  const result = check({ root, engineExtensions: ['.ejs'], typescript: resolve(import.meta.dirname, '../node_modules/typescript') })
+  expect(result.diagnostics).toEqual([])
+}, 60_000)

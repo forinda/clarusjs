@@ -77,9 +77,12 @@ export function mergeOptions(app: ClarusOptions, extensions: Extension[]): Claru
   if (dirs || libraries) out.components = { ...app.components, ...(dirs && { dirs }), ...(libraries && { libraries }) }
   const sources = list('page source', app.sources, (o) => o.sources, (s) => s.extension)
   if (sources) out.sources = sources
-  // One plugin adding an extension twice (#2122 review): the same engine is one (a setup run again); two modules clash
+  // One plugin adding an extension twice (#2122 review), in one ctx.extend() call or two: the same engine is one (a
+  // setup run again); two modules clash
+  const byOwner = new Map<string, Map<string, string>>()
   for (const { owner, options } of extensions) {
-    const seen = new Map<string, string>()
+    const seen = byOwner.get(owner) ?? new Map<string, string>()
+    byOwner.set(owner, seen)
     for (const e of options.engines ?? []) {
       const before = seen.get(e.extension)
       if (before !== undefined && before !== e.module) throw new Error(`clarusjs: ${owner} adds template engine '${e.extension}' twice, with ${before} and ${e.module}: one engine renders an extension`)

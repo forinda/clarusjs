@@ -75,7 +75,7 @@ export default definePlugin({
 })
 ```
 
-The app's engine for an extension wins over a plugin's. Two plugins adding one extension, an extension listed twice in `engines`, or an engine on `.tscl` or a page source's extension, is an error.
+The app's engine for an extension wins over any plugin's. Otherwise it's an error when two plugins add one extension, when one plugin adds it with two modules, or when the app's `engines` lists it twice. A plugin adding the same engine twice adds it once. An engine on `.tscl` or on a page source's extension is an error too.
 
 ## Types
 
