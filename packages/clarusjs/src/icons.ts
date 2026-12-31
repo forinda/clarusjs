@@ -163,10 +163,8 @@ export function iconSvg(data: IconData, attrs = ''): string {
 }
 
 /**
- * Where the module `specifier` an `<icon [map]>` imports from is (#2135), resolved from `fromFile` as the app's imports
- * are: relative, through `aliases` (the plugin's: `~/`, tsconfig paths, `resolve.alias`), or a package's export;
- * extensionless, `.js` for a `.ts`, or a folder's index. Undefined when there's no such file.
- * @internal the Vite plugin watches it; apps call iconModule().
+ * The file iconModule() reads (#2135), resolved as the app's imports are (relative, aliases, /src/…, packages).
+ * @internal the Vite plugin watches it
  */
 export function iconModuleFile(specifier: string, fromFile: string, aliases: { find: string; replacement: string; exact?: boolean }[] = []): string | undefined {
   const file = (path: string) => { try { return statSync(path).isFile() } catch { return false } }
@@ -182,7 +180,7 @@ export function iconModuleFile(specifier: string, fromFile: string, aliases: { f
 // A package's file for an import of `spec`: exports by import/module/node/default, else module or main (#2138 review).
 // ponytail: no `imports` field or app conditions; upgrade path: Vite's resolver (async: a compile can't call it).
 function packageFile(spec: string, from: string, file: (path: string) => boolean): string | undefined {
-  const [, name = '', sub = ''] = /^((?:@[^/]+\/)?[^/]+)(\/.*)?$/.exec(spec) ?? []
+  const [, name = '', sub = ''] = /^((?:@[^/]+\/)?[^/]+)(\/.*)?$/.exec(spec.replace(/\\/g, '/')) ?? [] // an alias's, on Windows: \
   for (let dir = from; ; dir = dirname(dir)) {
     const at = join(dir, 'node_modules', name)
     if (file(join(at, 'package.json'))) {
@@ -205,7 +203,7 @@ function packageFile(spec: string, from: string, file: (path: string) => boolean
  * The text of the module an `<icon [map]>` imports its map from (#2135), for the compiler's `iconModule` option; the
  * compiler reads the map's object literal from it and never runs the module. Undefined when there's no such module.
  * @example
- * iconModule('./icons.ts', file)
+ * iconModule('./icons.ts', '/app/src/nav.tscl')
  * @stability stable
  * @see https://clarusjs.com/guide/icons#picking-from-a-map
  */
