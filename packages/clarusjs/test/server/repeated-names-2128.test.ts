@@ -41,3 +41,11 @@ test('a JSON body is taken as sent: a string where an array belongs is still ref
   const r = await h.fetch(new Request('https://x.test/api/alerts', { method: 'POST', body: JSON.stringify({ alerts: 'a', name: 'Ada' }), headers: { origin: 'https://x.test', 'content-type': 'application/json' } }))
   expect(r.status).toBe(400)
 })
+
+test('review: rows with a gap in their indices (rows.1 alone) stay an object the schema refuses, not one row with its fields lost', async () => {
+  const rows = defineHandler({ body: z.object({ rows: z.array(z.object({ name: z.string().default('') })) }) }, ({ body }) => body)
+  const site = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => 'x' }) }, { endpoints: { '/src/pages/api/rows.ts': async () => ({ POST: rows }) } })
+  const send = (body: string) => site.fetch(new Request('https://x.test/api/rows', { method: 'POST', body, headers: { origin: 'https://x.test', 'content-type': 'application/x-www-form-urlencoded' } }))
+  expect((await send('rows.1.name=Ada')).status).toBe(400)
+  expect(await (await send('rows.0.name=Ada')).json()).toEqual({ rows: [{ name: 'Ada' }] })
+})

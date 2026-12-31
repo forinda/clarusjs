@@ -200,7 +200,8 @@ function shapeOf(schema: StandardSchemaV1): Shape | null {
 function listed(shape: unknown, value: unknown): unknown {
   if (!shape || typeof shape !== 'object' || value === undefined) return value
   const { type, items, properties } = shape as Shape
-  if (type === 'array') return (Array.isArray(value) ? value : [value]).map((v) => listed(items, v))
+  // A nested object (rows.1 alone: indices with a gap) is not one row: left as sent, for the schema to refuse
+  if (type === 'array') return box(value) ? value : (Array.isArray(value) ? value : [value]).map((v) => listed(items, v))
   if (type === 'object' && properties && box(value)) for (const k of Object.keys(properties)) if (Object.hasOwn(value, k)) value[k] = listed(properties[k], value[k])
   return value
 }
