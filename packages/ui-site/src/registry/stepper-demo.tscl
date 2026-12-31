@@ -56,7 +56,8 @@
     gap: var(--ui-space-4);
     max-width: 440px;
   }
-  fieldset {
+  /* not on a hidden step: a display rule would show it (form() hides the steps that aren't current) */
+  fieldset:not([hidden]) {
     display: grid;
     gap: var(--ui-space-3);
     margin: 0;
