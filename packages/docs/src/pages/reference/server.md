@@ -419,6 +419,11 @@ There is no need for an empty schemas object: `defineHandler({}, handler)` is th
 
 - **`params`:** the route's params (`[id]` in the file name), as strings.
 - **`query`:** the query string's values, as strings; a key that appears more than once gives an array.
+- **A field the schema declares an array, sent once,** is a one-item array, in the query string and in form data (JSON is taken as sent) {since=0.44.5}: a list of checkboxes with one box ticked gives `['a']`, as two ticked give `['a', 'b']`. None ticked sends nothing: give the array a `.default([])`. Read from the schema's JSON Schema (`~standard.jsonSchema`); a schema without one, or a union of a string and an array, gets the value as sent.
+
+  ```ts
+  defineHandler({ body: z.object({ alerts: z.array(z.string()).default([]) }) }, ({ body }) => save(body.alerts))
+  ```
 - **`body`:** the request's body, read by its `Content-Type`: JSON (`application/json` or `…+json`), or form data (`application/x-www-form-urlencoded`, `multipart/form-data`), where a repeated key gives an array, a file a `File`, and dotted names nested data (`rows.0.name=x` as `{ rows: [{ name: 'x' }] }`: keys `0` to `n-1` make an array, the whole body's too) {since=0.38.0}. A dotted name stays as sent when it collides with another (`a` and `a.b`, or `a.b` and `a.b.c`: both, sent in either order), has an empty part, a `__proto__`, `constructor` or `prototype` part, or more than 32 parts. A `GET` or `HEAD` has no body: its schema sees `undefined`. A body of another type (`text/plain`, which `fetch()` sends for a string body without a `Content-Type`, or none given) answers 415 problem details listing the types it reads in `accept` {since=0.43.1}; a request with no body at all reaches the schema as `undefined`.
 - **`response`:** what the handler returns. Not checked when the endpoint runs: it types the handler's data, so returning something else is a type error.
 - **`bodyLimit`:** the most bytes a body may have, which may be above the site's limit (the server lets this route's body through); by default the site's limit (`BODY_LIMIT`, else [`api.bodyLimit`](/reference/vite-plugin#apibodylimit), else 1 MB). It applies to a page's own `POST` in its `.load.ts` too, so a form can post a large file to its page.

@@ -180,6 +180,31 @@ function entries(pairs: Iterable<[string, FormDataEntryValue]>): Record<string, 
   return out
 }
 
+// #2128: a field a form or query string sends once, where the schema declares an array (one ticked box of a list),
+// as a one-item array; two or more are an array already (entries()). Read from the schema's JSON Schema, once per
+// schema; a schema without one, or a union (string or array), is left as sent. JSON bodies are taken as sent.
+type Shape = { type?: unknown; items?: unknown; properties?: Record<string, unknown> }
+const shapes = new WeakMap<object, Shape | null>()
+function shapeOf(schema: StandardSchemaV1): Shape | null {
+  let shape = shapes.get(schema)
+  if (shape === undefined) {
+    shape = null
+    try {
+      const lib = schema['~standard'].vendor === 'zod' ? { libraryOptions: { unrepresentable: 'any' } } : {}
+      shape = (schema['~standard'].jsonSchema?.input({ target: 'draft-2020-12', ...lib }) as Shape | undefined) ?? null
+    } catch {} // a schema JSON Schema can't describe is left as sent
+    shapes.set(schema, shape)
+  }
+  return shape
+}
+function listed(shape: unknown, value: unknown): unknown {
+  if (!shape || typeof shape !== 'object' || value === undefined) return value
+  const { type, items, properties } = shape as Shape
+  if (type === 'array') return (Array.isArray(value) ? value : [value]).map((v) => listed(items, v))
+  if (type === 'object' && properties && box(value)) for (const k of Object.keys(properties)) if (Object.hasOwn(value, k)) value[k] = listed(properties[k], value[k])
+  return value
+}
+
 // A form's dotted names as nested data (#1754): a bound field is named by its path (rows.0.name), so a form posted
 // before JavaScript, or without it, arrives as the data its fields edit. Objects keyed 0 to n-1 become arrays (only from
 // the keys sent: rows.99999999 is an object's key, never a long array), the whole body too. A name stays as sent when it
@@ -264,7 +289,7 @@ export function defineHandler(schemas: EndpointSchemas | ((context: never) => un
   const answer: RequestHandler = async (context) => {
     const params = schemas.params ? await check(schemas.params, context.params) : { value: context.params }
     if (params.issues) return invalid('params', params.issues)
-    const query = schemas.query ? await check(schemas.query, entries(context.url.searchParams)) : { value: entries(context.url.searchParams) }
+    const query = schemas.query ? await check(schemas.query, listed(shapeOf(schemas.query), entries(context.url.searchParams))) : { value: entries(context.url.searchParams) }
     if (query.issues) return invalid('query', query.issues)
     let body: unknown
     const { request } = context
@@ -318,7 +343,7 @@ export function defineHandler(schemas: EndpointSchemas | ((context: never) => un
           try { body = nested(entries(await read.formData())) } catch (err) { if (tooLarge(err) || over()) return problem(413, 'Payload too large'); return invalid('body', [{ message: 'Invalid form data', path: [] }]) }
         }
       }
-      const checked = await check(schemas.body, body)
+      const checked = await check(schemas.body, json ? body : listed(shapeOf(schemas.body), body))
       // From a form (no JavaScript), the errors by path and the values sent too, for a server page to render again
       if (checked.issues) {
         const answer = invalid('body', checked.issues)
