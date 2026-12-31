@@ -54,9 +54,9 @@ import { resolveFolders } from './folders.ts'
 import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, CHUNK_TOKEN, clientOut, serverOut, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, fillEntry, scopeFor, sourceName } from './shared.ts'
 // The browser app's module, as Vite names it (forward slashes on every platform).
 const APP = real(here('../runtime/app')).replace(/\\/g, '/')
-import { clientPages, componentLoaderOf, id as fileId, isStateful, layoutFillsOf, layoutsFor, layoutSlotsOf, layoutWarnings, parentLayoutsFor, pageGraph, parseFile, rowFills, importedFile, type Files } from './graph.ts'
+import { clientPages, componentLoaderOf, id as fileId, isStateful, layoutFillsOf, layoutsFor, layoutSlotsOf, layoutWarnings, parentLayoutsFor, pageGraph, viewGraph, parseFile, rowFills, importedFile, type Files } from './graph.ts'
 import { isIsland } from '../compiler/ir.ts'
-import { componentCss, STYLE_SUFFIX, styleGroups, writeStyles, quietLogger } from './styles.ts'
+import { componentCss, STYLE_SUFFIX, styleGroups, styleOrder, writeStyles, quietLogger } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
 import { routeEndpointFiles, segmentWarnings, serverEntry } from './server-entry.ts'
 import { appRoutes, componentDirWarnings, engineWarnings, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths, sharedPathWarnings } from './option-checks.ts'
@@ -709,6 +709,17 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         this.addWatchFile(file)
         return componentCss(root, files, file)
       }
+      // renderDocument()'s CSS for a view (#2120 P2): its imported sheets, then its and its components' <style>s in the
+      // build's order (as a page links them), each as Vite's processed text. Only loaded when the view is rendered as a
+      // document, so no view's graph is walked before.
+      if (/[?&]view-css\b/.test(id)) {
+        const file = id.replace(/\?.*$/, '')
+        const { css, components } = viewGraph(root, files, file, aliases)
+        for (const c of components) this.addWatchFile(c)
+        const styled = components.filter((c) => { try { return componentCss(root, files, c) !== '' } catch { return false } }).sort(styleOrder(root, files))
+        const ids = [...css.map((sheet) => `${sheet}?inline`), ...styled.map((c) => `${c}${STYLE_SUFFIX}?inline`)].map((x) => normalizePath(x))
+        return ids.map((x, i) => `import __cl_css${i} from ${JSON.stringify(x)}\n`).join('') + `export default [${ids.map((_, i) => `__cl_css${i}`).join(', ')}]\n`
+      }
       // The script of a child a parent renders in the browser runs there on each render (#1484): its effects and
       // cleanups are the child island's, run by its attach, so here effect() runs nothing and onDispose() keeps nothing.
       if (id.startsWith(RENDER_RUNTIME)) return `export * from ${JSON.stringify(id.slice(RENDER_RUNTIME.length))}\nexport const browser = false\nexport const effect = () => () => {}\nexport const onDispose = () => {}\n`
@@ -726,8 +737,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     transform: {
       filter: { get id() { return fileRe } }, // read once the plugins' page sources are merged
       async handler(raw, id) {
-        // Imported as text, a URL or inline (component.tscl?raw for a code sample): Vite's, never compiled.
-        if (/[?&](raw|url|inline)\b/.test(id)) return null
+        // Imported as text, a URL or inline (component.tscl?raw for a code sample): Vite's, never compiled. ?view-css is
+        // the view's CSS list (load, above).
+        if (/[?&](raw|url|inline|view-css)\b/.test(id)) return null
         const file = id.replace(/\?.*$/, '')
         // The baseline is the file as on disk, as the next edit is read (hmr.ts): `raw` comes after `enforce: 'pre'`
         // plugins (highlightTemplates), which made every style-only edit look like a markup change (#889).

@@ -1,6 +1,11 @@
 // Children
 export type Children = Html | string | number | boolean | null | undefined | Promise<Html> | Children[];
 
+// DocumentOptions
+export type DocumentOptions = {
+    transform?(html: string): string | Promise<string>;
+};
+
 // EngineContext
 export type EngineContext = {
     file: string;
@@ -22,6 +27,9 @@ export type Html = {
 
 // render
 export declare function render<N extends ViewName>(name: N, props: ViewProps<N>): Promise<string>;
+
+// renderDocument
+export declare function renderDocument<N extends ViewName>(name: N, props: ViewProps<N>, options?: DocumentOptions): Promise<string>;
 
 // ViewName
 export type ViewName = [
