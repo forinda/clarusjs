@@ -4,6 +4,7 @@
 //   - headers: a pattern no route, public/ file or built asset matches (warning: it may be meant for a file to come)
 //   - a +guard.ts that exports no `guard` (error: every request under it answers 500)
 //   - a .load.ts that exports `loader` (or another load… name) and no `load` (error: the page gets no data)
+//   - engines (#2120): one with no templates, a template in a page folder (warnings)
 // A new option comes with a test for the place where it doesn't apply (AGENTS.md).
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -125,4 +126,21 @@ export function folderLayoutWarnings(root: string, folders: Folder[], layouts: {
 /** #2028: components.dirs are read under src/ only (the build and check scan src/): a folder elsewhere names nothing. */
 export function componentDirWarnings(file: string, dirs: string[] | undefined): OptionProblem[] {
   return (dirs ?? []).filter((d) => !/^(\.\/)?src(\/|$)/.test(d.replace(/\\/g, '/'))).map((d) => ({ file, severity: 'warning' as const, message: `components.dirs: '${d}' is outside src/, where components are found: it names no component (move the folder under src/)` }))
+}
+
+/**
+ * #2120: template engines. One with no templates under src/ renders nothing; a template in a page folder is a view
+ * (render() takes it) but never a page, which its place suggests.
+ */
+export function engineWarnings(root: string, file: string, extensions: string[], pageDirs: string[]): OptionProblem[] {
+  const templates = walk(resolve(root, 'src')).map((f) => posix(root, f))
+  const out: OptionProblem[] = []
+  for (const ext of extensions) {
+    if (!templates.some((t) => t.endsWith(ext))) out.push({ file, severity: 'warning', message: `engines: no ${ext} templates under src/, so nothing renders through that engine` })
+  }
+  for (const t of templates) {
+    if (!extensions.some((ext) => t.endsWith(ext)) || !pageDirs.some((d) => t.startsWith(d.replace(/^\.\//, '').replace(/\/?$/, '/')))) continue
+    out.push({ file: t, severity: 'warning', message: `a template isn't a page: render('${t.replace(/^src\//, '').replace(/\.[^./]+$/, '')}') renders it, but no route does (keep templates out of the page folders, in src/emails, …)` })
+  }
+  return out
 }

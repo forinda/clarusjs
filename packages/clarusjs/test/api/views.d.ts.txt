@@ -1,6 +1,15 @@
 // Children
 export type Children = Html | string | number | boolean | null | undefined | Promise<Html> | Children[];
 
+// EngineContext
+export type EngineContext = {
+    file: string;
+    load(path: string, from?: string): string | undefined;
+};
+
+// EngineRender
+export type EngineRender = (template: string, data: Record<string, unknown>, context: EngineContext) => string | Promise<string>;
+
 // h
 export declare function h<N extends ViewName>(name: N | (string & {}), props?: (N extends ViewName ? ViewProps<N> : never) | Record<string, unknown>, children?: Children | Record<string, Children>): Promise<Html>;
 

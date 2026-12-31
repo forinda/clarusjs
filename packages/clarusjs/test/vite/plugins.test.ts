@@ -157,7 +157,7 @@ test("setup: runs in Vite's order (enforce pre, then normal, then post) and skip
 test('extend: a key plugins may not set is an error naming the plugin and the keys they may', async () => {
   const p = definePlugin({ name: 'p', clarusjs: { setup(ctx) { ctx.extend({ compress: true } as never) } } })
   await expect(setupPlugins([p], { root: '/', command: 'build', mode: 'production' }, {}))
-    .rejects.toThrow("clarusjs: p: extend() can't set compress: plugins add to components, sources, lintRules, layouts, redirects, headers, csp, head, env, routes")
+    .rejects.toThrow("clarusjs: p: extend() can't set compress: plugins add to components, sources, engines, lintRules, layouts, redirects, headers, csp, head, env, routes")
 })
 
 test("extend: a plugin's routes, redirects and page source reach the build; the config hook sees the merged options, frozen; clarusjs()'s argument is unchanged", async () => {

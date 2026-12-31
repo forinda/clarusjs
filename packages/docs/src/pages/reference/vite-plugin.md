@@ -350,6 +350,25 @@ import markdown from '@clarusjs/content'
 clarusjs({ sources: [markdown()] })
 ```
 
+## Template engines {since=0.44.5}
+
+**Type:** `Engine[]` (the `engines` option)
+
+Views in another template language, for server code: each engine's files under `src/` are views [`render()`](/reference/server#render) renders through its module.
+
+```ts
+type Engine = { extension: string; module: string }
+```
+
+- **`extension`**: the templates' extension, such as `'.ejs'`. Not `.tscl`, nor a page source's.
+- **`module`**: the file whose default export is an [`EngineRender`](/reference/server#template-engines): a path from the app root (`'./src/engines/ejs.ts'`), an absolute path (a plugin's own file) or a package's.
+
+```ts
+clarusjs({ engines: [{ extension: '.ejs', module: './src/engines/ejs.ts' }] })
+```
+
+Pages and components stay `.tscl`. `vite build` and `clarusjs check` warn of an engine with no templates under `src/`, and of a template in a page folder (a view, never a page). Recipes: [Template engines](/guide/template-engines).
+
 ## What it does
 
 - **vite**: renders `src/pages/**/*.tscl` on each request.

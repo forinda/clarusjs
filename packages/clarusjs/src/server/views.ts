@@ -41,9 +41,59 @@ export function viewName(file: string): string {
 // On globalThis: the bundled server and an app's own `import 'clarusjs/views'` may be two copies of this module.
 const store = globalThis as { __clViews?: Map<string, () => Promise<View>> }
 
-/** Called by the server entry with import.meta.glob('/src/**\/*.tscl'). @internal */
+/** Called by the server entry with import.meta.glob('/src/**\/*.tscl') and each engine's views. @internal */
 export function registerViews(files: Registry): void {
-  store.__clViews = new Map(Object.entries(files).map(([file, load]) => [viewName(file), load]))
+  const views = new Map<string, () => Promise<View>>()
+  const from = new Map<string, string>()
+  for (const [file, load] of Object.entries(files)) {
+    const name = viewName(file)
+    // a .tscl and a template (or two engines' templates) with one name: render(name) couldn't tell them apart
+    if (from.has(name)) throw new Error(`clarusjs: two views are named "${name}": ${from.get(name)} and ${file}. Rename one`)
+    from.set(name, file)
+    views.set(name, load)
+  }
+  store.__clViews = views
+}
+
+/**
+ * What an engine module's render function gets besides the template and the data: the template's file (from the app
+ * root, `/src/emails/welcome.ejs`) and `load(path, from?)`, which gives another of the engine's templates (an include,
+ * a partial) by a path from the root or relative to `from` (another template's file, for a nested include; by default
+ * this one), with or without its extension; undefined if there's none.
+ * @stability stable
+ * @see https://clarusjs.com/reference/server#template-engines
+ */
+export type EngineContext = { file: string; load(path: string, from?: string): string | undefined }
+/**
+ * An engine module's default export (#2120): renders a template's text with the data `render(name, data)` was given.
+ * It runs in the built server. Escaping is the engine's: clarusjs inserts what it returns as it is.
+ * @stability stable
+ * @see https://clarusjs.com/reference/server#template-engines
+ */
+export type EngineRender = (template: string, data: Record<string, unknown>, context: EngineContext) => string | Promise<string>
+
+// a path from `dir` (or from the root, when it starts with /), with . and .. resolved; null once it leaves the root
+const joinPath = (dir: string, path: string): string | null => {
+  const out = path.startsWith('/') ? [] : dir.split('/').filter(Boolean)
+  for (const part of path.split('/')) {
+    if (part === '..') { if (!out.pop()) return null } else if (part && part !== '.') out.push(part)
+  }
+  return '/' + out.join('/')
+}
+
+/** An engine's templates (file → text, from the server entry's glob) as views rendered by `engine`. @internal */
+export function engineViews(templates: Record<string, string>, engine: EngineRender): Registry {
+  const ext = (file: string) => /\.[^./]+$/.exec(file)?.[0] ?? ''
+  const views: Registry = {}
+  for (const [file, template] of Object.entries(templates)) {
+    // only these templates: a path that leaves them, or the root, is no template
+    const load = (path: string, from = file) => {
+      const at = joinPath(from.slice(0, from.lastIndexOf('/')), path)
+      return at === null ? undefined : templates[at] ?? templates[at + ext(file)]
+    }
+    views[file] = async () => ({ render: (props?: object) => engine(template, (props ?? {}) as Record<string, unknown>, { file, load }) })
+  }
+  return views
 }
 
 /**

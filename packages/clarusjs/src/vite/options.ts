@@ -56,6 +56,13 @@ export type ClarusOptions = {
   /** Page sources for other file types, such as Markdown from @clarusjs/content: `sources: [markdown()]`. */
   sources?: Source[]
   /**
+   * Template engines for server views (#2120): each one's files under src/ are views `render(name, data)` renders through
+   * its module (`engines: [{ extension: '.ejs', module: './src/engines/ejs.ts' }]`). Server code only: pages and
+   * components stay .tscl.
+   * @stability stable
+   */
+  engines?: Engine[]
+  /**
    * Build-time link checking, after every page is built. `pages`: links to pages or files that don't exist (default
    * 'error'). `anchors`: links to a #id the target page doesn't have (default 'warn'). `strict`: warnings fail too.
    * `ignore`: path prefixes another build serves, left unchecked (archived docs: `['/v1/']`), written without the base.
@@ -243,3 +250,12 @@ export type Source = { extension: string; toTscl(code: string, file: string, con
 /** @stability stable @see https://clarusjs.com/reference/vite-plugin#page-sources
  * `root`: the app root. `addDependency(file)`: another file the output depends on (rebuilt when it changes in dev). */
 export type SourceContext = { route: string; root: string; addDependency(file: string): void }
+
+/**
+ * A template engine (#2120): files with `extension` under src/ are views rendered by `module`'s default export (an
+ * `EngineRender` from clarusjs/views), in the built server. `module` is a path from the app root (`./src/engines/ejs.ts`),
+ * an absolute path (a plugin's own file) or a package's.
+ * @stability stable
+ * @see https://clarusjs.com/reference/server#template-engines
+ */
+export type Engine = { extension: string; module: string }

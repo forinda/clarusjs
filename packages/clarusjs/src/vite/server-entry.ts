@@ -3,7 +3,7 @@
 import { siteImage } from './image-size.ts'
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { relative, resolve, sep } from 'node:path'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { exportedMethods, prerenderedEndpoint } from '../check/endpoint-exports.ts'
 import { isEndpointFile } from '../check/route-types.ts'
 import { normalizePath } from 'vite'
@@ -23,7 +23,7 @@ export type EntryContext = {
   aliases: Alias[]
   modes: ModeTable
   extensions: string[]
-  options: Pick<ClarusOptions, 'fragments' | 'site' | 'head' | 'api' | 'csrf' | 'classMerge'>
+  options: Pick<ClarusOptions, 'fragments' | 'site' | 'head' | 'api' | 'csrf' | 'classMerge' | 'engines'>
   base: string
   command: 'build' | 'serve'
   urls: Map<string, string> | undefined
@@ -132,6 +132,9 @@ function prerenderedEndpoints(root: string, folders: Folder[]): string[] {
 /** The server entry's code. */
 export function serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls, provides: all = [], envs = [], publicDir }: EntryContext): string {
   const provides = all.filter((p) => p.point !== 'browser')
+  const engines = options.engines ?? []
+  // an engine's module: from the app root (./src/engines/ejs.ts), absolute (a plugin's file), or a package's
+  const engineModule = (m: string) => (m.startsWith('.') ? normalizePath(resolve(root, m)) : isAbsolute(m) ? normalizePath(m) : m)
   checkRouteClash(root, files)
   const folders = files.folders
   const pageDirs = folders.filter((f) => !f.api).map((f) => `/${f.dir}`)
@@ -218,9 +221,13 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     (options.classMerge ? `import * as __cl_classMerge from ${JSON.stringify(normalizePath(resolve(root, options.classMerge)))}\nimport { setClassMerge as __cl_setClassMerge } from 'clarusjs/runtime/server'\n` +
       `if (typeof __cl_classMerge.default !== 'function') throw new Error(${JSON.stringify(`clarusjs: classMerge: ${options.classMerge} has no default export (a function (own, passed) => string)`)})\n__cl_setClassMerge(__cl_classMerge.default)\n` : '') +
     (trace && `import { tracer as __cl_tracer } from ${JSON.stringify(here('../server/trace'))}\n`) +
-    `import { registerViews, render } from ${JSON.stringify(here('../server/views'))}\n` +
+    `import { engineViews, registerViews, render } from ${JSON.stringify(here('../server/views'))}\n` +
+    // Template engines' modules (#2120): imported here only, so they stay in the server
+    engines.map((e, i) => `import __cl_engine${i} from ${JSON.stringify(engineModule(e.module))}\n`).join('') +
     // Every view under src/, for render(name, props) in server code. Also exported for apps that import the build.
-    `registerViews(${mg(['/src/**/*.tscl', ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*.tscl`), ...extensions.slice(1).flatMap((e) => pageDirs.map((d) => `${d}/**/*${e}`))])})\n` +
+    // An engine's templates come as text (eager: an include is read while its template renders).
+    `registerViews({ ...${mg(['/src/**/*.tscl', ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*.tscl`), ...extensions.slice(1).flatMap((e) => pageDirs.map((d) => `${d}/**/*${e}`))])}` +
+    engines.map((e, i) => `, ...engineViews(${mg(['/src/**/*' + e.extension, ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*${e.extension}`)], "{ query: '?raw', import: 'default', eager: true }")}, __cl_engine${i})`).join('') + ' })\n' +
     `export { render }\n` +
     // The endpoint modules, also for the build's api.openapi option (#1596), which loads defineHandler() modules for their schemas.
     // Vite's glob skips dot folders: .well-known's endpoints (#872) get one of their own, exhaustive only there
