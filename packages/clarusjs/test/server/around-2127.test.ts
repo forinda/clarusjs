@@ -179,3 +179,30 @@ test("review: a hook that calls next() but sends a Response of its own makes it 
   expect(await r.text()).toBe('replaced')
   expect(r.headers.get('cache-control')).toBe('private, no-store')
 })
+
+test('review: the inner answer a hook replaces, or throws after, is cancelled (an event stream behind it stops)', async () => {
+  const cancelled: string[] = []
+  const stream = (name: string) => new Response(new ReadableStream({ pull(c) { c.enqueue(new TextEncoder().encode('tick')) }, cancel() { cancelled.push(name) } }))
+  const site = createHandler(
+    { '/src/pages/index.tscl': async () => ({ render: () => 'x' }) },
+    {
+      arounds: {
+        '/src/pages/a/+around.ts': async () => ({ around: async (_: unknown, next: () => Promise<Response>) => { await next(); return new Response('replaced') } }),
+        '/src/pages/b/+around.ts': async () => ({ around: async (_: unknown, next: () => Promise<Response>) => { await next(); throw new Error('after next') } }),
+        '/src/pages/c/+around.ts': async () => ({ around: async (_: unknown, next: () => Promise<Response>) => { await next(); return new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('own')); c.close() } })) } }),
+      },
+      endpoints: { '/src/pages/a/api.ts': async () => ({ GET: () => stream('a') }), '/src/pages/b/api.ts': async () => ({ GET: () => stream('b') }), '/src/pages/c/api.ts': async () => ({ GET: () => stream('c') }) },
+    },
+  )
+  const quiet = console.error
+  console.error = () => {}
+  try {
+    expect(await (await site.fetch(new Request('https://x.test/a/api'))).text()).toBe('replaced')
+    expect((await site.fetch(new Request('https://x.test/b/api'))).status).toBe(500)
+    const c = await site.fetch(new Request('https://x.test/c/api'))
+    expect(cancelled).not.toContain('c') // not until its own body is sent
+    expect(await c.text()).toBe('own')
+  } finally { console.error = quiet }
+  await new Promise((r) => setTimeout(r, 0))
+  expect(cancelled.sort()).toEqual(['a', 'b', 'c'])
+})

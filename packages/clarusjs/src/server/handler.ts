@@ -875,17 +875,34 @@ export function createHandler(
       if (i === keys.length) return inner()
       const key = keys[i]!
       let answer: unknown
+      let inside: Promise<Response> | undefined // next() called twice gives the one answer
+      // The inner answer a hook doesn't send (it threw, or sent its own) is cancelled, as handle()'s is (#2001): an
+      // event stream behind it stops. Unless something reads it (locked: a stream of the hook's that wraps it).
+      const drop = () => void inside?.then((r) => { if (r.body && !r.body.locked) r.body.cancel().catch(() => {}) }, () => {})
       try {
         const mod = await arounds[key]!()
         if (typeof mod.around !== 'function') throw new Error('it exports no function named around')
-        let inside: Promise<Response> | undefined // next() called twice gives the one answer
         answer = await timed('around', key.slice(1), () => mod.around!({ ...context, url: context.url }, () => (inside ??= step(i + 1))))
       } catch (err) {
+        drop()
         if ((err as Error)?.message?.startsWith(`${key.slice(1)}: `) || failures.has(err as never)) throw err
         throw new Error(`${key.slice(1)}: around() failed: ${(err as Error)?.message ?? err}`, { cause: err })
       }
-      if (!(answer instanceof Response)) throw new Error(`${key.slice(1)}: around() returned ${JSON.stringify(answer) ?? typeof answer}: return the Response next() gives, or one of your own`)
-      return answer
+      if (!(answer instanceof Response)) {
+        drop()
+        throw new Error(`${key.slice(1)}: around() returned ${JSON.stringify(answer) ?? typeof answer}: return the Response next() gives, or one of your own`)
+      }
+      const given = inside && (await inside.catch(() => undefined))
+      if (!given || answer === given) return answer
+      if (!answer.body) return drop(), answer
+      if (answer.body === given.body) return answer
+      // The hook's own body may read the inner one late (a stream whose pull() takes it): dropped once it's sent
+      const reader = answer.body.getReader()
+      const body = new ReadableStream<Uint8Array>({
+        async pull(c) { const { done, value } = await reader.read(); if (done) c.close(), drop(); else c.enqueue(value) },
+        cancel(why) { drop(); return reader.cancel(why) },
+      })
+      return new Response(body, { status: answer.status, statusText: answer.statusText, headers: answer.headers })
     }
     return step(0)
   }
