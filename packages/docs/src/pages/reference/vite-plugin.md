@@ -124,7 +124,7 @@ clarusjs({ redirects: { '/docs': '/guide/getting-started' } })
 
 Every page's `<head>`. `titleTemplate` (`'%s · Site'`) wraps the document's `<title>`, a page's `<cl-head>` `<title>` (since 0.38; `template="false"` keeps one as written) and a layout's `<cl-head>` `<title template>`. `tags` (`['meta', { name: 'theme-color', content: '#fff' }]`) go on every page, unless the page has its own tag with the same key: `title`, `meta` by `name`, `property`, `charset` or `http-equiv`, the canonical `link`, `base`.
 
-Each tag is a list, `['meta', { name: 'description', content: 'Hello' }]`, not an object: one written another way is a config error naming its place (`head.tags[0]`), in `vite dev`, `vite build` and `clarusjs check` {since=0.44.5}.
+Each tag is a list, `['meta', { name: 'description', content: 'Hello' }]`, not an object: one written another way is a config error naming its place (`head.tags[0]`), in `vite dev`, `vite build` and `clarusjs check` {since=0.45.0}.
 
 A `meta` name's `media` is part of its key, so a light and a dark `theme-color` are two tags: `['meta', { name: 'theme-color', content: '#fff', media: '(prefers-color-scheme: light)' }]` and the same with `media: '(prefers-color-scheme: dark)'`. A page's tag replaces only the one with the same `media` (one without `media` replaces only the one without).
 
@@ -167,11 +167,11 @@ clarusjs({ site: { url: 'https://example.com', image: { url: '/og.png', alt: 'Th
 
 **Type:** `boolean | { exclude?: string[]; images?: boolean; include?: string[] | (() => string[] | Promise<string[]>) }` · **Default:** `true` (with `site`)
 
-With `site` set, `vite build` writes `sitemap.xml`: every prerendered static page, under the site URL and base. Client routes (rendered in the browser), server routes, data files and fragments aren't listed, nor is a page with `<meta name="robots" content="noindex">`, which is how a page opts out. Each page's `lastmod` is the last commit of its source file (`.tscl` or Markdown), read with one `git log` for the whole site. A file git doesn't know uses `SOURCE_DATE_EPOCH` when it is set, and otherwise has no date: builds stay reproducible. CI usually clones shallowly, so every page gets the latest commit's date; fetch the full history (`fetch-depth: 0` on GitHub Actions) for exact dates. `sitemap: false` turns it off.
+With `site` set, `vite build` writes `sitemap.xml`: every prerendered static page, under the site URL and base. Client routes (rendered in the browser), server routes, data files and fragments aren't listed, nor is a page with `<meta name="robots" content="noindex">`, which is how a page opts out. Each page's `lastmod` is the last commit that changed its source file (`.tscl` or Markdown) or its `.load.ts`, read with one `git log` per pages folder. Not counted {since=0.45.0}: a commit listed in `.git-blame-ignore-revs` (or the file `blame.ignoreRevsFile` names), the file git blame skips for mechanical commits such as a reformat (a file such a commit adds is still dated by it), and a pure rename. A pages folder behind a symlink (a workspace package in `node_modules`) is read where it really is. A file git doesn't know uses `SOURCE_DATE_EPOCH` when it is set, and otherwise has no date: builds stay reproducible. In a shallow clone (GitHub Actions checks out one commit by default) every page would get that commit's date, so the build writes no git dates and warns: fetch the full history (`fetch-depth: 0`). A page's layout and components don't date it. A sitemap index dates each sitemap by its newest page. `sitemap: false` turns it off.
 
 Leave pages out by path with `exclude`: `['/legal', '/tags/*', '/drafts/**']` (`*` is one path segment, `**` any depth). A page leaves itself out with `<cl-head><meta name="sitemap" content="false"></cl-head>`, or `sitemap: false` in Markdown frontmatter; the marker is removed from the built page.
 
-A page sets its own date with `<cl-head><meta name="sitemap:lastmod" content="2026-11-01"></cl-head>`, or `lastmod: 2026-11-01` in Markdown frontmatter: it wins over the git date, for a page whose content changes without a commit to its file (it reads data, say). A full time works too (`2026-11-01T09:30:00Z`); anything else, including a day that doesn't exist (`2026-02-30`), fails the build, naming the page. This site's release notes do this: they're dated by the changelog they're built from. The marker is removed from the built page.
+A page sets its own date with `<cl-head><meta name="sitemap:lastmod" content="2026-11-01"></cl-head>`, or `lastmod: 2026-11-01` in Markdown frontmatter: it wins over the git date, for a page whose content changes without a commit to its file (it reads data, say). A full time works too (`2026-11-01T09:30:00Z`); anything else, including a day that doesn't exist (`2026-02-30`), fails the build, naming the page. This site's release notes do this: each is dated by its release's git tag, not by the template they share. The marker is removed from the built page.
 
 Each page's images are listed with it, in [Google's image extension](https://developers.google.com/search/docs/crawling-indexing/sitemaps/image-sitemaps) (`<image:image>`), so they're found with their page: every `<img>` with a `src`, resolved to an absolute URL (images on another domain, a CDN, included). Decorative images (`alt=""`) and `data:` URLs aren't listed, and at most 1,000 per page are. `sitemap: { images: false }` leaves images out.
 
@@ -352,7 +352,7 @@ import markdown from '@clarusjs/content'
 clarusjs({ sources: [markdown()] })
 ```
 
-## Template engines {since=0.44.5}
+## Template engines {since=0.45.0}
 
 **Type:** `Engine[]` (the `engines` option)
 

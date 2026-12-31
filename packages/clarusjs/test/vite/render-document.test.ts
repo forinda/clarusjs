@@ -32,9 +32,9 @@ beforeAll(async () => {
   w('src/emails/fancy.tscl', "@import './fancy.css'\n<p class=\"fancy\">Fancy</p>\n")
   w('src/emails/fancy.css', '.fancy { background: url(./big.woff2); }\n')
   writeFileSync(resolve(root, 'src/emails/big.woff2'), Buffer.alloc(8192, 7)) // over assetsInlineLimit: a file, not a data: URL
-  w('src/pages/api/mail.ts', "import { renderDocument } from 'clarusjs/views'\n" +
+  w('src/pages/api/mail.ts', "import { renderDocument, renderText } from 'clarusjs/views'\n" +
     'export async function GET({ request }: { request: Request }) {\n  const q = new URL(request.url).searchParams\n' +
-    "  try {\n    return new Response(await renderDocument(q.get('view') as never, { name: q.get('name') ?? '' }, q.has('upper') ? { transform: async (html) => html.toUpperCase() } : {}))\n" +
+    "  try {\n    if (q.has('text')) return new Response(await renderText(q.get('view') as never, { name: q.get('name') ?? '' }))\n    return new Response(await renderDocument(q.get('view') as never, { name: q.get('name') ?? '' }, q.has('upper') ? { transform: async (html) => html.toUpperCase() } : {}))\n" +
     '  } catch (e) { return new Response(String((e as Error).message), { status: 500 }) }\n}\n')
   mkdirSync(resolve(root, 'node_modules'))
   symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
@@ -82,6 +82,10 @@ test('a file a view\'s own stylesheet links is in the built site', async () => {
   const url = doc.match(/url\(([^)]+\.woff2)\)/)?.[1]
   expect(url).toMatch(/^\/assets\//)
   expect(existsSync(resolve(root, 'dist/client', url!.slice(1)))).toBe(true)
+})
+
+test('renderText() gives the same view as text, from the built server (#2120)', () => {
+  expect(fetchBuilt('/api/mail?view=emails/welcome&name=%3CAda%3E&text')).toBe('200 Hi <Ada>\n========\n\nnew')
 })
 
 test('vite dev renders the same document', async () => {

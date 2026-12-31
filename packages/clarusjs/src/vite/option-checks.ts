@@ -2,7 +2,7 @@
 // the file it's written in: an error when it can only be a mistake, a warning otherwise.
 //   - routes: a pattern no page or endpoint matches (warning)
 //   - headers: a pattern no route, public/ file or built asset matches (warning: it may be meant for a file to come)
-//   - a +guard.ts that exports no `guard` (error: every request under it answers 500)
+//   - a +guard.ts that exports no `guard` (error: every request under it answers 500), a +around.ts no `around`
 //   - a .load.ts that exports `loader` (or another load… name) and no `load` (error: the page gets no data)
 //   - engines (#2120): one with no templates, a template in a page folder (warnings)
 // A new option comes with a test for the place where it doesn't apply (AGENTS.md).
@@ -82,19 +82,21 @@ export function sharedPathWarnings(pages: string[], endpoints: string[], folders
 /** The public/ folder's files, as the URL paths they're served at ('/robots.txt'). */
 export const publicPaths = (dir: string): string[] => walk(dir).map((f) => `/${posix(dir, f)}`)
 
-/** +guard.ts and .load.ts files whose exports nothing reads: errors on each file. */
+/** +guard.ts, +around.ts and .load.ts files whose exports nothing reads: errors on each file. */
 export function exportProblems(root: string, folders: Folder[]): OptionProblem[] {
   const out: OptionProblem[] = []
   const files = [...new Set([...walk(resolve(root, 'src')), ...folders.flatMap((f) => walk(resolve(root, f.dir)))])]
   for (const path of files) {
     const file = posix(root, path)
-    const guard = /(^|\/)\+guard\.(ts|js|mts|mjs)$/.test(file)
+    const hook = /(^|\/)\+(guard|around)\.(ts|js|mts|mjs)$/.exec(file)?.[2]
+    const guard = !!hook
     if (!guard && !file.endsWith('.load.ts')) continue
     const names = exportedNames(readFileSync(path, 'utf8'))
     if (!names) continue // doesn't parse, or export *: what it exports is unknown here
-    if (guard && !names.includes('guard')) {
-      const near = names.find((n) => n.toLowerCase() === 'guard' || n.toLowerCase().startsWith('guard'))
-      out.push({ file, severity: 'error', message: `${near ? `exports ${near}, not guard` : 'exports no guard'}: every request under it would answer 500 (export const guard = (context) => …)` })
+    if (hook && !names.includes(hook)) {
+      const near = names.find((n) => n.toLowerCase().startsWith(hook))
+      const shape = hook === 'guard' ? 'export const guard = (context) => …' : 'export const around = (context, next) => …'
+      out.push({ file, severity: 'error', message: `${near ? `exports ${near}, not ${hook}` : `exports no ${hook}`}: every request under it would answer 500 (${shape})` })
     }
     if (!guard && !names.includes('load')) {
       const near = names.find((n) => /^load/i.test(n))

@@ -157,9 +157,43 @@ export const guard: Guard = ({ locals, url }) => {
 - **Guards fail closed.** A `+guard.ts` (or `.js`) that exports no `guard` function, or a `guard()` that returns anything but a `Response` or nothing (`false`, say), is an error, so the page answers 500 rather than showing.
 - **Files in `public/` are served before any route,** so a guard never sees them: one under a guarded folder fails the build (and the dev server). Serve private files from an endpoint under the guard.
 - **Only `+guard.ts` protects.** A check in a layout's or page's `load()` doesn't run for a page with `@layout none` or an endpoint, and an unguarded client route's data is a public file.
-- **`+` files are never routes**, so `+guard.ts` is never an endpoint itself.
+- **`+` files are never routes**, so `+guard.ts` (or `+around.ts`) is never an endpoint itself.
 
 This site's [/members](/members) page is guarded this way: sign in with the demo below, then open it. Signed out, it sends you back here.
+
+### Around a folder's routes {since=0.45.0}
+
+A guard allows or refuses. Work that every route of a folder does besides, and that needs the answer, goes in a `+around.ts`: a header on every personal response, an allowance that answers with a redirect, a counter. `around(context, next)` runs once the guards allowed the request; `next()` gives what the route answers:
+
+```ts
+// src/pages/account/+around.ts ('/account/*': 'server' in vite.config.ts)
+import type { AroundContext } from 'clarusjs/server'
+
+export async function around(context: AroundContext, next: () => Promise<Response>) {
+  const response = await next()
+  response.headers.set('cache-control', 'private, no-store')
+  return response
+}
+```
+
+Return a `Response` without calling `next()` to answer instead, with the route never running:
+
+```ts
+// src/pages/account/codes/+around.ts
+import { redirect, type AroundContext } from 'clarusjs/server'
+
+export function around({ locals }: AroundContext, next: () => Promise<Response>) {
+  if (tooManyCodeRequests(locals.user.id)) return redirect('/account/password?too-many=1', 303)
+  return next()
+}
+```
+
+- **After the guards, outer folders first:** `account/+around.ts` wraps `account/codes/+around.ts`, which wraps the route. A request a guard refused never reaches them, nor does a write from another site ([refused first](/reference/server#endpoints)), so it never counts or spends for one.
+- **An answer that isn't the route's own** (a hook's, whether it called `next()` or not) is the visitor's, sent `private, no-store` unless it sets its own `Cache-Control`.
+- **Every route under the folder:** its pages (`GET`, and a [form's `POST`](/guide/forms)), a client route's `__data.json`, and its endpoints.
+- **It gets what a guard gets**, after the guards set `locals`.
+- **Per request, as guards are:** one over a static route fails the build. Over a client route it wraps the data, not the public shell.
+- **It returns a `Response`,** the one `next()` gave or its own. Anything else, or a `+around.ts` that exports no `around`, is an error: the build names the file.
 
 ## Islands and endpoints
 

@@ -135,3 +135,4 @@ Each built-in [lint rule](/guide/lint#rules) has a code beside its name, which s
 | [CL0096](/errors/CL0096) | A value worked out once from state |
 | [CL0097](/errors/CL0097) | A spread's attribute written again |
 | [CL0098](/errors/CL0098) | Another library's store in the template |
+| [CL0099](/errors/CL0099) | A browser-only global in the server render |

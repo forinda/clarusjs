@@ -4,6 +4,7 @@
   const props = defProps<{
     version: string
     release: Release
+    released?: string
   }>()
 </script>
 
@@ -14,6 +15,9 @@
   [url]="'/releases/' + props.version"
   [description]="summary(props.release)"
 >
+  @if (props.released) {
+    <cl-head><meta name="sitemap:lastmod" [content]="props.released"></cl-head>
+  }
   <h1>clarusjs {{ props.version }}</h1>
   <p class="td-lead">
     <a href="/releases">All releases</a> ·

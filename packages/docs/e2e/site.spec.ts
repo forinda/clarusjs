@@ -900,10 +900,12 @@ test('#1125: every page is one document, <html> first and every stylesheet in <h
   expect(await page.locator('body link[rel="stylesheet"]').count()).toBe(0)
 })
 
-test('last updated: each page shows the last commit date of its source file from git', async ({ page }) => {
+test('last updated: each page shows the last commit date of its source file from git, skipping .git-blame-ignore-revs (#2132)', async ({ page }) => {
   const { execFileSync } = await import('node:child_process')
+  const ignored = readFileSync(resolve(import.meta.dirname, '../../../.git-blame-ignore-revs'), 'utf8').split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean)
   for (const [path, file] of [['/guide/lists', 'guide/lists.md'], ['/guide/verbatim', 'guide/verbatim.tscl']]) {
-    const seconds = Number(execFileSync('git', ['log', '-1', '--format=%ct', '--', file], { cwd: resolve(import.meta.dirname, '../src/pages'), encoding: 'utf8' }))
+    const log = execFileSync('git', ['log', '--format=%H %ct', '--', file], { cwd: resolve(import.meta.dirname, '../src/pages'), encoding: 'utf8' }).trim().split('\n')
+    const seconds = Number(log.map((line) => line.split(' ')).find(([hash]) => !ignored.some((rev) => hash!.startsWith(rev)))![1])
     await page.goto(path)
     const time = page.locator('.td-page-footer p.td-updated time')
     await expect(time, path).toHaveAttribute('datetime', new Date(seconds * 1000).toISOString())
@@ -3531,6 +3533,17 @@ test('sitemap: /releases is dated by the changelog it is built from (its own las
   const sitemap = readFileSync(new URL('../dist/client/sitemap.xml', import.meta.url), 'utf8')
   expect(sitemap).toContain(`<url><loc>https://clarusjs.com/releases</loc><lastmod>${changelog}</lastmod>`)
   expect(readFileSync(new URL('../dist/client/releases/index.html', import.meta.url), 'utf8')).not.toContain('sitemap:lastmod')
+})
+
+test('#2132: a release page is dated by its own tag, not by the template every release page shares', async () => {
+  const { execFileSync } = await import('node:child_process')
+  const tagged = execFileSync('git', ['for-each-ref', 'refs/tags/clarusjs@0.1.0', '--format=%(creatordate:short)'], { encoding: 'utf8' }).trim()
+  test.skip(!tagged, 'this clone has no release tags')
+  const sitemap = readFileSync(new URL('../dist/client/sitemap.xml', import.meta.url), 'utf8')
+  expect(sitemap).toContain(`<url><loc>https://clarusjs.com/releases/0.1.0</loc><lastmod>${tagged}</lastmod>`)
+  expect(readFileSync(new URL('../dist/client/releases/0.1.0/index.html', import.meta.url), 'utf8')).not.toContain('sitemap:lastmod')
+  // and no page of the site is left undated (the error pages come through a symlinked folder)
+  expect([...sitemap.matchAll(/<url><loc>[^<]*<\/loc>(?!<lastmod>)/g)]).toEqual([])
 })
 
 test('getting started: create the project, its scripts and files, run it; from a Vite template too', async ({ page }) => {

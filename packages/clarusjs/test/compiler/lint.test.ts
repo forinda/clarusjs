@@ -417,7 +417,7 @@ test('for-outer-row: the innermost loop of three is checked against its own item
 
 test('LintRule names every built-in rule, and only those', () => {
   // satisfies: each LintRule is listed, and nothing else; the test: each is a built-in rule, and each built-in is listed.
-  const named = { 'unused-input': 1, 'variant-selector': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1, 'attribute-name': 1, 'non-reactive-update': 1, 'html-nesting': 1, 'script-css-import': 1, 'state-snapshot': 1, 'spread-shadowed': 1, 'foreign-store': 1 } satisfies Record<LintRule, 1>
+  const named = { 'unused-input': 1, 'variant-selector': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1, 'attribute-name': 1, 'non-reactive-update': 1, 'html-nesting': 1, 'script-css-import': 1, 'state-snapshot': 1, 'spread-shadowed': 1, 'foreign-store': 1, 'browser-global': 1 } satisfies Record<LintRule, 1>
   expect(Object.keys(named).sort()).toEqual(lintRules.map((r) => r.name).sort())
 })
 
@@ -851,4 +851,50 @@ ${css}
   // nothing to say: a prop that isn't a union of strings, or no rule for the attribute at all
   expect(at(badge(":scope[data-variant='x'] {}", 'const { variant = \'\' } = defProps<{ variant?: string }>()'))).toEqual([])
   expect(at(badge(':scope { color: red; }'))).toEqual([])
+})
+
+test('#2133 browser-global: a browser-only global the server render reaches, outside an if (browser) guard', () => {
+  const at = (body: string) => lint(`<script lang="ts">\n  import { effect, browser } from 'clarusjs/runtime'\n  let n = state(0)\n${body}\n</script>\n<button type="button" (click)="n++">{{ n }}</button>\n`, file).filter((m) => m.rule === 'browser-global').map((m) => `${m.line}:${m.column} ${m.code} ${m.severity}`)
+  const names = (body: string) => lint(`<script lang="ts">\n  import { effect, browser } from 'clarusjs/runtime'\n  let n = state(0)\n${body}\n</script>\n<button type="button" (click)="n++">{{ n }}</button>\n`, file).filter((m) => m.rule === 'browser-global').map((m) => m.message.split(' ')[0])
+  // the issue's island: in effect(), at the top of the script, in derived()
+  expect(at("  effect(() => {\n    const stream = new EventSource('/live')\n    return () => stream.close()\n  })")).toEqual(['5:24 CL0099 warning'])
+  expect(lint("<script lang=\"ts\">\n  let w = state(window.innerWidth)\n</script>\n<p>{{ w }}</p>\n", file)[0]?.message).toBe(
+    "window doesn't exist on the server, and a component's script runs in the server render too (effect() and derived() included): put it under if (browser), with browser from clarusjs/runtime, or in an event handler",
+  )
+  expect(names("  const dark = derived(() => matchMedia('(prefers-color-scheme: dark)').matches)\n  localStorage.getItem('x'); document.title")).toEqual(['matchMedia', 'localStorage', 'document'])
+  // guarded: if (browser), its else of if (!browser), an early return, && and ?:, typeof
+  expect(at("  if (browser) { const s = new EventSource('/'); onDispose(() => s.close()) }")).toEqual([])
+  expect(at("  if (!browser) {} else document.title = 'x'")).toEqual([])
+  expect(at("  if (typeof window !== 'undefined') window.scrollTo(0, 0)")).toEqual([])
+  expect(at("  effect(() => {\n    if (!browser) return\n    document.title = String(n)\n  })")).toEqual([])
+  expect(at("  const w = browser ? window.innerWidth : 0\n  browser && localStorage.clear()\n  const has = typeof document")).toEqual([])
+  expect(at("  if (browser) {} else document.title = 'x'")).toEqual(['4:24 CL0099 warning'])
+  // code the server render doesn't run: a function's body (an event handler, onDispose's), a callback it doesn't call
+  expect(at("  function go() { location.href = '/' }\n  const close = () => window.close()\n  onDispose(() => cancelAnimationFrame(1))\n  setTimeout(() => alert('x'))")).toEqual([])
+  // a name of the script's own, a property, a key, a type
+  expect(at("  const history: string[] = []\n  history.push('x')\n  const o = { document: 1, window }\n  o.document\n  let el: Window | undefined")).toEqual(['6:28 CL0099 warning'])
+  // navigator and WebSocket exist in Node (22 and later): not reported
+  expect(at('  const ua = navigator.userAgent\n  const S = WebSocket')).toEqual([])
+  // its level, and a clarusjs-ignore
+  expect(lint("<script lang=\"ts\">\n  let w = state(window.innerWidth)\n</script>\n<p>{{ w }}</p>\n", file, { 'browser-global': 'error' })[0]?.severity).toBe('error')
+  expect(at('  // {{-- clarusjs-ignore browser-global --}}\n  document.title')).toEqual([])
+})
+
+test('#2133 review: browser-global resolves names by scope, reads guard polarity, and skips what the render does not run', () => {
+  const at = (body: string) => lint(`<script lang="ts">\n  import { browser } from 'clarusjs/runtime'\n${body}\n</script>\n<p>x</p>\n`, file).filter((m) => m.rule === 'browser-global').map((m) => `${m.line}:${m.column}`)
+  // a component's own names, which parsing takes out of the script
+  expect(at('  const { location } = defProps<{ location: string }>()\n  console.log(location)')).toEqual([])
+  // a parameter, block binding or catch parameter hides the global only inside its scope
+  expect(at('  function handler(document: Document) { return document.title }\n  document.title')).toEqual(['4:3'])
+  expect(at("  { const window = 1; window }\n  try {} catch (history) { history }\n  window")).toEqual(['5:3'])
+  expect(at('  var location = 1\n  location')).toEqual([])
+  // a default of a callback the render calls runs too
+  expect(at('  const w = derived((value = window.innerWidth) => value)')).toEqual(['3:30'])
+  // a test that lets the server through guards nothing
+  expect(at("  if (typeof window === 'undefined') document.title")).toEqual(['3:38'])
+  expect(at('  let on = false\n  if (!browser || on) document.title\n  on || window.close()')).toEqual(['4:23', '5:9'])
+  expect(at("  if (typeof window === 'undefined') {} else document.title\n  if (browser && on) document.title\n  let on = true")).toEqual([])
+  // an import's export name; an instance field (runs at new, not at the class)
+  expect(at("  import { document as doc } from './safe.js'\n  doc.title")).toEqual([])
+  expect(at('  class Widget { title = document.title; static w = window.name }')).toEqual(['3:53'])
 })

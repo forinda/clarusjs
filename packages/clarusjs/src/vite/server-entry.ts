@@ -221,7 +221,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     (options.classMerge ? `import * as __cl_classMerge from ${JSON.stringify(normalizePath(resolve(root, options.classMerge)))}\nimport { setClassMerge as __cl_setClassMerge } from 'clarusjs/runtime/server'\n` +
       `if (typeof __cl_classMerge.default !== 'function') throw new Error(${JSON.stringify(`clarusjs: classMerge: ${options.classMerge} has no default export (a function (own, passed) => string)`)})\n__cl_setClassMerge(__cl_classMerge.default)\n` : '') +
     (trace && `import { tracer as __cl_tracer } from ${JSON.stringify(here('../server/trace'))}\n`) +
-    `import { engineViews, registerViews, registerViewStyles, render, renderDocument } from ${JSON.stringify(here('../server/views'))}\n` +
+    `import { engineViews, registerViews, registerViewStyles, render, renderDocument, renderText } from ${JSON.stringify(here('../server/views'))}\n` +
     // Template engines' modules (#2120): imported here only, so they stay in the server
     engines.map((e, i) => `import __cl_engine${i} from ${JSON.stringify(engineModule(e.module))}\n`).join('') +
     // Every view under src/, for render(name, props) in server code. Also exported for apps that import the build.
@@ -230,7 +230,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     engines.map((e, i) => `, ...engineViews(${mg(['/src/**/*' + e.extension, ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*${e.extension}`)], "{ query: '?raw', import: 'default', eager: true }")}, __cl_engine${i})`).join('') + ' })\n' +
     // Each .tscl view's CSS, for renderDocument() (#2120 P2): a module per view, loaded when it's rendered as a document
     `registerViewStyles(${mg(['/src/**/*.tscl', ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*.tscl`)], "{ query: '?view-css', import: 'default' }")})\n` +
-    `export { render, renderDocument }\n` +
+    `export { render, renderDocument, renderText }\n` +
     // The endpoint modules, also for the build's api.openapi option (#1596), which loads defineHandler() modules for their schemas.
     // Vite's glob skips dot folders: .well-known's endpoints (#872) get one of their own, exhaustive only there
     // (exhaustive also searches node_modules).
@@ -247,6 +247,8 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     // Endpoints: the other .ts files in the route folders, exporting GET, POST, … (see the server reference).
     // .well-known's guards and configs too (#1669 review): its endpoints are found, so its +guard.ts must run.
     `  guards: { ...${mg(dirs.map((d) => `${d}/**/+guard.{ts,js,mts,mjs}`))}, ...import.meta.glob(${glob(dirs.map((d) => `${d}/.well-known/**/+guard.{ts,js,mts,mjs}`))}, { exhaustive: true }) },\n` +
+    // Folder around hooks (#2127), as guards are found: pages' and endpoints' folders, .well-known's too.
+    `  arounds: { ...${mg(dirs.map((d) => `${d}/**/+around.{ts,js,mts,mjs}`))}, ...import.meta.glob(${glob(dirs.map((d) => `${d}/.well-known/**/+around.{ts,js,mts,mjs}`))}, { exhaustive: true }) },\n` +
     // Folder options for endpoints (#1621), loaded with the server: a route's body limit is known before its body is read.
     `  configs: { ...${mg(dirs.map((d) => `${d}/**/+config.{ts,js,mts,mjs}`), '{ eager: true }')}, ...import.meta.glob(${glob(dirs.map((d) => `${d}/.well-known/**/+config.{ts,js,mts,mjs}`))}, { eager: true, exhaustive: true }) },\n` +
     `  endpoints: __cl_endpoints,\n` +

@@ -262,12 +262,12 @@ type HandleTrace = (trace: {
   request: Request
   status: number
   ms: number
-  steps: { step: 'handle' | 'guard' | 'csrf' | 'load' | 'endpoint' | 'render'; file: string; ms: number }[]
+  steps: { step: 'handle' | 'guard' | 'around' | 'csrf' | 'load' | 'endpoint' | 'render'; file: string; ms: number }[]
   error?: unknown
 }) => void | Promise<void>
 ```
 
-A `csrf` step {since=0.44.5} is a write from another site refused (403) before the endpoint or page `POST` ran: its file is the endpoint's, and no `endpoint` step follows.
+An `around` step {since=0.45.0} is a folder's [`+around.ts`](#around), timed with what it wraps. A `csrf` step {since=0.45.0} is a write from another site refused (403) before the endpoint or page `POST` ran: its file is the endpoint's, and no `endpoint` step follows.
 
 An optional `handleTrace` export in `src/server.ts` hears each request once it is answered: its status, its time in ms, and every step that ran, with its file and time, in the order the steps finished. `error` is there when the request met an unexpected error (the one [`handleError()`](#handleerror) heard). Forward it to your logs or OpenTelemetry.
 
@@ -327,7 +327,7 @@ To have the params, query and body checked and typed by a schema first, wrap the
 ### Caveats
 
 - **Endpoints are server routes:** they need a server deploy (an adapter, or `dist/server/index.mjs` in your own server), unless they are [prerendered](#prerender).
-- **Writes from other sites are refused:** a request with any method but `GET`, `HEAD` and `OPTIONS` (`POST`, `PUT`, `PATCH`, `DELETE`, and any other a `fallback` takes) whose `Origin` is neither the request's own nor your `site.url` gets a 403, as does one the browser marks cross-site (`Sec-Fetch-Site`). This blocks cross-site request forgery. Without an `Origin`, the `Referer`'s origin is checked instead. A request with neither, from a server or a script, is allowed when it carries no `Cookie`: then it isn't a browser acting for a visitor. With a `Cookie` and neither header, it's refused. In `vite dev`, each refusal is logged with its method, path, file and why, and the dev trace names `csrf` as what answered {since=0.44.5}. An `Origin` of `null` (an opaque origin, such as a sandboxed frame) is refused, unless the browser marks the request `Sec-Fetch-Site: same-origin`, as it does for a page of this site sent with `Referrer-Policy: no-referrer` {since=0.43.1}. Behind a proxy that ends HTTPS, set the [site's address](/guide/deploy#node), or the request's own origin is `http://…` and every browser's write is refused. In tests, send `Origin` with a request that carries a `Cookie`, as a browser does (see [Testing](/guide/testing#test-pages-and-endpoints)). Other origins of yours that write here (an app on another subdomain) go in the plugin's [`csrf.trustedOrigins`](/reference/vite-plugin#csrf). An endpoint that takes writes from anywhere, such as a webhook (which checks its own signature), exports `csrf = false`:
+- **Writes from other sites are refused:** a request with any method but `GET`, `HEAD` and `OPTIONS` (`POST`, `PUT`, `PATCH`, `DELETE`, and any other a `fallback` takes) whose `Origin` is neither the request's own nor your `site.url` gets a 403, as does one the browser marks cross-site (`Sec-Fetch-Site`). This blocks cross-site request forgery. Without an `Origin`, the `Referer`'s origin is checked instead. A request with neither, from a server or a script, is allowed when it carries no `Cookie`: then it isn't a browser acting for a visitor. With a `Cookie` and neither header, it's refused. In `vite dev`, each refusal is logged with its method, path, file and why, and the dev trace names `csrf` as what answered {since=0.45.0}. An `Origin` of `null` (an opaque origin, such as a sandboxed frame) is refused, unless the browser marks the request `Sec-Fetch-Site: same-origin`, as it does for a page of this site sent with `Referrer-Policy: no-referrer` {since=0.43.1}. Behind a proxy that ends HTTPS, set the [site's address](/guide/deploy#node), or the request's own origin is `http://…` and every browser's write is refused. In tests, send `Origin` with a request that carries a `Cookie`, as a browser does (see [Testing](/guide/testing#test-pages-and-endpoints)). Other origins of yours that write here (an app on another subdomain) go in the plugin's [`csrf.trustedOrigins`](/reference/vite-plugin#csrf). An endpoint that takes writes from anywhere, such as a webhook (which checks its own signature), exports `csrf = false`:
 
 ```ts
 // src/pages/api/webhooks/payments.ts
@@ -419,6 +419,11 @@ There is no need for an empty schemas object: `defineHandler({}, handler)` is th
 
 - **`params`:** the route's params (`[id]` in the file name), as strings.
 - **`query`:** the query string's values, as strings; a key that appears more than once gives an array.
+- **A field the schema declares an array, sent once,** is a one-item array, in the query string and in form data (JSON is taken as sent) {since=0.45.0}: a list of checkboxes with one box ticked gives `['a']`, as two ticked give `['a', 'b']`. None ticked sends nothing: give the array a `.default([])`. Read from the schema's JSON Schema (`~standard.jsonSchema`); a schema without one, or a union of a string and an array, gets the value as sent.
+
+  ```ts
+  defineHandler({ body: z.object({ alerts: z.array(z.string()).default([]) }) }, ({ body }) => save(body.alerts))
+  ```
 - **`body`:** the request's body, read by its `Content-Type`: JSON (`application/json` or `…+json`), or form data (`application/x-www-form-urlencoded`, `multipart/form-data`), where a repeated key gives an array, a file a `File`, and dotted names nested data (`rows.0.name=x` as `{ rows: [{ name: 'x' }] }`: keys `0` to `n-1` make an array, the whole body's too) {since=0.38.0}. A dotted name stays as sent when it collides with another (`a` and `a.b`, or `a.b` and `a.b.c`: both, sent in either order), has an empty part, a `__proto__`, `constructor` or `prototype` part, or more than 32 parts. A `GET` or `HEAD` has no body: its schema sees `undefined`. A body of another type (`text/plain`, which `fetch()` sends for a string body without a `Content-Type`, or none given) answers 415 problem details listing the types it reads in `accept` {since=0.43.1}; a request with no body at all reaches the schema as `undefined`.
 - **`response`:** what the handler returns. Not checked when the endpoint runs: it types the handler's data, so returning something else is a type error.
 - **`bodyLimit`:** the most bytes a body may have, which may be above the site's limit (the server lets this route's body through); by default the site's limit (`BODY_LIMIT`, else [`api.bodyLimit`](/reference/vite-plugin#apibodylimit), else 1 MB). It applies to a page's own `POST` in its `.load.ts` too, so a form can post a large file to its page.
@@ -674,6 +679,15 @@ type GuardContext = Omit<LoadContext, 'status'>
 
 The type of a folder's `+guard.ts` `guard` export: `export const guard: Guard = …` checks what it returns. See [Guarding a folder](/guide/auth#guarding-a-folder).
 
+## Around {since=0.45.0}
+
+```ts
+type Around = (context: AroundContext, next: () => Promise<Response>) => Response | Promise<Response>
+type AroundContext = GuardContext
+```
+
+The type of a folder's `+around.ts` `around` export: it runs around every page (`GET` and `POST`), client route data and endpoint under the folder, once its guards allowed the request, outer folders first. `next()` gives the route's answer (called twice, the same one); return it, changed or not, or a `Response` of your own without calling it. In the [trace](#handletrace), its step is `around`. See [Around a folder's routes](/guide/auth#around-a-folders-routes).
+
 ## render()
 
 ```ts
@@ -705,7 +719,7 @@ import { render } from 'clarusjs/views'
 const html = await render('components/pill', { text: 'new' })
 ```
 
-## renderDocument() {since=0.44.5}
+## renderDocument() {since=0.45.0}
 
 ```ts
 function renderDocument<N extends ViewName>(name: N, props: ViewProps<N>, options?: DocumentOptions): Promise<string>
@@ -732,7 +746,36 @@ Guide: [Emails](/guide/emails).
 - **`<style scoped>` is `@scope` CSS,** which most email clients ignore and juice doesn't inline: in an email, use a plain `<style>` and class names of your own.
 - **Server code only,** like `render()`.
 
-## Template engines {since=0.44.5}
+## renderText() {since=0.45.0}
+
+```ts
+function renderText<N extends ViewName>(name: N, props: ViewProps<N>): Promise<string>
+```
+
+From `clarusjs/views`. Renders a view, as [`render()`](#render) does, as plain text: the text part of an email beside [`renderDocument()`](#renderdocument)'s HTML.
+
+- **Blocks** (`<p>`, `<div>`, headings, tables…) are paragraphs, separated by a blank line; a `<br>` breaks the line.
+- **`<h1>` and `<h2>`** are underlined with `=` and `-`.
+- **List items** start with `- `, or `1. `, `2. ` in an `<ol>`.
+- **A table row** is a line, its cells separated by a tab.
+- **A link** shows its address in brackets after its text, unless the text is the address (or a `#` link).
+- **An image** gives its `alt`, and nothing without one.
+- **Text** has its entities decoded and its whitespace collapsed, except in a `<pre>`, which is kept as written.
+- **Left out:** the head, `<style>`, `<script>`, `<template>`, comments and `<cl-head>`.
+
+```ts
+import { renderText } from 'clarusjs/views'
+const text = await renderText('emails/receipt', { name, total })
+```
+
+Guide: [Emails](/guide/emails#a-plain-text-version).
+
+### Caveats
+
+- **Lines aren't wrapped,** and a nested list isn't indented.
+- **A view that renders an island** renders as text anyway, without its script: an email shows no island.
+
+## Template engines {since=0.45.0}
 
 ```ts
 type EngineRender = (template: string, data: Record<string, unknown>, context: EngineContext) => string | Promise<string>

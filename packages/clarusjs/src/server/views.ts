@@ -5,6 +5,7 @@
 import { baseUrl } from '../runtime/attrs.ts'
 import { attrHtml, escape, HTML } from '../runtime/html.ts'
 import { maskRaw } from './swap.ts'
+import { htmlToText } from './text.ts'
 
 // The site's base (Vite's), for the URL attributes h() writes: the handler sets it.
 // The base h() gives URLs: the handler's own, for the whole request (load() and render; createHandler() keeps it in an
@@ -175,6 +176,22 @@ export async function renderDocument<N extends ViewName>(name: N, props: ViewPro
     if (!/^<!doctype/i.test(doc)) doc = `<!doctype html>\n${doc}`
   } else doc = `<!doctype html>\n<html><head><meta charset="utf-8">${head}</head><body>${body}</body></html>`
   return options.transform ? options.transform(doc) : doc
+}
+
+/**
+ * Render a view as plain text, for the text part of an email beside `renderDocument()`'s HTML: the same view and data,
+ * its blocks as paragraphs, headings underlined, list items marked, a link's address after its text, an image's alt.
+ * The head, styles and scripts are left out.
+ * @example
+ * ```ts
+ * import { renderDocument, renderText } from 'clarusjs/views'
+ * const [html, text] = await Promise.all([renderDocument('emails/receipt', { name }), renderText('emails/receipt', { name })])
+ * ```
+ * @stability stable
+ * @see https://clarusjs.com/reference/server#rendertext
+ */
+export async function renderText<N extends ViewName>(name: N, props: ViewProps<N>): Promise<string> {
+  return htmlToText(await render(name, props))
 }
 
 /**

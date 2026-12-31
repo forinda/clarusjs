@@ -17,3 +17,10 @@ test('an endpoint renders a view as an email document, its components\' CSS in o
   expect(html).not.toContain('<cl-island')
   expect(html).not.toContain('cl-head')
 })
+
+test('the same view as plain text, from renderText(): no markup, data as written, the link\'s address after it', async ({ request }) => {
+  const res = await request.get('/api/demo-document?name=%3Cb%3EAda%3C%2Fb%3E&total=%2412&text')
+  expect(res.headers()['content-type']).toBe('text/plain; charset=utf-8')
+  expect(await res.text()).toBe(
+    'Thanks, <b>Ada</b>\n==================\n\nYou paid $12.\n\nSee your order (https://clarusjs.com/guide/emails)\n')
+})
