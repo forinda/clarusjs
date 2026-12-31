@@ -5,7 +5,7 @@ order: 9
 description: "Render emails and other server-side HTML with EJS, Handlebars or another template engine you already use, through render(), next to your .tscl views."
 ---
 
-# Template engines {since=0.44.5}
+# Template engines {since=0.45.0}
 
 <p class="td-lead">Server code renders <code>.tscl</code> views with <a href="/reference/server#render"><code>render()</code></a>. An engine lets it render templates in another language too, such as EJS for emails, with the library you already use. clarusjs ships no engine and depends on none: you give it a few lines that call the library.</p>
 

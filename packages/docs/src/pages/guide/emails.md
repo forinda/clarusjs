@@ -5,7 +5,7 @@ order: 10
 description: "Write an email as a .tscl view, render it as a whole document with its CSS using renderDocument(), inline the CSS with juice, and send it from server code."
 ---
 
-# Emails {since=0.44.5}
+# Emails {since=0.45.0}
 
 <p class="td-lead">An email is a view: a <code>.tscl</code> file with components and a <code>&lt;style&gt;</code>, rendered on the server. <code>renderDocument()</code> renders it as a whole HTML document, its CSS in one <code>&lt;style&gt;</code>, ready to inline and send.</p>
 
@@ -41,7 +41,7 @@ const html = await renderDocument('emails/receipt', { name, total }, { transform
 // <a class="email-button …" href="…" style="background: #0b5; color: #fff; …">See your order</a>
 ```
 
-## A plain-text version {since=0.44.5}
+## A plain-text version {since=0.45.0}
 
 Mail providers take a text part beside the HTML, shown by clients that don't show HTML and read by spam filters. `renderText()` renders the same view, with the same data, as text:
 

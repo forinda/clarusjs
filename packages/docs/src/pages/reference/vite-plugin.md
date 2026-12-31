@@ -124,7 +124,7 @@ clarusjs({ redirects: { '/docs': '/guide/getting-started' } })
 
 Every page's `<head>`. `titleTemplate` (`'%s · Site'`) wraps the document's `<title>`, a page's `<cl-head>` `<title>` (since 0.38; `template="false"` keeps one as written) and a layout's `<cl-head>` `<title template>`. `tags` (`['meta', { name: 'theme-color', content: '#fff' }]`) go on every page, unless the page has its own tag with the same key: `title`, `meta` by `name`, `property`, `charset` or `http-equiv`, the canonical `link`, `base`.
 
-Each tag is a list, `['meta', { name: 'description', content: 'Hello' }]`, not an object: one written another way is a config error naming its place (`head.tags[0]`), in `vite dev`, `vite build` and `clarusjs check` {since=0.44.5}.
+Each tag is a list, `['meta', { name: 'description', content: 'Hello' }]`, not an object: one written another way is a config error naming its place (`head.tags[0]`), in `vite dev`, `vite build` and `clarusjs check` {since=0.45.0}.
 
 A `meta` name's `media` is part of its key, so a light and a dark `theme-color` are two tags: `['meta', { name: 'theme-color', content: '#fff', media: '(prefers-color-scheme: light)' }]` and the same with `media: '(prefers-color-scheme: dark)'`. A page's tag replaces only the one with the same `media` (one without `media` replaces only the one without).
 
@@ -352,7 +352,7 @@ import markdown from '@clarusjs/content'
 clarusjs({ sources: [markdown()] })
 ```
 
-## Template engines {since=0.44.5}
+## Template engines {since=0.45.0}
 
 **Type:** `Engine[]` (the `engines` option)
 
