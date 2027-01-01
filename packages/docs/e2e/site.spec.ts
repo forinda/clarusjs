@@ -158,7 +158,7 @@ test('every sidebar link lands on a page, and the edit link points at its source
   await page.goto('/guide/what-is-clarusjs')
   for (const section of docSections) {
     await page.goto(section.href)
-    const hrefs = await page.locator('.td-sidebar details[data-group] ul a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!))
+    const hrefs = await page.locator('.td-sidebar :is(details[data-group] ul, ul[data-flat]) a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!))
     expect(hrefs).toEqual(section.groups.flatMap((g) => pagesIn(g.items).map((i) => i.href)))
   }
   await page.goto('/guide/lists')

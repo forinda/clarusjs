@@ -127,3 +127,106 @@ export function organization(o: { name: string; url: string; logo?: string; same
 export function website(w: { name: string; url: string }) {
   return { ...thing('WebSite'), name: w.name, url: absolute('website.url', w.url) }
 }
+
+type Flat<X> = { [K in keyof X]: X[K] }
+/** What a value becomes in the JSON: a Date its ISO string, a builder its object, text and numbers widened. */
+type Out<V> = V extends Date ? string
+  : V extends SchemaBuilder<infer T, infer P> ? Flat<{ '@type': T } & P>
+  : V extends readonly (infer E)[] ? Out<E>[]
+  : V extends string ? string : V extends number ? number : V extends boolean ? boolean : V
+type With<P, K extends string, V> = Flat<Omit<P, K> & { [k in K]: Out<Exclude<V, undefined>> }>
+type Person = { '@type': 'Person'; name: string; url?: string }
+/**
+ * A value `set()` takes: text, a number, a boolean, a Date (written as its ISO string), another builder (nested,
+ * without its own `@context`), a plain object, or an array of them.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/seo#schema
+ */
+export type SchemaValue = string | number | boolean | null | Date | SchemaBuilder<string, object> | { readonly [k: string]: SchemaValue | undefined } | readonly SchemaValue[]
+
+/**
+ * Structured data of any schema.org type, a field at a time, as `schema()` returns it. Each step returns a new
+ * builder (a shared base stays as it was), and a value left `undefined` is left out. It is JSON as it is: pass it to
+ * `head.jsonLd` or write it in a `<script type="application/ld+json">` hole; `build()` gives the plain object.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/seo#schema
+ */
+export interface SchemaBuilder<T extends string, P extends object = {}> {
+  /** A field, as it is: text, numbers, booleans, Dates (checked, as ISO strings), other builders and arrays of them. */
+  set<K extends string, V extends SchemaValue | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, V>>
+  /** A field that holds an absolute URL, or several: a relative one throws, naming the field. */
+  url<K extends string, V extends string | readonly string[] | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, V>>
+  /** A field that holds a date: a Date or a string `Date.parse()` reads, written as given (a Date as ISO). */
+  date<K extends string>(name: K, value: string | Date | undefined): SchemaBuilder<T, With<P, K, string>>
+  /** A field that holds people: names, or `{ name, url }`. */
+  person<K extends string, V extends PersonInput | readonly PersonInput[] | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, Exclude<V, undefined> extends readonly unknown[] ? Person[] : Person>>
+  /** The object, with its `@context`. */
+  build(): Flat<Thing<T> & P>
+  /** The same object: `JSON.stringify()` calls it. */
+  toJSON(): Flat<Thing<T> & P>
+}
+
+const BUILT = Symbol('clarusjs/seo schema')
+type Fields = Readonly<Record<string, unknown>>
+type Made = { [BUILT]: { type: string; fields: Fields } }
+
+// Each value as the JSON holds it, checked where it's given; `where` names it in an error (Event.startDate).
+function value(where: string, v: unknown): unknown {
+  if (v === null || typeof v === 'string' || typeof v === 'boolean') return v
+  if (typeof v === 'number') {
+    if (!Number.isFinite(v)) throw new Error(`clarusjs/seo: ${where} is ${v}: JSON has no such number`)
+    return v
+  }
+  if (v instanceof Date) return date(where, v)
+  if (Array.isArray(v)) return v.map((x, i) => value(`${where}[${i}]`, x))
+  if (typeof v === 'object' && BUILT in v) return nested((v as Made)[BUILT])
+  if (typeof v === 'object' && (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null)) {
+    return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, value(`${where}.${k}`, x)]))
+  }
+  throw new Error(`clarusjs/seo: ${where} is ${typeof v === 'object' ? 'an object of a class' : `a ${typeof v}`}: JSON-LD takes text, numbers, booleans, dates, objects, builders and arrays of them`)
+}
+const nested = ({ type, fields }: { type: string; fields: Fields }) => ({ '@type': type, ...fields })
+
+function builder(type: string, fields: Fields): SchemaBuilder<string, object> {
+  const put = (name: string, v: unknown) => {
+    if (!name) throw new Error(`clarusjs/seo: ${type}: a field needs a name`)
+    if (name === '@type' || name === '@context') throw new Error(`clarusjs/seo: ${type}: @type and @context are set by schema(), not set()`)
+    const next = { ...fields }
+    delete next[name] // a later step replaces a field, and moves it last, as the JSON shows it
+    if (v !== undefined) next[name] = v
+    return builder(type, next)
+  }
+  const built = () => ({ ...thing(type), ...fields })
+  return {
+    [BUILT]: { type, fields },
+    set: (name: string, v: unknown) => put(name, v === undefined ? v : value(`${type}.${name}`, v)),
+    url: (name: string, v: string | readonly string[] | undefined) => put(name, v === undefined ? v : urls(`${type}.${name}`, v as string | string[])),
+    date: (name: string, v: string | Date | undefined) => put(name, v === undefined ? v : date(`${type}.${name}`, v)),
+    person: (name: string, v: PersonInput | readonly PersonInput[] | undefined) =>
+      put(name, v === undefined ? v : Array.isArray(v) ? v.map((p, i) => person(`${type}.${name}[${i}]`, p)) : person(`${type}.${name}`, v as PersonInput)),
+    build: built,
+    toJSON: built,
+  } as Made & SchemaBuilder<string, object> as SchemaBuilder<string, object>
+}
+
+/**
+ * Structured data of any schema.org type, for the ones with no helper here (Event, FAQPage, Recipe, LocalBusiness…):
+ * a builder, each field checked as it's set (absolute URLs, real dates, people), or `schema(type, fields)` to start
+ * from fields, each taken as `set()` takes it.
+ * @example
+ * schema('Event')
+ *   .set('name', 'Launch night')
+ *   .date('startDate', new Date('2027-02-01T18:00:00Z'))
+ *   .url('url', 'https://example.com/launch')
+ *   .set('location', schema('Place').set('name', 'Nairobi'))
+ * @stability experimental
+ * @see https://clarusjs.com/reference/seo#schema
+ */
+export function schema<T extends string>(type: T): SchemaBuilder<T>
+export function schema<T extends string, F extends Record<string, SchemaValue | undefined>>(type: T, fields: F): SchemaBuilder<T, Flat<{ [K in keyof F & string]: Out<Exclude<F[K], undefined>> }>>
+export function schema(type: string, fields: Record<string, SchemaValue | undefined> = {}): SchemaBuilder<string, object> {
+  if (typeof type !== 'string' || !type) throw new Error("clarusjs/seo: schema() needs a schema.org type, like schema('Event')")
+  let b = builder(type, {})
+  for (const [name, v] of Object.entries(fields)) b = b.set(name, v) as SchemaBuilder<string, object>
+  return b
+}
