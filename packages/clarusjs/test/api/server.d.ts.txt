@@ -116,7 +116,7 @@ export type FilePart = {
 export type Guard = (context: GuardContext) => Response | void | Promise<Response | void>;
 
 // GuardContext
-export type GuardContext<P extends RouteParams = Params> = Omit<LoadContext<P>, 'status'>;
+export type GuardContext<P extends RouteParams = Params> = Omit<LoadContext<P>, 'status' | 'cache'>;
 
 // Handle
 export type Handle = (context: {
@@ -172,6 +172,7 @@ export type LoadContext<P extends RouteParams = Params> = {
     locals: Locals;
     url: URL;
     status(code: number): void;
+    cache(value: string): void;
     platform?: Platform;
     fetch: typeof fetch;
     posted?: Posted;
@@ -195,7 +196,7 @@ export type Posted<Values = unknown> = {
 export declare function redirect(to: string, status?: 301 | 302 | 303 | 307 | 308): Response;
 
 // RequestHandler
-export type RequestHandler<P extends RouteParams = Params> = (context: Omit<LoadContext<P>, 'status'>) => Response | Promise<Response>;
+export type RequestHandler<P extends RouteParams = Params> = (context: Omit<LoadContext<P>, 'status' | 'cache'>) => Response | Promise<Response>;
 
 // RequestMakers
 export type RequestMakers = Record<string, (context: {

@@ -12,10 +12,10 @@ description: "Server code: load()'s context (cookies, locals), handle(), handleE
 ## LoadContext
 
 ```ts
-type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform; fetch: typeof fetch; posted?: Posted }
+type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; cache(value: string): void; platform?: Platform; fetch: typeof fetch; posted?: Posted }
 ```
 
-What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, `url` {since=0.25.0}, `status()` {since=0.28.0}, [`platform`](#platform) {since=0.29.0}, [`fetch`](#fetch) {since=0.41.0} and `posted` {since=0.38.0}: on a server page whose form post failed, what was sent and the errors (see [fail()](#fail)).
+What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, `url` {since=0.25.0}, `status()` {since=0.28.0}, [`cache()`](#cache) {since=0.46.0}, [`platform`](#platform) {since=0.29.0}, [`fetch`](#fetch) {since=0.41.0} and `posted` {since=0.38.0}: on a server page whose form post failed, what was sent and the errors (see [fail()](#fail)).
 
 `url` is the page's URL, with its query. When [fragment navigation](/guide/fragment-navigation) or the [client router](/guide/client-routes) fetches the page as `/index.frag.html` or `/__data.json`, `url` (and `request.url`) are still the page's, so `url.pathname` is the same either way. A route built once (static, or a client route's data) can read `url.pathname` but not its query: it is built without one, for everyone, so reading `url.search` or `url.searchParams` there is an error naming the route, as cookies and headers are; its `request.url` has no query either, and `request.clone()` is guarded the same way {since=0.43.1}. Make the route `'server'` to read the query. Prerendering asks for each page at the site's address (`site.url`, else `http://localhost`), so `url.origin` there is the site's {since=0.43.1}.
 
@@ -52,6 +52,28 @@ export async function load({ fetch }: LoadContext) {
 - **As fetch does:** `credentials: 'omit'` sends none of the visitor's; redirects are followed (`redirect: 'manual'` returns them, `'error'` rejects), and one to another origin goes there without the visitor's credentials; an aborted `signal` rejects at once. The visitor leaving aborts it too: the inner request's `request.signal` fires, so its endpoint can stop.
 - **Ten requests deep, it fails:** an endpoint that fetches itself is stopped, rather than looping.
 - **Build a URL from input with care:** `` fetch(`/api/${input}`) `` with a visitor's input can name any of the site's routes, with that visitor's cookies, as a write from the site itself.
+
+### cache() {since=0.46.0}
+
+`cache(value)` sets the page's `Cache-Control`, for a server route that's the same for everybody: `/terms`, or a public page under a layout that reads the session. Without it, every server route's page is `private, no-store`.
+
+```ts
+// src/pages/terms.load.ts
+import type { LoadContext } from 'clarusjs/server'
+
+export async function load({ locals, cache }: LoadContext) {
+  // the same page for everyone who isn't signed in: a CDN may keep it a minute
+  if (!locals.user) cache('public, max-age=60, stale-while-revalidate=600')
+  return { terms: await readTerms() }
+}
+```
+
+- **Without credentials only.** A request with a `Cookie` or an `Authorization` header stays `private, no-store`, so a signed-in visitor's page never lands in a shared cache, even when the same `load()` says public. A value that's private itself (`private` or `no-store` as a directive of its own, such as `private, max-age=30`) applies to every request; `private="Set-Cookie"`, which covers one field, doesn't count.
+- **Varies by credentials.** A public answer gets `Vary: Cookie, Authorization`, so a cache keeps the page for a visitor without credentials apart from any other.
+- **Never with a cookie set.** An answer that sets a cookie is made `private`, as any answer is (see [handle()](#handle)).
+- **Its page, fragment and data.** The page asked for as a [fragment](/guide/fragment-navigation) carries the same value, and so does a [guarded client route](/guide/client-routes)'s `__data.json`, whose `load()` runs per request.
+- **Check what's personal.** Who the visitor is comes from their cookies or an `Authorization` header here. If your `handle()` reads them from anything else (a query token, a client certificate), don't call `cache()` with a public value for such requests.
+- **The page's own `load()`, on a server route** (or a guarded client route's data). On a static or client route, which is built once, it's an error: their headers come from the [`headers`](/reference/vite-plugin#headers) option. A layout's or a component's loader can't call it.
 
 ### status()
 
@@ -290,7 +312,7 @@ export const handleTrace: HandleTrace = ({ request, status, ms, steps }) => {
 ## Endpoints
 
 ```ts
-type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response | Promise<Response>
+type RequestHandler = (context: Omit<LoadContext, 'status' | 'cache'>) => Response | Promise<Response>
 ```
 
 A `.ts` file under `src/pages` (not a `.load.ts`) that exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS` is an endpoint, at its file's route: `src/pages/api/items.ts` answers `/api/items`, and `src/pages/api/items/[id].ts` answers `/api/items/42` with `params.id`. Each handler gets the same context as a `load()` (the request, its `url`, params, [cookies](#cookies) and [locals](#locals)), without `status()`: it sets its status on the `Response` it returns.
@@ -674,7 +696,7 @@ export const guard: Guard = ({ locals, url }) => {
 
 ```ts
 type Guard = (context: GuardContext) => Response | void | Promise<Response | void>
-type GuardContext = Omit<LoadContext, 'status'>
+type GuardContext = Omit<LoadContext, 'status' | 'cache'>
 ```
 
 The type of a folder's `+guard.ts` `guard` export: `export const guard: Guard = …` checks what it returns. See [Guarding a folder](/guide/auth#guarding-a-folder).
