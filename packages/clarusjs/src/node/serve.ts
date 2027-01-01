@@ -9,6 +9,7 @@ import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import { pathToFileURL } from 'node:url'
 import { basePath } from '../server/head.ts'
 import { EDGE } from '../server/private.ts'
+import { settled } from '../server/wait-until.ts'
 import { CACHE_RULE, canonical, headersFor, personal, readHeaders } from '../vite/headers.ts'
 import { alias, aliasTarget, isCopy, type Alias } from '../vite/one-url.ts'
 import { acceptsEncoding, bodyLimit, refused, requestUrl, send, sendRefusal, toRequest } from '../vite/node.ts'
@@ -446,6 +447,17 @@ export async function serve(options: ServeOptions = {}): Promise<Server> {
   const host = options.host ?? process.env.HOST ?? '0.0.0.0'
   await new Promise<void>((done, fail) => server.once('error', fail).listen(port, host, done))
   return server
+}
+
+/**
+ * Stops a served site (clarusjs serve on SIGTERM, #2162): the server stops taking connections and finishes the
+ * requests in flight, then the waitUntil() work still going ends. A host that stops the process later (a container's
+ * grace period) cuts off what is left.
+ * @internal
+ */
+export async function stop(server: Server): Promise<void> {
+  await new Promise<void>((done) => server.close(() => done()))
+  await settled()
 }
 
 // If-None-Match: `*`, or a comma-separated list compared weakly (W/ ignored on both sides, RFC 9110 §13.1.2).

@@ -162,13 +162,14 @@ function writeNetlifyFunction(root: string, serverEntry: string, serverRoutes: A
     '',
     // The handler's routes are base-free; _headers are written with the base, so they match the path asked.
     `const base = ${JSON.stringify(prefix)}`,
-    'export default async (request) => {',
+    // Netlify's context is the platform (#2162): waitUntil() reaches context.waitUntil(), and app code its site, geo…
+    'export default async (request, context) => {',
     '  const url = new URL(request.url)',
     '  const path = url.pathname',
     "  if (base && path.startsWith(base)) url.pathname = path.slice(base.length) || '/'",
     "  // Not a server route's path (the 404 catch-all): the 404 page itself, so a static route's entries() never run",
     "  const owned = handler.isServerPath(url.pathname)",
-    "  return withHeaders(await handler.fetch(base ? new Request(url, request) : request, owned ? undefined : { [Symbol.for('clarusjs.not-found')]: true }), path)",
+    "  return withHeaders(await handler.fetch(base ? new Request(url, request) : request, owned ? { context } : { context, [Symbol.for('clarusjs.not-found')]: true }), path)",
     '}',
     '',
     `export const config = ${JSON.stringify(netlifyConfig(serverRoutes, fragments, prefix, redirects))}`,

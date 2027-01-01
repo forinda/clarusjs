@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createBuilder, preview } from 'vite'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
-import { createListener, serve } from '../../src/node/serve.ts'
+import { createListener, serve, stop } from '../../src/node/serve.ts'
 import { headersCode, headersFor, parseHeaders } from '../../src/vite/headers.ts'
 import clarusjs, { type ClarusOptions } from '../../src/vite/plugin.ts'
 import { unscoped } from '../helpers.ts'
@@ -434,6 +434,24 @@ test("adapters' withHeaders(): a response's own Cache-Control wins over a _heade
   expect(withHeaders(new Response('x'), '/about').headers.get('cache-control')).toBe('public, max-age=60')
 })
 
+test("adapters' withHeaders(): a WebSocket upgrade is answered as itself, its rules on its own headers (#2162)", () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'clarus-headers-'))
+  writeFileSync(resolve(dir, '_headers'), '/*\n  X-Frame-Options: DENY\n')
+  const withHeaders = new Function(`${headersCode(dir)}\nreturn withHeaders`)() as (r: Response, path: string) => Response
+  // Node can't make a 101: a Response carrying a socket stands in for Cloudflare's WebSocketPair answer
+  const upgrade = Object.assign(new Response(null), { webSocket: {} })
+  const out = withHeaders(upgrade, '/api/ws')
+  expect(out).toBe(upgrade)
+  expect(out.headers.get('x-frame-options')).toBe('DENY')
+})
+
+test("adapters' withHeaders(): a header value no Response can hold still fails an ordinary answer, rather than dropping its rules (#2162)", () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'clarus-headers-'))
+  writeFileSync(resolve(dir, '_headers'), '/*\n  X-Label: a\0b\n  X-Frame-Options: DENY\n')
+  const withHeaders = new Function(`${headersCode(dir)}\nreturn withHeaders`)() as (r: Response, path: string) => Response
+  expect(() => withHeaders(new Response('x'), '/')).toThrow()
+})
+
 
 // Hardening: with no origin configured, request URLs come from the Host header, so only expected hosts are served.
 test('serve(): without an origin, only localhost, IP addresses and allowedHosts are served; with one, any Host', async () => {
@@ -796,4 +814,23 @@ test('#1857 review: a rebuild into a kept output folder refreshes the pages\' .h
   expect(out('about.html')).toBe(out('about/index.html'))
   expect(out('about.html')).toContain('Second')
   expect(out('guide.html')).toBe('<p>mine</p>')
+}, 120_000)
+
+test('stop() (clarusjs serve on SIGTERM): closes the server, then waits for the waitUntil() work still going (#2162)', async () => {
+  const root = site({
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'src/pages/api/later.ts': "import { waitUntil } from 'clarusjs/server'\nexport function GET() { waitUntil(new Promise((done) => { globalThis.__clRelease = done })); return new Response('sent') }",
+  })
+  await build(root, {})
+  const server = await serve({ root, port: 0, host: '127.0.0.1' })
+  const { port } = server.address() as AddressInfo
+  expect(await (await fetch(`http://127.0.0.1:${port}/api/later`)).text()).toBe('sent')
+  let stopped = false
+  const stopping = stop(server).then(() => { stopped = true })
+  await new Promise((next) => setTimeout(next, 50))
+  expect(stopped).toBe(false) // the work holds it
+  ;(globalThis as { __clRelease?: () => void }).__clRelease!()
+  await stopping
+  expect(stopped).toBe(true)
+  expect(server.listening).toBe(false)
 }, 120_000)

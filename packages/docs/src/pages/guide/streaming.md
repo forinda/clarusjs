@@ -151,6 +151,59 @@ When the visitor closes the tab, the answer's stream is cancelled: `eventStream(
 
 An error while the stream is being sent can't change the answer, whose status has gone out: the stream ends early, and the error goes to the server's log and [`handleError()`](/reference/server#handleerror).
 
+## Telling everyone {since=0.46.0}
+
+A stream belongs to the server that answered it. With one server, a message for everyone (a new comment, a price that changed) goes to a list of that server's streams. With more than one, each server holds some of the streams, so the message goes through something they all hear: Postgres `LISTEN`/`NOTIFY`, or Redis pub/sub. Each server listens once, and hands what it hears to its own streams:
+
+```ts [src/server/broadcast.ts]
+import pg from 'pg'
+
+// Each open stream of this server: what it does with a message, and how it ends
+const streams = new Map<(message: string) => void, () => void>()
+let listening: Promise<void> | undefined
+
+// One connection per server that LISTENs. When it drops, every stream ends: each browser's EventSource reconnects,
+// and the first to come back listens again
+const listen = () => (listening ??= (async () => {
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL })
+  const drop = () => { listening = undefined; client.end().catch(() => {}); for (const end of streams.values()) end() }
+  client.on('error', drop)
+  client.on('end', drop)
+  client.on('notification', ({ payload }) => { for (const hear of streams.keys()) hear(payload ?? '') })
+  await client.connect()
+  await client.query('LISTEN news')
+})().catch((error) => { listening = undefined; throw error })) // a failed start isn't kept: the next one tries again
+
+/** Hands each message to `hear` until `signal` aborts or the connection drops. */
+export async function follow(hear: (message: string) => void, signal: AbortSignal): Promise<void> {
+  await listen()
+  if (signal.aborted) return // gone while it connected
+  await new Promise<void>((end) => {
+    streams.set(hear, end)
+    signal.addEventListener('abort', () => end(), { once: true })
+  })
+  streams.delete(hear)
+}
+
+/** To every server's streams; a payload holds up to 8,000 bytes: send an id for more. */
+export const publish = (db: pg.Pool, message: string) => db.query('SELECT pg_notify($1, $2)', ['news', message])
+```
+
+```ts [src/pages/api/news.ts]
+import { defineHandler, eventStream } from 'clarusjs/server'
+import { follow } from '../../server/broadcast.ts'
+
+export const GET = defineHandler(() =>
+  eventStream(({ send, signal }) => follow((message) => send({ event: 'news', data: message }), signal)))
+```
+
+Declare `DATABASE_URL` with `clarusjs({ env: { server: ['DATABASE_URL'] } })` (the [`env` option](/reference/vite-plugin#env)): a build without it fails, naming it.
+
+- **Send what happened, not everything:** a short message (`{ "comment": 42 }`), and the page fetches the rest.
+- **Missed messages stay missed:** `NOTIFY` keeps nothing, so a browser that reconnects gets only what's sent after. When that matters, save each message in a table with an id, send the id with it (`send({ id, … })`), and on a reconnect send what's after the request's `Last-Event-ID` first.
+- **On Cloudflare**, a Durable Object is the one place every request reaches: a room holds its sockets and sends to all of them (see [a chat room](/guide/deploy#a-chat-room)).
+- **Functions (Netlify, Vercel)** stop a stream at their time limit. `EventSource` reconnects on its own, and a listener per function instance adds up: there, a hosted pub/sub service may be cheaper.
+
 ## The hosts' limits
 
 | Host | Streams | Limits |

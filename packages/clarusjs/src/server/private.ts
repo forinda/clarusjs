@@ -10,6 +10,7 @@
  * @internal
  */
 export function privately(response: Response, personal: boolean, cookie = response.headers.has('set-cookie')): Response {
+  if (isUpgrade(response)) return response // no cache keeps a socket, and a copy loses it (#2162)
   const cc = privateCache(response.headers.get('cache-control'), personal, cookie)
   const edge = cookie ? [...response.headers.keys()].filter((h) => EDGE.test(h)) : []
   if (cc === undefined && !edge.length) return response
@@ -18,6 +19,13 @@ export function privately(response: Response, personal: boolean, cookie = respon
   for (const h of edge) headers.delete(h)
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
+
+/**
+ * Whether `response` is a WebSocket upgrade (#2162): a 101 (Deno.upgradeWebSocket()), or a Response carrying its socket
+ * (Cloudflare's WebSocketPair). It's never copied: a copy loses the socket, and Node can't make a 101.
+ * @internal
+ */
+export const isUpgrade = (response: Response): boolean => response.status === 101 || (response as { webSocket?: unknown }).webSocket != null
 
 /** A CDN's own cache header, which overrides Cache-Control there. @internal */
 export const EDGE = /^((\w+-)?cdn-cache-control|surrogate-control)$/i

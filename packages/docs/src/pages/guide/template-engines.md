@@ -1,7 +1,7 @@
 ---
 title: "Template engines"
 group: "Server & APIs"
-order: 9
+order: 10
 description: "Render emails and other server-side HTML with EJS, Handlebars or another template engine you already use, through render(), next to your .tscl views."
 ---
 
