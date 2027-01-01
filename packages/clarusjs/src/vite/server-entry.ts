@@ -13,10 +13,23 @@ import { PAGES, type Folder } from '../server/folders.ts'
 import type { Alias } from './aliases.ts'
 import { clientPages, componentLoaderOf, pageGraph, type Files } from './graph.ts'
 import type { ClarusOptions } from './options.ts'
-import { clientUrlFor, here, LOADER_ENTRY, NAV_ENTRY, real, ROUTER_ENTRY } from './shared.ts'
+import { clientUrlFor, here, LOADER_ENTRY, NAV_ENTRY, real, ROUTER_ENTRY, VIEWS_ENTRY } from './shared.ts'
 import { componentCss, STYLE_SUFFIX, styleGroups, styleOrder } from './styles.ts'
 
 /** What the server entry is generated from. `urls`: the client build's URLs by entry name or source key; none in dev. */
+// An import.meta.glob() of the patterns. Vite's glob skips node_modules and dot folders unless exhaustive (#2087): a
+// page folder there gets an exhaustive glob.
+const hidden = (pattern: string) => /\/(?:node_modules|\.[^/]+)\//.test(pattern)
+function globOf(patterns: string[], options = ''): string {
+  const not = patterns.filter((p) => p.startsWith('!'))
+  const plain = patterns.filter((p) => !p.startsWith('!') && !hidden(p))
+  const deep = patterns.filter((p) => !p.startsWith('!') && hidden(p))
+  const one = (ps: string[], o: string) => `import.meta.glob(${JSON.stringify([...ps, ...not])}${o ? `, ${o}` : ''})`
+  if (!deep.length) return one(plain, options)
+  const exhaustive = options ? options.replace(/ \}$/, ', exhaustive: true }') : '{ exhaustive: true }'
+  return plain.length ? `{ ...${one(plain, options)}, ...${one(deep, exhaustive)} }` : one(deep, exhaustive)
+}
+
 export type EntryContext = {
   root: string
   files: Files
@@ -140,17 +153,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
   const pageDirs = folders.filter((f) => !f.api).map((f) => `/${f.dir}`)
   const dirs = folders.map((f) => `/${f.dir}`)
   const glob = (patterns: string[]) => JSON.stringify(patterns)
-  // Vite's glob skips node_modules and dot folders unless exhaustive (#2087): a page folder there gets an exhaustive glob.
-  const hidden = (pattern: string) => /\/(?:node_modules|\.[^/]+)\//.test(pattern)
-  const mg = (patterns: string[], options = '') => {
-    const not = patterns.filter((p) => p.startsWith('!'))
-    const plain = patterns.filter((p) => !p.startsWith('!') && !hidden(p))
-    const deep = patterns.filter((p) => !p.startsWith('!') && hidden(p))
-    const one = (ps: string[], o: string) => `import.meta.glob(${glob([...ps, ...not])}${o ? `, ${o}` : ''})`
-    if (!deep.length) return one(plain, options)
-    const exhaustive = options ? options.replace(/ \}$/, ', exhaustive: true }') : '{ exhaustive: true }'
-    return plain.length ? `{ ...${one(plain, options)}, ...${one(deep, exhaustive)} }` : one(deep, exhaustive)
-  }
+  const mg = globOf
   // Dev (#1170): a source URL under Vite's base (the build's URLs carry it already). In dev the base is a path.
   const dev = (url: string) => base.replace(/\/$/, '') + url
   const loaderUrl = urls?.get(LOADER_ENTRY) ?? dev('/cl-loader.js')
@@ -217,19 +220,9 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
   return provides.map((p, i) => `import __cl_provide${i} from ${JSON.stringify(p.module.replace(/\\/g, '/'))}\n`).join('') +
     envs.map((e, i) => `import * as __cl_env${i} from ${JSON.stringify(e.module.replace(/\\/g, '/'))}\n`).join('') +
     `import { createHandler } from ${JSON.stringify(here('../server/handler'))}\n` +
-    // #825 P6: the app's class merger, registered where the compiled components import their server runtime
-    (options.classMerge ? `import * as __cl_classMerge from ${JSON.stringify(normalizePath(resolve(root, options.classMerge)))}\nimport { setClassMerge as __cl_setClassMerge } from 'clarusjs/runtime/server'\n` +
-      `if (typeof __cl_classMerge.default !== 'function') throw new Error(${JSON.stringify(`clarusjs: classMerge: ${options.classMerge} has no default export (a function (own, passed) => string)`)})\n__cl_setClassMerge(__cl_classMerge.default)\n` : '') +
     (trace && `import { tracer as __cl_tracer } from ${JSON.stringify(here('../server/trace'))}\n`) +
-    `import { engineViews, registerViews, registerViewStyles, render, renderDocument, renderText } from ${JSON.stringify(here('../server/views'))}\n` +
-    // Template engines' modules (#2120): imported here only, so they stay in the server
-    engines.map((e, i) => `import __cl_engine${i} from ${JSON.stringify(engineModule(e.module))}\n`).join('') +
-    // Every view under src/, for render(name, props) in server code. Also exported for apps that import the build.
-    // An engine's templates come as text (eager: an include is read while its template renders).
-    `registerViews({ ...${mg(['/src/**/*.tscl', ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*.tscl`), ...extensions.slice(1).flatMap((e) => pageDirs.map((d) => `${d}/**/*${e}`))])}` +
-    engines.map((e, i) => `, ...engineViews(${mg(['/src/**/*' + e.extension, ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*${e.extension}`)], "{ query: '?raw', import: 'default', eager: true }")}, __cl_engine${i})`).join('') + ' })\n' +
-    // Each .tscl view's CSS, for renderDocument() (#2120 P2): a module per view, loaded when it's rendered as a document
-    `registerViewStyles(${mg(['/src/**/*.tscl', ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*.tscl`)], "{ query: '?view-css', import: 'default' }")})\n` +
+    `import ${JSON.stringify(VIEWS_ENTRY)}\n` +
+    `import { render, renderDocument, renderText } from ${JSON.stringify(here('../server/views'))}\n` +
     `export { render, renderDocument, renderText }\n` +
     // The endpoint modules, also for the build's api.openapi option (#1596), which loads defineHandler() modules for their schemas.
     // Vite's glob skips dot folders: .well-known's endpoints (#872) get one of their own, exhaustive only there
@@ -282,4 +275,30 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     // src/server.ts is optional too: its handle() runs once per request, before any page loads (cookies, locals); handleError() hears server errors.
     `  hooks: Object.values(import.meta.glob('/src/server.ts', { eager: true }))[0],\n` +
     `})\n`
+}
+
+/**
+ * The views module (#2153): the app's class merger, then every view under the page folders registered for
+ * render(name, props), with their CSS for renderDocument(). The page server imports it, and so does each of the
+ * entries option's files, so a worker renders the same views. @internal
+ */
+export function viewsEntry({ root, files, extensions, options }: Pick<EntryContext, 'root' | 'files' | 'extensions' | 'options'>): string {
+  const engines = options.engines ?? []
+  const engineModule = (m: string) => (m.startsWith('.') ? normalizePath(resolve(root, m)) : isAbsolute(m) ? normalizePath(m) : m)
+  const pageDirs = files.folders.filter((f) => !f.api).map((f) => `/${f.dir}`)
+  const mg = globOf
+  return (
+    // #825 P6: the app's class merger, registered where the compiled components import their server runtime
+    (options.classMerge ? `import * as __cl_classMerge from ${JSON.stringify(normalizePath(resolve(root, options.classMerge)))}\nimport { setClassMerge as __cl_setClassMerge } from 'clarusjs/runtime/server'\n` +
+      `if (typeof __cl_classMerge.default !== 'function') throw new Error(${JSON.stringify(`clarusjs: classMerge: ${options.classMerge} has no default export (a function (own, passed) => string)`)})\n__cl_setClassMerge(__cl_classMerge.default)\n` : '') +
+    `import { engineViews, registerViews, registerViewStyles } from ${JSON.stringify(here('../server/views'))}\n` +
+    // Template engines' modules (#2120): imported here only, so they stay in the server
+    engines.map((e, i) => `import __cl_engine${i} from ${JSON.stringify(engineModule(e.module))}\n`).join('') +
+    // Every view under src/, for render(name, props) in server code. Also exported for apps that import the build.
+    // An engine's templates come as text (eager: an include is read while its template renders).
+    `registerViews({ ...${mg(['/src/**/*.tscl', ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*.tscl`), ...extensions.slice(1).flatMap((e) => pageDirs.map((d) => `${d}/**/*${e}`))])}` +
+    engines.map((e, i) => `, ...engineViews(${mg(['/src/**/*' + e.extension, ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*${e.extension}`)], "{ query: '?raw', import: 'default', eager: true }")}, __cl_engine${i})`).join('') + ' })\n' +
+    // Each .tscl view's CSS, for renderDocument() (#2120 P2): a module per view, loaded when it's rendered as a document
+    `registerViewStyles(${mg(['/src/**/*.tscl', ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*.tscl`)], "{ query: '?view-css', import: 'default' }")})\n`
+  )
 }

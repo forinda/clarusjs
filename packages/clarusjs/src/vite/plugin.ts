@@ -51,15 +51,15 @@ import { checkModes, checkPattern, modeFor, type ModeTable } from '../server/mod
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf } from '../server/folders.ts'
 import { resolveFolders } from './folders.ts'
-import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, CHUNK_TOKEN, clientOut, serverOut, clientUrlFor, entryName, here, iconsFor, iconModulesFor, pluginsOf, real, forgetReal, renderEntry, fillEntry, scopeFor, sourceName } from './shared.ts'
+import { ENTRY, OWN_ENTRY, VIEWS_ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, CHUNK_TOKEN, clientOut, serverOut, clientUrlFor, entryName, here, iconsFor, iconModulesFor, pluginsOf, real, forgetReal, renderEntry, fillEntry, scopeFor, sourceName } from './shared.ts'
 // The browser app's module, as Vite names it (forward slashes on every platform).
 const APP = real(here('../runtime/app')).replace(/\\/g, '/')
 import { clientPages, componentLoaderOf, id as fileId, isStateful, layoutFillsOf, layoutsFor, layoutSlotsOf, layoutWarnings, parentLayoutsFor, pageGraph, viewGraph, viewSheets, parseFile, rowFills, importedFile, type Files } from './graph.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { componentCss, STYLE_SUFFIX, styleGroups, styleOrder, writeStyles, quietLogger } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
-import { routeEndpointFiles, segmentWarnings, serverEntry } from './server-entry.ts'
-import { appRoutes, componentDirWarnings, engineWarnings, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths, sharedPathWarnings } from './option-checks.ts'
+import { routeEndpointFiles, segmentWarnings, serverEntry, viewsEntry } from './server-entry.ts'
+import { appRoutes, componentDirWarnings, engineWarnings, entryNameProblem, entryProblems, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths, sharedPathWarnings } from './option-checks.ts'
 import { hotUpdate, styleEdits } from './hmr.ts'
 import { buildApp } from './build-app.ts'
 import { setupPlugins, type PluginState } from '../plugin.ts'
@@ -339,6 +339,23 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     }
     return built
   }
+  // The entries option (#2153): each name's input, the views and then its file. A name is a file name in dist/server.
+  const ownEntries = (): Record<string, string> => Object.fromEntries(Object.entries(options.entries ?? {}).map(([name, file]) => {
+    const bad = entryNameProblem(name)
+    if (bad) throw new Error(`clarusjs: ${bad}`)
+    if (typeof file !== 'string' || !file) throw new Error(`clarusjs: entries: ${name} needs its file, a path from the project root (src/jobs/worker.ts)`)
+    return [name, OWN_ENTRY + name]
+  }))
+  // An entries program's env check (#2153): the env contracts (the app's, each plugin's), checked before it runs, as the
+  // page server checks them when it starts. '' when there are none.
+  const entryEnvCheck = (): string => {
+    const envs = [...(envModule ? [{ owner: 'app', module: real(resolve(root, envModule)) }] : []), ...(pluginState.envs ?? [])]
+    if (!envs.length) return ''
+    return envs.map((e, i) => `import * as __cl_env${i} from ${JSON.stringify(e.module.replace(/\\/g, '/'))}\n`).join('') +
+      `import { contractOf as __cl_contractOf, envTable as __cl_envTable, parseEnv as __cl_parseEnv } from ${JSON.stringify(here('../env'))}\n` +
+      `const __cl_table = __cl_envTable([${envs.map((e, i) => `[${JSON.stringify(e.owner)}, __cl_contractOf(${JSON.stringify(e.owner)}, ${JSON.stringify(e.module)}, __cl_env${i})]`).join(', ')}])\n` +
+      `__cl_parseEnv(__cl_table.server, __cl_table.owners.server, globalThis.process?.env ?? {})\n`
+  }
   let devServer: ViteDevServer | undefined
   // endpoints(): the endpoint manifest while the dev server runs, for devtools (#1595).
   const endpoints = () => (devServer ? devManifest(devServer, folders) : Promise.reject(new Error('clarusjs: endpoints() needs the dev server')))
@@ -539,7 +556,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         // Island chunks are loaded with import() and must keep their `attach` export.
         client: { build: { outDir: clientOut(outDir), manifest: true, rolldownOptions: { input, preserveEntrySignatures: 'exports-only' } } },
         // Always .mjs, so Node loads it as ESM whatever the app's package.json says.
-        ssr: { build: { outDir: serverOut(outDir), rolldownOptions: { input: { index: ENTRY }, output: { entryFileNames: '[name].mjs' } } } },
+        // The entries option's programs (#2153) beside it, sharing its chunks: dist/server/<name>.mjs.
+        ssr: { build: { outDir: serverOut(outDir), rolldownOptions: { input: { index: ENTRY, ...ownEntries() }, output: { entryFileNames: '[name].mjs' } } } },
       }
       return config
     },
@@ -605,6 +623,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const noEffect = [
         ...componentDirWarnings(configFile, options.components?.dirs),
         ...(options.engines?.length ? engineWarnings(root, configFile, options.engines.map((e) => e.extension), files.folders.filter((f) => !f.api).map((f) => f.dir)) : []),
+        ...entryProblems(root, configFile, options.entries, files.folders.map((f) => f.dir)),
         ...optionWarnings({ file: configFile, routes: options.routes, headers: options.headers, routeList: appRoutes(files.pages(root).map((f) => relative(root, f).split(sep).join('/')), routeEndpointFiles(root, files.folders), files.folders), publicFiles: config.publicDir ? publicPaths(config.publicDir) : [], assetsDir: config.build?.assetsDir, siteUrl: options.site?.url }),
         ...exportProblems(root, files.folders),
         ...folderLayoutWarnings(root, files.folders, options.layouts ?? [], extensions),
@@ -677,6 +696,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (id === '/cl-hot.js') return here('../runtime/hot')
       if (id === '/cl-dev.js') return here('../runtime/dev') // dev only: the dev server's middleware writes its script tag
       if (id === ENTRY) return '\0' + ENTRY
+      if (id === VIEWS_ENTRY || id === `${VIEWS_ENTRY}?env` || id.startsWith(OWN_ENTRY)) return '\0' + id
       // A component's stylesheet (#728): the component's own path plus .css, as an absolute id (no such file exists)
       // Its query stays: a <link>'s request is ?direct, which makes Vite serve CSS rather than a JS module.
       if (styleRe.test(id)) {
@@ -737,6 +757,21 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (id.startsWith(`\0${PRELOAD}`)) return `export default ${JSON.stringify(id.slice(PRELOAD.length + 1))}\n`
       // The router's entry: router.ts, whose exports (for tests) the built chunk then leaves out.
       if (id === '\0cl-router') return `import ${JSON.stringify(here('../runtime/router'))}`
+      if (id === '\0' + VIEWS_ENTRY) return viewsEntry({ root, files, extensions, options })
+      if (id === `\0${VIEWS_ENTRY}?env`) return entryEnvCheck()
+      // An entries option's program (#2153): the views registered first (imports run in order), then the file, with
+      // its exports (a default one only if it has one: export * leaves it out).
+      if (id.startsWith('\0' + OWN_ENTRY)) {
+        const name = id.slice(OWN_ENTRY.length + 1)
+        const file = normalizePath(resolve(root, options.entries![name]!))
+        if (!existsSync(file)) this.error(`clarusjs: entries: ${name}'s file ${options.entries![name]} doesn't exist (a path from the project root)`)
+        // ponytail: a default export is found by a regex over the source; a false match gives `default` a missing-export error at
+        // build. Parse the module's exports if that ever bites.
+        const defaulted = /\bexport\s+default\b|\bexport\s*\{[^}]*\bdefault\b/.test(readFileSync(file, 'utf8'))
+        // A module's own code runs after all its imports: the check, in a module of its own, runs before the program's.
+        return `import ${JSON.stringify(VIEWS_ENTRY)}\n` + (entryEnvCheck() ? `import ${JSON.stringify(`${VIEWS_ENTRY}?env`)}\n` : '') +
+          `export * from ${JSON.stringify(file)}\n` + (defaulted ? `export { default } from ${JSON.stringify(file)}\n` : '')
+      }
       if (id !== '\0' + ENTRY) {
         if (/[?&](raw|url|inline)\b/.test(id) || id.startsWith('\0')) return null
         const file = id.replace(/\?.*$/, '')

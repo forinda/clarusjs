@@ -23,6 +23,10 @@ export const iconModulesFor = (file: string, aliases: () => { find: string; repl
 export const ext = import.meta.url.endsWith('.ts') ? '.ts' : '.js'
 export const here = (path: string) => fileURLToPath(new URL(path + ext, import.meta.url))
 export const ENTRY = 'virtual:clarusjs/server-entry'
+// Every view registered (#2153): imported by the page server and by each of the entries option's files, first.
+export const VIEWS_ENTRY = 'virtual:clarusjs/views'
+// An entries option's file (#2153), as the server build's input: the views, then the file.
+export const OWN_ENTRY = 'virtual:clarusjs/entry:'
 
 /**
  * Dev URL of a component's client module: root-relative, or Vite's /@fs/ form for files outside the root. Always with

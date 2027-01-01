@@ -176,6 +176,17 @@ export type ClarusOptions = {
    * @see https://clarusjs.com/guide/styles#merging-utility-classes
    */
   classMerge?: string
+  /**
+   * Other server-side programs of the app (#2153), such as a job worker or a CLI: a name for each, and its file from the
+   * project root. `vite build` writes each to `dist/server/<name>.mjs`, beside the page server, built as the page server
+   * is (your aliases, your plugins, their env) and with every view registered, so `render()`, `renderDocument()` and
+   * `renderText()` from `clarusjs/views` work in it. Run it with `node dist/server/worker.mjs`.
+   * @example
+   * import clarusjs from 'clarusjs/vite'
+   * clarusjs({ entries: { worker: 'src/jobs/worker.ts', cli: 'src/cli/main.ts' } })
+   * @see https://clarusjs.com/reference/vite-plugin#entries
+   */
+  entries?: Record<string, string>
   /** At build, write .br and .gz next to dist/client's text files, for servers that serve them as is. Default false. */
   compress?: boolean
   /**

@@ -62,7 +62,7 @@ Blocks become paragraphs, `<h1>` and `<h2>` are underlined, list items get `- ` 
 
 ## Send it
 
-Hand the HTML, and the text, to your mail provider's API, from an [endpoint](/guide/api-routes), a page's `POST` or [scheduled work](/guide/scheduled-work). The key stays on the server:
+Hand the HTML, and the text, to your mail provider's API, from an [endpoint](/guide/api-routes), a page's `POST`, [scheduled work](/guide/scheduled-work) or a job worker built with the [`entries`](/reference/vite-plugin#entries) option {since=0.46.0}. The key stays on the server:
 
 ```ts
 await fetch('https://api.example-mail.test/send', {

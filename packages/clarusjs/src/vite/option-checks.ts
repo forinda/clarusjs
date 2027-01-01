@@ -146,3 +146,26 @@ export function engineWarnings(root: string, file: string, extensions: string[],
   }
   return out
 }
+
+/** #2153: why an entries option's name can't be one, or undefined. A name is its file in dist/server. @internal */
+export function entryNameProblem(name: string): string | undefined {
+  if (/^[A-Za-z0-9][\w.-]*$/.test(name) && name !== 'index' && !name.endsWith('.')) return undefined
+  return `entries: ${JSON.stringify(name)} isn't a name for dist/server/<name>.mjs: letters, digits, '.', '_' and '-', and not index (the page server)`
+}
+
+/**
+ * #2153: the entries option. A bad name or a file that isn't there fails the build; a file in a page folder is a route
+ * there too (its code runs when the route is asked), which an entry never means.
+ */
+export function entryProblems(root: string, file: string, entries: Record<string, string> | undefined, dirs: string[]): OptionProblem[] {
+  const out: OptionProblem[] = []
+  for (const [name, path] of Object.entries(entries ?? {})) {
+    const bad = entryNameProblem(name)
+    if (bad) { out.push({ file, severity: 'error', message: bad }); continue }
+    if (typeof path !== 'string' || !existsSync(resolve(root, path))) { out.push({ file, severity: 'error', message: `entries: ${name}'s file ${path} doesn't exist (a path from the project root)` }); continue }
+    const at = posix(root, resolve(root, path))
+    const dir = dirs.map((d) => d.replace(/^\.\//, '').replace(/\/?$/, '/')).find((d) => at.startsWith(d))
+    if (dir) out.push({ file, severity: 'warning', message: `entries: ${name}'s file ${at} is in a page folder (${dir}), so it's a route too, whose code runs when it's asked: keep it out of the page folders (src/jobs/, src/cli/)` })
+  }
+  return out
+}
