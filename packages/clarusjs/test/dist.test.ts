@@ -278,10 +278,10 @@ test('the clarusjs command is built, with a shebang', () => {
 // the manifest and explain (#1654), and api.devtools' suggest(), why() and diagnostics() (#1653): 1,093,014 B unpacked.
 // 296 KB tarball, 1,072 KB unpacked (devtools phase 4, pre-approved): the dev request trace (#1655), server/trace.ts
 // and api.devtools' traces() and endpoints(): 299,433 B tarball.
-test('size budget: the published package stays small (tarball 467 KB, unpacked 1,713 KB)', () => {
+test('size budget: the published package stays small (tarball 467 KB, unpacked 1,718 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
   expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(467 * 1024) // 467 KB (was 464), batch 132 (the entries option: a worker or a CLI beside the page server, #2153); 473,350 B; approved by the maintainer 2027-01-01
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1713 * 1024) // 1,713 KB (was 1,712): flipped and rotated icon aliases (#2137); 1,753,508 B; approved by the maintainer 2027-01-01
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1718 * 1024) // 1,718 KB (was 1,713): waitUntil(), upgrades sent as they are and checked as writes, plugin entries (#2162); 1,758,225 B; approved by the maintainer 2027-01-01
 }, 120_000) // npm pack takes over 5 s when every package's tests run at once, and 40 s on a loaded Windows runner
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {
