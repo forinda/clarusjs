@@ -10,10 +10,12 @@
   const props = defProps<{
     items: readonly (Item | Group)[]
     path: string
+    /** A flat section's list (#2168): at the sidebar's edge, not indented under a group heading. */
+    flat?: boolean
   }>()
 </script>
 
-<ul class="my-1 ml-[10px] list-none border-l border-rule p-0">
+<ul class="my-1 ml-[10px] list-none border-l border-rule p-0 data-flat:ml-0" [data-flat]="props.flat ? '' : false">
   @for (entry of props.items; track isGroup(entry) ? `group:${entry.title}` : entry.href) {
     <li class="m-0">
       @if (isGroup(entry)) {

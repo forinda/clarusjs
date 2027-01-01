@@ -61,7 +61,9 @@ export const sidebar: Section[] = [
     switch: false,
     title: 'Components',
     href: '/components',
-    // @clarusjs/ui-primitives' parts, styled by @clarusjs/ui (#467): a page each, with a live demo.
+    // @clarusjs/ui-primitives' parts, styled by @clarusjs/ui (#467): a page each, with a live demo. One group named as
+    // the section: listed flat, without a heading that says "Components" again (#2168)
+    flat: true,
     groups: [{ title: 'Components', icon: 'box', items: [] }],
   },
   {

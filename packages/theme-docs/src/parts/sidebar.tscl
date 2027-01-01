@@ -14,7 +14,7 @@
 @import drawerModal from './drawer-modal.tscl'
 @import sidebarItems from './sidebar-items.tscl'
 <script lang="ts">
-  import { en, say, labelsOf, groupsOf, holds, sectionKey, drawerNav } from '../nav.ts'
+  import { en, say, labelsOf, groupsOf, flatOf, holds, sectionKey, drawerNav } from '../nav.ts'
   import type { ThemeConfig } from '../nav.ts'
   const props = defProps<{
     config: ThemeConfig
@@ -53,7 +53,11 @@
   </div>
   @if (props.config.versions) {<version-menu [labels]="labelsOf(props.config)" [versions]="props.config.versions" [path]="props.path" />}
   <slot name="top"></slot>
-  @for (group of groupsOf(props.config.sections, props.path); track group.title) {
+  {{-- A flat section (#2168): its pages as one list of links, no group headings --}}
+  @if (flatOf(props.config.sections, props.path)) {
+    <sidebar-items [items]="flatOf(props.config.sections, props.path) ?? []" [path]="props.path" [flat]="true" />
+  }
+  @for (group of flatOf(props.config.sections, props.path) ? [] : groupsOf(props.config.sections, props.path); track group.title) {
     <details
       class="group mb-1.5"
       [data-group]="group.title"
