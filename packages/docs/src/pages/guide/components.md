@@ -325,7 +325,7 @@ The Release notes page shows this one, as `<latest-release />`.
 - **The route's context:** a loader gets the same `{ params, request, url, cookies, locals }` as a page's `load()` (see [LoadContext](/reference/server#loadcontext)), but not its parent's props, so loaders can't depend on each other.
 - **When it runs:** like the page: once at build for a static page (no cookies there), on every request for a server route.
 - **The parent's props win:** what a page passes to the component overrides what its loader returned.
-- **Inputs only, never an answer:** a component's or a layout's loader can't return a `Response` (`error(404)`, `redirect()`): only a page's own `load()` answers a request. To turn a visitor away from every page in a folder, use a [`+guard.ts`](/guide/auth#guarding-a-folder) there, and pass what the layout needs through `locals`. `clarusjs check` reports a loader that may return one, in its `.load.ts` {since=0.45.1}.
+- **Inputs only, never an answer:** a component's or a layout's loader can't return a `Response` (`error(404)`, `redirect()`): only a page's own `load()` answers a request. To turn a visitor away from every page in a folder, use a [`+guard.ts`](/guide/auth#guarding-a-folder) there, and pass what the layout needs through `locals`. `clarusjs check` reports a loader that may return one, in its `.load.ts` {since=0.46.0}.
 - **Islands:** a component with a `<script>` gets its loaded inputs in the browser too, like any other props.
 - **Not in client routes yet:** they render in the browser, where loaders don't run. Using such a component there is an error at build.
 

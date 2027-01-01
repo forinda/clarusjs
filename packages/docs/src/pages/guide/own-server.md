@@ -30,6 +30,7 @@ Its options:
 - `static: false` leaves `dist/client`'s files to you, for example to a CDN or your own static middleware.
 - `notFound: true` answers the site's 404 page instead of calling `next()`.
 - `origin` and `allowedHosts` work as they do for [`clarusjs serve`](/guide/deploy#node).
+- `compress: false` sends responses as they are. By default it compresses text the client accepts (Brotli, else gzip, from 1 KB), as `clarusjs serve` does; a compression middleware in front sees the `Content-Encoding` and leaves it {since=0.46.0}.
 
 **Fastify** takes it through `@fastify/middie`, which runs middleware before Fastify's routing and body parsing:
 

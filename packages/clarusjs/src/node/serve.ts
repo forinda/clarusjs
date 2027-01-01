@@ -5,11 +5,12 @@ import { createHash } from 'node:crypto'
 import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { extname, resolve, sep } from 'node:path'
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import { pathToFileURL } from 'node:url'
 import { basePath } from '../server/head.ts'
 import { CACHE_RULE, canonical, headersFor, personal, readHeaders } from '../vite/headers.ts'
 import { alias, aliasTarget, isCopy, type Alias } from '../vite/one-url.ts'
-import { acceptsEncoding, bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from '../vite/node.ts'
+import { acceptsEncoding, bodyLimit, refused, requestUrl, send, sendRefusal, toRequest } from '../vite/node.ts'
 export { sendResponse, toRequest, type ToRequestOptions } from '../vite/node.ts'
 
 const TEXT = 'charset=utf-8'
@@ -41,6 +42,19 @@ export type ServeOptions = {
    * `.example.com` allows its subdomains too; `true` allows any). Default: $ALLOWED_HOSTS (comma-separated, `*` for any).
    */
   allowedHosts?: string[] | true
+  /**
+   * Compress what the client accepts (br, else gzip): text of 1 KB or more, a server route's answer and a file with no
+   * precompressed copy (compress: true in the plugin writes those). Default true; false when a proxy in front does it.
+   */
+  compress?: boolean
+}
+
+// Text worth compressing; not an event stream, which compression would hold back (#2151)
+const PACKS = /^(?:text\/(?!event-stream)|application\/(?:json|javascript|xml|manifest\+json|problem\+json|[\w.-]+\+(?:json|xml))|image\/svg\+xml)/i
+// br, else gzip, as the request accepts
+const encodingFor = (req: IncomingMessage): 'br' | 'gzip' | undefined => {
+  const accept = String(req.headers['accept-encoding'] ?? '')
+  return acceptsEncoding(accept, 'br') ? 'br' : acceptsEncoding(accept, 'gzip') ? 'gzip' : undefined
 }
 
 /**
@@ -66,7 +80,7 @@ function hostAllowed(header: string | undefined, allowed: string[] | true): bool
 export type NodePlatform = { req: IncomingMessage; res: ServerResponse }
 
 /** @stability stable @see https://clarusjs.com/guide/own-server */
-export type MiddlewareOptions = Pick<ServeOptions, 'origin' | 'allowedHosts'> & {
+export type MiddlewareOptions = Pick<ServeOptions, 'origin' | 'allowedHosts' | 'compress'> & {
   /** Answer dist/client's files (default true); false leaves them to the host (a CDN, its own static middleware). */
   static?: boolean
   /** Answer what the site doesn't own with its 404 page (default false: next(), so the host's routes after it run). */
@@ -85,7 +99,7 @@ type Next = (err?: unknown) => void
  * @stability stable
  * @see https://clarusjs.com/guide/deploy#node
  */
-export async function createListener(root = '.', options: Pick<ServeOptions, 'origin' | 'allowedHosts'> = {}): Promise<(req: IncomingMessage, res: ServerResponse) => Promise<void>> {
+export async function createListener(root = '.', options: Pick<ServeOptions, 'origin' | 'allowedHosts' | 'compress'> = {}): Promise<(req: IncomingMessage, res: ServerResponse) => Promise<void>> {
   const site = await siteHandler(root, { ...options, notFound: true })
   return (req, res) => site(req, res)
 }
@@ -173,6 +187,21 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     etags.set(file, { key, etag })
     return etag
   }
+  // A file compressed on the fly, once per content (its ETag); null when reading it fails (the read below answers).
+  // ponytail: kept for the process, never evicted, as the ETags are (dist/client is finite).
+  const packs = new Map<string, Buffer | null>()
+  const packedFile = (file: string, encoding: 'br' | 'gzip', etag: string): Buffer | null => {
+    const key = `${encoding} ${etag} ${file}`
+    if (!packs.has(key)) {
+      try {
+        const data = readFileSync(file)
+        packs.set(key, encoding === 'br' ? brotliCompressSync(data, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }) : gzipSync(data))
+      } catch {
+        packs.set(key, null)
+      }
+    }
+    return packs.get(key)!
+  }
   function sendFile(req: IncomingMessage, res: ServerResponse, file: string, pathname: string, status = 200): void {
     const stat = statSync(file)
     const etag = etagFor(file, stat)
@@ -181,7 +210,9 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     if (!res.hasHeader('cache-control')) res.setHeader('cache-control', 'no-cache') // revalidated by its ETag
     // The build's .br / .gz copies: the answer varies by Accept-Encoding, a 304 too (#2008)
     const copies = (['br', 'gzip'] as const).filter((enc) => existsSync(file + (enc === 'br' ? '.br' : '.gz')))
-    if (copies.length) res.setHeader('vary', 'Accept-Encoding')
+    // None: compressed here, text of 1 KB or more (#2151)
+    const packs = !copies.length && options.compress !== false && stat.size >= 1024 && PACKS.test(String(res.getHeader('content-type')))
+    if (copies.length || packs) res.setHeader('vary', 'Accept-Encoding')
     if (status === 200 && etag) {
       res.setHeader('etag', etag)
       if (noneMatch(req.headers['if-none-match'], etag)) {
@@ -200,6 +231,13 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
       }
     }
     res.statusCode = status
+    const encoding = packs ? encodingFor(req) : undefined
+    const packed = encoding && etag ? packedFile(file, encoding, etag) : undefined
+    if (packed) {
+      res.setHeader('content-encoding', encoding!)
+      res.setHeader('content-length', packed.length)
+      return void res.end(req.method === 'HEAD' ? undefined : packed)
+    }
     res.setHeader('content-length', statSync(body).size)
     if (req.method === 'HEAD') return void res.end()
     // A file that can't be read (permissions, removed since the lookup): a 500, never an unhandled stream error that
@@ -305,7 +343,11 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
         // not a route's path: the 404 page itself, without matching a route (a static one's entries() mustn't run)
         const response = await app.fetch(toRequest(req, { origin, limit: most, res }), owned ? { req, res } : { req, res, [Symbol.for('clarusjs.not-found')]: true })
         withRules(res, pathname, response)
-        return await sendResponse(res, response)
+        // Compressed when it's text, not already encoded, and may be transformed (#2151)
+        const packs = options.compress !== false && response.status !== 204 && response.status !== 304 && !response.headers.has('content-encoding')
+          && PACKS.test(response.headers.get('content-type') ?? '') && !/no-transform/i.test(response.headers.get('cache-control') ?? '')
+        if (packs) res.setHeader('vary', 'Accept-Encoding')
+        return await send(res, response, packs ? encodingFor(req) : undefined)
       } catch (err) {
         // A body a parser in front already read and can't be sent on: say so (the message is ours, nothing private)
         if ((err as Record<symbol, unknown>)?.[Symbol.for('clarusjs.parsed-body')]) {

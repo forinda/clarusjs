@@ -1,0 +1,114 @@
+// #2151: clarusjs serve compresses what the client accepts (br, else gzip) for text of 1 KB or more: a server route's
+// answer, and a file with no precompressed copy. A complete answer has a Content-Length; a stream stays a stream
+// (flushed chunk by chunk), an event stream and a no-transform answer aren't compressed; compress: false turns it off.
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { get } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { resolve } from 'node:path'
+import { brotliDecompressSync, gunzipSync } from 'node:zlib'
+import { createBuilder } from 'vite'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { serve } from '../../src/node/serve.ts'
+import clarusjs from '../../src/vite/plugin.ts'
+
+const long = 'clarusjs renders HTML on the server. '.repeat(80) // about 3 KB
+const pages = {
+  'src/pages/time.tscl': `<h1>Rendered per request</h1>\n<p>${long}</p>`,
+  'src/pages/api/small.ts': "export function GET() { return Response.json({ pong: true }) }",
+  'src/pages/api/stream.ts': `export function GET() {
+  const enc = new TextEncoder()
+  return new Response(new ReadableStream({ async start(c) { c.enqueue(enc.encode(${JSON.stringify(long)})); await new Promise((r) => setTimeout(r, 50)); c.enqueue(enc.encode('<p>end</p>')); c.close() } }), { headers: { 'content-type': 'text/html; charset=utf-8' } })
+}`,
+  'src/pages/api/events.ts': `export function GET() {
+  return new Response(${JSON.stringify(long)}, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform' } })
+}`,
+  'src/pages/index.tscl': '<h1>Home</h1>\n<script>let n = state(0)</script>\n<button (click)="n++">{{ n }}</button>',
+}
+
+function site() {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-compress-'))
+  for (const [path, text] of Object.entries(pages)) { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  return root
+}
+const quiet = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
+
+// The raw answer: headers and the bytes as sent (fetch would decode them)
+const raw = (url: string, encoding?: string) => new Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: Buffer }>((done, fail) => {
+  get(url, { headers: encoding === undefined ? {} : { 'accept-encoding': encoding } }, (res) => {
+    const chunks: Buffer[] = []
+    res.on('data', (c: Buffer) => chunks.push(c)).on('end', () => done({ status: res.statusCode!, headers: res.headers, body: Buffer.concat(chunks) })).on('error', fail)
+  }).on('error', fail)
+})
+
+describe('#2151: serve() compresses', () => {
+  let root: string
+  let url: (path: string) => string
+  const closers: (() => Promise<void>)[] = []
+  let off: (path: string) => string
+  beforeAll(async () => {
+    root = site()
+    await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ routes: { '/time': 'server' } })] })).buildApp()
+    for (const compress of [undefined, false]) {
+      const server = await serve({ root, port: 0, host: '127.0.0.1', ...(compress === false ? { compress } : {}) })
+      const { port } = server.address() as AddressInfo
+      const at = (path: string) => `http://127.0.0.1:${port}${path}`
+      if (compress === false) off = at
+      else url = at
+      closers.push(() => new Promise((done) => server.close(() => done())))
+    }
+  }, 120_000)
+  afterAll(async () => { for (const close of closers) await close() })
+
+  test('a server route\'s answer: br, else gzip, with Vary and its Content-Length; none asked, none sent', async () => {
+    const br = await raw(url('/time'), 'gzip, deflate, br')
+    expect(br.headers['content-encoding']).toBe('br')
+    expect(br.headers.vary).toMatch(/Accept-Encoding/i)
+    expect(Number(br.headers['content-length'])).toBe(br.body.length)
+    const html = brotliDecompressSync(br.body).toString()
+    expect(html).toContain(long)
+    const gz = await raw(url('/time'), 'gzip')
+    expect(gz.headers['content-encoding']).toBe('gzip')
+    expect(gunzipSync(gz.body).toString()).toBe(html)
+    const plain = await raw(url('/time'))
+    expect(plain.headers['content-encoding']).toBe(undefined)
+    expect(Number(plain.headers['content-length'])).toBe(plain.body.length)
+    expect(plain.body.toString()).toBe(html)
+  })
+
+  test('a small answer isn\'t compressed, and has its Content-Length', async () => {
+    const small = await raw(url('/api/small'), 'br')
+    expect(small.headers['content-encoding']).toBe(undefined)
+    expect(Number(small.headers['content-length'])).toBe(small.body.length)
+    expect(JSON.parse(small.body.toString())).toEqual({ pong: true })
+  })
+
+  test('a stream stays one (no Content-Length), compressed; an event stream (no-transform) isn\'t compressed', async () => {
+    const stream = await raw(url('/api/stream'), 'br')
+    expect(stream.headers['content-encoding']).toBe('br')
+    expect(stream.headers['content-length']).toBe(undefined)
+    expect(brotliDecompressSync(stream.body).toString()).toBe(`${long}<p>end</p>`)
+    const events = await raw(url('/api/events'), 'br')
+    expect(events.headers['content-encoding']).toBe(undefined)
+    expect(events.body.toString()).toBe(long)
+  })
+
+  test('a file with no precompressed copy: compressed, with its length, and revalidated as before', async () => {
+    const asset = readdirSync(resolve(root, 'dist/client/assets')).find((f) => f.endsWith('.js') && readFileSync(resolve(root, 'dist/client/assets', f)).length >= 1024)!
+    const res = await raw(url(`/assets/${asset}`), 'br')
+    expect(res.headers['content-encoding']).toBe('br')
+    expect(res.headers.vary).toMatch(/Accept-Encoding/i)
+    expect(Number(res.headers['content-length'])).toBe(res.body.length)
+    expect(brotliDecompressSync(res.body).toString()).toBe(readFileSync(resolve(root, 'dist/client/assets', asset), 'utf8'))
+    const again = await new Promise<number>((done) => get(url(`/assets/${asset}`), { headers: { 'accept-encoding': 'br', 'if-none-match': String(res.headers.etag) } }, (r) => { r.resume(); done(r.statusCode!) }))
+    expect(again).toBe(304)
+  })
+
+  test('compress: false sends everything as it is', async () => {
+    const page = await raw(off('/time'), 'br')
+    expect(page.headers['content-encoding']).toBe(undefined)
+    expect(page.body.toString()).toContain(long)
+  })
+})

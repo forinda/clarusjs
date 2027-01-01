@@ -109,7 +109,8 @@ program
   .option('--host <host>', 'interface (default: $HOST, else 0.0.0.0)')
   .option('--origin <url>', "the site's public address, the origin of request URLs (default: $ORIGIN, else site.url, else the Host header)")
   .option('--allowed-hosts <hosts>', 'without an origin, Host names served besides localhost and IPs: a,.b (subdomains), * (any); default: $ALLOWED_HOSTS')
-  .action(async (dir: string, options: { port?: string; host?: string; origin?: string; allowedHosts?: string }) => {
+  .option('--no-compress', "don't compress responses (br, gzip): for a proxy in front that does")
+  .action(async (dir: string, options: { port?: string; host?: string; origin?: string; allowedHosts?: string; compress?: boolean }) => {
     const hosts = options.allowedHosts
     const allowedHosts = hosts === undefined ? undefined : hosts === '*' || hosts === 'true' ? true : hosts.split(',')
     // A setup error (no build yet, a bad BODY_LIMIT) is a message, not an unhandled rejection's stack.
@@ -120,7 +121,7 @@ program
       process.exitCode = 1
       return
     }
-    const server = await serve({ root: dir, port: options.port === undefined ? undefined : Number(options.port), host: options.host, origin: options.origin, allowedHosts })
+    const server = await serve({ root: dir, port: options.port === undefined ? undefined : Number(options.port), host: options.host, origin: options.origin, allowedHosts, ...(options.compress === false ? { compress: false } : {}) })
       .catch((err: Error) => { console.error(err.message); process.exitCode = 1 })
     if (!server) return
     const address = server.address()

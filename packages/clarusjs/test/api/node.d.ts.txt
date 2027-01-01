@@ -1,11 +1,11 @@
 // createListener
-export declare function createListener(root?: string, options?: Pick<ServeOptions, 'origin' | 'allowedHosts'>): Promise<(req: IncomingMessage, res: ServerResponse) => Promise<void>>;
+export declare function createListener(root?: string, options?: Pick<ServeOptions, 'origin' | 'allowedHosts' | 'compress'>): Promise<(req: IncomingMessage, res: ServerResponse) => Promise<void>>;
 
 // createMiddleware
 export declare function createMiddleware(root?: string, options?: MiddlewareOptions): Promise<(req: IncomingMessage, res: ServerResponse, next: Next) => Promise<void>>;
 
 // MiddlewareOptions
-export type MiddlewareOptions = Pick<ServeOptions, 'origin' | 'allowedHosts'> & {
+export type MiddlewareOptions = Pick<ServeOptions, 'origin' | 'allowedHosts' | 'compress'> & {
     static?: boolean;
     notFound?: boolean;
 };
@@ -29,6 +29,7 @@ export type ServeOptions = {
     host?: string;
     origin?: string;
     allowedHosts?: string[] | true;
+    compress?: boolean;
 };
 
 // toRequest

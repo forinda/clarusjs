@@ -3,6 +3,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Http2ServerRequest, Http2ServerResponse } from 'node:http2'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { promisify } from 'node:util'
+import { brotliCompress, constants, createBrotliCompress, createGzip, gzip } from 'node:zlib'
 
 // A Host header is a host and port: a name, an IPv4 address or [an IPv6 one]. Anything else (a path, a query, userinfo)
 // would change the URL the handler sees, so it isn't used.
@@ -128,6 +130,20 @@ export function toRequest(req: IncomingMessage | Http2ServerRequest, { origin, l
  * })
  */
 export async function sendResponse(res: ServerResponse | Http2ServerResponse, response: Response): Promise<void> {
+  return send(res, response)
+}
+
+const TICK = Symbol()
+// On the fly: quick levels (a build's precompressed copies are the best ones), each chunk of a stream flushed as it comes
+const BR = { params: { [constants.BROTLI_PARAM_QUALITY]: 5 }, flush: constants.BROTLI_OPERATION_FLUSH }
+const GZ = { flush: constants.Z_SYNC_FLUSH }
+const packed = { br: promisify(brotliCompress), gzip: promisify(gzip) }
+
+/**
+ * @internal sendResponse(), the body compressed as `encoding` (clarusjs serve, #2151): a body that's complete at once
+ * (a rendered page) with its Content-Length, compressed only from 1 KB; one that streams, chunk by chunk.
+ */
+export async function send(res: ServerResponse | Http2ServerResponse, response: Response, encoding?: 'br' | 'gzip'): Promise<void> {
   res.statusCode = response.status
   // List headers an earlier middleware set (Vary, Link, Set-Cookie) are added to, not replaced (#1049).
   const before = (key: string) => [res.getHeader(key) ?? []].flat().map(String)
@@ -146,14 +162,48 @@ export async function sendResponse(res: ServerResponse | Http2ServerResponse, re
   if (!response.body) return void res.end()
   // The client left while the response was being made (a slow load()): its close event has passed, so stop here.
   if (res.destroyed) return void response.body.cancel().catch(() => {})
-  const body = Readable.fromWeb(response.body as import('node:stream/web').ReadableStream)
+  // What the body already holds, read before anything is sent: all of it, for a page rendered whole (#2151)
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  const now = new Promise<typeof TICK>((done) => setImmediate(done, TICK))
+  let next = reader.read()
+  let whole = false
+  try {
+    for (let got; (got = await Promise.race([next, now])) !== TICK; next = reader.read()) {
+      if (got.done) { whole = true; break }
+      chunks.push(got.value)
+    }
+  } catch {
+    next.catch(() => {}) // failed: piped below, it fails there as a body does
+  }
+  if (whole) {
+    let bytes: Uint8Array = Buffer.concat(chunks)
+    if (encoding && bytes.length >= 1024) {
+      bytes = await packed[encoding](bytes, encoding === 'br' ? BR : {})
+      res.setHeader('content-encoding', encoding)
+    }
+    res.setHeader('content-length', bytes.length)
+    return void res.end(bytes)
+  }
+  if (encoding) res.setHeader('content-encoding', encoding)
+  const rest = new ReadableStream<Uint8Array>({
+    start(c) { for (const chunk of chunks) c.enqueue(chunk) },
+    async pull(c) {
+      const got = await next
+      if (got.done) return c.close()
+      c.enqueue(got.value)
+      next = reader.read()
+    },
+    cancel: (reason) => reader.cancel(reason),
+  })
+  const body = Readable.fromWeb(rest as import('node:stream/web').ReadableStream)
   // Which side ended it first (#875·4 review): the connection closing, or the body failing. Listened to before the
   // pipeline's own listeners, so each is seen before the pipeline tears the other side down. An error's name or code
   // can't tell them apart: a body's source can fail with ECONNRESET or an AbortError of its own.
   let first: 'client' | 'body' | undefined
   res.once('close', () => { first ??= res.writableFinished ? undefined : 'client' })
   body.once('error', () => { first ??= 'body' })
-  await pipeline(body, res).catch((err: unknown) => {
+  await (encoding ? pipeline(body, encoding === 'br' ? createBrotliCompress(BR) : createGzip(GZ), res) : pipeline(body, res)).catch((err: unknown) => {
     // The client going away (a closed tab, Stop) is normal: the body is cancelled. Anything else is the body's own
     // failure after the status went out (a model failing mid-answer, #875·4), which nothing else would report.
     if (first === 'client') return
