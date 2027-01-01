@@ -159,7 +159,14 @@ export async function send(res: ServerResponse | Http2ServerResponse, response: 
   // Each cookie its own Set-Cookie field: forEach gives them one at a time, and setHeader would keep only the last.
   const cookies = response.headers.getSetCookie()
   if (cookies.length) res.setHeader('set-cookie', [...before('set-cookie'), ...cookies])
-  if (!response.body) return void res.end()
+  if (!response.body) {
+    // HEAD (review): what GET would send, compressed; its length isn't known without the body
+    if (encoding && Number(res.getHeader('content-length')) >= 1024) {
+      res.setHeader('content-encoding', encoding)
+      res.removeHeader('content-length')
+    }
+    return void res.end()
+  }
   // The client left while the response was being made (a slow load()): its close event has passed, so stop here.
   if (res.destroyed) return void response.body.cancel().catch(() => {})
   // What the body already holds, read before anything is sent: all of it, for a page rendered whole (#2151). At most
@@ -174,7 +181,8 @@ export async function send(res: ServerResponse | Http2ServerResponse, response: 
     for (let got; (got = await Promise.race([next, now])) !== TICK; next = reader.read()) {
       if (got.done) { whole = true; break }
       chunks.push(got.value)
-      if ((held += got.value.byteLength) > 1 << 20) { next = undefined; break }
+      // at most 1 MB, or 1024 chunks: each wait costs a little (review)
+      if ((held += got.value.byteLength) > 1 << 20 || chunks.length >= 1024) { next = undefined; break }
     }
   } catch {}
   // The read still pending, awaited by pull(); handled now, so a body failing before then is never an unhandled
@@ -186,6 +194,7 @@ export async function send(res: ServerResponse | Http2ServerResponse, response: 
       bytes = await packed[encoding](bytes, encoding === 'br' ? BR : {})
       res.setHeader('content-encoding', encoding)
     }
+    if (res.getHeader('transfer-encoding') !== undefined) res.removeHeader('transfer-encoding') // never both (a response may name one of its own)
     res.setHeader('content-length', bytes.length)
     return void res.end(bytes)
   }

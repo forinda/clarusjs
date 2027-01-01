@@ -132,6 +132,9 @@ test('#2145: a layout\'s or a component\'s load() that can return a Response is 
     // one that returns only its inputs (or any, which says nothing) passes
     'src/components/badge.tscl': '@input label: string\n<b>{{ label }}</b>\n',
     'src/components/badge.load.ts': 'export const load = (): any => ({ label: "x" })\n',
+    // a type of its own named Response (review): not the HTTP one
+    'src/components/quote.tscl': '<script lang="ts">\ntype Response = { title: string }\nconst { title } = defProps<Response>()\n</script>\n<p>{{ title }}</p>\n',
+    'src/components/quote.load.ts': 'export function load() {\n  return { title: "ok" }\n}\n',
   })
   const { diagnostics } = check({ root, typescript })
   expect(diagnostics).toEqual([

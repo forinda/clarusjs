@@ -419,7 +419,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   if (options.loader && options.componentLoader) {
     // #2145: a layout's or a component's load() can't answer (the server's 500): a Response it may return is an error
     // (one typed any says nothing)
-    emit('type __cl_Loads = Awaited<ReturnType<typeof __cl_load>>\ndeclare const __cl_answer: 0 extends 1 & __cl_Loads ? never : Extract<__cl_Loads, Response>\n')
+    emit('type __cl_Loads = Awaited<ReturnType<typeof __cl_load>>\ndeclare const __cl_answer: 0 extends 1 & __cl_Loads ? never : Extract<__cl_Loads, globalThis.Response>\n')
     const start = code.length
     emit('const __cl_no_answer: never = __cl_answer')
     answerSpan = [start, code.length]
@@ -428,7 +428,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   if (options.loader) {
     // Params and defaults fill the rest, so load() may return any subset of the inputs, each with the right type.
     // A Response (such as redirect()) is the answer instead of the page: only the rest is checked.
-    emit('declare const __cl_loaded: Exclude<Awaited<ReturnType<typeof __cl_load>>, Response>\n')
+    emit('declare const __cl_loaded: Exclude<Awaited<ReturnType<typeof __cl_load>>, globalThis.Response>\n')
     const start = code.length
     point('const __cl_from_load: Partial<Inputs> = __cl_loaded', 0)
     loaderSpan = [start, code.length]

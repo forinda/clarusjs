@@ -2,7 +2,7 @@
 // answer, and a file with no precompressed copy. A complete answer has a Content-Length; a stream stays a stream
 // (flushed chunk by chunk), an event stream and a no-transform answer aren't compressed; compress: false turns it off.
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
-import { get } from 'node:http'
+import { get, request } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
@@ -36,6 +36,20 @@ const pages = {
   const chunk = new TextEncoder().encode('x'.repeat(32 * 1024))
   return new Response(new ReadableStream({ start(c) { for (let i = 0; i < 40; i++) c.enqueue(chunk); setTimeout(() => c.error(new Error('gone')), 30) } }), { headers: { 'content-type': 'text/plain' } })
 }`,
+  // review: a range, a declared length (GET and HEAD agree), 5000 chunks there at once, a Transfer-Encoding of its own
+  'src/pages/api/range.ts': `export function GET() {
+  return new Response('x'.repeat(2048), { status: 206, headers: { 'content-type': 'text/plain', 'content-range': 'bytes 0-2047/8192' } })
+}`,
+  'src/pages/api/declared.ts': `export function GET() {
+  return new Response(${JSON.stringify(long)}, { headers: { 'content-type': 'text/plain', 'content-length': String(${JSON.stringify(long)}.length) } })
+}`,
+  'src/pages/api/crumbs.ts': `export function GET() {
+  const one = new TextEncoder().encode('x')
+  return new Response(new ReadableStream({ start(c) { for (let i = 0; i < 5000; i++) c.enqueue(one); c.close() } }), { headers: { 'content-type': 'text/plain' } })
+}`,
+  'src/pages/api/chunked.ts': `export function GET() {
+  return new Response('hello', { headers: { 'content-type': 'text/plain', 'transfer-encoding': 'chunked' } })
+}`,
   'src/pages/api/events.ts': `export function GET() {
   return new Response(${JSON.stringify(long)}, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform' } })
 }`,
@@ -52,11 +66,11 @@ function site() {
 const quiet = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
 
 // The raw answer: headers and the bytes as sent (fetch would decode them)
-const raw = (url: string, encoding?: string) => new Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: Buffer }>((done, fail) => {
-  get(url, { headers: encoding === undefined ? {} : { 'accept-encoding': encoding } }, (res) => {
+const raw = (url: string, encoding?: string, method = 'GET') => new Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: Buffer }>((done, fail) => {
+  request(url, { method, headers: encoding === undefined ? {} : { 'accept-encoding': encoding } }, (res) => {
     const chunks: Buffer[] = []
     res.on('data', (c: Buffer) => chunks.push(c)).on('end', () => done({ status: res.statusCode!, headers: res.headers, body: Buffer.concat(chunks) })).on('error', fail)
-  }).on('error', fail)
+  }).on('error', fail).end()
 })
 
 describe('#2151: serve() compresses', () => {
@@ -165,6 +179,48 @@ describe('#2151: serve() compresses', () => {
       }
     } finally {
       await new Promise((done) => server.close(done))
+    }
+  })
+
+  test('review: a range (206) is sent as it is; HEAD says what GET sends; a Transfer-Encoding of its own gets no length beside it', async () => {
+    const range = await raw(url('/api/range'), 'br')
+    expect(range.status).toBe(206)
+    expect(range.headers['content-encoding']).toBe(undefined)
+    expect(range.body.toString()).toBe('x'.repeat(2048))
+    const get = await raw(url('/api/declared'), 'br')
+    expect(get.headers['content-encoding']).toBe('br')
+    const head = await raw(url('/api/declared'), 'br', 'HEAD')
+    expect(head.headers['content-encoding']).toBe('br')
+    expect(head.headers['content-length']).toBe(undefined) // the compressed length isn't known without the body
+    const chunked = await raw(url('/api/chunked'))
+    expect(chunked.headers['content-length'] !== undefined && chunked.headers['transfer-encoding'] !== undefined).toBe(false)
+    expect(chunked.body.toString()).toBe('hello')
+  })
+
+  test('review: 5000 small chunks there at once aren\'t all read ahead: it streams', async () => {
+    const res = await raw(url('/api/crumbs'))
+    expect(res.headers['content-length']).toBe(undefined)
+    expect(res.body.toString()).toBe('x'.repeat(5000))
+  })
+
+  test('review: no-transform or a Content-Encoding an earlier middleware set is honoured, for a route and a file', async () => {
+    const asset = readdirSync(resolve(root, 'dist/client/assets')).find((f) => f.endsWith('.js') && readFileSync(resolve(root, 'dist/client/assets', f)).length >= 1024)!
+    for (const [name, value] of [['cache-control', 'no-transform'], ['content-encoding', 'identity']] as const) {
+      const site = await createMiddleware(root)
+      const server = createServer((req, res) => { res.setHeader(name, value); void site(req, res, () => res.writeHead(404).end()) })
+      await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+      try {
+        const at = (path: string) => `http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`
+        // (an endpoint that sets no Cache-Control of its own: a page's private, no-store replaces the middleware's)
+        for (const path of ['/api/declared', `/assets/${asset}`]) {
+          const res = await raw(at(path), 'br')
+          expect(res.headers['content-encoding'], `${name} ${path}`).toBe(name === 'content-encoding' ? 'identity' : undefined)
+          expect(res.body.toString(), `${name} ${path}`).toContain(path === '/api/declared' ? long : readFileSync(resolve(root, 'dist/client/assets', asset), 'utf8').slice(0, 200))
+        }
+      } finally {
+        server.closeAllConnections() // kept-alive sockets would hold close() open
+        await new Promise((done) => server.close(done))
+      }
     }
   })
 

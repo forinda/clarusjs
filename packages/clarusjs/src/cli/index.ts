@@ -109,7 +109,7 @@ program
   .option('--host <host>', 'interface (default: $HOST, else 0.0.0.0)')
   .option('--origin <url>', "the site's public address, the origin of request URLs (default: $ORIGIN, else site.url, else the Host header)")
   .option('--allowed-hosts <hosts>', 'without an origin, Host names served besides localhost and IPs: a,.b (subdomains), * (any); default: $ALLOWED_HOSTS')
-  .option('--no-compress', "don't compress responses (br, gzip): for a proxy in front that does")
+  .option('--no-compress', "don't compress responses as they're sent (br, gzip), for a proxy in front that does; a build's .br/.gz copies still are")
   .action(async (dir: string, options: { port?: string; host?: string; origin?: string; allowedHosts?: string; compress?: boolean }) => {
     const hosts = options.allowedHosts
     const allowedHosts = hosts === undefined ? undefined : hosts === '*' || hosts === 'true' ? true : hosts.split(',')

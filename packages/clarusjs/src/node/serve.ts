@@ -43,8 +43,9 @@ export type ServeOptions = {
    */
   allowedHosts?: string[] | true
   /**
-   * Compress what the client accepts (br, else gzip): text of 1 KB or more, a server route's answer and a file with no
-   * precompressed copy (compress: true in the plugin writes those). Default true; false when a proxy in front does it.
+   * Compress what the client accepts (br, else gzip): text (a complete answer of 1 KB or more, a stream of any size), a
+   * server route's answer and a file with no precompressed copy (compress: true in the plugin writes those, still sent
+   * with false). Default true; false when a proxy in front does it.
    */
   compress?: boolean
 }
@@ -55,6 +56,12 @@ const PACKS = /^(?:text\/(?!event-stream)|application\/(?:json|javascript|xml|ma
 const varies = (res: ServerResponse) => {
   const names = [res.getHeader('vary') ?? []].flat().flatMap((v) => String(v).split(',')).map((v) => v.trim()).filter(Boolean)
   if (!names.some((n) => n === '*' || n.toLowerCase() === 'accept-encoding')) res.setHeader('vary', [...names, 'Accept-Encoding'].join(', '))
+}
+// Whether an answer may be compressed here: not one already encoded or marked no-transform, whoever set it (the
+// response, a _headers rule, a middleware in front)
+const mayPack = (res: ServerResponse, response?: Response) => {
+  const header = (name: string) => response?.headers.get(name) ?? res.getHeader(name)
+  return header('content-encoding') == null && !/no-transform/i.test(String(header('cache-control') ?? ''))
 }
 // br, else gzip, as the request accepts
 const encodingFor = (req: IncomingMessage): 'br' | 'gzip' | undefined => {
@@ -216,7 +223,7 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     // The build's .br / .gz copies: the answer varies by Accept-Encoding, a 304 too (#2008)
     const copies = (['br', 'gzip'] as const).filter((enc) => existsSync(file + (enc === 'br' ? '.br' : '.gz')))
     // None: compressed here, text of 1 KB or more (#2151)
-    const packs = !copies.length && options.compress !== false && stat.size >= 1024 && PACKS.test(String(res.getHeader('content-type')))
+    const packs = !copies.length && options.compress !== false && stat.size >= 1024 && PACKS.test(String(res.getHeader('content-type'))) && mayPack(res)
     if (copies.length || packs) varies(res)
     if (status === 200 && etag) {
       res.setHeader('etag', etag)
@@ -349,8 +356,9 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
         const response = await app.fetch(toRequest(req, { origin, limit: most, res }), owned ? { req, res } : { req, res, [Symbol.for('clarusjs.not-found')]: true })
         withRules(res, pathname, response)
         // Compressed when it's text, not already encoded, and may be transformed (#2151)
-        const packs = options.compress !== false && response.status !== 204 && response.status !== 304 && !response.headers.has('content-encoding')
-          && PACKS.test(response.headers.get('content-type') ?? '') && !/no-transform/i.test(response.headers.get('cache-control') ?? '')
+        // (not a range: its offsets are of the bytes as they are)
+        const packs = options.compress !== false && ![204, 206, 304].includes(response.status) && !response.headers.has('content-range')
+          && PACKS.test(response.headers.get('content-type') ?? '') && mayPack(res, response)
         if (packs) varies(res)
         return await send(res, response, packs ? encodingFor(req) : undefined)
       } catch (err) {
