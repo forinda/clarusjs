@@ -37,3 +37,22 @@ test('#836 P2: with JavaScript off, the server rendered the sent store', async (
   await expect(page.locator('.team-card [data-part="user"]')).toHaveText('Signed in as Ada')
   await context.close()
 })
+
+// #1856 review: a role picked while its island's code is still on the way is kept once it attaches, and filters the
+// list (the loader replays the change, #1907), in a real browser
+test('#1856: a role picked before the island attaches is kept, and filters the list once it does', async ({ page }) => {
+  let release!: () => void
+  let caught = 0
+  const held = new Promise<void>((done) => { release = done })
+  await page.route(/team-members/, async (route) => { if (route.request().resourceType() === 'script') { caught++; await held } await route.continue() })
+  await page.goto('/demos/page-data')
+  await page.getByRole('button', { name: '40 members' }).click()
+  const island = page.locator('cl-island[c="team-members"]')
+  await expect(island).not.toHaveAttribute('data-cl-ready', '')
+  await page.getByLabel('Role').selectOption('Design')
+  expect(caught).toBeGreaterThan(0) // its code was held: the pick came before it attached
+  release()
+  await expect(island).toHaveAttribute('data-cl-ready', '')
+  await expect(page.getByLabel('Role')).toHaveValue('Design')
+  await expect(page.locator('[data-part="members"] li')).toHaveCount(10)
+})
