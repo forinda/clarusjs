@@ -32,8 +32,24 @@ const error = (src: string, options: Partial<CompileOptions> = { icon }): Clarus
 
 test('<icon> renders the icon as an inline svg: 1em high, the set\'s viewBox, hidden from screen readers', async () => {
   expect(await html('<p><icon name="test:rocket" /></p>')).toBe(
-    '<p class="cl-c-x"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 1"/></svg></p>',
+    '<p class="cl-c-x"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" data-icon="test:rocket" aria-hidden="true"><path d="M1 1"/></svg></p>',
   )
+})
+
+// #2137: which icon an svg is, to style or test by (svg[data-icon] for all, [data-icon="lucide:rocket"] for one)
+test('the svg says which icon it is: data-icon="set:name"; one the author writes wins', async () => {
+  expect(await html('<p><icon name="test:rocket" /></p>')).toContain('viewBox="0 0 24 24" data-icon="test:rocket" aria-hidden="true"')
+  const own = await html('<p><icon name="test:rocket" data-icon="launch" /></p>')
+  expect(own).toContain('data-icon="launch"')
+  expect(own).not.toContain('data-icon="test:rocket"')
+})
+
+test('with [map], each branch\'s svg names its own icon', async () => {
+  const src = `<script lang="ts">const { tab } = defProps<{ tab: string }>()</script>\n<p><icon [name]="tab" [map]="{ home: 'test:rocket', team: 'test:users' }" /></p>`
+  const { code } = compile(src, { file: 'c.tscl', target: 'server', icon, scope: 'x' })
+  const mod = (await importCode(code, 'icon-map-name', {}, true)) as { render: (p?: object) => string }
+  expect(mod.render({ tab: 'team' })).toContain('data-icon="test:users"')
+  expect(mod.render({ tab: 'home' })).toContain('data-icon="test:rocket"')
 })
 
 test('a non-square icon keeps its proportions; viewBox carries left and top', async () => {
@@ -43,7 +59,7 @@ test('a non-square icon keeps its proportions; viewBox carries left and top', as
 
 test('width and height override; a label makes it an image; other attributes pass through', async () => {
   const out = await html('<p><icon name="test:rocket" width="32" class="big" data-x="1" aria-label="Launch" /></p>')
-  expect(out).toContain('<svg xmlns="http://www.w3.org/2000/svg" height="1em" viewBox="0 0 24 24" role="img" width="32" class="big" data-x="1" aria-label="Launch">')
+  expect(out).toContain('<svg xmlns="http://www.w3.org/2000/svg" height="1em" viewBox="0 0 24 24" data-icon="test:rocket" role="img" width="32" class="big" data-x="1" aria-label="Launch">')
   expect(out).not.toContain('aria-hidden')
   expect(out).not.toContain('name=')
 })

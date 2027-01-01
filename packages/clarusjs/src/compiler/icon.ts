@@ -64,6 +64,7 @@ export function iconElement(node: Element, file: string, source: string, icon: I
     ...fixed('width', `${+(data.width / data.height).toFixed(4)}em`),
     ...fixed('height', '1em'),
     ...fixed('viewBox', `${data.left} ${data.top} ${data.width} ${data.height}`),
+    ...fixed('data-icon', id), // which icon it is, to style or test by (#2137)
     ...a11y,
     ...own,
   ]
