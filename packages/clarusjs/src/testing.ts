@@ -1,7 +1,9 @@
 // clarusjs/testing (#893 P2): a component's server HTML in the document, its islands attached by the page's own loader
 // (nested islands, [(x)] and events between them wired as on a page), and what it sends its parent recorded. Tests
 // only, in a DOM environment (happy-dom or jsdom): no browser bundle imports it, and it adds no dependency.
+// callLoad(), callEndpoint() and callGuard() (#2152): a route's module through the server's own handler, in Node too.
 import { attachAll } from './runtime/loader.ts'
+import { createHandler, type Locals } from './server/handler.ts'
 
 /** A component's server side, as `import * as x from './x.tscl?render'` gives it in a DOM-environment test. */
 type Renderable = { render(props?: object, slots?: object, options?: object): string | Promise<string> }
@@ -157,4 +159,139 @@ export function strip(html: string): string {
       .replace(/ data-cl-[\w-]+(?:="[^"]*")?/g, '')
       .replace(/(\sclass="[^"]*)/g, (attr) => attr.replace(/\s*\bcl-c-[\w-]+/g, '').replace(/class="\s+/, 'class="'))
       .replace(/ class=""/g, ''))
+}
+
+/**
+ * What `callLoad()`, `callEndpoint()` and `callGuard()` send (#2152): the route (as its file names it:
+ * `/workspace/[workspaceId]/services`; a catch-all's param keeps its slashes) and its params, or the `url` itself,
+ * with the query (the route is then its path). For a write, the Origin is the url's own unless `headers` name one, as a form on the page sends it; a `body` that's a
+ * plain object or array is sent as JSON.
+ * @stability stable
+ * @see https://clarusjs.com/guide/testing#test-routes
+ */
+export type RouteCall = {
+  route?: string
+  params?: Record<string, string>
+  url?: string
+  method?: string
+  headers?: HeadersInit
+  cookies?: Record<string, string>
+  /** What `handle()` would put there (the signed-in user). What the call adds to it is copied back. */
+  locals?: Partial<Locals> & Record<string, unknown>
+  body?: BodyInit | object | null
+}
+
+const ORIGIN = 'http://localhost'
+const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const
+// The route's file, as the page folder holds it: /x/[id] is src/pages/x/[id]; / is src/pages/index.
+const fileOf = (route: string) => `/src/pages${route.replace(/\/$/, '') || '/index'}`
+
+// The route filled in with its params, segment by segment: a catch-all's value keeps its slashes (each part encoded),
+// an optional catch-all left out drops its segment.
+function pathOf(route: string, params: Record<string, string> = {}): string {
+  const need = (key: string) => {
+    const value = params[key]
+    if (value === undefined) throw new Error(`clarusjs/testing: ${route} needs params.${key} (or the url itself)`)
+    return value
+  }
+  const parts = route.split('/').flatMap((seg) => {
+    const rest = /^\[(\[)?\.\.\.([^\]]+)\]\]?$/.exec(seg)
+    if (rest) {
+      const value = rest[1] && params[rest[2]!] === undefined ? '' : need(rest[2]!)
+      return value ? [value.split('/').map(encodeURIComponent).join('/')] : []
+    }
+    return [seg.replace(/\[([^\]]+)\]/g, (_, key: string) => encodeURIComponent(need(key)))]
+  })
+  return parts.join('/') || '/'
+}
+
+// One request through the server's own handler, for the one module: no build, the test's own import. handle()
+// puts the given locals in and copies them back once the answer is made, whatever answered.
+async function through(kind: 'load' | 'endpoint' | 'guard', mod: object, call: RouteCall): Promise<Response> {
+  const url = new URL(call.url ?? pathOf(call.route ?? '/', call.params), ORIGIN)
+  const file = fileOf(call.route ?? url.pathname)
+  const method = (call.method ?? 'GET').toUpperCase()
+  const headers = new Headers(call.headers)
+  const cookies = Object.entries(call.cookies ?? {}).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('; ')
+  if (cookies) headers.set('cookie', headers.has('cookie') ? `${headers.get('cookie')}; ${cookies}` : cookies)
+  if (method !== 'GET' && method !== 'HEAD' && !headers.has('origin')) headers.set('origin', url.origin)
+  let body = call.body as BodyInit | null | undefined
+  const plain = body !== null && typeof body === 'object' && (Array.isArray(body) || Object.getPrototypeOf(body) === Object.prototype)
+  if (plain) {
+    body = JSON.stringify(call.body)
+    if (!headers.has('content-type')) headers.set('content-type', 'application/json')
+  }
+  // A guard's folder gets an endpoint that takes every method, so the guard runs for each (a page answers OPTIONS
+  // and a method it lacks before its guards); reaching it means the guard let the request through.
+  const reached = Object.fromEntries(METHODS.map((m) => [m, () => new Response(null, { status: 204, headers: { 'x-clarusjs-through': '1' } })]))
+  const handler = createHandler(kind === 'load' ? { [`${file}.tscl`]: async () => ({ render: () => '' }) } : {}, {
+    modes: { '/*': 'server' },
+    dev: true,
+    data: kind === 'load' ? { [`${file}.load.ts`]: async () => mod as never } : {},
+    endpoints: { [`${file}.ts`]: async () => (kind === 'endpoint' ? mod : reached) as never },
+    guards: kind === 'guard' ? { [`${file.replace(/\/[^/]*$/, '')}/+guard.ts`]: async () => mod as never } : {},
+    hooks: {
+      handle: async ({ locals, resolve }) => {
+        Object.assign(locals, call.locals)
+        try { return await resolve() } finally { if (call.locals) Object.assign(call.locals, locals) }
+      },
+    },
+  })
+  return handler.fetch(new Request(url, { method, headers, ...(body != null && method !== 'GET' && method !== 'HEAD' ? { body } : {}) }))
+}
+
+/**
+ * Calls a page's `load()` (its `.load.ts` module, as the test imports it) as the server does, with the route's params,
+ * the cookies, `handle()`'s locals and `status()` / `cache()`: `data`, what it returned (undefined when it answered
+ * with a Response, such as `redirect()`), `status`, and the server's `response` (its headers: Set-Cookie, Cache-Control).
+ * A load() that throws rejects. No build: `vi.mock()` reaches what the module imports.
+ * @example
+ * import { callLoad } from 'clarusjs/testing'
+ * import type { LoadContext } from 'clarusjs/server'
+ * // in a test: the page's .load.ts module, imported (import * as page from './[id].load.ts')
+ * const page = { load: ({ params }: LoadContext<{ id: string }>) => ({ id: params.id }) }
+ * const { data, status } = await callLoad(page, { route: '/users/[id]', params: { id: '42' } })
+ * @stability stable
+ * @see https://clarusjs.com/guide/testing#test-routes
+ */
+export async function callLoad<M extends object>(mod: M, call: RouteCall = {}): Promise<{ data: (M extends { load(context: any): infer R } ? Exclude<Awaited<R>, Response> : never) | undefined; status: number; response: Response }> {
+  let data: unknown
+  const load = (mod as { load?(context: unknown): unknown }).load
+  const page = typeof load === 'function'
+    ? { ...mod, load: async (context: unknown) => { const loaded = await load.call(mod, context); data = loaded instanceof Response ? undefined : loaded; return loaded } }
+    : mod
+  const response = await through('load', page, call)
+  return { data: data as never, status: response.status, response }
+}
+
+/**
+ * Calls an endpoint module (`GET`, `POST`…, as the test imports it) as the server does: its schemas, the write check
+ * on another site's request, 405 for a method it doesn't have. Gives its Response. No build.
+ * @example
+ * import { callEndpoint } from 'clarusjs/testing'
+ * // in a test: the endpoint module, imported (import * as api from './move.ts')
+ * const api = { POST: async ({ request }: { request: Request }) => Response.json(await request.json()) }
+ * const res = await callEndpoint(api, { route: '/bookings/[id]/move', params: { id: '42' }, method: 'POST', body: { to: 'monday' } })
+ * @stability stable
+ * @see https://clarusjs.com/guide/testing#test-routes
+ */
+export async function callEndpoint(mod: object, call: RouteCall = {}): Promise<Response> {
+  return through('endpoint', mod, call)
+}
+
+/**
+ * Calls a `+guard.ts` module as the server does, for a page in its folder (`route`): its Response when it refuses,
+ * undefined when it lets the request through. What it put in `locals` is copied back to the `locals` given. No build.
+ * @example
+ * import { callGuard } from 'clarusjs/testing'
+ * import { error } from 'clarusjs/server'
+ * // in a test: the folder's +guard.ts module, imported (import * as guard from './+guard.ts')
+ * const guard = { guard: ({ locals }: { locals: { user?: string } }) => (locals.user ? undefined : error(403)) }
+ * const refused = await callGuard(guard, { route: '/admin/users' }) // the 403 Response
+ * @stability stable
+ * @see https://clarusjs.com/guide/testing#test-routes
+ */
+export async function callGuard(mod: object, call: RouteCall = {}): Promise<Response | undefined> {
+  const response = await through('guard', mod, call)
+  return response.headers.get('x-clarusjs-through') ? undefined : response
 }
