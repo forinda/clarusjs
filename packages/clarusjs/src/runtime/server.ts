@@ -129,6 +129,9 @@ export function forRows(list: unknown, where: string): unknown[] {
     const kind = typeof list === 'object' ? 'an object' : `a${/^[aeiou]/.test(typeof list) ? 'n' : ''} ${typeof list}`
     throw new TypeError(`${where} needs a list (an array or another iterable), not ${kind}`)
   }
+  // #2150: an array with the built-in iterator spread as it is (the engine's fast path; a hole is an undefined row, as
+  // before); anything else through the iterator it gave, through an iterable of its own
+  if (Array.isArray(list) && iterate === Array.prototype[Symbol.iterator]) return [...list]
   return [...{ [Symbol.iterator]: () => (iterate as () => Iterator<unknown>).call(list) }]
 }
 

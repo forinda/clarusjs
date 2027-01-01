@@ -384,7 +384,15 @@ const GUARD_EXTENSIONS = ['ts', 'js', 'mts', 'mjs']
  * chain too, though not in the URL: the file's own folders below a (name) one, each after the URL's at its depth, so
  * (app)/+guard.ts guards what's in (app) and admin/+guard.ts still guards (app)/admin/users.tscl.
  */
-export function folderChain(file: string, folders: Folder[] = PAGES): string[] {
+export function folderChain(file: string, folders: Folder[] = PAGES): readonly string[] {
+  // #2150: a file's chain, computed once per folder table (a request asks for its route's on every answer)
+  const known = CHAINS.get(folders) ?? CHAINS.set(folders, new Map()).get(folders)!
+  let chain = known.get(file)
+  if (!chain) known.set(file, (chain = Object.freeze(chainOf(file, folders))))
+  return chain
+}
+const CHAINS = new WeakMap<Folder[], Map<string, readonly string[]>>()
+function chainOf(file: string, folders: Folder[]): string[] {
   const at = file.startsWith('/') ? file : `/${file}`
   const segs = routeFromFile(at, folders).split('/').filter(Boolean)
   const out: [number, string][] = []
@@ -405,9 +413,14 @@ export function folderChain(file: string, folders: Folder[] = PAGES): string[] {
   }
   return [...new Set(out.sort((a, b) => a[0] - b[0]).map(([, dir]) => dir))]
 }
+const GUARD_FILES = new WeakMap<Folder[], Map<string, readonly (readonly string[])[]>>()
 /** @internal The +guard files over a page file, outer first; x.tscl counts as inside x/. */
-export function guardFiles(file: string, folders: Folder[] = PAGES, kind = 'guard'): string[][] {
-  return folderChain(file, folders).map((dir) => GUARD_EXTENSIONS.map((ext) => `${dir}/+${kind}.${ext}`))
+export function guardFiles(file: string, folders: Folder[] = PAGES, kind = 'guard'): readonly (readonly string[])[] {
+  const known = GUARD_FILES.get(folders) ?? GUARD_FILES.set(folders, new Map()).get(folders)!
+  const id = `${kind}\0${file}`
+  let names = known.get(id)
+  if (!names) known.set(id, (names = Object.freeze(folderChain(file, folders).map((dir) => Object.freeze(GUARD_EXTENSIONS.map((ext) => `${dir}/+${kind}.${ext}`))))))
+  return names
 }
 
 /**
@@ -785,7 +798,7 @@ export function createHandler(
   }
   /** An endpoint file's folder limit: the nearest +config.ts's, else its route folder's (api.dirs). */
   const folderLimit = (file: string): number | undefined => {
-    for (const dir of folderChain(file, folders).reverse()) if (folderLimits.has(dir)) return folderLimits.get(dir)
+    for (const dir of [...folderChain(file, folders)].reverse()) if (folderLimits.has(dir)) return folderLimits.get(dir)
     return folderOf(file, folders)?.bodyLimit
   }
   options = { ...options, data: detached(options.data), guards: detached(options.guards), arounds: detached(options.arounds), componentData: detached(options.componentData), endpoints: detached(options.endpoints) }
@@ -1847,13 +1860,66 @@ export function toFragment(html: string): string {
  * Same length as `html`, with every HTML comment and the contents of every <script> and <style> blanked out, so tags
  * found in it are real tags (not text in a comment or a string in a script) and positions are valid in `html`.
  */
-function maskComments(html: string): string {
-  // One pass, in document order (#1956): a '<!--' in a script's text isn't a comment, and a <script> in a comment isn't one
-  return html.replace(/<!--[\s\S]*?-->|(<(script|style)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)/gi, (c: string, open?: string, _tag?: string, body?: string, close?: string) =>
-    open === undefined ? ' '.repeat(c.length) : open + ' '.repeat(body!.length) + close)
+/** @internal Exported for its tests (#2150). */
+export function maskComments(html: string): string {
+  // One pass, in document order (#1956): a '<!--' in a script's text isn't a comment, and a <script> in a comment isn't
+  // one. #2150: only what could read as a tag is blanked, and nothing is built when nothing is: a comment with no '<'
+  // in it (clarusjs's own markers, <!--[r-->) or a <script src> with no text can't, so most pages come back as they are.
+  // Comments are found with indexOf (a page of rows has thousands: no match object each), tags with a regex. Every
+  // search goes forward only: the next comment is kept until the scan passes it, and a search that found nothing
+  // isn't made again (no '-->' past one '<!--' is none past a later one; the same for a </script> or </style>).
+  const tagAt = (from: number) => { OPEN.lastIndex = from; return OPEN.exec(html) }
+  const unclosed = { script: false, style: false }
+  let out = ''
+  let last = 0
+  let i = 0
+  let tag = tagAt(0)
+  let c = html.indexOf('<!--')
+  for (;;) {
+    if (c !== -1 && c < i) c = html.indexOf('<!--', i)
+    if (tag && (c === -1 || tag.index < c)) {
+      const from = tag.index + tag[0].length
+      const kind = tag[1]!.toLowerCase() as 'script' | 'style'
+      const close = CLOSE[kind]
+      close.lastIndex = from
+      const end = unclosed[kind] ? null : close.exec(html)
+      if (!end) { unclosed[kind] = true; tag = tagAt(tag.index + 1); continue } // not closed: left as it is, as the regex had it
+      if (end.index > from) { out += html.slice(last, from) + blank(end.index - from); last = end.index }
+      i = end.index + end[0].length
+      tag = tagAt(i)
+      continue
+    }
+    if (c === -1) break
+    const end = html.indexOf('-->', c + 4)
+    if (end === -1) { c = -1; continue } // not closed: not a comment, as the regex had it, and no later one closes
+    const lt = html.indexOf('<', c + 4)
+    if (lt !== -1 && lt < end) { out += html.slice(last, c) + blank(end + 3 - c); last = end + 3 }
+    i = end + 3
+    if (tag && tag.index < i) tag = tagAt(i) // a tag inside the comment isn't one
+  }
+  return last === 0 ? html : out + html.slice(last)
 }
+const OPEN = /<(script|style)\b[^>]*>/gi
+const CLOSE = { script: /<\/script\s*>/gi, style: /<\/style\s*>/gi }
+// Spaces, as a slice of one string (not a string of its own per comment, as repeat() makes)
+const SPACES = ' '.repeat(4096)
+const blank = (n: number) => (n <= SPACES.length ? SPACES.slice(0, n) : ' '.repeat(n))
 
 /** maskComments, computed once per string: a response's lookups share one mask per version of its page (#917·6). */
+/**
+ * @internal Whether the page's first tag is its doctype, past whitespace and comments (a comment with no '<' stays in
+ * the mask: #2150). One scan forward: a page of many comments and no doctype costs its length, no more.
+ */
+export function startsWithDoctype(html: string): boolean {
+  let i = 0
+  for (;;) {
+    while (i < html.length && /\s/.test(html[i]!)) i++
+    if (!html.startsWith('<!--', i)) return html.slice(i, i + 9).toLowerCase() === '<!doctype'
+    const end = html.indexOf('-->', i + 4)
+    if (end === -1) return false
+    i = end + 3
+  }
+}
 function masker(): (html: string) => string {
   const seen = new Map<string, string>()
   return (html) => {
@@ -1867,7 +1933,7 @@ function masker(): (html: string) => string {
 function fullDocument(html: string, style: string, script: string, mask: (html: string) => string): string {
   const masked = mask(html)
   // A BOM or a comment may come first (\s covers U+FEFF; comments are masked to spaces).
-  const doctype = /^\s*<!doctype/i.test(masked) ? '' : '<!doctype html>'
+  const doctype = startsWithDoctype(masked) ? '' : '<!doctype html>'
   // Both places are found in the one mask: style before </head>, script before the last </body> (else at the end).
   const end = (at: number) => (at === -1 ? html.length : at)
   const head = end(masked.search(/<\/head>/i))

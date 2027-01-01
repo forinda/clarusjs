@@ -74,6 +74,10 @@ export function renderTag([tag, attrs, content]: HeadTag, base = '/'): string {
   return VOID.has(tag) && content === undefined ? `<${tag}${a}>` : `<${tag}${a}>${content ?? ''}</${tag}>`
 }
 
+// An attribute by name, in a tag whose quoted values are blanked: one regex per name (a fixed list), compiled once
+const ATTRS = new Map<string, RegExp>()
+const attrRe = (n: string) => ATTRS.get(n) ?? ATTRS.set(n, new RegExp(`\\s${n}\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+)`, 'i')).get(n)!
+
 /** What makes two head tags the same tag: the page's wins. Tags without a key are never merged. */
 function key(tag: string): string | undefined {
   const name = /^<([a-z]+)/i.exec(tag)?.[1]!.toLowerCase()
@@ -81,7 +85,7 @@ function key(tag: string): string | undefined {
   // (#1953); their values are read from the tag itself.
   const bare = tag.replace(/"[^"]*"|'[^']*'/g, (q) => q[0] + ' '.repeat(q.length - 2) + q[0])
   const attr = (n: string) => {
-    const m = new RegExp(`\\s${n}\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+)`, 'i').exec(bare)
+    const m = attrRe(n).exec(bare)
     if (!m) return undefined
     const v = tag.slice(m.index, m.index + m[0].length).replace(/^[^=]*=\s*/, '')
     return /^["']/.test(v) ? v.slice(1, -1) : v
@@ -103,15 +107,29 @@ function key(tag: string): string | undefined {
 const TAGS = /<(title|script|style|noscript|template)\b(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?<\/\1\s*>|<(?:meta|link|base)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi
 
 /** Tags are found in the comment-masked text (same offsets) and copied from the original: comments stay comments. */
-type Span = { at: number; text: string }
-function spansOf(html: string, mask: (html: string) => string): Span[] {
-  return [...mask(html).matchAll(TAGS)].map((m) => ({ at: m.index!, text: html.slice(m.index!, m.index! + m[0].length) }))
+// #2150: a span's key is read once, when first asked for: merging compares each tag with every other. It lives on the
+// span, so with the response's spans (never in a table across requests, which would keep pages' text alive).
+type Span = { at: number; text: string; readonly key: string | undefined }
+function spansOf(html: string, mask: (html: string) => string): readonly Span[] {
+  // #2150: once per version of the head in a response (its mask function is the response's): merging asks again per tag
+  const known = SPANS.get(mask) ?? SPANS.set(mask, new Map()).get(mask)!
+  let spans = known.get(html)
+  if (!spans) known.set(html, (spans = Object.freeze(spansIn(html, mask))))
+  return spans
+}
+const SPANS = new WeakMap<(html: string) => string, Map<string, readonly Span[]>>()
+function spansIn(html: string, mask: (html: string) => string): Span[] {
+  return [...mask(html).matchAll(TAGS)].map((m) => {
+    const text = html.slice(m.index!, m.index! + m[0].length)
+    let k: string | undefined | null = null
+    return { at: m.index!, text, get key() { return k === null ? (k = key(text)) : k } }
+  })
 }
 
 /** `tag` in place of the head's tag with the same key, or added at the end. */
 function setTag(head: string, tag: string, mask: (html: string) => string): string {
   const k = key(tag)
-  const same = k ? spansOf(head, mask).find((t) => key(t.text) === k) : undefined
+  const same = k ? spansOf(head, mask).find((t) => t.key === k) : undefined
   return same ? head.slice(0, same.at) + tag + head.slice(same.at + same.text.length) : head + tag
 }
 
@@ -147,7 +165,7 @@ export function completeHead(html: string, mask: (html: string) => string, optio
   if (close === -1) return html
   const start = open.index + open[0].length
   let head = html.slice(start, close)
-  const find = (k: string) => spansOf(head, mask).find((t) => key(t.text) === k)
+  const find = (k: string) => spansOf(head, mask).find((t) => t.key === k)
   // the winning title (#1952): own's last, set last below, the page's over its layouts'
   const rawTitle = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(own.findLast((t) => key(t) === 'title') ?? find('title')?.text ?? '')?.[1] ?? ''
   const title = find('title')
@@ -233,15 +251,15 @@ export function withPageTags(shell: string, page: string, mask: (html: string) =
   let sheets = '' // the page's own stylesheets (a layout's <link rel="stylesheet">, <style>; #905): at the end
   // The first page's; on a client navigation the router swaps them for the next page's (router.ts swapIn, #1678).
   for (const t of spansOf(page.slice(...from), mask)) {
-    const k = key(t.text)
+    const k = t.key
     if (k === undefined && /^<(?:style\b|link\b[^>]*\brel\s*=\s*["']?stylesheet\b)/i.test(t.text) && !head.includes(t.text)) sheets += t.text
     if (k === undefined || k === 'meta:charset') continue
-    const same = spansOf(head, mask).find((s) => key(s.text) === k)
+    const same = spansOf(head, mask).find((s) => s.key === k)
     // A viewport is added (unless the same): the router falls back to the shell's for a page without one (#1063).
     if (same && k !== 'meta:name:viewport') head = setTag(head, t.text, mask)
     else if (same?.text !== t.text) added += t.text
   }
-  const viewport = spansOf(head, mask).find((s) => key(s.text) === 'meta:name:viewport')
+  const viewport = spansOf(head, mask).find((s) => s.key === 'meta:name:viewport')
   const at = viewport ? viewport.at + viewport.text.length : 0
   head = head.slice(0, at) + added + head.slice(at) + sheets
   return shell.slice(0, to[0]) + head + shell.slice(to[1])
@@ -253,7 +271,7 @@ export function withPageTags(shell: string, page: string, mask: (html: string) =
  * og:image or og:url can't be made absolute, so it is an error instead of a card that silently breaks.
  */
 function social(head: string, title: string, options: HeadOptions, page: { route: string; path: string; status?: number }, pageSet: { image: string; url: string }, mask: (html: string) => string): string {
-  const find = (k: string) => spansOf(head, mask).find((t) => key(t.text) === k)
+  const find = (k: string) => spansOf(head, mask).find((t) => t.key === k)
   const relative = (u: string) => u !== '' && !/^[a-z][\w+.-]*:|^\/\//i.test(u)
   if (!options.site) {
     for (const k of ['meta:property:og:image', 'meta:property:og:url']) {
