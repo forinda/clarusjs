@@ -63,8 +63,8 @@ function distance(a: string, b: string): number {
 }
 
 /**
- * The icon `set:name` (Iconify naming), from the sets installed for the package `fromFile` is in. Throws for an alias
- * that flips or rotates its icon (not supported yet).
+ * The icon `set:name` (Iconify naming), from the sets installed for the package `fromFile` is in. An alias that flips
+ * or rotates its icon has the transform in its body, as Iconify draws it.
  * @example
  * resolveIcon('lucide:rocket', '/app/src/pages/index.tscl') // { data: { body: '<path …/>', width: 24, … } }
  * @stability stable
@@ -89,28 +89,55 @@ export function resolveIcon(name: string, fromFile: string): IconLookup {
       .map(([n]) => n)
     return { missing: 'icon', set, suggestions }
   }
-  // An alias takes its parent's body and fills in what it doesn't set itself (chains included).
+  // An alias takes its parent's body and fills in what it doesn't set itself (chains included). Flips and turns add up
+  // along the chain instead (#2137), as Iconify merges them: a flip twice is none, turns are quarter turns.
   let found: IconJson = first
   let merged: IconJson = { ...found }
+  let hFlip = !!found.hFlip
+  let vFlip = !!found.vFlip
+  let rotate = found.rotate ?? 0
   for (let depth = 0; found.parent && depth < 10; depth++) {
     const parent = own(found.parent)
     if (!parent) break
     merged = { ...parent, ...merged, parent: parent.parent }
     found = parent
-  }
-  // ponytail: flipped and rotated aliases are refused; support them with a <g transform> around the body if a set needs it.
-  for (const key of ['hFlip', 'vFlip', 'rotate'] as const) {
-    if (merged[key]) throw new Error(`the icon ${name} uses ${key}, which <icon> doesn't support yet`)
+    hFlip = hFlip !== !!parent.hFlip
+    vFlip = vFlip !== !!parent.vFlip
+    rotate += parent.rotate ?? 0
   }
   return {
-    data: {
-      body: merged.body ?? '',
+    data: transformed(merged.body ?? '', {
       width: merged.width ?? data.width ?? 16,
       height: merged.height ?? data.height ?? 16,
       left: merged.left ?? data.left ?? 0,
       top: merged.top ?? data.top ?? 0,
-    },
+    }, hFlip, vFlip, rotate),
   }
+}
+
+/**
+ * An icon's body and box with its flips and turns applied, as Iconify's iconToSVG() does (#2137): the body in a
+ * `<g transform>`, its `<defs>` kept outside it; a flip moves the box to 0 0, an odd quarter turn swaps its sides.
+ */
+function transformed(body: string, box: { width: number; height: number; left: number; top: number }, hFlip: boolean, vFlip: boolean, rotate: number): IconData {
+  const out: string[] = []
+  if (hFlip && vFlip) rotate += 2
+  else if (hFlip || vFlip) {
+    out.push(hFlip ? `translate(${box.width + box.left} ${-box.top}) scale(-1 1)` : `translate(${-box.left} ${box.height + box.top}) scale(1 -1)`)
+    box = { ...box, left: 0, top: 0 }
+  }
+  rotate = ((rotate % 4) + 4) % 4
+  const { width: w, height: h, left: l, top: t } = box
+  if (rotate === 1) out.unshift(`rotate(90 ${h / 2 + t} ${h / 2 + t})`)
+  if (rotate === 2) out.unshift(`rotate(180 ${w / 2 + l} ${h / 2 + t})`)
+  if (rotate === 3) out.unshift(`rotate(-90 ${w / 2 + l} ${w / 2 + l})`)
+  if (rotate % 2) box = { width: h, height: w, left: t, top: l }
+  if (out.length) {
+    let defs = ''
+    const rest = body.replace(/<defs\b[^>]*>([\s\S]*?)<\/defs\s*>/g, (_, inner: string) => ((defs += inner.trim()), ''))
+    body = (defs ? `<defs>${defs}</defs>` : '') + `<g transform="${out.join(' ')}">${rest}</g>`
+  }
+  return { body, ...box }
 }
 
 /**

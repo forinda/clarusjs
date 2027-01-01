@@ -217,11 +217,15 @@ jobs:
       - run: pnpm --filter @clarusjs/example-notes check
       # examples/notes-plugin's values and env contract, end to end in the built app (its unit tests ran with pnpm test)
       - run: pnpm --filter @clarusjs/example-notes test:e2e
+      # @clarusjs/editor with no framework (#2074): a plain page built by plain Vite, no clarusjs plugin
+      - run: pnpm --filter @clarusjs/example-editor-vanilla test:e2e
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: example-plugin-playwright-report
-          path: examples/notes/test-results
+          path: |
+            examples/notes/test-results
+            examples/editor-vanilla/test-results
 
   ui-site:
     # Three shards (#891 P1): axe makes this the longest job. Each builds the site for its third of the tests.
