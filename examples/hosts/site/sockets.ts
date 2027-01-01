@@ -17,21 +17,34 @@ const pathOf = (url = '/') => url.split('?', 1)[0]
 /**
  * Takes `server`'s upgrades for `path` (/ws; under a base, the base's: what the page's withBase('/ws') opens): each
  * socket echoes what it gets. With `others: 'leave'` an upgrade on another path is left to another listener (Vite's
- * HMR); by default it's refused.
+ * HMR); by default it's refused. With `authorize` (#2162), the site's own endpoint at the path is asked first, with
+ * the upgrade request: a socket is taken only when it answers 2xx, and greets the visitor it names; any other answer
+ * refuses it with that status.
  */
-export function attachSockets(server: Server, { others = 'refuse', path = PATH }: { others?: 'refuse' | 'leave'; path?: string } = {}) {
+export function attachSockets(server: Server, { others = 'refuse', path = PATH, authorize }: { others?: 'refuse' | 'leave'; path?: string; authorize?: (request: IncomingMessage) => Promise<Response> } = {}) {
   // maxPayload: a message past 64 KiB closes its socket. What a client sends can't take the server down: a socket
   // with no 'error' listener would throw its protocol errors (a malformed frame) out of the process (#2118 review)
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
-  sockets.on('connection', (ws) => {
+  sockets.on('connection', (ws, _request, visitor?: string) => {
     ws.on('error', () => ws.terminate())
     ws.on('message', (data) => ws.send(`echo: ${data}`))
+    if (visitor) ws.send(`welcome, ${visitor}`)
   })
-  const upgrade = (request: IncomingMessage, socket: Duplex, head: Buffer) => {
+  const upgrade = async (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     if (pathOf(request.url) !== path) return void (others === 'refuse' && refuse(socket, '404 Not Found'))
     socket.on('error', () => socket.destroy()) // the raw socket, until ws takes it: a reset mustn't throw either
     if (!sameOrigin(request.headers.origin, request.headers.host)) return refuse(socket, '403 Forbidden')
-    sockets.handleUpgrade(request, socket, head, (ws) => sockets.emit('connection', ws, request))
+    let visitor: string | undefined
+    if (authorize) {
+      // An upgrade is a GET; anything else isn't asked about (toRequest() refuses a TRACE, for one)
+      if (request.method !== 'GET') return refuse(socket, '405 Method Not Allowed')
+      // What the site says, or a 500 when asking it fails, thrown at once included (toRequest() throws for a request
+      // fetch can't carry, a bad Host): this listener is async, and a rejection here would end the process
+      const answer = await Promise.resolve().then(() => authorize(request)).catch(() => new Response(null, { status: 500 }))
+      if (!answer.ok) return refuse(socket, `${answer.status} ${answer.statusText || 'Refused'}`)
+      visitor = ((await answer.json().catch(() => ({}))) as { visitor?: string }).visitor
+    }
+    sockets.handleUpgrade(request, socket, head, (ws) => sockets.emit('connection', ws, request, visitor))
   }
   server.on('upgrade', upgrade)
   return () => {

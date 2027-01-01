@@ -18,8 +18,8 @@ const build = async (files: Record<string, string>) => {
   const index = readFileSync(resolve(modulesRoot, 'index.js'), 'utf8')
   const mf = new Miniflare({ workers: [{ config: {
     name: 'site', compatibilityDate: '2025-09-01', compatibilityFlags: ['nodejs_compat'], manifest: { mainModule: 'index.js', modulesRoot, modules },
-    ...(files['src/worker.ts']!.includes('class Counter') && { exports: { Counter: { type: 'durable-object', storage: 'sqlite' } } }),
-    env: { KV: { type: 'kv' }, COUNTER: { type: 'durable-object', worker: 'site', exportName: 'Counter' }, ASSETS: { type: 'fetcher', handler: () => new MfResponse('Not Found', { status: 404 }) } },
+    ...(files['src/worker.ts']!.includes('class Counter') && { exports: { Counter: { type: 'durable-object', storage: 'sqlite' }, Room: { type: 'durable-object', storage: 'sqlite' } } }),
+    env: { KV: { type: 'kv' }, COUNTER: { type: 'durable-object', worker: 'site', exportName: 'Counter' }, ROOM: { type: 'durable-object', worker: 'site', exportName: 'Room' }, ASSETS: { type: 'fetcher', handler: () => new MfResponse('Not Found', { status: 404 }) } },
   } }] })
   return Object.assign(mf, { index })
 }
@@ -33,11 +33,30 @@ beforeAll(async () => {
       'export class Counter extends DurableObject {',
       "  async fetch() { const n = ((await this.ctx.storage.get('n')) ?? 0) + 1; await this.ctx.storage.put('n', n); return Response.json({ n }) }",
       '}',
+      // A chat room (#2162): every socket in it, kept by the runtime between messages (hibernation); one's message to all
+      'export class Room extends DurableObject {',
+      '  async fetch() {',
+      '    const [client, server] = Object.values(new WebSocketPair())',
+      '    this.ctx.acceptWebSocket(server)',
+      '    return new Response(null, { status: 101, webSocket: client })',
+      '  }',
+      '  webSocketMessage(_ws, message) { for (const socket of this.ctx.getWebSockets()) socket.send(message) }',
+      '}',
       'export default {',
       "  async scheduled(controller, env) { await env.KV.put('cron', `${controller.cron}: ${dueJobs()}`) },",
       '}',
     ].join('\n'),
     'src/server/jobs.ts': "export const dueJobs = () => 'ran'",
+    // The room's door: the site lets the visitor in (their cookie, the cross-site check), then the room takes the socket
+    'src/pages/api/room/[name].ts': [
+      "import { error } from 'clarusjs/server'",
+      'export function GET({ params, request, cookies, platform }) {',
+      "  if (request.headers.get('upgrade') !== 'websocket') return error(426)",
+      "  if (!cookies.get('visitor')) return error(401)",
+      '  const { ROOM } = platform.env',
+      '  return ROOM.get(ROOM.idFromName(params.name)).fetch(request)',
+      '}',
+    ].join('\n'),
     'src/pages/api/count.ts': "export async function POST({ platform }) { const { COUNTER } = platform.env; return COUNTER.get(COUNTER.idFromName('site')).fetch('https://counter/') }",
   })
 }, 120_000)
@@ -53,6 +72,28 @@ test('a Durable Object class it exports is the worker\'s, reached from an endpoi
   const count = () => mf.dispatchFetch('https://site.example/api/count', { method: 'POST' }).then((r) => r.json())
   expect(await count()).toEqual({ n: 1 })
   expect(await count()).toEqual({ n: 2 })
+})
+
+test('a chat room: the site lets the visitor in, the room takes the socket and sends each message to everyone in it', async () => {
+  const join = async (headers: Record<string, string>) => {
+    const answer = await mf.dispatchFetch('https://site.example/api/room/lobby', { headers: { upgrade: 'websocket', ...headers } })
+    if (answer.status !== 101) return answer.status
+    const socket = answer.webSocket!
+    socket.accept()
+    return socket
+  }
+  const visitor = { origin: 'https://site.example', cookie: 'visitor=ada' }
+  type Socket = NonNullable<Awaited<ReturnType<typeof mf.dispatchFetch>>['webSocket']>
+  const a = (await join(visitor)) as Socket
+  const b = (await join(visitor)) as Socket
+  const heard = (socket: Socket) => new Promise<string>((done) => socket.addEventListener('message', (e) => done(String(e.data)), { once: true }))
+  const both = Promise.all([heard(a), heard(b)])
+  a.send('hi, room')
+  expect(await both).toEqual(['hi, room', 'hi, room'])
+  a.close()
+  b.close()
+  expect(await join({ origin: 'https://site.example' })).toBe(401)
+  expect(await join({ origin: 'https://evil.example', cookie: 'visitor=ada' })).toBe(403)
 })
 
 test('server routes still answer through the adapter\'s fetch', async () => {

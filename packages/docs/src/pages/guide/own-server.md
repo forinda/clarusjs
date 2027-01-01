@@ -167,6 +167,39 @@ attachSockets(app.listen(3000)) // app.listen() gives the http server
 
 `clarusjs serve` takes no upgrades. A site with sockets runs in a server of its own, as above.
 
+### The visitor on a socket {since=0.46.0}
+
+The origin check keeps other sites out, but not who the visitor is: the upgrade listener runs beside the site, so its guards and signed cookies don't run for it. Let the site decide. Give the socket's path an endpoint of its own, and ask it with the upgrade request before taking the socket:
+
+```ts [src/pages/chat.ts]
+import { defineHandler, error } from 'clarusjs/server'
+
+// The socket's door: asked with the upgrade request, before the socket is taken
+export const GET = defineHandler(({ request, cookies }) => {
+  if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return error(426)
+  const visitor = cookies.get('visitor')
+  return visitor ? { visitor } : error(401)
+})
+```
+
+```ts [sockets.ts]
+import { toRequest } from 'clarusjs/node'
+import site from './dist/server/index.mjs'
+
+// in the upgrade listener, once the path and origin are checked:
+if (request.method !== 'GET') return refuse(socket, '405 Method Not Allowed')
+// toRequest() throws at once for a request fetch can't carry (a bad Host): inside then(), so it's a 500 here, not
+// a rejection of this async listener, which would end the process
+const answer = await Promise.resolve()
+  .then(() => site.fetch(toRequest(request), { req: request }))
+  .catch(() => new Response(null, { status: 500 }))
+if (!answer.ok) return refuse(socket, `${answer.status} Refused`)
+const { visitor } = await answer.json()
+sockets.handleUpgrade(request, socket, head, (ws) => sockets.emit('connection', ws, request, visitor))
+```
+
+The endpoint runs as any request does: through `handle()` and the guards, with the visitor's cookies, signed ones checked. An upgrade is checked as a write is, so one from another site gets a 403 there too, even without an `Origin` (cookies with nothing to say where they came from). Tested in `examples/hosts` (`startGated()` in `hosts/express.ts`).
+
 ### In dev and preview
 
 `vite dev` and `vite preview` run on an HTTP server too, which Vite's HMR socket shares. The same function, as a plugin, takes `/ws` under Vite's base. In dev it leaves every other upgrade to Vite; preview has no other listener unless it proxies, so it refuses them, rather than leave them open:
@@ -263,8 +296,9 @@ Open the socket in a [`[use]`](/guide/events#on-an-element-use) function, so it 
 
 ### Where sockets don't fit
 
-- **Netlify and Vercel functions** answer a request and end, so they can't hold a socket. For updates from the server, use [server-sent events](/guide/streaming) (`eventStream()`), or a hosted socket service.
-- **Cloudflare Workers** take sockets through `WebSocketPair`, and keep them across requests with Durable Objects. That isn't one of the tested recipes here.
+- **Netlify and Vercel:** the adapters' functions answer a request and end. Vercel's functions can hold a socket when they're a Node server of their own, and Netlify's only through Netlify Server (in early access); neither is the adapter's. For updates from the server, use [server-sent events](/guide/streaming) (`eventStream()`), or a hosted socket service.
+- **Cloudflare:** an endpoint returns the socket's upgrade itself, and a Durable Object keeps the sockets of a room across requests. See [a chat room on Cloudflare](/guide/deploy#a-chat-room) {since=0.46.0}.
+- **One server's sockets:** each instance holds its own. With more than one, a message for everyone goes through a store they share (Redis, Postgres `LISTEN`/`NOTIFY`), or the room lives in one place (a Durable Object).
 - Behind a proxy, pass the upgrade on, with the public `Host`: the origin check compares the page's origin with it. With nginx, that's `proxy_http_version 1.1`, the `Upgrade` and `Connection` headers, and `proxy_set_header Host $http_host` (nginx otherwise sends the upstream's address, and every browser socket is refused with 403).
 
 ## The host's objects as `platform`

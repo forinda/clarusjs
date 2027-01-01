@@ -272,6 +272,39 @@ plugins: [clarusjs(), cloudflare({ worker: 'src/worker.ts' })]
 - **`cloudflare:` modules** (`cloudflare:workers`, `cloudflare:email`) are the runtime's: the build leaves them out of the bundle.
 - **Built as a server program:** it's written to `dist/server/cloudflare-worker.mjs` beside the page server, as an [`entries`](/reference/vite-plugin#entries) program is, so it shares the server's modules with it.
 
+#### A chat room
+
+A Durable Object holds a room's sockets, and the runtime keeps them open between messages (hibernation), so a quiet room costs nothing. An endpoint is the room's door: the site lets the visitor in, then hands the upgrade to the room, and the room's `101` answer goes back to the browser as it is:
+
+```ts [src/worker.ts]
+import { DurableObject } from 'cloudflare:workers'
+
+export class Room extends DurableObject {
+  async fetch() {
+    const [client, server] = Object.values(new WebSocketPair())
+    this.ctx.acceptWebSocket(server)
+    return new Response(null, { status: 101, webSocket: client })
+  }
+  // One visitor's message, to everyone in the room
+  webSocketMessage(_ws: WebSocket, message: string | ArrayBuffer) {
+    for (const socket of this.ctx.getWebSockets()) socket.send(message)
+  }
+}
+```
+
+```ts [src/pages/api/room/[name].ts]
+import { defineHandler, error } from 'clarusjs/server'
+
+export const GET = defineHandler(({ params, request, cookies, platform }) => {
+  if (request.headers.get('upgrade') !== 'websocket') return error(426)
+  if (!cookies.get('session')) return error(401)
+  const { ROOM } = platform!.env
+  return ROOM.get(ROOM.idFromName(params.name)).fetch(request)
+})
+```
+
+Bind `ROOM` to the class in `wrangler.jsonc`, as `COUNTER` above. An upgrade is checked as a write is: one from another site gets a 403 before the endpoint runs. The page opens it with ``new WebSocket(`wss://${location.host}/api/room/lobby`)``.
+
 ## cPanel
 
 Shared hosting run by cPanel serves `public_html` with Apache or LiteSpeed. Add the adapter:

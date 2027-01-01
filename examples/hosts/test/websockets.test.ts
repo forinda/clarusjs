@@ -126,3 +126,60 @@ describe('under a base', () => {
     ;(socket as WebSocket).terminate()
   }, 30_000)
 })
+
+// #2162: the socket's door is the site's own endpoint at its path, asked with the upgrade request before the socket is
+// taken: the visitor's cookie lets them in, and the site refuses an upgrade from another site as it refuses a write.
+describe('express, a socket the site lets in', () => {
+  let host: Running
+  beforeAll(async () => { host = await (await import('../hosts/express.ts')).startGated(root) }, 60_000)
+  afterAll(async () => { await host?.close() })
+  const at = () => `${host.url.replace(/^http/, 'ws')}/chat`
+  const openWith = (headers: Record<string, string>) => new Promise<WebSocket | number>((done) => {
+    const ws = new WebSocket(at(), [], { headers })
+    ws.once('open', () => done(ws))
+    ws.once('unexpected-response', (_request, response) => { done(response.statusCode ?? 0); ws.terminate() })
+    ws.once('error', () => done(0))
+  })
+
+  test('the visitor the site names is let in and greeted', async () => {
+    const ws = new WebSocket(at(), [], { headers: { origin: host.url, cookie: 'visitor=ada' } })
+    const greeting = next(ws)
+    await new Promise((open) => ws.once('open', open))
+    expect(await greeting).toBe('welcome, ada')
+    ws.terminate()
+  })
+
+  test('without the cookie, the site\'s 401 refuses it', async () => {
+    expect(await openWith({ origin: host.url })).toBe(401)
+  })
+
+  test('with the cookie, from another site: refused', async () => {
+    expect(await openWith({ origin: 'https://evil.example', cookie: 'visitor=ada' })).toBe(403)
+  })
+
+  // No Origin passes the listener's own check (a client that isn't a browser); the site's refuses cookies sent without one
+  test('with the cookie and nothing to say where it came from: the site refuses it', async () => {
+    expect(await openWith({ cookie: 'visitor=ada' })).toBe(403)
+  })
+
+  // Asking the site builds a Request from the upgrade: one fetch can't carry is refused, and the server stays up
+  test.each([
+    ['a TRACE upgrade', 'TRACE /chat HTTP/1.1\r\nHost: 127.0.0.1\r\n'],
+    ['a Host that is no host', 'GET /chat HTTP/1.1\r\nHost: a:99999\r\n'],
+  ])('%s is refused, and the server stays up', async (_name, start) => {
+    const { port } = new URL(host.url)
+    const answer = await new Promise<string>((done) => {
+      const raw = connect(Number(port), '127.0.0.1', () => raw.write(`${start}Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`))
+      let got = ''
+      raw.on('data', (d) => { got += d; if (got.includes('\r\n')) { done(got); raw.destroy() } })
+      raw.on('close', () => done(got))
+      raw.on('error', () => done(got))
+    })
+    expect(answer).not.toMatch(/^HTTP\/1\.1 101/)
+    expect((await fetch(host.url + '/')).status).toBe(200)
+  })
+
+  test('a plain GET of the door is no socket: 426', async () => {
+    expect((await fetch(host.url + '/chat')).status).toBe(426)
+  })
+})
