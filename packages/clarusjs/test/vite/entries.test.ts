@@ -42,6 +42,16 @@ test('an entry resolves the project\'s aliases and renders views, as text and as
   expect(run('dist/server/worker.mjs').split('\n')).toEqual(['hello worker', 'Hi Ada, you are invited.', 'true'])
 })
 
+test('imported in the page server\'s process, an entry shares its modules: the server answers, the worker renders', () => {
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e', `
+    const server = (await import(process.argv[1])).default
+    await import(process.argv[2])
+    const res = await server.fetch(new Request('https://x.test/'))
+    console.log(res.status)
+  `, pathToFileURL(resolve(root, 'dist/server/index.mjs')).href, pathToFileURL(resolve(root, 'dist/server/worker.mjs')).href], { encoding: 'utf8', cwd: root }).trim()
+  expect(out.split('\n')).toEqual(['hello worker', 'Hi Ada, you are invited.', 'true', '200'])
+})
+
 test('an entry keeps its own exports', async () => {
   const mod = await import(pathToFileURL(resolve(root, 'dist/server/cli.mjs')).href)
   expect(mod.version).toBe('1')

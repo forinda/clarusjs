@@ -250,6 +250,17 @@ node dist/server/worker.mjs
 - **The env checked first:** the [env](#env) contracts, the app's and each plugin's, are checked before the program's own code runs, as the page server checks them when it starts. A wrong value stops it, naming the variable.
 - **Its own exports stay:** a CLI's `export` is still there when something imports the built file.
 - **Deploy `dist/server` whole:** an entry shares its chunks with `index.mjs`, so copy the folder, not one file. Routes, pages and `handle()` aren't run by it: it's a program of its own.
+- **In its own process or in the server's:** run it with `node` beside the page server, or import it in your [own server](/guide/own-server), where one process runs both. There they share one copy of every module, the views and your database module included:
+
+  ```ts
+  // server.js (Express)
+  import { createMiddleware } from 'clarusjs/node'
+  import './dist/server/worker.mjs' // starts the worker, in this process
+  app.use(await createMiddleware('.')) // the folder with dist/
+  ```
+
+  With more than one server process, each runs its own worker: claim jobs with a lock, and give scheduled tasks one owner.
+- **Not on function hosts:** Netlify, Vercel and Cloudflare run the page server as functions, which start for a request and are frozen or stopped between requests, so a worker's loop doesn't keep running there (and an entry isn't deployed with the function). There, let the host's scheduler call an endpoint, as in [Scheduled work](/guide/scheduled-work), or deploy the worker to a host that runs a process (a VPS, a container) against the same database.
 - **Names** are letters, digits, `.`, `_` and `-`, and not `index`. A name that isn't one, or a file that isn't there, fails the build (and `clarusjs check` reports it). A file in a page folder is a route there too, which is reported as a warning: keep programs in `src/jobs/` or `src/cli/`.
 
 ## compress
