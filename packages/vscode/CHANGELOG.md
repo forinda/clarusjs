@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Hovering over an `<icon>` whose Iconify alias flips or rotates it previews it as drawn, where it showed nothing before; the bundled compiler draws those aliases instead of refusing them (#2137).
 - An `<icon [map]>` may name a map imported from a module (#2135): the editor reads the module as it is saved, checks `[name]` against its keys, and reports a missing export at the tag.
 - The bundled compiler no longer counts a `const` that only an `<icon [map]>` reads as code, so a component holding one stays stateless (#2134).
 - The bundled compiler's new lint rule `browser-global` (CL0099) warns about a component's script reading `window`, `document`, `localStorage` or another browser-only global where the server render runs it, outside `if (browser)` (#2133).

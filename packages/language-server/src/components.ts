@@ -152,7 +152,7 @@ function iconAt(project: Project, path: string, text: string, offset: number): H
   try {
     found = resolveIcon(name, path)
   } catch {
-    return undefined // an icon <icon> can't draw yet (a rotated alias): the diagnostic says so
+    return undefined // a set it can't read: the diagnostic says so
   }
   if (!('data' in found)) return undefined
   // A grey that shows on light and dark editors, for icons drawn in the text colour.

@@ -115,7 +115,7 @@ test('a completion replaces the whole name, not just up to the cursor', async ()
   expect(applied(inSet.replace('§', ''), set)).toBe('<p><icon name="test:rocket" /></p>') // no second colon
 })
 
-test('hover on an alias the editor can\'t draw (a rotated one) shows nothing instead of failing', async () => {
+test('hover on a rotated alias previews it turned (#2137)', async () => {
   const { project, page } = await setup()
   const icons = resolve(dirname(dirname(dirname(page))), 'node_modules/@iconify-json/test/icons.json')
   const set = JSON.parse(readFileSync(icons, 'utf8'))
@@ -125,5 +125,8 @@ test('hover on an alias the editor can\'t draw (a rotated one) shows nothing ins
   utimesSync(icons, later, later)
   const text = '<p><icon name="test:turned" /></p>\n'
   project.update(page, text)
-  expect(hover(project, page, text, text.indexOf('turned'))).toBeUndefined()
+  const value = (hover(project, page, text, text.indexOf('turned'))!.contents as { value: string }).value
+  expect(value).toContain('`test:turned`')
+  const svg = Buffer.from(/base64,([^)]+)\)/.exec(value)![1]!, 'base64').toString()
+  expect(svg).toContain('<g transform="rotate(90')
 })
