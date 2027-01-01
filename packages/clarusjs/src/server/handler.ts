@@ -297,6 +297,11 @@ export interface Platform {}
  * `status(code)` serves the page's own HTML with that status (#1531): 200, or 400 to 599, such as 404 for a record
  * that doesn't exist. On 'server' routes only (a built file is served with 200), and in the page's own load() only
  * (not a layout's or a component's).
+ *
+ * `cache(value)` sets the answer's Cache-Control (#2154), for a page that's the same for everybody: `public,
+ * max-age=60` lets a CDN keep it. It applies to a request without credentials only: one with a Cookie or an
+ * Authorization header stays `private, no-store` (unless the value is private itself). A public answer varies by
+ * Cookie, and one that sets a cookie is made private. On 'server' routes, in the page's own load() only.
  * @example
  * ```ts
  * // src/pages/users/[id].load.ts
@@ -309,7 +314,7 @@ export interface Platform {}
  * @stability stable
  * @see https://clarusjs.com/reference/server#loadcontext
  */
-export type LoadContext<P extends RouteParams = Params> = { params: P; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform; /** fetch, with this site's own URLs answered in process: through handle() and guards, with the visitor's cookies (#872). */ fetch: typeof fetch; /** A form post to this page that failed (#1754): its `POST` returned fail(), or a body that failed its schema. */ posted?: Posted }
+export type LoadContext<P extends RouteParams = Params> = { params: P; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; /** This answer's Cache-Control, for a request without credentials (#2154). */ cache(value: string): void; platform?: Platform; /** fetch, with this site's own URLs answered in process: through handle() and guards, with the visitor's cookies (#872). */ fetch: typeof fetch; /** A form post to this page that failed (#1754): its `POST` returned fail(), or a body that failed its schema. */ posted?: Posted }
 
 /**
  * What a folder's `+guard.ts` gets (#457): the page's load() context plus the URL. Return a `Response` (such as
@@ -324,7 +329,7 @@ export type LoadContext<P extends RouteParams = Params> = { params: P; request: 
  * @stability stable
  * @see https://clarusjs.com/guide/auth
  */
-export type GuardContext<P extends RouteParams = Params> = Omit<LoadContext<P>, 'status'>
+export type GuardContext<P extends RouteParams = Params> = Omit<LoadContext<P>, 'status' | 'cache'>
 
 /**
  * A folder's `guard` (#848): return a `Response` (such as `redirect()` or `error(403)`) to answer instead of the page,
@@ -497,7 +502,7 @@ export type HandleTrace = (trace: { request: Request; status: number; ms: number
  * @stability stable
  * @see https://clarusjs.com/reference/server#endpoints
  */
-export type RequestHandler<P extends RouteParams = Params> = (context: Omit<LoadContext<P>, 'status'>) => Response | Promise<Response>
+export type RequestHandler<P extends RouteParams = Params> = (context: Omit<LoadContext<P>, 'status' | 'cache'>) => Response | Promise<Response>
 
 /** An endpoint module: one handler per HTTP method it answers. @internal */
 export type EndpointModule = Partial<Record<'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS', RequestHandler>> & {
@@ -1541,6 +1546,9 @@ export function createHandler(
       // A form post to the page (#1754): its .load.ts's POST answers, CSRF-checked as an endpoint is, after the guards.
       // fail() (or a form body that failed its schema) renders the page again at that status, load() given `posted`.
       let posted: Posted | undefined
+      let cacheControl: string | undefined // cache() in load() (#2154)
+      // Its headers on the page, its fragment and its data: a public one varies by Cookie (a signed-in visitor's differs)
+      const cached = (): Record<string, string> => cacheControl === undefined || request.method === 'POST' ? {} : { 'cache-control': cacheControl, ...(/(^|,)\s*(private|no-store)\b/i.test(cacheControl) ? {} : { vary: 'Cookie' }) }
       if (request.method === 'POST') {
         const refuse = (why = '') => new Response(`Method Not Allowed${why}`, { status: 405, headers: { allow: 'GET, HEAD', 'content-type': 'text/plain; charset=utf-8' } })
         if (wantsData || wantsFrag || statusPage || typeof mod?.POST !== 'function') return refuse()
@@ -1566,7 +1574,16 @@ export function createHandler(
             if (!Number.isInteger(code) || (code !== 200 && (code < 400 || code > 599))) throw new Error(`status(${code}): a page is served with 200 or an error status (400 to 599)`)
             status = code
           }
-          const run = () => mod.load!({ params: found.params, locals, status: setStatus, platform: platforms.get(request), fetch: fetchFor(request, !once), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }), ...(posted && { posted }) })
+          // #2154: the answer's Cache-Control, for a page the same for everybody. Not for a request with credentials
+          // (a Cookie, an Authorization header), which stays private, no-store unless the value is private itself.
+          const setCache = (value: string) => {
+            if (once) throw new Error(`${found.route.path} sets its Cache-Control with cache(), but static and client routes are built once, as files: their headers come from the headers option (vite.config.ts), or make it 'server'`)
+            if (typeof value !== 'string' || !/^[\x20-\x7e]+$/.test(value) || !value.trim()) throw new Error(`cache(${JSON.stringify(value)}): a Cache-Control value, such as 'public, max-age=60'`)
+            const shared = !/(^|,)\s*(private|no-store)\b/i.test(value)
+            if (!shared || !(request.headers.has('cookie') || request.headers.has('authorization'))) cacheControl = value.trim()
+            else cacheControl = undefined
+          }
+          const run = () => mod.load!({ params: found.params, locals, status: setStatus, cache: setCache, platform: platforms.get(request), fetch: fetchFor(request, !once), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }), ...(posted && { posted }) })
           // Prerendering a client page: its shell's load() is its __data.json's too (prerender asks for both, in that
           // order), so the shell's head and the data describe the same page. The data request takes it. A server (or dev)
           // loads on every request: a shell nobody asks the data for would otherwise stay here.
@@ -1608,14 +1625,15 @@ export function createHandler(
         }
         // [build id, props] (#1043; null in dev): the router loads the page normally for data from another deploy.
         // At the status load() set (#1937): the router shows the site's 404 or 500 page for one that isn't ok.
-        return new Response(head ? null : safeJson(`[${JSON.stringify(options.build ?? null)},${data}]`), { status, headers: { 'content-type': 'application/json; charset=utf-8' } })
+        return new Response(head ? null : safeJson(`[${JSON.stringify(options.build ?? null)},${data}]`), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...cached() } })
       }
       // Every component loader the page uses, side by side; then a synchronous render that reads their results.
       let componentData = new Map<string, object>()
       if (componentFiles.length) {
         const once = mode !== 'server'
         const refuse = () => { throw new Error("status() sets a page's status: call it in the page's own load()") }
-        const context = { params: found.params, locals, status: refuse, platform: platforms.get(request), fetch: fetchFor(request, !once), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) }
+        const noCache = () => { throw new Error("cache() sets a page's Cache-Control: call it in the page's own load()") }
+        const context = { params: found.params, locals, status: refuse, cache: noCache, platform: platforms.get(request), fetch: fetchFor(request, !once), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) }
         try {
           componentData = new Map(await Promise.all(componentFiles.map(async (file) => {
             const name = file.replace(/^\//, '')
@@ -1703,7 +1721,7 @@ export function createHandler(
         // The page's stylesheet links go right after its title, so fragment navigation can load any that are missing;
         // then its keyed head tags (#849 P8), which it swaps in for the old page's, and its head's own sheets (#1968).
         const fragment = toFragment(html).replace(/^(<title\b[^>]*>[\s\S]*?<\/title\s*>)/i, (t) => { const own = pageLinks(found.route); return t + own + buildMeta + preloadLinks(mask(html)) + fragmentTags(html, mask, own) })
-        return new Response(head ? null : fragment, { status, headers: { 'content-type': 'text/html; charset=utf-8' } })
+        return new Response(head ? null : fragment, { status, headers: { 'content-type': 'text/html; charset=utf-8', ...cached() } })
       }
       const visible = mask(html)
       const hasIslands = visible.includes('<cl-island ')
@@ -1715,7 +1733,7 @@ export function createHandler(
       const scriptUrl = nav ? options.navUrl ?? '/cl-nav.js' : hasIslands ? loaderUrl : undefined
       const script = scriptUrl ? `<script type="module" src="${scriptUrl}"></script>` : ''
       const body = fullDocument(html, style + pagePreloads(mask(html), scriptUrl, hasIslands), script, mask)
-      return new Response(head ? null : body, { status, headers: { 'content-type': 'text/html; charset=utf-8' } })
+      return new Response(head ? null : body, { status, headers: { 'content-type': 'text/html; charset=utf-8', ...cached() } })
     }
   }
   // h() writes URLs with this handler's base (a CDN base: page links stay on the site)

@@ -53,6 +53,28 @@ export async function load({ fetch }: LoadContext) {
 - **Ten requests deep, it fails:** an endpoint that fetches itself is stopped, rather than looping.
 - **Build a URL from input with care:** `` fetch(`/api/${input}`) `` with a visitor's input can name any of the site's routes, with that visitor's cookies, as a write from the site itself.
 
+### cache() {since=0.46.0}
+
+`cache(value)` sets the page's `Cache-Control`, for a server route that's the same for everybody: `/terms`, or a public page under a layout that reads the session. Without it, every server route's page is `private, no-store`.
+
+```ts
+// src/pages/terms.load.ts
+import type { LoadContext } from 'clarusjs/server'
+
+export async function load({ locals, cache }: LoadContext) {
+  // the same page for everyone who isn't signed in: a CDN may keep it a minute
+  if (!locals.user) cache('public, max-age=60, stale-while-revalidate=600')
+  return { terms: await readTerms() }
+}
+```
+
+- **Without credentials only.** A request with a `Cookie` or an `Authorization` header stays `private, no-store`, so a signed-in visitor's page never lands in a shared cache, even when the same `load()` says public. A value that's private itself (`private, max-age=30`) applies to every request.
+- **Varies by cookie.** A public answer gets `Vary: Cookie`, so a cache keeps the cookie-less page apart from any other.
+- **Never with a cookie set.** An answer that sets a cookie is made `private`, as any answer is (see [handle()](#handle)).
+- **Its page, fragment and data.** The page asked for as a [fragment](/guide/fragment-navigation) carries the same value.
+- **Check what's personal.** Who the visitor is comes from their cookies or an `Authorization` header here. If your `handle()` reads them from anything else (a query token, a client certificate), don't call `cache()` with a public value for such requests.
+- **The page's own `load()`, on a server route.** On a static or client route, which is built once, it's an error: their headers come from the [`headers`](/reference/vite-plugin#headers) option. A layout's or a component's loader can't call it.
+
 ### status()
 
 `status(code)` serves the page's own HTML with that status: `200`, or an error status from `400` to `599`. Use it for a page that exists but has nothing to show, such as a record that's not there (404) or content that was removed (410). The page renders as usual, in its layouts; only the status changes. To answer with a *different* page, the site's page for a status, return [`error()`](#error) instead.
@@ -290,7 +312,7 @@ export const handleTrace: HandleTrace = ({ request, status, ms, steps }) => {
 ## Endpoints
 
 ```ts
-type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response | Promise<Response>
+type RequestHandler = (context: Omit<LoadContext, 'status' | 'cache'>) => Response | Promise<Response>
 ```
 
 A `.ts` file under `src/pages` (not a `.load.ts`) that exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS` is an endpoint, at its file's route: `src/pages/api/items.ts` answers `/api/items`, and `src/pages/api/items/[id].ts` answers `/api/items/42` with `params.id`. Each handler gets the same context as a `load()` (the request, its `url`, params, [cookies](#cookies) and [locals](#locals)), without `status()`: it sets its status on the `Response` it returns.
@@ -674,7 +696,7 @@ export const guard: Guard = ({ locals, url }) => {
 
 ```ts
 type Guard = (context: GuardContext) => Response | void | Promise<Response | void>
-type GuardContext = Omit<LoadContext, 'status'>
+type GuardContext = Omit<LoadContext, 'status' | 'cache'>
 ```
 
 The type of a folder's `+guard.ts` `guard` export: `export const guard: Guard = …` checks what it returns. See [Guarding a folder](/guide/auth#guarding-a-folder).
