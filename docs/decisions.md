@@ -157,6 +157,16 @@ original. Rejected:
   already refused by its `cl-build` id. It would cost bytes on every page to guard a mix that can't happen. Instead,
   the contract (architecture.md §5) is frozen for each major version: minors only add parts an older runtime ignores.
 
+- **A repeated `<icon>` as one `<symbol>` and `<use>` references** (#2136, batch 134). Each `<icon>` inlines its body,
+  so an icon used several times on a page repeats it. Measured by rewriting the built pages, each body used more than
+  once moved into one `<symbol>` at the start of `<body>`: on the docs site 6 of 988 pages repeat an icon, and each grows
+  by about 22 B gzip; on ui.clarusjs.com 107 of 440 do, the median grows by 52 B gzip, and the best page (a marketing
+  block with 19 repeats) saves 726 B of 31 KB. With brotli, which Netlify serves, every page grows. The compressors
+  already remove the repeats, so the `<symbol>` wrapper and `<use>` references are what's left. It would also change
+  the rendered HTML, and a page would have to collect icons across components and islands while rendering. The one
+  thing it would fix, the repeated gradient ids of coloured sets, is better done by prefixing ids per use if it bites
+  (the `ponytail:` in `src/compiler/icon.ts`).
+
 ## CSS
 
 - **`:dir(rtl)` in shipped CSS** (batch 69). Vite 8 minifies CSS with Lightning CSS, which writes `:dir(rtl)` as
