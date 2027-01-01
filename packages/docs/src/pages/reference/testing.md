@@ -2,12 +2,12 @@
 title: "clarusjs/testing"
 group: "APIs"
 order: 13
-description: "clarusjs/testing: render a component in a Vitest DOM environment, its islands attached as on a page, and check what it sends its parent."
+description: "clarusjs/testing: render a component in a Vitest DOM environment, its islands attached as on a page, and check what it sends its parent; call a route's load(), endpoint or guard through the server's handler without a build."
 ---
 
 # clarusjs/testing {since=0.43.0}
 
-Renders a component in a test as a page would: its server HTML goes in the document, and the page's island loader attaches every island in it, nested ones included. For tests only, in a DOM environment (`// @vitest-environment happy-dom`); no page imports it. How to use it: [Test islands in Vitest](/guide/testing#test-islands-in-vitest).
+Renders a component in a test as a page would: its server HTML goes in the document, and the page's island loader attaches every island in it, nested ones included. For tests only, in a DOM environment (`// @vitest-environment happy-dom`); no page imports it. How to use it: [Test islands in Vitest](/guide/testing#test-islands-in-vitest). It also calls a route's `load()`, endpoint or guard through the server's own handler, in Node, with no build: [`callLoad()`](#callload), [`callEndpoint()`](#callendpoint), [`callGuard()`](#callguard) {since=0.46.0}.
 
 ```ts
 import { cleanup, render, strip } from 'clarusjs/testing'
@@ -57,3 +57,37 @@ strip(html: string): string
 ```
 
 The HTML without what clarusjs adds for the browser: hole and block markers, `<cl-island>` wrappers, and in tags, `data-cl-*` attributes and `cl-c-` scope classes (text that reads like one stays). For snapshots that change only when the markup a visitor sees does.
+
+## callLoad() {since=0.46.0}
+
+```ts
+callLoad(mod: { load?(context): unknown }, call?: RouteCall): Promise<{ data: Returned | undefined; status: number; response: Response }>
+```
+
+Calls a page's `load()`, its `.load.ts` module as the test imports it, through the server's own handler, with no build. `data` is what `load()` returned (typed from it), or `undefined` when it answered with a `Response` such as `redirect()`. `status` is the answer's status (what `status()` set, a redirect's, an error's), and `response` is the server's answer, for its headers. With `method: 'POST'`, the module's own `POST` runs, and `fail()` renders the page again. A `load()` that throws rejects. In Node, with no DOM needed. How to use it: [Test routes](/guide/testing#test-routes).
+
+### RouteCall
+
+```ts
+type RouteCall = { route?: string; params?: Record<string, string>; url?: string; method?: string; headers?: HeadersInit; cookies?: Record<string, string>; locals?: Partial<Locals>; body?: BodyInit | object | null }
+```
+
+- `route` is the path as the file names it (`/users/[id]`, `/` by default), filled in with `params`. Or give `url`, with a query.
+- `cookies` go on the request's `Cookie` header, and `locals` are what `handle()` would set. What the call adds to `locals` is copied back to the object given.
+- `method` is `GET` by default. A write carries the site's own `Origin` unless `headers` name one. A `body` that's a plain object or array is sent as JSON.
+
+## callEndpoint() {since=0.46.0}
+
+```ts
+callEndpoint(mod: object, call?: RouteCall): Promise<Response>
+```
+
+Calls an endpoint module (`GET`, `POST`…) through the server's own handler: its schemas and the same-origin check on writes run, and a method it doesn't have is a 405. Gives its `Response`.
+
+## callGuard() {since=0.46.0}
+
+```ts
+callGuard(mod: object, call?: RouteCall): Promise<Response | undefined>
+```
+
+Calls a `+guard.ts` module for a page in its folder (`route`): its `Response` when it refuses, `undefined` when it lets the request through.

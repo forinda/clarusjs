@@ -87,8 +87,21 @@ Build the site once in a test file, then send its handler requests: the handler 
 - **It's what you ship:** a page that throws answers your 500 page, as in production, and static pages are prerendered into `dist/client` too, if you want to read them.
 - **Cookies and headers** go on the `Request`. A route that reads them must be `'server'` (`routes` in `vite.config.ts`), as when deployed.
 - **A `POST` (or other write) with a `Cookie` and no `Origin` is refused** with a 403: it looks like a cross-site form. Send `origin` as a browser would, as the last test does.
-- **`vi.mock()` doesn't reach the built server**, which is bundled: give it test data through its environment variables, or mock the service it calls over the network.
+- **`vi.mock()` doesn't reach the built server**, which is bundled: give it test data through its environment variables, or mock the service it calls over the network. To mock a module, [test the route on its own](#test-routes).
 - **Not in the handler:** the `redirects` option and `_headers` are files in `dist/client` your host applies; read them there, or test them in a browser.
+
+## Test routes {since=0.46.0}
+
+To test many routes quickly, without a build, call a page's `load()`, an endpoint or a guard with `callLoad()`, `callEndpoint()` and `callGuard()` from `clarusjs/testing`. Each sends one request through the server's own handler, for the module your test imports. The cookie jar, `status()`, [`cache()`](/reference/server#cache), the same-origin check on writes, an endpoint's schemas and `handle()`'s locals all work as they do on the server. And because the module is your test's own import, `vi.mock()` reaches what it imports: the database module, the mailer.
+
+<<< ../../../test/guide/src/route-units.test.ts [src/route-units.test.ts]
+
+- **`route`** is the path as the file names it (`/workspace/[workspaceId]/services`, `/` by default), with its `params`; or give the `url` itself, with a query.
+- **`callLoad()`** gives `data`, what `load()` returned (`undefined` when it answered with a `Response`, such as `redirect()`), the `status`, and the server's `response`, for its headers (`Set-Cookie`, `Cache-Control`). With `method: 'POST'` it runs the page's own `POST`, and a `fail()` renders the page again, as on the server. A `load()` that throws rejects.
+- **`callEndpoint()`** gives the endpoint's `Response`: 405 for a method it doesn't have, 403 for a write from another site. A write carries the site's own `Origin` unless `headers` name one, as a form on the page would. A `body` that's a plain object or array is sent as JSON.
+- **`callGuard()`** gives the guard's `Response` when it refuses, `undefined` when it lets the request through.
+- **`locals`** is what `handle()` would have put there, such as the signed-in user, typed by your [`Locals`](/reference/server#locals). What the call adds to it (a guard's `locals.nav`) is copied back to the object you pass.
+- **Not covered:** the route table, your `src/server.ts` and the layouts around a page. For the whole pipeline, test the built handler as shown above.
 
 ## Test islands in a browser
 
