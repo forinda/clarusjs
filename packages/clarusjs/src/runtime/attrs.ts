@@ -55,9 +55,19 @@ export const ENUMERATED = new Set(['contenteditable', 'draggable', 'spellcheck',
  * @see https://clarusjs.com/guide/attributes
  */
 export function classValue(value: unknown): string {
-  const names = (v: unknown): unknown[] => (!v ? [] : typeof v === 'string' ? v.split(/[ \t\n\f\r]+/) : Array.isArray(v) ? v.flatMap(names) : typeof v === 'object' ? Object.keys(v).filter((k) => (v as Record<string, unknown>)[k]) : [String(v)])
-  // Each class once, single spaces: a written class="star" and a bound 'star on' make "star on".
-  return [...new Set(names(value).filter(Boolean))].join(' ')
+  // Each class once, single spaces: a written class="star" and a bound 'star on' make "star on". #2150: into one list,
+  // with no array made per level (a server render calls this for every element with a class).
+  const out: string[] = []
+  const add = (n: string) => { if (n && !out.includes(n)) out.push(n) }
+  const names = (v: unknown): void => {
+    if (!v) return
+    if (typeof v === 'string') v.split(/[ \t\n\f\r]+/).forEach(add)
+    else if (Array.isArray(v)) v.forEach(names)
+    else if (typeof v === 'object') for (const k in v) { if (Object.hasOwn(v, k) && (v as Record<string, unknown>)[k]) add(k) }
+    else add(String(v))
+  }
+  names(value)
+  return out.join(' ')
 }
 
 /**

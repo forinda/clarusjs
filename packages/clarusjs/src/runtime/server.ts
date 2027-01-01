@@ -115,6 +115,7 @@ export function depth(opts: { d?: number } | undefined, name: string): number {
 }
 
 const LOCATED = Symbol.for('clarusjs.located')
+const ARRAY_ITERATOR = Array.prototype[Symbol.iterator]
 
 /**
  * A @for list's items, for the server (#842 P7): none for null or undefined (@empty renders), else what it iterates,
@@ -129,6 +130,9 @@ export function forRows(list: unknown, where: string): unknown[] {
     const kind = typeof list === 'object' ? 'an object' : `a${/^[aeiou]/.test(typeof list) ? 'n' : ''} ${typeof list}`
     throw new TypeError(`${where} needs a list (an array or another iterable), not ${kind}`)
   }
+  // #2150: an array with the built-in iterator spread as it is (the engine's fast path; a hole is an undefined row, as
+  // before); anything else through the iterator it gave, through an iterable of its own
+  if (Array.isArray(list) && iterate === ARRAY_ITERATOR) return [...list]
   return [...{ [Symbol.iterator]: () => (iterate as () => Iterator<unknown>).call(list) }]
 }
 

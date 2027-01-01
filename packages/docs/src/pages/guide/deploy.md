@@ -342,6 +342,14 @@ To run the site inside Express, Fastify, Koa, Hono, Bun or Deno, next to routes 
 
 **Timeouts:** a request has 30 seconds to arrive whole (`requestTimeout`; since 0.41.0, Node's own default is 300), as long for its headers (`headersTimeout`: Node takes 60 seconds or the request's limit, if less, so `REQUEST_TIMEOUT=300000` gives 60 and `0` none), and an idle connection closes after 5 (`keepAliveTimeout`). A handler that runs long isn't stopped. Raise the first with [`REQUEST_TIMEOUT`](/guide/environment-variables) (`REQUEST_TIMEOUT=300000` for big uploads on slow links); Node checks it every 5 seconds. `MAX_CONNECTIONS` caps the connections open at once (none by default; Node closes the ones past it), for a server with no proxy in front to limit them. `serve()` from `clarusjs/node` returns the `http.Server`, so you can change the others there. On your own server with `createListener()`, they are your server's.
 
+**Memory** {since=0.46.0}**.** A Node server's heap grows with how fast it allocates, not only with what it keeps. Under steady load, V8 enlarges its young generation to its maximum and promotes what's still in use mid-request, so a server that idles near 70 MB can stay near 250 MB after a burst of 50 connections, ready for the next. It isn't a leak: nothing builds up from one burst to the next. To fit a small container, cap the heap:
+
+```sh
+NODE_OPTIONS="--max-semi-space-size=8 --max-old-space-size=192" clarusjs serve
+```
+
+On a benchmark site, `--max-semi-space-size=8` took the peak from 257 MB to 205 MB for about 4% of its throughput, and `--max-old-space-size` bounds the rest (it cost about 11% there). Memory outside the heap (the program's code, socket buffers) comes on top: leave room for it, and measure your own pages under your own load.
+
 ## Docker {since=0.17.0}
 
 A two-stage image: the first stage builds with the dev dependencies, and the second runs [`clarusjs serve`](#node) with only the production ones. Put `clarusjs` in `dependencies`, not `devDependencies`, because the built server imports it at runtime. Commit `package-lock.json` (run `npm install` once if you haven't): `npm ci` installs exactly what it lists, and fails without it.
