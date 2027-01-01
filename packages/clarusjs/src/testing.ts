@@ -163,8 +163,8 @@ export function strip(html: string): string {
 
 /**
  * What `callLoad()`, `callEndpoint()` and `callGuard()` send (#2152): the route (as its file names it:
- * `/workspace/[workspaceId]/services`, `/` by default) and its params, or the `url` itself, with the query. For a
- * write, the Origin is the site's own unless `headers` name one, as a form on the page sends it; a `body` that's a
+ * `/workspace/[workspaceId]/services`; a catch-all's param keeps its slashes) and its params, or the `url` itself,
+ * with the query (the route is then its path). For a write, the Origin is the url's own unless `headers` name one, as a form on the page sends it; a `body` that's a
  * plain object or array is sent as JSON.
  * @stability stable
  * @see https://clarusjs.com/guide/testing#test-routes
@@ -182,43 +182,62 @@ export type RouteCall = {
 }
 
 const ORIGIN = 'http://localhost'
+const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const
 // The route's file, as the page folder holds it: /x/[id] is src/pages/x/[id]; / is src/pages/index.
 const fileOf = (route: string) => `/src/pages${route.replace(/\/$/, '') || '/index'}`
 
-// One request through the server's own handler, for the one module: no build, the test's own import.
-async function through(kind: 'load' | 'endpoint' | 'guard', mod: object, call: RouteCall, seen: (locals: object, loaded?: unknown) => void): Promise<Response> {
-  const route = call.route ?? '/'
-  const path = call.url ?? route.replace(/\[(?:\.\.\.)?([^\]]+)\]/g, (_, key: string) => {
-    const value = call.params?.[key]
+// The route filled in with its params, segment by segment: a catch-all's value keeps its slashes (each part encoded),
+// an optional catch-all left out drops its segment.
+function pathOf(route: string, params: Record<string, string> = {}): string {
+  const need = (key: string) => {
+    const value = params[key]
     if (value === undefined) throw new Error(`clarusjs/testing: ${route} needs params.${key} (or the url itself)`)
-    return key.startsWith('...') ? value : encodeURIComponent(value)
+    return value
+  }
+  const parts = route.split('/').flatMap((seg) => {
+    const rest = /^\[(\[)?\.\.\.([^\]]+)\]\]?$/.exec(seg)
+    if (rest) {
+      const value = rest[1] && params[rest[2]!] === undefined ? '' : need(rest[2]!)
+      return value ? [value.split('/').map(encodeURIComponent).join('/')] : []
+    }
+    return [seg.replace(/\[([^\]]+)\]/g, (_, key: string) => encodeURIComponent(need(key)))]
   })
-  const file = fileOf(route)
+  return parts.join('/') || '/'
+}
+
+// One request through the server's own handler, for the one module: no build, the test's own import. handle()
+// puts the given locals in and copies them back once the answer is made, whatever answered.
+async function through(kind: 'load' | 'endpoint' | 'guard', mod: object, call: RouteCall): Promise<Response> {
+  const url = new URL(call.url ?? pathOf(call.route ?? '/', call.params), ORIGIN)
+  const file = fileOf(call.route ?? url.pathname)
   const method = (call.method ?? 'GET').toUpperCase()
   const headers = new Headers(call.headers)
   const cookies = Object.entries(call.cookies ?? {}).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('; ')
   if (cookies) headers.set('cookie', headers.has('cookie') ? `${headers.get('cookie')}; ${cookies}` : cookies)
-  if (method !== 'GET' && method !== 'HEAD' && !headers.has('origin')) headers.set('origin', ORIGIN)
+  if (method !== 'GET' && method !== 'HEAD' && !headers.has('origin')) headers.set('origin', url.origin)
   let body = call.body as BodyInit | null | undefined
   const plain = body !== null && typeof body === 'object' && (Array.isArray(body) || Object.getPrototypeOf(body) === Object.prototype)
   if (plain) {
     body = JSON.stringify(call.body)
     if (!headers.has('content-type')) headers.set('content-type', 'application/json')
   }
-  // The page renders nothing: what's asked is what its load() returned (and locals after the guard)
-  const watch = { load(context: { locals: object }) { seen(context.locals); return {} } }
-  const page = kind === 'load'
-    ? { ...mod, load: async (context: { locals: object }) => { const loaded = await (mod as { load?(c: object): unknown }).load?.(context); seen(context.locals, loaded); return loaded } }
-    : watch
-  const handler = createHandler(kind === 'endpoint' ? {} : { [`${file}.tscl`]: async () => ({ render: () => '' }) }, {
+  // A guard's folder gets an endpoint that takes every method, so the guard runs for each (a page answers OPTIONS
+  // and a method it lacks before its guards); reaching it means the guard let the request through.
+  const reached = Object.fromEntries(METHODS.map((m) => [m, () => new Response(null, { status: 204, headers: { 'x-clarusjs-through': '1' } })]))
+  const handler = createHandler(kind === 'load' ? { [`${file}.tscl`]: async () => ({ render: () => '' }) } : {}, {
     modes: { '/*': 'server' },
     dev: true,
-    data: kind === 'endpoint' ? {} : { [`${file}.load.ts`]: async () => page as never },
-    endpoints: kind === 'endpoint' ? { [`${file}.ts`]: async () => mod as never } : {},
+    data: kind === 'load' ? { [`${file}.load.ts`]: async () => mod as never } : {},
+    endpoints: { [`${file}.ts`]: async () => (kind === 'endpoint' ? mod : reached) as never },
     guards: kind === 'guard' ? { [`${file.replace(/\/[^/]*$/, '')}/+guard.ts`]: async () => mod as never } : {},
-    hooks: { handle: ({ locals }) => { Object.assign(locals, call.locals) } },
+    hooks: {
+      handle: async ({ locals, resolve }) => {
+        Object.assign(locals, call.locals)
+        try { return await resolve() } finally { if (call.locals) Object.assign(call.locals, locals) }
+      },
+    },
   })
-  return handler.fetch(new Request(new URL(path, ORIGIN), { method, headers, ...(body != null && method !== 'GET' && method !== 'HEAD' ? { body } : {}) }))
+  return handler.fetch(new Request(url, { method, headers, ...(body != null && method !== 'GET' && method !== 'HEAD' ? { body } : {}) }))
 }
 
 /**
@@ -235,9 +254,13 @@ async function through(kind: 'load' | 'endpoint' | 'guard', mod: object, call: R
  * @stability stable
  * @see https://clarusjs.com/guide/testing#test-routes
  */
-export async function callLoad<M extends { load?(context: any): unknown }>(mod: M, call: RouteCall = {}): Promise<{ data: Exclude<Awaited<ReturnType<NonNullable<M['load']>>>, Response> | undefined; status: number; response: Response }> {
+export async function callLoad<M extends object>(mod: M, call: RouteCall = {}): Promise<{ data: (M extends { load(context: any): infer R } ? Exclude<Awaited<R>, Response> : never) | undefined; status: number; response: Response }> {
   let data: unknown
-  const response = await through('load', mod, call, (locals, loaded) => { Object.assign(call.locals ?? {}, locals); data = loaded instanceof Response ? undefined : loaded })
+  const load = (mod as { load?(context: unknown): unknown }).load
+  const page = typeof load === 'function'
+    ? { ...mod, load: async (context: unknown) => { const loaded = await load.call(mod, context); data = loaded instanceof Response ? undefined : loaded; return loaded } }
+    : mod
+  const response = await through('load', page, call)
   return { data: data as never, status: response.status, response }
 }
 
@@ -253,7 +276,7 @@ export async function callLoad<M extends { load?(context: any): unknown }>(mod: 
  * @see https://clarusjs.com/guide/testing#test-routes
  */
 export async function callEndpoint(mod: object, call: RouteCall = {}): Promise<Response> {
-  return through('endpoint', mod, call, () => {})
+  return through('endpoint', mod, call)
 }
 
 /**
@@ -269,7 +292,6 @@ export async function callEndpoint(mod: object, call: RouteCall = {}): Promise<R
  * @see https://clarusjs.com/guide/testing#test-routes
  */
 export async function callGuard(mod: object, call: RouteCall = {}): Promise<Response | undefined> {
-  let through_ = false
-  const response = await through('guard', mod, call, (locals) => { through_ = true; Object.assign(call.locals ?? {}, locals) })
-  return through_ ? undefined : response
+  const response = await through('guard', mod, call)
+  return response.headers.get('x-clarusjs-through') ? undefined : response
 }

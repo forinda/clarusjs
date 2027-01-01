@@ -5,10 +5,10 @@ export declare function callEndpoint(mod: object, call?: RouteCall): Promise<Res
 export declare function callGuard(mod: object, call?: RouteCall): Promise<Response | undefined>;
 
 // callLoad
-export declare function callLoad<M extends {
-    load?(context: any): unknown;
-}>(mod: M, call?: RouteCall): Promise<{
-    data: Exclude<Awaited<ReturnType<NonNullable<M['load']>>>, Response> | undefined;
+export declare function callLoad<M extends object>(mod: M, call?: RouteCall): Promise<{
+    data: (M extends {
+        load(context: any): infer R;
+    } ? Exclude<Awaited<R>, Response> : never) | undefined;
     status: number;
     response: Response;
 }>;

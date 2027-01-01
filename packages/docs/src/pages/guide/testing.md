@@ -96,11 +96,11 @@ To test many routes quickly, without a build, call a page's `load()`, an endpoin
 
 <<< ../../../test/guide/src/route-units.test.ts [src/route-units.test.ts]
 
-- **`route`** is the path as the file names it (`/workspace/[workspaceId]/services`, `/` by default), with its `params`; or give the `url` itself, with a query.
+- **`route`** is the path as the file names it (`/workspace/[workspaceId]/services`), with its `params`; a catch-all's (`[...slug]`) keeps its slashes. Or give the `url` itself, with a query: the route is then its path.
 - **`callLoad()`** gives `data`, what `load()` returned (`undefined` when it answered with a `Response`, such as `redirect()`), the `status`, and the server's `response`, for its headers (`Set-Cookie`, `Cache-Control`). With `method: 'POST'` it runs the page's own `POST`, and a `fail()` renders the page again, as on the server. A `load()` that throws rejects.
-- **`callEndpoint()`** gives the endpoint's `Response`: 405 for a method it doesn't have, 403 for a write from another site. A write carries the site's own `Origin` unless `headers` name one, as a form on the page would. A `body` that's a plain object or array is sent as JSON.
+- **`callEndpoint()`** gives the endpoint's `Response`: 405 for a method it doesn't have, 403 for a write from another site. A write carries its URL's own `Origin` unless `headers` name one, as a form on the page would. A `body` that's a plain object or array is sent as JSON.
 - **`callGuard()`** gives the guard's `Response` when it refuses, `undefined` when it lets the request through.
-- **`locals`** is what `handle()` would have put there, such as the signed-in user, typed by your [`Locals`](/reference/server#locals). What the call adds to it (a guard's `locals.nav`) is copied back to the object you pass.
+- **`locals`** is what `handle()` would have put there, such as the signed-in user, typed by your [`Locals`](/reference/server#locals). What the call adds to it (a guard's `locals.nav`) is copied back to the object you pass, whatever answered.
 - **Not covered:** the route table, your `src/server.ts` and the layouts around a page. For the whole pipeline, test the built handler as shown above.
 
 ## Test islands in a browser

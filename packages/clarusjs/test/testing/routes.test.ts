@@ -1,8 +1,8 @@
 // #2152: a route's load(), endpoint or guard called with the context the server builds, through the server's own
 // handler (cookies, status(), cache(), the write check, handle()'s locals), without a build, so vi.mock() reaches what
 // the module imports.
-import { expect, test, vi } from 'vitest'
-import { error, redirect, type GuardContext, type LoadContext } from '../../src/server/handler.ts'
+import { expect, expectTypeOf, test, vi } from 'vitest'
+import { error, fail, redirect, type GuardContext, type LoadContext } from '../../src/server/handler.ts'
 import { callEndpoint, callGuard, callLoad } from '../../src/testing.ts'
 
 test('callLoad(): what load() returned, with the route\'s params, cookies and locals; its status and answer', async () => {
@@ -74,4 +74,48 @@ test('callLoad(): vi.mock() reaches the load() module\'s imports; a page\'s form
   const posted = await callLoad(page, { route, params: { workspaceId: 'abc' }, method: 'POST', body: new URLSearchParams({ name: '' }) })
   expect(posted.status).toBe(400)
   expect(posted.data).toEqual({ nav: ['services', 'staff'], errors: { name: 'Required' } })
+})
+
+// review of #2158
+test('the url alone picks the route; catch-all params keep their slashes, an optional one may be left out', async () => {
+  const echo = { load: ({ params, url }: LoadContext) => ({ params, q: url.searchParams.get('q') }) }
+  expect(await callLoad(echo, { url: '/account?q=1' })).toMatchObject({ status: 200, data: { params: {}, q: '1' } })
+  expect((await callLoad(echo, { route: '/docs/[...slug]', params: { slug: 'a/b c' } })).data).toEqual({ params: { slug: 'a/b c' }, q: null })
+  expect((await callLoad(echo, { route: '/docs/[[...slug]]', params: { slug: 'a/b' } })).data).toEqual({ params: { slug: 'a/b' }, q: null })
+  expect((await callLoad(echo, { route: '/docs/[[...slug]]' })).status).toBe(200)
+})
+
+test('a write to an absolute url carries that url\'s origin', async () => {
+  const api = { POST: () => new Response('ok') }
+  expect((await callEndpoint(api, { route: '/api', url: 'https://example.test/api', method: 'POST' })).status).toBe(200)
+})
+
+test('a module without load(): a POST-only page answers fail() as the server does', async () => {
+  expect((await callLoad({})).status).toBe(200)
+  const posted = await callLoad({ POST: () => fail(400, { errors: { name: 'Required' } }) }, { method: 'POST', body: new URLSearchParams() })
+  expect(posted.status).toBe(400)
+})
+
+test('locals are copied back when a guard refuses and after an endpoint', async () => {
+  const locals: Record<string, unknown> = {}
+  const guard = { guard: ({ locals: l }: GuardContext) => { (l as Record<string, unknown>).added = 2; return error(403) } }
+  expect((await callGuard(guard, { route: '/admin', locals }))?.status).toBe(403)
+  expect(locals.added).toBe(2)
+  const seen: Record<string, unknown> = {}
+  await callEndpoint({ GET: ({ locals: l }: { locals: object }) => { (l as Record<string, unknown>).hit = true; return new Response('') } }, { route: '/api', locals: seen })
+  expect(seen.hit).toBe(true)
+})
+
+test('callGuard(): a guard that lets a POST or an OPTIONS through gives undefined; it runs for each', async () => {
+  let runs = 0
+  const guard = { guard: () => { runs++ } }
+  expect(await callGuard(guard, { route: '/admin', method: 'POST' })).toBe(undefined)
+  expect(await callGuard(guard, { route: '/admin', method: 'OPTIONS' })).toBe(undefined)
+  expect(runs).toBe(2)
+})
+
+test('callLoad()\'s data is typed from load()', async () => {
+  const { data } = await callLoad({ load: () => (Math.random() > 2 ? error(404) : { name: 'Ada' }) })
+  expectTypeOf(data).toEqualTypeOf<{ name: string } | undefined>()
+  expectTypeOf((await callLoad({})).data).toEqualTypeOf<undefined>()
 })

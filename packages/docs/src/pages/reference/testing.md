@@ -72,9 +72,9 @@ Calls a page's `load()`, its `.load.ts` module as the test imports it, through t
 type RouteCall = { route?: string; params?: Record<string, string>; url?: string; method?: string; headers?: HeadersInit; cookies?: Record<string, string>; locals?: Partial<Locals>; body?: BodyInit | object | null }
 ```
 
-- `route` is the path as the file names it (`/users/[id]`, `/` by default), filled in with `params`. Or give `url`, with a query.
-- `cookies` go on the request's `Cookie` header, and `locals` are what `handle()` would set. What the call adds to `locals` is copied back to the object given.
-- `method` is `GET` by default. A write carries the site's own `Origin` unless `headers` name one. A `body` that's a plain object or array is sent as JSON.
+- `route` is the path as the file names it (`/users/[id]`), filled in with `params`; a catch-all's (`[...slug]`) keeps its slashes. Or give `url`, with a query: the route is then its path (`/` with neither).
+- `cookies` go on the request's `Cookie` header, and `locals` are what `handle()` would set. What the call adds to `locals` is copied back to the object given, whatever answered.
+- `method` is `GET` by default. A write carries its URL's own `Origin` unless `headers` name one. A `body` that's a plain object or array is sent as JSON.
 
 ## callEndpoint() {since=0.46.0}
 
@@ -90,4 +90,4 @@ Calls an endpoint module (`GET`, `POST`…) through the server's own handler: it
 callGuard(mod: object, call?: RouteCall): Promise<Response | undefined>
 ```
 
-Calls a `+guard.ts` module for a page in its folder (`route`): its `Response` when it refuses, `undefined` when it lets the request through.
+Calls a `+guard.ts` module for a route in its folder (`route`), for any `method`: its `Response` when it refuses, `undefined` when it lets the request through.
