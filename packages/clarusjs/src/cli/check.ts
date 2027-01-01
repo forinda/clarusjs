@@ -264,7 +264,11 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
       rmSync(virtualRoot, { recursive: true, force: true })
     }
     // Plugin problems found on the config still count (and --json lists them).
-    const plugin: Diagnostic[] = (options.problems ?? []).map((p) => ({ file: p.file, line: 1, column: 1, severity: 'error', code: 'plugin', message: p.message }))
+    const plugin: Diagnostic[] = [
+      ...(options.problems ?? []).map((p) => ({ file: p.file, line: 1, column: 1, severity: 'error' as const, code: 'plugin', message: p.message })),
+      // The entries option (#2153 review) names files of its own: its problems hold with no page too.
+      ...(options.noEffect ? entryProblems(root, options.noEffect.configFile, options.entries, folders.map((f) => f.dir)) : []).map((p) => ({ file: p.file, line: 1, column: 1, severity: p.severity, code: 'no-effect', message: p.message })),
+    ]
     const empty = `no .tscl files or pages under ${root}`
     return { diagnostics: plugin, exitCode: 1, text: [empty, ...plugin.map((d) => `${d.file}:${d.line}:${d.column} ${d.severity} ${d.code}: ${d.message}`)].join('\n'), json: JSON.stringify(plugin, null, 2) }
   }

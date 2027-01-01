@@ -59,7 +59,8 @@ import { isIsland } from '../compiler/ir.ts'
 import { componentCss, STYLE_SUFFIX, styleGroups, styleOrder, writeStyles, quietLogger } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
 import { routeEndpointFiles, segmentWarnings, serverEntry, viewsEntry } from './server-entry.ts'
-import { appRoutes, componentDirWarnings, engineWarnings, entryNameProblem, entryProblems, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths, sharedPathWarnings } from './option-checks.ts'
+import { exportsDefault } from '../check/endpoint-exports.ts'
+import { appRoutes, componentDirWarnings, engineWarnings, entryCaseProblem, entryFileProblem, entryNameProblem, entryProblems, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths, sharedPathWarnings } from './option-checks.ts'
 import { hotUpdate, styleEdits } from './hmr.ts'
 import { buildApp } from './build-app.ts'
 import { setupPlugins, type PluginState } from '../plugin.ts'
@@ -340,12 +341,16 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     return built
   }
   // The entries option (#2153): each name's input, the views and then its file. A name is a file name in dist/server.
-  const ownEntries = (): Record<string, string> => Object.fromEntries(Object.entries(options.entries ?? {}).map(([name, file]) => {
-    const bad = entryNameProblem(name)
-    if (bad) throw new Error(`clarusjs: ${bad}`)
-    if (typeof file !== 'string' || !file) throw new Error(`clarusjs: entries: ${name} needs its file, a path from the project root (src/jobs/worker.ts)`)
-    return [name, OWN_ENTRY + name]
-  }))
+  const ownEntries = (): Record<string, string> => {
+    const clash = entryCaseProblem(Object.keys(options.entries ?? {}))
+    if (clash) throw new Error(`clarusjs: ${clash}`)
+    return Object.fromEntries(Object.entries(options.entries ?? {}).map(([name, file]) => {
+      const bad = entryNameProblem(name)
+      if (bad) throw new Error(`clarusjs: ${bad}`)
+      if (typeof file !== 'string' || !file) throw new Error(`clarusjs: entries: ${name} needs its file, a path from the project root (src/jobs/worker.ts)`)
+      return [name, OWN_ENTRY + name]
+    }))
+  }
   // An entries program's env check (#2153): the env contracts (the app's, each plugin's), checked before it runs, as the
   // page server checks them when it starts. '' when there are none.
   const entryEnvCheck = (): string => {
@@ -764,10 +769,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (id.startsWith('\0' + OWN_ENTRY)) {
         const name = id.slice(OWN_ENTRY.length + 1)
         const file = normalizePath(resolve(root, options.entries![name]!))
-        if (!existsSync(file)) this.error(`clarusjs: entries: ${name}'s file ${options.entries![name]} doesn't exist (a path from the project root)`)
-        // ponytail: a default export is found by a regex over the source; a false match gives `default` a missing-export error at
-        // build. Parse the module's exports if that ever bites.
-        const defaulted = /\bexport\s+default\b|\bexport\s*\{[^}]*\bdefault\b/.test(readFileSync(file, 'utf8'))
+        const bad = entryFileProblem(root, name, options.entries![name])
+        if (bad) this.error(`clarusjs: ${bad}`)
+        const defaulted = exportsDefault(readFileSync(file, 'utf8'))
         // A module's own code runs after all its imports: the check, in a module of its own, runs before the program's.
         return `import ${JSON.stringify(VIEWS_ENTRY)}\n` + (entryEnvCheck() ? `import ${JSON.stringify(`${VIEWS_ENTRY}?env`)}\n` : '') +
           `export * from ${JSON.stringify(file)}\n` + (defaulted ? `export { default } from ${JSON.stringify(file)}\n` : '')

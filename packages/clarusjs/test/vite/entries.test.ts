@@ -98,3 +98,35 @@ test('an entry checks the env contract before it runs, as the page server does w
     rmSync(at, { recursive: true, force: true })
   }
 }, 180_000)
+
+test('review: an entry\'s default export is read from its syntax: not from a comment, and past one inside it', async () => {
+  const at = mkdtempSync(resolve(tmpdir(), 'clarus-entries-default-'))
+  try {
+    const w = (path: string, t: string) => { mkdirSync(resolve(at, path, '..'), { recursive: true }); writeFileSync(resolve(at, path), t) }
+    w('src/pages/index.tscl', '<h1>Home</h1>\n')
+    w('src/cli/a.ts', "// export default is not needed\nexport const version = '1'\n")
+    w('src/cli/b.ts', 'export /* seven */ default 7\n')
+    mkdirSync(resolve(at, 'node_modules'))
+    symlinkSync(resolve(import.meta.dirname, '../..'), resolve(at, 'node_modules/clarusjs'), 'junction')
+    await createBuilder({ root: at, logLevel: 'silent', configFile: false, plugins: [clarusjs({ entries: { a: 'src/cli/a.ts', b: 'src/cli/b.ts' } })] }).then((b) => b.buildApp())
+    expect((await import(pathToFileURL(resolve(at, 'dist/server/a.mjs')).href)).version).toBe('1')
+    expect((await import(pathToFileURL(resolve(at, 'dist/server/b.mjs')).href)).default).toBe(7)
+  } finally {
+    rmSync(at, { recursive: true, force: true })
+  }
+}, 180_000)
+
+test('review: a name that differs from index or another only in case fails the build', async () => {
+  const at = mkdtempSync(resolve(tmpdir(), 'clarus-entries-case-build-'))
+  try {
+    mkdirSync(resolve(at, 'src/pages'), { recursive: true })
+    writeFileSync(resolve(at, 'src/pages/index.tscl'), '<h1>Home</h1>\n')
+    writeFileSync(resolve(at, 'src/w.ts'), '')
+    const build = (entries: Record<string, string>) => createBuilder({ root: at, logLevel: 'silent', configFile: false, plugins: [clarusjs({ entries })] }).then((b) => b.buildApp())
+    await expect(build({ Index: 'src/w.ts' })).rejects.toThrow(/entries: "Index" isn't a name/)
+    await expect(build({ worker: 'src/w.ts', Worker: 'src/w.ts' })).rejects.toThrow(/differ only in case/)
+    await expect(build({ worker: 'src' })).rejects.toThrow(/worker's file src isn't a file/)
+  } finally {
+    rmSync(at, { recursive: true, force: true })
+  }
+}, 180_000)

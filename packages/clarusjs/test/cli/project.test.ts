@@ -241,5 +241,14 @@ test('#2153: the entries option reaches check', async () => {
     "export default { plugins: [clarusjs({ entries: { worker: 'src/jobs/worker.ts' } })] }",
     '',
   ].join('\n'))
-  expect((await loadProject(root)).entries).toEqual({ worker: 'src/jobs/worker.ts' })
+  expect((await loadProject(root)).entries).toEqual({ worker: resolve(root, 'src/jobs/worker.ts') })
+}, 30_000)
+
+test('#2153 review: an entry\'s path is from Vite\'s root, as the build reads it', async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "export default { root: 'site', plugins: [clarusjs({ entries: { worker: 'src/jobs/worker.ts' } })] }",
+    '',
+  ].join('\n'))
+  expect((await loadProject(root)).entries).toEqual({ worker: resolve(root, 'site/src/jobs/worker.ts') })
 }, 30_000)
