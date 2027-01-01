@@ -170,7 +170,8 @@ export function headersCode(dir: string): string {
     // A WebSocket upgrade (#2162) keeps its socket only as itself: its headers are set in place, when they can change
     '  const upgrade = response.status === 101 || response.webSocket != null',
     '  const headers = upgrade ? response.headers : new Headers(response.headers)',
-    '  try { for (const [name, value] of add) headers.set(name, headers.has(name) ? `${headers.get(name)}, ${value}` : value) } catch {}',
+    // An upgrade's headers may not change (Cloudflare's): it goes as it is. Any other answer's failure is a bad rule's
+    '  try { for (const [name, value] of add) headers.set(name, headers.has(name) ? `${headers.get(name)}, ${value}` : value) } catch (err) { if (!upgrade) throw err }',
     '  return upgrade ? response : new Response(response.body, { status: response.status, statusText: response.statusText, headers })',
     '}',
   ].join('\n')

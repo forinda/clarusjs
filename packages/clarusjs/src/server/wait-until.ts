@@ -4,12 +4,11 @@ import { currentLocals } from './provide.ts'
 
 type Keeper = { waitUntil?(promise: Promise<unknown>): void }
 type Host = { platform?: Platform; report(error: unknown): Promise<void> }
+// On globalThis: clarusjs/server may be loaded twice (the app's import and the server entry's): the copy an endpoint
+// calls finds what the handler's copy set, and clarusjs serve waits for all of it.
+const g = globalThis as { __clWork?: Set<Promise<void>>; __clHosts?: WeakMap<Locals, Host> }
 /** @internal Each request's platform and error reporter, set by the handler as it starts answering. */
-export const hosts = new WeakMap<Locals, Host>()
-
-// On globalThis: clarusjs/server may be loaded twice (the app's import and the server entry's), and clarusjs serve
-// waits for all of it.
-const g = globalThis as { __clWork?: Set<Promise<void>> }
+export const hosts = (g.__clHosts ??= new WeakMap())
 const work = (g.__clWork ??= new Set())
 const VERCEL = Symbol.for('@vercel/request-context') // what @vercel/functions' waitUntil reads
 

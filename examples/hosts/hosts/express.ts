@@ -25,7 +25,7 @@ export async function startGated(root: string) {
   app.use(await createMiddleware(root))
   const site = await builtSite(root)
   const server = app.listen(0, '127.0.0.1')
-  const stop = attachSockets(server, { path: '/chat', authorize: (req) => site.fetch(toRequest(req), { req }) })
+  const stop = attachSockets(server, { path: '/chat', authorize: (req) => site.fetch(toRequest(req, { origin: process.env.ORIGIN }), { req }) }) // ORIGIN: the public address, behind a TLS proxy
   const running = await listening(server)
   return { ...running, close: () => (stop(), running.close()) }
 }

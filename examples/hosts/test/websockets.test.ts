@@ -162,6 +162,16 @@ describe('express, a socket the site lets in', () => {
     expect(await openWith({ cookie: 'visitor=ada' })).toBe(403)
   })
 
+  // Behind a TLS proxy the upgrade arrives as plain HTTP: ORIGIN, the public address, is what the site compares with
+  test('behind a TLS proxy, with ORIGIN set: an upgrade from the public address is let in', async () => {
+    process.env.ORIGIN = 'https://app.example'
+    try {
+      const ws = await openWith({ host: 'app.example', origin: 'https://app.example', cookie: 'visitor=ada' })
+      expect(ws).not.toBeTypeOf('number')
+      ;(ws as WebSocket).terminate()
+    } finally { delete process.env.ORIGIN }
+  })
+
   // Asking the site builds a Request from the upgrade: one fetch can't carry is refused, and the server stays up
   test.each([
     ['a TRACE upgrade', 'TRACE /chat HTTP/1.1\r\nHost: 127.0.0.1\r\n'],

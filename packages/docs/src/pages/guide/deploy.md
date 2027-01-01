@@ -270,6 +270,7 @@ plugins: [clarusjs(), cloudflare({ worker: 'src/worker.ts' })]
 - **Workers only:** Pages runs a worker's `fetch` and nothing else (no Cron Triggers, no queue consumers, no Durable Object classes of its own). Deploy as a Worker with static assets.
 - **No `fetch` of its own:** the adapter's answers the site. A module that exports one stops the worker from starting, with a message naming it.
 - **`cloudflare:` modules** (`cloudflare:workers`, `cloudflare:email`) are the runtime's: the build leaves them out of the bundle.
+- **Types:** `ExportedHandler`, `ScheduledController`, `MessageBatch`, `WebSocketPair` and your bindings' `Env` come from `wrangler types`, which writes `worker-configuration.d.ts` from `wrangler.jsonc`: add it to `tsconfig.json`'s `include`, and run it again when the bindings change.
 - **Built as a server program:** it's written to `dist/server/cloudflare-worker.mjs` beside the page server, as an [`entries`](/reference/vite-plugin#entries) program is, so it shares the server's modules with it.
 
 #### A chat room
@@ -295,15 +296,15 @@ export class Room extends DurableObject {
 ```ts [src/pages/api/room/[name].ts]
 import { defineHandler, error } from 'clarusjs/server'
 
-export const GET = defineHandler(({ params, request, cookies, platform }) => {
+export const GET = defineHandler(({ params, request, locals, platform }) => {
   if (request.headers.get('upgrade') !== 'websocket') return error(426)
-  if (!cookies.get('session')) return error(401)
+  if (!locals.user) return error(401) // the session src/server.ts found, not the cookie's presence
   const { ROOM } = platform!.env
   return ROOM.get(ROOM.idFromName(params.name)).fetch(request)
 })
 ```
 
-Bind `ROOM` to the class in `wrangler.jsonc`, as `COUNTER` above. An upgrade is checked as a write is: one from another site gets a 403 before the endpoint runs. The page opens it with ``new WebSocket(`wss://${location.host}/api/room/lobby`)``.
+`locals.user` is who the [session](/guide/auth) says the visitor is, set by `src/server.ts`. Bind `ROOM` to the class in `wrangler.jsonc`, as `COUNTER` above. An upgrade is checked as a write is: one from another site gets a 403 before the endpoint runs. The page opens it with ``new WebSocket(`wss://${location.host}/api/room/lobby`)``.
 
 ## cPanel
 

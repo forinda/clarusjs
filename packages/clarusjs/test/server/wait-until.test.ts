@@ -25,6 +25,20 @@ test('Cloudflare: the work goes to ctx.waitUntil(), called on ctx', async () => 
   finish()
 })
 
+// clarusjs/server can be loaded twice (the app's import by name, the server entry's by path): the copy an endpoint
+// calls still finds the request's host
+test('a second copy of the module still hands the work to the host', async () => {
+  const path = '../../src/server/wait-until.ts?copy'
+  const copy = (await import(/* @vite-ignore */ path)) as typeof import('../../src/server/wait-until.ts')
+  const twice = createHandler({}, {
+    endpoints: { '/src/pages/api/later.ts': async () => ({ POST: () => { copy.waitUntil(work()); return new Response('ok') } }) },
+  } as never)
+  const ctx = { waitUntil: vi.fn() }
+  await twice.fetch(new Request('https://x.test/api/later', { method: 'POST' }), { env: {}, ctx } as Platform)
+  expect(ctx.waitUntil).toHaveBeenCalledOnce()
+  finish()
+})
+
 test('Netlify: the work goes to the function\'s context.waitUntil()', async () => {
   const context = { waitUntil: vi.fn() }
   await post({ context } as Platform)

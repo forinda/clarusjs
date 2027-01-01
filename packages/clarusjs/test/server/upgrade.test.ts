@@ -1,7 +1,7 @@
 // #2162: a WebSocket upgrade an endpoint returns (Cloudflare's WebSocketPair: a 101 carrying `webSocket`; Deno's
 // Deno.upgradeWebSocket(): a 101) reaches the host as that same Response. A copy loses the socket, and Node can't even
 // make a 101, so these stand in with a 200 carrying `webSocket`, as the handler tells an upgrade by either.
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { createHandler } from '../../src/server/handler.ts'
 
 const socket = { accept() {} }
@@ -50,6 +50,22 @@ test('an upgrade whose headers can\'t change keeps its socket, and its cookie is
   const r = await ask(locked, '/api/ws')
   expect(r).toBe(sent.at(-1))
   expect(String(heard[0])).toMatch(/cookie.*upgrade/i)
+})
+
+test('with no handleError hook, the lost cookie still reaches the log', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const locked = createHandler({}, {
+      endpoints: { '/src/pages/api/ws.ts': async () => ({ GET: ({ cookies }: any) => {
+        cookies.set('seen', '1')
+        const r = upgrade()
+        Object.defineProperty(r, 'headers', { value: new Proxy(new Headers(), { get: (t, k) => (k === 'append' || k === 'set' ? () => { throw new TypeError('immutable') } : Reflect.get(t, k).bind?.(t) ?? Reflect.get(t, k)) }) })
+        return r
+      } }) },
+    } as never)
+    await ask(locked, '/api/ws')
+    expect(log.mock.calls.map((c) => c.map(String).join(' ')).join('\n')).toMatch(/cookie.*upgrade/i)
+  } finally { log.mockRestore() }
 })
 
 // A browser opens a WebSocket from any page, with the visitor's cookies and no CORS check: the upgrade is checked as a

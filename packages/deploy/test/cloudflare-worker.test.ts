@@ -16,11 +16,13 @@ const build = async (files: Record<string, string>) => {
   const modules: Record<string, { type: 'esm'; contents: string }> = {}
   for (const file of readdirSync(modulesRoot, { recursive: true, encoding: 'utf8' })) if (/\.m?js$/.test(file)) modules[file.replaceAll('\\', '/')] = { type: 'esm', contents: readFileSync(resolve(modulesRoot, file), 'utf8') }
   const index = readFileSync(resolve(modulesRoot, 'index.js'), 'utf8')
+  // Bound only when the module exports them: a worker that fails to start then fails for its own reason
+  const objects = files['src/worker.ts']!.includes('class Counter')
   const mf = new Miniflare({ workers: [{ config: {
     name: 'site', compatibilityDate: '2025-09-01', compatibilityFlags: ['nodejs_compat'], manifest: { mainModule: 'index.js', modulesRoot, modules },
-    ...(files['src/worker.ts']!.includes('class Counter') && { exports: { Counter: { type: 'durable-object', storage: 'sqlite' }, Room: { type: 'durable-object', storage: 'sqlite' } } }),
+    ...(objects && { exports: { Counter: { type: 'durable-object', storage: 'sqlite' }, Room: { type: 'durable-object', storage: 'sqlite' } } }),
     ...(files['src/worker.ts']!.includes('async queue') && { triggers: [{ type: 'queue', name: 'jobs', maxBatchTimeout: 0 }] }),
-    env: { KV: { type: 'kv' }, JOBS: { type: 'queue', name: 'jobs' }, COUNTER: { type: 'durable-object', worker: 'site', exportName: 'Counter' }, ROOM: { type: 'durable-object', worker: 'site', exportName: 'Room' }, ASSETS: { type: 'fetcher', handler: () => new MfResponse('Not Found', { status: 404 }) } },
+    env: { KV: { type: 'kv' }, JOBS: { type: 'queue', name: 'jobs' }, ...(objects && { COUNTER: { type: 'durable-object', worker: 'site', exportName: 'Counter' }, ROOM: { type: 'durable-object', worker: 'site', exportName: 'Room' } }), ASSETS: { type: 'fetcher', handler: () => new MfResponse('Not Found', { status: 404 }) } },
   } }] })
   return Object.assign(mf, { index })
 }

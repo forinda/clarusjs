@@ -186,16 +186,20 @@ export const GET = defineHandler(({ request, cookies }) => {
 import { toRequest } from 'clarusjs/node'
 import site from './dist/server/index.mjs'
 
-// in the upgrade listener, once the path and origin are checked:
-if (request.method !== 'GET') return refuse(socket, '405 Method Not Allowed')
-// toRequest() throws at once for a request fetch can't carry (a bad Host): inside then(), so it's a 500 here, not
-// a rejection of this async listener, which would end the process
-const answer = await Promise.resolve()
-  .then(() => site.fetch(toRequest(request), { req: request }))
-  .catch(() => new Response(null, { status: 500 }))
-if (!answer.ok) return refuse(socket, `${answer.status} Refused`)
-const { visitor } = await answer.json()
-sockets.handleUpgrade(request, socket, head, (ws) => sockets.emit('connection', ws, request, visitor))
+// The listener above, now async: it waits for the site's answer
+server.on('upgrade', async (request, socket, head) => {
+  // …the path and origin checks, as above, then:
+  if (request.method !== 'GET') return refuse(socket, '405 Method Not Allowed')
+  // toRequest() throws at once for a request fetch can't carry (a bad Host): inside then(), so it's a 500 here, not
+  // a rejection of this async listener, which would end the process. ORIGIN: the public address behind a TLS proxy,
+  // as clarusjs serve and createMiddleware() read it, so the site's own origin check sees https://
+  const answer = await Promise.resolve()
+    .then(() => site.fetch(toRequest(request, { origin: process.env.ORIGIN }), { req: request }))
+    .catch(() => new Response(null, { status: 500 }))
+  if (!answer.ok) return refuse(socket, `${answer.status} Refused`)
+  const { visitor } = await answer.json()
+  sockets.handleUpgrade(request, socket, head, (ws) => sockets.emit('connection', ws, request, visitor))
+})
 ```
 
 The endpoint runs as any request does: through `handle()` and the guards, with the visitor's cookies, signed ones checked. An upgrade is checked as a write is, so one from another site gets a 403 there too, even without an `Origin` (cookies with nothing to say where they came from). Tested in `examples/hosts` (`startGated()` in `hosts/express.ts`).

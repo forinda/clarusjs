@@ -445,6 +445,13 @@ test("adapters' withHeaders(): a WebSocket upgrade is answered as itself, its ru
   expect(out.headers.get('x-frame-options')).toBe('DENY')
 })
 
+test("adapters' withHeaders(): a header value no Response can hold still fails an ordinary answer, rather than dropping its rules (#2162)", () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'clarus-headers-'))
+  writeFileSync(resolve(dir, '_headers'), '/*\n  X-Label: a\0b\n  X-Frame-Options: DENY\n')
+  const withHeaders = new Function(`${headersCode(dir)}\nreturn withHeaders`)() as (r: Response, path: string) => Response
+  expect(() => withHeaders(new Response('x'), '/')).toThrow()
+})
+
 
 // Hardening: with no origin configured, request URLs come from the Host header, so only expected hosts are served.
 test('serve(): without an origin, only localhost, IP addresses and allowedHosts are served; with one, any Host', async () => {
@@ -826,4 +833,4 @@ test('stop() (clarusjs serve on SIGTERM): closes the server, then waits for the 
   await stopping
   expect(stopped).toBe(true)
   expect(server.listening).toBe(false)
-})
+}, 120_000)

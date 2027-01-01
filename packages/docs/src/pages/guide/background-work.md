@@ -56,21 +56,37 @@ For work that should start at once, not at the next run, use the queue your host
 [pg-boss](https://github.com/timgit/pg-boss) keeps the queue in the Postgres you already run. The endpoint sends; a worker, a program of its own built with the site, takes the jobs:
 
 ```ts [src/server/queue.ts]
+import pg from 'pg'
 import { PgBoss } from 'pg-boss'
 
+export const db = new pg.Pool({ connectionString: process.env.DATABASE_URL })
 export const boss = new PgBoss(process.env.DATABASE_URL!)
 boss.on('error', console.error)
 export const ready = boss.start().then(() => boss.createQueue('welcome'))
 ```
 
+The endpoint writes the user and the job in one transaction: both are saved, or neither is.
+
 ```ts [src/pages/api/signup.ts]
 import { defineHandler, redirect } from 'clarusjs/server'
-import { boss, ready } from '../../server/queue.ts'
+import { boss, db, ready } from '../../server/queue.ts'
 
 export const POST = defineHandler(async ({ request }) => {
-  const user = await createUser(await request.formData())
+  const form = await request.formData()
   await ready
-  await boss.send('welcome', { userId: user.id }) // written down before the answer: nothing is lost
+  const client = await db.connect()
+  try {
+    await client.query('BEGIN')
+    const { rows: [user] } = await client.query('INSERT INTO users (email) VALUES ($1) RETURNING id', [form.get('email')])
+    // pg-boss writes the job through this transaction's connection
+    await boss.send('welcome', { userId: user.id }, { db: { executeSql: (text, values) => client.query(text, values) } })
+    await client.query('COMMIT')
+  } catch (err) {
+    await client.query('ROLLBACK')
+    throw err
+  } finally {
+    client.release()
+  }
   return redirect('/welcome')
 })
 ```
@@ -80,12 +96,12 @@ import { boss, ready } from '../server/queue.ts'
 import { sendWelcome } from '../server/users.ts'
 
 await ready
-await boss.work('welcome', async ([job]) => {
+await boss.work<{ userId: string }>('welcome', async ([job]) => {
   await sendWelcome(job!.data.userId) // a throw retries it
 })
 ```
 
-With `clarusjs({ entries: { worker: 'src/jobs/worker.ts' } })`, `vite build` writes it to `dist/server/worker.mjs`, built as the server is (see [`entries`](/reference/vite-plugin#entries)). Run it beside the site: `node dist/server/worker.mjs`, as a second process or container. A job that fails is retried, and `boss.send()` in a transaction of your own commits with the change that needs it.
+With `clarusjs({ entries: { worker: 'src/jobs/worker.ts' } })`, `vite build` writes it to `dist/server/worker.mjs`, built as the server is (see [`entries`](/reference/vite-plugin#entries)). Run it beside the site: `node dist/server/worker.mjs`, as a second process or container. A job that fails is retried.
 
 ### Cloudflare Queues
 
@@ -128,7 +144,9 @@ const workloads = new AsyncWorkloadsClient()
 
 export const POST = defineHandler(async ({ request }) => {
   const user = await createUser(await request.formData())
-  await workloads.send('welcome', { data: { userId: user.id } })
+  const { sendStatus } = await workloads.send('welcome', { data: { userId: user.id } })
+  // Not taken: say so, rather than promise an email that won't come (or write it to the jobs table to try again)
+  if (sendStatus !== 'succeeded') return redirect('/welcome?email=later')
   return redirect('/welcome')
 })
 ```

@@ -2102,7 +2102,9 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: P
         try {
           for (const header of out.values()) response.headers.append('set-cookie', await header)
         } catch {
-          await lost?.(new Error(`${new URL(request.url).pathname}: the cookies set while answering couldn't be written on its WebSocket upgrade, whose headers can't change`))
+          const err = new Error(`${new URL(request.url).pathname}: the cookies set while answering couldn't be written on its WebSocket upgrade, whose headers can't change`)
+          console.error(`[clarusjs] ${err.message}`) // in the log too: report() says nothing without a handleError hook
+          await lost?.(err)
         }
         return response
       }

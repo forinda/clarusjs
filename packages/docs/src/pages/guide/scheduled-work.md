@@ -229,7 +229,7 @@ export default {
 } satisfies ExportedHandler<Env>
 ```
 
-With `cloudflare({ worker: 'src/worker.ts' })` in `vite.config.ts` and `"triggers": { "crons": ["*/5 * * * *"] }` in `wrangler.jsonc`. The health endpoint still tells you when the runs stop.
+With `cloudflare({ worker: 'src/worker.ts' })` in `vite.config.ts` and `"triggers": { "crons": ["*/5 * * * *"] }` in `wrangler.jsonc`. `ScheduledController`, `ExecutionContext`, `ExportedHandler` and `Env` are the types `wrangler types` writes (see [the worker's types](/guide/deploy#the-workers-other-exports)). The health endpoint still tells you when the runs stop.
 
 On Pages, which has no Cron Triggers, deploy a small Worker of its own that calls the endpoint. Its `wrangler.toml` has `[triggers] crons = ["*/5 * * * *"]`, and `JOBS_KEY` as a secret (`wrangler secret put JOBS_KEY`):
 
