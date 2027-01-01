@@ -1,5 +1,5 @@
 // #2150: less made per render, the same pages. The comment mask builds nothing when nothing could read as a tag,
-// a @for array is copied by the engine's fast path, classValue() builds one list, and what depends only on the route
+// a @for array is copied by the engine's fast path, and what depends only on the route
 // (its folder chain, its guard files) or on a tag (its head key) is worked out once.
 import { expect, test } from 'vitest'
 import { createHandler, folderChain, maskComments, startsWithDoctype } from '../../src/server/handler.ts'
@@ -51,7 +51,7 @@ test('head tags are merged the same across responses: a key belongs to its respo
   }
 })
 
-test('classValue(): the same classes as before, from strings, arrays, objects and numbers', () => {
+test('classValue(): unchanged, from strings, arrays, objects and numbers', () => {
   expect(classValue(['a b', ['b', 'c'], { d: true, e: false, 'f g': 1 }, 0, 7, null, '', '  a  '])).toBe('a b c d f g 7')
   const inherited = Object.create({ up: true }) as Record<string, boolean>
   inherited.own = true
