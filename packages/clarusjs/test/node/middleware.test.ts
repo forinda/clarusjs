@@ -162,3 +162,29 @@ test('#1625 review: createListener() reads req.url as before, even mounted Expre
     expect([home.status, (await home.text()).includes('Home</h1>')]).toEqual([200, true])
   } finally { await close() }
 }, 120_000)
+
+// #2154: a cookie a middleware in front set on the Node response (a session middleware) goes out with the answer: that
+// answer is never public, whatever it said, as one that sets a cookie itself isn't (#1947)
+test('#2154: a Set-Cookie set on res before the middleware makes a public answer private', async () => {
+  const root = await built('/', {
+    'src/pages/api/public.ts': "export function GET() { return new Response('ok', { headers: { 'cache-control': 'public, max-age=60, s-maxage=600', 'cdn-cache-control': 'max-age=600' } }) }",
+    'src/pages/terms.tscl': '<h1>Terms</h1>',
+    'src/pages/terms.load.ts': "export function load({ cache }) { cache('public, max-age=60'); return {} }",
+  }, { '/terms': 'server' })
+  const site = await createMiddleware(root)
+  const server = createServer((req, res) => { res.setHeader('set-cookie', 'sid=1; HttpOnly'); void site(req, res, () => res.writeHead(404).end()) })
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  try {
+    const at = (path: string) => `http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`
+    const api = await fetch(at('/api/public'))
+    expect(api.headers.get('set-cookie')).toMatch(/^sid=1/)
+    expect(api.headers.get('cache-control')).toBe('private, max-age=60')
+    expect(api.headers.get('cdn-cache-control')).toBe(null)
+    const page = await fetch(at('/terms'))
+    expect(page.headers.get('set-cookie')).toMatch(/^sid=1/)
+    expect(page.headers.get('cache-control')).toBe('private, max-age=60')
+  } finally {
+    server.closeAllConnections()
+    await new Promise((done) => server.close(done))
+  }
+}, 120_000)

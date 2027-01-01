@@ -8,6 +8,7 @@ import { extname, resolve, sep } from 'node:path'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import { pathToFileURL } from 'node:url'
 import { basePath } from '../server/head.ts'
+import { privately } from '../server/private.ts'
 import { CACHE_RULE, canonical, headersFor, personal, readHeaders } from '../vite/headers.ts'
 import { alias, aliasTarget, isCopy, type Alias } from '../vite/one-url.ts'
 import { acceptsEncoding, bodyLimit, refused, requestUrl, send, sendRefusal, toRequest } from '../vite/node.ts'
@@ -353,7 +354,10 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
         const no = refused(req, most)
         if (no) return sendRefusal(res, no)
         // not a route's path: the 404 page itself, without matching a route (a static one's entries() mustn't run)
-        const response = await app.fetch(toRequest(req, { origin, limit: most, res }), owned ? { req, res } : { req, res, [Symbol.for('clarusjs.not-found')]: true })
+        const answer = await app.fetch(toRequest(req, { origin, limit: most, res }), owned ? { req, res } : { req, res, [Symbol.for('clarusjs.not-found')]: true })
+        // A cookie set on res before it (a session middleware in front, platform.res) goes out with the answer: never
+        // public then, as an answer setting one itself isn't (#2154)
+        const response = res.hasHeader('set-cookie') ? privately(answer, true, true) : answer
         withRules(res, pathname, response)
         // Compressed when it's text, not already encoded, and may be transformed (#2151)
         // (not a range: its offsets are of the bytes as they are)
