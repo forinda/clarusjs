@@ -2,7 +2,7 @@
 title: "clarusjs/testing"
 group: "APIs"
 order: 13
-description: "clarusjs/testing: render a component in a Vitest DOM environment, its islands attached as on a page, and check what it sends its parent; call a route's load(), endpoint or guard through the server's handler without a build."
+description: "clarusjs/testing: render a component with its islands attached, as on a page, and call a route's load(), endpoint or guard without a build."
 ---
 
 # clarusjs/testing {since=0.43.0}
