@@ -1,5 +1,6 @@
 import { modeFor, type ModeTable } from './modes.ts'
-import { privately } from './private.ts'
+import { isUpgrade, privately } from './private.ts'
+import { hosts } from './wait-until.ts'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { refIn, toBrowser, type Table } from '../runtime/server.ts'
 import { checkData, checkPage } from './data-check.ts'
@@ -283,7 +284,8 @@ export type Cookies = {
 
 /**
  * What the host passes with each request (#1613): on Cloudflare, the Worker's `env` (bindings: vars, secrets, R2, KV,
- * D1) and `ctx` (`waitUntil()`). Undefined on Node. Type it for your app by augmenting this interface:
+ * D1) and `ctx` (`waitUntil()`); on Netlify, the function's `context` (#2162); on Node, its `req` and `res`
+ * (NodePlatform). Type it for your app by augmenting this interface:
  * `declare module 'clarusjs/server' { interface Platform { env: Env } }`.
  * @stability stable
  * @see https://clarusjs.com/reference/server#platform
@@ -527,6 +529,7 @@ export type EndpointModule = Partial<Record<'GET' | 'HEAD' | 'POST' | 'PUT' | 'P
 }
 export { defineHandler, endpointSchemas, fail } from './endpoint.ts'
 export { eventStream, type EventStream, type ServerEvent } from './event-stream.ts'
+export { waitUntil } from './wait-until.ts'
 import { endpointSchemas, FAILED, problem, type Posted, type RouteParams } from './endpoint.ts'
 import { bodyLimit, SITE_LIMIT } from './body-limit.ts'
 import { folderOf, PAGES, type Folder } from './folders.ts'
@@ -1233,6 +1236,7 @@ export function createHandler(
       const jar = cookieJar(request, options.dev === true)
       const locals = {} as Locals
       provide(locals, { request, cookies: jar.cookies, ...(platform && { platform }) })
+      hosts.set(locals, { platform, report: (err) => report(err, request, locals) })
       return withLocals(locals, () => answerRequest(request, platform, jar, locals))
     },
   }
@@ -1240,6 +1244,7 @@ export function createHandler(
   async function answerRequest(request: Request, platform: Platform | undefined, jar: ReturnType<typeof cookieJar>, locals: Locals): Promise<Response> {
     {
       if (platform) platforms.set(request, platform)
+      const apply = (response: Response) => jar.apply(response, (err) => report(err, request, locals))
       // Signed cookies checked before anything reads them (#896·3)
       await jar.ready
       // Whether the answer depends on the visitor: then it is private, no-store unless it sets its own Cache-Control.
@@ -1275,7 +1280,7 @@ export function createHandler(
           drop()
           await report(err, request, locals)
           if (options.dev) throw err
-          return await jar.apply(failure(`src/server.ts: handle() failed: ${(err as Error)?.message ?? err}`, err))
+          return await apply(failure(`src/server.ts: handle() failed: ${(err as Error)?.message ?? err}`, err))
         }
         // A Response of handle()'s own (a copy of the resolved one included) may be the visitor's: private. The
         // resolved Response itself is as private as the answer was.
@@ -1287,11 +1292,11 @@ export function createHandler(
           if (g.__clPrerender && early !== answered) g.__clAnswered = ['handle() in src/server.ts', routeOf(request.url).path]
           // resolve()'s own answer has had its error() turned into a page already (or left plain): not again.
           const own = early === answered ? early : watched(early, 'src/server.ts: handle()', (err) => report(err, request, locals))
-          const response = await jar.apply(own === answered ? own : await errorAnswer(own, request, jar.cookies, locals, visitor))
+          const response = await apply(own === answered ? own : await errorAnswer(own, request, jar.cookies, locals, visitor))
           return privately(response, early !== answered || visitor.only || response.headers.has('set-cookie'))
         }
       }
-      const response = await jar.apply(await resolve())
+      const response = await apply(await resolve())
       return privately(response, visitor.only || response.headers.has('set-cookie'))
     }
   }
@@ -1982,7 +1987,7 @@ const keyOf = (secret: string) => {
 const signed = (name: string, value: string) => new TextEncoder().encode(`${name}=${value}`)
 
 /** The request's cookies, and `apply(response)`: the response with a Set-Cookie for each cookie set or deleted. */
-function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: Promise<void>; apply(response: Response): Promise<Response> } {
+function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: Promise<void>; apply(response: Response, lost?: (err: Error) => Promise<void>): Promise<Response> } {
   const incoming = new Map<string, string>()
   for (const part of (request.headers.get('cookie') ?? '').split(';')) {
     const at = part.indexOf('=')
@@ -2089,9 +2094,18 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; ready: P
       },
     },
     ready,
-    async apply(response) {
+    async apply(response, lost) {
       sent = true
       if (!out.size) return response
+      // An upgrade keeps its socket only as itself (#2162): its cookies go on its own headers, when they can change
+      if (isUpgrade(response)) {
+        try {
+          for (const header of out.values()) response.headers.append('set-cookie', await header)
+        } catch {
+          await lost?.(new Error(`${new URL(request.url).pathname}: the cookies set while answering couldn't be written on its WebSocket upgrade, whose headers can't change`))
+        }
+        return response
+      }
       const headers = new Headers(response.headers) // a redirect's headers are immutable: copy them
       for (const header of out.values()) headers.append('set-cookie', await header)
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
@@ -2247,12 +2261,15 @@ function watched(response: Response, what: string, report: (err: unknown) => Pro
  */
 function refusedWrite(file: string, mod: EndpointModule, request: Request, options: { site?: SiteOptions; csrf?: { trustedOrigins?: string[] }; dev?: boolean }, anyMethod = false): Response | undefined {
   const method = request.method.toUpperCase()
+  // A WebSocket upgrade is a GET a browser sends from any page, with the visitor's cookies and no CORS check: it's
+  // checked as a write is (#2162), so another site can't reach the visitor's session through it
+  const upgrade = request.headers.get('upgrade')?.toLowerCase() === 'websocket'
   // anyMethod (#2127 review): before around hooks, a write with no handler is refused too, not only after them (a 405)
-  if (SAFE.has(method) || mod.csrf === false || (!anyMethod && !handlerFor(mod, method))) return undefined
+  if ((SAFE.has(method) && !upgrade) || mod.csrf === false || (!anyMethod && !handlerFor(mod, method))) return undefined
   if (sameOrigin(request, options.site?.url, options.csrf?.trustedOrigins)) return undefined
   if (options.dev) {
     const why = request.headers.has('origin') || request.headers.has('referer') ? 'it came from another site' : 'it sent cookies with no Origin or Referer to tell where it came from'
-    console.warn(`[clarusjs] ${method} ${new URL(request.url).pathname} (${file}) was refused as a cross-site write (403): ${why}. A browser sends Origin; a script or curl sends Origin or Referer itself, or the endpoint opts out with export const csrf = false (https://clarusjs.com/reference/server#endpoints)`)
+    console.warn(`[clarusjs] ${method} ${new URL(request.url).pathname} (${file}) was refused as a cross-site ${upgrade ? 'WebSocket upgrade' : 'write'} (403): ${why}. A browser sends Origin; a script or curl sends Origin or Referer itself, or the endpoint opts out with export const csrf = false (https://clarusjs.com/reference/server#endpoints)`)
   }
   return new Response('Forbidden: cross-site request', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8' } })
 }

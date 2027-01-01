@@ -114,7 +114,7 @@ program
     const hosts = options.allowedHosts
     const allowedHosts = hosts === undefined ? undefined : hosts === '*' || hosts === 'true' ? true : hosts.split(',')
     // A setup error (no build yet, a bad BODY_LIMIT) is a message, not an unhandled rejection's stack.
-    const { serve } = await import('../node/serve.ts')
+    const { serve, stop } = await import('../node/serve.ts')
     // Named as given (--port 0.5, not NaN) when it isn't a whole number; serve() checks the range (#2004 review)
     if (options.port !== undefined && !/^\d+$/.test(options.port)) {
       console.error(`clarusjs serve: port ${JSON.stringify(options.port)} is not a port: a whole number from 0 to 65535`)
@@ -126,8 +126,8 @@ program
     if (!server) return
     const address = server.address()
     console.log(`clarusjs: serving ${dir} at http://${typeof address === 'object' && address ? `${address.address === '0.0.0.0' ? 'localhost' : address.address}:${address.port}` : address}/`)
-    // A container stops with SIGTERM: finish the requests in flight, then exit.
-    for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => server.close(() => process.exit(0)))
+    // A container stops with SIGTERM: finish the requests in flight and the waitUntil() work still going, then exit.
+    for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => void stop(server).then(() => process.exit(0)))
   })
 
 program.parse()

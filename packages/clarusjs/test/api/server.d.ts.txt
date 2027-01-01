@@ -248,6 +248,9 @@ export type StandardSchemaV1<I = unknown, O = I> = {
 // useLocals
 export declare function useLocals(): Locals;
 
+// waitUntil
+export declare function waitUntil(promise: Promise<unknown>): void;
+
 // Env (not exported here, reached from the exports above)
 type Env = Record<string, any>;
 

@@ -58,6 +58,8 @@ export function useLocals(): Locals {
 
 // ponytail: a Response body pulled after the endpoint returned (a ReadableStream's pull()) runs outside the request,
 // where useLocals() throws; read what it needs before returning. AsyncLocalStorage.snapshot() around reads if asked.
+/** @internal The current request's locals; undefined outside a request. */
+export const currentLocals = (): Locals | undefined => current.getStore()
 /** @internal Runs `fn` with `locals` as the current request's. */
 export const withLocals = <T>(locals: Locals, fn: () => T): T => current.run(locals, fn)
 

@@ -1,7 +1,7 @@
 ---
 title: "Emails"
 group: "Server & APIs"
-order: 10
+order: 11
 description: "Write an email as a .tscl view, render it as a whole document with its CSS using renderDocument(), inline the CSS with juice, and send it from server code."
 ---
 

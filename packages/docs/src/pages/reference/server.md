@@ -97,7 +97,7 @@ export async function load({ params, status }: LoadContext) {
 
 ## platform {since=0.29.0}
 
-What the host passes with the request, to a `load()`, a [guard](#guard) and an [endpoint](#endpoints): on [Cloudflare](/guide/deploy#cloudflare), the Worker's `env` (its bindings: variables, secrets, R2 buckets, KV, D1) and `ctx` (`waitUntil()`). Undefined on Node, where `process.env` holds the variables and services are reached by their SDKs.
+What the host passes with the request, to a `load()`, a [guard](#guard) and an [endpoint](#endpoints): on [Cloudflare](/guide/deploy#cloudflare), the Worker's `env` (its bindings: variables, secrets, R2 buckets, KV, D1) and `ctx` (`waitUntil()`); on [Netlify](/guide/deploy#netlify), the function's `context` (`geo`, `site`, `waitUntil()`) {since=0.46.0}; on Node (`clarusjs serve`, your own server), its request and response (`req`, `res`). Elsewhere it's undefined: `process.env` holds the variables, and services are reached by their SDKs.
 
 ::: code-group handler
 ```ts [defineHandler()]
@@ -357,6 +357,7 @@ export const csrf = false
 export const POST: RequestHandler = async ({ request }) => { /* verify the signature first */ }
 ```
 - **Methods:** `HEAD` uses `GET`'s handler without the body. Any other method a file doesn't export gets 405, with an `Allow` header listing those it does, unless it exports `fallback` (below). `OPTIONS` without a handler of its own gets 204 with the same `Allow` {since=0.43.1}. CORS isn't built in: answer a preflight with an `OPTIONS` export, or in a hook.
+- **A WebSocket upgrade is sent as it is** {since=0.46.0}: a `101` answer (`Deno.upgradeWebSocket()`), or one carrying its socket (Cloudflare's `WebSocketPair`), is never copied on its way out, so it keeps its socket. Cookies set while answering, and the site's [headers](/reference/vite-plugin#headers) on Cloudflare, are written on its own headers; when those can't change, the cookies are reported to [`handleError()`](#handleerror) instead. An upgrade is checked as a write is: a browser opens a WebSocket from any page, with the visitor's cookies and no CORS check, so one from another site gets a 403 (`csrf.trustedOrigins` and `export const csrf = false` apply as for writes).
 
 ### prerender {since=0.41.0}
 
@@ -591,6 +592,33 @@ export const GET: RequestHandler = () =>
 
 - **Nothing holds events back:** the answer is `Cache-Control: no-cache, no-transform` (a CDN or proxy neither caches nor compresses it) and `X-Accel-Buffering: no` (nginx sends each event as it comes).
 - **Serverless hosts limit how long a function runs.** A stream that should last longer than that ends there; `EventSource` reconnects on its own, with `Last-Event-ID` set to the last `id` you sent.
+
+## waitUntil() {since=0.46.0}
+
+```ts
+function waitUntil(promise: Promise<unknown>): void
+```
+
+Keeps `promise` going after the answer is sent, instead of holding the answer for it. See [Background work](/guide/background-work).
+
+```ts
+// src/pages/api/signup.ts
+import { defineHandler, redirect, waitUntil } from 'clarusjs/server'
+
+export const POST = defineHandler(async ({ request }) => {
+  const user = await createUser(await request.formData())
+  waitUntil(sendWelcome(user))
+  return redirect('/welcome')
+})
+```
+
+### Caveats
+
+- **Experimental:** its name and shape may still change in a minor version.
+- **Each host keeps it its own way:** Cloudflare's `ctx.waitUntil()`, Netlify's `context.waitUntil()`, Vercel's request context. On Node the process keeps it, and `clarusjs serve` waits for it on `SIGTERM` before it exits.
+- **A failure goes to [`handleError()`](#handleerror)** and the log; the answer has gone out.
+- **Best effort:** a crash, a deploy or the host's time limit can cut it off. Work that must happen belongs in a queue.
+- **Not a Promise:** a `TypeError`.
 
 ## fail() {since=0.38.0}
 
