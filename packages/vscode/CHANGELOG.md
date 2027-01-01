@@ -1,8 +1,9 @@
 # clarusjs for VS Code
 
-## Unreleased
+## 0.12.0
 
-- A page's or a component's `.load.ts` that re-exports `load` with `export * from './data.ts'` is checked as one that exports it by name: what it returns is typed against the inputs (#2155).
+- `clarusjs check` reads a `.load.ts` that re-exports `load` with `export * from './data.ts'` as one that exports it by name: what it returns is typed against the inputs (#2155).
+- `clarusjs check` reports a layout's or a component's `load()` that can return a `Response` (`error(404)`, `redirect()`), in its `.load.ts`: only a page's own `load()` answers a request (#2145).
 - The bundled compiler marks each `<icon>`'s `<svg>` with `data-icon="set:name"`, so the preview and the check see the same HTML as the build (#2137).
 - Hovering over an `<icon>` whose Iconify alias flips or rotates it previews it as drawn, where it showed nothing before; the bundled compiler draws those aliases instead of refusing them (#2137).
 - An `<icon [map]>` may name a map imported from a module (#2135): the editor reads the module as it is saved, checks `[name]` against its keys, and reports a missing export at the tag.
