@@ -117,6 +117,32 @@ test('#31: what load() returns is checked against the page inputs', () => {
   ])
 })
 
+// #2145: a layout's or a component's load() can't answer a request (the server says so only when the page under it
+// has no load() of its own, a 500): check says so where the load() is, whatever page uses it
+test('#2145: a layout\'s or a component\'s load() that can return a Response is an error in its .load.ts', () => {
+  const root = project({
+    'src/pages/members/+layout.tscl': '<slot />\n',
+    'src/pages/members/+layout.load.ts': 'export function load() {\n  return new Response(null, { status: 404 })\n}\n',
+    'src/pages/members/prose.tscl': '<p>Prose</p>\n',
+    // a page's own load() may answer: no error
+    'src/pages/members/with-load.tscl': '@input name: string = ""\n<p>{{ name }}</p>\n',
+    'src/pages/members/with-load.load.ts': 'export function load() {\n  return new Response(null, { status: 404 })\n}\n',
+    'src/components/card.tscl': '@input title: string\n<p>{{ title }}</p>\n',
+    'src/components/card.load.ts': '// the card\'s data\nexport async function load(): Promise<{ title: string } | Response> {\n  return { title: "x" }\n}\n',
+    // one that returns only its inputs (or any, which says nothing) passes
+    'src/components/badge.tscl': '@input label: string\n<b>{{ label }}</b>\n',
+    'src/components/badge.load.ts': 'export const load = (): any => ({ label: "x" })\n',
+    // a type of its own named Response (review): not the HTTP one
+    'src/components/quote.tscl': '<script lang="ts">\ntype Response = { title: string }\nconst { title } = defProps<Response>()\n</script>\n<p>{{ title }}</p>\n',
+    'src/components/quote.load.ts': 'export function load() {\n  return { title: "ok" }\n}\n',
+  })
+  const { diagnostics } = check({ root, typescript })
+  expect(diagnostics).toEqual([
+    { file: 'src/components/card.load.ts', line: 2, column: 1, severity: 'error', code: 'clarus', message: "a component's load() may only return its inputs, never a Response: to answer a request (error(), redirect()), use a +guard.ts in the page's folder" },
+    { file: 'src/pages/members/+layout.load.ts', line: 1, column: 1, severity: 'error', code: 'clarus', message: "a layout's load() may only return its inputs, never a Response: to answer a request (error(), redirect()), use a +guard.ts in its folder" },
+  ])
+})
+
 test('#1800: the forms guide\'s "Errors on the page" sample passes: posted typed with Posted<V>', () => {
   const page = [
     '<script lang="ts">',
