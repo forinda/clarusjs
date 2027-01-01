@@ -10,14 +10,21 @@
  * @internal
  */
 export function privately(response: Response, personal: boolean, cookie = response.headers.has('set-cookie')): Response {
-  const own = response.headers.get('cache-control')
-  let cc = personal && own === null ? 'private, no-store' : undefined
-  const ds = own?.split(',').map((d) => d.trim()).filter(Boolean) ?? []
-  if (cookie && own !== null && !ds.some((d) => /^(private|no-store)$/i.test(d))) cc = ['private', ...ds.filter((d) => !/^(public|s-maxage\s*=.*)$/i.test(d))].join(', ')
-  const edge = cookie ? [...response.headers.keys()].filter((h) => /^((\w+-)?cdn-cache-control|surrogate-control)$/.test(h)) : []
+  const cc = privateCache(response.headers.get('cache-control'), personal, cookie)
+  const edge = cookie ? [...response.headers.keys()].filter((h) => EDGE.test(h)) : []
   if (cc === undefined && !edge.length) return response
   const headers = new Headers(response.headers) // a redirect's headers are immutable: copy them
   if (cc !== undefined) headers.set('cache-control', cc)
   for (const h of edge) headers.delete(h)
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+}
+
+/** A CDN's own cache header, which overrides Cache-Control there. @internal */
+export const EDGE = /^((\w+-)?cdn-cache-control|surrogate-control)$/i
+
+/** The Cache-Control privately() gives for `own` (undefined: leave it). @internal */
+export function privateCache(own: string | null, personal: boolean, cookie: boolean): string | undefined {
+  if (own === null) return personal ? 'private, no-store' : undefined
+  const ds = own.split(',').map((d) => d.trim()).filter(Boolean)
+  return cookie && !ds.some((d) => /^(private|no-store)$/i.test(d)) ? ['private', ...ds.filter((d) => !/^(public|s-maxage\s*=.*)$/i.test(d))].join(', ') : undefined
 }

@@ -188,3 +188,36 @@ test('#2154: a Set-Cookie set on res before the middleware makes a public answer
     await new Promise((done) => server.close(done))
   }
 }, 120_000)
+
+// #2154 review: the cookie set when the headers go out (express-session's on-headers hook) counts too; and a CDN's own
+// cache header a middleware in front put on res is taken off when a cookie goes out
+test('#2154: a cookie set as the headers are written, or beside a CDN cache header on res, still makes the answer private', async () => {
+  const root = await built('/', {
+    'src/pages/api/public.ts': "export function GET() { return new Response('ok', { headers: { 'cache-control': 'public, max-age=60' } }) }",
+  })
+  const site = await createMiddleware(root)
+  const server = createServer((req, res) => {
+    if (req.url!.includes('late')) {
+      const writeHead = res.writeHead
+      res.writeHead = function (this: typeof res, ...args: Parameters<typeof res.writeHead>) { this.setHeader('set-cookie', 'sid=2'); return writeHead.apply(this, args) } as typeof res.writeHead
+      req.url = '/api/public'
+    } else {
+      res.setHeader('set-cookie', 'sid=1')
+      res.setHeader('cdn-cache-control', 'max-age=600')
+    }
+    void site(req, res, () => res.writeHead(404).end())
+  })
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  try {
+    const at = (path: string) => `http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`
+    const late = await fetch(at('/late'))
+    expect(late.headers.get('set-cookie')).toBe('sid=2')
+    expect(late.headers.get('cache-control')).toBe('private, max-age=60')
+    const edge = await fetch(at('/api/public'))
+    expect(edge.headers.get('cache-control')).toBe('private, max-age=60')
+    expect(edge.headers.get('cdn-cache-control')).toBe(null)
+  } finally {
+    server.closeAllConnections()
+    await new Promise((done) => server.close(done))
+  }
+}, 120_000)

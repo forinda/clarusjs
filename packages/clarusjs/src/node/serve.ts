@@ -8,7 +8,7 @@ import { extname, resolve, sep } from 'node:path'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import { pathToFileURL } from 'node:url'
 import { basePath } from '../server/head.ts'
-import { privately } from '../server/private.ts'
+import { EDGE, privateCache } from '../server/private.ts'
 import { CACHE_RULE, canonical, headersFor, personal, readHeaders } from '../vite/headers.ts'
 import { alias, aliasTarget, isCopy, type Alias } from '../vite/one-url.ts'
 import { acceptsEncoding, bodyLimit, refused, requestUrl, send, sendRefusal, toRequest } from '../vite/node.ts'
@@ -63,6 +63,26 @@ const varies = (res: ServerResponse) => {
 const mayPack = (res: ServerResponse, response?: Response) => {
   const header = (name: string) => response?.headers.get(name) ?? res.getHeader(name)
   return header('content-encoding') == null && !/no-transform/i.test(String(header('cache-control') ?? ''))
+}
+/**
+ * #2154: a cookie set on res (by a session middleware in front, before the answer or as its headers are written, as
+ * express-session does, or through platform.res) goes out with the answer, so the answer is never public: checked each
+ * time a cookie or a cache header is set, until the headers are sent, whatever order the hooks run in.
+ */
+function kept(res: ServerResponse): void {
+  const set = res.setHeader.bind(res)
+  const check = () => {
+    if (!res.hasHeader('set-cookie') || res.headersSent) return
+    const own = res.getHeader('cache-control')
+    const cc = privateCache(own === undefined ? null : String(own), true, true)
+    if (cc !== undefined) set('cache-control', cc)
+    for (const h of res.getHeaderNames()) if (EDGE.test(h)) res.removeHeader(h)
+  }
+  const watch = (name: string) => /^(set-cookie|cache-control)$/i.test(name) || EDGE.test(name)
+  res.setHeader = ((name: string, value: never) => { set(name, value); if (watch(name)) check(); return res }) as typeof res.setHeader
+  const append = res.appendHeader?.bind(res)
+  if (append) res.appendHeader = ((name: string, value: never) => { append(name, value); if (watch(name)) check(); return res }) as typeof res.appendHeader
+  check()
 }
 // br, else gzip, as the request accepts
 const encodingFor = (req: IncomingMessage): 'br' | 'gzip' | undefined => {
@@ -354,10 +374,8 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
         const no = refused(req, most)
         if (no) return sendRefusal(res, no)
         // not a route's path: the 404 page itself, without matching a route (a static one's entries() mustn't run)
-        const answer = await app.fetch(toRequest(req, { origin, limit: most, res }), owned ? { req, res } : { req, res, [Symbol.for('clarusjs.not-found')]: true })
-        // A cookie set on res before it (a session middleware in front, platform.res) goes out with the answer: never
-        // public then, as an answer setting one itself isn't (#2154)
-        const response = res.hasHeader('set-cookie') ? privately(answer, true, true) : answer
+        const response = await app.fetch(toRequest(req, { origin, limit: most, res }), owned ? { req, res } : { req, res, [Symbol.for('clarusjs.not-found')]: true })
+        kept(res)
         withRules(res, pathname, response)
         // Compressed when it's text, not already encoded, and may be transformed (#2151)
         // (not a range: its offsets are of the bytes as they are)
