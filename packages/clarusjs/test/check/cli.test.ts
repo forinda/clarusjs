@@ -143,6 +143,26 @@ test('#2145: a layout\'s or a component\'s load() that can return a Response is 
   ])
 })
 
+// #2155 review: a load() that a .load.ts re-exports with `export *` is checked as a named one is
+test('#2155: a load() re-exported with export * is checked: a page\'s against its inputs, a component\'s for a Response', () => {
+  const root = project({
+    'src/pages/count.tscl': '@input n: number = 0\n<p>{{ n }}</p>\n',
+    'src/pages/count.load.ts': "export * from '../data/count.ts'\n",
+    'src/data/count.ts': 'export function load() {\n  return { n: "not a number" }\n}\n',
+    'src/components/card.tscl': '@input title: string\n<p>{{ title }}</p>\n',
+    'src/components/card.load.ts': "// the card's data\nexport * from './card-data.ts'\n",
+    'src/components/card-data.ts': "export * from './card-data-load.ts'\n", // two deep
+    'src/components/card-data-load.ts': 'export function load(): { title: string } | Response {\n  return { title: "x" }\n}\n',
+    // a module that re-exports no load (or only a namespace) has no loader: nothing generated imports one
+    'src/pages/plain.tscl': '<p>Plain</p>\n',
+    'src/pages/plain.load.ts': "export * from '../data/other.ts'\nexport * as more from '../data/count.ts'\n",
+    'src/data/other.ts': 'export const answer = 42\n',
+  })
+  const { diagnostics } = check({ root, typescript })
+  expect(diagnostics.map((d) => `${d.file}:${d.line}`)).toEqual(['src/components/card.load.ts:2', expect.stringMatching(/^src\/pages\/count\./)])
+  expect(diagnostics[0]!.message).toMatch(/never a Response/)
+})
+
 test('#1800: the forms guide\'s "Errors on the page" sample passes: posted typed with Posted<V>', () => {
   const page = [
     '<script lang="ts">',

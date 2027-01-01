@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A page's or a component's `.load.ts` that re-exports `load` with `export * from './data.ts'` is checked as one that exports it by name: what it returns is typed against the inputs (#2155).
 - The bundled compiler marks each `<icon>`'s `<svg>` with `data-icon="set:name"`, so the preview and the check see the same HTML as the build (#2137).
 - Hovering over an `<icon>` whose Iconify alias flips or rotates it previews it as drawn, where it showed nothing before; the bundled compiler draws those aliases instead of refusing them (#2137).
 - An `<icon [map]>` may name a map imported from a module (#2135): the editor reads the module as it is saved, checks `[name]` against its keys, and reports a missing export at the tag.

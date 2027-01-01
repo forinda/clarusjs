@@ -106,17 +106,38 @@ function inSource(original: string, converted: string, offset: number): number |
 /** A page's .load.ts that exports load(), as an import specifier: what it returns is checked against the inputs. */
 export function loaderOf(path: string): string | undefined {
   const loaderPath = path.replace(/\.[^./]+$/, '.load.ts')
-  const code = existsSync(loaderPath) ? readFileSync(loaderPath, 'utf8') : ''
-  const hasLoad = /export\s+(async\s+)?function\s+load\b|export\s+(const|let)\s+load\b/.test(code)
-    || [...code.matchAll(/export\s*\{([^}]*)\}/g)].some((m) => m[1]!.split(',').some((s) => /^(?:[\w$]+\s+as\s+)?load$/.test(s.trim())))
-  return hasLoad ? `./${basename(loaderPath)}` : undefined
+  return exportsLoad(loaderPath) ? `./${basename(loaderPath)}` : undefined
+}
+
+const OWN_LOAD = /export\s+(async\s+)?function\s+load\b|export\s+(const|let)\s+load\b/
+const WILDCARD = /export\s*\*\s*from\s*(['"])([^'"]+)\1/g // `export * as ns from` doesn't match: no `from` after `*`
+
+/**
+ * Whether a module exports load(): its own, a named re-export, or one that `export * from` brings in (#2155), followed
+ * through relative modules. ponytail: a package's `export *` (a bare specifier) isn't followed; read its resolved file
+ * through TypeScript if a loader ever comes from one.
+ */
+function exportsLoad(file: string, seen = new Set<string>()): boolean {
+  if (seen.has(file) || !existsSync(file)) return false
+  seen.add(file)
+  const code = readFileSync(file, 'utf8')
+  if (OWN_LOAD.test(code)) return true
+  if ([...code.matchAll(/export\s*\{([^}]*)\}/g)].some((m) => m[1]!.split(',').some((s) => /^(?:[\w$]+\s+as\s+)?load$/.test(s.trim())))) return true
+  return [...code.matchAll(WILDCARD)].some(([, , from]) => {
+    if (!from!.startsWith('.')) return false
+    const base = resolve(dirname(file), from!)
+    const candidates = [base, base.replace(/\.(m?)js$/, '.$1ts'), `${base}.ts`, resolve(base, 'index.ts')]
+    const found = candidates.find((c) => /\.m?ts$/.test(c) && existsSync(c))
+    return !!found && exportsLoad(found, seen)
+  })
 }
 
 /** #2145: the error for a layout's or a component's load() that may return a Response, where its load is exported. */
 function answerAt(root: string, path: string): Diagnostic {
   const file = path.replace(/\.[^./]+$/, '.load.ts')
   const code = readFileSync(file, 'utf8')
-  const at = /export\s+(async\s+)?function\s+load\b|export\s+(const|let)\s+load\b|export\s*\{[^}]*\bload\b/.exec(code)?.index ?? 0
+  // its own load, a named re-export, else the export * that brings it in (#2155)
+  const at = /export\s+(async\s+)?function\s+load\b|export\s+(const|let)\s+load\b|export\s*\{[^}]*\bload\b/.exec(code)?.index ?? /export\s*\*\s*from/.exec(code)?.index ?? 0
   const before = code.slice(0, at).split('\n')
   const layout = /[\\/]\+layout\.tscl$/.test(path)
   return {
