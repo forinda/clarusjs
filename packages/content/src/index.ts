@@ -177,6 +177,8 @@ function frontmatterJson(data: Record<string, unknown>, rel: string): string {
  * The frontmatter's YAML as an object (#2051): an error naming the page and the line in it (as `clarusjs check`
  * places it) when it doesn't parse, or when it is a value or a list rather than key: value lines. None is {}.
  */
+const safe = <T>(f: () => T): T | undefined => { try { return f() } catch { return undefined } }
+
 function frontmatterOf(yaml: string | undefined, file: string, root: string): Record<string, unknown> {
   const rel = relative(root, file).split(sep).join('/')
   const fail = (line: number, column: number, message: string): never => { throw Object.assign(new Error(`${rel}:${line}:${column} ${message}`), { line, column }) }
@@ -185,8 +187,17 @@ function frontmatterOf(yaml: string | undefined, file: string, root: string): Re
     data = yaml ? parseYaml(yaml) : null
   } catch (err) {
     const pos = (err as { linePos?: { line: number; col: number }[] }).linePos?.[0]
+    // The YAML's own "at line 2, column 14" counts inside the frontmatter: the page's line is one more, said in front
+    let message = String((err as Error).message).split('\n')[0]!.replace(/ at line \d+, column \d+:?$/, '')
+    // `description: Voice: something`: a plain value can't hold ": " (YAML reads a new key); say how to write it
+    // A plain key only (a quoted one keeps YAML's message); a ` #` comment stays outside the quotes (#2164 review)
+    const entry = /^\s*([\w$][\w$.-]*):\s+(.*?\S)(\s+#.*)?\s*$/.exec((yaml ?? '').split(/\r?\n/)[(pos?.line ?? 1) - 1] ?? '')
+    if ((err as { code?: string }).code === 'BLOCK_AS_IMPLICIT_KEY' && entry && /:(\s|$)/.test(entry[2]!)) {
+      const fix = `${entry[1]}: ${JSON.stringify(entry[2])}${entry[3] ?? ''}`
+      if (safe(() => parseYaml(fix))?.[entry[1]!] === entry[2]) message = `${entry[1]}'s value holds a colon that YAML reads as a new key: put the value in quotes, ${fix}`
+    }
     // The YAML's line 1 is the page's line 2 (after the opening ---)
-    fail((pos?.line ?? 1) + 1, pos?.col ?? 1, `invalid frontmatter: ${String((err as Error).message).split('\n')[0]}`)
+    fail((pos?.line ?? 1) + 1, pos?.col ?? 1, `invalid frontmatter: ${message}`)
   }
   if (data === null || data === undefined) return {}
   if (typeof data !== 'object' || Array.isArray(data)) fail(2, 1, `the frontmatter is ${Array.isArray(data) ? 'a list' : `a ${typeof data}`}, not key: value lines (title: My page)`)

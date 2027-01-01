@@ -33,12 +33,13 @@ Name an icon as `set:name`:
 That compiles to plain HTML:
 
 ```html
-<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true">…</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" data-icon="lucide:rocket" aria-hidden="true">…</svg>
 ```
 
 - **Size:** 1em high, with the width in proportion, so an icon matches the text around it. Set `width` or `height` to change it, or `font-size` on a parent.
 - **Colour:** most sets draw with `currentColor`, so an icon takes the colour of its text.
 - **Attributes:** `class`, `style`, `data-*` and bound attributes pass through to the `<svg>`, as on any element.
+- **Which icon it is** {since=0.46.0}: `data-icon` names it, to style or test by: `svg[data-icon]` for every icon, `[data-icon="lucide:rocket"]` for one. Write your own `data-icon` to replace it.
 - **Aliases:** a set's other names for an icon work as the icon does.
 - **Flipped and rotated aliases** {since=0.46.0}. An alias that flips or rotates its icon is drawn with the transform, as Iconify draws it.
 

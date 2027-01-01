@@ -158,7 +158,7 @@ test('every sidebar link lands on a page, and the edit link points at its source
   await page.goto('/guide/what-is-clarusjs')
   for (const section of docSections) {
     await page.goto(section.href)
-    const hrefs = await page.locator('.td-sidebar details[data-group] ul a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!))
+    const hrefs = await page.locator('.td-sidebar :is(details[data-group] ul, ul[data-flat]) a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!))
     expect(hrefs).toEqual(section.groups.flatMap((g) => pagesIn(g.items).map((i) => i.href)))
   }
   await page.goto('/guide/lists')
@@ -2117,6 +2117,13 @@ test('JSON-LD: the site WebSite entry and a TechArticle per page, as valid JSON'
   await expect(page.locator('meta[property="og:type"]')).toHaveAttribute('content', 'website')
   await page.goto('/repl') // a tool page (#1844 review)
   await expect(page.locator('meta[property="og:type"]')).toHaveAttribute('content', 'website')
+  // #2166: the playground describes itself with schema(), a type with no helper: in the head, as valid JSON
+  const app = await page.locator('head script[type="application/ld+json"]').evaluateAll((els) => els.map((e) => JSON.parse(e.textContent!)).find((d) => d['@type'] === 'WebApplication'))
+  expect(app).toEqual({
+    '@context': 'https://schema.org', '@type': 'WebApplication', name: 'clarusjs playground', url: 'https://clarusjs.com/repl',
+    applicationCategory: 'DeveloperApplication', operatingSystem: 'Any (in the browser)', isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
+  })
 })
 
 test('canonical URL and social cards from site.url; the card image exists', async ({ page, request }) => {
@@ -3514,6 +3521,11 @@ test('icons: <icon> is inline SVG, 1em high, hidden from screen readers, with no
   const demo = page.locator('.icon-demo svg').first()
   await expect(demo).toHaveAttribute('aria-hidden', 'true')
   await expect(demo).toHaveAttribute('viewBox', '0 0 24 24')
+  // #2137: each svg says which icon it is, and the demo styles the rocket by it
+  await expect(demo).toHaveAttribute('data-icon', 'lucide:rocket')
+  await expect(page.locator('.icon-demo svg').nth(1)).toHaveAttribute('data-icon', 'lucide:sparkles')
+  const [rocket, sparkles] = await page.locator('.icon-demo svg').evaluateAll((els) => els.slice(0, 2).map((el) => getComputedStyle(el).color))
+  expect(rocket).not.toBe(sparkles)
   const { svg, text } = await demo.evaluate((el) => ({ svg: el.getBoundingClientRect().height, text: parseFloat(getComputedStyle(el.parentElement!).fontSize) }))
   expect(Math.abs(svg - text)).toBeLessThan(1) // 1em: the size of the text around it
   // The guide's example is what the page shows.

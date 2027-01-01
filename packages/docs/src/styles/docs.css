@@ -372,3 +372,8 @@ a.repl-share { display: inline-flex; align-items: center; text-decoration: none;
 }
 
 math { font-family: 'Noto Sans Math', math; }
+
+/* The icons guide's demo picks one icon out by the name its svg carries (#2137): svg[data-icon] for every icon */
+.icon-demo svg[data-icon='lucide:rocket'] {
+  color: var(--td-accent);
+}

@@ -105,6 +105,25 @@ export declare function product(p: {
     '@type': "Product";
 };
 
+// schema
+export declare function schema<T extends string>(type: T): SchemaBuilder<T>;
+export declare function schema<T extends string, F extends Record<string, SchemaValue | undefined>>(type: T, fields: F): SchemaBuilder<T, Fields_<F>>;
+
+// SchemaBuilder
+export interface SchemaBuilder<T extends string, P extends object = {}> {
+    set<K extends string, V extends SchemaValue | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, V>>;
+    url<K extends string, V extends string | readonly string[] | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, V>>;
+    date<K extends string, V extends string | Date | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, As<V, string>>>;
+    person<K extends string, V extends PersonInput | readonly PersonInput[] | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, V extends readonly unknown[] ? Person[] : As<V, Person>>>;
+    build(): Flat<Thing<T> & P>;
+    toJSON(): Flat<Thing<T> & P>;
+}
+
+// SchemaValue
+export type SchemaValue = string | number | boolean | null | Date | SchemaBuilder<string, object> | {
+    readonly [k: string]: SchemaValue | undefined;
+} | readonly SchemaValue[];
+
 // website
 export declare function website(w: {
     name: string;
@@ -115,3 +134,45 @@ export declare function website(w: {
     '@context': "https://schema.org";
     '@type': "WebSite";
 };
+
+// As (not exported here, reached from the exports above)
+type As<V, To> = V extends undefined ? undefined : To;
+
+// Fields_ (not exported here, reached from the exports above)
+type Fields_<F> = Flat<{
+    [K in keyof F as undefined extends F[K] ? never : K]: Out<F[K]>;
+} & {
+    [K in keyof F as undefined extends F[K] ? ([
+        F[K]
+    ] extends [
+        undefined
+    ] ? never : K) : never]?: Out<Exclude<F[K], undefined>>;
+}>;
+
+// Flat (not exported here, reached from the exports above)
+type Flat<X> = {
+    [K in keyof X]: X[K];
+};
+
+// Out (not exported here, reached from the exports above)
+type Out<V> = V extends Date ? string : V extends SchemaBuilder<infer T, infer P> ? Flat<{
+    '@type': T;
+} & P> : V extends readonly (infer E)[] ? Out<E>[] : V extends string ? string : V extends number ? number : V extends boolean ? boolean : V extends Person ? Person : V extends object ? Fields_<V> : V;
+
+// Person (not exported here, reached from the exports above)
+type Person = {
+    '@type': 'Person';
+    name: string;
+    url?: string;
+};
+
+// Thing (not exported here, reached from the exports above)
+type Thing<T extends string> = {
+    '@context': 'https://schema.org';
+    '@type': T;
+};
+
+// With (not exported here, reached from the exports above)
+type With<P, K extends string, V> = Flat<Omit<P, K> & Fields_<{
+    [k in K]: V;
+}>>;

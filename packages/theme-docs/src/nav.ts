@@ -46,6 +46,11 @@ export type Section = {
   description?: string
   /** The section's icon in a mega-menu panel (#1985), by name as a group's. */
   icon?: GroupIcon
+  /**
+   * The sidebar as one list of links, without group headings (#2168): for a section of a few pages, where a group's
+   * heading and box sit mostly empty. Its pages keep their groups' order; groups still name them in the crumb.
+   */
+  flat?: boolean
   /** A shorter title for the phone tab bar (#1985, `mobileNav: 'tabs'`): `tab: 'Docs'` for "Documentation". */
   tab?: string
   /** The section's own accent (#1707): a colour, or one each for light and dark. Its pages carry it on `<body>`, with `data-section`. */
@@ -436,6 +441,12 @@ export function sectionKey(sections: readonly Section[], path: string): string {
 /** Sidebar groups for the page's section (none outside the sections). */
 export function groupsOf(sections: readonly Section[], path: string): readonly Group[] {
   return sections.find((s) => s.key === sectionKey(sections, path))?.groups ?? []
+}
+
+/** The current section's pages as one list, in sidebar order (nested groups too), when it's `flat` (#2168); else undefined. */
+export function flatOf(sections: readonly Section[], path: string): Item[] | undefined {
+  const section = sections.find((s) => s.key === sectionKey(sections, path))
+  return section?.flat ? pagesIn(section.groups.flatMap((g) => g.items)) : undefined
 }
 
 /** "Guide › Templates" */

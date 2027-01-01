@@ -2,7 +2,7 @@
 title: "clarusjs/seo"
 group: "APIs"
 order: 11
-description: "clarusjs/seo: typed builders for schema.org structured data (JSON-LD): article, breadcrumbs, product, organization and website."
+description: "clarusjs/seo: typed builders for schema.org structured data (JSON-LD): article, breadcrumbs, product, organization, website, and schema() for any other type."
 ---
 
 # clarusjs/seo {since=0.17.0}
@@ -71,3 +71,39 @@ function website(w: { name: string; url: string }): object
 ```
 
 The site itself: its name and address. Search engines show the name.
+
+## schema() {since=0.46.0}
+
+```ts
+function schema<T extends string>(type: T, fields?: Record<string, SchemaValue | undefined>): SchemaBuilder<T>
+
+interface SchemaBuilder<T, P> {
+  set(name: string, value: SchemaValue | undefined): SchemaBuilder<T, P & …>   // as it is
+  url(name: string, value: string | string[] | undefined): SchemaBuilder<T, P & …>   // absolute URLs
+  date(name: string, value: string | Date | undefined): SchemaBuilder<T, P & …>   // a real date
+  person(name: string, value: PersonInput | PersonInput[] | undefined): SchemaBuilder<T, P & …>
+  build(): { '@context': 'https://schema.org'; '@type': T } & P
+  toJSON(): { '@context': 'https://schema.org'; '@type': T } & P
+}
+type SchemaValue = string | number | boolean | null | Date | SchemaBuilder | { [k: string]: SchemaValue } | SchemaValue[]
+```
+
+Any other schema.org type (`Event`, `FAQPage`, `Recipe`, `LocalBusiness`…), a field at a time. Experimental: its method names may change in a minor.
+
+```ts
+import { schema } from 'clarusjs/seo'
+
+const launch = schema('Event')
+  .set('name', 'Launch night')
+  .date('startDate', new Date('2027-02-01T18:00:00Z'))
+  .url('url', 'https://acme.example/launch')
+  .person('performer', ['Ada', { name: 'Grace', url: 'https://acme.example/grace' }])
+  .set('location', schema('Place').set('name', 'Nairobi'))
+```
+
+- **Checked as it's set:** `url()` refuses a relative URL, `date()` a string that isn't a date, and `set()` a value JSON can't hold (a function, a class instance, `NaN`), each naming the field (`Event.url`). A `Date` given to `set()` is written as its ISO string.
+- **Nested:** a builder set as a field is written without its own `@context`. Plain objects and arrays work too.
+- **Left out:** a value that's `undefined`, as the other builders do; setting a name again replaces it. `@type` and `@context` are the builder's; `@id` is set like any field.
+- **Each step is a new builder:** a base shared by several pages stays as it was.
+- **JSON as it is:** pass it to [`head.jsonLd`](/reference/vite-plugin#head) or write it in a `<script type="application/ld+json">` hole, with no `build()`; `build()` gives the plain object, typed by the fields set.
+- **`schema(type, fields)`** starts from fields, each taken as `set()` takes it, and goes on as a builder: `schema('Recipe', { name: 'Chapati', recipeYield: 8 }).url('url', …)`.

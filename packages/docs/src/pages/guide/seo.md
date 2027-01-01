@@ -141,6 +141,7 @@ A JSON-LD script takes one `{{ }}` hole holding the whole value. It's written as
 | `product({ name, offers?: { price, currency, availability? }, rating?: { value, count }, brand?, sku?, image?, description? })` | a product. `availability` is `'InStock'`, `'OutOfStock'`, `'PreOrder'`… |
 | `organization({ name, url, logo?, sameAs? })` | who is behind the site |
 | `website({ name, url })` | the site itself |
+| `schema(type)` {since=0.46.0} | any other type, a field at a time: `schema('Event').set('name', 'Launch').date('startDate', when).url('url', link)`. See [`schema()`](/reference/seo#schema) |
 
 URLs must be absolute (`https://…`), because search engines ignore relative ones. A relative one is an error that names the field. For data on every page, pass a builder's result to the plugin's `head.jsonLd`:
 
