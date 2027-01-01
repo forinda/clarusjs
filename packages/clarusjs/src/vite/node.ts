@@ -168,17 +168,18 @@ export async function send(res: ServerResponse | Http2ServerResponse, response: 
   const reader = response.body.getReader()
   const chunks: Uint8Array[] = []
   const now = new Promise<typeof TICK>((done) => setImmediate(done, TICK))
-  let next = reader.read()
+  let next: Promise<ReadableStreamReadResult<Uint8Array>> | undefined = reader.read()
   let whole = false
   try {
     for (let got; (got = await Promise.race([next, now])) !== TICK; next = reader.read()) {
       if (got.done) { whole = true; break }
       chunks.push(got.value)
-      if ((held += got.value.byteLength) > 1 << 20) { next = reader.read(); break }
+      if ((held += got.value.byteLength) > 1 << 20) { next = undefined; break }
     }
-  } catch {
-    next.catch(() => {}) // failed: piped below, it fails there as a body does
-  }
+  } catch {}
+  // The read still pending, awaited by pull(); handled now, so a body failing before then is never an unhandled
+  // rejection (which would end the process): pull() still sees it fail, as a body does.
+  next?.catch(() => {})
   if (whole) {
     let bytes: Uint8Array = Buffer.concat(chunks)
     if (encoding && bytes.length >= 1024) {
@@ -196,10 +197,11 @@ export async function send(res: ServerResponse | Http2ServerResponse, response: 
   const rest = new ReadableStream<Uint8Array>({
     start(c) { for (const chunk of chunks) c.enqueue(chunk) },
     async pull(c) {
-      const got = await next
+      // each read made here, when it's wanted, and awaited at once
+      const got = await (next ?? reader.read())
+      next = undefined
       if (got.done) return c.close()
       c.enqueue(got.value)
-      next = reader.read()
     },
     cancel: (reason) => reader.cancel(reason),
   })

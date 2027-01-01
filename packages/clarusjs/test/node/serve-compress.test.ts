@@ -31,6 +31,11 @@ const pages = {
   const chunk = new TextEncoder().encode('x'.repeat(32 * 1024))
   return new Response(new ReadableStream({ start(c) { for (let i = 0; i < 40; i++) c.enqueue(chunk); c.close() } }), { headers: { 'content-type': 'text/plain' } })
 }`,
+  // past the read-ahead, then failing once the client has gone (review): the process keeps running
+  'src/pages/api/fails.ts': `export function GET() {
+  const chunk = new TextEncoder().encode('x'.repeat(32 * 1024))
+  return new Response(new ReadableStream({ start(c) { for (let i = 0; i < 40; i++) c.enqueue(chunk); setTimeout(() => c.error(new Error('gone')), 30) } }), { headers: { 'content-type': 'text/plain' } })
+}`,
   'src/pages/api/events.ts': `export function GET() {
   return new Response(${JSON.stringify(long)}, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform' } })
 }`,
@@ -128,6 +133,23 @@ describe('#2151: serve() compresses', () => {
     const res = await raw(url('/api/big'))
     expect(res.headers['content-length']).toBe(undefined)
     expect(res.body.length).toBe(40 * 32 * 1024)
+  })
+
+  test('review: a body past the read-ahead that fails, the client gone or paused, is no unhandled rejection', async () => {
+    const unhandled: unknown[] = []
+    const seen = (reason: unknown) => unhandled.push(reason)
+    process.on('unhandledRejection', seen)
+    try {
+      // gone, and paused (not reading: the server stops pulling the body, a read still pending)
+      await new Promise<void>((done) => get(url('/api/fails'), (res) => { res.destroy(); done() }))
+      let paused: import('node:http').IncomingMessage | undefined
+      await new Promise<void>((done) => get(url('/api/fails'), (res) => { paused = res.pause(); done() }))
+      await new Promise((r) => setTimeout(r, 300))
+      paused?.destroy()
+      expect(unhandled).toEqual([])
+    } finally {
+      process.off('unhandledRejection', seen)
+    }
   })
 
   test('review: a Vary an earlier middleware set is kept, Accept-Encoding added (a route and a file)', async () => {
