@@ -557,7 +557,7 @@ import { composerExtensions, createEditor, defineExtension, definePlugin, type E
 
 function wordCount() {
   const counts = new WeakMap<Editor, number>()
-  const count = (editor: Editor) => counts.set(editor, editor.view.state.doc.textContent.split(/\s+/).filter(Boolean).length)
+  const count = (editor: Editor) => counts.set(editor, editor.view.state.doc.textBetween(0, editor.view.state.doc.content.size, ' ', ' ').split(/\s+/).filter(Boolean).length)
   const extension = defineExtension({
     name: 'wordCount',
     use: [definePlugin({

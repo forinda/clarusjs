@@ -70,7 +70,7 @@ test('order: the list decides; an earlier extension takes a key first, a later c
 // recipe: lifecycle, through the extension's plugins; and state for each editor, kept by editor
 function wordCount() {
   const counts = new WeakMap<Editor, number>()
-  const count = (editor: Editor) => counts.set(editor, editor.view.state.doc.textContent.split(/\s+/).filter(Boolean).length)
+  const count = (editor: Editor) => counts.set(editor, editor.view.state.doc.textBetween(0, editor.view.state.doc.content.size, ' ', ' ').split(/\s+/).filter(Boolean).length)
   const extension = defineExtension({
     name: 'wordCount',
     use: [definePlugin({
@@ -91,4 +91,10 @@ test('lifecycle and per-editor state: a plugin mounts, follows changes and clean
   a.destroy()
   expect(words(a)).toBe(0)
   expect(words(b)).toBe(1)
+})
+
+test('per-editor state: words on either side of a paragraph break count apart', () => {
+  const { extension, words } = wordCount()
+  const ed = createEditor({ element: mount(), extensions: [base, extension], format: 'html', value: '<p>one</p><p>two</p>' })
+  expect(words(ed)).toBe(2)
 })
