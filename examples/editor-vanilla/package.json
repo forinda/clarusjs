@@ -1,0 +1,19 @@
+{
+  "name": "@clarusjs/example-editor-vanilla",
+  "private": true,
+  "type": "module",
+  "description": "@clarusjs/editor without clarusjs: the core editor, its toolbar and suggestion behaviours on a plain page built by plain Vite (#2074).",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test:e2e": "vite build && playwright test"
+  },
+  "dependencies": {
+    "@clarusjs/editor": "workspace:*",
+    "clarusjs": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "vite": "^8.4.6"
+  }
+}

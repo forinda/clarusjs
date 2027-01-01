@@ -274,6 +274,8 @@ const stops = [
 
 `pick` gets the editor given: the core editor here, an `Editor` when `editor` is an element.
 
+A whole composer on a plain page, built by Vite with no clarusjs plugin, is in the repository: [`examples/editor-vanilla`](https://github.com/forinda/clarusjs/tree/main/examples/editor-vanilla). It has a toolbar, @-mentions, a count and a send button, and its browser test types, formats, mentions and sends there.
+
 ## Extensions
 
 An extension is a plain object: the nodes and marks it adds, its commands by name, keys, input rules and ProseMirror plugins, and the extensions it `requires` or `conflicts` with. Its `active` states answer `editor.active(name, ...args)`, which also sets a toolbar button's `aria-pressed`: `active: () => ({ heading: (state, level) => … })` answers `active('heading', 2)`. Without one, `active()` checks for a mark at the selection, or a node anywhere around it, by its type's name or a command-style name (`bulletList` is true inside a list item). An object argument checks that node's attributes: `active('heading', { level: 2 })`. A node's or mark's `render` describes its HTML without a DOM, so the server renders with the same specs.
@@ -510,6 +512,68 @@ Here an extension adds a highlight mark: its command (for the toolbar's button),
 The built-in ones: `base` (paragraphs, text, hard breaks), `bold`, `italic`, `code`, `link` (URL-checked), `codeBlock`, `mention`, `markdownShortcuts`, `history`, `placeholder(text)`, and `composerExtensions()`, the composer's list.
 
 `buildSchema(extensions)` gives the ProseMirror schema for a list: their nodes in order (the first is the top node, unless one is `doc`) and marks, each `render` used as `toDOM`. It throws, naming them, when an extension `requires` one that's missing, `conflicts` with one that's there, or defines a node or mark another one defines too. The editor and `validate()` build theirs with it; call it yourself for ProseMirror code of your own (`buildSchema(composerExtensions())`).
+
+### Options, reuse and order
+
+An extension is a plain object, so options, reuse, order and state need no API of their own. Each pattern is ordinary JavaScript:
+
+**Options** come through a function that makes the extension, as `heading({ levels })` and `placeholder(text)` do:
+
+```ts
+import { defineExtension } from '@clarusjs/editor'
+import { toggleMark } from '@clarusjs/editor/pm'
+
+function highlight(options: { tag?: 'mark' | 'span' } = {}) {
+  const tag = options.tag ?? 'mark'
+  return defineExtension({
+    name: 'highlight',
+    marks: { highlight: { parseDOM: [{ tag }], render: () => [tag, { class: 'highlight' }, 0] } },
+    commands: (schema) => ({ highlight: () => toggleMark(schema.marks.highlight) }),
+  })
+}
+```
+
+**Reuse** an extension by spreading it and replacing a part. A replaced function can call the original, so this bold keeps its own **Ctrl/⌘+B** and adds **Ctrl/⌘+Shift+B**. Its commands keep their types:
+
+```ts
+import { bold, defineExtension } from '@clarusjs/editor'
+import { toggleMark } from '@clarusjs/editor/pm'
+
+const boldPlus = defineExtension({
+  ...bold,
+  name: 'boldPlus',
+  keys: (schema) => ({ ...bold.keys!(schema), 'Mod-Shift-b': toggleMark(schema.marks.strong) }),
+})
+```
+
+**Order** is the list's. An extension listed earlier gets a key first (see [the order of keys](#extending-the-editor)). When two extensions give a command the same name, the one listed later is used. To put your own extension ahead of a bundle's, list it first: `[mine, ...composerExtensions()]`.
+
+**Lifecycle** goes through the extension's `use`: a [plugin](#plugins) is told when the editor mounts (what `mount` returns runs when the editor goes), when the document or selection changes, and when the field gains or loses focus.
+
+**State for each editor** is kept by the editor it belongs to. The same extension list can serve several editors, and the server, so a value in the function that makes the extension would be shared by all of them. Keep it in a `WeakMap` instead:
+
+```ts
+import { composerExtensions, createEditor, defineExtension, definePlugin, type Editor } from '@clarusjs/editor'
+
+function wordCount() {
+  const counts = new WeakMap<Editor, number>()
+  const count = (editor: Editor) => counts.set(editor, editor.view.state.doc.textContent.split(/\s+/).filter(Boolean).length)
+  const extension = defineExtension({
+    name: 'wordCount',
+    use: [definePlugin({
+      mount: (editor) => { count(editor); return () => counts.delete(editor) },
+      change: (editor, { doc }) => { if (doc) count(editor) },
+    })],
+  })
+  return { extension, words: (editor: Editor) => counts.get(editor) ?? 0 }
+}
+
+const { extension, words } = wordCount()
+const editor = createEditor({ element, extensions: [...composerExtensions(), extension], format: 'json' })
+words(editor) // 0 until typed in
+```
+
+These run as written in the editor's tests (`packages/editor/test/extension-patterns.test.ts`).
 
 ## Extending the editor
 
