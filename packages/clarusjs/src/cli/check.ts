@@ -23,7 +23,7 @@ import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf, PAGES, type Folder } from '../server/folders.ts'
 import { routeEndpointFiles, routeProblems, segmentWarnings } from '../vite/server-entry.ts'
-import { appRoutes, componentDirWarnings, engineWarnings, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths, sharedPathWarnings } from '../vite/option-checks.ts'
+import { appRoutes, componentDirWarnings, engineWarnings, entryProblems, exportProblems, folderLayoutWarnings, optionWarnings, publicPaths, sharedPathWarnings } from '../vite/option-checks.ts'
 import { modeFor, type ModeTable } from '../server/modes.ts'
 
 /** A type error, a template error, or a lint finding (#304: `code` is the rule, usually a warning). */
@@ -212,7 +212,7 @@ export function check(options: Parameters<typeof checkLocked>[0]): CheckResult {
   try { return checkLocked(options, held.touch) } finally { held.release() }
 }
 
-function checkLocked(options: { root: string; noEffect?: { configFile: string; headers?: Record<string, unknown> | false; publicDir?: string; assetsDir?: string; siteUrl?: string }; typescript?: string; sources?: CheckSource[]; /** #2120: the template engines' extensions, whose files under src/ are views */ engineExtensions?: string[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable; /** The route folders (#1620), resolved from the plugin's `pages` and `api.dirs`; default src/pages. */ folders?: Folder[]; /** The plugin's `layouts` option: config layouts wrap the pages they match, as folder layouts do (#847). */ layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; /** What a build would fail on in the plugins (clashes), each on the Vite config. */ problems?: { file: string; message: string }[]; /** @internal tests: how long tsc may run */ tscTimeout?: number; /** @internal tests: how often the lock is refreshed */ touchEvery?: number }, touch: () => void = () => {}): CheckResult {
+function checkLocked(options: { root: string; noEffect?: { configFile: string; headers?: Record<string, unknown> | false; publicDir?: string; assetsDir?: string; siteUrl?: string }; typescript?: string; sources?: CheckSource[]; /** #2120: the template engines' extensions, whose files under src/ are views */ engineExtensions?: string[]; entries?: Record<string, string>; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable; /** The route folders (#1620), resolved from the plugin's `pages` and `api.dirs`; default src/pages. */ folders?: Folder[]; /** The plugin's `layouts` option: config layouts wrap the pages they match, as folder layouts do (#847). */ layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; /** What a build would fail on in the plugins (clashes), each on the Vite config. */ problems?: { file: string; message: string }[]; /** @internal tests: how long tsc may run */ tscTimeout?: number; /** @internal tests: how often the lock is refreshed */ touchEvery?: number }, touch: () => void = () => {}): CheckResult {
   const root = resolve(options.root)
   // Automatic component imports (#458), named as the plugin names them.
   const names = componentNames(root, options.components)
@@ -264,7 +264,11 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
       rmSync(virtualRoot, { recursive: true, force: true })
     }
     // Plugin problems found on the config still count (and --json lists them).
-    const plugin: Diagnostic[] = (options.problems ?? []).map((p) => ({ file: p.file, line: 1, column: 1, severity: 'error', code: 'plugin', message: p.message }))
+    const plugin: Diagnostic[] = [
+      ...(options.problems ?? []).map((p) => ({ file: p.file, line: 1, column: 1, severity: 'error' as const, code: 'plugin', message: p.message })),
+      // The entries option (#2153 review) names files of its own: its problems hold with no page too.
+      ...(options.noEffect ? entryProblems(root, options.noEffect.configFile, options.entries, folders.map((f) => f.dir)) : []).map((p) => ({ file: p.file, line: 1, column: 1, severity: p.severity, code: 'no-effect', message: p.message })),
+    ]
     const empty = `no .tscl files or pages under ${root}`
     return { diagnostics: plugin, exitCode: 1, text: [empty, ...plugin.map((d) => `${d.file}:${d.line}:${d.column} ${d.severity} ${d.code}: ${d.message}`)].join('\n'), json: JSON.stringify(plugin, null, 2) }
   }
@@ -353,6 +357,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
   const noEffect = [
     ...(options.noEffect ? componentDirWarnings(options.noEffect.configFile, options.components?.dirs) : []),
     ...(options.noEffect && options.engineExtensions?.length ? engineWarnings(root, options.noEffect.configFile, options.engineExtensions, pageFolders.map((f) => f.dir)) : []),
+    ...(options.noEffect ? entryProblems(root, options.noEffect.configFile, options.entries, folders.map((f) => f.dir)) : []),
     ...(options.noEffect ? optionWarnings({ file: options.noEffect.configFile, routes: options.routes, headers: options.noEffect.headers, routeList: appRoutes(pageFiles.filter((f) => inPages(f) && isPageFile(posix(f))).map((f) => posix(relative(root, f))), routeEndpointFiles(root, folders), folders), publicFiles: options.noEffect.publicDir ? publicPaths(options.noEffect.publicDir) : [], assetsDir: options.noEffect.assetsDir, siteUrl: options.noEffect.siteUrl }) : []),
     ...exportProblems(root, folders),
     ...folderLayoutWarnings(root, folders, options.layouts ?? [], exts),

@@ -214,6 +214,7 @@ export type ClarusOptions = {
     robots?: boolean;
     collapseWhitespace?: boolean;
     classMerge?: string;
+    entries?: Record<string, string>;
     compress?: boolean;
     api?: ApiOptions;
 };

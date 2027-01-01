@@ -7,8 +7,8 @@
 //   - engines (#2120): one with no templates, a template in a page folder (warnings)
 // A new option comes with a test for the place where it doesn't apply (AGENTS.md).
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { relative, resolve, sep } from 'node:path'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { exportedNames } from '../check/endpoint-exports.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { routeMatches, type ModeTable } from '../server/modes.ts'
@@ -143,6 +143,50 @@ export function engineWarnings(root: string, file: string, extensions: string[],
   for (const t of templates) {
     if (!extensions.some((ext) => t.endsWith(ext)) || !pageDirs.some((d) => t.startsWith(d.replace(/^\.\//, '').replace(/\/?$/, '/')))) continue
     out.push({ file: t, severity: 'warning', message: `a template isn't a page: render('${t.replace(/^src\//, '').replace(/\.[^./]+$/, '')}') renders it, but no route does (keep templates out of the page folders, in src/emails, …)` })
+  }
+  return out
+}
+
+/** #2153: why an entries option's name can't be one, or undefined. A name is its file in dist/server. @internal */
+export function entryNameProblem(name: string): string | undefined {
+  if (/^[A-Za-z0-9][\w.-]*$/.test(name) && name.toLowerCase() !== 'index' && !name.endsWith('.')) return undefined
+  return `entries: ${JSON.stringify(name)} isn't a name for dist/server/<name>.mjs: letters, digits, '.', '_' and '-', and not index (the page server)`
+}
+
+/** #2153 review: two names of one file on a disk that ignores case (the bundler renames one, Worker2.mjs). @internal */
+export function entryCaseProblem(names: string[]): string | undefined {
+  const seen = new Map<string, string>()
+  for (const name of names) {
+    const other = seen.get(name.toLowerCase())
+    if (other !== undefined) return `entries: ${JSON.stringify(name)} and ${JSON.stringify(other)} differ only in case: on a disk that ignores case they are one file`
+    seen.set(name.toLowerCase(), name)
+  }
+  return undefined
+}
+
+/** #2153: an entries option's file problem: not given, not there, or not a file. @internal */
+export function entryFileProblem(root: string, name: string, path: unknown): string | undefined {
+  // clarusjs check gets it resolved from Vite's root: shown from the project's, as written
+  const shown = typeof path !== 'string' ? String(path) : isAbsolute(path) ? posix(root, path) : path
+  if (typeof path !== 'string' || !path || !existsSync(resolve(root, path))) return `entries: ${name}'s file ${shown} doesn't exist (a path from the project root)`
+  if (!statSync(resolve(root, path)).isFile()) return `entries: ${name}'s file ${shown} isn't a file (a path from the project root)`
+  return undefined
+}
+
+/**
+ * #2153: the entries option. A bad name or a file that isn't there fails the build; a file in a page folder is a route
+ * there too (its code runs when the route is asked), which an entry never means.
+ */
+export function entryProblems(root: string, file: string, entries: Record<string, string> | undefined, dirs: string[]): OptionProblem[] {
+  const out: OptionProblem[] = []
+  const clash = entryCaseProblem(Object.keys(entries ?? {}))
+  if (clash) out.push({ file, severity: 'error', message: clash })
+  for (const [name, path] of Object.entries(entries ?? {})) {
+    const bad = entryNameProblem(name) ?? entryFileProblem(root, name, path)
+    if (bad) { out.push({ file, severity: 'error', message: bad }); continue }
+    const at = posix(root, resolve(root, path))
+    const dir = dirs.map((d) => d.replace(/^\.\//, '').replace(/\/?$/, '/')).find((d) => at.startsWith(d))
+    if (dir) out.push({ file, severity: 'warning', message: `entries: ${name}'s file ${at} is in a page folder (${dir}), so it's a route too, whose code runs when it's asked: keep it out of the page folders (src/jobs/, src/cli/)` })
   }
   return out
 }

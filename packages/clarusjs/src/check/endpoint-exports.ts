@@ -41,3 +41,11 @@ export function exportedNames(source: string): string[] | null {
     : (n.specifiers ?? []).filter((x) => x.exportKind !== 'type').map((x) => x.exported.name ?? x.exported.value)))
     .filter((x): x is string => typeof x === 'string')
 }
+
+/** Whether a module has a default export, read from its syntax (#2153 review); false when it doesn't parse. export * never brings one. */
+export function exportsDefault(source: string): boolean {
+  let body: Export[]
+  try { body = (TS.parse(source, { ecmaVersion: 'latest', sourceType: 'module' } as never) as unknown as { body: Export[] }).body } catch { return false }
+  return body.some((n) => n.type === 'ExportDefaultDeclaration' ||
+    (n.type === 'ExportNamedDeclaration' && n.exportKind !== 'type' && (n.specifiers ?? []).some((x) => x.exportKind !== 'type' && (x.exported.name ?? x.exported.value) === 'default')))
+}

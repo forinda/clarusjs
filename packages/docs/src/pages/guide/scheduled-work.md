@@ -148,6 +148,29 @@ export const GET = defineHandler(async () => {
 
 The run endpoint's 500 covers the other side: `curl -f` exits with an error, and cron mails it to you (set `MAILTO` in the crontab).
 
+## A worker process {since=0.46.0}
+
+On a host that runs a process of its own (a VPS, a container), a long-running worker can drain a queue between requests: it claims each job with a lock and retries with a backoff. Build it with the app through the [`entries`](/reference/vite-plugin#entries) option, and it gets your aliases, your env check and every view, so the jobs that send email render it:
+
+```ts
+// vite.config.ts
+clarusjs({ entries: { worker: 'src/jobs/worker.ts' } })
+```
+
+```ts
+// src/jobs/worker.ts
+import { renderDocument } from 'clarusjs/views'
+import { nextJob } from '@/server/queue'
+
+for (;;) {
+  const job = await nextJob() // waits for one, holding its lock
+  const html = await renderDocument('emails/reminder', job.props)
+  // … send it, mark the job done
+}
+```
+
+Run it with `node dist/server/worker.mjs`, beside the page server. The endpoint above stays the answer for hosts without a process (functions, cPanel): one job queue can serve both.
+
 ## Each host's scheduler
 
 Every five minutes, on each host. Replace `example.com` with your site.

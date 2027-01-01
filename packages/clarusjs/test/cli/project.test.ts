@@ -234,3 +234,21 @@ test('clarusjs check --json: stdout is the diagnostics only, whatever a provided
   expect(Array.isArray(JSON.parse(run.stdout))).toBe(true)
   expect(run.stderr).toContain('connected')
 }, 60_000)
+
+test('#2153: the entries option reaches check', async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "export default { plugins: [clarusjs({ entries: { worker: 'src/jobs/worker.ts' } })] }",
+    '',
+  ].join('\n'))
+  expect((await loadProject(root)).entries).toEqual({ worker: resolve(root, 'src/jobs/worker.ts') })
+}, 30_000)
+
+test('#2153 review: an entry\'s path is from Vite\'s root, as the build reads it', async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "export default { root: 'site', plugins: [clarusjs({ entries: { worker: 'src/jobs/worker.ts' } })] }",
+    '',
+  ].join('\n'))
+  expect((await loadProject(root)).entries).toEqual({ worker: resolve(root, 'site/src/jobs/worker.ts') })
+}, 30_000)

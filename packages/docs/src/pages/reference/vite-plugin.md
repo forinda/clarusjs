@@ -231,6 +231,39 @@ clarusjs({ classMerge: 'src/class-merge.ts' })
 
 It runs when the server renders a page (and at prerender), so the merger never reaches the browser. A block an island renders again in the browser joins the classes as written. See [Merging utility classes](/guide/styles#merging-utility-classes).
 
+## entries {since=0.46.0}
+
+**Type:** `Record<string, string>` (a name, and a file from the project root) · **Default:** none
+
+Other server-side programs of the app, such as a job worker or a CLI. `vite build` writes each one to `dist/server/<name>.mjs`, beside the page server (`index.mjs`), in the same build:
+
+```ts
+clarusjs({ entries: { worker: 'src/jobs/worker.ts', cli: 'src/cli/main.ts' } })
+```
+
+```sh
+node dist/server/worker.mjs
+```
+
+- **Built as the page server is:** your `resolve.alias` (`@/lib/db`), your plugins, and the chunks they share with the page server.
+- **Every view registered:** [`render()`](/reference/server#render), [`renderDocument()`](/reference/server#renderdocument) and [`renderText()`](/reference/server#rendertext) from `clarusjs/views` work in it, typed as in a page, so a worker renders the [emails](/guide/emails) it sends. A `.tscl` view is loaded when it is first rendered.
+- **The env checked first:** the [env](#env) contracts, the app's and each plugin's, are checked before the program's own code runs, as the page server checks them when it starts. A wrong value stops it, naming the variable.
+- **Its own exports stay:** a CLI's `export` is still there when something imports the built file.
+- **Deploy `dist/server` whole:** an entry shares its chunks with `index.mjs`, so copy the folder, not one file. Routes, pages and `handle()` aren't run by it: it's a program of its own.
+- **In its own process or in the server's:** run it with `node` beside the page server, or start it in your [own server](/guide/own-server), where one process runs both. There they share one copy of every module, the views and your database module included. A worker's loop at the top level never finishes, and a static `import` (or an awaited `import()`) waits for the module to finish: start it with an `import()` that isn't awaited, so the server goes on:
+
+  ```ts
+  // server.js (Express)
+  import { createMiddleware } from 'clarusjs/node'
+  // started, not awaited: its loop runs beside the server
+  import('./dist/server/worker.mjs').catch((e) => { console.error(e); process.exit(1) })
+  app.use(await createMiddleware('.')) // the folder with dist/
+  ```
+
+  With more than one server process, each runs its own worker: claim jobs with a lock, and give scheduled tasks one owner.
+- **Not on function hosts:** Netlify, Vercel and Cloudflare run the page server as functions, which start for a request and are frozen or stopped between requests, so a worker's loop doesn't keep running there. Their adapters don't start an entry as a program of its own (the function imports only `index.mjs`). There, let the host's scheduler call an endpoint, as in [Scheduled work](/guide/scheduled-work), or deploy the worker to a host that runs a process (a VPS, a container) against the same database.
+- **Names** are letters, digits, `.`, `_` and `-`, and not `index`. A name that isn't one, or a file that isn't there, fails the build (and `clarusjs check` reports it). A file in a page folder is a route there too, which is reported as a warning: keep programs in `src/jobs/` or `src/cli/`.
+
 ## compress
 
 **Type:** `boolean` · **Default:** `false`
