@@ -222,7 +222,55 @@ Under a base (`base: '/docs/'`), Cloudflare serves the folder at the site's root
 ```
  The same happens when a site has more server routes than Pages' 100 routing rules allow: the worker then takes every request.
 
-On Cloudflare, `process.env` holds the project's variables and secrets (with `nodejs_compat` and a compatibility date from 2025-04-01 on), so server code reads them as on any host. See [Environment variables](/guide/environment-variables). Bindings that aren't strings (an R2 bucket, KV, D1) reach a `load()`, a guard or an endpoint as [`platform.env`](/reference/server#platform), and `platform.ctx.waitUntil()` keeps work going after the answer is sent.
+On Cloudflare, `process.env` holds the project's variables and secrets (with `nodejs_compat` and a compatibility date from 2025-04-01 on), so server code reads them as on any host. See [Environment variables](/guide/environment-variables). Bindings that aren't strings (an R2 bucket, KV, D1) reach a `load()`, a guard or an endpoint as [`platform.env`](/reference/server#platform), and [`waitUntil()`](/guide/background-work) keeps work going after the answer is sent.
+
+### The worker's other exports {since=0.46.0}
+
+A Worker does more than answer requests: a `scheduled()` handler runs on its Cron Triggers, `queue()` takes a queue's messages, and a Durable Object class it exports holds state (a chat room, a counter) that every request reaches. Put them in a module of your own and name it in `cloudflare({ worker })`. The build bundles it with the server, so it imports your own modules, and the generated worker exports what it does beside its own `fetch`:
+
+```ts [src/worker.ts]
+import { DurableObject } from 'cloudflare:workers'
+import { runDueJobs } from './server/jobs.ts'
+import { store, tasks } from './server/store.ts'
+
+// A class the worker exports: bind it in wrangler.jsonc, reach it from an endpoint as platform.env.COUNTER
+export class Counter extends DurableObject {
+  async fetch() {
+    const n = ((await this.ctx.storage.get<number>('n')) ?? 0) + 1
+    await this.ctx.storage.put('n', n)
+    return Response.json({ n })
+  }
+}
+
+export default {
+  // Cron Triggers call it: the jobs run in the worker itself, no endpoint and no key
+  async scheduled(_controller: ScheduledController, _env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(runDueJobs(store, tasks))
+  },
+} satisfies ExportedHandler<Env>
+```
+
+```ts [vite.config.ts]
+plugins: [clarusjs(), cloudflare({ worker: 'src/worker.ts' })]
+```
+
+```jsonc [wrangler.jsonc]
+{
+  "name": "my-site",
+  "main": "dist/client/_worker.js/index.js",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat", "enable_request_signal"],
+  "assets": { "directory": "dist/client", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "durable_objects": { "bindings": [{ "name": "COUNTER", "class_name": "Counter" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Counter"] }]
+}
+```
+
+- **Workers only:** Pages runs a worker's `fetch` and nothing else (no Cron Triggers, no queue consumers, no Durable Object classes of its own). Deploy as a Worker with static assets.
+- **No `fetch` of its own:** the adapter's answers the site. A module that exports one stops the worker from starting, with a message naming it.
+- **`cloudflare:` modules** (`cloudflare:workers`, `cloudflare:email`) are the runtime's: the build leaves them out of the bundle.
+- **Built as a server program:** it's written to `dist/server/cloudflare-worker.mjs` beside the page server, as an [`entries`](/reference/vite-plugin#entries) program is, so it shares the server's modules with it.
 
 ## cPanel
 

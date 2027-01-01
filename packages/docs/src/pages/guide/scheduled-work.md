@@ -216,7 +216,22 @@ Scheduled functions run on published deploys only, not in deploy previews.
 
 ### Cloudflare Cron Triggers
 
-The worker the Cloudflare adapter writes only answers requests, and Pages has no Cron Triggers: deploy a small Worker of its own that calls the endpoint. Its `wrangler.toml` has `[triggers] crons = ["*/5 * * * *"]`, and `JOBS_KEY` as a secret (`wrangler secret put JOBS_KEY`):
+Deployed as a Worker, the site's own worker can run the jobs: export a `scheduled()` handler from a [worker module](/guide/deploy#the-workers-other-exports) {since=0.46.0}. It calls `runDueJobs()` itself, so there's no endpoint to call and no key to keep:
+
+```ts [src/worker.ts]
+import { runDueJobs } from './server/jobs.ts'
+import { store, tasks } from './server/store.ts'
+
+export default {
+  async scheduled(_controller: ScheduledController, _env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(runDueJobs(store, tasks))
+  },
+} satisfies ExportedHandler<Env>
+```
+
+With `cloudflare({ worker: 'src/worker.ts' })` in `vite.config.ts` and `"triggers": { "crons": ["*/5 * * * *"] }` in `wrangler.jsonc`. The health endpoint still tells you when the runs stop.
+
+On Pages, which has no Cron Triggers, deploy a small Worker of its own that calls the endpoint. Its `wrangler.toml` has `[triggers] crons = ["*/5 * * * *"]`, and `JOBS_KEY` as a secret (`wrangler secret put JOBS_KEY`):
 
 ```js
 export default {

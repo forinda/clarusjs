@@ -51,6 +51,14 @@ test('maps: routes and redirects key by key; the app wins; two plugins with diff
     .toThrow("clarusjs: p1 and p2 both set routes['/b/*']: 'server' and 'client'. Set it in clarusjs() to choose")
 })
 
+test('maps: entries name by name, as routes (#2162: an adapter adds its own program, the Cloudflare worker module)', () => {
+  const merged = mergeOptions({ entries: { jobs: 'src/jobs.ts' } }, [
+    { owner: 'cf', options: { entries: { 'cloudflare-worker': 'src/worker.ts', jobs: 'src/other.ts' } } },
+  ])
+  expect(merged.entries).toEqual({ jobs: 'src/jobs.ts', 'cloudflare-worker': 'src/worker.ts' })
+  expect(() => mergeOptions({}, [{ owner: 'p1', options: { entries: { a: 'x.ts' } } }, { owner: 'p2', options: { entries: { a: 'y.ts' } } }])).toThrow(/p1.*p2|p2.*p1/)
+})
+
 test("headers: header by header, the app wins; two plugins differ: error; the app's headers: false drops theirs", () => {
   const merged = mergeOptions({ headers: { '/*': { 'X-Frame-Options': 'DENY' } } }, [
     { owner: 'p1', options: { headers: { '/*': { 'X-Frame-Options': 'SAMEORIGIN', 'X-P1': '1' }, '/img/*': { 'Cache-Control': 'max-age=60' } } } },

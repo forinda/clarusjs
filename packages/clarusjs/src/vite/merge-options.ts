@@ -21,8 +21,10 @@ export type PluginOptions = {
   head?: { tags?: NonNullable<ClarusOptions['head']>['tags'] }
   env?: EnvOption
   routes?: ClarusOptions['routes']
+  /** Server programs beside the page server (#2162: an adapter's own, such as the Cloudflare worker module). */
+  entries?: ClarusOptions['entries']
 }
-export const PLUGIN_OPTIONS = ['components', 'sources', 'engines', 'lintRules', 'layouts', 'redirects', 'headers', 'csp', 'head', 'env', 'routes']
+export const PLUGIN_OPTIONS = ['components', 'sources', 'engines', 'lintRules', 'layouts', 'redirects', 'headers', 'csp', 'head', 'env', 'routes', 'entries']
 
 type Extension = { owner: string; options: PluginOptions }
 const choose = 'Set it in clarusjs() to choose'
@@ -104,6 +106,8 @@ export function mergeOptions(app: ClarusOptions, extensions: Extension[]): Claru
   if (server || browser) out.env = { ...lists, ...(server && { server }), ...(browser && { browser }) }
   const routes = map('routes', app.routes, (o) => o.routes)
   if (routes) out.routes = routes
+  const entries = map('entries', app.entries, (o) => o.entries)
+  if (entries) out.entries = entries
   const redirects = map('redirects', app.redirects, (o) => o.redirects)
   if (redirects) out.redirects = redirects
   if (app.headers !== false) {
