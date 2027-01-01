@@ -1,5 +1,17 @@
 # @clarusjs/deploy
 
+## 0.7.0
+
+### Minor Changes
+
+- [#2163](https://github.com/forinda/clarusjs/pull/2163) [`334fae7`](https://github.com/forinda/clarusjs/commit/334fae7bb496db131fa75d7fd6865a519dda28fe) Thanks [@forinda](https://github.com/forinda)! - `cloudflare({ worker: 'src/worker.ts' })`: a module of the app's whose exports join the generated worker's: `scheduled()` and `queue()` handlers beside the adapter's `fetch`, and Durable Object classes. It's built with the server, so it imports the app's own modules, and `cloudflare:` modules stay the runtime's. A module that exports its own `fetch` stops the worker from starting, with a message naming it. The Scheduled work guide's Cloudflare section now runs the jobs in the site's own worker ([#2162](https://github.com/forinda/clarusjs/issues/2162)).
+
+### Patch Changes
+
+- [#2163](https://github.com/forinda/clarusjs/pull/2163) [`f641029`](https://github.com/forinda/clarusjs/commit/f64102930bf3ec97e4c8dd79e83d6f8e77b588f4) Thanks [@forinda](https://github.com/forinda)! - Netlify: the function's `context` reaches `load()`, guards and endpoints as `platform.context` (`geo`, `site`, `waitUntil()`), so `waitUntil()` from `clarusjs/server` works there ([#2162](https://github.com/forinda/clarusjs/issues/2162)).
+- Updated dependencies [[`6d1bc17`](https://github.com/forinda/clarusjs/commit/6d1bc17e122726c0ce8fb116c6bf1d8373d7d581), [`58071fa`](https://github.com/forinda/clarusjs/commit/58071fa3d1d4f41612667143bd2616a5400d16ee), [`3a8c407`](https://github.com/forinda/clarusjs/commit/3a8c40703dec504b52eaf29cd312068b3809d488), [`3bbfd3f`](https://github.com/forinda/clarusjs/commit/3bbfd3f33fcdb774909216fb51ca0ed50c3b1983), [`5635589`](https://github.com/forinda/clarusjs/commit/56355898ad2fba094ed77c2bf2d884e404c305b1), [`334fae7`](https://github.com/forinda/clarusjs/commit/334fae7bb496db131fa75d7fd6865a519dda28fe), [`db43422`](https://github.com/forinda/clarusjs/commit/db43422bf0ad1e76f6eee1354bb77d89d41ed607), [`1636eae`](https://github.com/forinda/clarusjs/commit/1636eae1704f1e66c78c625c6082842ccff17089), [`bae85c6`](https://github.com/forinda/clarusjs/commit/bae85c6f66cfefb623a0cf6aa79b72ff256b724a), [`c48ee5d`](https://github.com/forinda/clarusjs/commit/c48ee5d86b8e9637f9339e477070983aef1a3721), [`7ec6697`](https://github.com/forinda/clarusjs/commit/7ec66974340975bd59c8e0a5b73794256a3185a1), [`eff2474`](https://github.com/forinda/clarusjs/commit/eff24748c1113a127e5e680990898d3612d92f72), [`f641029`](https://github.com/forinda/clarusjs/commit/f64102930bf3ec97e4c8dd79e83d6f8e77b588f4), [`f641029`](https://github.com/forinda/clarusjs/commit/f64102930bf3ec97e4c8dd79e83d6f8e77b588f4)]:
+  - clarusjs@0.46.0
+
 ## 0.6.4
 
 ### Patch Changes

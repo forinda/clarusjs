@@ -1,5 +1,13 @@
 # @clarusjs/content
 
+## 0.19.4
+
+### Patch Changes
+
+- [#2169](https://github.com/forinda/clarusjs/pull/2169) [`1729f6f`](https://github.com/forinda/clarusjs/commit/1729f6f5542baad582dfe01d32284740776ff50f) Thanks [@forinda](https://github.com/forinda)! - A frontmatter value holding a colon YAML reads as a new key (`description: Voice: something`) fails with the page's line and how to write it: `put the value in quotes, description: "Voice: something"`. Other YAML errors lose the parser's own "at line 2, column 14", which counted from inside the frontmatter and contradicted the page's line in front of it.
+- Updated dependencies [[`6d1bc17`](https://github.com/forinda/clarusjs/commit/6d1bc17e122726c0ce8fb116c6bf1d8373d7d581), [`58071fa`](https://github.com/forinda/clarusjs/commit/58071fa3d1d4f41612667143bd2616a5400d16ee), [`3a8c407`](https://github.com/forinda/clarusjs/commit/3a8c40703dec504b52eaf29cd312068b3809d488), [`3bbfd3f`](https://github.com/forinda/clarusjs/commit/3bbfd3f33fcdb774909216fb51ca0ed50c3b1983), [`5635589`](https://github.com/forinda/clarusjs/commit/56355898ad2fba094ed77c2bf2d884e404c305b1), [`334fae7`](https://github.com/forinda/clarusjs/commit/334fae7bb496db131fa75d7fd6865a519dda28fe), [`db43422`](https://github.com/forinda/clarusjs/commit/db43422bf0ad1e76f6eee1354bb77d89d41ed607), [`1636eae`](https://github.com/forinda/clarusjs/commit/1636eae1704f1e66c78c625c6082842ccff17089), [`bae85c6`](https://github.com/forinda/clarusjs/commit/bae85c6f66cfefb623a0cf6aa79b72ff256b724a), [`c48ee5d`](https://github.com/forinda/clarusjs/commit/c48ee5d86b8e9637f9339e477070983aef1a3721), [`7ec6697`](https://github.com/forinda/clarusjs/commit/7ec66974340975bd59c8e0a5b73794256a3185a1), [`eff2474`](https://github.com/forinda/clarusjs/commit/eff24748c1113a127e5e680990898d3612d92f72), [`f641029`](https://github.com/forinda/clarusjs/commit/f64102930bf3ec97e4c8dd79e83d6f8e77b588f4), [`f641029`](https://github.com/forinda/clarusjs/commit/f64102930bf3ec97e4c8dd79e83d6f8e77b588f4)]:
+  - clarusjs@0.46.0
+
 ## 0.19.3
 
 ### Patch Changes

@@ -1,5 +1,60 @@
 # clarusjs
 
+## 0.46.0
+
+### Minor Changes
+
+- [#2159](https://github.com/forinda/clarusjs/pull/2159) [`3a8c407`](https://github.com/forinda/clarusjs/commit/3a8c40703dec504b52eaf29cd312068b3809d488) Thanks [@forinda](https://github.com/forinda)! - New `entries` option for other server-side programs, such as a job worker or a CLI ([#2153](https://github.com/forinda/clarusjs/issues/2153)). `clarusjs({ entries: { worker: 'src/jobs/worker.ts' } })` makes `vite build` write `dist/server/worker.mjs` beside the page server. It is built as the page server is (your aliases and plugins), with every view registered, so `render()`, `renderDocument()` and `renderText()` from `clarusjs/views` work in it. The env contracts are checked before it runs. A bad name or a missing file fails the build, and `clarusjs check` reports it. A file in a page folder gets a warning.
+
+- [#2163](https://github.com/forinda/clarusjs/pull/2163) [`334fae7`](https://github.com/forinda/clarusjs/commit/334fae7bb496db131fa75d7fd6865a519dda28fe) Thanks [@forinda](https://github.com/forinda)! - A plugin can add `entries` with `ctx.extend()`: server programs written beside the page server, merged name by name under the app's, as `routes` are ([#2162](https://github.com/forinda/clarusjs/issues/2162)).
+
+- [#2157](https://github.com/forinda/clarusjs/pull/2157) [`1636eae`](https://github.com/forinda/clarusjs/commit/1636eae1704f1e66c78c625c6082842ccff17089) Thanks [@forinda](https://github.com/forinda)! - A server page's `load()` can now set its answer's `Cache-Control` with `cache()` ([#2154](https://github.com/forinda/clarusjs/issues/2154)), for a page that's the same for everybody: `cache('public, max-age=60')` lets a CDN keep it. Before this, every server route's page was `private, no-store`, even `/terms` under a layout that reads the session.
+
+  It's safe by default:
+  - A request with a `Cookie` or an `Authorization` header stays `private, no-store`, unless the value is private itself.
+  - A public answer gets `Vary: Cookie, Authorization`.
+  - An answer that sets a cookie is made private, as before.
+
+  The page's fragment carries the same value, as does a guarded client route's data. On a static or client route `cache()` is an error, and a layout's or a component's loader can't call it.
+
+  `LoadContext` gains `cache(value)`. `GuardContext` and an endpoint's context leave it out, as they leave out `status`. A context built by hand, in a test for example, needs a `cache` too.
+
+- [#2158](https://github.com/forinda/clarusjs/pull/2158) [`bae85c6`](https://github.com/forinda/clarusjs/commit/bae85c6f66cfefb623a0cf6aa79b72ff256b724a) Thanks [@forinda](https://github.com/forinda)! - `clarusjs/testing` can now test routes without a build: `callLoad()`, `callEndpoint()` and `callGuard()` ([#2152](https://github.com/forinda/clarusjs/issues/2152)). Each sends one request through the server's own handler for the module the test imports. The cookie jar, `status()`, `cache()`, the same-origin check on writes, an endpoint's schemas and `handle()`'s locals all work as they do on the server, and `vi.mock()` reaches what the module imports.
+
+  - `callLoad(page, { route, params, cookies, locals })` gives `{ data, status, response }`. `data` is what `load()` returned, or `undefined` when it answered with a `Response`.
+  - `callEndpoint(api, { method, body })` gives the `Response`.
+  - `callGuard(guard, { route, locals })` gives the guard's `Response`, or `undefined` when it lets the request through. What it puts in `locals` is copied back.
+
+- [#2169](https://github.com/forinda/clarusjs/pull/2169) [`c48ee5d`](https://github.com/forinda/clarusjs/commit/c48ee5d86b8e9637f9339e477070983aef1a3721) Thanks [@forinda](https://github.com/forinda)! - `schema()` from `clarusjs/seo` (experimental): structured data of any schema.org type, built a field at a time. `schema('Event').set('name', 'Launch').date('startDate', when).url('url', link).person('performer', 'Ada')`, with each field checked as the typed helpers check theirs (absolute URLs, real dates, people), other builders nested without their `@context`, and `undefined` values left out. It's JSON as it is, for `head.jsonLd` or a JSON-LD `{{ }}` hole; `build()` gives the typed object. `schema(type, fields)` starts from fields.
+
+- [#2155](https://github.com/forinda/clarusjs/pull/2155) [`7ec6697`](https://github.com/forinda/clarusjs/commit/7ec66974340975bd59c8e0a5b73794256a3185a1) Thanks [@forinda](https://github.com/forinda)! - `clarusjs serve` compresses what the client accepts ([#2151](https://github.com/forinda/clarusjs/issues/2151)): Brotli, else gzip, for text: a complete answer of 1 KB or more, and one that streams whatever its size. That covers a server route's answer and a file with no precompressed copy from `compress: true`, sent with `Vary: Accept-Encoding`. An event stream and an answer marked `Cache-Control: no-transform` are sent as they are. It's on by default; turn it off for a proxy in front that compresses with `--no-compress`, or `compress: false` for `serve()`, `createListener()` and `createMiddleware()` from `clarusjs/node`.
+
+  `sendResponse()` now sends a `Content-Length` with an answer that's complete when it's sent, up to 1 MB, such as most rendered pages. One that streams is still sent in chunks as it comes.
+
+- [#2163](https://github.com/forinda/clarusjs/pull/2163) [`f641029`](https://github.com/forinda/clarusjs/commit/f64102930bf3ec97e4c8dd79e83d6f8e77b588f4) Thanks [@forinda](https://github.com/forinda)! - `waitUntil(promise)` from `clarusjs/server` (experimental) keeps work going after the answer is sent: Cloudflare's `ctx.waitUntil()`, Netlify's `context.waitUntil()` and Vercel's request context are told to wait for it, and `clarusjs serve` waits for it on `SIGTERM` before it exits. A failure goes to `handleError()` and the log. See the new Background work guide ([#2162](https://github.com/forinda/clarusjs/issues/2162)).
+
+### Patch Changes
+
+- [#2164](https://github.com/forinda/clarusjs/pull/2164) [`6d1bc17`](https://github.com/forinda/clarusjs/commit/6d1bc17e122726c0ce8fb116c6bf1d8373d7d581) Thanks [@forinda](https://github.com/forinda)! - `clarusjs check` follows `export * from` in a `.load.ts`, through relative modules: a page's `load()` brought in that way is typed against its inputs, and a layout's or component's one that can return a `Response` is reported at the `export *` line. It used to skip them ([#2155](https://github.com/forinda/clarusjs/issues/2155)).
+
+- [#2155](https://github.com/forinda/clarusjs/pull/2155) [`58071fa`](https://github.com/forinda/clarusjs/commit/58071fa3d1d4f41612667143bd2616a5400d16ee) Thanks [@forinda](https://github.com/forinda)! - A layout's `+layout.load.ts` or a component's `.load.ts` that can return a `Response` (`error(404)`, `redirect()`) is now a `clarusjs check` error in that file ([#2145](https://github.com/forinda/clarusjs/issues/2145)). Only a page's own `load()` answers a request: a layout's answer was a 500, and only on the pages under it with no `load()` of their own, so it could look right for months. The server's message for it now says the same, and points to a `+guard.ts`.
+
+- [#2164](https://github.com/forinda/clarusjs/pull/2164) [`3bbfd3f`](https://github.com/forinda/clarusjs/commit/3bbfd3f33fcdb774909216fb51ca0ed50c3b1983) Thanks [@forinda](https://github.com/forinda)! - `<icon>`'s `<svg>` says which icon it is: `data-icon="set:name"` (`data-icon="lucide:rocket"`), to style or test by, with `svg[data-icon]` for every icon or `[data-icon="lucide:rocket"]` for one. A `data-icon` the tag sets itself is kept instead ([#2137](https://github.com/forinda/clarusjs/issues/2137)).
+
+- [#2161](https://github.com/forinda/clarusjs/pull/2161) [`5635589`](https://github.com/forinda/clarusjs/commit/56355898ad2fba094ed77c2bf2d884e404c305b1) Thanks [@forinda](https://github.com/forinda)! - `<icon>` supports Iconify aliases that flip or rotate their icon (`hFlip`, `vFlip`, `rotate`), drawn as Iconify's own renderers draw them ([#2137](https://github.com/forinda/clarusjs/issues/2137)). They threw "doesn't support yet" before. Flips and turns add up along a chain of aliases, and a body's `<defs>` stay outside the transform. The editor's hover previews them turned or flipped, where it showed nothing before.
+
+- [#2160](https://github.com/forinda/clarusjs/pull/2160) [`db43422`](https://github.com/forinda/clarusjs/commit/db43422bf0ad1e76f6eee1354bb77d89d41ed607) Thanks [@forinda](https://github.com/forinda)! - A server render allocates less, so a busy server spends less time collecting garbage ([#2150](https://github.com/forinda/clarusjs/issues/2150)). On a benchmark site, a request allocates 22–36% less, and the server answers 12–21% more requests per second under 50 connections.
+
+  - The comment mask no longer copies a page whose comments can't read as tags. clarusjs's own markers can't.
+  - A `@for` array is copied in one step.
+  - A route's folder chain, its guard files and each head tag's key are worked out once, not on every request.
+
+  The deployment guide now says how much memory a Node server takes under load, and which flags cap it.
+
+- [#2157](https://github.com/forinda/clarusjs/pull/2157) [`eff2474`](https://github.com/forinda/clarusjs/commit/eff24748c1113a127e5e680990898d3612d92f72) Thanks [@forinda](https://github.com/forinda)! - `clarusjs serve`, `createListener()` and `createMiddleware()` treat a cookie set on the Node response as the answer's own: one a session middleware in front sets before them, or as the headers are written (as express-session does). Such an answer is never public: its `Cache-Control` becomes `private`, or `private, no-store` if it had none, and a CDN's own cache header is removed, the answer's or one already on the response, as for an answer that sets a cookie itself.
+
+- [#2163](https://github.com/forinda/clarusjs/pull/2163) [`f641029`](https://github.com/forinda/clarusjs/commit/f64102930bf3ec97e4c8dd79e83d6f8e77b588f4) Thanks [@forinda](https://github.com/forinda)! - A WebSocket upgrade an endpoint returns (a `101`, or Cloudflare's `WebSocketPair` answer carrying `webSocket`) is sent as it is: it was copied on its way out when the endpoint set a cookie or the answer was private, and on Cloudflare always (the adapter's `_headers` step), which lost its socket. Cookies and `_headers` rules are now written on its own headers, and an upgrade from another site is refused as a cross-site write is ([#2162](https://github.com/forinda/clarusjs/issues/2162)).
+
 ## 0.45.1
 
 ### Patch Changes
