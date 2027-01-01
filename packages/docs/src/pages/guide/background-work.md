@@ -45,4 +45,107 @@ On Netlify, the function's `context` also reaches your code as [`platform`](/ref
 
 `waitUntil()` is best effort. A deploy, a crash or the host's time limit can cut the work off, and then it's lost. That's fine for a log line or a warm cache. It isn't for an email that must be sent or a payment that must be recorded.
 
-Work that must happen belongs in a queue: write it down in the same transaction as the change that needs it, and let a worker take it from there, retrying what fails. The [Scheduled work](/guide/scheduled-work) guide's jobs table is such a queue, worked through every few minutes by the host's scheduler.
+Work that must happen belongs in a queue: write it down in the same transaction as the change that needs it, and let a worker take it from there, retrying what fails. The [Scheduled work](/guide/scheduled-work) guide's jobs table is such a queue, worked through every few minutes by the host's scheduler, and it works on every host.
+
+## Queues {since=0.46.0}
+
+For work that should start at once, not at the next run, use the queue your host or your database gives you. Each takes the work from the endpoint and runs it elsewhere, with retries.
+
+### Node: pg-boss
+
+[pg-boss](https://github.com/timgit/pg-boss) keeps the queue in the Postgres you already run. The endpoint sends; a worker, a program of its own built with the site, takes the jobs:
+
+```ts [src/server/queue.ts]
+import { PgBoss } from 'pg-boss'
+
+export const boss = new PgBoss(process.env.DATABASE_URL!)
+boss.on('error', console.error)
+export const ready = boss.start().then(() => boss.createQueue('welcome'))
+```
+
+```ts [src/pages/api/signup.ts]
+import { defineHandler, redirect } from 'clarusjs/server'
+import { boss, ready } from '../../server/queue.ts'
+
+export const POST = defineHandler(async ({ request }) => {
+  const user = await createUser(await request.formData())
+  await ready
+  await boss.send('welcome', { userId: user.id }) // written down before the answer: nothing is lost
+  return redirect('/welcome')
+})
+```
+
+```ts [src/jobs/worker.ts]
+import { boss, ready } from '../server/queue.ts'
+import { sendWelcome } from '../server/users.ts'
+
+await ready
+await boss.work('welcome', async ([job]) => {
+  await sendWelcome(job!.data.userId) // a throw retries it
+})
+```
+
+With `clarusjs({ entries: { worker: 'src/jobs/worker.ts' } })`, `vite build` writes it to `dist/server/worker.mjs`, built as the server is (see [`entries`](/reference/vite-plugin#entries)). Run it beside the site: `node dist/server/worker.mjs`, as a second process or container. A job that fails is retried, and `boss.send()` in a transaction of your own commits with the change that needs it.
+
+### Cloudflare Queues
+
+The endpoint sends through the queue's binding, and the site's own worker takes the messages, with the [worker module](/guide/deploy#the-workers-other-exports)'s `queue()`:
+
+```ts [src/pages/api/signup.ts]
+import { defineHandler } from 'clarusjs/server'
+
+export const POST = defineHandler(async ({ request, platform }) => {
+  const { email } = await request.json()
+  await platform!.env.WELCOME.send({ email })
+  return new Response(null, { status: 202 })
+})
+```
+
+```ts [src/worker.ts]
+import { sendWelcome } from './server/users.ts'
+
+export default {
+  async queue(batch: MessageBatch<{ email: string }>) {
+    for (const message of batch.messages) {
+      await sendWelcome(message.body.email)
+      message.ack() // one that isn't acked (it threw) is delivered again
+    }
+  },
+} satisfies ExportedHandler<Env>
+```
+
+In `wrangler.jsonc`, the queue as a producer and a consumer: `"queues": { "producers": [{ "binding": "WELCOME", "queue": "welcome" }], "consumers": [{ "queue": "welcome" }] }`. Deploy as a Worker: Pages has no queue consumers.
+
+### Netlify Async Workloads
+
+Turn on the Async Workloads extension for your team, and add `@netlify/async-workloads`. The endpoint sends an event:
+
+```ts [src/pages/api/signup.ts]
+import { defineHandler, redirect } from 'clarusjs/server'
+import { AsyncWorkloadsClient } from '@netlify/async-workloads'
+
+const workloads = new AsyncWorkloadsClient()
+
+export const POST = defineHandler(async ({ request }) => {
+  const user = await createUser(await request.formData())
+  await workloads.send('welcome', { data: { userId: user.id } })
+  return redirect('/welcome')
+})
+```
+
+A function of its own takes it, in `netlify/functions/welcome.mts` (the adapter's function sits elsewhere, so both are deployed):
+
+```ts [netlify/functions/welcome.mts]
+import { asyncWorkloadFn, type AsyncWorkloadConfig } from '@netlify/async-workloads'
+import { sendWelcome } from '../../src/server/users.ts'
+
+export default asyncWorkloadFn(async (event) => {
+  await sendWelcome(event.eventData.userId) // a throw retries it: 4 more times by default
+})
+
+export const asyncWorkloadConfig: AsyncWorkloadConfig = { events: ['welcome'] }
+```
+
+### Vercel
+
+The Vercel adapter serves every server route from one function, and a queue's consumer is a function of its own that Vercel Queues (in beta) calls. Until the adapter can name one, use the jobs table with [Vercel Cron](/guide/scheduled-work#vercel-cron), or a hosted queue that calls one of your endpoints, as a webhook does.

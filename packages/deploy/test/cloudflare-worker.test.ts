@@ -19,7 +19,8 @@ const build = async (files: Record<string, string>) => {
   const mf = new Miniflare({ workers: [{ config: {
     name: 'site', compatibilityDate: '2025-09-01', compatibilityFlags: ['nodejs_compat'], manifest: { mainModule: 'index.js', modulesRoot, modules },
     ...(files['src/worker.ts']!.includes('class Counter') && { exports: { Counter: { type: 'durable-object', storage: 'sqlite' }, Room: { type: 'durable-object', storage: 'sqlite' } } }),
-    env: { KV: { type: 'kv' }, COUNTER: { type: 'durable-object', worker: 'site', exportName: 'Counter' }, ROOM: { type: 'durable-object', worker: 'site', exportName: 'Room' }, ASSETS: { type: 'fetcher', handler: () => new MfResponse('Not Found', { status: 404 }) } },
+    ...(files['src/worker.ts']!.includes('async queue') && { triggers: [{ type: 'queue', name: 'jobs', maxBatchTimeout: 0 }] }),
+    env: { KV: { type: 'kv' }, JOBS: { type: 'queue', name: 'jobs' }, COUNTER: { type: 'durable-object', worker: 'site', exportName: 'Counter' }, ROOM: { type: 'durable-object', worker: 'site', exportName: 'Room' }, ASSETS: { type: 'fetcher', handler: () => new MfResponse('Not Found', { status: 404 }) } },
   } }] })
   return Object.assign(mf, { index })
 }
@@ -44,9 +45,12 @@ beforeAll(async () => {
       '}',
       'export default {',
       "  async scheduled(controller, env) { await env.KV.put('cron', `${controller.cron}: ${dueJobs()}`) },",
+      // A queue's consumer (#2162 P4): each message once, acked when it's done; one that throws is retried
+      '  async queue(batch, env) { for (const message of batch.messages) { await env.KV.put(`welcomed:${message.body.email}`, String(message.attempts)); message.ack() } },',
       '}',
     ].join('\n'),
     'src/server/jobs.ts': "export const dueJobs = () => 'ran'",
+    'src/pages/api/signup.ts': "export async function POST({ request, platform }) { const { email } = await request.json(); await platform.env.JOBS.send({ email }); return new Response(null, { status: 202 }) }",
     // The room's door: the site lets the visitor in (their cookie, the cross-site check), then the room takes the socket
     'src/pages/api/room/[name].ts': [
       "import { error } from 'clarusjs/server'",
@@ -94,6 +98,13 @@ test('a chat room: the site lets the visitor in, the room takes the socket and s
   b.close()
   expect(await join({ origin: 'https://site.example' })).toBe(401)
   expect(await join({ origin: 'https://evil.example', cookie: 'visitor=ada' })).toBe(403)
+})
+
+test('a queue: an endpoint sends the message, the worker\'s queue() takes it', async () => {
+  const sent = await mf.dispatchFetch('https://site.example/api/signup', { method: 'POST', body: JSON.stringify({ email: 'ada@example.com' }), headers: { 'content-type': 'application/json' } })
+  expect(sent.status).toBe(202)
+  const kv = await mf.getKVNamespace('KV')
+  await expect.poll(() => kv.get('welcomed:ada@example.com'), { timeout: 10_000 }).toBe('1')
 })
 
 test('server routes still answer through the adapter\'s fetch', async () => {
