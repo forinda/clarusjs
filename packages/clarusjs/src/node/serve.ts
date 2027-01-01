@@ -8,7 +8,7 @@ import { extname, resolve, sep } from 'node:path'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import { pathToFileURL } from 'node:url'
 import { basePath } from '../server/head.ts'
-import { EDGE, privateCache } from '../server/private.ts'
+import { EDGE } from '../server/private.ts'
 import { CACHE_RULE, canonical, headersFor, personal, readHeaders } from '../vite/headers.ts'
 import { alias, aliasTarget, isCopy, type Alias } from '../vite/one-url.ts'
 import { acceptsEncoding, bodyLimit, refused, requestUrl, send, sendRefusal, toRequest } from '../vite/node.ts'
@@ -74,14 +74,20 @@ function kept(res: ServerResponse): void {
   const check = () => {
     if (!res.hasHeader('set-cookie') || res.headersSent) return
     const own = res.getHeader('cache-control')
-    const cc = privateCache(own === undefined ? null : String(own), true, true)
-    if (cc !== undefined) set('cache-control', cc)
+    // public and s-maxage off, whatever else is there (a hook may append its own value to ours)
+    const ds = own === undefined ? [] : [own].flat().flatMap((v) => String(v).split(',')).map((d) => d.trim()).filter((d) => d && !/^(public|s-maxage\s*=.*)$/i.test(d))
+    const cc = ds.some((d) => /^(private|no-store)$/i.test(d)) ? ds.join(', ') : own === undefined ? 'private, no-store' : ['private', ...ds].join(', ')
+    if (cc !== (own === undefined ? undefined : String(own))) set('cache-control', cc)
     for (const h of res.getHeaderNames()) if (EDGE.test(h)) res.removeHeader(h)
   }
   const watch = (name: string) => /^(set-cookie|cache-control)$/i.test(name) || EDGE.test(name)
   res.setHeader = ((name: string, value: never) => { set(name, value); if (watch(name)) check(); return res }) as typeof res.setHeader
   const append = res.appendHeader?.bind(res)
   if (append) res.appendHeader = ((name: string, value: never) => { append(name, value); if (watch(name)) check(); return res }) as typeof res.appendHeader
+  // With no header set, Node writes the ones writeHead() is handed (a hook's) as they are, without a setter; with its
+  // header map made (one header set and taken off), it sets each, through the setters above (review).
+  // ponytail: leans on Node's writeHead() taking that path whenever the map exists.
+  if (!res.getHeaderNames().length) { set('x-clarusjs', ''); res.removeHeader('x-clarusjs') }
   check()
 }
 // br, else gzip, as the request accepts

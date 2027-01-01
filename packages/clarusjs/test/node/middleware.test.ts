@@ -14,7 +14,7 @@ import clarusjs from '../../src/vite/plugin.ts'
 type Middleware = (req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void) => unknown
 const quiet = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
 
-async function built(base = '/', more: Record<string, string> = {}, routes: Record<string, 'server'> = {}) {
+async function built(base = '/', more: Record<string, string> = {}, routes: Record<string, 'server'> = {}, extra: Record<string, unknown> = {}) {
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-mw-'))
   const files: Record<string, string> = {
     'src/pages/index.tscl': '<h1>Home</h1>',
@@ -25,7 +25,7 @@ async function built(base = '/', more: Record<string, string> = {}, routes: Reco
   for (const [path, text] of Object.entries(files)) { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
   mkdirSync(resolve(root, 'node_modules'))
   symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
-  await (await createBuilder({ root, base, configFile: false, customLogger: quiet, plugins: [clarusjs({ routes })] })).buildApp()
+  await (await createBuilder({ root, base, configFile: false, customLogger: quiet, plugins: [clarusjs({ routes, ...extra })] })).buildApp()
   return root
 }
 
@@ -194,10 +194,18 @@ test('#2154: a Set-Cookie set on res before the middleware makes a public answer
 test('#2154: a cookie set as the headers are written, or beside a CDN cache header on res, still makes the answer private', async () => {
   const root = await built('/', {
     'src/pages/api/public.ts': "export function GET() { return new Response('ok', { headers: { 'cache-control': 'public, max-age=60' } }) }",
+    'src/pages/api/empty.ts': 'export function GET() { return new Response(null, { status: 204 }) }',
   })
   const site = await createMiddleware(root)
   const server = createServer((req, res) => {
-    if (req.url!.includes('late')) {
+    if (req.url!.includes('raw')) {
+      // a hook handing writeHead its own headers, as an object or as a raw array, with nothing set on res before (review)
+      const writeHead = res.writeHead
+      const fields = { 'set-cookie': 'sid=3', 'cache-control': 'public, max-age=60', 'cdn-cache-control': 'max-age=600' }
+      const raw = req.url!.includes('array')
+      res.writeHead = function (this: typeof res, status: number) { return (writeHead as Function).call(this, status, raw ? Object.entries(fields).flat() : fields) } as typeof res.writeHead
+      req.url = '/api/empty'
+    } else if (req.url!.includes('late')) {
       const writeHead = res.writeHead
       res.writeHead = function (this: typeof res, ...args: Parameters<typeof res.writeHead>) { this.setHeader('set-cookie', 'sid=2'); return writeHead.apply(this, args) } as typeof res.writeHead
       req.url = '/api/public'
@@ -213,9 +221,41 @@ test('#2154: a cookie set as the headers are written, or beside a CDN cache head
     const late = await fetch(at('/late'))
     expect(late.headers.get('set-cookie')).toBe('sid=2')
     expect(late.headers.get('cache-control')).toBe('private, max-age=60')
+    for (const path of ['/raw', '/raw-array']) {
+      const raw = await fetch(at(path))
+      expect(raw.status, path).toBe(204)
+      expect(raw.headers.get('set-cookie'), path).toBe('sid=3')
+      expect(raw.headers.get('cache-control'), path).toMatch(/^private\b/)
+      expect(raw.headers.get('cache-control'), path).not.toMatch(/public/)
+      expect(raw.headers.get('cdn-cache-control'), path).toBe(null)
+    }
     const edge = await fetch(at('/api/public'))
     expect(edge.headers.get('cache-control')).toBe('private, max-age=60')
     expect(edge.headers.get('cdn-cache-control')).toBe(null)
+  } finally {
+    server.closeAllConnections()
+    await new Promise((done) => server.close(done))
+  }
+}, 120_000)
+
+// review: with no header on res at all (no _headers rules), Node writes a hook's writeHead() headers as they are
+test('#2154: a hook\'s own headers to writeHead(), with no other header set, still make the answer private', async () => {
+  const root = await built('/', { 'src/pages/api/empty.ts': 'export function GET() { return new Response(null, { status: 204 }) }' }, {}, { headers: false })
+  const site = await createMiddleware(root)
+  const server = createServer((req, res) => {
+    const writeHead = res.writeHead
+    res.writeHead = function (this: typeof res, status: number) { return (writeHead as Function).call(this, status, { 'set-cookie': 'sid=4', 'cache-control': 'public, max-age=60', 'cdn-cache-control': 'max-age=600' }) } as typeof res.writeHead
+    void site(req, res, () => res.writeHead(404).end())
+  })
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  try {
+    const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/empty`)
+    expect(res.status).toBe(204)
+    expect(res.headers.get('set-cookie')).toBe('sid=4')
+    expect(res.headers.get('cache-control')).toMatch(/^private\b/)
+    expect(res.headers.get('cache-control')).not.toMatch(/public/)
+    expect(res.headers.get('cdn-cache-control')).toBe(null)
+    expect(res.headers.get('x-clarusjs')).toBe(null)
   } finally {
     server.closeAllConnections()
     await new Promise((done) => server.close(done))

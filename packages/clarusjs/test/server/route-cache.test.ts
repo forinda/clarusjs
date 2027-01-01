@@ -26,7 +26,7 @@ test('#2154: cache() sets a server page\'s Cache-Control, with Vary: Cookie; HEA
     const res = await call(h, '/terms', { method })
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe('public, max-age=60, stale-while-revalidate=600')
-    expect(res.headers.get('vary')).toMatch(/\bCookie\b/)
+    expect(res.headers.get('vary')).toBe('Cookie, Authorization') // a cache keeps a credentialed request apart (review)
   }
   // without it: private, no-store, as every server page is
   expect((await call(app(() => ({})), '/terms')).headers.get('cache-control')).toBe('private, no-store')
@@ -37,6 +37,11 @@ test('#2154: a request with a Cookie or an Authorization header stays private, n
   for (const headers of [{ cookie: 'session=abc' }, { authorization: 'Bearer x' }] as Record<string, string>[]) {
     const res = await call(h, '/terms', { headers })
     expect(res.headers.get('cache-control'), JSON.stringify(headers)).toBe('private, no-store')
+  }
+  // only a whole-answer private or no-store counts as private (review): not an extension, nor private="Set-Cookie"
+  for (const value of ['public, max-age=60, private-extension', 'public, private="Set-Cookie", max-age=60', 'public, no-store-ext']) {
+    const res = await call(app((ctx) => { ctx.cache(value); return {} }), '/terms', { headers: { cookie: 'session=abc' } })
+    expect(res.headers.get('cache-control'), value).toBe('private, no-store')
   }
   const mine = app((ctx) => { ctx.cache('private, max-age=30'); return {} })
   expect((await call(mine, '/terms', { headers: { cookie: 'session=abc' } })).headers.get('cache-control')).toBe('private, max-age=30')
@@ -63,4 +68,19 @@ test('#2154: the page asked for as a fragment gets the same Cache-Control', asyn
   expect(res.status).toBe(200)
   expect(res.headers.get('cache-control')).toBe('public, max-age=60')
   expect(res.headers.get('vary')).toMatch(/\bCookie\b/)
+})
+
+test('#2154: a guarded client route\'s data, loaded per request, carries cache()\'s value too', async () => {
+  const h = createHandler(
+    { '/src/pages/docs/index.tscl': page('<h1>Docs</h1>') },
+    {
+      modes: { '/docs': 'client' },
+      data: { '/src/pages/docs/index.load.ts': async () => ({ load: (ctx: any) => { ctx.cache('public, max-age=60'); return {} } }) },
+      guards: { '/src/pages/docs/+guard.ts': async () => ({ guard: () => undefined }) },
+    },
+  )
+  const res = await call(h, '/docs/__data.json')
+  expect(res.status).toBe(200)
+  expect(res.headers.get('cache-control')).toBe('public, max-age=60')
+  expect(res.headers.get('vary')).toBe('Cookie, Authorization')
 })

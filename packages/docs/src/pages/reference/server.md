@@ -12,10 +12,10 @@ description: "Server code: load()'s context (cookies, locals), handle(), handleE
 ## LoadContext
 
 ```ts
-type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform; fetch: typeof fetch; posted?: Posted }
+type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; cache(value: string): void; platform?: Platform; fetch: typeof fetch; posted?: Posted }
 ```
 
-What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, `url` {since=0.25.0}, `status()` {since=0.28.0}, [`platform`](#platform) {since=0.29.0}, [`fetch`](#fetch) {since=0.41.0} and `posted` {since=0.38.0}: on a server page whose form post failed, what was sent and the errors (see [fail()](#fail)).
+What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, `url` {since=0.25.0}, `status()` {since=0.28.0}, [`cache()`](#cache) {since=0.46.0}, [`platform`](#platform) {since=0.29.0}, [`fetch`](#fetch) {since=0.41.0} and `posted` {since=0.38.0}: on a server page whose form post failed, what was sent and the errors (see [fail()](#fail)).
 
 `url` is the page's URL, with its query. When [fragment navigation](/guide/fragment-navigation) or the [client router](/guide/client-routes) fetches the page as `/index.frag.html` or `/__data.json`, `url` (and `request.url`) are still the page's, so `url.pathname` is the same either way. A route built once (static, or a client route's data) can read `url.pathname` but not its query: it is built without one, for everyone, so reading `url.search` or `url.searchParams` there is an error naming the route, as cookies and headers are; its `request.url` has no query either, and `request.clone()` is guarded the same way {since=0.43.1}. Make the route `'server'` to read the query. Prerendering asks for each page at the site's address (`site.url`, else `http://localhost`), so `url.origin` there is the site's {since=0.43.1}.
 
@@ -68,12 +68,12 @@ export async function load({ locals, cache }: LoadContext) {
 }
 ```
 
-- **Without credentials only.** A request with a `Cookie` or an `Authorization` header stays `private, no-store`, so a signed-in visitor's page never lands in a shared cache, even when the same `load()` says public. A value that's private itself (`private, max-age=30`) applies to every request.
-- **Varies by cookie.** A public answer gets `Vary: Cookie`, so a cache keeps the cookie-less page apart from any other.
+- **Without credentials only.** A request with a `Cookie` or an `Authorization` header stays `private, no-store`, so a signed-in visitor's page never lands in a shared cache, even when the same `load()` says public. A value that's private itself (`private` or `no-store` as a directive of its own, such as `private, max-age=30`) applies to every request; `private="Set-Cookie"`, which covers one field, doesn't count.
+- **Varies by credentials.** A public answer gets `Vary: Cookie, Authorization`, so a cache keeps the page for a visitor without credentials apart from any other.
 - **Never with a cookie set.** An answer that sets a cookie is made `private`, as any answer is (see [handle()](#handle)).
-- **Its page, fragment and data.** The page asked for as a [fragment](/guide/fragment-navigation) carries the same value.
+- **Its page, fragment and data.** The page asked for as a [fragment](/guide/fragment-navigation) carries the same value, and so does a [guarded client route](/guide/client-routes)'s `__data.json`, whose `load()` runs per request.
 - **Check what's personal.** Who the visitor is comes from their cookies or an `Authorization` header here. If your `handle()` reads them from anything else (a query token, a client certificate), don't call `cache()` with a public value for such requests.
-- **The page's own `load()`, on a server route.** On a static or client route, which is built once, it's an error: their headers come from the [`headers`](/reference/vite-plugin#headers) option. A layout's or a component's loader can't call it.
+- **The page's own `load()`, on a server route** (or a guarded client route's data). On a static or client route, which is built once, it's an error: their headers come from the [`headers`](/reference/vite-plugin#headers) option. A layout's or a component's loader can't call it.
 
 ### status()
 

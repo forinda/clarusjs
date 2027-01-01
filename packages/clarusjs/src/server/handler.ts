@@ -1549,7 +1549,7 @@ export function createHandler(
       let posted: Posted | undefined
       let cacheControl: string | undefined // cache() in load() (#2154)
       // Its headers on the page, its fragment and its data: a public one varies by Cookie (a signed-in visitor's differs)
-      const cached = (): Record<string, string> => cacheControl === undefined || request.method === 'POST' ? {} : { 'cache-control': cacheControl, ...(/(^|,)\s*(private|no-store)\b/i.test(cacheControl) ? {} : { vary: 'Cookie' }) }
+      const cached = (): Record<string, string> => cacheControl === undefined || request.method === 'POST' ? {} : { 'cache-control': cacheControl, ...(wholly(cacheControl) ? {} : { vary: 'Cookie, Authorization' }) }
       if (request.method === 'POST') {
         const refuse = (why = '') => new Response(`Method Not Allowed${why}`, { status: 405, headers: { allow: 'GET, HEAD', 'content-type': 'text/plain; charset=utf-8' } })
         if (wantsData || wantsFrag || statusPage || typeof mod?.POST !== 'function') return refuse()
@@ -1580,7 +1580,7 @@ export function createHandler(
           const setCache = (value: string) => {
             if (once) throw new Error(`${found.route.path} sets its Cache-Control with cache(), but static and client routes are built once, as files: their headers come from the headers option (vite.config.ts), or make it 'server'`)
             if (typeof value !== 'string' || !/^[\x20-\x7e]+$/.test(value) || !value.trim()) throw new Error(`cache(${JSON.stringify(value)}): a Cache-Control value, such as 'public, max-age=60'`)
-            const shared = !/(^|,)\s*(private|no-store)\b/i.test(value)
+            const shared = !wholly(value)
             if (!shared || !(request.headers.has('cookie') || request.headers.has('authorization'))) cacheControl = value.trim()
             else cacheControl = undefined
           }
@@ -1889,6 +1889,10 @@ export function rootLinks(html: string, base: string): string {
     return `${attr}${(resolved.pathname + resolved.search + resolved.hash).replace(/&/g, '&amp;')}"`
   })
 }
+
+// #2154: whether a Cache-Control keeps the whole answer out of shared caches: private or no-store as a directive of its
+// own (not private="Set-Cookie", which covers one field, nor an extension named private-…)
+const wholly = (cc: string) => cc.split(',').some((d) => /^(private|no-store)$/i.test(d.trim()))
 
 // A cookie name: an RFC 6265 token (no spaces, separators or controls).
 const TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
