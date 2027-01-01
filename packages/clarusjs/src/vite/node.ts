@@ -162,7 +162,9 @@ export async function send(res: ServerResponse | Http2ServerResponse, response: 
   if (!response.body) return void res.end()
   // The client left while the response was being made (a slow load()): its close event has passed, so stop here.
   if (res.destroyed) return void response.body.cancel().catch(() => {})
-  // What the body already holds, read before anything is sent: all of it, for a page rendered whole (#2151)
+  // What the body already holds, read before anything is sent: all of it, for a page rendered whole (#2151). At most
+  // 1 MB: past that it streams, so a body that's all there at once is never held whole to measure it.
+  let held = 0
   const reader = response.body.getReader()
   const chunks: Uint8Array[] = []
   const now = new Promise<typeof TICK>((done) => setImmediate(done, TICK))
@@ -172,6 +174,7 @@ export async function send(res: ServerResponse | Http2ServerResponse, response: 
     for (let got; (got = await Promise.race([next, now])) !== TICK; next = reader.read()) {
       if (got.done) { whole = true; break }
       chunks.push(got.value)
+      if ((held += got.value.byteLength) > 1 << 20) { next = reader.read(); break }
     }
   } catch {
     next.catch(() => {}) // failed: piped below, it fails there as a body does
@@ -185,7 +188,11 @@ export async function send(res: ServerResponse | Http2ServerResponse, response: 
     res.setHeader('content-length', bytes.length)
     return void res.end(bytes)
   }
-  if (encoding) res.setHeader('content-encoding', encoding)
+  // Compressed as it streams, a length the response declared isn't the bytes sent
+  if (encoding) {
+    res.setHeader('content-encoding', encoding)
+    res.removeHeader('content-length')
+  }
   const rest = new ReadableStream<Uint8Array>({
     start(c) { for (const chunk of chunks) c.enqueue(chunk) },
     async pull(c) {

@@ -9,7 +9,8 @@ import { resolve } from 'node:path'
 import { brotliDecompressSync, gunzipSync } from 'node:zlib'
 import { createBuilder } from 'vite'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
-import { serve } from '../../src/node/serve.ts'
+import { createServer } from 'node:http'
+import { createMiddleware, serve } from '../../src/node/serve.ts'
 import clarusjs from '../../src/vite/plugin.ts'
 
 const long = 'clarusjs renders HTML on the server. '.repeat(80) // about 3 KB
@@ -19,6 +20,16 @@ const pages = {
   'src/pages/api/stream.ts': `export function GET() {
   const enc = new TextEncoder()
   return new Response(new ReadableStream({ async start(c) { c.enqueue(enc.encode(${JSON.stringify(long)})); await new Promise((r) => setTimeout(r, 50)); c.enqueue(enc.encode('<p>end</p>')); c.close() } }), { headers: { 'content-type': 'text/html; charset=utf-8' } })
+}`,
+  // a length of its own, then a stream: compressed, the length can't stand (review)
+  'src/pages/api/sized.ts': `export function GET() {
+  const enc = new TextEncoder()
+  return new Response(new ReadableStream({ async start(c) { c.enqueue(enc.encode(${JSON.stringify(long)})); await new Promise((r) => setTimeout(r, 50)); c.enqueue(enc.encode('<p>end</p>')); c.close() } }), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-length': String(${JSON.stringify(long)}.length + 10) } })
+}`,
+  // 1.25 MB there at once: past what's read ahead (review), so it streams rather than being held whole
+  'src/pages/api/big.ts': `export function GET() {
+  const chunk = new TextEncoder().encode('x'.repeat(32 * 1024))
+  return new Response(new ReadableStream({ start(c) { for (let i = 0; i < 40; i++) c.enqueue(chunk); c.close() } }), { headers: { 'content-type': 'text/plain' } })
 }`,
   'src/pages/api/events.ts': `export function GET() {
   return new Response(${JSON.stringify(long)}, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform' } })
@@ -104,6 +115,35 @@ describe('#2151: serve() compresses', () => {
     expect(brotliDecompressSync(res.body).toString()).toBe(readFileSync(resolve(root, 'dist/client/assets', asset), 'utf8'))
     const again = await new Promise<number>((done) => get(url(`/assets/${asset}`), { headers: { 'accept-encoding': 'br', 'if-none-match': String(res.headers.etag) } }, (r) => { r.resume(); done(r.statusCode!) }))
     expect(again).toBe(304)
+  })
+
+  test('review: a stream\'s own Content-Length isn\'t sent with its compressed bytes', async () => {
+    const res = await raw(url('/api/sized'), 'br')
+    expect(res.headers['content-encoding']).toBe('br')
+    expect(res.headers['content-length']).toBe(undefined)
+    expect(brotliDecompressSync(res.body).toString()).toBe(`${long}<p>end</p>`)
+  })
+
+  test('review: a body past 1 MB isn\'t held whole to measure it: it streams', async () => {
+    const res = await raw(url('/api/big'))
+    expect(res.headers['content-length']).toBe(undefined)
+    expect(res.body.length).toBe(40 * 32 * 1024)
+  })
+
+  test('review: a Vary an earlier middleware set is kept, Accept-Encoding added (a route and a file)', async () => {
+    const site = await createMiddleware(root)
+    const server = createServer((req, res) => { res.setHeader('vary', 'Origin'); void site(req, res, () => res.writeHead(404).end()) })
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+    try {
+      const at = (path: string) => `http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`
+      const asset = readdirSync(resolve(root, 'dist/client/assets')).find((f) => f.endsWith('.js') && readFileSync(resolve(root, 'dist/client/assets', f)).length >= 1024)!
+      for (const path of ['/time', `/assets/${asset}`]) {
+        const vary = String((await raw(at(path), 'br')).headers.vary).split(',').map((v) => v.trim().toLowerCase())
+        expect(vary, path).toEqual(expect.arrayContaining(['origin', 'accept-encoding']))
+      }
+    } finally {
+      await new Promise((done) => server.close(done))
+    }
   })
 
   test('compress: false sends everything as it is', async () => {

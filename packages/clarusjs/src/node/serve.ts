@@ -51,6 +51,11 @@ export type ServeOptions = {
 
 // Text worth compressing; not an event stream, which compression would hold back (#2151)
 const PACKS = /^(?:text\/(?!event-stream)|application\/(?:json|javascript|xml|manifest\+json|problem\+json|[\w.-]+\+(?:json|xml))|image\/svg\+xml)/i
+// Vary: Accept-Encoding, added to one an earlier middleware set (Vary: Origin), never replacing it
+const varies = (res: ServerResponse) => {
+  const names = [res.getHeader('vary') ?? []].flat().flatMap((v) => String(v).split(',')).map((v) => v.trim()).filter(Boolean)
+  if (!names.some((n) => n === '*' || n.toLowerCase() === 'accept-encoding')) res.setHeader('vary', [...names, 'Accept-Encoding'].join(', '))
+}
 // br, else gzip, as the request accepts
 const encodingFor = (req: IncomingMessage): 'br' | 'gzip' | undefined => {
   const accept = String(req.headers['accept-encoding'] ?? '')
@@ -212,7 +217,7 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     const copies = (['br', 'gzip'] as const).filter((enc) => existsSync(file + (enc === 'br' ? '.br' : '.gz')))
     // None: compressed here, text of 1 KB or more (#2151)
     const packs = !copies.length && options.compress !== false && stat.size >= 1024 && PACKS.test(String(res.getHeader('content-type')))
-    if (copies.length || packs) res.setHeader('vary', 'Accept-Encoding')
+    if (copies.length || packs) varies(res)
     if (status === 200 && etag) {
       res.setHeader('etag', etag)
       if (noneMatch(req.headers['if-none-match'], etag)) {
@@ -346,7 +351,7 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
         // Compressed when it's text, not already encoded, and may be transformed (#2151)
         const packs = options.compress !== false && response.status !== 204 && response.status !== 304 && !response.headers.has('content-encoding')
           && PACKS.test(response.headers.get('content-type') ?? '') && !/no-transform/i.test(response.headers.get('cache-control') ?? '')
-        if (packs) res.setHeader('vary', 'Accept-Encoding')
+        if (packs) varies(res)
         return await send(res, response, packs ? encodingFor(req) : undefined)
       } catch (err) {
         // A body a parser in front already read and can't be sent on: say so (the message is ours, nothing private)
