@@ -50,6 +50,14 @@ test('a failing loader fails the page, naming the loader; it must return an obje
   expect((await make('server', { '/src/components/stat.load.ts': () => { throw new Error('x') } }, false).fetch(new Request('https://x.test/'))).status).toBe(500)
 })
 
+// #2145: a layout's or a component's load() that answers (error(), redirect()) is a 500 that says where to answer
+test('#2145: a loader that returns a Response names +guard.ts, a layout\'s as a layout', async () => {
+  const component = make('server', { '/src/components/stat.load.ts': () => new Response(null, { status: 404 }) })
+  await expect(component.fetch(new Request('https://x.test/'))).rejects.toThrow("src/components/stat.load.ts: a component's load() may only return its inputs, never a Response: to answer a request (error(), redirect()), use a +guard.ts in the page's folder")
+  const layout = make('server', { '/src/pages/members/+layout.load.ts': () => new Response(null, { status: 404 }) })
+  await expect(layout.fetch(new Request('https://x.test/'))).rejects.toThrow("src/pages/members/+layout.load.ts: a layout's load() may only return its inputs, never a Response: to answer a request (error(), redirect()), use a +guard.ts in its folder")
+})
+
 test('a client route can\'t use component loaders yet: a clear error', async () => {
   const h = make('client', { '/src/components/stat.load.ts': () => ({}) })
   await expect(h.fetch(new Request('https://x.test/'))).rejects.toThrow(/component loaders don't run in client routes/)

@@ -41,6 +41,8 @@ const PROPERTY: Record<string, string> = { readonly: 'readOnly', novalidate: 'no
  * `loader`: the module specifier of the page's .load.ts when it exports load(); what it returns is checked against
  * the page's inputs. `componentSuffix`: added to component imports ('.ts' for `clarusjs check`'s generated files; ''
  * for the content mapper, where TypeScript resolves the .tscl file itself). `loaderSpan` is where that check sits in the generated code, so its errors can say so.
+ * `componentLoader`: that load() is a layout's or a component's, which may not answer a request (#2145): `answerSpan` is
+ * where that's checked, so its error is reported in the .load.ts.
  * `parsed`: the source's shared parse (#887 P4), with `components`' automatic imports added; read only.
  */
 /** The names a parameter pattern binds ({ item, index: i, extra = 1, ...rest }, [a, b], props). */
@@ -90,7 +92,7 @@ type N = { type: string; start: number; end: number; [key: string]: any }
  * `layouts`: a page's folder and config layouts (#847), outermost first, as import specifiers (the plugin's root paths):
  * each top-level @slot fill is the innermost one's with its slot, as the build wraps it (#850).
  */
-export function generateTs(source: string, file: string, options: { loader?: string; componentSuffix?: string; components?: ComponentNames; layouts?: string[]; parsed?: ParsedFile; /** @internal check: the specifier a component import is typed from, when not its own (#2022) */ importOf?: (from: string) => string | undefined } = {}): { code: string; mappings: Mapping[]; loaderSpan?: [number, number]; fills: Fill[]; events: Fill[] } {
+export function generateTs(source: string, file: string, options: { loader?: string; /** #2145 */ componentLoader?: boolean; componentSuffix?: string; components?: ComponentNames; layouts?: string[]; parsed?: ParsedFile; /** @internal check: the specifier a component import is typed from, when not its own (#2022) */ importOf?: (from: string) => string | undefined } = {}): { code: string; mappings: Mapping[]; loaderSpan?: [number, number]; answerSpan?: [number, number]; fills: Fill[]; events: Fill[] } {
   const parsed = options.parsed ?? parse(source, file)
   const outer = outerIndexIn(parsed.nodes) // an inner @for's $index on an outer list (#585), as the compiler reports it
   if (outer) throw new ClarusError(outer.message, file, source, outer.start)
@@ -413,6 +415,16 @@ export function generateTs(source: string, file: string, options: { loader?: str
   }
   if (parsed.events.length) emit(': <K extends keyof Events>(name: K, ...args: Events[K] extends void ? [value?: undefined, info?: { reason?: string; event?: Event }] : [value: Events[K], info?: { reason?: string; event?: Event }]) => boolean\n')
   let loaderSpan: [number, number] | undefined
+  let answerSpan: [number, number] | undefined
+  if (options.loader && options.componentLoader) {
+    // #2145: a layout's or a component's load() can't answer (the server's 500): a Response it may return is an error
+    // (one typed any says nothing)
+    emit('type __cl_Loads = Awaited<ReturnType<typeof __cl_load>>\ndeclare const __cl_answer: 0 extends 1 & __cl_Loads ? never : Extract<__cl_Loads, Response>\n')
+    const start = code.length
+    emit('const __cl_no_answer: never = __cl_answer')
+    answerSpan = [start, code.length]
+    emit('; __cl_use(__cl_no_answer)\n')
+  }
   if (options.loader) {
     // Params and defaults fill the rest, so load() may return any subset of the inputs, each with the right type.
     // A Response (such as redirect()) is the answer instead of the page: only the rest is checked.
@@ -1036,7 +1048,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // method narrows nothing here, `self is never` or `x is never` when `t` is false (an || adds no case) and `self is S`
   // or `x is X` when true (an && takes none away); an `x is B` guard narrows x as __cl_guard does.
   if (guardsUsed) emit('type __cl_Narrow<X, B> = Extract<[Extract<X, B>] extends [never] ? X & B : Extract<X, B>, X>\ndeclare function __cl_method<F, T extends boolean>(f: F, t: T): F extends (...a: any) => this is any ? <S>(self: S, x?: unknown) => self is (T extends true ? S : never) : F extends (x: any, ...rest: any) => x is infer B ? unknown extends B ? <X>(self: unknown, x: X) => x is (T extends true ? X : never) : <X>(self: unknown, x: X) => x is __cl_Narrow<X, B> : <X>(self: unknown, x: X) => x is (T extends true ? X : never)\n')
-  return { code, mappings, loaderSpan, fills, events }
+  return { code, mappings, loaderSpan, answerSpan, fills, events }
 }
 
 /** What starts the type that stands for a function passed to an island (#833), so its error is found in TypeScript's. */

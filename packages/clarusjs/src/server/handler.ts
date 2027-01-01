@@ -1626,8 +1626,13 @@ export function createHandler(
             } catch (err) {
               throw Object.assign(new Error(`${name}: load() failed: ${(err as Error)?.message ?? err}`), { cause: err })
             }
-            if (value === null || typeof value !== 'object' || Array.isArray(value) || value instanceof Response) {
-              throw new Error(`${name}: load() must return an object of the component's inputs, got ${value instanceof Response ? 'a Response' : Array.isArray(value) ? 'an array' : value === null ? 'null' : typeof value}`)
+            // #2145: only a page's own load() answers (check says so too, in the .load.ts)
+            if (value instanceof Response) {
+              const layout = name.endsWith('+layout.load.ts')
+              throw new Error(`${name}: ${layout ? "a layout's" : "a component's"} load() may only return its inputs, never a Response: to answer a request (error(), redirect()), use a +guard.ts in ${layout ? 'its' : "the page's"} folder`)
+            }
+            if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+              throw new Error(`${name}: load() must return an object of the component's inputs, got ${Array.isArray(value) ? 'an array' : value === null ? 'null' : typeof value}`)
             }
             return [name.replace(/\.load\.ts$/, '.tscl'), value as object] as const
           })))

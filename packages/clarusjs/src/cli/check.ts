@@ -18,7 +18,7 @@ import { missingContexts } from '../check/contexts.ts'
 import { slotPlacedTwice } from '../check/slot-twice.ts'
 import { generateTs, islandInputMessage, toSourceOffset, unknownEventMessage, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
 import { documentIn, documentIslandMessage, findClarusFiles, importedComponents, importFile, reachableComponents, unresolvedImport, unresolvedMessage } from '../vite/build.ts'
-import { layoutsFor, parentLayoutsFor, parseFile } from '../vite/graph.ts'
+import { componentLoaderOf, layoutsFor, parentLayoutsFor, parseFile } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf, PAGES, type Folder } from '../server/folders.ts'
@@ -110,6 +110,19 @@ export function loaderOf(path: string): string | undefined {
   const hasLoad = /export\s+(async\s+)?function\s+load\b|export\s+(const|let)\s+load\b/.test(code)
     || [...code.matchAll(/export\s*\{([^}]*)\}/g)].some((m) => m[1]!.split(',').some((s) => /^(?:[\w$]+\s+as\s+)?load$/.test(s.trim())))
   return hasLoad ? `./${basename(loaderPath)}` : undefined
+}
+
+/** #2145: the error for a layout's or a component's load() that may return a Response, where its load is exported. */
+function answerAt(root: string, path: string): Diagnostic {
+  const file = path.replace(/\.[^./]+$/, '.load.ts')
+  const code = readFileSync(file, 'utf8')
+  const at = /export\s+(async\s+)?function\s+load\b|export\s+(const|let)\s+load\b|export\s*\{[^}]*\bload\b/.exec(code)?.index ?? 0
+  const before = code.slice(0, at).split('\n')
+  const layout = /[\\/]\+layout\.tscl$/.test(path)
+  return {
+    file: posix(relative(root, file)), line: before.length, column: before.at(-1)!.length + 1, severity: 'error', code: 'clarus',
+    message: `${layout ? "a layout's" : "a component's"} load() may only return its inputs, never a Response: to answer a request (error(), redirect()), use a +guard.ts in ${layout ? 'its' : "the page's"} folder`,
+  }
 }
 
 /** Where the project's TypeScript lives (overridable for tests and monorepos); undefined when it isn't installed. */
@@ -227,7 +240,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     // A file this check types itself (one in a page folder outside src/) keeps its own virtual file (#2022 review)
     return target.startsWith(srcRoot) || checked.has(target) ? undefined : posix(outsideVirtual(target))
   }
-  const generated = new Map<string, { file: string; source: string; original?: string; code: string; mappings: Mapping[]; loaderSpan?: [number, number]; fills?: Fill[]; events?: Fill[]; fromPackage?: boolean }>()
+  const generated = new Map<string, { file: string; source: string; original?: string; code: string; mappings: Mapping[]; loaderSpan?: [number, number]; answerSpan?: [number, number]; answers?: Diagnostic; fills?: Fill[]; events?: Fill[]; fromPackage?: boolean }>()
   const sources = options.sources ?? []
   const aliases = projectAliases(root, options.viteAliases)
   // The route folders (#1620): a page is a file in a page folder.
@@ -412,7 +425,8 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     const lintSaid = (w: Diagnostic): boolean => diagnostics.some((d) => d.file === w.file && d.line === w.line && d.column === w.column && d.message === w.message)
     try {
       const loader = loaderOf(path)
-      const { code, mappings, loaderSpan, fills, events } = generateTs(source, file, { ...(loader ? { loader } : {}), components: names, layouts: layouts ?? parentLayouts, ...(parsed ? { parsed } : {}), importOf: (from) => outsideImport(path, from) })
+      const componentLoader = !!loader && !!componentLoaderOf(root, path, folders)
+      const { code, mappings, loaderSpan, answerSpan, fills, events } = generateTs(source, file, { ...(loader ? { loader, componentLoader } : {}), components: names, layouts: layouts ?? parentLayouts, ...(parsed ? { parsed } : {}), importOf: (from) => outsideImport(path, from) })
       const vpath = resolve(virtualRoot, `${file}.ts`)
       put(vpath, code)
       // x.tscl?render (#894·2): the component's own render, typed by its props, where a file name may hold a "?"
@@ -423,7 +437,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
         put(rpath, `export { render } from ${JSON.stringify(`./${basename(file)}.ts`)}\n`)
         renders.add(rpath)
       }
-      generated.set(vpath, { file, source, code, mappings, loaderSpan, fills, events, ...(src ? { original } : {}) })
+      generated.set(vpath, { file, source, code, mappings, loaderSpan, fills, events, ...(src ? { original } : {}), ...(answerSpan ? { answerSpan, answers: answerAt(root, path) } : {}) })
     } catch (err) {
       if (!(err instanceof ClarusError)) throw err
       located(err)
@@ -663,6 +677,8 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     if (source !== null && g.original !== undefined) source = inSource(g.original, g.source, source)
     const at = source === null ? { line: 1, column: 1 } : position(g.original ?? g.source, source)
     const fromLoader = g.loaderSpan && offset >= g.loaderSpan[0] && offset < g.loaderSpan[1]
+    // #2145: reported in the .load.ts, at its load(), once
+    if (g.answers && offset >= g.answerSpan![0] && offset < g.answerSpan![1]) { diagnostics.push(g.answers); continue }
     // A fill's name that isn't one of the component's slots (#862): the template's error, saying which slots there are.
     const fill = m[4] === 'TS2345' ? g.fills?.find((f) => f.at === offset) : undefined
     if (fill) { diagnostics.push({ file: g.file, ...at, severity: 'error', code: 'clarus', message: unknownSlotMessage(fill, m[5]!) }); continue }
