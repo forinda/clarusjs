@@ -163,6 +163,24 @@ test('#2155: a load() re-exported with export * is checked: a page\'s against it
   expect(diagnostics[0]!.message).toMatch(/never a Response/)
 })
 
+// #2164 review: a comment isn't an export, and the error sits at the export * that brings load in, not the first one
+test('#2155 review: a commented-out export * or load is no loader; the error is at the export * that provides load', () => {
+  const root = project({
+    'src/pages/quiet.tscl': '@input n: number = 0\n<p>{{ n }}</p>\n',
+    'src/pages/quiet.load.ts': "// export * from './data.ts'\n/* export function load() {} */\nexport const answer = 42\n",
+    'src/pages/data.ts': 'export function load() {\n  return { n: "not a number" }\n}\n',
+    'src/pages/commented.tscl': '<p>x</p>\n',
+    'src/pages/commented.load.ts': "export * from './commented-data.ts'\n",
+    'src/pages/commented-data.ts': '// export function load() { return {} }\nexport const other = 1\n',
+    'src/components/card.tscl': '@input title: string\n<p>{{ title }}</p>\n',
+    'src/components/card.load.ts': "export * from './other.ts'\nexport * from './card-data.ts'\n",
+    'src/components/other.ts': 'export const answer = 42\n',
+    'src/components/card-data.ts': 'export function load(): { title: string } | Response {\n  return { title: "x" }\n}\n',
+  })
+  const { diagnostics } = check({ root, typescript })
+  expect(diagnostics.map((d) => `${d.file}:${d.line}`)).toEqual(['src/components/card.load.ts:2'])
+})
+
 test('#1800: the forms guide\'s "Errors on the page" sample passes: posted typed with Posted<V>', () => {
   const page = [
     '<script lang="ts">',

@@ -88,3 +88,37 @@ test('in a page: a {{ }} hole in a JSON-LD script writes the builder as its JSON
   const html = render({ event: schema('Event').set('name', '</script><b>') })
   expect(html).toContain('{"@context":"https://schema.org","@type":"Event","name":"\\u003c/script\\u003e\\u003cb\\u003e"}')
 })
+
+// #2164 review: the output type says what the JSON holds, and a built object is the caller's own
+test('types: Dates and builders inside objects are converted; undefined fields are optional or gone; people by input', () => {
+  const place = schema('Place').set('name', 'Hall')
+  const maybe = undefined as string | undefined
+  const who = [] as string | string[]
+  const b = schema('Event')
+    .set('details', { when: new Date(0), where: place, note: maybe })
+    .date('endDate', undefined)
+    .date('startDate', maybe)
+    .set('sub', maybe)
+    .person('performer', who)
+    .build()
+  expectTypeOf(b.details.when).toEqualTypeOf<string>()
+  expectTypeOf(b.details.where).toEqualTypeOf<{ '@type': 'Place'; name: string }>()
+  expectTypeOf(b.details).toEqualTypeOf<{ when: string; where: { '@type': 'Place'; name: string }; note?: string }>()
+  expectTypeOf<'endDate' extends keyof typeof b ? true : false>().toEqualTypeOf<false>()
+  expectTypeOf(b.startDate).toEqualTypeOf<string | undefined>()
+  expectTypeOf(b.sub).toEqualTypeOf<string | undefined>()
+  expectTypeOf(b.performer).toEqualTypeOf<{ '@type': 'Person'; name: string; url?: string } | { '@type': 'Person'; name: string; url?: string }[]>()
+  expectTypeOf(schema('Event', { name: maybe }).build().name).toEqualTypeOf<string | undefined>()
+  expect(b).not.toHaveProperty('endDate')
+})
+
+test('build() and toJSON() give objects of their own: changing one changes no builder', () => {
+  const base = schema('Event').set('location', schema('Place').set('name', 'Hall')).set('tags', ['a'])
+  const a = base.set('name', 'A')
+  const out = a.build() as { location: { name: string }; tags: string[] }
+  out.location.name = 'Changed'
+  out.tags.push('b')
+  ;(a.toJSON() as { location: { name: string } }).location.name = 'Also'
+  expect(base.build()).toMatchObject({ location: { name: 'Hall' }, tags: ['a'] })
+  expect(a.build()).toMatchObject({ location: { name: 'Hall' }, tags: ['a'] })
+})

@@ -1,5 +1,6 @@
 @import docsLayout from '~/layouts/docs.tscl'
 @import codeRepl from '~/components/repl.tscl'
+@import { playgroundApp } from '~/structured-data.ts'
 {{-- A tool, laid out like other playgrounds: the header, then the editor and its output filling the window. --}}
 
 <docs-layout
@@ -8,5 +9,6 @@
   [description]="'Write a clarusjs component and see it run: compiled in your browser, previewed in a sandbox.'"
   [app]="true"
 >
+  <cl-head><script type="application/ld+json">{{ playgroundApp }}</script></cl-head>
   <code-repl />
 </docs-layout>

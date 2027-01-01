@@ -107,16 +107,14 @@ export declare function product(p: {
 
 // schema
 export declare function schema<T extends string>(type: T): SchemaBuilder<T>;
-export declare function schema<T extends string, F extends Record<string, SchemaValue | undefined>>(type: T, fields: F): SchemaBuilder<T, Flat<{
-    [K in keyof F & string]: Out<Exclude<F[K], undefined>>;
-}>>;
+export declare function schema<T extends string, F extends Record<string, SchemaValue | undefined>>(type: T, fields: F): SchemaBuilder<T, Fields_<F>>;
 
 // SchemaBuilder
 export interface SchemaBuilder<T extends string, P extends object = {}> {
     set<K extends string, V extends SchemaValue | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, V>>;
     url<K extends string, V extends string | readonly string[] | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, V>>;
-    date<K extends string>(name: K, value: string | Date | undefined): SchemaBuilder<T, With<P, K, string>>;
-    person<K extends string, V extends PersonInput | readonly PersonInput[] | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, Exclude<V, undefined> extends readonly unknown[] ? Person[] : Person>>;
+    date<K extends string, V extends string | Date | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, As<V, string>>>;
+    person<K extends string, V extends PersonInput | readonly PersonInput[] | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, V extends readonly unknown[] ? Person[] : As<V, Person>>>;
     build(): Flat<Thing<T> & P>;
     toJSON(): Flat<Thing<T> & P>;
 }
@@ -137,6 +135,20 @@ export declare function website(w: {
     '@type': "WebSite";
 };
 
+// As (not exported here, reached from the exports above)
+type As<V, To> = V extends undefined ? undefined : To;
+
+// Fields_ (not exported here, reached from the exports above)
+type Fields_<F> = Flat<{
+    [K in keyof F as undefined extends F[K] ? never : K]: Out<F[K]>;
+} & {
+    [K in keyof F as undefined extends F[K] ? ([
+        F[K]
+    ] extends [
+        undefined
+    ] ? never : K) : never]?: Out<Exclude<F[K], undefined>>;
+}>;
+
 // Flat (not exported here, reached from the exports above)
 type Flat<X> = {
     [K in keyof X]: X[K];
@@ -145,7 +157,7 @@ type Flat<X> = {
 // Out (not exported here, reached from the exports above)
 type Out<V> = V extends Date ? string : V extends SchemaBuilder<infer T, infer P> ? Flat<{
     '@type': T;
-} & P> : V extends readonly (infer E)[] ? Out<E>[] : V extends string ? string : V extends number ? number : V extends boolean ? boolean : V;
+} & P> : V extends readonly (infer E)[] ? Out<E>[] : V extends string ? string : V extends number ? number : V extends boolean ? boolean : V extends Person ? Person : V extends object ? Fields_<V> : V;
 
 // Person (not exported here, reached from the exports above)
 type Person = {
@@ -161,6 +173,6 @@ type Thing<T extends string> = {
 };
 
 // With (not exported here, reached from the exports above)
-type With<P, K extends string, V> = Flat<Omit<P, K> & {
-    [k in K]: Out<Exclude<V, undefined>>;
-}>;
+type With<P, K extends string, V> = Flat<Omit<P, K> & Fields_<{
+    [k in K]: V;
+}>>;

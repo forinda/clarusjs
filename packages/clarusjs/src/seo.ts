@@ -129,12 +129,26 @@ export function website(w: { name: string; url: string }) {
 }
 
 type Flat<X> = { [K in keyof X]: X[K] }
-/** What a value becomes in the JSON: a Date its ISO string, a builder its object, text and numbers widened. */
+/**
+ * What a value becomes in the JSON: a Date its ISO string, a builder its object, text and numbers widened, a plain
+ * object field by field (#2164 review). Distributes over unions, so `undefined` stays where it was.
+ */
 type Out<V> = V extends Date ? string
   : V extends SchemaBuilder<infer T, infer P> ? Flat<{ '@type': T } & P>
   : V extends readonly (infer E)[] ? Out<E>[]
-  : V extends string ? string : V extends number ? number : V extends boolean ? boolean : V
-type With<P, K extends string, V> = Flat<Omit<P, K> & { [k in K]: Out<Exclude<V, undefined>> }>
+  : V extends string ? string : V extends number ? number : V extends boolean ? boolean
+  : V extends Person ? Person // person()'s, already as written
+  : V extends object ? Fields_<V>
+  : V
+/** An object's fields in the JSON: one that can be undefined is optional (undefined ones are dropped), one that is, gone. */
+type Fields_<F> = Flat<
+  { [K in keyof F as undefined extends F[K] ? never : K]: Out<F[K]> } &
+  { [K in keyof F as undefined extends F[K] ? ([F[K]] extends [undefined] ? never : K) : never]?: Out<Exclude<F[K], undefined>> }
+>
+/** P with field K set to V: required, optional when V can be undefined, removed when it is undefined. */
+type With<P, K extends string, V> = Flat<Omit<P, K> & Fields_<{ [k in K]: V }>>
+/** V's defined part as To, its undefined kept (what date() and person() write). */
+type As<V, To> = V extends undefined ? undefined : To
 type Person = { '@type': 'Person'; name: string; url?: string }
 /**
  * A value `set()` takes: text, a number, a boolean, a Date (written as its ISO string), another builder (nested,
@@ -157,9 +171,9 @@ export interface SchemaBuilder<T extends string, P extends object = {}> {
   /** A field that holds an absolute URL, or several: a relative one throws, naming the field. */
   url<K extends string, V extends string | readonly string[] | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, V>>
   /** A field that holds a date: a Date or a string `Date.parse()` reads, written as given (a Date as ISO). */
-  date<K extends string>(name: K, value: string | Date | undefined): SchemaBuilder<T, With<P, K, string>>
+  date<K extends string, V extends string | Date | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, As<V, string>>>
   /** A field that holds people: names, or `{ name, url }`. */
-  person<K extends string, V extends PersonInput | readonly PersonInput[] | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, Exclude<V, undefined> extends readonly unknown[] ? Person[] : Person>>
+  person<K extends string, V extends PersonInput | readonly PersonInput[] | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, V extends readonly unknown[] ? Person[] : As<V, Person>>>
   /** The object, with its `@context`. */
   build(): Flat<Thing<T> & P>
   /** The same object: `JSON.stringify()` calls it. */
@@ -196,7 +210,8 @@ function builder(type: string, fields: Fields): SchemaBuilder<string, object> {
     if (v !== undefined) next[name] = v
     return builder(type, next)
   }
-  const built = () => ({ ...thing(type), ...fields })
+  // a copy of its own (#2164 review): changing what build() gives changes no builder; fields are plain data by now
+  const built = () => structuredClone({ ...thing(type), ...fields })
   return {
     [BUILT]: { type, fields },
     set: (name: string, v: unknown) => put(name, v === undefined ? v : value(`${type}.${name}`, v)),
@@ -223,7 +238,7 @@ function builder(type: string, fields: Fields): SchemaBuilder<string, object> {
  * @see https://clarusjs.com/reference/seo#schema
  */
 export function schema<T extends string>(type: T): SchemaBuilder<T>
-export function schema<T extends string, F extends Record<string, SchemaValue | undefined>>(type: T, fields: F): SchemaBuilder<T, Flat<{ [K in keyof F & string]: Out<Exclude<F[K], undefined>> }>>
+export function schema<T extends string, F extends Record<string, SchemaValue | undefined>>(type: T, fields: F): SchemaBuilder<T, Fields_<F>>
 export function schema(type: string, fields: Record<string, SchemaValue | undefined> = {}): SchemaBuilder<string, object> {
   if (typeof type !== 'string' || !type) throw new Error("clarusjs/seo: schema() needs a schema.org type, like schema('Event')")
   let b = builder(type, {})

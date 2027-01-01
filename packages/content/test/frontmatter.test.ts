@@ -33,12 +33,18 @@ test('a value with a colon and a space: the error names the page\'s line and say
   expect(error.line).toBe(3)
   try { at('---\ntitle: Ends with:\n---\n# Hi\n') } catch (e) { error = e as Error }
   expect(error.message).toMatch(/put the value in quotes, title: "Ends with:"$/)
+  // #2164 review: a comment stays outside the quotes; a quoted key keeps YAML's own message, not a broken suggestion
+  try { at('---\ndescription: Voice: something # editor note\n---\n# Hi\n') } catch (e) { error = e as Error }
+  expect(error.message).toMatch(/put the value in quotes, description: "Voice: something" # editor note$/)
+  try { at('---\n"key: part": Voice: something\n---\n# Hi\n') } catch (e) { error = e as Error }
+  expect(error.message).toMatch(/invalid frontmatter: Nested mappings are not allowed in compact mappings$/)
 })
 
 test('another YAML error keeps its message, without the YAML\'s own line and column', () => {
   let error = new Error('none')
   try { at('---\ntitle: Hi\ntags: [unclosed\n---\n# Hi\n') } catch (e) { error = e as Error }
   expect(error.message).not.toMatch(/at line \d+, column \d+/)
+  expect(error.message).toMatch(/invalid frontmatter: .*flow sequence/i) // the YAML's reason is kept (#2164 review)
 })
 
 test('#2051 frontmatter that is a scalar or a list, not key: value lines, is an error naming the page', () => {

@@ -106,38 +106,67 @@ function inSource(original: string, converted: string, offset: number): number |
 /** A page's .load.ts that exports load(), as an import specifier: what it returns is checked against the inputs. */
 export function loaderOf(path: string): string | undefined {
   const loaderPath = path.replace(/\.[^./]+$/, '.load.ts')
-  return exportsLoad(loaderPath) ? `./${basename(loaderPath)}` : undefined
+  return loadAt(loaderPath) !== undefined ? `./${basename(loaderPath)}` : undefined
 }
 
 const OWN_LOAD = /export\s+(async\s+)?function\s+load\b|export\s+(const|let)\s+load\b/
+const NAMED_LOAD = /export\s*\{([^}]*)\}/g
 const WILDCARD = /export\s*\*\s*from\s*(['"])([^'"]+)\1/g // `export * as ns from` doesn't match: no `from` after `*`
 
 /**
- * Whether a module exports load(): its own, a named re-export, or one that `export * from` brings in (#2155), followed
- * through relative modules. ponytail: a package's `export *` (a bare specifier) isn't followed; read its resolved file
- * through TypeScript if a loader ever comes from one.
+ * The code with its comments blanked, same length and lines (#2164 review): a commented-out export isn't one, and
+ * offsets still point into the file. Strings are skipped, not blanked (an `export * from` keeps its specifier).
+ * ponytail: a regex literal holding a quote or `//` can throw the scan off; tokenize with TypeScript if one bites.
  */
-function exportsLoad(file: string, seen = new Set<string>()): boolean {
-  if (seen.has(file) || !existsSync(file)) return false
+function uncommented(code: string): string {
+  let out = ''
+  for (let i = 0; i < code.length; ) {
+    const c = code[i]!
+    if (c === '/' && (code[i + 1] === '/' || code[i + 1] === '*')) {
+      const end = code[i + 1] === '/' ? code.indexOf('\n', i) : code.indexOf('*/', i + 2) + 2
+      const stop = end <= 1 || end === -1 ? code.length : end
+      out += code.slice(i, stop).replace(/[^\n]/g, ' ')
+      i = stop
+    } else if (c === '"' || c === "'" || c === '`') {
+      let j = i + 1
+      while (j < code.length && code[j] !== c) j += code[j] === '\\' ? 2 : 1
+      out += code.slice(i, j + 1)
+      i = j + 1
+    } else {
+      out += c
+      i++
+    }
+  }
+  return out
+}
+
+/**
+ * Where a module's load() comes from, as an offset into it: its own, a named re-export, or the `export * from` that
+ * brings it in (#2155), followed through relative modules; undefined when it exports none. ponytail: a package's
+ * `export *` (a bare specifier) isn't followed; read its resolved file through TypeScript if a loader ever comes from one.
+ */
+function loadAt(file: string, seen = new Set<string>()): number | undefined {
+  if (seen.has(file) || !existsSync(file)) return undefined
   seen.add(file)
-  const code = readFileSync(file, 'utf8')
-  if (OWN_LOAD.test(code)) return true
-  if ([...code.matchAll(/export\s*\{([^}]*)\}/g)].some((m) => m[1]!.split(',').some((s) => /^(?:[\w$]+\s+as\s+)?load$/.test(s.trim())))) return true
-  return [...code.matchAll(WILDCARD)].some(([, , from]) => {
+  const code = uncommented(readFileSync(file, 'utf8'))
+  const own = OWN_LOAD.exec(code)
+  if (own) return own.index
+  const named = [...code.matchAll(NAMED_LOAD)].find((m) => m[1]!.split(',').some((s) => /^(?:[\w$]+\s+as\s+)?load$/.test(s.trim())))
+  if (named) return named.index
+  return [...code.matchAll(WILDCARD)].find(([, , from]) => {
     if (!from!.startsWith('.')) return false
     const base = resolve(dirname(file), from!)
-    const candidates = [base, base.replace(/\.(m?)js$/, '.$1ts'), `${base}.ts`, resolve(base, 'index.ts')]
-    const found = candidates.find((c) => /\.m?ts$/.test(c) && existsSync(c))
-    return !!found && exportsLoad(found, seen)
-  })
+    const found = [base, base.replace(/\.(m?)js$/, '.$1ts'), `${base}.ts`, resolve(base, 'index.ts')].find((c) => /\.m?ts$/.test(c) && existsSync(c))
+    return !!found && loadAt(found, seen) !== undefined
+  })?.index
 }
 
 /** #2145: the error for a layout's or a component's load() that may return a Response, where its load is exported. */
 function answerAt(root: string, path: string): Diagnostic {
   const file = path.replace(/\.[^./]+$/, '.load.ts')
   const code = readFileSync(file, 'utf8')
-  // its own load, a named re-export, else the export * that brings it in (#2155)
-  const at = /export\s+(async\s+)?function\s+load\b|export\s+(const|let)\s+load\b|export\s*\{[^}]*\bload\b/.exec(code)?.index ?? /export\s*\*\s*from/.exec(code)?.index ?? 0
+  // its own load, a named re-export, else the export * that brings it in (#2155, #2164 review)
+  const at = loadAt(file) ?? 0
   const before = code.slice(0, at).split('\n')
   const layout = /[\\/]\+layout\.tscl$/.test(path)
   return {
