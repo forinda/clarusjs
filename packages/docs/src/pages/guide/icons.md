@@ -39,6 +39,7 @@ That compiles to plain HTML:
 - **Size:** 1em high, with the width in proportion, so an icon matches the text around it. Set `width` or `height` to change it, or `font-size` on a parent.
 - **Colour:** most sets draw with `currentColor`, so an icon takes the colour of its text.
 - **Attributes:** `class`, `style`, `data-*` and bound attributes pass through to the `<svg>`, as on any element.
+- **Aliases:** a set's other names for an icon work as the icon does. Since 0.46.0, that includes aliases that flip or rotate it, drawn with the transform as Iconify draws them.
 
 ## Accessibility
 

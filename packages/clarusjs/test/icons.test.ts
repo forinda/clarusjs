@@ -69,9 +69,55 @@ test('installed sets and their icon names, for the editor', () => {
   expect(iconNames('nope', file)).toEqual([])
 })
 
-test('an alias that flips or rotates is an error naming the transform (not supported yet)', () => {
-  const { file } = project({ test: TEST })
-  expect(() => resolveIcon('test:flipped', file)).toThrow(/test:flipped.*hFlip/)
+// #2137: flipped and rotated aliases, drawn as Iconify's own renderers draw them: the body in a <g transform>, the
+// view box moved to 0 0 by a flip and turned by an odd quarter turn
+test('flipped and rotated aliases, as Iconify draws them', () => {
+  const at = (body: string, width = 24, height = 24, left = 0, top = 0) => ({ data: { body, width, height, left, top } })
+  const path = '<path d="M1 1"/>'
+  const { file } = project({
+    test: {
+      width: 24,
+      height: 24,
+      icons: { rocket: { body: path }, wide: { body: '<path/>', width: 48 }, off: { body: '<path/>', left: 2, top: 3, width: 20, height: 18 } },
+      aliases: {
+        h: { parent: 'rocket', hFlip: true },
+        v: { parent: 'rocket', vFlip: true },
+        hv: { parent: 'rocket', hFlip: true, vFlip: true },
+        r1: { parent: 'rocket', rotate: 1 },
+        r2: { parent: 'rocket', rotate: 2 },
+        r3: { parent: 'rocket', rotate: 3 },
+        'wide-r1': { parent: 'wide', rotate: 1 },
+        'wide-r3': { parent: 'wide', rotate: 3 },
+        'off-h': { parent: 'off', hFlip: true },
+        'off-v': { parent: 'off', vFlip: true },
+        'h-again': { parent: 'h', hFlip: true },
+        'r1-r3': { parent: 'r1', rotate: 3 },
+        'h-r1': { parent: 'h', rotate: 1 },
+      },
+    },
+  })
+  expect(resolveIcon('test:h', file)).toEqual(at(`<g transform="translate(24 0) scale(-1 1)">${path}</g>`))
+  expect(resolveIcon('test:v', file)).toEqual(at(`<g transform="translate(0 24) scale(1 -1)">${path}</g>`))
+  expect(resolveIcon('test:hv', file)).toEqual(at(`<g transform="rotate(180 12 12)">${path}</g>`))
+  expect(resolveIcon('test:r1', file)).toEqual(at(`<g transform="rotate(90 12 12)">${path}</g>`))
+  expect(resolveIcon('test:r2', file)).toEqual(at(`<g transform="rotate(180 12 12)">${path}</g>`))
+  expect(resolveIcon('test:r3', file)).toEqual(at(`<g transform="rotate(-90 12 12)">${path}</g>`))
+  // a quarter turn swaps the box's sides
+  expect(resolveIcon('test:wide-r1', file)).toEqual(at('<g transform="rotate(90 12 12)"><path/></g>', 24, 48))
+  expect(resolveIcon('test:wide-r3', file)).toEqual(at('<g transform="rotate(-90 24 24)"><path/></g>', 24, 48))
+  // a flip takes the box's offset into the transform
+  expect(resolveIcon('test:off-h', file)).toEqual(at('<g transform="translate(22 -3) scale(-1 1)"><path/></g>', 20, 18))
+  expect(resolveIcon('test:off-v', file)).toEqual(at('<g transform="translate(-2 21) scale(1 -1)"><path/></g>', 20, 18))
+  // along a chain, flips cancel out and turns add up
+  expect(resolveIcon('test:h-again', file)).toEqual(at(path))
+  expect(resolveIcon('test:r1-r3', file)).toEqual(at(path))
+  expect(resolveIcon('test:h-r1', file)).toEqual(at(`<g transform="rotate(90 12 12) translate(24 0) scale(-1 1)">${path}</g>`))
+})
+
+test('a flipped icon keeps its <defs> outside the transform, as Iconify does', () => {
+  const body = '<defs><linearGradient id="a"/></defs><path fill="url(#a)"/>'
+  const { file } = project({ test: { width: 24, height: 24, icons: { g: { body } }, aliases: { 'g-h': { parent: 'g', hFlip: true } } } })
+  expect(resolveIcon('test:g-h', file)).toMatchObject({ data: { body: '<defs><linearGradient id="a"/></defs><g transform="translate(24 0) scale(-1 1)"><path fill="url(#a)"/></g>' } })
 })
 
 test('iconSvg: a standalone <svg> for an icon (the editor previews it)', () => {
