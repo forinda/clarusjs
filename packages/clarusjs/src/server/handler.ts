@@ -1865,20 +1865,25 @@ export function maskComments(html: string): string {
   // One pass, in document order (#1956): a '<!--' in a script's text isn't a comment, and a <script> in a comment isn't
   // one. #2150: only what could read as a tag is blanked, and nothing is built when nothing is: a comment with no '<'
   // in it (clarusjs's own markers, <!--[r-->) or a <script src> with no text can't, so most pages come back as they are.
-  // Comments are found with indexOf (a page of rows has thousands: no match object each), tags with a regex.
+  // Comments are found with indexOf (a page of rows has thousands: no match object each), tags with a regex. Every
+  // search goes forward only: the next comment is kept until the scan passes it, and a search that found nothing
+  // isn't made again (no '-->' past one '<!--' is none past a later one; the same for a </script> or </style>).
   const tagAt = (from: number) => { OPEN.lastIndex = from; return OPEN.exec(html) }
+  const unclosed = { script: false, style: false }
   let out = ''
   let last = 0
   let i = 0
   let tag = tagAt(0)
+  let c = html.indexOf('<!--')
   for (;;) {
-    const c = html.indexOf('<!--', i)
+    if (c !== -1 && c < i) c = html.indexOf('<!--', i)
     if (tag && (c === -1 || tag.index < c)) {
       const from = tag.index + tag[0].length
-      const close = CLOSE[tag[1]!.toLowerCase() as 'script' | 'style']
+      const kind = tag[1]!.toLowerCase() as 'script' | 'style'
+      const close = CLOSE[kind]
       close.lastIndex = from
-      const end = close.exec(html)
-      if (!end) { tag = tagAt(tag.index + 1); continue } // not closed: left as it is, as the regex had it
+      const end = unclosed[kind] ? null : close.exec(html)
+      if (!end) { unclosed[kind] = true; tag = tagAt(tag.index + 1); continue } // not closed: left as it is, as the regex had it
       if (end.index > from) { out += html.slice(last, from) + blank(end.index - from); last = end.index }
       i = end.index + end[0].length
       tag = tagAt(i)
@@ -1886,7 +1891,7 @@ export function maskComments(html: string): string {
     }
     if (c === -1) break
     const end = html.indexOf('-->', c + 4)
-    if (end === -1) { i = c + 1; continue } // not closed: not a comment, as the regex had it
+    if (end === -1) { c = -1; continue } // not closed: not a comment, as the regex had it, and no later one closes
     const lt = html.indexOf('<', c + 4)
     if (lt !== -1 && lt < end) { out += html.slice(last, c) + blank(end + 3 - c); last = end + 3 }
     i = end + 3

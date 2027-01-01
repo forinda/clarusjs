@@ -26,6 +26,16 @@ test('what could read as a tag is blanked, offsets kept; an unclosed comment or 
   expect(maskComments(long)).toBe(' '.repeat(long.length))
 })
 
+test('every search goes forward only: an unclosed comment or script stops its own search, not the rest', () => {
+  // after an unclosed '<!--', a script is still masked
+  expect(maskComments('<!-- x <script>"</body>"</script>')).toBe('<!-- x <script>         </script>')
+  // after an unclosed <script>, a style is still masked, and a later <script> is left as well
+  expect(maskComments('<script>x<style>a</style><script>y')).toBe('<script>x<style> </style><script>y')
+  // a comment after many scripts without text is still found
+  const page = '<script src="/a.js"></script>'.repeat(3000) + '<!-- <b> -->'
+  expect(maskComments(page)).toBe('<script src="/a.js"></script>'.repeat(3000) + ' '.repeat(12))
+})
+
 test('a comment with no "<" before the doctype: still one doctype', async () => {
   const h = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => '<!-- built -->\n<!doctype html><html><head><title>T</title></head><body></body></html>' }) })
   const html = await (await h.fetch(new Request('http://x/'))).text()
