@@ -24,6 +24,23 @@ test('#2051 frontmatter YAML that does not parse: the error names the page and t
   try { at('---\ntitle: Hi\ntags: [unclosed\n---\n# Hi\n') } catch (e) { expect(e).toMatchObject({ line: 3 }) }
 })
 
+// A value holding ": " (description: Voice: something) reads as a second key in YAML: the error says to quote it, at
+// the page's line, with none of the YAML's own line numbers (counted inside the frontmatter, one off)
+test('a value with a colon and a space: the error names the page\'s line and says to quote the value', () => {
+  let error: Error & { line?: number } = new Error('none')
+  try { at('---\ntitle: Voice\ndescription: Voice: something\n---\n# Voice\n') } catch (e) { error = e as Error }
+  expect(error.message).toBe('src/pages/guide/intro.md:3:14 invalid frontmatter: description\'s value holds a colon that YAML reads as a new key: put the value in quotes, description: "Voice: something"')
+  expect(error.line).toBe(3)
+  try { at('---\ntitle: Ends with:\n---\n# Hi\n') } catch (e) { error = e as Error }
+  expect(error.message).toMatch(/put the value in quotes, title: "Ends with:"$/)
+})
+
+test('another YAML error keeps its message, without the YAML\'s own line and column', () => {
+  let error = new Error('none')
+  try { at('---\ntitle: Hi\ntags: [unclosed\n---\n# Hi\n') } catch (e) { error = e as Error }
+  expect(error.message).not.toMatch(/at line \d+, column \d+/)
+})
+
 test('#2051 frontmatter that is a scalar or a list, not key: value lines, is an error naming the page', () => {
   expect(() => at('---\njust text\n---\nHi\n')).toThrow(/^src\/pages\/guide\/intro\.md:2:1 the frontmatter is a string, not key: value lines/)
   expect(() => at('---\n- a\n- b\n---\nHi\n')).toThrow(/is a list, not key: value lines/)

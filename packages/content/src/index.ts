@@ -185,8 +185,15 @@ function frontmatterOf(yaml: string | undefined, file: string, root: string): Re
     data = yaml ? parseYaml(yaml) : null
   } catch (err) {
     const pos = (err as { linePos?: { line: number; col: number }[] }).linePos?.[0]
+    // The YAML's own "at line 2, column 14" counts inside the frontmatter: the page's line is one more, said in front
+    let message = String((err as Error).message).split('\n')[0]!.replace(/ at line \d+, column \d+:?$/, '')
+    // `description: Voice: something`: a plain value can't hold ": " (YAML reads a new key); say how to write it
+    const entry = /^\s*([^\s:#][^:]*?):\s+(.*\S)\s*$/.exec((yaml ?? '').split(/\r?\n/)[(pos?.line ?? 1) - 1] ?? '')
+    if ((err as { code?: string }).code === 'BLOCK_AS_IMPLICIT_KEY' && entry && /:(\s|$)/.test(entry[2]!)) {
+      message = `${entry[1]}'s value holds a colon that YAML reads as a new key: put the value in quotes, ${entry[1]}: ${JSON.stringify(entry[2])}`
+    }
     // The YAML's line 1 is the page's line 2 (after the opening ---)
-    fail((pos?.line ?? 1) + 1, pos?.col ?? 1, `invalid frontmatter: ${String((err as Error).message).split('\n')[0]}`)
+    fail((pos?.line ?? 1) + 1, pos?.col ?? 1, `invalid frontmatter: ${message}`)
   }
   if (data === null || data === undefined) return {}
   if (typeof data !== 'object' || Array.isArray(data)) fail(2, 1, `the frontmatter is ${Array.isArray(data) ? 'a list' : `a ${typeof data}`}, not key: value lines (title: My page)`)

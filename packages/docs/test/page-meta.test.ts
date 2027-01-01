@@ -7,11 +7,22 @@ import { parse } from 'yaml'
 
 const root = resolve(import.meta.dirname, '../src/pages')
 const pages = (readdirSync(root, { recursive: true }) as string[]).filter((f) => f.endsWith('.md'))
+const broken: string[] = []
 const meta = pages.map((file) => {
   // as the content pipeline reads it (packages/content/src/index.ts)
   const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(resolve(root, file), 'utf8'))?.[1]
-  const { title, description } = ((front && parse(front)) ?? {}) as { title?: string; description?: string }
-  return { file, title, description }
+  let data: { title?: string; description?: string } = {}
+  // A page whose frontmatter doesn't parse is named, at its line, in the test below: not an error with no file that
+  // stops this whole file from loading
+  try { data = ((front && parse(front)) ?? {}) as typeof data } catch (err) {
+    const line = ((err as { linePos?: { line: number }[] }).linePos?.[0]?.line ?? 1) + 1 // after the opening ---
+    broken.push(`${file}:${line} ${String((err as Error).message).split('\n')[0]}`)
+  }
+  return { file, title: data.title, description: data.description }
+})
+
+test('every page\'s frontmatter parses as YAML', () => {
+  expect(broken).toEqual([])
 })
 
 test('every page description is at most 160 characters', () => {
