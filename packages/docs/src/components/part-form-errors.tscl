@@ -5,22 +5,22 @@
 <script lang="ts">
   let email = state('')
   let name = state('')
-  let errors = state<{ path: string; message: string }[]>([])
+  let errors = state<{ path: string; message: string; id: string }[]>([])
   function submit(event: SubmitEvent) {
     event.preventDefault()
     const form = event.currentTarget as HTMLFormElement
-    // Without the forms engine nothing focuses a field: the summary takes focus once shown, so it's read
+    // Without the forms engine each error names its field's id, and nothing focuses a field: the summary takes focus once shown, so it's read
     requestAnimationFrame(() => errors.length && form.querySelector<HTMLElement>('[data-part="form-errors"]')?.focus())
     errors = [
-      ...(name.trim() ? [] : [{ path: 'name', message: 'Enter your name.' }]),
-      ...(email.includes('@') ? [] : [{ path: 'email', message: 'Enter an email address.' }]),
+      ...(name.trim() ? [] : [{ path: 'name', id: 'demo-fe-name', message: 'Enter your name.' }]),
+      ...(email.includes('@') ? [] : [{ path: 'email', id: 'demo-fe-email', message: 'Enter an email address.' }]),
     ]
   }
 </script>
 
 <form class="part-demo" data-gallery="form-errors" novalidate (submit)="submit($event)">
   @if (errors.length) {
-    <ui-form-errors [errors]="errors" [ids]="{ name: 'demo-fe-name', email: 'demo-fe-email' }" />
+    <ui-form-errors [errors]="errors" />
   }
   <ui-field id="demo-fe-name" label="Name" [(value)]="name" />
   <ui-field id="demo-fe-email" label="Email" type="email" [(value)]="email" />

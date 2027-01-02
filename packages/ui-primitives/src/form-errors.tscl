@@ -12,7 +12,7 @@
     errors: { path: string; message: string; id?: string }[]
     /** Its heading. */
     title?: string
-    /** @deprecated Not needed: each error's own id (the forms engine's f.errors gives it) makes its link. Each field's id by path; it wins over the error's id. */
+    /** @deprecated Since 0.8.0, removed in 2.0. Not needed: each error's own id (the forms engine's f.errors gives it) makes its link. Each field's id by path; it wins over the error's id. */
     ids?: Record<string, string>
   }>()
   // A link to a field scrolls to it but doesn't focus it: this does (and its label shows above it). A link to a field's
