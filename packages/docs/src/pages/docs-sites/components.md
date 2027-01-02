@@ -12,13 +12,13 @@ description: "Use .tscl components inside Markdown pages: by tag, with props, sl
 Import components at the top, then use them like HTML. Leave blank lines around Markdown inside a component:
 
 ```md
-@import callout from '@clarusjs/theme-docs/callout.tscl'
+@import docsCallout from '@clarusjs/theme-docs/callout.tscl'
 
-<callout [type]="'tip'">
+<docs-callout [type]="'tip'">
 
 Markdown **inside** a component.
 
-</callout>
+</docs-callout>
 ```
 
 Components in your own folders don't need the import. Name the folders in `markdown()`, and a tag that names a file there is imported for you:

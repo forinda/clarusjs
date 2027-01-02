@@ -26,7 +26,7 @@ description: "A layout is a component that renders the whole document around a p
     <title>{{ title }}</title>
   </head>
   <body>
-    <header><a href="/" [aria-current]="path === '/' ? 'page' : false">My site</a></header>
+    <header><a href="/">My site</a></header>
     <main><slot /></main>
     <footer>© 2026</footer>
   </body>
@@ -35,12 +35,12 @@ description: "A layout is a component that renders the whole document around a p
 
 ```tscl
 {{-- src/pages/about.tscl --}}
-@import site from '~/layouts/site.tscl'
+@import siteLayout from '~/layouts/site.tscl'
 
-<site [title]="'About'">
+<site-layout [title]="'About'">
   <h1>About us</h1>
   <p>Everything between the tags goes to the layout's slot.</p>
-</site>
+</site-layout>
 ```
 
 The content belongs to the page that writes it: its `{{ }}` holes read the page's inputs and data, not the layout's. Layouts live in `src/layouts/` by convention ([project structure](/guide/project-structure)); any folder works.
@@ -109,10 +109,10 @@ See [Slots](/guide/slots) for the rules.
 A page can add tags to the `<head>` the layout renders without the layout knowing about them: put them in `<cl-head>`, anywhere in the page, and the server moves them there.
 
 ```tscl
-<site [title]="'Draft'">
+<site-layout [title]="'Draft'">
   <cl-head><meta name="robots" content="noindex" /></cl-head>
   <h1>Not ready yet</h1>
-</site>
+</site-layout>
 ```
 
 A page's tag wins over the layout's and the site's with the same key (the title, a `meta` name or property, the canonical link), wherever the layout puts its `<cl-head>`. That's the page file's own `<cl-head>`: one in a component the page uses counts as a layout's, and among those the last in the document wins.
@@ -132,17 +132,17 @@ A section's layout can wrap the site's: it adds what the section shares (a sideb
 
 ```tscl
 {{-- src/layouts/docs.tscl --}}
-@import site from './site.tscl'
+@import siteLayout from './site.tscl'
 <script lang="ts">
   const { title } = defProps<{ title: string }>()
 </script>
 
-<site [title]="title + ' · Docs'">
+<site-layout [title]="title + ' · Docs'">
   <div class="docs">
     <aside>…</aside>
     <article><slot /></article>
   </div>
-</site>
+</site-layout>
 ```
 
 A page under `src/pages/docs/` uses the docs layout because it imports it, which keeps its layout visible in the page itself. To wrap a whole folder without each page importing it, use a folder layout.
@@ -276,7 +276,7 @@ Make the document layout the outermost one, and render the shared markup as a co
 ```tscl
 {{-- src/pages/+layout.tscl: the outermost layout --}}
 @import '~/styles.css'
-@import shell from '~/layouts/shell.tscl'
+@import appShell from '~/layouts/shell.tscl'
 <script lang="ts">
   const { path = '' } = defProps<{ path?: string }>()
 </script>
@@ -285,14 +285,14 @@ Make the document layout the outermost one, and render the shared markup as a co
 <html lang="en">
   <head><title>My site</title></head>
   <body>
-    <shell [path]="path"><slot /></shell>
+    <app-shell [path]="path"><slot /></app-shell>
   </body>
 </html>
 ```
 
 `shell.tscl` stays as it is: a config layout and a component take `path` the same way. This site's [client tour](/tour/1) does the same: `src/pages/tour/+layout.tscl` renders the docs layout as a component. Or move the shell's markup into `+layout.tscl` and delete `shell.tscl`.
 
-The same holds for a page that imports a document layout (`<site>` [above](#a-layout-and-a-page)) under a folder or config layout: they wrap it. Give that page `@layout none`, or keep the document in the outermost layout. For where a site-wide stylesheet goes, see [Styles for every page](/guide/styles#styles-for-every-page).
+The same holds for a page that imports a document layout (`<site-layout>` [above](#a-layout-and-a-page)) under a folder or config layout: they wrap it. Give that page `@layout none`, or keep the document in the outermost layout. For where a site-wide stylesheet goes, see [Styles for every page](/guide/styles#styles-for-every-page).
 
 ## Islands in a layout
 
@@ -314,12 +314,12 @@ Move the state into a component inside `<body>`:
 
 ```tscl
 {{-- src/pages/demo.tscl: no state of its own, so not an island --}}
-@import site from '~/layouts/site.tscl'
+@import siteLayout from '~/layouts/site.tscl'
 @import clickCounter from '~/components/click-counter.tscl'
 
-<site [title]="'Demo'">
+<site-layout [title]="'Demo'">
   <click-counter />
-</site>
+</site-layout>
 ```
 
 A [folder layout](#folder-layouts) works too: it wraps the page from outside, so the page's island sits inside `<body>`.

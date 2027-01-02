@@ -28,12 +28,13 @@ The loader runs on the server only (at build time for static pages), so it can r
 
 ```ts [src/pages/posts/[slug].load.ts]
 import { posts } from '../../data/posts.ts'
+import type { LoadContext } from './$types'
 
 export function entries() {
   return posts.map((post) => ({ slug: post.slug }))
 }
 
-export function load({ params }) {
+export function load({ params }: LoadContext) {
   return { post: posts.find((post) => post.slug === params.slug) }
 }
 ```

@@ -96,12 +96,14 @@ A component without a script declares a model with `@model` (the second tab abov
 
 ## A combobox
 
-A text field that filters a list as you type, for one pick or several. It's a part of [`@clarusjs/ui-primitives`](/guide/ui-primitives#parts) (`@import combobox from '@clarusjs/ui-primitives/combobox.tscl'`), headless, and one `.tscl` file you can copy instead: [`combobox.tscl`](https://github.com/forinda/clarusjs/blob/main/packages/ui-primitives/src/combobox.tscl), also in the [playground](/repl) as *Combobox*. Bind one pick with `[(value)]`, or several with `[multiple]="true"` and `[(values)]`:
+A text field that filters a list as you type, for one pick or several. It's a part of [`@clarusjs/ui-primitives`](/guide/ui-primitives#parts) (`@import uiCombobox from '@clarusjs/ui-primitives/combobox.tscl'`), headless, and one `.tscl` file you can copy instead: [`combobox.tscl`](https://github.com/forinda/clarusjs/blob/main/packages/ui-primitives/src/combobox.tscl), also in the [playground](/repl) as *Combobox*. Bind one pick with `[(value)]`, or several with `[multiple]="true"` and `[(values)]`:
 
 ```tscl
-<combobox [id]="'country'" [label]="'Country'" [options]="countries" [(value)]="form.country" />
-<combobox [id]="'languages'" [label]="'Languages'" [options]="languages" [multiple]="true" [(values)]="form.languages" />
-<combobox [id]="'city'" [label]="'City'" [src]="'/api/cities'" [(value)]="form.city" />
+@import uiCombobox from '@clarusjs/ui-primitives/combobox.tscl'
+
+<ui-combobox [id]="'country'" [label]="'Country'" [options]="countries" [(value)]="form.country" />
+<ui-combobox [id]="'languages'" [label]="'Languages'" [options]="languages" [multiple]="true" [(values)]="form.languages" />
+<ui-combobox [id]="'city'" [label]="'City'" [src]="'/api/cities'" [(value)]="form.city" />
 ```
 
 <combobox-demo />

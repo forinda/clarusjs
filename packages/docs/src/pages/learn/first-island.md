@@ -22,7 +22,7 @@ An island is rendered to HTML on the server like any component. In the browser i
 
 Create a counter:
 
-```tscl [src/components/counter.tscl] :playground
+```tscl [src/components/click-counter.tscl] :playground
 <script>
   let count = state(0)
   const double = derived(() => count * 2)
@@ -34,10 +34,10 @@ Create a counter:
 Put it on a page:
 
 ```tscl [src/pages/index.tscl]
-@import counter from '../components/counter.tscl'
+@import clickCounter from '../components/click-counter.tscl'
 
 <h1>Hello</h1>
-<counter />
+<click-counter />
 ```
 
 <div class="td-result"><p><strong>Hello</strong></p><p><button type="button" disabled>Clicked 0 times (double: 0)</button></p><p>This button is the page's only JavaScript.</p></div>
@@ -47,7 +47,7 @@ Put it on a page:
 An island's code loads with the page by default. Wait until it's needed instead:
 
 ```tscl
-<counter attach="visible" />
+<click-counter attach="visible" />
 ```
 
 `attach="idle"` waits until the browser has nothing else to do, `visible` until it scrolls into view, and `interaction` until someone clicks, types or focuses inside it. A click that arrives before the code is replayed once it attaches.

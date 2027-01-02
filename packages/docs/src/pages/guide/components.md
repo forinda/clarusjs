@@ -10,7 +10,7 @@ description: "A clarusjs component is a .tscl file: a template, optional typed i
 <p class="td-lead">A component is a <code>.tscl</code> file: a template, optional typed inputs, and an optional <code>&lt;script&gt;</code>. Without a script it is HTML only.</p>
 
 ```tscl
-{{-- components/greeting.tscl --}}
+{{-- components/user-greeting.tscl --}}
 <script lang="ts">
   const { name } = defProps<{ name: string }>()
 </script>
@@ -23,9 +23,9 @@ description: "A clarusjs component is a .tscl file: a template, optional typed i
 Import a component by name, then use it as a tag. Pass inputs with `[name]="expression"`.
 
 ```tscl
-@import greeting from '../components/greeting.tscl'
+@import userGreeting from '../components/user-greeting.tscl'
 
-<greeting [name]="'world'" />
+<user-greeting [name]="'world'" />
 ```
 
 Or name the file in kebab-case and use it [without importing it](#automatic-imports). One tag is built in and needs no import: `<icon name="lucide:search" />` renders an inline SVG when the site builds, from any Iconify set you install, with no JavaScript. See [Icons](/guide/icons).
@@ -373,9 +373,9 @@ Its parameters and every rule are in the [server reference](/reference/server#h)
 Import a component from a package by its path, as you would any module. It can be interactive, have scoped styles, and import other components:
 
 ```tscl
-@import layout from '@acme/docs-theme/layout.tscl'
+@import docsLayout from '@acme/docs-theme/layout.tscl'
 
-<layout [title]="'Home'"><h1>Hello</h1></layout>
+<docs-layout [title]="'Home'"><h1>Hello</h1></docs-layout>
 ```
 
 clarusjs follows `@import` lines from `src/` into packages, so a package's islands get their own chunk and its styles join yours, in development and in builds. A package shares components by shipping its `.tscl` files (export them in `package.json`, for example `"exports": { "./*": "./src/*" }`).
