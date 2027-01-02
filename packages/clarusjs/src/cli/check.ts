@@ -290,6 +290,13 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     // A file this check types itself (one in a page folder outside src/) keeps its own virtual file (#2022 review)
     return target.startsWith(srcRoot) || checked.has(target) ? undefined : posix(outsideVirtual(target))
   }
+  // A root path the generator writes ('/src/components/x.tscl': a component used by its tag, a folder layout), as a
+  // path relative to the generated file, so plain tsc resolves it with no "/*" mapping in the app's tsconfig (#2188)
+  const rootImport = (vpath: string, from: string): string | undefined => {
+    if (!from.startsWith('/') || from.startsWith('//') || !from.endsWith('.tscl')) return undefined
+    const rel = posix(relative(dirname(vpath), resolve(virtualRoot, `.${from}.ts`)))
+    return rel.startsWith('.') ? rel : `./${rel}`
+  }
   const generated = new Map<string, { file: string; source: string; original?: string; code: string; mappings: Mapping[]; loaderSpan?: [number, number]; answerSpan?: [number, number]; answers?: Diagnostic; fills?: Fill[]; events?: Fill[]; fromPackage?: boolean }>()
   const sources = options.sources ?? []
   const aliases = projectAliases(root, options.viteAliases)
@@ -481,7 +488,7 @@ function checkLocked(options: { root: string; noEffect?: { configFile: string; h
     try {
       const loader = loaderOf(path)
       const componentLoader = !!loader && !!componentLoaderOf(root, path, folders)
-      const { code, mappings, loaderSpan, answerSpan, fills, events } = generateTs(source, file, { ...(loader ? { loader, componentLoader } : {}), components: names, layouts: layouts ?? parentLayouts, ...(parsed ? { parsed } : {}), importOf: (from) => outsideImport(path, from) })
+      const { code, mappings, loaderSpan, answerSpan, fills, events } = generateTs(source, file, { ...(loader ? { loader, componentLoader } : {}), components: names, layouts: layouts ?? parentLayouts, ...(parsed ? { parsed } : {}), importOf: (from) => outsideImport(path, from) ?? rootImport(resolve(virtualRoot, `${file}.ts`), from) })
       const vpath = resolve(virtualRoot, `${file}.ts`)
       put(vpath, code)
       // x.tscl?render (#894·2): the component's own render, typed by its props, where a file name may hold a "?"

@@ -253,7 +253,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // its slot (#850), as the build routes them.
   const chain = options.layouts?.length && parsed.layout !== 'none' ? options.layouts : []
   const layout = chain.length ? chain.map((l) => l.replace(/^\//, '')) : undefined
-  chain.forEach((l, k) => emit(`import type { Slots as ${alias(LAYOUT)}${k}_S } from ${JSON.stringify(`${l}${options.componentSuffix ?? '.ts'}`)}\n`))
+  chain.forEach((l, k) => emit(`import type { Slots as ${alias(LAYOUT)}${k}_S } from ${JSON.stringify(options.importOf?.(l) ?? `${l}${options.componentSuffix ?? '.ts'}`)}\n`))
   // default stays the innermost layout's alone (the build never routes it outward: #1732 review)
   // exported: only a page with a top-level @slot fill reads it, and noUnusedLocals never reports an export (#1858)
   if (chain.length) emit(`export type ${alias(LAYOUT)}_S = ${chain.reduce((m, _, k) => (k ? `Omit<${m}, keyof ${alias(LAYOUT)}${k}_S | 'default'> & ${alias(LAYOUT)}${k}_S` : `${alias(LAYOUT)}0_S`), '')}\n`)
