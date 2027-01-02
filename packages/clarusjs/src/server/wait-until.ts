@@ -6,7 +6,7 @@ type Keeper = { waitUntil?(promise: Promise<unknown>): void }
 type Host = { platform?: Platform; report(error: unknown): Promise<void> }
 // On globalThis: clarusjs/server may be loaded twice (the app's import and the server entry's): the copy an endpoint
 // calls finds what the handler's copy set, and clarusjs serve waits for all of it.
-const g = globalThis as { __clWork?: Set<Promise<void>>; __clHosts?: WeakMap<Locals, Host> }
+const g = globalThis as { __clWork?: Set<Promise<void>>; __clHosts?: WeakMap<Locals, Host>; __clWorkFailed?: unknown[] }
 /** @internal Each request's platform and error reporter, set by the handler as it starts answering. */
 export const hosts = (g.__clHosts ??= new WeakMap())
 const work = (g.__clWork ??= new Set())
@@ -30,6 +30,7 @@ export function waitUntil(promise: Promise<unknown>): void {
   const kept: Promise<void> = Promise.resolve(promise)
     .then(() => {}, async (err) => {
       console.error('[clarusjs] waitUntil(): the work failed', err)
+      g.__clWorkFailed?.push(err) // kept only for clarusjs/testing's waitUntilSettled() (#2203): it sets the list
       await host?.report(err)
     })
     .finally(() => work.delete(kept))

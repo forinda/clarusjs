@@ -110,6 +110,7 @@ To test many routes quickly, without a build, call a page's `load()`, an endpoin
   expect(new TextDecoder().decode((await reader.read()).value)).toContain('event: hello')
   stop.abort() // request.signal aborts: the endpoint stops the stream
   ```
+- **`waitUntilSettled()`** {since=0.48.0} waits for the work a route handed to [`waitUntil()`](/guide/background-work): the calls answer before it ends, as the server does. It rejects with what failed (an `AggregateError` for several), so a test sees a failure that would otherwise only be logged: `await callEndpoint(signup, { method: 'POST' })`, then `await waitUntilSettled()`, then check the mailer.
 - **`locals`** is what `handle()` would have put there, such as the signed-in user, typed by your [`Locals`](/reference/server#locals). What the call adds to it (a guard's `locals.nav`) is copied back to the object you pass, whatever answered.
 - **Not covered:** the route table, your `src/server.ts` and the layouts around a page. For the whole pipeline, test the built handler as shown above.
 

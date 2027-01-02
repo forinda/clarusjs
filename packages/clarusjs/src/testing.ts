@@ -4,6 +4,7 @@
 // callLoad(), callEndpoint() and callGuard() (#2152): a route's module through the server's own handler, in Node too.
 import { attachAll } from './runtime/loader.ts'
 import { createHandler, type Locals } from './server/handler.ts'
+import { settled } from './server/wait-until.ts'
 
 /** A component's server side, as `import * as x from './x.tscl?render'` gives it in a DOM-environment test. */
 type Renderable = { render(props?: object, slots?: object, options?: object): string | Promise<string> }
@@ -327,4 +328,30 @@ export async function callEndpoint(mod: object, call: RouteCall = {}): Promise<R
 export async function callGuard(mod: object, call: RouteCall = {}): Promise<Response | undefined> {
   const response = await through('guard', mod, call)
   return response.headers.get('x-clarusjs-through') ? undefined : response
+}
+
+const failed = ((globalThis as { __clWorkFailed?: unknown[] }).__clWorkFailed ??= [])
+
+/**
+ * Resolves once the work handed to `waitUntil()` has ended (#2203), work it started meanwhile included, and rejects
+ * with what failed since the last call: the error itself, or an `AggregateError` of several. `callEndpoint()` and the
+ * other calls answer before that work ends, as the server does.
+ * @example
+ * ```ts
+ * import { expect, test } from 'vitest'
+ * import { callEndpoint, waitUntilSettled } from 'clarusjs/testing'
+ * import * as signup from './signup.ts'
+ * test('sends the welcome mail', async () => {
+ *   await callEndpoint(signup, { method: 'POST', body: { email: 'ada@example.com' } })
+ *   await waitUntilSettled()
+ * })
+ * ```
+ * @stability stable
+ * @see https://clarusjs.com/guide/testing#test-routes
+ */
+export async function waitUntilSettled(): Promise<void> {
+  await settled()
+  const errors = failed.splice(0)
+  if (errors.length === 1) throw errors[0]
+  if (errors.length) throw new AggregateError(errors, `waitUntil(): ${errors.length} pieces of work failed`)
 }
