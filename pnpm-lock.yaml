@@ -628,9 +628,6 @@ importers:
 
   packages/editor:
     dependencies:
-      '@clarusjs/ui-primitives':
-        specifier: workspace:^
-        version: link:../ui-primitives
       linkedom:
         specifier: ^0.18.15
         version: 0.18.15
@@ -662,6 +659,9 @@ importers:
         specifier: ^1.45.0
         version: 1.45.0
     devDependencies:
+      '@clarusjs/ui-primitives':
+        specifier: workspace:^
+        version: link:../ui-primitives
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12

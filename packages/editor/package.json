@@ -113,7 +113,7 @@
     }
   },
   "scripts": {
-    "build": "node ../../scripts/build-package.mjs",
+    "build": "node ../../scripts/build-package.mjs && node --no-warnings scripts/vendor-primitives.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "pnpm build"
@@ -122,7 +122,6 @@
     "clarusjs": "workspace:^"
   },
   "dependencies": {
-    "@clarusjs/ui-primitives": "workspace:^",
     "linkedom": "^0.18.15",
     "prosemirror-commands": "^1.7.3",
     "prosemirror-history": "^1.5.3",
@@ -135,6 +134,7 @@
     "prosemirror-view": "^1.45.0"
   },
   "devDependencies": {
+    "@clarusjs/ui-primitives": "workspace:^",
     "@types/node": "^26.6.12",
     "clarusjs": "workspace:^",
     "happy-dom": "^21.0.4",
