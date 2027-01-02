@@ -1111,7 +1111,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         const wrong = modifierError(type, mods)
         if (wrong) fail('CL0058', wrong, a.start)
         // A custom element dispatches its own events, (document:keydown) among them; components don't come here.
-        const target = node.tag.includes('-') ? null : targetWarning(type)
+        const target = node.tag.includes('-') ? null : targetWarning(type, node.tag)
         if (target) warnings.push(new ClarusError(target, file, source, a.start, 'CL0058'))
         checkHandler(a.expr, file, source, a.start, signals)
         const found = source.indexOf(a.ts ?? a.expr, a.start)

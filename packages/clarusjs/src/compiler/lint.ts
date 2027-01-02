@@ -551,7 +551,7 @@ export const lintRules: LintRuleDef[] = [
         // first: a component's defEvents<{ 'document:keydown': … }>() is its own event of that name
         if (el.tag.includes('-') || /[A-Z]/.test(el.tag) || components.has(el.tag)) continue
         const { type } = splitEvent(a.name)
-        const target = targetWarning(type)
+        const target = targetWarning(type, el.tag)
         if (target) { report(a.start, target); continue }
         const meant = misspeltEvent(type)
         if (meant) report(a.start, `<${el.tag}> gets no event named "${type}": did you mean (${meant})?`)

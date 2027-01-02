@@ -69,7 +69,11 @@ export function guardCode(mods: string[], type = ''): string {
 }
 
 // #832: (window:resize) listens on the element for an event of that name. What to write instead, or null.
-export function targetWarning(type: string): string | null {
+// #2219: on <body> (or <frameset>), window's own events never fire either: only its on… attributes forward to window
+export function targetWarning(type: string, tag?: string): string | null {
+  if ((tag === 'body' || tag === 'frameset') && WINDOW_HANDLERS.has(type.toLowerCase())) {
+    return `(${type}) on <${tag}> never fires: the browser sends ${type} to window, not to <${tag}>. Add the listener to window in the script, see https://clarusjs.com/guide/events#the-window-and-the-document`
+  }
   const m = /^(window|document):/i.exec(type)
   if (!m) return null
   const target = m[1]!.toLowerCase()

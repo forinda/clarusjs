@@ -247,6 +247,8 @@ To listen beyond the island, for a shortcut or a resize, add the listener in the
 
 `(window:resize)` or `(document:keydown)` on an element doesn't do this: it would wait for an event of that name on the element, so the compiler warns where it's written.
 
+Nor does `(hashchange)`, `(popstate)` or another of window's own events on `<body>`: the browser sends them to `window`, and only body's `on…` attributes forward there. The compiler warns for those too.
+
 The script also runs on the server, where there is no `window`: `browser` (from `clarusjs/runtime`) is true only in the browser. `onDispose` runs when the island is removed, after a navigation for example ([when cleanups run](/reference/runtime#when-cleanups-run)).
 
 ## Timers: a live clock
