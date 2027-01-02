@@ -217,3 +217,4 @@ Plain `tsc` (and your editor) types a test's `.tscl` imports too, through the mo
 
 - **Attach modes**: `render()` attaches every island at once, so a test can't check what happens before an `attach="interaction"` island attaches. Test that with Playwright.
 
+- **Navigation**: happy-dom has no Navigation API, so `navigate()` and `setSearch()` fall back to `location.assign()` and `location.replace()`, which happy-dom carries out quietly: `location` changes, but `currentUrl` stays where it was, no page is fetched and `beforeNavigate` doesn't run. In Vitest, check that an island asked to go somewhere by spying on them (`vi.spyOn(location, 'assign')`); test the navigation itself in Playwright.
