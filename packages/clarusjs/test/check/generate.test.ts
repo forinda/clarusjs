@@ -1530,3 +1530,19 @@ test('#1918: @input name?: Type is optional without a default, typed T | undefin
     expect.stringMatching(/'count' is possibly 'undefined'/),
   ])
 })
+
+// #2225: a Promise in a hole shows as {} (its JSON): check says to await it first
+test('#2225: a Promise in a {{ }} hole is an error that says to await it', () => {
+  const errors = check({
+    'src/a.tscl': `<script lang="ts">
+  const later = Promise.resolve('x')
+  const h = async () => 'y'
+</script>
+<p>{{ later }} {{ h() }} {{ 'fine' }}</p>
+`,
+  })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/a\.tscl:5:7 .*"a Promise: await it first \(in load\(\), or with @await\)"/),
+    expect.stringMatching(/^src\/a\.tscl:5:19 .*"a Promise: await it first \(in load\(\), or with @await\)"/),
+  ])
+})
