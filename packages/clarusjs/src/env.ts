@@ -11,7 +11,7 @@ type Result<O> = { value: O; issues?: undefined } | Issues
  * @stability stable
  * @see https://clarusjs.com/reference/env
  */
-export type EnvSchema<O = unknown> = { readonly '~standard': { readonly version: 1; readonly vendor: string; readonly validate: (value: unknown) => Result<O> | Promise<Result<O>>; readonly types?: { readonly input: unknown; readonly output: O } } }
+export type EnvSchema<O = unknown> = { readonly '~standard': { readonly version: 1; readonly vendor: string; readonly validate: (value: unknown) => Result<O> | Promise<Result<O>>; readonly types?: { readonly input: unknown; readonly output: O } | undefined } }
 /**
  * A contract's entry: a schema, or `true` for a required string.
  * @stability stable

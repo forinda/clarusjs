@@ -233,7 +233,7 @@ export type StandardSchemaV1<I = unknown, O = I> = {
         readonly types?: {
             readonly input: I;
             readonly output: O;
-        };
+        } | undefined;
         readonly jsonSchema?: {
             input(options: {
                 target: string;
@@ -241,7 +241,7 @@ export type StandardSchemaV1<I = unknown, O = I> = {
             output(options: {
                 target: string;
             }): Record<string, unknown>;
-        };
+        } | undefined;
     };
 };
 
@@ -272,7 +272,7 @@ type StandardResult<T> = {
 } | {
     readonly issues: ReadonlyArray<{
         readonly message: string;
-        readonly path?: StandardPath;
+        readonly path?: StandardPath | undefined;
     }>;
 };
 

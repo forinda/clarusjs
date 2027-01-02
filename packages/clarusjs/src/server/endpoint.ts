@@ -8,7 +8,7 @@ import { SITE_LIMIT } from './body-limit.ts'
 import type { GuardContext, RequestHandler } from './handler.ts'
 
 type StandardPath = ReadonlyArray<PropertyKey | { readonly key: PropertyKey }>
-type StandardResult<T> = { readonly value: T; readonly issues?: undefined } | { readonly issues: ReadonlyArray<{ readonly message: string; readonly path?: StandardPath }> }
+type StandardResult<T> = { readonly value: T; readonly issues?: undefined } | { readonly issues: ReadonlyArray<{ readonly message: string; readonly path?: StandardPath | undefined }> }
 
 /**
  * A Standard Schema (https://standardschema.dev): Zod, Valibot, ArkType… with its input and output types, and, where
@@ -21,8 +21,9 @@ export type StandardSchemaV1<I = unknown, O = I> = {
     readonly version: 1
     readonly vendor: string
     validate(value: unknown): StandardResult<O> | Promise<StandardResult<O>>
-    readonly types?: { readonly input: I; readonly output: O }
-    readonly jsonSchema?: { input(options: { target: string }): Record<string, unknown>; output(options: { target: string }): Record<string, unknown> }
+    // `| undefined` as the spec writes them, so a library's schema fits under exactOptionalPropertyTypes (#2189)
+    readonly types?: { readonly input: I; readonly output: O } | undefined
+    readonly jsonSchema?: { input(options: { target: string }): Record<string, unknown>; output(options: { target: string }): Record<string, unknown> } | undefined
   }
 }
 /**
