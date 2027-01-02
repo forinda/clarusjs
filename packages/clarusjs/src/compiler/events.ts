@@ -80,6 +80,11 @@ export function targetWarning(type: string): string | null {
 const DOM_EVENTS = new Set(('abort animationcancel animationend animationiteration animationstart auxclick beforeinput beforematch beforetoggle blur cancel canplay canplaythrough change click close command compositionend compositionstart compositionupdate contextlost contextmenu contextrestored copy cuechange cut dblclick drag dragend dragenter dragleave dragover dragstart drop durationchange emptied ended error focus focusin focusout formdata fullscreenchange fullscreenerror gotpointercapture input invalid keydown keypress keyup load loadeddata loadedmetadata loadstart lostpointercapture mousedown mouseenter mouseleave mousemove mouseout mouseover mouseup paste pause play playing pointercancel pointerdown pointerenter pointerleave pointermove pointerout pointerover pointerrawupdate pointerup progress ratechange reset resize scroll scrollend securitypolicyviolation seeked seeking select selectionchange selectstart slotchange stalled submit suspend timeupdate toggle touchcancel touchend touchmove touchstart transitioncancel transitionend transitionrun transitionstart volumechange waiting wheel ' +
   'encrypted waitingforkey enterpictureinpicture leavepictureinpicture search').split(' '))
 
+// #2220: window's handlers, which <body> takes as on… attributes (WHATWG §8.1.8.2)
+const WINDOW_HANDLERS = new Set('afterprint beforeprint beforeunload hashchange languagechange message messageerror offline online pagehide pagereveal pageshow pageswap popstate rejectionhandled storage unhandledrejection unload'.split(' '))
+/** @internal Whether `on${type}` is an event handler attribute (#2220). */
+export const handlerAttr = (type: string): boolean => DOM_EVENTS.has(type) || WINDOW_HANDLERS.has(type)
+
 // Edits from a to b: a letter added, dropped, changed, or two swapped (inptu → input).
 function distance(a: string, b: string): number {
   let before: number[] = [], row = Array.from({ length: b.length + 1 }, (_, i) => i)

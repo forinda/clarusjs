@@ -94,6 +94,22 @@ const OBSOLETE = new Map(Object.entries(OBSOLETE_BY).map(([tag, names]) => [tag,
 /** @internal An obsolete attribute browsers still apply on `tag` (#2206). */
 export const obsoleteAttr = (tag: string, name: string): boolean => !!OBSOLETE.get(tag)?.has(name)
 
+// #2220: attributes HTML gives only to some elements (its attribute index), reported on the plain elements below,
+// where they mean nothing. Elements with no meaning of their own, not a list of every element: a table cell's or
+// a list item's attributes stay unchecked there.
+const OWNERS: Record<string, string> = {
+  href: 'a area link base', src: 'img script iframe video audio source track embed input', checked: 'input', alt: 'img area input',
+  for: 'label output', colspan: 'td th', rowspan: 'td th', headers: 'td th', selected: 'option', download: 'a area',
+  disabled: 'button input select textarea fieldset optgroup option link', action: 'form', method: 'form', placeholder: 'input textarea',
+  required: 'input select textarea', readonly: 'input textarea', multiple: 'input select', srcset: 'img source', controls: 'audio video',
+  autoplay: 'audio video', poster: 'video', maxlength: 'input textarea', minlength: 'input textarea',
+}
+const PLAIN = new Set(words('div span p section article header footer main nav aside h1 h2 h3 h4 h5 h6 strong em b i u s small mark figure figcaption address hgroup search'))
+/** @internal The elements `name` belongs to, when `tag` is a plain element that doesn't take it (#2220). */
+export function ownersOf(tag: string, name: string): string[] | undefined {
+  return PLAIN.has(tag) && Object.hasOwn(OWNERS, name) ? words(OWNERS[name]!) : undefined
+}
+
 /** @internal Every HTML attribute name (#831). ponytail: one list for all elements; one per element if needed. */
 export const HTML_ATTRS = new Set([...Object.keys(GLOBAL), ...Object.values(ELEMENT_ATTRS).flatMap(Object.keys), ...words('abbr allow allowfullscreen alpha anchor as async ' +
   'autocorrect autoplay blocking charset cite class color colorspace colspan content controls coords data datetime default defer dir exportparts headers hidden high http-equiv id ' +

@@ -9,8 +9,8 @@ import { boundNames, formName, parseScript, referencesNames, scriptDeclarations,
 import { deprecatedFactory, OLD, plainName } from './factories.ts'
 import { parseExpressionAt, tokenizer } from 'acorn'
 import { ONE_ROOT, oneRoot, oneRootMessage } from './one-root.ts'
-import { closest, misspeltEvent, splitEvent, targetWarning } from './events.ts'
-import { ARIA, HTML_ATTRS, obsoleteAttr, propertyOf } from './element-attrs.ts'
+import { closest, handlerAttr, misspeltEvent, splitEvent, targetWarning } from './events.ts'
+import { ARIA, HTML_ATTRS, obsoleteAttr, ownersOf, propertyOf } from './element-attrs.ts'
 import { isIsland } from './ir.ts'
 
 /**
@@ -536,7 +536,12 @@ export const lintRules: LintRuleDef[] = [
         }
         // a customized built-in's (is="x-y", #2214) are its class's, as a custom element's are
         if (foreign.has(el) || SVG.test(el.tag) || el.tag.includes('-') || el.attrs.some((o) => o.kind === 'static' && o.name === 'is') || /[A-Z]/.test(el.tag) || components.has(el.tag) || el.tag === 'slot' || el.tag === 'fragment') continue
-        if (HTML_ATTRS.has(name) || /^(data-|aria-|on|\.\.\.$|(use|engine|verbatim)$|(class|style)\.)/.test(name) || name.includes(':')) continue
+        // Another element's attribute on an element where it means nothing (#2220): <div href>
+        const owners = ownersOf(el.tag, name)
+        if (owners) { report(a.start, `<${el.tag}> has no attribute "${a.name}": it belongs to ${owners.map((o) => `<${o}>`).join(', ').replace(/, ([^,]*)$/, ' and $1')}`); continue }
+        // on… only for an event handler (#2220): one, only, onion aren't
+        if (name.startsWith('on') && handlerAttr(name.slice(2))) continue
+        if (HTML_ATTRS.has(name) || /^(data-|aria-|\.\.\.$|(use|engine|verbatim)$|(class|style)\.)/.test(name) || name.includes(':')) continue
         // A DOM property with no attribute, bound ([indeterminate], [srcObject]): the browser sets it (#1247).
         if (a.kind === 'prop' && propertyOf(el.tag, a.name)) continue
         if (obsoleteAttr(el.tag, name)) continue // <table border>, <td nowrap>: obsolete, still applied (#2206)
