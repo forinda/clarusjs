@@ -51,6 +51,7 @@ export type RouteCall = {
     cookies?: Record<string, string>;
     locals?: Partial<Locals> & Record<string, unknown>;
     body?: BodyInit | object | null;
+    signal?: AbortSignal;
 };
 
 // strip

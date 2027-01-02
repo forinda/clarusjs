@@ -179,6 +179,11 @@ export type RouteCall = {
   /** What `handle()` would put there (the signed-in user). What the call adds to it is copied back. */
   locals?: Partial<Locals> & Record<string, unknown>
   body?: BodyInit | object | null
+  /**
+   * Becomes the request's `signal` (#2174): abort it to end what the call opened, an event stream, as a visitor
+   * leaving the page does on the server.
+   */
+  signal?: AbortSignal
 }
 
 const ORIGIN = 'http://localhost'
@@ -237,7 +242,7 @@ async function through(kind: 'load' | 'endpoint' | 'guard', mod: object, call: R
       },
     },
   })
-  return handler.fetch(new Request(url, { method, headers, ...(body != null && method !== 'GET' && method !== 'HEAD' ? { body } : {}) }))
+  return handler.fetch(new Request(url, { method, headers, ...(call.signal ? { signal: call.signal } : {}), ...(body != null && method !== 'GET' && method !== 'HEAD' ? { body } : {}) }))
 }
 
 /**

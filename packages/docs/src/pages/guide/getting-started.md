@@ -89,7 +89,9 @@ The template's `package.json` already has the `dev`, `build` and `preview` scrip
 
 ## TypeScript or JavaScript
 
-Both work: island scripts are JavaScript either way, and `@input` types are checked by `clarusjs check` (see [Type checking](./type-checking.md)). The config is for your editor and the checker.
+Both work: island scripts are JavaScript either way, and `@input` types are checked by `clarusjs check` (see [Type checking](./type-checking.md)). The config is for your editor and the checker. It needs TypeScript, and Node's types for server code:
+
+<pm [commands]="['add -D typescript @types/node']" />
 
 ::: code-group
 ```json [tsconfig.json]
@@ -100,13 +102,14 @@ Both work: island scripts are JavaScript either way, and `@input` types are chec
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["vite/client", "node"],
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "skipLibCheck": true,
     "rootDirs": [".", ".clarusjs/types"],
     "paths": { "~/*": ["./src/*"] }
   },
-  "include": ["src", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts", ".clarusjs/endpoints.d.ts", ".clarusjs/plugins.d.ts", ".clarusjs/env.d.ts"]
+  "include": ["src", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts", ".clarusjs/endpoints.d.ts", ".clarusjs/render.d.ts", ".clarusjs/plugins.d.ts", ".clarusjs/env.d.ts"]
 }
 ```
 ```json [jsconfig.json]
@@ -117,18 +120,20 @@ Both work: island scripts are JavaScript either way, and `@input` types are chec
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["vite/client", "node"],
     "skipLibCheck": true,
     "rootDirs": [".", ".clarusjs/types"],
     "paths": { "~/*": ["./src/*"] }
   },
-  "include": ["src", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts", ".clarusjs/endpoints.d.ts", ".clarusjs/plugins.d.ts", ".clarusjs/env.d.ts"]
+  "include": ["src", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts", ".clarusjs/endpoints.d.ts", ".clarusjs/render.d.ts", ".clarusjs/plugins.d.ts", ".clarusjs/env.d.ts"]
 }
 ```
 :::
 
 - **`moduleResolution: "Bundler"`** resolves imports the way Vite does, including `clarusjs/navigation` and the other entry points.
+- **`types`** brings in Vite's types for `import.meta.env` (`MODE`, `DEV` and your `VITE_` variables) and Node's for `process.env` in server code (`@types/node`, installed above). Without it, `tsc`, your editor and `clarusjs check` report `Cannot find name 'process'` and `Property 'MODE' does not exist`.
 - **`allowImportingTsExtensions`** lets a page or component import `../data.ts` with its extension, as Vite allows. A JavaScript project imports `.js` files and doesn't need it.
-- **`.clarusjs/`** holds the types `clarusjs check` writes: `views.d.ts` (for [`render()`](/reference/runtime)) and `routes.d.ts` (for [`href()`](./navigation.md#typed-routes)) and `endpoints.d.ts` (for [`api()`](/guide/api-routes#calling-it-api)) and `plugins.d.ts` (what [plugins provide](/reference/plugins#provide)), and `types/`, each route folder's `./$types` (its [params](/guide/api-routes#typed-params-types) {since=0.38.0}), which `rootDirs` joins to `src`. Including them gives your editor the same errors as the checker. Run `clarusjs check` once to create them, and add the folder to `.gitignore`:
+- **`.clarusjs/`** holds the types `clarusjs check` writes: `views.d.ts` (for [`render()`](/reference/runtime)) and `routes.d.ts` (for [`href()`](./navigation.md#typed-routes)) and `endpoints.d.ts` (for [`api()`](/guide/api-routes#calling-it-api)) and `render.d.ts` (for a test's [`x.tscl?render`](/guide/testing) import) and `env.d.ts` (your [environment variables](/guide/environment-variables#required-variables-typed)) and `plugins.d.ts` (what [plugins provide](/reference/plugins#provide)), and `types/`, each route folder's `./$types` (its [params](/guide/api-routes#typed-params-types) {since=0.38.0}), which `rootDirs` joins to `src`. Including them gives your editor the same errors as the checker. Run `clarusjs check` once to create them, and add the folder to `.gitignore`:
 
 ```sh
 # .gitignore
