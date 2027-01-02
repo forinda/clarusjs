@@ -10,7 +10,7 @@ import { deprecatedFactory, OLD, plainName } from './factories.ts'
 import { parseExpressionAt, tokenizer } from 'acorn'
 import { ONE_ROOT, oneRoot, oneRootMessage } from './one-root.ts'
 import { closest, misspeltEvent, splitEvent, targetWarning } from './events.ts'
-import { ARIA, HTML_ATTRS, propertyOf } from './element-attrs.ts'
+import { ARIA, HTML_ATTRS, obsoleteAttr, propertyOf } from './element-attrs.ts'
 import { isIsland } from './ir.ts'
 
 /**
@@ -536,13 +536,15 @@ export const lintRules: LintRuleDef[] = [
         if (HTML_ATTRS.has(name) || /^(data-|aria-|on|\.\.\.$|(use|engine|verbatim)$|(class|style)\.)/.test(name) || name.includes(':')) continue
         // A DOM property with no attribute, bound ([indeterminate], [srcObject]): the browser sets it (#1247).
         if (a.kind === 'prop' && propertyOf(el.tag, a.name)) continue
+        if (obsoleteAttr(el.tag, name)) continue // <table border>, <td nowrap>: obsolete, still applied (#2206)
         if (el.tag === 'icon' && name === 'map') continue // <icon [map]> (#777)
         if (el.tag === 'title' && name === 'template') continue // the site title template, opted in or out (#850·5)
         const html = a.name === 'className' ? 'class' : a.name === 'htmlFor' ? 'for' : a.name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
         if (html !== a.name && (HTML_ATTRS.has(html) || /^(data|aria)-/.test(html))) report(a.start, has(html) ? `<${el.tag}> has no attribute "${a.name}", and it has ${html} already: remove it` : `<${el.tag}> has no attribute "${a.name}": write ${html}`, ...(has(html) ? [] : [fix(html)]))
         else {
-          const meant = closest(name, HTML_ATTRS)
-          report(a.start, `<${el.tag}> has no attribute "${a.name}": ${meant ? `did you mean ${meant}? ` : ''}For your own data, use data-${name}`)
+          // One edit away only (#2206: bgcolor isn't color, nor nowrap wrap)
+          const meant = closest(name, HTML_ATTRS, 1)
+          report(a.start, `<${el.tag}> has no attribute "${a.name}": ${meant ? `did you mean ${meant}? ` : ''}for your own data, use data-${name}`)
         }
       }
     },

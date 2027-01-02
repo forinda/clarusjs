@@ -108,8 +108,8 @@ export function misspeltEvent(type: string): string | null {
 }
 
 /** The name in `names` closest to `word`: within 1 edit, or 2 for words of 6+ letters. */
-export function closest(word: string, names: Iterable<string>): string | null {
-  let best: string | null = null, least = word.length >= 6 ? 3 : 2
+export function closest(word: string, names: Iterable<string>, max?: number): string | null {
+  let best: string | null = null, least = max !== undefined ? max + 1 : word.length >= 6 ? 3 : 2
   for (const name of names) {
     const d = distance(word, name)
     if (d < least) { least = d; best = name }

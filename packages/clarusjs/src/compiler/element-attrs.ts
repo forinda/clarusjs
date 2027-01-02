@@ -71,6 +71,29 @@ export function propertyOf(tag: string, name: string): { name: string; only?: tr
 
 const words = (s: string) => s.split(' ')
 
+// #2206: HTML's obsolete presentational attributes (WHATWG §16.2), by element. Not conforming, but browsers still apply
+// them (§15, Rendering) and HTML email relies on them: attribute-name lets them be, on their own elements only.
+const ALIGN = 'align'
+const CELL = 'align valign char charoff bgcolor'
+const OBSOLETE_BY: Record<string, string> = {
+  table: 'border cellpadding cellspacing bgcolor align frame rules summary width height',
+  col: 'align valign char charoff width', colgroup: 'align valign char charoff width',
+  tr: CELL, thead: CELL, tbody: CELL, tfoot: CELL,
+  td: `${CELL} nowrap axis background width height border abbr scope`, th: `${CELL} nowrap axis background width height border`,
+  caption: ALIGN, legend: ALIGN, p: ALIGN, div: ALIGN, h1: ALIGN, h2: ALIGN, h3: ALIGN, h4: ALIGN, h5: ALIGN, h6: ALIGN, input: 'align hspace vspace border',
+  img: 'border hspace vspace align longdesc lowsrc name', iframe: 'frameborder scrolling marginheight marginwidth longdesc allowtransparency align',
+  body: 'bgcolor text link vlink alink background marginheight marginwidth leftmargin topmargin rightmargin bottommargin',
+  html: 'manifest version', head: 'profile', meta: 'scheme', area: 'nohref',
+  a: 'rev methods urn charset shape coords name', link: 'rev methods urn charset target',
+  br: 'clear', hr: 'noshade size width color align', ul: 'compact type', ol: 'compact', dl: 'compact', menu: 'compact', li: 'type', pre: 'width',
+  font: 'face size color', basefont: 'face size color',
+  object: 'archive classid code codebase codetype declare standby border hspace vspace align typemustmatch', embed: 'hspace vspace align name',
+  marquee: 'behavior bgcolor direction height hspace loop scrollamount scrolldelay truespeed vspace width',
+}
+const OBSOLETE = new Map(Object.entries(OBSOLETE_BY).map(([tag, names]) => [tag, new Set(words(names))]))
+/** @internal An obsolete attribute browsers still apply on `tag` (#2206). */
+export const obsoleteAttr = (tag: string, name: string): boolean => !!OBSOLETE.get(tag)?.has(name)
+
 /** @internal Every HTML attribute name (#831). ponytail: one list for all elements; one per element if needed. */
 export const HTML_ATTRS = new Set([...Object.keys(GLOBAL), ...Object.values(ELEMENT_ATTRS).flatMap(Object.keys), ...words('abbr allow allowfullscreen alpha anchor as async ' +
   'autocorrect autoplay blocking charset cite class color colorspace colspan content controls coords data datetime default defer dir exportparts headers hidden high http-equiv id ' +
