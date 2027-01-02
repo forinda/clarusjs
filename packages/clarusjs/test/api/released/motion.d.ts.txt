@@ -1,0 +1,17 @@
+// TransitionOptions
+export type TransitionOptions = {
+    mode?: 'out-in' | 'in-out';
+    appear?: boolean;
+    duration?: number | {
+        enter?: number;
+        leave?: number;
+    };
+    css?: false;
+    onBeforeEnter?(el: Element): void;
+    onEnter?(el: Element, done: () => void): void;
+    onAfterEnter?(el: Element): void;
+    onEnterCancelled?(el: Element): void;
+    onBeforeLeave?(el: Element): void;
+    onLeave?(el: Element, done: () => void): void;
+    onAfterLeave?(el: Element): void;
+};

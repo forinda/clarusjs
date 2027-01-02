@@ -36,6 +36,9 @@ code takes the next number. The wording of an error's message stays free to chan
 Exports tagged `@stability experimental` may change in a minor even after 1.0, marked **Breaking (experimental)** in the
 changeset. `pnpm test` checks the bump (`test/changesets.test.ts`): a changeset marked **Breaking** is at least a minor
 before 1.0 and a major from 1.0; **Breaking (experimental)** is at least a minor.
+It also checks that an API change comes in a minor at least: `test/api/released/` holds the pins as last released
+(`pnpm changeset:version` refreshes it in the Version Packages PR), and when `test/api`'s pins differ from them, a
+pending changeset must give `clarusjs` a minor or a major (#2192).
 Internals, `@internal` exports, generated `__cl_` names, compiled output's text and the size budgets aren't covered.
 
 ### What breaks

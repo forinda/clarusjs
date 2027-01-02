@@ -84,3 +84,31 @@ test('a Breaking changeset bumps minor before 1.0 and major from 1.0', () => {
   expect(breakingProblems([['h.md', `---\n'clarusjs': minor\n---\n\n**HTML contract change:** a marker.\n`]], new Map([['clarusjs', '0.48.0']]))).toEqual(['h.md: "HTML contract change" is a break: label it **Breaking:** (RELEASE.md, What breaks)'])
   expect(breakingProblems([['both.md', `---\n'clarusjs': minor\n---\n\n**Breaking (experimental):** a.\n\n**Breaking:** b.\n`]], v)).toEqual(['both.md: a Breaking change to clarusjs 1.2.0 is a major, not a minor'])
 })
+
+// #2192, RELEASE.md (Versioning): a patch only fixes. When the public API (test/api's pins) differs from the one last
+// released (test/api/released/, kept by `changeset:version`), a pending changeset gives clarusjs a minor or a major.
+export function apiBumpProblems(changed: string[], files: [string, string][]): string[] {
+  if (!changed.length) return []
+  const bumps = files.flatMap(([, text]) => {
+    const front = text.replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---/)?.[1] ?? ''
+    return [...front.matchAll(/^\s*['"]?clarusjs['"]?\s*:\s*['"]?(\w+)['"]?/gm)].map((m) => m[1]!)
+  })
+  if (bumps.some((b) => b === 'minor' || b === 'major')) return []
+  return [`the public API changed since the last release (${changed.join(', ')}), but ${bumps.length ? 'the pending changesets give clarusjs only a patch' : 'no pending changeset releases clarusjs'}: a new or changed export is at least a minor (RELEASE.md, Versioning)`]
+}
+
+test('an API change since the last release comes with a minor changeset', () => {
+  const api = resolve(import.meta.dirname, 'api')
+  const released = resolve(api, 'released')
+  const now = readdirSync(api).filter((f) => f.endsWith('.d.ts.txt'))
+  const before = readdirSync(released).filter((f) => f.endsWith('.d.ts.txt'))
+  const changed = [...new Set([...now, ...before])].sort().filter((f) => !now.includes(f) || !before.includes(f) || readFileSync(resolve(api, f), 'utf8') !== readFileSync(resolve(released, f), 'utf8'))
+  const files = readdirSync(resolve(root, '.changeset')).filter((f) => f.endsWith('.md') && f !== 'README.md')
+    .map((f): [string, string] => [f, readFileSync(resolve(root, '.changeset', f), 'utf8')])
+  expect(apiBumpProblems(changed, files)).toEqual([])
+  const patch: [string, string][] = [['p.md', "---\n'clarusjs': patch\n---\n\nFixed.\n"]]
+  expect(apiBumpProblems(['views.d.ts.txt'], patch)).toEqual(['the public API changed since the last release (views.d.ts.txt), but the pending changesets give clarusjs only a patch: a new or changed export is at least a minor (RELEASE.md, Versioning)'])
+  expect(apiBumpProblems(['views.d.ts.txt'], [])).toEqual(['the public API changed since the last release (views.d.ts.txt), but no pending changeset releases clarusjs: a new or changed export is at least a minor (RELEASE.md, Versioning)'])
+  expect(apiBumpProblems(['views.d.ts.txt'], [...patch, ['m.md', '---\n"clarusjs": minor\n---\n\nAdded.\n']])).toEqual([])
+  expect(apiBumpProblems([], patch)).toEqual([])
+})

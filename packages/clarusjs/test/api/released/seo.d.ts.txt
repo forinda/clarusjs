@@ -1,0 +1,178 @@
+// article
+export declare function article(a: {
+    headline: string;
+    datePublished: string | Date;
+    dateModified?: string | Date;
+    author?: PersonInput | PersonInput[];
+    image?: string | string[];
+    description?: string;
+    url?: string;
+}): {
+    headline: string;
+    datePublished: string;
+    dateModified: string | undefined;
+    author: {
+        url?: string | undefined;
+        '@type': string;
+        name: string;
+    } | {
+        url?: string | undefined;
+        '@type': string;
+        name: string;
+    }[] | undefined;
+    image: string | string[] | undefined;
+    description: string | undefined;
+    url: string | undefined;
+    '@context': "https://schema.org";
+    '@type': "Article";
+};
+
+// breadcrumbs
+export declare function breadcrumbs(steps: {
+    name: string;
+    url: string;
+}[]): {
+    itemListElement: {
+        '@type': string;
+        position: number;
+        name: string;
+        item: string;
+    }[];
+    '@context': "https://schema.org";
+    '@type': "BreadcrumbList";
+};
+
+// organization
+export declare function organization(o: {
+    name: string;
+    url: string;
+    logo?: string;
+    sameAs?: string[];
+}): {
+    name: string;
+    url: string;
+    logo: string | undefined;
+    sameAs: string[] | undefined;
+    '@context': "https://schema.org";
+    '@type': "Organization";
+};
+
+// PersonInput
+export type PersonInput = string | {
+    name: string;
+    url?: string;
+};
+
+// product
+export declare function product(p: {
+    name: string;
+    description?: string;
+    image?: string | string[];
+    sku?: string;
+    brand?: string;
+    offers?: {
+        price: number | string;
+        currency: string;
+        availability?: 'InStock' | 'OutOfStock' | 'PreOrder' | 'BackOrder' | 'Discontinued';
+        url?: string;
+    };
+    rating?: {
+        value: number;
+        count: number;
+    };
+}): {
+    name: string;
+    description: string | undefined;
+    image: string | string[] | undefined;
+    sku: string | undefined;
+    brand: {
+        '@type': string;
+        name: string;
+    } | undefined;
+    offers: {
+        '@type': string;
+        price: string | number;
+        priceCurrency: string;
+        availability: string | undefined;
+        url: string | undefined;
+    } | undefined;
+    aggregateRating: {
+        '@type': string;
+        ratingValue: number;
+        reviewCount: number;
+    } | undefined;
+    '@context': "https://schema.org";
+    '@type': "Product";
+};
+
+// schema
+export declare function schema<T extends string>(type: T): SchemaBuilder<T>;
+export declare function schema<T extends string, F extends Record<string, SchemaValue | undefined>>(type: T, fields: F): SchemaBuilder<T, Fields_<F>>;
+
+// SchemaBuilder
+export interface SchemaBuilder<T extends string, P extends object = {}> {
+    set<K extends string, V extends SchemaValue | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, V>>;
+    url<K extends string, V extends string | readonly string[] | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, V>>;
+    date<K extends string, V extends string | Date | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, As<V, string>>>;
+    person<K extends string, V extends PersonInput | readonly PersonInput[] | undefined>(name: K, value: V): SchemaBuilder<T, With<P, K, V extends readonly unknown[] ? Person[] : As<V, Person>>>;
+    build(): Flat<Thing<T> & P>;
+    toJSON(): Flat<Thing<T> & P>;
+}
+
+// SchemaValue
+export type SchemaValue = string | number | boolean | null | Date | SchemaBuilder<string, object> | {
+    readonly [k: string]: SchemaValue | undefined;
+} | readonly SchemaValue[];
+
+// website
+export declare function website(w: {
+    name: string;
+    url: string;
+}): {
+    name: string;
+    url: string;
+    '@context': "https://schema.org";
+    '@type': "WebSite";
+};
+
+// As (not exported here, reached from the exports above)
+type As<V, To> = V extends undefined ? undefined : To;
+
+// Fields_ (not exported here, reached from the exports above)
+type Fields_<F> = Flat<{
+    [K in keyof F as undefined extends F[K] ? never : K]: Out<F[K]>;
+} & {
+    [K in keyof F as undefined extends F[K] ? ([
+        F[K]
+    ] extends [
+        undefined
+    ] ? never : K) : never]?: Out<Exclude<F[K], undefined>>;
+}>;
+
+// Flat (not exported here, reached from the exports above)
+type Flat<X> = {
+    [K in keyof X]: X[K];
+};
+
+// Out (not exported here, reached from the exports above)
+type Out<V> = V extends Date ? string : V extends SchemaBuilder<infer T, infer P> ? Flat<{
+    '@type': T;
+} & P> : V extends readonly (infer E)[] ? Out<E>[] : V extends string ? string : V extends number ? number : V extends boolean ? boolean : V extends Person ? Person : V extends object ? Fields_<V> : V;
+
+// Person (not exported here, reached from the exports above)
+type Person = {
+    '@type': 'Person';
+    name: string;
+    url?: string;
+};
+
+// Thing (not exported here, reached from the exports above)
+type Thing<T extends string> = {
+    '@context': 'https://schema.org';
+    '@type': T;
+};
+
+// With (not exported here, reached from the exports above)
+type With<P, K extends string, V> = Flat<Omit<P, K> & Fields_<{
+    [k in K]: V;
+}>>;

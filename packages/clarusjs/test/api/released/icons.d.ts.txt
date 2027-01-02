@@ -1,0 +1,43 @@
+// IconData
+export type IconData = {
+    body: string;
+    width: number;
+    height: number;
+    left: number;
+    top: number;
+};
+
+// IconLookup
+export type IconLookup = {
+    data: IconData;
+} | {
+    missing: 'set';
+    set: string;
+} | {
+    missing: 'icon';
+    set: string;
+    suggestions: string[];
+};
+
+// iconModule
+export declare function iconModule(specifier: string, fromFile: string, aliases?: {
+    find: string;
+    replacement: string;
+    exact?: boolean;
+}[]): string | undefined;
+
+// iconNames
+export declare function iconNames(set: string, fromFile: string): string[];
+
+// iconSets
+export declare function iconSets(fromFile: string): {
+    prefix: string;
+    name: string;
+    total: number;
+}[];
+
+// iconSvg
+export declare function iconSvg(data: IconData, attrs?: string): string;
+
+// resolveIcon
+export declare function resolveIcon(name: string, fromFile: string): IconLookup;

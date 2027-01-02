@@ -1,0 +1,297 @@
+// app
+export declare const app: App;
+
+// App
+export interface App {
+}
+
+// Around
+export type Around = (context: AroundContext, next: () => Promise<Response>) => Response | Promise<Response>;
+
+// AroundContext
+export type AroundContext<P extends RouteParams = Params> = GuardContext<P>;
+
+// CookieOptions
+export type CookieOptions = {
+    path?: string;
+    domain?: string;
+    maxAge?: number;
+    expires?: Date;
+    httpOnly?: boolean;
+    secure?: boolean;
+    sameSite?: 'lax' | 'strict' | 'none';
+    partitioned?: boolean;
+    priority?: 'low' | 'medium' | 'high';
+    signed?: boolean;
+};
+
+// Cookies
+export type Cookies = {
+    get(name: string, options?: {
+        signed?: boolean;
+    }): string | undefined;
+    getAll(): Record<string, string>;
+    set(name: string, value: string, options?: CookieOptions): void;
+    delete(name: string, options?: Omit<CookieOptions, 'maxAge' | 'expires' | 'signed'>): void;
+};
+
+// defineHandler
+export declare function defineHandler<const S extends EndpointSchemas & {
+    response: StandardSchemaV1;
+}>(schemas: S & StringInputs<S>, handler: (context: EndpointContext<S>) => Returns<InferOutput<S['response']> | Response>): Endpoint<S, InferOutput<S['response']>>;
+export declare function defineHandler<const S extends EndpointSchemas & {
+    response?: undefined;
+}, R>(schemas: S & StringInputs<S>, handler: (context: EndpointContext<S>) => Returns<R>): Endpoint<S, R>;
+export declare function defineHandler<R, P extends RouteParams = Record<string, string>>(handler: (context: EndpointContext<{}, P>) => Returns<R>): Endpoint<{}, R>;
+
+// Endpoint
+export type Endpoint<S extends EndpointSchemas, R> = RequestHandler & {
+    readonly ' io'?: {
+        readonly schemas: S;
+        readonly returns: R;
+    };
+};
+
+// EndpointConfig
+export type EndpointConfig = {
+    bodyLimit?: number;
+};
+
+// EndpointContext
+export type EndpointContext<S extends EndpointSchemas, P extends RouteParams = Record<string, string>> = Omit<GuardContext, 'params'> & {
+    params: S extends {
+        params: infer P extends StandardSchemaV1;
+    } ? InferOutput<P> : P;
+    query: S extends {
+        query: infer Q extends StandardSchemaV1;
+    } ? InferOutput<Q> : Record<string, string | string[]>;
+    body: S extends {
+        body: infer B extends StandardSchemaV1;
+    } ? InferOutput<B> : undefined;
+};
+
+// EndpointSchemas
+export type EndpointSchemas = {
+    params?: StandardSchemaV1;
+    query?: StandardSchemaV1;
+    body?: StandardSchemaV1;
+    response?: StandardSchemaV1;
+    bodyLimit?: number;
+    files?: FileHandlers;
+};
+
+// error
+export declare function error(status: number): Response;
+
+// eventStream
+export declare function eventStream(source: (stream: EventStream) => void | Promise<void>, options?: {
+    keepAlive?: number;
+    headers?: HeadersInit;
+}): Response;
+
+// EventStream
+export type EventStream = {
+    send(event: ServerEvent): void;
+    signal: AbortSignal;
+};
+
+// fail
+export declare function fail(status: number, posted: {
+    values?: unknown;
+    errors?: Record<string, string>;
+}): Response;
+
+// FileHandlers
+export type FileHandlers = Record<string, (file: FilePart) => unknown>;
+
+// FilePart
+export type FilePart = {
+    field: string;
+    filename: string;
+    type: string;
+    stream: ReadableStream<Uint8Array>;
+};
+
+// Guard
+export type Guard = (context: GuardContext) => Response | void | Promise<Response | void>;
+
+// GuardContext
+export type GuardContext<P extends RouteParams = Params> = Omit<LoadContext<P>, 'status' | 'cache'>;
+
+// Handle
+export type Handle = (context: {
+    request: Request;
+    cookies: Cookies;
+    locals: Locals;
+    resolve(): Promise<Response>;
+}) => void | Response | Promise<void | Response>;
+
+// HandleError
+export type HandleError = (context: {
+    error: unknown;
+    request: Request;
+    locals: Locals;
+}) => void | Promise<void>;
+
+// HandleTrace
+export type HandleTrace = (trace: {
+    request: Request;
+    status: number;
+    ms: number;
+    steps: {
+        step: 'handle' | 'guard' | 'around' | 'csrf' | 'load' | 'endpoint' | 'render';
+        file: string;
+        ms: number;
+    }[];
+    error?: unknown;
+}) => void | Promise<void>;
+
+// InferInput
+export type InferInput<S> = S extends {
+    readonly '~standard': {
+        readonly types?: infer T;
+    };
+} ? NonNullable<T> extends {
+    readonly input: infer I;
+} ? I : unknown : unknown;
+
+// InferOutput
+export type InferOutput<S> = S extends {
+    readonly '~standard': {
+        readonly types?: infer T;
+    };
+} ? NonNullable<T> extends {
+    readonly output: infer O;
+} ? O : unknown : unknown;
+
+// LoadContext
+export type LoadContext<P extends RouteParams = Params> = {
+    params: P;
+    request: Request;
+    cookies: Cookies;
+    locals: Locals;
+    url: URL;
+    status(code: number): void;
+    cache(value: string): void;
+    platform?: Platform;
+    fetch: typeof fetch;
+    posted?: Posted;
+};
+
+// Locals
+export interface Locals {
+}
+
+// Platform
+export interface Platform {
+}
+
+// Posted
+export type Posted<Values = unknown> = {
+    values: Values;
+    errors: Record<string, string>;
+};
+
+// redirect
+export declare function redirect(to: string, status?: 301 | 302 | 303 | 307 | 308): Response;
+
+// RequestHandler
+export type RequestHandler<P extends RouteParams = Params> = (context: Omit<LoadContext<P>, 'status' | 'cache'>) => Response | Promise<Response>;
+
+// RequestMakers
+export type RequestMakers = Record<string, (context: {
+    request: Request;
+    cookies: Cookies;
+    app: App;
+    platform?: Platform;
+    env: Env;
+}) => unknown>;
+
+// RouteParams
+export type RouteParams = Record<string, string | undefined>;
+
+// ServerEvent
+export type ServerEvent = {
+    data: unknown;
+    event?: string;
+    id?: string;
+    retry?: number;
+};
+
+// ServerMakers
+export type ServerMakers = Record<string, (context: {
+    env: Env;
+    mode: string;
+}) => unknown>;
+
+// StandardSchemaV1
+export type StandardSchemaV1<I = unknown, O = I> = {
+    readonly '~standard': {
+        readonly version: 1;
+        readonly vendor: string;
+        validate(value: unknown): StandardResult<O> | Promise<StandardResult<O>>;
+        readonly types?: {
+            readonly input: I;
+            readonly output: O;
+        };
+        readonly jsonSchema?: {
+            input(options: {
+                target: string;
+            }): Record<string, unknown>;
+            output(options: {
+                target: string;
+            }): Record<string, unknown>;
+        };
+    };
+};
+
+// useLocals
+export declare function useLocals(): Locals;
+
+// waitUntil
+export declare function waitUntil(promise: Promise<unknown>): void;
+
+// Env (not exported here, reached from the exports above)
+type Env = Record<string, any>;
+
+// Params (not exported here, reached from the exports above)
+type Params = Record<string, string>;
+
+// Returns (not exported here, reached from the exports above)
+type Returns<T> = T | Promise<T>;
+
+// StandardPath (not exported here, reached from the exports above)
+type StandardPath = ReadonlyArray<PropertyKey | {
+    readonly key: PropertyKey;
+}>;
+
+// StandardResult (not exported here, reached from the exports above)
+type StandardResult<T> = {
+    readonly value: T;
+    readonly issues?: undefined;
+} | {
+    readonly issues: ReadonlyArray<{
+        readonly message: string;
+        readonly path?: StandardPath;
+    }>;
+};
+
+// StringInputs (not exported here, reached from the exports above)
+type StringInputs<S> = (S extends {
+    query: infer Q;
+} ? TakesStrings<InferInput<Q>> extends true ? unknown : {
+    query: 'a query schema must accept strings (coerce: z.coerce.number())';
+} : unknown) & (S extends {
+    params: infer P;
+} ? TakesStrings<InferInput<P>> extends true ? unknown : {
+    params: 'a params schema must accept strings (coerce: z.coerce.number())';
+} : unknown);
+
+// TakesStrings (not exported here, reached from the exports above)
+type TakesStrings<I> = unknown extends I ? true : I extends object ? (false extends {
+    [K in keyof I]-?: unknown extends I[K] ? true : [
+        Extract<I[K], string | readonly string[]>
+    ] extends [
+        never
+    ] ? false : true;
+}[keyof I] ? false : true) : false;
