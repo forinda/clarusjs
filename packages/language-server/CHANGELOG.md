@@ -1,5 +1,15 @@
 # @clarusjs/language-server
 
+## 0.12.4
+
+### Patch Changes
+
+- [#2164](https://github.com/forinda/clarusjs/pull/2164) [`6d1bc17`](https://github.com/forinda/clarusjs/commit/6d1bc17e122726c0ce8fb116c6bf1d8373d7d581) Thanks [@forinda](https://github.com/forinda)! - `clarusjs check` follows `export * from` in a `.load.ts`, through relative modules: a page's `load()` brought in that way is typed against its inputs, and a layout's or component's one that can return a `Response` is reported at the `export *` line. It used to skip them ([#2155](https://github.com/forinda/clarusjs/issues/2155)).
+
+- [#2164](https://github.com/forinda/clarusjs/pull/2164) [`3bbfd3f`](https://github.com/forinda/clarusjs/commit/3bbfd3f33fcdb774909216fb51ca0ed50c3b1983) Thanks [@forinda](https://github.com/forinda)! - `<icon>`'s `<svg>` says which icon it is: `data-icon="set:name"` (`data-icon="lucide:rocket"`), to style or test by, with `svg[data-icon]` for every icon or `[data-icon="lucide:rocket"]` for one. A `data-icon` the tag sets itself is kept instead ([#2137](https://github.com/forinda/clarusjs/issues/2137)).
+
+- [#2161](https://github.com/forinda/clarusjs/pull/2161) [`5635589`](https://github.com/forinda/clarusjs/commit/56355898ad2fba094ed77c2bf2d884e404c305b1) Thanks [@forinda](https://github.com/forinda)! - `<icon>` supports Iconify aliases that flip or rotate their icon (`hFlip`, `vFlip`, `rotate`), drawn as Iconify's own renderers draw them ([#2137](https://github.com/forinda/clarusjs/issues/2137)). They threw "doesn't support yet" before. Flips and turns add up along a chain of aliases, and a body's `<defs>` stay outside the transform. The editor's hover previews them turned or flipped, where it showed nothing before.
+
 ## 0.12.3
 
 ### Patch Changes
