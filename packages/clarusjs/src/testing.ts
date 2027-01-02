@@ -3,7 +3,8 @@
 // only, in a DOM environment (happy-dom or jsdom): no browser bundle imports it, and it adds no dependency.
 // callLoad(), callEndpoint() and callGuard() (#2152): a route's module through the server's own handler, in Node too.
 import { attachAll } from './runtime/loader.ts'
-import { createHandler, type Locals } from './server/handler.ts'
+import { createHandler, type Locals, type Platform } from './server/handler.ts'
+import { app as appValues, type App } from './server/provide.ts'
 import { settled } from './server/wait-until.ts'
 import { cache } from './fetch/entries.ts'
 
@@ -217,6 +218,10 @@ export type RouteCall = {
    * leaving the page does on the server.
    */
   signal?: AbortSignal
+  /** What the host passes the handler (#2202): an adapter's `platform`, such as Cloudflare's `{ env, ctx }`. */
+  platform?: Partial<Platform> & Record<string, unknown>
+  /** Values plugins provide on `app` (`app.db`), for this call only: the ones there before come back after it. */
+  app?: Partial<App> & Record<string, unknown>
 }
 
 const ORIGIN = 'http://localhost'
@@ -275,7 +280,14 @@ async function through(kind: 'load' | 'endpoint' | 'guard', mod: object, call: R
       },
     },
   })
-  return handler.fetch(new Request(url, { method, headers, ...(call.signal ? { signal: call.signal } : {}), ...(body != null && method !== 'GET' && method !== 'HEAD' ? { body } : {}) }))
+  const request = new Request(url, { method, headers, ...(call.signal ? { signal: call.signal } : {}), ...(body != null && method !== 'GET' && method !== 'HEAD' ? { body } : {}) })
+  // This call's app values (#2202), over what was there, put back once it has answered
+  const target = appValues as Record<string, unknown>
+  const before = Object.keys(call.app ?? {}).map((key) => [key, Object.getOwnPropertyDescriptor(target, key)] as const)
+  for (const [key, value] of Object.entries(call.app ?? {})) Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true })
+  try { return await handler.fetch(request, call.platform as Platform | undefined) } finally {
+    for (const [key, had] of before) { if (had) Object.defineProperty(target, key, had); else delete target[key] }
+  }
 }
 
 /**

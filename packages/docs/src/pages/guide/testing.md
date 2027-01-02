@@ -110,6 +110,8 @@ To test many routes quickly, without a build, call a page's `load()`, an endpoin
   expect(new TextDecoder().decode((await reader.read()).value)).toContain('event: hello')
   stop.abort() // request.signal aborts: the endpoint stops the stream
   ```
+- **`platform`** {since=0.48.0} is what the host passes the handler, an adapter's `platform` (Cloudflare's `{ env, ctx }`), for a route that reads it. **`app`** sets values plugins provide on [`app`](/reference/plugins#provide) (`app: { db: fakeDb }`) for that call only: the provider itself doesn't run, and what was there before comes back after the call.
+- **The context's `fetch()`** reaches only the route the call runs: a request to another of the site's routes answers 404. Mock what the route fetches, or test that route with a call of its own.
 - **`waitUntilSettled()`** {since=0.48.0} waits for the work a route handed to [`waitUntil()`](/guide/background-work): the calls answer before it ends, as the server does. It rejects with what failed (an `AggregateError` for several), so a test sees a failure that would otherwise only be logged: `await callEndpoint(signup, { method: 'POST' })`, then `await waitUntilSettled()`, then check the mailer.
 - **`locals`** is what `handle()` would have put there, such as the signed-in user, typed by your [`Locals`](/reference/server#locals). What the call adds to it (a guard's `locals.nav`) is copied back to the object you pass, whatever answered.
 - **Not covered:** the route table, your `src/server.ts` and the layouts around a page. For the whole pipeline, test the built handler as shown above.

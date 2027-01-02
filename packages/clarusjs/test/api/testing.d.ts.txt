@@ -52,6 +52,8 @@ export type RouteCall = {
     locals?: Partial<Locals> & Record<string, unknown>;
     body?: BodyInit | object | null;
     signal?: AbortSignal;
+    platform?: Partial<Platform> & Record<string, unknown>;
+    app?: Partial<App> & Record<string, unknown>;
 };
 
 // strip
@@ -60,8 +62,16 @@ export declare function strip(html: string): string;
 // waitUntilSettled
 export declare function waitUntilSettled(): Promise<void>;
 
+// App (not exported here, reached from the exports above)
+export interface App {
+}
+
 // Locals (not exported here, reached from the exports above)
 export interface Locals {
+}
+
+// Platform (not exported here, reached from the exports above)
+export interface Platform {
 }
 
 // PropsOf (not exported here, reached from the exports above)
