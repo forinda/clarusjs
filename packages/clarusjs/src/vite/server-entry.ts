@@ -9,7 +9,7 @@ import { isEndpointFile } from '../check/route-types.ts'
 import { normalizePath } from 'vite'
 import { routeError, routeFromFile, segmentParam } from '../server/handler.ts'
 import type { ModeTable } from '../server/modes.ts'
-import { PAGES, type Folder } from '../server/folders.ts'
+import { PAGES, testGlobs, type Folder } from '../server/folders.ts'
 import type { Alias } from './aliases.ts'
 import { clientPages, componentLoaderOf, pageGraph, type Files } from './graph.ts'
 import type { ClarusOptions } from './options.ts'
@@ -227,7 +227,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     // The endpoint modules, also for the build's api.openapi option (#1596), which loads defineHandler() modules for their schemas.
     // Vite's glob skips dot folders: .well-known's endpoints (#872) get one of their own, exhaustive only there
     // (exhaustive also searches node_modules).
-    `export const __cl_endpoints = { ...${mg(dirs.flatMap((d) => [`${d}/**/*.ts`, `!${d}/**/*.load.ts`, `!${d}/**/*.d.ts`, `!${d}/**/+*`]))}, ...import.meta.glob(${glob(dirs.flatMap((d) => [`${d}/.well-known/**/*.ts`, `!${d}/**/*.load.ts`, `!${d}/**/*.d.ts`, `!${d}/**/+*`]))}, { exhaustive: true }) }\n` +
+    `export const __cl_endpoints = { ...${mg(dirs.flatMap((d) => [`${d}/**/*.ts`, `!${d}/**/*.load.ts`, `!${d}/**/*.d.ts`, ...testGlobs(d), `!${d}/**/+*`]))}, ...import.meta.glob(${glob(dirs.flatMap((d) => [`${d}/.well-known/**/*.ts`, `!${d}/**/*.load.ts`, `!${d}/**/*.d.ts`, ...testGlobs(d), `!${d}/**/+*`]))}, { exhaustive: true }) }\n` +
     `export default createHandler(${mg(pageDirs.flatMap((d) => extensions.map((e) => `${d}/**/*${e}`)))}, {\n` +
     `  loaderUrl: ${JSON.stringify(loaderUrl)},\n` +
     `  data: ${mg(pageDirs.map((d) => `${d}/**/*.load.ts`))},\n` +

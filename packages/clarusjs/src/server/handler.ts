@@ -532,7 +532,7 @@ export { eventStream, type EventStream, type ServerEvent } from './event-stream.
 export { waitUntil } from './wait-until.ts'
 import { endpointSchemas, FAILED, problem, type Posted, type RouteParams } from './endpoint.ts'
 import { bodyLimit, SITE_LIMIT } from './body-limit.ts'
-import { folderOf, PAGES, type Folder } from './folders.ts'
+import { folderOf, PAGES, TEST_FILE, type Folder } from './folders.ts'
 import { contractOf, envTable, parseEnv } from '../env.ts'
 import { app, outsideRequest, providers, useLocals, withLocals, type App, type Providers, type RequestMakers, type ServerMakers } from './provide.ts'
 
@@ -683,7 +683,8 @@ function withoutComments(source: string): string {
 export function isPageFile(file: string): boolean {
   // +layout.tscl (#456) and other + files are never routes, nor are private _ files (#1649). The file name only: a _
   // folder above the project hides nothing.
-  return !/\/[+_][^/]*$/.test(file)
+  // Nor is a test next to its page (#2184).
+  return !/\/[+_][^/]*$/.test(file) && !TEST_FILE.test(file)
 }
 
 /** @internal clarusjs's own build and server code call this; apps don't. */

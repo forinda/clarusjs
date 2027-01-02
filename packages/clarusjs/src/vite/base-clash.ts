@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { basePath } from '../server/head.ts'
 import { isPageFile, routeFromFile, routeRegex, segmentParam } from '../server/handler.ts'
-import { folderOf, PAGES, type Folder } from '../server/folders.ts'
+import { folderOf, PAGES, TEST_FILE, type Folder } from '../server/folders.ts'
 
 /**
  * Paths that start with the base itself (base `/about/`: the route `/about`, the public file `/about/logo.png`): their
@@ -87,7 +87,7 @@ export function publicUnderGuards(files: readonly string[], guards: readonly str
 function endpointsIn(root: string, folders: Folder[]): string[] {
   return folders.flatMap((folder) => {
     try {
-      return readdirSync(join(root, folder.dir), { recursive: true, encoding: 'utf8' }).map((f) => `${folder.dir}/${f.split(sep).join('/')}`).filter((f) => /\.ts$/.test(f) && !/\.(load|d)\.ts$/.test(f) && !/(^|\/)\+[^/]*$/.test(f))
+      return readdirSync(join(root, folder.dir), { recursive: true, encoding: 'utf8' }).map((f) => `${folder.dir}/${f.split(sep).join('/')}`).filter((f) => /\.ts$/.test(f) && !/\.(load|d)\.ts$/.test(f) && !TEST_FILE.test(f) && !/(^|\/)\+[^/]*$/.test(f))
     } catch {
       return []
     }

@@ -25,3 +25,15 @@ test('a _ endpoint is left out of the endpoint list (types, manifest, function p
   expect(isEndpointFile('src/pages/api/users.ts')).toBe(true)
   expect(isEndpointFile('src/pages/api/+config.ts')).toBe(false)
 })
+
+// #2184: a test next to its page is neither a page nor an endpoint, in the handler, check's endpoint types and explain
+test('test and spec files in a route folder are never routes', async () => {
+  const { isEndpointFile } = await import('../../src/check/route-types.ts')
+  for (const f of ['/src/pages/index.test.ts', '/src/pages/api/items.spec.ts', '/src/pages/a.test.mjs', '/src/pages/b.spec.tsx']) {
+    expect(isPageFile(f), f).toBe(false)
+    expect(isEndpointFile(f.slice(1)), f).toBe(false)
+  }
+  expect(isEndpointFile('src/pages/api/items.ts')).toBe(true)
+  expect(isPageFile('/src/pages/testing.tscl')).toBe(true) // a name with "test" in it is still a page
+  expect(isEndpointFile('src/pages/api/latest.ts')).toBe(true)
+})
