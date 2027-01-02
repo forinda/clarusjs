@@ -249,6 +249,13 @@ node dist/server/worker.mjs
 - **Every view registered:** [`render()`](/reference/server#render), [`renderDocument()`](/reference/server#renderdocument) and [`renderText()`](/reference/server#rendertext) from `clarusjs/views` work in it, typed as in a page, so a worker renders the [emails](/guide/emails) it sends. A `.tscl` view is loaded when it is first rendered.
 - **The env checked first:** the [env](#env) contracts, the app's and each plugin's, are checked before the program's own code runs, as the page server checks them when it starts. A wrong value stops it, naming the variable.
 - **Its own exports stay:** a CLI's `export` is still there when something imports the built file.
+- **In development, rebuild and rerun it:** `vite dev` serves pages, not entries, and the source file can't run alone (its views are registered by the build, so `render()` says none are). Keep a build rebuilding, and Node rerunning its output:
+
+  ```sh
+  vite build --watch               # rewrites dist/server/worker.mjs on each save, views included
+  node --watch dist/server/worker.mjs  # in another terminal: restarts on each rewrite
+  ```
+
 - **Deploy `dist/server` whole:** an entry shares its chunks with `index.mjs`, so copy the folder, not one file. Routes, pages and `handle()` aren't run by it: it's a program of its own.
 - **In its own process or in the server's:** run it with `node` beside the page server, or start it in your [own server](/guide/own-server), where one process runs both. There they share one copy of every module, the views and your database module included. A worker's loop at the top level never finishes, and a static `import` (or an awaited `import()`) waits for the module to finish: start it with an `import()` that isn't awaited, so the server goes on:
 
