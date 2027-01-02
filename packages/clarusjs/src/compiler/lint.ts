@@ -225,7 +225,8 @@ function* expressions(nodes: TemplateNode[], shown: boolean | 'writes' = false, 
   }
 }
 
-const has = (el: LintElement, name: string) => el.attrs.some((a: Attr) => a.name === name)
+// Attribute names are case-insensitive (#2215): ALT is alt
+const has = (el: LintElement, name: string) => el.attrs.some((a: Attr) => a.name.toLowerCase() === name)
 const labelled = (el: LintElement) => has(el, 'aria-label') || has(el, 'aria-labelledby') || has(el, 'title')
 
 /** Whether content gives a name: text, a hole, a labelled descendant, or content lint can't see (a component, a slot). */
