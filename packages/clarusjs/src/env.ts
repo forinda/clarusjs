@@ -148,12 +148,17 @@ function build(definition: { name?: string; extends?: readonly EnvContract<any, 
   add('server', definition.server, name)
   add('browser', definition.browser, name)
   let server: Record<string, unknown> | undefined
+  let seen: string | undefined // the raw values server was parsed from
   const g = globalThis as { window?: unknown; process?: { env: Record<string, string | undefined> } }
   return {
     contract,
     get server() {
       if (g.window !== undefined && typeof document !== 'undefined' && !g.process) throw new Error('clarusjs: env.server is server-only: read it in load(), an endpoint or server code')
-      return (server ??= parseEnv(contract.server, contract.owners.server, g.process?.env ?? {})) as never
+      // Parsed again when a variable it names changed (#2201: vi.stubEnv() in a later test); else the same object
+      const source = g.process?.env ?? {}
+      const now = JSON.stringify(Object.keys(contract.server).map((k) => source[k] ?? null))
+      if (now !== seen) { server = parseEnv(contract.server, contract.owners.server, source); seen = now }
+      return server as never
     },
     get browser() {
       return parseEnv(contract.browser, contract.owners.browser, (import.meta as { env?: Record<string, string> }).env ?? g.process?.env ?? {}) as never

@@ -135,6 +135,24 @@ Then test what a visitor does. Here `counter` is an island on this site's home p
 - **Test the built site**, not the dev server: it's what you ship, and it's what `vite preview` serves.
 - **`<html lang>` for axe**: a page that isn't a whole document is put in one with `<html lang="en">`. A page in another language renders its own document, or uses a [layout](/guide/layouts) that does.
 
+## Environment variables
+
+Set a variable for one test with Vitest's `vi.stubEnv()`, and undo it after each test with `vi.unstubAllEnvs()`. An [env contract](/reference/env)'s `env.server` reads `process.env` again when a variable it names has changed {since=0.48.0}, so a stub set in a later test is what it gives:
+
+```ts
+import { afterEach, expect, test, vi } from 'vitest'
+import { env } from './env.ts'
+
+afterEach(() => vi.unstubAllEnvs())
+
+test('uses the staging API', () => {
+  vi.stubEnv('API_URL', 'https://staging.example.com')
+  expect(env.server.API_URL).toBe('https://staging.example.com')
+})
+```
+
+The build checks a contract's required variables; a test doesn't, until it reads `env.server`, which throws naming each one that's missing or invalid.
+
 ## Coverage
 
 Vitest measures coverage with a provider you add, at Vitest's own version:
