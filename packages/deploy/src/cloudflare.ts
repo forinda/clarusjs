@@ -13,7 +13,8 @@ export type CloudflareOptions = {
    * A module of the app's (a path from the project root) whose exports join the generated worker's (#2162): its
    * default export's handlers beside the adapter's `fetch` (`scheduled()`, `queue()`), and its other exports, such as
    * Durable Object classes. Built with the server, so it imports the app's own modules. They run on a Worker deploy
-   * (Pages runs a worker's `fetch` only). It exports no `fetch`: the adapter's answers the site.
+   * (Pages runs a worker's `fetch` only). It exports no `fetch`: the adapter's answers the site. Its default export is
+   * an object, not a class, and its handlers are in it, not exported by name: the build refuses either.
    * @example
    * cloudflare({ worker: 'src/worker.ts' })
    */
@@ -44,7 +45,6 @@ export default function cloudflare(options: CloudflareOptions = {}): ClarusPlugi
           // Host files the package step writes in dist/client: Cloudflare reads them; visitors don't get them
           // (.assetsignore keeps the worker out of the assets). _redirects gains the fragment rules.
           hostFiles: ['_worker.js/', '_routes.json', '.assetsignore', '_redirects'],
-          pages: (build) => build.writeFlatPages(),
           package: (build) => writeCloudflareWorker(build.client, build.server.dir, build.serverRoutes, build.base, build.fragments, build.root, build.headersCode(), own),
         })
       },
@@ -88,6 +88,22 @@ function serveFragments(client: string, root?: string): void {
 }
 
 /** @internal */
+const HANDLERS = ['scheduled', 'queue', 'fetch', 'email', 'tail', 'trace']
+const classMessage = (own: string) => `@clarusjs/deploy/cloudflare: ${own}'s default export is a class: the generated worker copies an object's handlers (scheduled(), queue()) beside its fetch. Export an object: export default { async scheduled() {} }`
+// #2223: what the generated worker can't take from the app's module, read from its source at build: a class default
+// export ({ ...own.default } copies no methods) and handlers exported by name (the runtime calls the default's)
+function ownShape(own: string, root: string): void {
+  const file = resolve(root, own)
+  if (!existsSync(file)) return
+  const code = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
+  if (/\bexport\s+default\s+(abstract\s+)?class\b/.test(code)) throw new Error(classMessage(own))
+  for (const name of HANDLERS) {
+    if (new RegExp(`\\bexport\\s+(async\\s+)?function\\s*\\*?\\s*${name}\\b|\\bexport\\s+(const|let|var)\\s+${name}\\b`).test(code)) {
+      throw new Error(`@clarusjs/deploy/cloudflare: ${own} exports ${name}() by name: the runtime calls the default export's. Move it into export default { ${name}() {} }`)
+    }
+  }
+}
+
 export function writeCloudflareWorker(client: string, server: string, serverRoutes: AdapterRoute[], base: string, fragments = false, root?: string, headers = '', own?: string): void {
   const worker = resolve(client, WORKER)
   const routesFile = resolve(client, '_routes.json')
@@ -98,6 +114,7 @@ export function writeCloudflareWorker(client: string, server: string, serverRout
   if (fragments) serveFragments(client, root)
   // No server routes: static files only, which Pages serves itself, unless they sit under a base (the worker maps it).
   if (!serverRoutes.length && !prefix && !own) return
+  if (own && root) ownShape(own, root)
   // ponytail: Pages sends every path to the worker then (page views too, served from ASSETS by it), as _routes.json
   // can't name "what no file answers"; up to 100 exclude rules could list the static pages. A Worker with static
   // assets serves files first anyway.
@@ -110,6 +127,9 @@ export function writeCloudflareWorker(client: string, server: string, serverRout
     ...(own ? [
       `import * as own from './server/${OWN}.mjs'`,
       `export * from './server/${OWN}.mjs'`,
+      // the shapes the scan at build refuses (#2223), for a module it can't read (a re-export)
+      `if (typeof own.default === 'function') throw new Error(${JSON.stringify(classMessage(own))})`,
+      `for (const name of ['scheduled', 'queue', 'fetch', 'email', 'tail', 'trace']) if (typeof own[name] === 'function') throw new Error(${JSON.stringify(`@clarusjs/deploy/cloudflare: ${own} exports `)} + name + ${JSON.stringify("() by name: the runtime calls the default export's. Move it into export default { ")} + name + '() {} }')`,
       `if (own.default?.fetch) throw new Error(${JSON.stringify(`@clarusjs/deploy/cloudflare: ${own} exports a fetch(): the adapter's answers the site (its server routes and files); take it out, and keep scheduled(), queue() and the rest`)})`,
     ] : []),
     `const base = ${JSON.stringify(prefix)}`,

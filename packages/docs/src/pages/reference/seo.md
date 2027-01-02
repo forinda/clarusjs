@@ -88,7 +88,7 @@ interface SchemaBuilder<T, P> {
 type SchemaValue = string | number | boolean | null | Date | SchemaBuilder | { [k: string]: SchemaValue } | SchemaValue[]
 ```
 
-Any other schema.org type (`Event`, `FAQPage`, `Recipe`, `LocalBusiness`…), a field at a time. Experimental: its method names may change in a minor.
+Any other schema.org type (`Event`, `FAQPage`, `Recipe`, `LocalBusiness`…), a field at a time. Stable {since=0.48.0}, with `SchemaBuilder` and `SchemaValue`.
 
 ```ts
 import { schema } from 'clarusjs/seo'
@@ -101,7 +101,7 @@ const launch = schema('Event')
   .set('location', schema('Place').set('name', 'Nairobi'))
 ```
 
-- **Checked as it's set:** `url()` refuses a relative URL, `date()` a string that isn't a date, and `set()` a value JSON can't hold (a function, a class instance, `NaN`), each naming the field (`Event.url`). A `Date` given to `set()` is written as its ISO string.
+- **Checked as it's set:** `url()` refuses a relative URL or one with no host, `date()` a string that isn't ISO 8601 (`2027-02-01`, `2027-02-01T18:00:00Z`), and `set()` a value JSON can't hold (a function, a class instance, `NaN`, a value that refers to itself, `undefined` in a list, a field named `__proto__`), each naming the field (`Event.url`). A `Date` given to `set()` is written as its ISO string.
 - **Nested:** a builder set as a field is written without its own `@context`. Plain objects and arrays work too.
 - **Left out:** a value that's `undefined`, as the other builders do; setting a name again replaces it. `@type` and `@context` are the builder's; `@id` is set like any field.
 - **Each step is a new builder:** a base shared by several pages stays as it was.

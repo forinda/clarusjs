@@ -8,9 +8,9 @@ import { awaitLists, FOR_IMPLICIT, ifBranches, importNames, kebabOf, parse, root
 import { boundNames, formName, parseScript, referencesNames, scriptDeclarations, scriptNames, snapshots, splitImports, storeRead, unnotifiedLets } from './script.ts'
 import { deprecatedFactory, OLD, plainName } from './factories.ts'
 import { parseExpressionAt, tokenizer } from 'acorn'
-import { ONE_ROOT, oneRoot, oneRootMessage } from './one-root.ts'
-import { closest, misspeltEvent, splitEvent, targetWarning } from './events.ts'
-import { ARIA, HTML_ATTRS, propertyOf } from './element-attrs.ts'
+import { ONE_ROOT, oneRoot, oneRootMessage, rootWrapper } from './one-root.ts'
+import { closest, handlerAttr, misspeltEvent, splitEvent, targetWarning } from './events.ts'
+import { ARIA, HTML_ATTRS, obsoleteAttr, ownersOf, propertyOf } from './element-attrs.ts'
 import { isIsland } from './ir.ts'
 
 /**
@@ -97,8 +97,18 @@ const SERVERLESS = new Set(['window', 'document', 'localStorage', 'sessionStorag
 const SIGNAL_LIBRARIES = /^(@preact\/signals(-core|-react)?|@vue\/reactivity|vue|signal-polyfill|@angular\/core|alien-signals|@maverick-js\/signals|usignal)(\/|$)/
 
 // SVG elements a component may hold without an <svg> around them (camelCase ones are skipped by their case).
-const SVG = /^(svg|math|path|g|circle|rect|line|polyline|polygon|ellipse|text|tspan|use|defs|symbol|mask|stop|pattern|marker|image|filter|animate\w*|set|desc|metadata)$/
-const FIELDS = new Set(['input', 'select', 'textarea', 'meter', 'output', 'progress'])
+// SVG's and MathML Core's elements by name (#2213): a component's root may be one, with its <svg> or <math> in the parent
+const SVG = /^(svg|math|path|g|circle|rect|line|polyline|polygon|ellipse|text|tspan|use|defs|symbol|mask|stop|pattern|marker|image|filter|animate\w*|set|desc|metadata|switch|view|discard|mpath|annotation|maction|merror|mfrac|mi|mmultiscripts|mn|mo|mover|mpadded|mphantom|mprescripts|mroot|mrow|ms|mspace|msqrt|mstyle|msub|msubsup|msup|mtable|mtd|mtext|mtr|munder|munderover|semantics)$/
+const FIELDS = new Set(['input', 'select', 'textarea', 'meter', 'output', 'progress', 'button'])
+// What a label can name (#2211, WHATWG §4.10.2): a labelable element, or a custom one (form-associated, maybe); not a
+// hidden input, nor anything in a <template> (inert content)
+function* labelable(nodes: TemplateNode[]): Generator<LintElement> {
+  for (const n of nodes) {
+    if (n.type === 'element') { if (n.tag !== 'template') { yield n; yield* labelable(n.children) } }
+    else yield* elements([n])
+  }
+}
+const labels = (e: LintElement) => (FIELDS.has(e.tag) || e.tag.includes('-')) && !(e.tag === 'input' && e.attrs.some((a) => a.kind === 'static' && a.name.toLowerCase() === 'type' && String(a.value).toLowerCase() === 'hidden'))
 /** Vue, Angular and Svelte attribute syntax (#874): the clarusjs form, or undefined. */
 function foreignSyntax(a: Attr, el: LintElement, component: boolean): string | undefined {
   // Only plain attributes can be another framework's syntax, and Angular's [(ngModel)] (parsed as a model): (bind:x)
@@ -225,19 +235,26 @@ function* expressions(nodes: TemplateNode[], shown: boolean | 'writes' = false, 
   }
 }
 
-const has = (el: LintElement, name: string) => el.attrs.some((a: Attr) => a.name === name)
-const labelled = (el: LintElement) => has(el, 'aria-label') || has(el, 'aria-labelledby') || has(el, 'title')
+// Attribute names are case-insensitive (#2215): ALT is alt
+const has = (el: LintElement, name: string) => el.attrs.some((a: Attr) => a.name.toLowerCase() === name)
+// A non-empty one (#2216: aria-label="" names nothing); a bound value is taken to say something
+const given = (el: LintElement, name: string) => el.attrs.some((a: Attr) => a.kind !== 'event' && a.name.toLowerCase() === name && !(a.kind === 'static' && (a.value === true || a.value.trim() === '')))
+const labelled = (el: LintElement) => given(el, 'aria-label') || given(el, 'aria-labelledby') || given(el, 'title')
+// Content no name comes from (#2216): hidden, or aria-hidden="true"
+const unseen = (el: LintElement) => el.attrs.some((a: Attr) => a.kind === 'static' && (a.name.toLowerCase() === 'hidden' || (a.name.toLowerCase() === 'aria-hidden' && String(a.value).toLowerCase() === 'true')))
 
 /** Whether content gives a name: text, a hole, a labelled descendant, or content lint can't see (a component, a slot). */
 function named(nodes: TemplateNode[], components: Set<string>): boolean {
   return nodes.some((n) => {
-    if (n.type === 'text') return n.value.trim() !== ''
+    // Spaces, &nbsp; written out included (#2216), aren't a name
+    if (n.type === 'text') return n.value.replace(/&(nbsp|#160|#x0*a0);/gi, ' ').trim() !== ''
     if (n.type === 'expr' || n.type === 'raw') return true
     if (n.type === 'if') return ifBranches(n).some((b) => named(b.children, components))
     if (n.type === 'for') return named(n.children, components)
     if (n.type === 'await') return awaitLists(n).some((kids) => named(kids, components))
-    if (n.type !== 'element') return false
-    if (components.has(n.tag) || n.tag === 'slot' || n.tag === 'title' || labelled(n)) return true
+    if (n.type !== 'element' || unseen(n)) return false
+    // A custom element (an icon from a library) may render a name, as a component may (#2216)
+    if (components.has(n.tag) || n.tag.includes('-') || n.tag === 'slot' || n.tag === 'title' || labelled(n)) return true
     if (n.tag === 'img') return n.attrs.some((a) => a.name === 'alt' && !(a.kind === 'static' && (a.value === true || a.value.trim() === '')))
     return named(n.children, components)
   })
@@ -288,8 +305,13 @@ const NOT_HTML = words('svg math script style textarea title xmp iframe noembed 
 function htmlNesting({ source, parsed, components, report }: LintContext): void {
   const line = (at: number) => source.slice(0, at).split('\n').length
   const at = (el: LintElement) => `<${el.tag}> (line ${line(el.start)})`
-  // Components and custom elements: what they render, and where, is theirs.
+  // Components and custom elements: what they render, and where, is theirs. ponytail (#2208): a custom element's
+  // children are parsed as HTML, but a kebab tag may be a component lint can't see (one resolved from src/components
+  // with no @import), whose children are slot content; walking them needs the resolved component list passed in.
   const opaque = (tag: string) => tag.includes('-') || /[A-Z]/.test(tag) || components.has(tag)
+  // The open element the parser closes at `el`, once reported: no longer open for what follows (#2218)
+  let closed: LintElement | undefined
+  const closing = (open: LintElement | undefined) => { closed = open; return open }
   // block: whether an @if, @for or @await stands between the element and its parent.
   const check = (el: LintElement, stack: LintElement[], block: boolean): string | undefined => {
     const t = el.tag
@@ -319,38 +341,63 @@ function htmlNesting({ source, parsed, components, report }: LintContext): void 
     const table = parent && TABLE_KIDS[parent.tag]
     if (table && !table.kids.has(t)) return `${at(el)} inside ${at(parent)}: the browser moves it out of the table, to just before it. ${table.only}`
     if (CLOSES_P.has(t)) {
-      const p = up((x) => x === 'p', (x) => SCOPE.has(x) || x === 'button')
+      const p = closing(up((x) => x === 'p', (x) => SCOPE.has(x) || x === 'button'))
       if (p) return `${at(el)} inside ${at(p)}: the browser closes the <p> before the <${t}>, so the <${t}> and what follows end up after it (and the </p> adds an empty <p>). Make the outer element a <div>`
     }
     if (t === 'a') {
-      const a = up((x) => x === 'a', (x) => MARKERS.has(x))
+      const a = closing(up((x) => x === 'a', (x) => MARKERS.has(x)))
       if (a) return `${at(el)} inside ${at(a)}: links can't nest, so the browser closes the outer <a> before the inner one. Move the inner link out`
     }
     if (t === 'button') {
-      const b = up((x) => x === 'button', (x) => SCOPE.has(x))
+      const b = closing(up((x) => x === 'button', (x) => SCOPE.has(x)))
       if (b) return `${at(el)} inside ${at(b)}: buttons can't nest, so the browser closes the outer <button> before the inner one. Move the inner button out`
     }
     if (t === 'form') {
       const f = up((x) => x === 'form', () => false)
       if (f) return `${at(el)} inside ${at(f)}: forms can't nest, so the browser ignores the inner <form> tag: its fields belong to the outer form, and its attributes (action, method) and events are lost`
     }
-    if (/^h[1-6]$/.test(t) && parent && /^h[1-6]$/.test(parent.tag)) return `${at(el)} inside ${at(parent)}: the browser closes the <${parent.tag}> before the <${t}>, so they become siblings`
+    if (/^h[1-6]$/.test(t) && parent && /^h[1-6]$/.test(parent.tag) && closing(parent)) return `${at(el)} inside ${at(parent)}: the browser closes the <${parent.tag}> before the <${t}>, so they become siblings`
     const item = t === 'li' ? ['li'] : t === 'dd' || t === 'dt' ? ['dd', 'dt'] : undefined
     if (item) {
-      const open = up((x) => item.includes(x), (x) => SPECIAL.has(x) && x !== 'address' && x !== 'div' && x !== 'p')
+      const open = closing(up((x) => item.includes(x), (x) => SPECIAL.has(x) && x !== 'address' && x !== 'div' && x !== 'p'))
       if (open) return `${at(el)} inside ${at(open)} with no list between: the browser closes the ${open.tag === t ? `outer <${t}> before the inner one` : `<${open.tag}> before the <${t}>`}, so they become siblings. Put a ${t === 'li' ? '<ul> or <ol>' : '<dl>'} around the inner one`
     }
+    // #2208: a <select>, <input> or <textarea> inside a <select> closes it; an <option> closes the one it's in; so
+    // does a <nobr> an open <nobr> (§13.2.6.4.7)
+    if (t === 'select' || t === 'input' || t === 'textarea') {
+      const sel = closing(up((x) => x === 'select', (x) => SCOPE.has(x)))
+      if (sel) return t === 'select'
+        ? `${at(el)} inside ${at(sel)}: selects can't nest, so the browser closes the outer <select> before the inner one. Move the inner one out`
+        : `${at(el)} inside ${at(sel)}: the browser closes the <select> before the <${t}>, so the <${t}> ends up after it. Move it out of the <select>`
+    }
+    if (t === 'option' && parent?.tag === 'option' && closing(parent)) return `${at(el)} inside ${at(parent)}: the browser closes the outer <option> before the inner one, so they become siblings. Close the first <option> before the next`
+    if (t === 'nobr') {
+      const nobr = closing(up((x) => x === 'nobr', (x) => SCOPE.has(x)))
+      if (nobr) return `${at(el)} inside ${at(nobr)}: the browser closes the outer <nobr> before the inner one. Move the inner one out`
+    }
   }
-  const walk = (nodes: TemplateNode[], stack: LintElement[], block = false): void => {
+  const walk = (nodes: TemplateNode[], open: LintElement[], block = false): void => {
+    let stack = open
     for (const n of nodes) {
+      const table = stack.at(-1) && TABLE_KIDS[stack.at(-1)!.tag]
+      // #2208: text and holes straight in a table part are "foster parented" out of the table (an island's markers
+      // are left empty where they were)
+      if (table && (n.type === 'expr' || n.type === 'raw' || (n.type === 'text' && n.value.trim()))) {
+        const what = n.type === 'text' ? `Text "${n.value.trim().slice(0, 24)}"` : '{{ }}'
+        const into = stack.at(-1)!.tag === 'table' ? '<td>, <th> or <caption>' : '<td> or <th>'
+        report(n.start, `${what} straight inside ${at(stack.at(-1)!)}: the browser moves ${n.type === 'text' ? 'it' : 'what it writes'} out of the table, to just before it. Put it in a ${into}`)
+      }
       if (n.type === 'if') for (const b of ifBranches(n)) walk(b.children, stack, true)
       else if (n.type === 'for') { walk(n.children, stack, true); if (n.empty) walk(n.empty, stack, true) }
       else if (n.type === 'await') for (const kids of awaitLists(n)) walk(kids, stack, true)
       else if (n.type === 'element' && !opaque(n.tag)) {
         // <slot> fallback content and a <fragment>'s children render in their place.
         if (n.tag === 'slot' || n.tag === 'fragment') { walk(n.children, stack, block); continue }
+        closed = undefined
         const message = check(n, stack, block)
         if (message) report(n.start, message)
+        // What the parser closed is closed for the rest (#2218): one report for one cause
+        if (message && closed) stack = stack.slice(0, stack.indexOf(closed))
         // A <template>'s content is parsed on its own, as if at the top.
         if (n.tag === 'template') walk(n.children, [])
         else if (!NOT_HTML.has(n.tag)) walk(n.children, [...stack, n])
@@ -433,6 +480,8 @@ export const lintRules: LintRuleDef[] = [
       const [first] = nodes
       // A <fragment> inside an @if branch: no fix (which element the branch should be is the author's call).
       if (nodes.length === 1 && first!.type === 'if') return report(at, ONE_ROOT)
+      // Rows, list items, options, SVG parts: a <div> won't do, and which wrapper will is the author's call (#2209)
+      if (rootWrapper(parsed.nodes)) return report(at, oneRootMessage(parsed.nodes))
       // The fix wraps the roots in a <div> (a root <fragment> becomes one). Not re-indented (that would change a
       // <pre>'s text). A <div> may change the layout: clarusjs migrate says so.
       const last = nodes.at(-1)!
@@ -502,7 +551,7 @@ export const lintRules: LintRuleDef[] = [
         // first: a component's defEvents<{ 'document:keydown': … }>() is its own event of that name
         if (el.tag.includes('-') || /[A-Z]/.test(el.tag) || components.has(el.tag)) continue
         const { type } = splitEvent(a.name)
-        const target = targetWarning(type)
+        const target = targetWarning(type, el.tag)
         if (target) { report(a.start, target); continue }
         const meant = misspeltEvent(type)
         if (meant) report(a.start, `<${el.tag}> gets no event named "${type}": did you mean (${meant})?`)
@@ -532,17 +581,25 @@ export const lintRules: LintRuleDef[] = [
           report(a.start, `"${a.name}" is not an ARIA attribute${meant ? `: did you mean aria-${meant}?` : ''}`)
           continue
         }
-        if (foreign.has(el) || SVG.test(el.tag) || el.tag.includes('-') || /[A-Z]/.test(el.tag) || components.has(el.tag) || el.tag === 'slot' || el.tag === 'fragment') continue
-        if (HTML_ATTRS.has(name) || /^(data-|aria-|on|\.\.\.$|(use|engine|verbatim)$|(class|style)\.)/.test(name) || name.includes(':')) continue
+        // a customized built-in's (is="x-y", #2214) are its class's, as a custom element's are
+        if (foreign.has(el) || SVG.test(el.tag) || el.tag.includes('-') || el.attrs.some((o) => o.kind === 'static' && o.name === 'is') || /[A-Z]/.test(el.tag) || components.has(el.tag) || el.tag === 'slot' || el.tag === 'fragment') continue
+        // Another element's attribute on an element where it means nothing (#2220): <div href>
+        const owners = ownersOf(el.tag, name)
+        if (owners) { report(a.start, `<${el.tag}> has no attribute "${a.name}": it belongs to ${owners.map((o) => `<${o}>`).join(', ').replace(/, ([^,]*)$/, ' and $1')}`); continue }
+        // on… only for an event handler (#2220): one, only, onion aren't
+        if (name.startsWith('on') && handlerAttr(name.slice(2))) continue
+        if (HTML_ATTRS.has(name) || /^(data-|aria-|\.\.\.$|(use|engine|verbatim)$|(class|style)\.)/.test(name) || name.includes(':')) continue
         // A DOM property with no attribute, bound ([indeterminate], [srcObject]): the browser sets it (#1247).
         if (a.kind === 'prop' && propertyOf(el.tag, a.name)) continue
+        if (obsoleteAttr(el.tag, name)) continue // <table border>, <td nowrap>: obsolete, still applied (#2206)
         if (el.tag === 'icon' && name === 'map') continue // <icon [map]> (#777)
         if (el.tag === 'title' && name === 'template') continue // the site title template, opted in or out (#850·5)
         const html = a.name === 'className' ? 'class' : a.name === 'htmlFor' ? 'for' : a.name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
         if (html !== a.name && (HTML_ATTRS.has(html) || /^(data|aria)-/.test(html))) report(a.start, has(html) ? `<${el.tag}> has no attribute "${a.name}", and it has ${html} already: remove it` : `<${el.tag}> has no attribute "${a.name}": write ${html}`, ...(has(html) ? [] : [fix(html)]))
         else {
-          const meant = closest(name, HTML_ATTRS)
-          report(a.start, `<${el.tag}> has no attribute "${a.name}": ${meant ? `did you mean ${meant}? ` : ''}For your own data, use data-${name}`)
+          // One edit away only (#2206: bgcolor isn't color, nor nowrap wrap)
+          const meant = closest(name, HTML_ATTRS, 1)
+          report(a.start, `<${el.tag}> has no attribute "${a.name}": ${meant ? `did you mean ${meant}? ` : ''}for your own data, use data-${name}`)
         }
       }
     },
@@ -951,17 +1008,23 @@ export const lintRules: LintRuleDef[] = [
   },
   {
     name: 'img-alt',
-    check({ elements, report }) {
-      for (const el of elements) if (el.tag === 'img' && !has(el, 'alt')) report(el.start, '<img> without alt: describe the image, or use alt="" when it is decoration')
+    check({ elements: all, report }) {
+      // An img in a figure with a caption may go without (#2217: the caption describes it)
+      const captioned = new Set(all.filter((f) => f.tag === 'figure' && f.children.some((c) => c.type === 'element' && c.tag === 'figcaption')).flatMap((f) => [...elements(f.children)]))
+      for (const el of all) {
+        if (el.tag === 'img' && !has(el, 'alt') && !captioned.has(el)) report(el.start, '<img> without alt: describe the image, or use alt="" when it is decoration')
+        if (el.tag === 'area' && has(el, 'href') && !has(el, 'alt')) report(el.start, '<area href> without alt: say where the link goes') // #2217
+      }
     },
   },
   {
     name: 'label-field',
     check({ elements: all, components, report }) {
       for (const el of all) {
-        if (el.tag !== 'label' || has(el, 'for')) continue
+        // An empty for names nothing (#2211)
+        if (el.tag !== 'label' || el.attrs.some((a) => a.kind !== 'event' && a.name.toLowerCase() === 'for' && !(a.kind === 'static' && a.value === ''))) continue
         // A component or a slot inside may render the field: given the benefit of the doubt.
-        if (![...elements(el.children)].some((e) => FIELDS.has(e.tag) || components.has(e.tag) || e.tag === 'slot')) {
+        if (![...labelable(el.children)].some((e) => labels(e) || components.has(e.tag) || e.tag === 'slot')) {
           report(el.start, '<label> names no field: put the field inside it, or point to one with for="id"')
         }
       }
@@ -971,6 +1034,14 @@ export const lintRules: LintRuleDef[] = [
     name: 'accessible-name',
     check({ elements, components, report }) {
       for (const el of elements) {
+        // An input button's name is its value, an image one's its alt (#2216); submit and reset have one of their own
+        const type = el.tag === 'input' ? el.attrs.find((a) => a.kind === 'static' && a.name.toLowerCase() === 'type') : undefined
+        const kind = type?.kind === 'static' ? String(type.value).toLowerCase() : ''
+        if (kind === 'button' || kind === 'image') {
+          const own = kind === 'button' ? 'value' : 'alt'
+          if (!given(el, own) && !labelled(el)) report(el.start, `<input type="${kind}"> has no accessible name: give it ${kind === 'button' ? 'a value' : 'an alt'}, aria-label or title`)
+          continue
+        }
         if (el.tag !== 'button' && !(el.tag === 'a' && has(el, 'href'))) continue
         if (!labelled(el) && !named(el.children, components)) report(el.start, `<${el.tag}> has no accessible name: give it text, aria-label or title`)
       }

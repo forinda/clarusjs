@@ -227,7 +227,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // {{ }} as text (#883 S5): anything ({{ }} shows an object as JSON), except a signal, whose fields that would show:
   // a store used without shared(). A zero-argument get() is a signal's (a Map's get takes a key).
   // A writable store can also be bound with shared(); a derived value (get() only) can't (#1303 review)
-  emit('declare function __cl_show<T>(value: T extends { get(): unknown; set(v: never): void } ? "a signal: show its value with .get(), or bind it in the script with shared()" : T extends { get(): unknown } ? "a read-only signal: show its value with .get()" : T): void\n')
+  // A Promise shows as {} (#2225): awaited first, in load() or with @await
+  emit('declare function __cl_show<T>(value: T extends PromiseLike<unknown> ? "a Promise: await it first (in load(), or with @await)" : T extends { get(): unknown; set(v: never): void } ? "a signal: show its value with .get(), or bind it in the script with shared()" : T extends { get(): unknown } ? "a read-only signal: show its value with .get()" : T): void\n')
   // A name the DOM doesn't know is a custom event (a child island's CustomEvent, with its detail).
   // currentTarget is the element the handler is on (an unknown tag: HTMLElement). Helper types are exported only so a
   // file that doesn't use one isn't an unused declaration under noUnusedLocals.
@@ -253,7 +254,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // its slot (#850), as the build routes them.
   const chain = options.layouts?.length && parsed.layout !== 'none' ? options.layouts : []
   const layout = chain.length ? chain.map((l) => l.replace(/^\//, '')) : undefined
-  chain.forEach((l, k) => emit(`import type { Slots as ${alias(LAYOUT)}${k}_S } from ${JSON.stringify(`${l}${options.componentSuffix ?? '.ts'}`)}\n`))
+  chain.forEach((l, k) => emit(`import type { Slots as ${alias(LAYOUT)}${k}_S } from ${JSON.stringify(options.importOf?.(l) ?? `${l}${options.componentSuffix ?? '.ts'}`)}\n`))
   // default stays the innermost layout's alone (the build never routes it outward: #1732 review)
   // exported: only a page with a top-level @slot fill reads it, and noUnusedLocals never reports an export (#1858)
   if (chain.length) emit(`export type ${alias(LAYOUT)}_S = ${chain.reduce((m, _, k) => (k ? `Omit<${m}, keyof ${alias(LAYOUT)}${k}_S | 'default'> & ${alias(LAYOUT)}${k}_S` : `${alias(LAYOUT)}0_S`), '')}\n`)
@@ -1189,16 +1190,18 @@ export function viewsDeclaration(views: { file: string; source: string; parsed?:
     for (const t of parsed.types) body.push(...(t.doc ? [`  ${t.doc}`] : []), t.kind === 'interface' ? `  interface ${t.name}${t.params ?? ''} ${t.type}` : `  type ${t.name}${t.params ?? ''} = ${t.type}`)
     body.push(`  interface Inputs {`)
     if (!parsed.inputs.length) body.push('    __cl_none?: never') // not empty: unknown props are errors
-    for (const input of parsed.inputs) body.push(...(input.doc ? [`    ${input.doc}`] : []), `    ${propKey(input.name)}${input.default !== undefined || input.optional ? '?' : ''}: ${input.type}`)
+    for (const input of parsed.inputs) body.push(...(input.doc ? [`    ${input.doc}`] : []), `    ${propKey(input.name)}${input.default !== undefined || input.optional ? `?: (${input.type}) | undefined` : `: ${input.type}`}`)
     body.push('  }')
     // A default import's name, as a type, wherever this view's types use it (not a property name, nor after a dot)
     const renamed = (line: string) => [...renames].reduce((l, [local, to]) => l.replace(new RegExp(`(?<![\\w$.])${local.replace(/\$/g, '\\$')}(?![\\w$]|\\s*\\??:)`, 'g'), to), line)
     lines.push(`declare namespace ${ns} {`, ...body.map((l) => (l.startsWith('  import ') ? l : renamed(l))), '}')
-    entries.push(`    ${JSON.stringify(file.replace(/^src\//, '').replace(/\.[^./]+$/, ''))}: ${ns}.Inputs`)
+    // and what a root takes besides (#2234), as the direct render and the runtime do
+    entries.push(`    ${JSON.stringify(file.replace(/^src\//, '').replace(/\.[^./]+$/, ''))}: ${ns}.Inputs & Omit<__cl_ViewRoot, keyof ${ns}.Inputs>`)
   })
   // an engine's template declares no inputs: its data is any object (#2120)
   for (const file of options.templates ?? []) entries.push(`    ${JSON.stringify(file.replace(/^src\//, '').replace(/\.[^./]+$/, ''))}: object`)
   lines.splice(1, 0, ...[...modules].map(([from, alias]) => `import * as ${alias} from ${JSON.stringify(from)}`))
+  lines.push('type __cl_ViewRoot = { class?: unknown; id?: string | undefined; role?: string | undefined; tabindex?: string | number | undefined; hidden?: boolean | undefined; lang?: string | undefined; dir?: string | undefined; style?: unknown; [k: `data-${string}`]: unknown; [k: `aria-${string}`]: unknown }')
   lines.push("declare module 'clarusjs/views' {", '  interface Views {', ...entries, '  }', '}', 'export {}', '')
   return lines.join('\n')
 }
@@ -1212,7 +1215,8 @@ export function viewsDeclaration(views: { file: string; source: string; parsed?:
 // literal); [[...rest]] may be left out (its empty value is its folder)
 const paramKeys = (route: string): string[] => route.split('/').flatMap((seg) => {
   const p = segmentParam(seg)
-  return p ? [`${p.key}${p.rest === 2 ? '?' : ''}: string`] : [] // keys are identifiers
+  // an optional one takes undefined too, for exactOptionalPropertyTypes (#2253)
+  return p ? [`${p.key}${p.rest === 2 ? '?: string | undefined' : ': string'}`] : [] // keys are identifiers
 })
 
 export function routesDeclaration(files: string[], folders: Folder[] = PAGES): string {

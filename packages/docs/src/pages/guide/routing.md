@@ -218,8 +218,10 @@ A server page's `load()` can redirect on each request instead, for example to a 
 ```ts
 // src/pages/account.load.ts
 import { redirect } from 'clarusjs/server'
+import type { LoadContext } from './$types'
+import { userFrom } from '../lib/session.ts' // yours: the signed-in user, from the request's cookie
 
-export async function load({ request }) {
+export async function load({ request }: LoadContext) {
   const user = await userFrom(request)
   if (!user) return redirect('/login')  // 302; or 301, 303, 307, 308
   return { user }

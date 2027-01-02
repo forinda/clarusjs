@@ -498,6 +498,12 @@ export function parse(source: string, file: string): ParsedFile {
         value = source.slice(i + 2, close)
         i = close + 1
       }
+      // #2212: a block written as an attribute, as other frameworks spell it, would be written into the HTML as is
+      const block = /^@(transition|if|else|for|empty|await|then|catch)$/i.exec(name)
+      if (block) {
+        const form = block[1]!.toLowerCase() === 'transition' ? "@transition ('fade') { @if (…) { … } }" : `@${block[1]!.toLowerCase()} (…) { … }`
+        fail('CL0001', `${name} is a block, not an attribute: write ${form} around the element`, start)
+      }
       if (name.startsWith('(') && name.endsWith(')')) {
         if (value === true) fail('CL0010', `event binding ${name} needs a handler`, start)
         list.push({ kind: 'event', name: name.slice(1, -1), expr: (value as string).trim(), start })
@@ -895,8 +901,9 @@ export function parse(source: string, file: string): ParsedFile {
         if (i >= source.length) fail('CL0019', `unclosed <${tag}>`, start)
         const selfClosing = source.startsWith('/>', i)
         i += selfClosing ? 2 : 1
-        if (tag === 'script' && list.some((a) => a.name === 'inline')) {
-          // <script inline>: written out as is and run where it stands (e.g. in <head>, before the first paint).
+        if (tag === 'script' && (list.some((a) => a.name === 'inline') || openTags.includes('svg'))) {
+          // <script inline>: written out as is and run where it stands (e.g. in <head>, before the first paint). So is
+          // a <script> in an <svg> (#2221): SVG content, as SVG 2 allows.
           const bound = list.find((a) => a.kind !== 'static')
           if (bound) fail('CL0021', 'an inline script takes static attributes only', bound.start)
           const end = source.indexOf('</script>', i)

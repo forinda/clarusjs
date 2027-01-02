@@ -15,3 +15,7 @@ claude mcp add clarusjs -- npx -y @clarusjs/ai mcp
 `npx @clarusjs/ai agents` writes the clarusjs section of your `AGENTS.md` (between markers; run it again to update), and `npx @clarusjs/ai skill` installs the clarusjs skill for Claude Code (`.claude/skills/clarusjs/SKILL.md`).
 
 See the [AI coding guide](https://clarusjs.com/guide/ai-coding). MIT licensed.
+
+## Versioning
+
+This package is at 0.x on purpose, outside clarusjs's 1.0 promise: a minor version may change or remove an export, and its release notes say so. See [Stability](https://clarusjs.com/guide/stability#other-packages).

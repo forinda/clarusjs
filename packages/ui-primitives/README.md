@@ -32,14 +32,16 @@ pnpm add @clarusjs/ui-primitives
 | `resizeColumn(handle, { min, max, step, target, onResize })` (`resize-column.js`) | a table column's resize handle, dragged or moved with the arrow keys (RTL-aware) |
 | `dragDrop(root, { onDrop, zones, accept, announce })` (`drag-drop.js`) | items into zones with the pointer, touch or the keyboard, announced as it goes |
 | `swipe(el, { onSwipe, threshold })`, `swipeToClose(dialog)` (`swipe.js`) | a pointer or finger drag along one axis; far or fast enough, it's a swipe |
-| `virtualList(viewport, { count, size, overscan })` (`virtual-list.js`) | which rows of a long list are in view, for a `@for` to render with padding around them |
-| `virtualGrid(viewport, { rowSize, overscan })` (`virtual-grid.js`) | the rows and columns of a big grid in view, with WAI-ARIA's grid keys |
+| `virtualList(viewport, { count, onRange, size, overscan })` (`virtual-list.js`) | which rows of a long list are in view, for a `@for` to render with padding around them |
+| `virtualGrid(viewport, { rows, cols, onRange, rowSize, colSize, overscan, stickyTop })` (`virtual-grid.js`) | the rows and columns of a big grid in view, with WAI-ARIA's grid keys |
 | `keyboardInset()` (`virtual-keyboard.js`) | `--ui-keyboard-inset` and `data-keyboard` on `<html>` while the on-screen keyboard is open |
 | `calendarGrid(grid, { focus, onFocus, firstDay, min, max })` (`calendar-grid.js`) | a month of days' keys: ← → a day (mirrored right to left), ↑ ↓ a week, PageUp / PageDown a month (Shift: a year), Home / End the week's ends; then focuses the day's `data-date` cell |
 | `tooltipTrigger(el, { target, delay })` (`tooltip-trigger.js`) | describes any element by its `<tooltip>` (a link, a focusable wrapper around a disabled button): hover, focus, Escape and blur, where the browser has no `interestfor` |
 | `tree(el, { onSelect, onToggle })` (`tree.js`) | a `role="tree"`: levels, closed groups hidden, one tab stop, ↓ ↑ Home End, → opens or goes in, ← closes or goes up, a letter jumps, Enter, Space or a click selects |
 
 Each is its own module, with no dependencies. The first eight come from the index too (the index's, all eight: about 3.8 KB gzip); import the rest by their path, as in `@clarusjs/ui-primitives/drag-drop.js`. Guide: https://clarusjs.com/guide/ui-primitives
+
+Their options' types come from the index as well: `type RovingFocusOptions`, `type TypeaheadOptions`, `type DismissOptions`, `type PositionOptions` and `type ToastOptions` (`import type { RovingFocusOptions } from '@clarusjs/ui-primitives'`); the others' from their module.
 
 ## Parts
 
@@ -85,3 +87,7 @@ Headless `.tscl` components on the platform's own elements, no styles. Import th
 | `date-field`, `time-field` | a date or a time as segments (`role="spinbutton"`) in the locale's order, typed or stepped, with a hidden ISO value |
 | `sortable-list` | a list reordered by drag or the keyboard (`dragDrop`), `[(value)]` |
 | `toast-region` | shows the `toast()` queue (or a named toaster's, `toaster="name"`): once, in the layout; a live region, toasts swiped away (`swipe`), templates by kind, a changed toast filled again in place |
+
+## Versioning
+
+This package is at 0.x on purpose, outside clarusjs's 1.0 promise: a minor version may change or remove an export, and its release notes say so. See [Stability](https://clarusjs.com/guide/stability#other-packages).

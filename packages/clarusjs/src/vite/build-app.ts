@@ -167,6 +167,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     // the copies; a plugin's writeFlatPages() asks for what is done anyway. A copy there already is refreshed (a kept
     // output folder's), unless it's a public file or one a plugin wrote (#1857 review).
     const written = new Set<string>()
+    const flatSaid = new Set<string>()
     const keep = (file: string) => written.has(file) || (!!builder.config.publicDir && existsSync(resolve(builder.config.publicDir, file)))
     const siteBuild = (step: BuildStep, owner: string): SiteBuild => {
       const final = (what: string) => {
@@ -184,7 +185,11 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
           const page = step === 'pages' && /(^|\/)index\.html$/.test(path) ? `/${path.replace(/\/?index\.html$/, '')}` : undefined
           if (page && !routes.includes(page)) { routes.push(page); pageRoutes.push(page); markers.set(page, { out: false }) }
         },
-        writeFlatPages: () => { if (step !== 'pages') writeFlatPages(out, routes, server.map((s) => s.route), keep) },
+        writeFlatPages: () => {
+          // #2227: deprecated, said once per plugin
+          if (!flatSaid.has(owner)) { flatSaid.add(owner); builder.config.logger.warn(`clarusjs: ${owner} calls writeFlatPages(), which does nothing since 0.42: every build writes each page's <path>.html itself. Take the call out (it's removed in 2.0)`) }
+          if (step !== 'pages') writeFlatPages(out, routes, server.map((s) => s.route), keep)
+        },
         readHeaders: () => (final('readHeaders'), readHeaders(out)), headersCode: () => (final('headersCode'), headersCode(out)),
       }
     }

@@ -15,7 +15,7 @@
   "keywords": ["clarusjs-plugin", "clarusjs", "vite-plugin"],
   "peerDependencies": {
     "clarusjs": "__CLARUSJS__",
-    "vite": "__VITE__"
+    "vite": "__VITE_PEER__"
   },
   "devDependencies": {
     "@types/node": "__TYPES_NODE__",

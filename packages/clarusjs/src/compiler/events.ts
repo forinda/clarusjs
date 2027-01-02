@@ -69,7 +69,11 @@ export function guardCode(mods: string[], type = ''): string {
 }
 
 // #832: (window:resize) listens on the element for an event of that name. What to write instead, or null.
-export function targetWarning(type: string): string | null {
+// #2219: on <body> (or <frameset>), window's own events never fire either: only its on… attributes forward to window
+export function targetWarning(type: string, tag?: string): string | null {
+  if ((tag === 'body' || tag === 'frameset') && WINDOW_HANDLERS.has(type.toLowerCase())) {
+    return `(${type}) on <${tag}> never fires: the browser sends ${type} to window, not to <${tag}>. Add the listener to window in the script, see https://clarusjs.com/guide/events#the-window-and-the-document`
+  }
   const m = /^(window|document):/i.exec(type)
   if (!m) return null
   const target = m[1]!.toLowerCase()
@@ -79,6 +83,11 @@ export function targetWarning(type: string): string | null {
 // HTMLElementEventMap's names (lib.dom), plus media ones: what an HTML or SVG element can get from the browser.
 const DOM_EVENTS = new Set(('abort animationcancel animationend animationiteration animationstart auxclick beforeinput beforematch beforetoggle blur cancel canplay canplaythrough change click close command compositionend compositionstart compositionupdate contextlost contextmenu contextrestored copy cuechange cut dblclick drag dragend dragenter dragleave dragover dragstart drop durationchange emptied ended error focus focusin focusout formdata fullscreenchange fullscreenerror gotpointercapture input invalid keydown keypress keyup load loadeddata loadedmetadata loadstart lostpointercapture mousedown mouseenter mouseleave mousemove mouseout mouseover mouseup paste pause play playing pointercancel pointerdown pointerenter pointerleave pointermove pointerout pointerover pointerrawupdate pointerup progress ratechange reset resize scroll scrollend securitypolicyviolation seeked seeking select selectionchange selectstart slotchange stalled submit suspend timeupdate toggle touchcancel touchend touchmove touchstart transitioncancel transitionend transitionrun transitionstart volumechange waiting wheel ' +
   'encrypted waitingforkey enterpictureinpicture leavepictureinpicture search').split(' '))
+
+// #2220: window's handlers, which <body> takes as on… attributes (WHATWG §8.1.8.2)
+const WINDOW_HANDLERS = new Set('afterprint beforeprint beforeunload hashchange languagechange message messageerror offline online pagehide pagereveal pageshow pageswap popstate rejectionhandled storage unhandledrejection unload'.split(' '))
+/** @internal Whether `on${type}` is an event handler attribute (#2220). */
+export const handlerAttr = (type: string): boolean => DOM_EVENTS.has(type) || WINDOW_HANDLERS.has(type)
 
 // Edits from a to b: a letter added, dropped, changed, or two swapped (inptu → input).
 function distance(a: string, b: string): number {
@@ -108,8 +117,8 @@ export function misspeltEvent(type: string): string | null {
 }
 
 /** The name in `names` closest to `word`: within 1 edit, or 2 for words of 6+ letters. */
-export function closest(word: string, names: Iterable<string>): string | null {
-  let best: string | null = null, least = word.length >= 6 ? 3 : 2
+export function closest(word: string, names: Iterable<string>, max?: number): string | null {
+  let best: string | null = null, least = max !== undefined ? max + 1 : word.length >= 6 ? 3 : 2
   for (const name of names) {
     const d = distance(word, name)
     if (d < least) { least = d; best = name }

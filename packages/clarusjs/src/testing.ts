@@ -3,25 +3,38 @@
 // only, in a DOM environment (happy-dom or jsdom): no browser bundle imports it, and it adds no dependency.
 // callLoad(), callEndpoint() and callGuard() (#2152): a route's module through the server's own handler, in Node too.
 import { attachAll } from './runtime/loader.ts'
-import { createHandler, type Locals } from './server/handler.ts'
+import { createHandler, type Locals, type Platform } from './server/handler.ts'
+import { app as appValues, type App } from './server/provide.ts'
+import { settled } from './server/wait-until.ts'
+import { cache } from './fetch/entries.ts'
 
-/** A component's server side, as `import * as x from './x.tscl?render'` gives it in a DOM-environment test. */
-type Renderable = { render(props?: object, slots?: object, options?: object): string | Promise<string> }
+/**
+ * A component's server side, as `import * as x from './x.tscl?render'` gives it in a DOM-environment test.
+ * @stability stable
+ * @see https://clarusjs.com/guide/testing#test-islands-in-vitest
+ */
+export type Renderable = { render(props?: object, slots?: object, options?: object): string | Promise<string> }
+// The props a component's render takes (#2199): a wrong or unknown one is a type error
+type PropsOf<C> = C extends { render(props?: infer P, ...rest: any[]): unknown } ? (unknown extends P ? object : NonNullable<P>) : object
 
 /**
  * `render()`'s options.
  * @stability stable
  * @see https://clarusjs.com/guide/testing#test-islands-in-vitest
  */
-export type RenderOptions = {
-  /** The component's props. */
-  props?: object
+export type RenderOptions<P extends object = object> = {
+  /** The component's props, typed by its render. */
+  props?: P
   /** Slot names to HTML (`default` for `<slot />`), or to a function of the row's data for a slot in a `@for`. */
   slots?: { [name: string]: string | ((data: any) => string) }
   /** What the tag would add to the component's root: `{ class: 'wide' }`. */
   options?: { class?: string }
-  /** Attach the islands (default `true`): `false` leaves the server HTML as it is, as before the browser runs it. */
-  attach?: boolean
+  /**
+   * Attach the islands (default `true`, all at once): `false` leaves the server HTML as it is, as before the browser
+   * runs it; `'modes'` keeps each island's attach mode, so `attach="interaction"` waits for its first use and
+   * `"idle"` for the page to be idle, as on a page (#2197). `attach()` forces the ones still waiting.
+   */
+  attach?: boolean | 'modes'
 }
 
 /**
@@ -29,7 +42,7 @@ export type RenderOptions = {
  * @stability stable
  * @see https://clarusjs.com/guide/testing#test-islands-in-vitest
  */
-export type Rendered = {
+export type Rendered<P extends object = object> = {
   /** The element holding the server HTML, in `document.body`: query it as the visitor would see it. */
   container: HTMLElement
   /** The component's own island (a top-level `<cl-island>`), or `null` for a component with no browser code, even with islands inside. */
@@ -38,13 +51,32 @@ export type Rendered = {
   emitted(): Record<string, unknown[]>
   /** The values the islands wrote to their models (`defModel()`), by model name, oldest first: `{ value: [3, 1] }`. */
   models(): Record<string, unknown[]>
-  /** Render the component with new props and give them to its island, state kept, as a parent re-rendering it would; a component with no island gets its new markup. */
-  rerender(props: object): Promise<void>
+  /**
+   * Render the component with new props and give them to its island, state kept, as a parent re-rendering it would;
+   * a component with no island, or none attached (`attach: false`), gets its new markup. New `slots` replace the ones
+   * it was rendered with; without them those stay. Slots go into the markup: an attached island keeps what it shows.
+   */
+  rerender(props: P, slots?: RenderOptions['slots']): Promise<void>
+  /**
+   * Attach `island`, or every island still waiting, now: with `attach: 'modes'`, one whose mode hasn't come (an
+   * `attach="visible"` one, as happy-dom never reports an element in view). It's replaced by a copy to attach, so
+   * query elements inside it again afterwards.
+   */
+  attach(island?: Element): Promise<void>
   /** Remove the HTML and stop its islands: their effects and listeners are released. */
   unmount(): void
 }
 
 const mounted = new Set<() => void>()
+
+// A component's server render, as the server runs it (#2185): marked as rendering HTML (the counter an island raises
+// while it renders a child), so a resource() it makes shows its loading state and fetches nothing, and none is left
+// running. Until its promise settles: children after an @await are rendered then.
+async function serverRender(fn: () => string | Promise<string>): Promise<string> {
+  const g = globalThis as { __clRender?: number }
+  g.__clRender = (g.__clRender ?? 0) + 1
+  try { return await fn() } finally { g.__clRender!-- }
+}
 
 /**
  * Renders a component as a page would: its server HTML goes in the document, and the page's island loader attaches
@@ -67,9 +99,14 @@ const mounted = new Set<() => void>()
  * @stability stable
  * @see https://clarusjs.com/guide/testing#test-islands-in-vitest
  */
-export async function render(component: Renderable, { props = {}, slots, options, attach = true }: RenderOptions = {}): Promise<Rendered> {
+export async function render<C extends Renderable>(component: C, { props = {} as PropsOf<C>, slots, options, attach = true }: RenderOptions<PropsOf<C>> = {}): Promise<Rendered<PropsOf<C>>> {
+  // The two common mistakes, said as what to do (#2204)
+  if (typeof document === 'undefined') throw new Error("clarusjs/testing: render() needs a DOM: put // @vitest-environment happy-dom on the test file's first line")
+  if (typeof component?.render !== 'function') throw new Error("clarusjs/testing: render() takes a component's server side: import * as x from './x.tscl?render' (a plain x.tscl import is its browser side in a DOM test)")
+  // happy-dom has no getAnimations (#2186): @transition reads it; none run there
+  ;(document as { getAnimations?: () => Animation[] }).getAnimations ??= () => []
   const container = document.createElement('div')
-  container.innerHTML = await component.render(props, slots, options)
+  container.innerHTML = await serverRender(() => component.render(props, slots, options))
   document.body.append(container)
   // What the islands send their parent bubbles up to here: recorded by name, before anything attaches
   // (by names with no prototype: an event named toString or constructor is recorded as any other, #1872 review)
@@ -81,10 +118,12 @@ export async function render(component: Renderable, { props = {}, slots, options
     })
   }
   // Each island module by its src, as the page loads it: in Vitest, a root-relative URL resolves from the project
-  // ponytail: every island attaches at once; simulating attach="interaction" (attach on the first click) needs the loader's schedule() made public here
-  if (attach) for (const el of container.querySelectorAll('cl-island[a]')) el.removeAttribute('a')
-  if (attach) {
-    await attachAll(container, (src) => import(/* @vite-ignore */ src))
+  // All at once, or (#2197) each as its mode says, by the loader's own schedule
+  if (attach === true) for (const el of container.querySelectorAll('cl-island[a]')) el.removeAttribute('a')
+  const load = (src: string) => import(/* @vite-ignore */ src)
+  if (attach === 'modes') await attachAll(container, load)
+  else if (attach) {
+    await attachAll(container, load)
     // An island that failed to load or attach fails the render (#1872 review), not a test that passes unwired: the
     // loader logged why
     const failed = [...container.querySelectorAll('cl-island:not([data-cl-ready])')].map((e) => e.getAttribute('c'))
@@ -94,7 +133,9 @@ export async function render(component: Renderable, { props = {}, slots, options
     }
   }
   // The component's own island: a top-level one, not an island inside a component that has none (#1872 review)
-  const island = [...container.children].find((e) => e.localName == 'cl-island') ?? null
+  const own = () => [...container.children].find((e) => e.localName == 'cl-island') ?? null
+  let island = own()
+  let shown = slots
   const unmount = () => {
     mounted.delete(unmount)
     container.remove()
@@ -104,25 +145,42 @@ export async function render(component: Renderable, { props = {}, slots, options
   mounted.add(unmount)
   return {
     container,
-    island,
+    get island() { return island },
     emitted: () => structuredClone(sent['cl:event']),
     models: () => structuredClone(sent['cl:model']),
-    async rerender(next) {
+    async rerender(next, nextSlots) {
+      if (nextSlots) shown = nextSlots
       const fresh = document.createElement('div')
-      fresh.innerHTML = await component.render(next, slots, options)
+      fresh.innerHTML = await serverRender(() => component.render(next, shown, options))
       const update = (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate
       const to = [...fresh.children].find((e) => e.localName == 'cl-island')
-      // A component with no island of its own has no state to keep: its new markup goes in (#1872 review)
-      if (island && to) update?.(island, to)
-      else if (!island) container.replaceChildren(...fresh.childNodes), attach && (await attachAll(container, (src) => import(/* @vite-ignore */ src)))
+      // An attached island takes its new props, state kept. A component with no island of its own has no state to
+      // keep (#1872 review), nor one left unattached (#2205): its new markup goes in
+      if (attach && island && to) update?.(island, to)
+      else {
+        container.replaceChildren(...fresh.childNodes)
+        island = own()
+        if (attach) await attachAll(container, (src) => import(/* @vite-ignore */ src))
+      }
+    },
+    async attach(target) {
+      // The loader has scheduled a waiting island already: a copy without its mode is a new one to it, attached now
+      for (const el of target ? [target] : container.querySelectorAll('cl-island:not([data-cl-ready])')) {
+        if (el.hasAttribute('data-cl-ready') || !el.isConnected) continue
+        const copy = el.cloneNode(true) as Element
+        copy.removeAttribute('a')
+        el.replaceWith(copy)
+      }
+      await attachAll(container, load)
+      island = own()
     },
     unmount,
   }
 }
 
 /**
- * Unmounts everything `render()` mounted: call it after each test (`afterEach(cleanup)`), so tests don't leak into
- * each other.
+ * Unmounts everything `render()` mounted and empties `clarusjs/fetch`'s keyed cache: call it after each test
+ * (`afterEach(cleanup)`), so tests don't leak into each other. Stores keep their values: reset them in a `beforeEach`.
  * @example
  * ```ts
  * import { afterEach } from 'vitest'
@@ -134,6 +192,9 @@ export async function render(component: Renderable, { props = {}, slots, options
  */
 export function cleanup(): void {
   for (const unmount of [...mounted]) unmount()
+  // clarusjs/fetch's keyed cache (#2198): the next test fetches with its own stubs. Its requests stop, its timers too.
+  for (const e of cache.values()) { e.ac?.abort(); clearTimeout(e.drop) }
+  cache.clear()
 }
 
 /**
@@ -184,6 +245,10 @@ export type RouteCall = {
    * leaving the page does on the server.
    */
   signal?: AbortSignal
+  /** What the host passes the handler (#2202): an adapter's `platform`, such as Cloudflare's `{ env, ctx }`. */
+  platform?: Partial<Platform> & Record<string, unknown>
+  /** Values plugins provide on `app` (`app.db`), for this call only: the ones there before come back after it. */
+  app?: Partial<App> & Record<string, unknown>
 }
 
 const ORIGIN = 'http://localhost'
@@ -242,7 +307,14 @@ async function through(kind: 'load' | 'endpoint' | 'guard', mod: object, call: R
       },
     },
   })
-  return handler.fetch(new Request(url, { method, headers, ...(call.signal ? { signal: call.signal } : {}), ...(body != null && method !== 'GET' && method !== 'HEAD' ? { body } : {}) }))
+  const request = new Request(url, { method, headers, ...(call.signal ? { signal: call.signal } : {}), ...(body != null && method !== 'GET' && method !== 'HEAD' ? { body } : {}) })
+  // This call's app values (#2202), over what was there, put back once it has answered
+  const target = appValues as Record<string, unknown>
+  const before = Object.keys(call.app ?? {}).map((key) => [key, Object.getOwnPropertyDescriptor(target, key)] as const)
+  for (const [key, value] of Object.entries(call.app ?? {})) Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true })
+  try { return await handler.fetch(request, call.platform as Platform | undefined) } finally {
+    for (const [key, had] of before) { if (had) Object.defineProperty(target, key, had); else delete target[key] }
+  }
 }
 
 /**
@@ -299,4 +371,53 @@ export async function callEndpoint(mod: object, call: RouteCall = {}): Promise<R
 export async function callGuard(mod: object, call: RouteCall = {}): Promise<Response | undefined> {
   const response = await through('guard', mod, call)
   return response.headers.get('x-clarusjs-through') ? undefined : response
+}
+
+const failed = ((globalThis as { __clWorkFailed?: unknown[] }).__clWorkFailed ??= [])
+
+/**
+ * Resolves once the work handed to `waitUntil()` has ended (#2203), work it started meanwhile included, and rejects
+ * with what failed since the last call: the error itself, or an `AggregateError` of several. `callEndpoint()` and the
+ * other calls answer before that work ends, as the server does.
+ * @example
+ * ```ts
+ * import { expect, test } from 'vitest'
+ * import { callEndpoint, waitUntilSettled } from 'clarusjs/testing'
+ * import * as signup from './signup.ts'
+ * test('sends the welcome mail', async () => {
+ *   await callEndpoint(signup, { method: 'POST', body: { email: 'ada@example.com' } })
+ *   await waitUntilSettled()
+ * })
+ * ```
+ * @stability stable
+ * @see https://clarusjs.com/guide/testing#test-routes
+ */
+export async function waitUntilSettled(): Promise<void> {
+  await settled()
+  const errors = failed.splice(0)
+  if (errors.length === 1) throw errors[0]
+  if (errors.length) throw new AggregateError(errors, `waitUntil(): ${errors.length} pieces of work failed`)
+}
+
+/**
+ * Registers the app's views, as a built server does when it loads, so code that renders one by name
+ * (`render('emails/welcome')` from `clarusjs/views`) runs in a test (#2194). Vitest loads them through the clarusjs
+ * plugin in its Vite config; a second call does nothing more. To test one view by itself, import it instead:
+ * `render(await import('./welcome.tscl?render'))`.
+ * @example
+ * ```ts
+ * import { expect, test } from 'vitest'
+ * import { loadViews } from 'clarusjs/testing'
+ * import { sendWelcome } from '../src/lib/mail.ts'
+ * test('the welcome mail greets by name', async () => {
+ *   await loadViews()
+ *   expect((await sendWelcome('Ada')).html).toContain('Ada')
+ * })
+ * ```
+ * @stability stable
+ * @see https://clarusjs.com/guide/testing#views
+ */
+export async function loadViews(): Promise<void> {
+  const views = 'virtual:clarusjs/views' // the module the server entry imports; a string, so tsc doesn't look for it
+  await import(/* @vite-ignore */ views)
 }

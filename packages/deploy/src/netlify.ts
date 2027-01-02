@@ -26,8 +26,6 @@ export default function netlify(options: NetlifyOptions = {}): ClarusPlugin {
       setup(ctx) {
         ctx.adapter({
           id: '@clarusjs/deploy/netlify',
-          // Site files: checked, hashed into the CSP and precompressed with the rest.
-          pages: (build) => build.writeFlatPages(),
           // Under a base: the rewrite that maps it onto dist/client, after the site's redirects (written after pages),
           // and _headers rules for the base-free paths that rewrite leaves reachable.
           hostFiles: ['_redirects', '_headers'],

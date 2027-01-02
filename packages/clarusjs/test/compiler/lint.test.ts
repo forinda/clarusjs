@@ -435,8 +435,8 @@ test('#831 attribute-name: an unknown name on an HTML element, with the name it 
 </div>
 `
   expect(lint(source, file).filter((m) => m.rule === 'attribute-name').map((m) => `${m.line}:${m.column} ${m.message}`)).toEqual([
-    '1:6 <div> has no attribute "tabindx": did you mean tabindex? For your own data, use data-tabindx',
-    '1:18 <div> has no attribute "hiden": did you mean hidden? For your own data, use data-hiden',
+    '1:6 <div> has no attribute "tabindx": did you mean tabindex? for your own data, use data-tabindx',
+    '1:18 <div> has no attribute "hiden": did you mean hidden? for your own data, use data-hiden',
   ])
 })
 
@@ -493,7 +493,7 @@ test('#1247 attribute-name: a binding to a DOM property with no attribute ([inde
 <input type="checkbox" indeterminate /></div>
 `
   expect(lint(source, file).filter((m) => m.rule === 'attribute-name').map((m) => `${m.line}:${m.column} ${m.message}`)).toEqual([
-    '2:24 <input> has no attribute "indeterminate": For your own data, use data-indeterminate',
+    '2:24 <input> has no attribute "indeterminate": for your own data, use data-indeterminate',
   ])
 })
 
@@ -767,7 +767,7 @@ test('#1669 review attribute-name: model hints follow the element; clarusjs bind
 
 test('#850·5: <title template> and template="false" (the site title template, opted in or out) are not unknown attributes', () => {
   const messages = lint('<cl-head><title template>A</title><title template="false">B</title></cl-head><h1 template>x</h1>\n', 'src/pages/x.tscl').map((m) => m.message)
-  expect(messages).toEqual(['<h1> has no attribute "template": For your own data, use data-template'])
+  expect(messages).toEqual(['<h1> has no attribute "template": for your own data, use data-template'])
 })
 
 test('unused-input: a defProps<T>() prop never read is reported; its declaration is no use of props as a whole', () => {

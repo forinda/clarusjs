@@ -144,6 +144,16 @@ export function engineWarnings(root: string, file: string, extensions: string[],
     if (!extensions.some((ext) => t.endsWith(ext)) || !pageDirs.some((d) => t.startsWith(d.replace(/^\.\//, '').replace(/\/?$/, '/')))) continue
     out.push({ file: t, severity: 'warning', message: `a template isn't a page: render('${t.replace(/^src\//, '').replace(/\.[^./]+$/, '')}') renders it, but no route does (keep templates out of the page folders, in src/emails, …)` })
   }
+  // #2229: two views of one name (a .tscl and a template, or two engines'), found from the file list, before anything
+  // is built: registerViews() would refuse them only when the built server loads. Two .tscl views stay allowed, as there.
+  const named = new Map<string, string>()
+  const views = templates.filter((t) => t.endsWith('.tscl') || extensions.some((ext) => t.endsWith(ext))).sort((a, b) => Number(!a.endsWith('.tscl')) - Number(!b.endsWith('.tscl')))
+  for (const t of views) {
+    const name = t.replace(/^src\//, '').replace(/\.[^./]+$/, '')
+    const prev = named.get(name)
+    if (prev && !(prev.endsWith('.tscl') && t.endsWith('.tscl'))) out.push({ file: t, severity: 'error', message: `two views are named "${name}": ${prev} and ${t}. Rename one` })
+    else named.set(name, t)
+  }
   return out
 }
 

@@ -3,5 +3,5 @@
 7:61 attribute-name "aria-lable" is not an ARIA attribute: did you mean aria-label?
 8:13 TS2345 Argument of type '"colr"' is not assignable to parameter of type '"a CSS property, or a --custom-property"'.
 8:58 TS2345 Argument of type '{ name: string; }' is not assignable to parameter of type 'string | number | null | undefined'.
-8:101 attribute-name <p> has no attribute "tabindx": did you mean tabindex? For your own data, use data-tabindx
+8:101 attribute-name <p> has no attribute "tabindx": did you mean tabindex? for your own data, use data-tabindx
 9:9 attribute-name <span> has no attribute "className": write class

@@ -40,3 +40,17 @@ test('an engine with no templates, and a template in a page folder (not a page),
     { file: 'src/pages/hello.ejs', severity: 'warning', message: "a template isn't a page: render('pages/hello') renders it, but no route does (keep templates out of the page folders, in src/emails, …)" },
   ])
 })
+
+test('#2229: two views of one name are an error, naming both files; two .tscl views stay allowed', async () => {
+  const { engineWarnings } = await import('../../src/vite/option-checks.ts')
+  root = mkdtempSync(resolve(tmpdir(), 'clarus-engine-clash-'))
+  const w = (path: string, t: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), t) }
+  w('src/emails/welcome.tscl', '<p>hi</p>\n')
+  w('src/emails/welcome.ejs', '')
+  w('src/notes/a.ejs', '')
+  w('src/notes/a.hbs', '')
+  expect(engineWarnings(root, 'vite.config.ts', ['.ejs', '.hbs'], ['src/pages']).filter((p) => p.severity === 'error')).toEqual([
+    { file: 'src/emails/welcome.ejs', severity: 'error', message: 'two views are named "emails/welcome": src/emails/welcome.tscl and src/emails/welcome.ejs. Rename one' },
+    { file: 'src/notes/a.hbs', severity: 'error', message: 'two views are named "notes/a": src/notes/a.ejs and src/notes/a.hbs. Rename one' },
+  ])
+})

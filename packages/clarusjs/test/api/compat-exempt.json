@@ -1,0 +1,5 @@
+{
+  "testing:Rendered": "returned by render(), never built by a test: a new field is an addition",
+  "testing:RenderOptions": "an option bag a test passes: a widened option takes more",
+  "views:renderDocument": "#2234: props optional when a view requires none (ViewArgs); every call that worked still does"
+}

@@ -3,6 +3,23 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+/** clarusjs's peer range for vite: a generated plugin's too (a test keeps them equal, #2247). */
+export const USAGE = 'pnpm create @clarusjs/plugin <name> [--kind hooks,adapter,provide,env | all]'
+/** The command line (#2249): --help and --version first; --kind's value; one name, never a flag. */
+export function parseArgs(argv: string[]): { help?: true; version?: true; name?: string; kind?: string } {
+  if (argv.some((a) => a === '-h' || a === '--help')) return { help: true }
+  if (argv.some((a) => a === '-v' || a === '--version')) return { version: true }
+  const rest = [...argv]
+  const flag = rest.indexOf('--kind')
+  const kind = flag >= 0 ? rest.splice(flag, 2)[1] : undefined
+  const unknown = rest.find((a) => a.startsWith('-'))
+  if (unknown) throw new Error(`clarusjs: unknown option ${unknown}. Usage: ${USAGE}`)
+  if (rest.length > 1) throw new Error(`clarusjs: one name, not ${rest.length} (${rest.join(', ')})`)
+  return { ...(rest[0] ? { name: rest[0] } : {}), ...(kind !== undefined ? { kind } : {}) }
+}
+
+export const VITE_PEER = '^8.0.0'
+
 export type Kind = 'hooks' | 'adapter' | 'provide' | 'env'
 export const KINDS: Kind[] = ['hooks', 'adapter', 'provide', 'env']
 
@@ -67,7 +84,8 @@ export async function generate(dir: string, { name, kinds, clarusjsVersion }: { 
       ...(kinds.includes('env') && { './env': { types: './dist/env.d.ts', default: './dist/env.js' } }),
     }, null, 2).replace(/\n/g, '\n  '),
     __CLARUSJS__: `^${major}.${minor}.0`,
-    __VITE__: own.devDependencies.vite!, __VITEST__: own.devDependencies.vitest!,
+    // the peer as clarusjs's own (#2247): a plugin works with every vite clarusjs does; its own tests use ours
+    __VITE_PEER__: VITE_PEER, __VITE__: own.devDependencies.vite!, __VITEST__: own.devDependencies.vitest!,
     __TYPESCRIPT__: own.devDependencies.typescript!, __TYPES_NODE__: own.devDependencies['@types/node']!,
   }
   const keep = (k: string) => kinds.includes(k as Kind)

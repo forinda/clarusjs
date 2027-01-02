@@ -3,7 +3,7 @@
 import { afterEach, expect, test } from 'vitest'
 import { engineViews, registerViews, render, type EngineRender } from '../../src/server/views.ts'
 
-afterEach(() => { delete (globalThis as { __clViews?: unknown }).__clViews })
+afterEach(() => { delete (globalThis as { __clViewApps?: unknown }).__clViewApps })
 
 // a tiny engine: <%= x %> escaped, <%- include('file') %> another template, as EJS spells them
 const tiny: EngineRender = (template, data, { load, file }) => template

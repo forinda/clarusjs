@@ -29,6 +29,16 @@ const run = (cmd, a, cwd = site) => execFileSync(cmd, a, { cwd, stdio: 'inherit'
 /** @param {string} cmd @param {string[]} a */
 const read = (cmd, a) => execFileSync(cmd, a, { cwd: site, encoding: 'utf8' }).trim()
 
+// --help and --version first, anywhere (#2249): the usage is this file's header
+if (flag('-h') || flag('--help')) {
+  const own = readFileSync(new URL(import.meta.url), 'utf8').split('\n')
+  console.log(own.slice(2, own.findIndex((l) => l.startsWith('// @see'))).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'))
+  process.exit(0)
+}
+if (flag('-v') || flag('--version')) {
+  console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version)
+  process.exit(0)
+}
 if (!existsSync(listFile)) {
   console.error(`clarusjs-docs-versions: no versions.json in ${site}: run this from the docs site's folder`)
   process.exit(1)

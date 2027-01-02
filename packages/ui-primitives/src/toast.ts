@@ -49,7 +49,8 @@ export function createToaster(name?: string) {
   const toast = (message: string, options: ToastOptions = {}): number => {
     const id = store.next++
     if (options.duration !== undefined) (store.own ??= new Set()).add(id)
-    store.items = [...store.items, { id, message, action: options.action, type: options.type, icon: options.icon, duration: options.duration ?? lasts(options) }]
+    // as Toast: an unset option stays an undefined key, which an app under exactOptionalPropertyTypes checks here too (#2244)
+    store.items = [...store.items, { id, message, action: options.action, type: options.type, icon: options.icon, duration: options.duration ?? lasts(options) } as Toast]
     notify()
     return id
   }

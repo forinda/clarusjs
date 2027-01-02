@@ -12,7 +12,8 @@ export type StandardSchema<T = unknown> = {
     validate(value: unknown): StandardResult<T> | Promise<StandardResult<T>>
   }
 }
-export type StandardIssue = { readonly message: string; readonly path?: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }> }
+// `| undefined` as the spec writes it, so a library's issues fit under exactOptionalPropertyTypes (#2189)
+export type StandardIssue = { readonly message: string; readonly path?: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }> | undefined }
 export type StandardResult<T> = { readonly value: T; readonly issues?: undefined } | { readonly issues: ReadonlyArray<StandardIssue> }
 
 /**

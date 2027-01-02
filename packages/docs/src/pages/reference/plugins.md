@@ -244,7 +244,7 @@ An adapter's hooks run where it registered, like any other plugin's. `build` des
 | `base` | The path pages live under, with its slashes: `/`, or `/docs/`. With an absolute base (`https://cdn.example/docs/`) only the assets move, and pages stay at `/`. |
 | `fragments` | [Fragment navigation](/guide/fragment-navigation) is on: server pages also answer at `<path>/index.frag.html`. |
 | `writeFile(path, text)` | Write a file under `client` (in `package`, only an adapter's `hostFiles`). |
-| `writeFlatPages()` | Copy each page's `<path>/index.html` to `<path>.html`, for hosts that would otherwise redirect `/path` to `/path/`. Since 0.42 every build does this after the pages step's last hook, so it does nothing more: write pages in the pages step, and they are copied with the rest. Call it only to support older versions. |
+| `writeFlatPages()` {deprecated=0.48.0} | Copy each page's `<path>/index.html` to `<path>.html`, for hosts that would otherwise redirect `/path` to `/path/`. Since 0.42 every build does this after the pages step's last hook, so it does nothing more: write pages in the pages step, and they are copied with the rest. A call warns; it's removed in 2.0. |
 | `readHeaders()` | The site's [`headers`](/reference/vite-plugin#headers) rules, as `{ regex, headers }`. In `package` only. |
 | `headersCode()` | JavaScript defining `withHeaders(response, path)`, for a generated function on a host that applies `_headers` to static files only. In `package` only. |
 

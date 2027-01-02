@@ -32,7 +32,7 @@ export function swipe(el: HTMLElement, options: SwipeOptions): () => void {
   let start: number | null = null
   let t0 = 0, d = 0
   const at = (event: PointerEvent) => (x ? event.clientX : event.clientY)
-  el.dataset.swipe = axis
+  el.dataset['swipe'] = axis
   const on: [string, (event: any) => void][] = [
     ['pointerdown', (event: PointerEvent) => {
       if (event.button || (event.target as Element).closest('button, a, input, select, textarea, label')) return
@@ -73,7 +73,7 @@ const AWAY = { left: 'left', right: 'right', top: 'up', bottom: 'down' } as cons
  * @returns Stops it.
  */
 export function swipeToClose(dialog: HTMLDialogElement): () => void {
-  const side = (dialog.dataset.side ?? 'right') as keyof typeof AWAY
+  const side = (dialog.dataset['side'] ?? 'right') as keyof typeof AWAY
   const away = AWAY[side] ?? 'right'
   return swipe(dialog, { axis: side === 'top' || side === 'bottom' ? 'y' : 'x', directions: [away], onSwipe: () => dialog.close() })
 }

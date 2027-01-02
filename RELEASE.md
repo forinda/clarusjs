@@ -36,7 +36,39 @@ code takes the next number. The wording of an error's message stays free to chan
 Exports tagged `@stability experimental` may change in a minor even after 1.0, marked **Breaking (experimental)** in the
 changeset. `pnpm test` checks the bump (`test/changesets.test.ts`): a changeset marked **Breaking** is at least a minor
 before 1.0 and a major from 1.0; **Breaking (experimental)** is at least a minor.
+It also checks that an API change comes in a minor at least: `test/api/released/` holds the pins as last released
+(`pnpm changeset:version` refreshes it in the Version Packages PR), and when `test/api`'s pins differ from them, a
+pending changeset must give `clarusjs` a minor or a major (#2192). And a break since then (`test/api/compat.ts`, TypeScript's
+checker over the released and current pins: a removed export, a narrowed parameter, a widened value given to user
+code, a new required field) needs a pending **Breaking** changeset for `clarusjs`, unless `test/api/compat-exempt.json`
+names it with why it isn't one (a type only returned to user code gaining a field); the version script empties it (#2190).
 Internals, `@internal` exports, generated `__cl_` names, compiled output's text and the size budgets aren't covered.
+
+### What breaks
+
+A change breaks when code or a page that worked before stops compiling, or does something else, with no edit on the
+user's side. Its changeset says so with one label, **Breaking:** (or **Breaking (experimental):**); `pnpm test`
+refuses the other words the changelog once used (**Behaviour change:**, **HTML contract change:**), so no break slips
+into a minor after 1.0 under another name (#2193).
+
+Breaks, with an example from before 1.0 that shipped unmarked:
+
+- **A removed or renamed export, option, flag or CLI command.**
+- **A narrowed parameter or option:** a value it took is refused.
+- **A widened value given to user code:** the report's `step` gained `'around' | 'csrf'` (0.45.0), so an exhaustive
+  `switch` stopped compiling; `SiteOptions.image` became `string | SiteImage` (0.43.0), so a plugin reading it as a
+  string failed.
+- **A new required field in a type user code builds:** `LoadContext` gained a required `fetch` (0.41.0) and `cache()`
+  (0.46.0), so a context built by hand in a unit test failed.
+- **`readonly` added, or an optional member made required:** the env contract's names on `ProcessEnv` (0.47.0).
+- **Changed generated types** (`.clarusjs/*.d.ts`, `$types`): they are what an app compiles against.
+- **A frozen-tier HTML contract change** (`docs/architecture.md` §5).
+- **A default that changes output or behaviour:** bound fields gaining an automatic `name` (0.37.0, so a GET form put
+  them in the URL); a form body nesting dotted names (0.37.0); `resource()` refetching when the connection returns
+  (0.41.0).
+
+Not breaks: a widened parameter or option (it takes more), a new optional field, a new export, option or flag, a new
+error code, an error message's wording, and anything the list above leaves out of the public API (internals, as above).
 
 The archived docs follow the same lines: `packages/docs/versions.json` keeps the default `lines: 'auto'`, so each 0.x
 minor has its own docs version (`/v0.34/`) and, from 1.0, each major has one (`/v1/`), since a major's minors are

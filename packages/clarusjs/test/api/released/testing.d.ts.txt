@@ -1,0 +1,67 @@
+// callEndpoint
+export declare function callEndpoint(mod: object, call?: RouteCall): Promise<Response>;
+
+// callGuard
+export declare function callGuard(mod: object, call?: RouteCall): Promise<Response | undefined>;
+
+// callLoad
+export declare function callLoad<M extends object>(mod: M, call?: RouteCall): Promise<{
+    data: (M extends {
+        load(context: any): infer R;
+    } ? Exclude<Awaited<R>, Response> : never) | undefined;
+    status: number;
+    response: Response;
+}>;
+
+// cleanup
+export declare function cleanup(): void;
+
+// render
+export declare function render(component: Renderable, { props, slots, options, attach }?: RenderOptions): Promise<Rendered>;
+
+// Rendered
+export type Rendered = {
+    container: HTMLElement;
+    island: Element | null;
+    emitted(): Record<string, unknown[]>;
+    models(): Record<string, unknown[]>;
+    rerender(props: object): Promise<void>;
+    unmount(): void;
+};
+
+// RenderOptions
+export type RenderOptions = {
+    props?: object;
+    slots?: {
+        [name: string]: string | ((data: any) => string);
+    };
+    options?: {
+        class?: string;
+    };
+    attach?: boolean;
+};
+
+// RouteCall
+export type RouteCall = {
+    route?: string;
+    params?: Record<string, string>;
+    url?: string;
+    method?: string;
+    headers?: HeadersInit;
+    cookies?: Record<string, string>;
+    locals?: Partial<Locals> & Record<string, unknown>;
+    body?: BodyInit | object | null;
+    signal?: AbortSignal;
+};
+
+// strip
+export declare function strip(html: string): string;
+
+// Locals (not exported here, reached from the exports above)
+export interface Locals {
+}
+
+// Renderable (not exported here, reached from the exports above)
+type Renderable = {
+    render(props?: object, slots?: object, options?: object): string | Promise<string>;
+};

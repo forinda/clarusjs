@@ -60,3 +60,14 @@ test('--help lists the commands and their options', () => {
   for (const c of ['mcp', 'agents', 'skill']) expect(help).toContain(c)
   expect(run(['skill', '--help'], dir()).stdout).toContain('--out <path>')
 })
+
+// #2249: --version is answered (it was "unknown option"), and --help lists the commands
+test('--version prints the package version; --help the commands', () => {
+  const { version } = JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8'))
+  const v = run(['--version'], dir())
+  expect(v.status).toBe(0)
+  expect(v.stdout.trim()).toBe(version)
+  const h = run(['--help'], dir())
+  expect(h.status).toBe(0)
+  expect(h.stdout).toMatch(/mcp[\s\S]*agents[\s\S]*skill/)
+})

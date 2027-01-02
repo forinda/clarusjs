@@ -11,7 +11,7 @@ description: "Give components their own CSS with <style scoped>, scoped with nat
 <p class="td-lead">A component can bring its own CSS in a <code>&lt;style scoped&gt;</code> block. Its rules reach the component's own elements and stop at the rest of the page.</p>
 
 ```tscl
-{{-- components/card.tscl --}}
+{{-- components/user-card.tscl --}}
 <section class="card">
   <h2><slot name="title" /></h2>
   <slot />
@@ -34,11 +34,11 @@ clarusjs uses the browser's own `@scope`. Every component's top-level elements c
 - **A child component's top-level element is styled by its parent; its inside isn't.** This is Vue's rule. A parent can give a child component a margin or a border through the child's own class, but can't reach the elements inside it, whether or not the child has a `<style>`.
 
 ```tscl
-@import card from './card.tscl'
+@import userCard from './user-card.tscl'
 
 <div class="list">
   <p>Teal.</p>
-  <card />
+  <user-card />
 </div>
 
 <style scoped>
@@ -51,7 +51,7 @@ Pass a class to a component with `class="…"` on its tag: it lands on the compo
 
 ```tscl
 <div class="list">
-  <card class="featured" />
+  <user-card class="featured" />
 </div>
 
 <style scoped>
@@ -91,7 +91,7 @@ This site's merger lets a passed `tone-*` class replace a component's own: `<ton
 
 <scope-demo />
 
-A component whose top-level element is another component, `<card class="featured" />` on its own, styles that component's top-level element as its own {since=0.38.0}: `:scope {}` and `.featured {}` both reach it, and nothing inside it does. Before 0.38 such a component's scoped rules matched nothing.
+A component whose top-level element is another component, `<user-card class="featured" />` on its own, styles that component's top-level element as its own {since=0.38.0}: `:scope {}` and `.featured {}` both reach it, and nothing inside it does. Before 0.38 such a component's scoped rules matched nothing.
 
 ```tscl
 @import scopeChild from './scope-child.tscl'

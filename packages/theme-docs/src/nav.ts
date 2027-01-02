@@ -84,7 +84,9 @@ export function tabsOf(config: Pick<ThemeConfig, 'sections' | 'links' | 'menuLin
   const tabs = entries.slice(0, 2).map((e): Tab => {
     const here = e.sections.find((s) => s.key === current)
     const first = e.sections[0]!
-    return { label: e.menu ?? first.tab ?? first.title, href: (here ?? first).href, icon: (here ?? first).icon, current: !!here }
+    const icon = (here ?? first).icon
+    // only what's set: an app under exactOptionalPropertyTypes checks this source too (#2244)
+    return { label: e.menu ?? first.tab ?? first.title, href: (here ?? first).href, ...(icon && { icon }), current: !!here }
   })
   const seen = new Set(tabs.map((t) => t.href))
   const more: { label: string; href: string }[] = []
@@ -107,7 +109,7 @@ export function moreOf(config: Pick<ThemeConfig, 'sections' | 'links' | 'menuLin
   const entries = topNav(config.sections)
   const seen = new Set(tabsOf(config, path).tabs.map((t) => t.href))
   const home = entries.find((e) => e.menu && e.sections.some((s) => s.key === current))
-  const tiles = (home?.sections ?? []).map((s) => ({ title: s.title, href: s.href, icon: s.icon, description: s.description, current: s.key === current }))
+  const tiles = (home?.sections ?? []).map((s) => ({ title: s.title, href: s.href, ...(s.icon && { icon: s.icon }), ...(s.description !== undefined && { description: s.description }), current: s.key === current }))
   for (const t of tiles) seen.add(t.href)
   const panels: { key: string; title: string; links: { label: string; href: string }[] }[] = []
   const links: { label: string; href: string }[] = []
@@ -181,7 +183,7 @@ export type LayoutInputs = {
 /** What a page's frontmatter turns off (`toc: false`…) or on (`wide: true`), for the layout's parts (#915). */
 export function pageParts(frontmatter: Record<string, unknown> | undefined, wide = false) {
   const on = (key: string) => frontmatter?.[key] !== false
-  return { toc: on('toc'), prev: on('prev'), next: on('next'), edit: on('editLink'), updated: on('lastUpdated'), wide: wide || frontmatter?.wide === true }
+  return { toc: on('toc'), prev: on('prev'), next: on('next'), edit: on('editLink'), updated: on('lastUpdated'), wide: wide || frontmatter?.['wide'] === true }
 }
 
 export type ThemeConfig = {
@@ -402,7 +404,7 @@ export type LabelsOf = Pick<ThemeConfig, 'lang' | 'labels'>
 
 /** What a part passes its islands (#1671): only what's set, so an English site with no labels sends nothing more. */
 export function labelsOf(config: LabelsOf): LabelsOf | undefined {
-  return config.lang && !/^en(-|$)/i.test(config.lang) || config.labels ? { lang: config.lang, labels: config.labels } : undefined
+  return config.lang && !/^en(-|$)/i.test(config.lang) || config.labels ? { ...(config.lang !== undefined && { lang: config.lang }), ...(config.labels && { labels: config.labels }) } : undefined
 }
 
 /** A label in the site's language, else English; `{name}`s filled from values. */
@@ -603,6 +605,6 @@ const LESSON_LAYOUTS: readonly string[] = ['split', 'split-reverse', 'stacked', 
 
 /** A lesson's layout: its frontmatter's `lessonLayout` when valid, else the site's `learn.layout`, else 'split'. */
 export function lessonLayoutOf(config: ThemeConfig, frontmatter?: Record<string, unknown>): LessonLayout {
-  const own = frontmatter?.lessonLayout
+  const own = frontmatter?.['lessonLayout']
   return typeof own === 'string' && LESSON_LAYOUTS.includes(own) ? (own as LessonLayout) : config.learn?.layout ?? 'split'
 }

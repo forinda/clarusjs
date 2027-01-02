@@ -2,8 +2,12 @@
 import { browser } from './env.ts'
 import { onDispose, state, thawed, type Signal } from './signals.ts'
 
-// What a subscription returns: a stop function (Svelte, nanostores, Zustand, Redux) or { unsubscribe } (RxJS, XState).
-type Unsubscribe = (() => unknown) | { unsubscribe(): unknown } | void
+/**
+ * What a subscription returns: a stop function (Svelte, nanostores, Zustand, Redux) or { unsubscribe } (RxJS, XState).
+ * @stability stable
+ * @see https://clarusjs.com/reference/runtime#from
+ */
+export type Unsubscribe = (() => unknown) | { unsubscribe(): unknown } | void
 
 /**
  * A store `from()` follows: an object with `subscribe(fn)` (Svelte's store contract, nanostores, RxJS, XState, Preact

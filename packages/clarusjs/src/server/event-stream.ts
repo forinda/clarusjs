@@ -50,7 +50,7 @@ function frame({ data, event, id, retry }: ServerEvent): string {
  * @stability stable
  * @see https://clarusjs.com/reference/server#eventstream
  */
-export function eventStream(source: (stream: EventStream) => void | Promise<void>, options: { keepAlive?: number; headers?: HeadersInit } = {}): Response {
+export function eventStream(source: (stream: EventStream) => void | Promise<void>, options: { keepAlive?: number; headers?: Headers | Record<string, string> | [string, string][] } = {}): Response {
   // Built first: bad headers throw here, before a source runs or a timer starts. A keepAlive that's no interval (0,
   // negative, NaN, Infinity: setInterval runs each of them every millisecond) too (#2007)
   const every = options.keepAlive ?? 15_000

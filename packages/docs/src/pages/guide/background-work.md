@@ -27,6 +27,7 @@ It works wherever the request is answered: an endpoint, a `load()`, a guard, `ha
 
 - **A failure can't change the answer,** which has gone out. It goes to [`handleError()`](/reference/server#handleerror) and the server's log.
 - **Pass the work, not a function:** `waitUntil(sendWelcome(user))`, a promise that's already running.
+- **Per request only.** In the `load()` of a page built once (`'static'` or `'client'`), it's an error that fails the build: the work would run once, at build time, never per visit. Make the route `'server'`.
 - **Read what it needs first.** [`useLocals()`](/reference/server#uselocals) and `cookies` belong to the request, so read them before you start the work.
 
 ## What each host allows

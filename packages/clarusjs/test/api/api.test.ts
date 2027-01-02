@@ -146,8 +146,7 @@ test('every documented export has a @stability tag: stable or experimental', () 
 // 1.0 freezes every public export, each entry point's (#1043): it's the first stable release, so what works ships
 // stable, and experimental is for what comes after it. parse() and its syntax tree grow additively in 1.x (new node
 // kinds and optional fields in a minor, never a change to an existing one). Only the compiler's component and icon
-// helpers stay experimental, and what came after 1.0 and may still change: waitUntil() (#2162), its hosts' contexts;
-// clarusjs/seo's schema() builder, its method names open to feedback.
+// helpers stay experimental, for tools; waitUntil() and clarusjs/seo's schema() builder are stable since 0.48.0 (#2195).
 test('1.0: every public export is stable but the compiler helpers', () => {
   const { program, entries } = declarations()
   const checker = program.getTypeChecker()
@@ -161,5 +160,5 @@ test('1.0: every public export is stable but the compiler helpers', () => {
       if (docs.some((t) => /@stability experimental\b/.test(t))) experimental.push(`${entry} ${sym.name}`)
     }
   }
-  expect(experimental.sort()).toEqual([...['checkIcons', 'COMPONENT_DIRS', 'componentIndex', 'ComponentNames', 'IconModuleReader', 'IconResolver', 'Library', 'libraryNames', 'withLibraries'].map((n) => `./compiler ${n}`), './server waitUntil', './seo schema', './seo SchemaBuilder', './seo SchemaValue'].sort())
+  expect(experimental.sort()).toEqual([...['checkIcons', 'COMPONENT_DIRS', 'componentIndex', 'ComponentNames', 'IconModuleReader', 'IconResolver', 'Library', 'libraryNames', 'withLibraries'].map((n) => `./compiler ${n}`)].sort())
 }, 60_000)

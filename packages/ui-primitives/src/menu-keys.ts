@@ -31,7 +31,7 @@ export function menuLists(el: HTMLElement, { own, onSelect, hoverDelay = 200 }: 
   // named here; the list's keys then skip a submenu's items, which name theirs.
   for (const list of lists) {
     const id = list.id.replace(/-list$/, '')
-    for (const item of list.querySelectorAll<HTMLElement>(ROLES)) if (listOf(item) === list && !item.dataset.menu) item.dataset.menu = id
+    for (const item of list.querySelectorAll<HTMLElement>(ROLES)) if (listOf(item) === list && !item.dataset['menu']) item.dataset['menu'] = id
   }
   const itemsOf = (list: HTMLElement) => roles(`[data-menu="${CSS.escape(list.id.replace(/-list$/, ''))}"]:not([aria-disabled="true"])`)
   const triggerOf = (list: HTMLElement) => el.querySelector<HTMLElement>(`[popovertarget="${CSS.escape(list.id)}"]`)
@@ -60,7 +60,7 @@ export function menuLists(el: HTMLElement, { own, onSelect, hoverDelay = 200 }: 
       const open = newState === 'open'
       const trigger = triggerOf(list)
       trigger?.setAttribute('aria-expanded', String(open))
-      if (trigger && list !== top) trigger.dataset.state = open ? 'open' : 'closed'
+      if (trigger && list !== top) trigger.dataset['state'] = open ? 'open' : 'closed'
       if (open && hovered !== list) list.querySelector<HTMLElement>(items)?.focus()
       if (open) hovered = null
       // A submenu closed with the focus in it, or lost: back to its trigger

@@ -278,10 +278,10 @@ test('the clarusjs command is built, with a shebang', () => {
 // the manifest and explain (#1654), and api.devtools' suggest(), why() and diagnostics() (#1653): 1,093,014 B unpacked.
 // 296 KB tarball, 1,072 KB unpacked (devtools phase 4, pre-approved): the dev request trace (#1655), server/trace.ts
 // and api.devtools' traces() and endpoints(): 299,433 B tarball.
-test('size budget: the published package stays small (tarball 469 KB, unpacked 1,730 KB)', () => {
+test('size budget: the published package stays small (tarball 480 KB, unpacked 1,760 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
-  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(469 * 1024) // 469 KB (was 468): #2164 review fixes (check's comment-blind export lookup, schema()'s output types); 479,101 B; approved by the maintainer 2027-01-02
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1730 * 1024) // 1,730 KB (was 1,727): a contract's names typed in env.d.ts (#2172); 1,768,944 B; approved by the maintainer 2027-01-02
+  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(480 * 1024) // 480 KB (was 470): batch 139, the audit's remaining fixes (#2190–#2253: lint rules, testing, renderText, views per server); 487,887 B; approved by the maintainer 2027-01-02. Before: 470 KB (was 469): batch 139, the audit's six high fixes (#2184–#2189); 480,565 B; approved by the maintainer 2027-01-02. Before: 469 KB (was 468): #2164 review fixes (check's comment-blind export lookup, schema()'s output types); 479,101 B; approved by the maintainer 2027-01-02
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1760 * 1024) // 1,760 KB (was 1,735): batch 139, the audit's remaining fixes (#2190–#2253); 1,795,779 B; approved by the maintainer 2027-01-02. Before: 1,735 KB (was 1,730): batch 139, the audit's six high fixes (#2184–#2189); 1,771,686 B; approved by the maintainer 2027-01-02. Before: 1,730 KB (was 1,727): a contract's names typed in env.d.ts (#2172); 1,768,944 B; approved by the maintainer 2027-01-02
 }, 120_000) // npm pack takes over 5 s when every package's tests run at once, and 40 s on a loaded Windows runner
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {

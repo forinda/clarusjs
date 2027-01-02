@@ -66,9 +66,9 @@ export function virtualGrid(viewport: HTMLElement, options: VirtualGridOptions):
     key = now
     // Recycled cells, not added or removed: data-cl-still tells @transition to swap them at once (#912 P6), as the
     // list does (taken off a microtask later, only if the app hadn't set it)
-    const own = viewport.dataset.clStill
-    viewport.dataset.clStill = ''
-    try { onRange(range) } finally { own ?? queueMicrotask(() => delete viewport.dataset.clStill) }
+    const own = viewport.dataset['clStill']
+    viewport.dataset['clStill'] = ''
+    try { onRange(range) } finally { own ?? queueMicrotask(() => delete viewport.dataset['clStill']) }
   }
   const cell = () => viewport.querySelector(`[data-row="${row}"][data-col="${col}"]`) as HTMLElement | null
   /** The scroll that shows a..b in a view of `length` px from `from`. */
@@ -96,7 +96,7 @@ export function virtualGrid(viewport: HTMLElement, options: VirtualGridOptions):
       const move = KEYS[event.key]
       const t = event.target as HTMLElement
       // the grid's or a cell's keys: a field (or anything else) inside a cell keeps its own (#843)
-      if (!move || !n || (t !== viewport && !t.dataset.row)) return
+      if (!move || !n || (t !== viewport && !t.dataset['row'])) return
       event.preventDefault()
       move(event.ctrlKey, Math.max(1, Math.floor(height() / rowSize)))
       row = Math.max(0, Math.min(n - 1, row)); col = Math.max(0, Math.min(cols - 1, col))
@@ -105,7 +105,7 @@ export function virtualGrid(viewport: HTMLElement, options: VirtualGridOptions):
     ['focusin', (event: FocusEvent) => {
       const t = event.target as HTMLElement
       if (t === viewport) show() // Tab into the grid: to its current cell
-      else if (t.dataset.row) { row = Number(t.dataset.row); col = Number(t.dataset.col) }
+      else if (t.dataset['row']) { row = Number(t.dataset['row']); col = Number(t.dataset['col']) }
     }],
   ]
   for (const [type, fn] of on) viewport.addEventListener(type, fn)

@@ -71,12 +71,56 @@ export function propertyOf(tag: string, name: string): { name: string; only?: tr
 
 const words = (s: string) => s.split(' ')
 
+// #2206: HTML's obsolete presentational attributes (WHATWG §16.2), by element. Not conforming, but browsers still apply
+// them (§15, Rendering) and HTML email relies on them: attribute-name lets them be, on their own elements only.
+const ALIGN = 'align'
+const CELL = 'align valign char charoff bgcolor'
+const OBSOLETE_BY: Record<string, string> = {
+  table: 'border cellpadding cellspacing bgcolor align frame rules summary width height',
+  col: 'align valign char charoff width', colgroup: 'align valign char charoff width',
+  tr: CELL, thead: CELL, tbody: CELL, tfoot: CELL,
+  td: `${CELL} nowrap axis background width height border abbr scope`, th: `${CELL} nowrap axis background width height border`,
+  caption: ALIGN, legend: ALIGN, p: ALIGN, div: ALIGN, h1: ALIGN, h2: ALIGN, h3: ALIGN, h4: ALIGN, h5: ALIGN, h6: ALIGN, input: 'align hspace vspace border',
+  img: 'border hspace vspace align longdesc lowsrc name', iframe: 'frameborder scrolling marginheight marginwidth longdesc allowtransparency align',
+  body: 'bgcolor text link vlink alink background marginheight marginwidth leftmargin topmargin rightmargin bottommargin',
+  html: 'manifest version', head: 'profile', meta: 'scheme', area: 'nohref',
+  a: 'rev methods urn charset shape coords name', link: 'rev methods urn charset target',
+  br: 'clear', hr: 'noshade size width color align', ul: 'compact type', ol: 'compact', dl: 'compact', menu: 'compact', li: 'type', pre: 'width',
+  font: 'face size color', basefont: 'face size color',
+  object: 'archive classid code codebase codetype declare standby border hspace vspace align typemustmatch', embed: 'hspace vspace align name',
+  marquee: 'behavior bgcolor direction height hspace loop scrollamount scrolldelay truespeed vspace width',
+}
+const OBSOLETE = new Map(Object.entries(OBSOLETE_BY).map(([tag, names]) => [tag, new Set(words(names))]))
+/** @internal An obsolete attribute browsers still apply on `tag` (#2206). */
+export const obsoleteAttr = (tag: string, name: string): boolean => !!OBSOLETE.get(tag)?.has(name)
+
+// #2220: attributes HTML gives only to some elements (its attribute index), reported on the plain elements below,
+// where they mean nothing. Elements with no meaning of their own, not a list of every element: a table cell's or
+// a list item's attributes stay unchecked there.
+const OWNERS: Record<string, string> = {
+  href: 'a area link base', src: 'img script iframe video audio source track embed input', checked: 'input', alt: 'img area input',
+  for: 'label output', colspan: 'td th', rowspan: 'td th', headers: 'td th', selected: 'option', download: 'a area',
+  disabled: 'button input select textarea fieldset optgroup option link', action: 'form', method: 'form', placeholder: 'input textarea',
+  required: 'input select textarea', readonly: 'input textarea', multiple: 'input select', srcset: 'img source', controls: 'audio video',
+  autoplay: 'audio video', poster: 'video', maxlength: 'input textarea', minlength: 'input textarea',
+}
+const PLAIN = new Set(words('div span p section article header footer main nav aside h1 h2 h3 h4 h5 h6 strong em b i u s small mark figure figcaption address hgroup search'))
+/** @internal The elements `name` belongs to, when `tag` is a plain element that doesn't take it (#2220). */
+export function ownersOf(tag: string, name: string): string[] | undefined {
+  return PLAIN.has(tag) && Object.hasOwn(OWNERS, name) ? words(OWNERS[name]!) : undefined
+}
+
 /** @internal Every HTML attribute name (#831). ponytail: one list for all elements; one per element if needed. */
 export const HTML_ATTRS = new Set([...Object.keys(GLOBAL), ...Object.values(ELEMENT_ATTRS).flatMap(Object.keys), ...words('abbr allow allowfullscreen alpha anchor as async ' +
   'autocorrect autoplay blocking charset cite class color colorspace colspan content controls coords data datetime default defer dir exportparts headers hidden high http-equiv id ' +
   'imagesizes imagesrcset integrity interestfor is itemid itemprop itemref itemscope itemtype kind lang loop low media muted nomodule nonce optimum part playsinline poster preload ' +
   'property reversed role rowspan sandbox scope shadowrootclonable shadowrootdelegatesfocus shadowrootmode shadowrootserializable shape slot span srcdoc srclang start style tabindex ' +
-  'writingsuggestions xmlns')])
+  'writingsuggestions xmlns ' +
+  // #2207: other specs' attributes on HTML elements: RDFa 1.1, Picture-in-Picture, Remote Playback, File and Directory
+  // Entries, the switch control, iframe credentialless and csp, Element Timing, Attribution Reporting, VirtualKeyboard,
+  // heading levels and scoped custom element registries
+  'prefix vocab typeof resource about datatype inlist controlslist disablepictureinpicture disableremoteplayback webkitdirectory ' +
+  'switch credentialless csp elementtiming attributionsrc virtualkeyboardpolicy headingoffset headingreset shadowrootcustomelementregistry')])
 
 const TF = `${B} | ${union('true', 'false')}`, TFU = `${TF} | "undefined"`, TRI = `${TFU} | "mixed"`
 /** @internal ARIA 1.3's attributes (no `aria-`) and their values' types (#831). */
@@ -84,7 +128,7 @@ export const ARIA: Record<string, string> = {
   ...Object.fromEntries(words('atomic busy disabled modal multiline multiselectable readonly required').map((k) => [k, TF])),
   ...Object.fromEntries(words('expanded hidden selected grabbed').map((k) => [k, TFU])),
   ...Object.fromEntries(words('colcount colindex colspan level posinset rowcount rowindex rowspan setsize valuemax valuemin valuenow').map((k) => [k, 'number | `${number}`'])),
-  ...Object.fromEntries(words('activedescendant braillelabel brailleroledescription colindextext controls describedby description details dropeffect errormessage flowto ' +
+  ...Object.fromEntries(words('actions activedescendant braillelabel brailleroledescription colindextext controls describedby description details dropeffect errormessage flowto ' +
     'keyshortcuts label labelledby owns placeholder relevant roledescription rowindextext valuetext').map((k) => [k, N])),
   checked: TRI, pressed: TRI, current: `${TF} | ${union('page', 'step', 'location', 'date', 'time')}`, haspopup: `${TF} | ${union('menu', 'listbox', 'tree', 'grid', 'dialog')}`,
   invalid: `${TF} | ${union('grammar', 'spelling')}`, live: union('off', 'polite', 'assertive'), autocomplete: union('inline', 'list', 'both', 'none'),
@@ -95,5 +139,5 @@ export const ARIA: Record<string, string> = {
 export const ROLES = words('alert alertdialog application article banner blockquote button caption cell checkbox code columnheader combobox comment complementary contentinfo ' +
   'definition deletion dialog directory document emphasis feed figure form generic grid gridcell group heading img image insertion link list listbox listitem log main mark marquee ' +
   'math menu menubar menuitem menuitemcheckbox menuitemradio meter navigation none note option paragraph presentation progressbar radio radiogroup region row rowgroup rowheader ' +
-  'scrollbar search searchbox separator slider spinbutton status strong subscript suggestion superscript switch tab table tablist tabpanel term textbox time timer toolbar tooltip ' +
+  'scrollbar search searchbox sectionfooter sectionheader separator slider spinbutton status strong subscript suggestion superscript switch tab table tablist tabpanel term textbox time timer toolbar tooltip ' +
   'tree treegrid treeitem')

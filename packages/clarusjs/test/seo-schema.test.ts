@@ -61,7 +61,7 @@ test('an undefined value is left out, as in the typed helpers; a later set() of 
 test('a mistake names the field: a relative url, a date that is none, a reserved or empty name, a bad type', () => {
   expect(() => schema('Event').url('url', '/launch')).toThrow('clarusjs/seo: Event.url "/launch" is relative: JSON-LD needs absolute URLs (https://…)')
   expect(() => schema('Event').url('image', ['https://example.com/a.png', 'b.png'])).toThrow('Event.image[1] "b.png" is relative')
-  expect(() => schema('Event').date('startDate', 'soon')).toThrow('clarusjs/seo: Event.startDate "soon" is not a date')
+  expect(() => schema('Event').date('startDate', 'soon')).toThrow('clarusjs/seo: Event.startDate "soon" is not an ISO 8601 date (2027-02-01, or 2027-02-01T18:00:00Z)')
   expect(() => schema('Event').set('startDate', new Date('nope'))).toThrow('clarusjs/seo: Event.startDate is an invalid Date')
   expect(() => schema('Event').set('location', schema('Place').url('url', 'x'))).toThrow('Place.url "x" is relative')
   expect(() => schema('Event').set('@type', 'Place')).toThrow('clarusjs/seo: Event: @type and @context are set by schema(), not set()')

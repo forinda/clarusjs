@@ -5,14 +5,8 @@
 /** A render throws a number under 500 (0, or the HTTP status) when the page is to load normally instead (not a failure, #904); a 5xx status is a failure, reported, then the page loads. */
 /** `signal`: aborts when the navigation does (pass it to the page's requests). */
 export type Render = (url: URL, gate: () => Promise<boolean> | boolean, signal?: AbortSignal) => Promise<unknown>
-/** A navigation in progress, as the in-between hooks and the navigating store see it. */
-/**
- * A navigation in progress, as the `navigating` store and the swap hooks see it: where it comes from and goes, its
- * type (push, replace, reload, traverse), its phase, and a signal that aborts when a newer navigation takes over.
- * @stability stable
- * @see https://clarusjs.com/reference/navigation#navigating
- */
-export type Transition = { from: URL; to: URL; type: string; phase: 'guarding' | 'loading' | 'swapping'; signal: AbortSignal }
+import type { Transition } from './transition.ts'
+export type { Transition }
 // Set by clarusjs/navigation, which islands bundle separately: told each step of a navigation (guarding, loading,
 // swapping, swapped, then undefined when it ends), it runs the in-between hooks and updates the navigating store. The
 // navigation waits for the promise it returns.

@@ -55,12 +55,16 @@ Two things change in a test file that runs in a DOM environment:
 
 <<< ../../../test/guide/src/components/testing.test.ts [testing.test.ts]
 
-- **`render(component, { props, slots, options, attach })`** takes the server side (`x.tscl?render`). `attach: false` leaves the server HTML as it is.
+- **`render(component, { props, slots, options, attach })`** takes the server side (`x.tscl?render`). `attach: false` leaves its HTML as it is. That HTML is rendered as the server does for resources: a `resource()` shows its loading state (or its `initial`) and fetches nothing, as the island's own does once attached. Stores show their current values, as when an island renders a child in the browser: for the exact HTML the server sends, render in a `node` test.
 - **`container`** holds the HTML, in `document.body`; `island` is the component's own `<cl-island>`.
 - **`emitted()` and `models()`** list what the islands sent their parent: the values passed to `emit()`, and those written to a `defModel()`, by name, oldest first.
-- **`rerender(props)`** gives the island new props, state kept, as a parent re-rendering it would. **`unmount()`** removes it and stops its effects; `cleanup()` unmounts everything, after each test.
+- **`rerender(props, slots?)`** gives the island new props, state kept, as a parent re-rendering it would. With nothing attached (`attach: false`, or a component with no island), the new markup goes in, new slots included. **`unmount()`** removes it and stops its effects; `cleanup()` unmounts everything, after each test, and empties `clarusjs/fetch`'s keyed cache {since=0.48.0}, so the next test's resources fetch with its own stubs. A store's value is module state: set it back in a `beforeEach`, as the test that changed it can't know who reads it next.
 - **`strip(html)`** takes out what clarusjs adds for the browser (markers, `<cl-island>`, `data-cl-*`, `cl-c-` classes), for snapshots.
-- Every island attaches right away: `attach="visible"` or `"interaction"` belong to a real page.
+- Every island attaches right away by default. **`attach: 'modes'`** {since=0.48.0} keeps each island's attach mode instead, as the page's loader runs it: an `attach="interaction"` island stays unwired until its first use (the use is replayed once it attaches), and an `attach="idle"` one attaches a moment later. **`attach()`** attaches the islands still waiting, or one you pass: the way to test an `attach="visible"` island, as happy-dom never reports an element in view.
+
+<<< ../../../test/guide/src/components/attach-modes.test.ts [attach-modes.test.ts]
+
+- **`@transition` blocks** enter and leave as on a page, but nothing animates in happy-dom: the classes come and go over two frames and the branch is in or out, with no timers to advance.
 
 ### Without it
 
@@ -109,8 +113,20 @@ To test many routes quickly, without a build, call a page's `load()`, an endpoin
   expect(new TextDecoder().decode((await reader.read()).value)).toContain('event: hello')
   stop.abort() // request.signal aborts: the endpoint stops the stream
   ```
+- **`platform`** {since=0.48.0} is what the host passes the handler, an adapter's `platform` (Cloudflare's `{ env, ctx }`), for a route that reads it. **`app`** sets values plugins provide on [`app`](/reference/plugins#provide) (`app: { db: fakeDb }`) for that call only: the provider itself doesn't run, and what was there before comes back after the call.
+- **The context's `fetch()`** reaches only the route the call runs: a request to another of the site's routes answers 404. Mock what the route fetches, or test that route with a call of its own.
+- **`waitUntilSettled()`** {since=0.48.0} waits for the work a route handed to [`waitUntil()`](/guide/background-work): the calls answer before it ends, as the server does. It rejects with what failed (an `AggregateError` for several), so a test sees a failure that would otherwise only be logged: `await callEndpoint(signup, { method: 'POST' })`, then `await waitUntilSettled()`, then check the mailer.
 - **`locals`** is what `handle()` would have put there, such as the signed-in user, typed by your [`Locals`](/reference/server#locals). What the call adds to it (a guard's `locals.nav`) is copied back to the object you pass, whatever answered.
 - **Not covered:** the route table, your `src/server.ts` and the layouts around a page. For the whole pipeline, test the built handler as shown above.
+
+## Views {since=0.48.0}
+
+[`render()`](/reference/server#render) from `clarusjs/views` finds a view by its name in the views a built server registers when it loads. A test isn't a built server, so code that renders a view by name (an email, say) first calls `loadViews()` from `clarusjs/testing`, which registers them through the clarusjs plugin in your Vite config:
+
+<<< ../../../test/guide/src/emails/views.test.ts [src/emails/views.test.ts]
+
+- **One view by itself:** import it (`./welcome-mail.tscl?render`) and [render it](#test-what-a-component-renders), without names.
+- **`renderDocument()`'s `<style>`:** Vitest leaves CSS out unless its config says `css: true`, so a view's CSS comes back empty; clarusjs warns when it does. Set `test: { css: true }` to test it.
 
 ## Test islands in a browser
 
@@ -132,6 +148,24 @@ Then test what a visitor does. Here `counter` is an island on this site's home p
 - **Wait for the island to attach** before you interact: `data-cl-ready` appears on its `<cl-island>` once its JavaScript has run.
 - **Test the built site**, not the dev server: it's what you ship, and it's what `vite preview` serves.
 - **`<html lang>` for axe**: a page that isn't a whole document is put in one with `<html lang="en">`. A page in another language renders its own document, or uses a [layout](/guide/layouts) that does.
+
+## Environment variables
+
+Set a variable for one test with Vitest's `vi.stubEnv()`, and undo it after each test with `vi.unstubAllEnvs()`. An [env contract](/reference/env)'s `env.server` reads `process.env` again when a variable it names has changed {since=0.48.0}, so a stub set in a later test is what it gives:
+
+```ts
+import { afterEach, expect, test, vi } from 'vitest'
+import { env } from './env.ts'
+
+afterEach(() => vi.unstubAllEnvs())
+
+test('uses the staging API', () => {
+  vi.stubEnv('API_URL', 'https://staging.example.com')
+  expect(env.server.API_URL).toBe('https://staging.example.com')
+})
+```
+
+The build checks a contract's required variables; a test doesn't, until it reads `env.server`, which throws naming each one that's missing or invalid.
 
 ## Coverage
 
@@ -185,7 +219,7 @@ jobs:
 
 `clarusjs check` type-checks the tests in `src/` as well: a `render()` called with a prop the component doesn't take is an error. So are props passed to an `x.tscl?render` import {since=0.43.0}, except on Windows, where a file name can't hold the `?` the check needs, and under `"moduleResolution": "NodeNext"`, which adds no extension to look it up: there they aren't checked, so test what a component renders in a `node` test, which imports `x.tscl`. For your editor, add `.clarusjs/render.d.ts` (written by `clarusjs check`) to your tsconfig's `include`, next to `views.d.ts`.
 
-Run `clarusjs check` rather than plain `tsc`: `tsc` can't resolve a test's `.tscl` imports (TS2307) unless TypeScript 7.1's content mapper is set up. See [plain tsc](./type-checking.md#plain-tsc).
+Plain `tsc` (and your editor) types a test's `.tscl` imports too, through the modules `clarusjs check` writes, once your tsconfig includes them: see [plain tsc](./type-checking.md#plain-tsc). In CI, run `clarusjs check`, which writes them first.
 
 ## With a coding agent
 
@@ -193,5 +227,5 @@ Run `clarusjs check` rather than plain `tsc`: `tsc` can't resolve a test's `.tsc
 
 ## Not covered yet
 
-- **Attach modes**: `render()` attaches every island at once, so a test can't check what happens before an `attach="interaction"` island attaches. Test that with Playwright.
 
+- **Navigation**: happy-dom has no Navigation API, so `navigate()` and `setSearch()` fall back to `location.assign()` and `location.replace()`, which happy-dom carries out quietly: `location` changes, but `currentUrl` stays where it was, no page is fetched and `beforeNavigate` doesn't run. In Vitest, check that an island asked to go somewhere by spying on them (`vi.spyOn(location, 'assign')`); test the navigation itself in Playwright.

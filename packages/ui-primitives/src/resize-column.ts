@@ -1,6 +1,9 @@
 // resizeColumn: a table column's resize handle, dragged or moved with the keyboard (after TanStack Table's column
 // resizing). It sets the column's width as it goes; onResize gets the width to keep (at the end of a drag).
 
+/** resizeColumn()'s options (#2250): the width's bounds and arrow-key step, the element resized (else the handle's column), and a callback with each new width. */
+export interface ResizeColumnOptions { min?: number; max?: number; step?: number; target?: HTMLElement; onResize?: (width: number) => void }
+
 /**
  * Make `handle` (inside a `<th>`) a vertical separator that resizes its column: drag it, or focus it and use the
  * arrow keys (by `step`), Home and End (to `min` and `max`). Right to left, the arrows and the drag follow the line.
@@ -11,7 +14,7 @@
  */
 export function resizeColumn(
   handle: HTMLElement,
-  { min = 48, max = 1e4, step = 16, target, onResize }: { min?: number, max?: number, step?: number, target?: HTMLElement, onResize?: (width: number) => void } = {},
+  { min = 48, max = 1e4, step = 16, target, onResize }: ResizeColumnOptions = {},
 ): () => void {
   const col = (target ?? handle.closest('th')) as HTMLElement
   const sign = () => (handle.closest('[dir]')?.getAttribute('dir') === 'rtl' ? -1 : 1)

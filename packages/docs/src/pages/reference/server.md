@@ -614,7 +614,7 @@ export const POST = defineHandler(async ({ request }) => {
 
 ### Caveats
 
-- **Experimental:** its name and shape may still change in a minor version.
+- **Stable** {since=0.48.0}, under semver as the rest of `clarusjs/server`.
 - **Each host keeps it its own way:** Cloudflare's `ctx.waitUntil()`, Netlify's `context.waitUntil()`, Vercel's request context. On Node the process keeps it, and `clarusjs serve` waits for it on `SIGTERM` before it exits.
 - **A failure goes to [`handleError()`](#handleerror)** and the log; the answer has gone out.
 - **Best effort:** a crash, a deploy or the host's time limit can cut it off. Work that must happen belongs in a queue.
@@ -741,8 +741,10 @@ The type of a folder's `+around.ts` `around` export: it runs around every page (
 ## render()
 
 ```ts
-render(name: string, props: object): Promise<string>
+render(name: string, props?: object): Promise<string>
 ```
+
+Its `props` are typed per view, by `ViewArgs<N>` {since=0.48.0}: optional when the view requires none.
 
 From `clarusjs/views`. Renders a view (any `.tscl` under `src/`) to an HTML string, in server code: a `load()`, an endpoint, or a script importing the built server.
 
@@ -758,7 +760,8 @@ A promise of the HTML.
 ### Caveats
 
 - **Server code only,** after the server entry has loaded: that's where the views are registered.
-- **Typed once `clarusjs check` has run:** it writes `.clarusjs/views.d.ts`, and an unknown name or a wrong prop becomes a type error. Add that file to your `tsconfig.json`'s `include` to get the same types in your editor.
+- **Each built server its own:** two built servers loaded in one process each render their own views in their requests; outside a request, `render()` can't tell whose and says so {since=0.48.0}.
+- **Typed once `clarusjs check` has run:** it writes `.clarusjs/views.d.ts`, and an unknown name or a wrong prop becomes a type error. The props are the view's inputs and what its root takes besides (`id`, `class`, `role`, `data-*`, `aria-*`); a view that requires none can be rendered with none, `render('emails/doc')` {since=0.48.0}. Add that file to your `tsconfig.json`'s `include` to get the same types in your editor.
 - **The built server, `dist/server/index.mjs`, exports `render` too.**
 
 ### Usage
@@ -772,7 +775,7 @@ const html = await render('components/pill', { text: 'new' })
 ## renderDocument() {since=0.45.0}
 
 ```ts
-function renderDocument<N extends ViewName>(name: N, props: ViewProps<N>, options?: DocumentOptions): Promise<string>
+function renderDocument<N extends ViewName>(name: N, props?: ViewProps<N>, options?: DocumentOptions): Promise<string>
 type DocumentOptions = { transform?(html: string): string | Promise<string> }
 ```
 
@@ -799,18 +802,18 @@ Guide: [Emails](/guide/emails).
 ## renderText() {since=0.45.0}
 
 ```ts
-function renderText<N extends ViewName>(name: N, props: ViewProps<N>): Promise<string>
+function renderText<N extends ViewName>(name: N, props?: ViewProps<N>): Promise<string> // props required when the view requires some
 ```
 
 From `clarusjs/views`. Renders a view, as [`render()`](#render) does, as plain text: the text part of an email beside [`renderDocument()`](#renderdocument)'s HTML.
 
 - **Blocks** (`<p>`, `<div>`, headings, tables…) are paragraphs, separated by a blank line; a `<br>` breaks the line.
 - **`<h1>` and `<h2>`** are underlined with `=` and `-`.
-- **List items** start with `- `, or `1. `, `2. ` in an `<ol>`.
+- **List items** start with `- `, or `1. `, `2. ` in an `<ol>`; a nested list is indented two spaces a level {since=0.48.0}. A `<summary>` and each `<option>` are a line.
 - **A table row** is a line, its cells separated by a tab.
-- **A link** shows its address in brackets after its text, unless the text is the address (or a `#` link).
+- **A link** shows its address in brackets after its text, unless the text is the address (or a `#` link). A relative one is made absolute against [`site.url`](/reference/vite-plugin#site), when it's set {since=0.48.0}.
 - **An image** gives its `alt`, and nothing without one.
-- **Text** has its entities decoded and its whitespace collapsed, except in a `<pre>`, which is kept as written.
+- **Text** has its entities decoded (Latin-1's named ones and common symbols among them) and its whitespace collapsed, except in a `<pre>`, which is kept as written.
 - **Left out:** the head, `<style>`, `<script>`, `<template>`, comments and `<cl-head>`.
 
 ```ts

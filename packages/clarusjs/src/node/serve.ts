@@ -1,6 +1,8 @@
 // A production server for any Node host (`clarusjs serve`, or serve() from clarusjs/node): dist/client's files,
 // server routes through the built handler (dist/server/index.mjs), the headers in _headers, and the 404 page.
 // No dependencies: node:http, and a table of content types.
+// Its declarations name node:http: a reference to Node's types, kept in them, so an app needs no types: ["node"] (#2251)
+/// <reference types="node" preserve="true" />
 import { createHash } from 'node:crypto'
 import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'

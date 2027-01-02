@@ -20,7 +20,7 @@ import type { Rendered, RenderOptions } from 'clarusjs/testing'
 render(component: { render(props?, slots?, options?): string | Promise<string> }, options?: RenderOptions): Promise<Rendered>
 ```
 
-`component` is the component's server side: `import * as counter from './counter.tscl?render'`. Every island attaches right away, whatever its `attach` mode. It rejects when an island fails to load or attach (the loader logs why), so a test never runs against an island that isn't wired.
+`component` is the component's server side: `import * as counter from './counter.tscl?render'`. Its type is `Renderable` {since=0.48.0}, for a helper that takes any component. Every island attaches right away, whatever its `attach` mode. It rejects when an island fails to load or attach (the loader logs why), so a test never runs against an island that isn't wired.
 
 ### RenderOptions
 
@@ -91,3 +91,27 @@ callGuard(mod: object, call?: RouteCall): Promise<Response | undefined>
 ```
 
 Calls a `+guard.ts` module for a route in its folder (`route`), for any `method`: its `Response` when it refuses, `undefined` when it lets the request through.
+
+## loadViews() {since=0.48.0}
+
+```ts
+loadViews(): Promise<void>
+```
+
+Registers the app's views, as a built server does when it loads, so `render()`, `renderDocument()` and `renderText()` from `clarusjs/views` find a view by its name in a test. It loads them through the clarusjs plugin in the Vite config Vitest reads; a second call does nothing more. See [Views](/guide/testing#views).
+
+## waitUntilSettled() {since=0.48.0}
+
+```ts
+waitUntilSettled(): Promise<void>
+```
+
+Resolves once the work handed to `waitUntil()` has ended, work it started meanwhile included, and rejects with what failed since the last call: the error itself, or an `AggregateError` of several. `callEndpoint()` and the other calls answer before that work ends, as the server does, so a test that checks its effect (a mail sent, a row written) awaits this first:
+
+```ts
+import { callEndpoint, waitUntilSettled } from 'clarusjs/testing'
+import * as signup from './signup.ts'
+
+await callEndpoint(signup, { method: 'POST', body: { email: 'ada@example.com' } })
+await waitUntilSettled()
+```

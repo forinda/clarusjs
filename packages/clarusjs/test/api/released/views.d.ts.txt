@@ -1,0 +1,49 @@
+// Children
+export type Children = Html | string | number | boolean | null | undefined | Promise<Html> | Children[];
+
+// DocumentOptions
+export type DocumentOptions = {
+    transform?(html: string): string | Promise<string>;
+};
+
+// EngineContext
+export type EngineContext = {
+    file: string;
+    load(path: string, from?: string): string | undefined;
+};
+
+// EngineRender
+export type EngineRender = (template: string, data: Record<string, unknown>, context: EngineContext) => string | Promise<string>;
+
+// h
+export declare function h<N extends ViewName>(name: N | (string & {}), props?: (N extends ViewName ? ViewProps<N> : never) | Record<string, unknown>, children?: Children | Record<string, Children>): Promise<Html>;
+
+// Html
+export type Html = {
+    readonly [HTML]: true;
+    readonly html: string;
+    toString(): string;
+};
+
+// render
+export declare function render<N extends ViewName>(name: N, props: ViewProps<N>): Promise<string>;
+
+// renderDocument
+export declare function renderDocument<N extends ViewName>(name: N, props: ViewProps<N>, options?: DocumentOptions): Promise<string>;
+
+// renderText
+export declare function renderText<N extends ViewName>(name: N, props: ViewProps<N>): Promise<string>;
+
+// ViewName
+export type ViewName = [
+    keyof Views
+] extends [
+    never
+] ? string : Extract<keyof Views, string>;
+
+// ViewProps
+export type ViewProps<N> = N extends keyof Views ? Views[N] : Record<string, unknown>;
+
+// Views
+export interface Views {
+}

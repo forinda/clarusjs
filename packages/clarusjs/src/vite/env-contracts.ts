@@ -22,6 +22,19 @@ export function contractAliases(root: string, resolveAlias: unknown): { find: st
   return [...own, ...list]
 }
 
+// An alias for root-relative imports ("/*" in tsconfig paths) would take the absolute paths this loader imports too,
+// writing the root twice (#2228): it leaves the root's files and the contracts' own alone
+function sparing(alias: AliasOptions, paths: string[]): AliasOptions {
+  if (!Array.isArray(alias)) return alias
+  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const not = `(?!${paths.map((p) => esc(p.replace(/\\/g, '/'))).join('|')})`
+  return alias.map((a: { find: string | RegExp; replacement: string }) => {
+    const source = typeof a.find === 'string' ? `^${esc(a.find)}` : a.find.source
+    if (!source.startsWith('^/') && !source.startsWith('^\\/')) return a
+    return { ...a, find: new RegExp(`^${not}${source.slice(1)}`, typeof a.find === 'string' ? '' : a.find.flags) }
+  })
+}
+
 /**
  * Each module's contract, with its owner. One module imports them all, run once: a contract the app extends and its
  * plugin registers too is then one object, not two copies that look like different validators.
@@ -41,7 +54,7 @@ export async function loadContracts(list: ContractModule[], root: string, alias?
   // module does.
   let module: { default: { default?: unknown; env?: unknown }[] }
   try {
-    ({ module } = await runnerImport<typeof module>(file, { root, configFile: false, logLevel: 'silent', resolve: alias ? { alias } : {} }))
+    ({ module } = await runnerImport<typeof module>(file, { root, configFile: false, logLevel: 'silent', resolve: alias ? { alias: sparing(alias, [root, ...list.map((m) => m.module)]) } : {} }))
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e)
     const named = list.filter(({ module: m }) => why.includes(m)) // the importer, when the error names it

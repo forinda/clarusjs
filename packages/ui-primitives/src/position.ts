@@ -54,8 +54,8 @@ export function position(floating: HTMLElement, anchor: Element, options: Positi
     s.top = `${Math.round(top)}px`
     // ponytail: clamped across a top or bottom side only (left), as before; a left or right side's top isn't
     s.left = `${Math.round(Math.min(Math.max(left, l), Math.max(r - f.width, l)))}px`
-    floating.dataset.side = side
-    floating.dataset.align = align
+    floating.dataset['side'] = side
+    floating.dataset['align'] = align
     s.setProperty('--anchor-width', `${a.width}px`)
     s.setProperty('--anchor-height', `${a.height}px`)
     s.setProperty('--available-height', `${Math.max(vertical ? room[side] : vh, 0)}px`)

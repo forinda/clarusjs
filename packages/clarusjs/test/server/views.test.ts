@@ -2,7 +2,7 @@
 import { afterEach, expect, test } from 'vitest'
 import { registerViews, render, viewName } from '../../src/server/views.ts'
 
-afterEach(() => { delete (globalThis as { __clViews?: unknown }).__clViews })
+afterEach(() => { delete (globalThis as { __clViewApps?: unknown }).__clViewApps })
 
 test('view names are paths under src/ without the extension', () => {
   expect(viewName('/src/components/pill.tscl')).toBe('components/pill')

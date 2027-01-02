@@ -12,6 +12,9 @@ export function escape(value: unknown): string {
   if (value == null) return ''
   // h()'s output (clarusjs/views): HTML built from escaped parts, marked with a symbol data can't carry (JSON can't).
   if (typeof value === 'object' && (value as { [HTML]?: unknown })[HTML] === true) return (value as { html: string }).html
+  // A Promise would show as {} (#2225: an async h() not awaited): said where it happens. On the server only: Vite
+  // replaces import.meta.env.SSR, so a browser build drops it (its bytes are budgeted; check types a hole's value).
+  if ((import.meta as { env?: { SSR?: boolean } }).env?.SSR !== false && typeof (value as { then?: unknown }).then === 'function') throw new Error('{{ }} got a Promise, which would show as {}: await it first (in load(), or with @await)')
   return display(value).replace(/[&<>"']/g, (ch) => ENTITIES[ch]!)
 }
 

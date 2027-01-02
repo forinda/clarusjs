@@ -24,7 +24,7 @@ A template is HTML with a few additions: holes for values, inputs for components
 
 Make a component that takes a name:
 
-```tscl [src/components/greeting.tscl]
+```tscl [src/components/user-greeting.tscl]
 <script lang="ts">
   const { name } = defProps<{ name: string }>()
 </script>
@@ -35,9 +35,9 @@ Make a component that takes a name:
 Use it from a page, passing the input in square brackets:
 
 ```tscl [src/pages/index.tscl]
-@import greeting from '../components/greeting.tscl'
+@import userGreeting from '../components/user-greeting.tscl'
 
-<greeting [name]="'world'" />
+<user-greeting [name]="'world'" />
 ```
 
 <div class="td-result"><p>Hello, world!</p></div>

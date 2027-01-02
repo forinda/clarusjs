@@ -1,5 +1,14 @@
 # clarusjs for VS Code
 
+## Unreleased
+
+- The bundled compiler's `attribute-name` rule no longer flags attributes HTML allows: obsolete presentational ones (`<table border="1">`, `bgcolor`, `align`), RDFa, `<video>`'s and other specs' attributes, customized built-ins (`is="…"`) and SVG and MathML parts outside their wrapper; it does report another element's attribute and an `on…` name that isn't a handler, with closer hints (#2206, #2207, #2213, #2214, #2220).
+- The accessibility rules follow the specs more closely: attribute names read case-insensitively (#2215), `accessible-name` after accname (#2216), `img-alt` exempts a captioned `<figure>` and covers `<area>` (#2217), `label-field` follows HTML's labelable elements (#2211), and ARIA 1.3's `sectionheader`, `sectionfooter` and `aria-actions` are known (#2210).
+- `html-nesting` covers table text, `<select>`, `<option>` and `<nobr>`, and reports a cause once (#2208, #2218); the one-root quick fix no longer wraps table rows, list items, options or SVG parts in a `<div>` (#2209).
+- A block keyword used as an attribute is an error, a `<script>` inside `<svg>` is content (#2212, #2221), and binding one of `window`'s own events on `<body>` warns (#2219).
+- `{{ }}` given a Promise is an error in the editor, as on the server (#2225).
+- The types `clarusjs check` generates accept `undefined` under `exactOptionalPropertyTypes` (#2253), import components and layouts by relative path (#2188), and no longer count a test file in a route folder as an endpoint (#2184); `render()` of a view that needs no props takes none (#2234).
+
 ## 0.12.0
 
 - `clarusjs check` reads a `.load.ts` that re-exports `load` with `export * from './data.ts'` as one that exports it by name: what it returns is typed against the inputs (#2155).

@@ -134,3 +134,25 @@ test('envName(): a valid variable prefix, even for a name starting with a digit'
   expect(envName('@you/image-cdn')).toBe('IMAGE_CDN')
   expect(envName('clarusjs-9lives')).toBe('_9LIVES')
 })
+
+// #2247: the generated plugin's peers are bounded and match clarusjs's own: clarusjs at its minor (^), vite as
+// clarusjs's peer range, not this repo's dev floor
+test("#2247: a generated plugin's peer ranges match clarusjs's", async () => {
+  const dir = tmp()
+  await generate(dir, { name: 'clarusjs-peers', kinds: ['hooks'], clarusjsVersion: '1.2.3' })
+  const pkg = JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
+  const clarusjs = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../clarusjs/package.json'), 'utf8'))
+  expect(pkg.peerDependencies).toEqual({ clarusjs: '^1.2.0', vite: clarusjs.peerDependencies.vite })
+})
+
+// #2249: --help and --version come first, and a name can't start with - (it wrote a folder named clarusjs---help)
+test('#2249: the arguments: help, version, a name and --kind; a flag is never a name', async () => {
+  const { parseArgs } = await import('../src/generate.ts')
+  expect(parseArgs(['--help', '--kind', 'hooks'])).toEqual({ help: true })
+  expect(parseArgs(['-h'])).toEqual({ help: true })
+  expect(parseArgs(['--version'])).toEqual({ version: true })
+  expect(parseArgs(['images', '--kind', 'hooks'])).toEqual({ name: 'images', kind: 'hooks' })
+  expect(parseArgs([])).toEqual({})
+  expect(() => parseArgs(['--kinds', 'hooks'])).toThrow("clarusjs: unknown option --kinds. Usage: pnpm create @clarusjs/plugin <name> [--kind hooks,adapter,provide,env | all]")
+  expect(() => parseArgs(['images', 'more'])).toThrow('clarusjs: one name, not 2 (images, more)')
+})

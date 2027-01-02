@@ -23,7 +23,7 @@
     "ui:check": "pnpm --filter @clarusjs/ui-site check",
     "changeset": "changeset",
     "changeset:status": "changeset status",
-    "changeset:version": "changeset version && pnpm install --no-frozen-lockfile",
+    "changeset:version": "changeset version && pnpm install --no-frozen-lockfile && node scripts/api-released.mjs",
     "changeset:publish": "pnpm build && changeset publish",
     "changeset:tag": "changeset tag",
     "release:enter:alpha": "changeset pre enter alpha",

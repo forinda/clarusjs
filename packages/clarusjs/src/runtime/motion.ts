@@ -305,7 +305,8 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
 }
 
 /** A row's template, as the compiler passes it to forBlock. */
-type RowParts = { html: (item: any, i: number, list: unknown[]) => string; wire: (ctx: Ctx, item: Signal<any>, index: Signal<number>, count: Signal<number>) => void }
+/** A @for row's parts, as the compiler writes them for transitionFor(). @internal Compiled components use it; apps don't. */
+export type RowParts = { html: (item: any, i: number, list: unknown[]) => string; wire: (ctx: Ctx, item: Signal<any>, index: Signal<number>, count: Signal<number>) => void }
 
 /**
  * The @for block of `@transition (name, options) { @for … }`: dom.ts's forBlock(), with rows entering and leaving

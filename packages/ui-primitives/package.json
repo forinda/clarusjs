@@ -17,8 +17,19 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./*.js": "./src/*.ts",
-    "./*": "./src/*"
+    "./*.tscl": "./src/*.tscl",
+    "./calendar-grid.js": "./src/calendar-grid.ts",
+    "./drag-drop.js": "./src/drag-drop.ts",
+    "./position.js": "./src/position.ts",
+    "./resize-column.js": "./src/resize-column.ts",
+    "./roving-focus.js": "./src/roving-focus.ts",
+    "./sidebar.js": "./src/sidebar.ts",
+    "./swipe.js": "./src/swipe.ts",
+    "./tooltip-trigger.js": "./src/tooltip-trigger.ts",
+    "./tree.js": "./src/tree.ts",
+    "./virtual-grid.js": "./src/virtual-grid.ts",
+    "./virtual-keyboard.js": "./src/virtual-keyboard.ts",
+    "./virtual-list.js": "./src/virtual-list.ts"
   },
   "publishConfig": {
     "access": "public"

@@ -144,14 +144,19 @@ The visitor's cookies go along with `api()`, so `handle()` has resolved their se
 The handler `vite build` writes, `dist/server/index.mjs`, answers a `Request` as it does when deployed, endpoints included, with no server and no port:
 
 ```ts
-import handler from '../dist/server/index.mjs'
+import { expect, test } from 'vitest'
 
-const res = await handler.fetch(new Request('http://localhost/api/greet', {
-  method: 'POST',
-  headers: { 'content-type': 'application/json', origin: 'http://localhost' },
-  body: JSON.stringify({ name: '' }),
-}))
-expect(res.status).toBe(400)
+// after vite build; import() with a URL, so TypeScript doesn't look for the built file's types
+const handler: { fetch(request: Request): Promise<Response> } = (await import(new URL('../dist/server/index.mjs', import.meta.url).href)).default
+
+test('an empty name is refused', async () => {
+  const res = await handler.fetch(new Request('http://localhost/api/greet', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'http://localhost' },
+    body: JSON.stringify({ name: '' }),
+  }))
+  expect(res.status).toBe(400)
+})
 ```
 
 Send `origin` as a browser does when the request carries a `Cookie`. More in [Testing](/guide/testing#test-pages-and-endpoints).

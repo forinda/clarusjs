@@ -96,6 +96,9 @@ const PRELOAD = '?cl-preload'
 /** A compile error or warning as Vite says it (#2076): the message, then, when it has a code, where that's explained. */
 const coded = (err: ClarusError): string => err.code ? `${err.message}\nsee clarusjs explain ${err.code}, or https://clarusjs.com/errors/${err.code}` : err.message
 let buildConversions: Map<string, Converted> | undefined
+// One vite build's warnings already said, shared as buildConversions is (#2238: `vite build` evaluates the config per
+// environment, and each new plugin said them again). Cleared when the build's buildApp ends.
+let buildSaid: Set<string> | undefined
 // One vite build's component list and client entries, from the config hook's first run, for the runs Vite makes per
 // environment (#887: each spent 1–2 s on the docs reading, styling and checking every component again). Used only while
 // the options, src/'s listing and every file it read are unchanged; cleared when the build's buildApp ends.
@@ -190,8 +193,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   let extra: (appRoot: string) => string[] = () => []
   // How long the config hook's first run took to read every component, for the build's closing line.
   let readMs = 0
-  // Layout warnings already said (configResolved runs per environment in a build).
-  const said = new Set<string>()
+  // Warnings already said (configResolved runs per environment in a build): in a build, the build's (#2238)
+  let said = new Set<string>()
   // The server build's pages, counted as they compile (vite build).
   let compiling: Progress | undefined
   // A source's output per file (markdown → .tscl is the slow part of a big site): the page graph, layouts, reachable
@@ -376,6 +379,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     // For clarusjs check (src/cli/project.ts): the page sources it should type-check too.
     api: { sources, get engines() { return options.engines }, get lint() { return options.lint }, get lintRules() { return options.lintRules }, get components() { return options.components }, get env() { return options.env }, envModule, app, get routes() { return options.routes }, get layouts() { return options.layouts }, folders, endpoints, devtools },
     async config(userConfig, env) {
+      if (env.command === 'build' && !env.isPreview) said = buildSaid ??= said
       // Vite makes its logger from customLogger after the config hooks: ours leaves out the minifier's warnings about
       // standard selectors it doesn't know yet (styles.ts), and delegates to the app's logger without changing it.
       userConfig.customLogger = quietLogger(userConfig.customLogger ?? createLogger(userConfig.logLevel, { allowClearScreen: userConfig.clearScreen }))
@@ -663,7 +667,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       try {
         await buildApp(builder, options, files, readMs, aliases, pluginState)
       } finally {
-        buildConversions = buildInputs = undefined
+        buildConversions = buildInputs = buildSaid = undefined
         // A builder can run buildApp() again: the next build lists folders, names and real paths afresh (a component
         // added, a symlink moved). Not before this one: the config hooks filled them for it.
         files.forget!()
@@ -760,7 +764,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (id.startsWith(`\0${PRELOAD}`)) return `export default ${JSON.stringify(id.slice(PRELOAD.length + 1))}\n`
       // The router's entry: router.ts, whose exports (for tests) the built chunk then leaves out.
       if (id === '\0cl-router') return `import ${JSON.stringify(here('../runtime/router'))}`
-      if (id === '\0' + VIEWS_ENTRY) return viewsEntry({ root, files, extensions, options })
+      if (id === '\0' + VIEWS_ENTRY) return viewsEntry({ root, files, extensions, options, base })
       if (id === `\0${VIEWS_ENTRY}?env`) return entryEnvCheck()
       // An entries option's program (#2153): the views registered first (imports run in order), then the file, with
       // its exports (a default one only if it has one: export * leaves it out).

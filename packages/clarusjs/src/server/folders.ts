@@ -11,6 +11,11 @@ export type Folder = { dir: string; prefix: string; api?: true; bodyLimit?: numb
 /** @internal The default: src/pages, at the root. */
 export const PAGES: Folder[] = [{ dir: 'src/pages', prefix: '' }]
 
+/** @internal A test file (x.test.ts, x.spec.mjs…): in a route folder it sits next to what it tests and is never a route (#2184). */
+export const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/
+/** @internal The same as glob patterns under a folder, to leave out of import.meta.glob. */
+export const testGlobs = (dir: string): string[] => [`!${dir}/**/*.{test,spec}.{ts,tsx,js,jsx,mts,mjs,cts,cjs}`]
+
 /**
  * @internal The folder a file is in and its path inside it, from its path from the app root ('/src/pages/a.tscl' or
  * 'src/pages/a.tscl'). Folders don't overlap, so at most one starts it.

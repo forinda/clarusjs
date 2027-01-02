@@ -11,10 +11,35 @@ const NO_ELEMENT: Record<string, string> = {
   slot: "a component's root is one element, and a <slot /> renders no element of its own: put it inside one, <div><slot /></div> (clarusjs migrate does it)",
 }
 
+// #2209: roots that only go inside a given element (a <div> around them, the browser drops or moves them): the
+// wrapper that fits, and no <div> fix
+const WRAPPER: Record<string, string> = {
+  tr: '<tbody>', td: '<tr>', th: '<tr>', tbody: '<table>', thead: '<table>', tfoot: '<table>', caption: '<table>', colgroup: '<table>', col: '<colgroup>',
+  li: '<ul> or <ol>', dt: '<dl>', dd: '<dl>', option: '<select> or <optgroup>', optgroup: '<select>',
+}
+const SVG_PART = /^(path|g|circle|rect|line|polyline|polygon|ellipse|text|tspan|use|defs|symbol|mask|stop|pattern|marker|image|filter|fe[A-Z]\w*|animate\w*|set|desc|metadata|clipPath|linearGradient|radialGradient|foreignObject|switch|view|mpath)$/
+const MATH_PART = /^(mrow|mi|mn|mo|ms|mtext|mspace|mfrac|msqrt|mroot|msub|msup|msubsup|munder|mover|munderover|mtable|mtr|mtd|mpadded|mphantom|mstyle|merror|semantics|annotation)$/
+/** @internal The wrapper the roots need when they only go inside one (#2209): `<tbody>` for rows… */
+export function rootWrapper(nodes: TemplateNode[]): string | undefined {
+  let top = roots(nodes)
+  if (top.length === 1 && top[0]!.type === 'element' && top[0]!.tag === 'fragment') top = roots(top[0]!.children)
+  for (const n of top) {
+    if (n.type !== 'element') continue
+    const w = Object.hasOwn(WRAPPER, n.tag) ? WRAPPER[n.tag] : SVG_PART.test(n.tag) ? '<g>' : MATH_PART.test(n.tag) ? '<mrow>' : undefined
+    if (w) return w
+  }
+}
+
 /** The message for where oneRoot() found the rule broken: ONE_ROOT, or what's wrong with a lone <fragment> or <slot> root. */
 export function oneRootMessage(nodes: TemplateNode[]): string {
   const top = roots(nodes)
   const [first] = top
+  const wrapper = rootWrapper(nodes)
+  if (wrapper) {
+    return top.length === 1 && first!.type === 'element' && first!.tag === 'fragment'
+      ? `a component's root is one element, and <fragment> renders no element: make the root the element its children go in (${wrapper}), with them in it (in a <div>, the browser would drop or move them)`
+      : `a component has one root element, and these go only inside ${wrapper}: wrap them in one (in a <div>, the browser would drop or move them)`
+  }
   return (top.length === 1 && first!.type === 'element' && NO_ELEMENT[first!.tag]) || ONE_ROOT
 }
 

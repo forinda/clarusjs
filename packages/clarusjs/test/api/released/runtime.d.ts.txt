@@ -1,0 +1,108 @@
+// app
+export declare const app: App;
+
+// App
+export interface App {
+}
+
+// attrValue
+export declare function attrValue(name: string, value: unknown, tag?: string): string | true | null;
+
+// batch
+export declare function batch<T>(fn: () => T): T;
+
+// browser
+export declare const browser: boolean;
+
+// BrowserMakers
+export type BrowserMakers = Record<string, (context: {
+    env: BrowserEnv;
+}) => unknown>;
+
+// classValue
+export declare function classValue(value: unknown): string;
+
+// contextKey
+export declare function contextKey<T>(name: string, options: {
+    public: true;
+}): PublicContextKey<T>;
+export declare function contextKey<T>(name: string, options?: {
+    public?: false;
+}): ContextKey<T>;
+
+// ContextKey
+export interface ContextKey<T> {
+    readonly name: string;
+    readonly public?: true;
+    readonly __clContext?: T;
+}
+
+// derived
+export declare function derived<T>(fn: () => T): ReadSignal<T>;
+
+// effect
+export declare function effect(fn: () => void | (() => void)): () => void;
+
+// lens
+export declare function lens<T, A extends keyof T>(s: Signal<T>, a: A): Signal<T[A]>;
+export declare function lens<T, A extends keyof T, B extends keyof T[A]>(s: Signal<T>, a: A, b: B): Signal<T[A][B]>;
+export declare function lens<T, A extends keyof T, B extends keyof T[A], C extends keyof T[A][B]>(s: Signal<T>, a: A, b: B, c: C): Signal<T[A][B][C]>;
+export declare function lens<T, A extends keyof T, B extends keyof T[A], C extends keyof T[A][B], D extends keyof T[A][B][C]>(s: Signal<T>, a: A, b: B, c: C, d: D): Signal<T[A][B][C][D]>;
+
+// onDispose
+export declare function onDispose(fn: () => void): void;
+
+// PublicContextKey
+export interface PublicContextKey<T> extends ContextKey<T> {
+    readonly public: true;
+}
+
+// ReadSignal
+export interface ReadSignal<T> {
+    get(): T;
+}
+
+// scope
+export declare function scope(fn: () => void): () => void;
+
+// shared
+export declare function shared<T>(store: Signal<T>): Signal<T>;
+
+// Signal
+export interface Signal<T> {
+    get(): T;
+    set(v: T): void;
+    readonly initial: T;
+}
+
+// stable
+export declare function stable<T>(fn: () => T, equals: (last: T, next: T) => boolean): () => T;
+
+// state
+export declare function state<T>(initial: T, options?: {
+    key?: string;
+}): Signal<T>;
+
+// styleValue
+export declare function styleValue(value: unknown): string;
+
+// tick
+export declare const tick: () => Promise<void>;
+
+// UNSAFE_URL
+export declare const UNSAFE_URL = "about:invalid#unsafe";
+
+// untrack
+export declare function untrack<T>(fn: () => T): T;
+
+// useId
+export declare function useId(): string;
+
+// BrowserEnv (not exported here, reached from the exports above)
+type BrowserEnv = Record<string, string | boolean> & {
+    MODE: string;
+    BASE_URL: string;
+    DEV: boolean;
+    PROD: boolean;
+    SSR: boolean;
+};

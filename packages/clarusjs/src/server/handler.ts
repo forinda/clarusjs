@@ -29,6 +29,8 @@ const unescapeAttr = (value: string) => value.replace(/&(amp|lt|gt|quot|#39);/g,
 const loadedStore = ((globalThis as { __clLoadedStore?: AsyncLocalStorage<Map<string, object>> }).__clLoadedStore ??= new AsyncLocalStorage())
 /** Each request's site base, for h() (server/views.ts): per handler, across awaits. */
 const viewBase = ((globalThis as { __clViewBase?: AsyncLocalStorage<string> }).__clViewBase ??= new AsyncLocalStorage<string>())
+// Which built server's views a request renders (#2224): its handler's, registered before the handler was made
+const viewApp = ((globalThis as { __clViewApp?: AsyncLocalStorage<string | undefined> }).__clViewApp ??= new AsyncLocalStorage<string | undefined>())
 /**
  * Each request's store values (SEC: stores are module-level, so one process serves them to every visitor). Inside a
  * request a store reads and writes its own copy; outside one (module set-up, a timer), the one shared value.
@@ -532,7 +534,7 @@ export { eventStream, type EventStream, type ServerEvent } from './event-stream.
 export { waitUntil } from './wait-until.ts'
 import { endpointSchemas, FAILED, problem, type Posted, type RouteParams } from './endpoint.ts'
 import { bodyLimit, SITE_LIMIT } from './body-limit.ts'
-import { folderOf, PAGES, type Folder } from './folders.ts'
+import { folderOf, PAGES, TEST_FILE, type Folder } from './folders.ts'
 import { contractOf, envTable, parseEnv } from '../env.ts'
 import { app, outsideRequest, providers, useLocals, withLocals, type App, type Providers, type RequestMakers, type ServerMakers } from './provide.ts'
 
@@ -683,7 +685,8 @@ function withoutComments(source: string): string {
 export function isPageFile(file: string): boolean {
   // +layout.tscl (#456) and other + files are never routes, nor are private _ files (#1649). The file name only: a _
   // folder above the project hides nothing.
-  return !/\/[+_][^/]*$/.test(file)
+  // Nor is a test next to its page (#2184).
+  return !/\/[+_][^/]*$/.test(file) && !TEST_FILE.test(file)
 }
 
 /** @internal clarusjs's own build and server code call this; apps don't. */
@@ -770,6 +773,8 @@ export function createHandler(
     env?: [owner: string, module: string, exports: { default?: unknown; env?: unknown }][]
   } = {},
 ): { fetch(request: Request, platform?: Platform): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; routeBodyLimit(url: string, method: string): Promise<number | undefined>; paths(): Promise<string[]>; prerendered: string[]; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
+  // The views registered just before (the server entry imports them first): this server's, in its requests (#2224)
+  const viewsId = (globalThis as { __clViewsLast?: string }).__clViewsLast
   // Each trusted origin is an exact origin: a host alone, a path or a wildcard would never match, silently (#896).
   for (const t of options.csrf?.trustedOrigins ?? []) {
     let origin: string | undefined
@@ -905,13 +910,14 @@ export function createHandler(
       try {
         const mod = await arounds[key]!()
         if (typeof mod.around !== 'function') throw new Error('it exports no function named around')
-        answer = await timed('around', key.slice(1), () => mod.around!({ ...context, url: context.url }, () => {
+        // thrown or returned, a Response is the answer, as in a guard (#2222)
+        answer = await answered(() => timed('around', key.slice(1), () => mod.around!({ ...context, url: context.url }, () => {
           if (!inside) {
             inside = step(i + 1).then((r) => (given = r))
             inside.catch(() => {}) // a hook that doesn't wait for it: its failure isn't an unhandled rejection
           }
           return inside
-        }))
+        })))
       } catch (err) {
         drop()
         if ((err as Error)?.message?.startsWith(`${key.slice(1)}: `) || failures.has(err as never)) throw err
@@ -1541,8 +1547,15 @@ export function createHandler(
             const refused = refusedWrite(loadFile.slice(1), { POST: m?.POST, csrf: m?.csrf }, request, options, true)
             if (refused) return timed('csrf', loadFile.slice(1), () => refused)
           }
-          const wrapped = await arounded(found.route.file, mode !== 'server' && !perData, { params: found.params, locals, request: pageRequest, cookies, url, platform: platforms.get(request), fetch: fetchFor(request) }, () => answer(request, cookies, locals, visitor, false, true))
-          if (wrapped) return wrapped
+          let inner: Response | undefined
+          const wrapped = await arounded(found.route.file, mode !== 'server' && !perData, { params: found.params, locals, request: pageRequest, cookies, url, platform: platforms.get(request), fetch: fetchFor(request) }, async () => (inner = await answer(request, cookies, locals, visitor, false, true)))
+          if (wrapped) {
+            // A hook's error() gets the site's page for the status, as a guard's does (#2222); HEAD sends no body of its own
+            const sent = wrapped === inner ? wrapped : await errored(wrapped)
+            if (!head || sent === inner) return sent
+            if (sent.body && !sent.body.locked) sent.body.cancel().catch(() => {})
+            return new Response(null, sent)
+          }
         }
       } catch (err) {
         return fail((err as Error).message, err)
@@ -1602,6 +1615,9 @@ export function createHandler(
             if (!shared || !(request.headers.has('cookie') || request.headers.has('authorization'))) cacheControl = value.trim()
             else cacheControl = undefined
           }
+          // waitUntil() in it is refused, as status() and cache() are (#2231)
+          const host = hosts.get(locals)
+          if (host) host.once = once ? found.route.path : undefined
           const run = () => mod.load!({ params: found.params, locals, status: setStatus, cache: setCache, platform: platforms.get(request), fetch: fetchFor(request, !once), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }), ...(posted && { posted }) })
           // Prerendering a client page: its shell's load() is its __data.json's too (prerender asks for both, in that
           // order), so the shell's head and the data describe the same page. The data request takes it. A server (or dev)
@@ -1766,7 +1782,7 @@ export function createHandler(
     if (trace || heardBy) store.set(TRACE, steps)
     const t = performance.now()
     // Each request its own page table (#837 P1): one a load() fetches in process never writes into the outer page's
-    const response = await viewBase.run(base, () => stores.run(store, () => spaces.run(undefined, () => pageData.exit(() => respond(request, platform)))))
+    const response = await viewApp.run(viewsId, () => viewBase.run(base, () => stores.run(store, () => spaces.run(undefined, () => pageData.exit(() => respond(request, platform))))))
     const ms = since(t)
     // #1113: after the answer, not awaited; a copy of the steps, without the dev trace's `answered`.
     if (heardBy) {

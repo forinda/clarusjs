@@ -5,6 +5,7 @@
 // @see https://clarusjs.com/guide/fetching
 import { batch as group, effect, onDispose, state, untrack } from '../runtime/index.ts'
 import { browser } from '../runtime/env.ts'
+import { cache, type Entry } from './entries.ts'
 // Vite's flag: false in a browser build, which drops the server-only code under it (#838); true elsewhere (Node, tests)
 const SSR = (import.meta as { env?: { SSR?: boolean } }).env?.SSR !== false
 import { fillRoute, sitePrefix } from '../runtime/route-path.ts'
@@ -125,8 +126,10 @@ const within = (signal: AbortSignal, ms: number | undefined) => (ms === undefine
 /**
  * A fetcher's answer: a value, a promise of one, or undefined/null/false for "not ready" (a chain still waiting). An
  * async fetcher resolving to undefined is "not ready" too. Signals it reads before its first `await` are tracked.
+ * @stability stable
+ * @see https://clarusjs.com/reference/fetch#resource
  */
-type Fetcher<T> = (ctx: { signal: AbortSignal }) => T | Promise<T> | undefined | null | false
+export type Fetcher<T> = (ctx: { signal: AbortSignal }) => T | Promise<T> | undefined | null | false
 
 /**
  * Runs `fetcher` in the browser and gives its answer as `value`, `loading` and `error`, which update an island's
@@ -151,8 +154,11 @@ type Fetcher<T> = (ctx: { signal: AbortSignal }) => T | Promise<T> | undefined |
  * @see https://clarusjs.com/reference/fetch#resource
  */
 export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {}): Resource<T> {
+  // Made while HTML is rendered (an island rendering a child, render() in clarusjs/testing: #2185), it is the server's
+  // copy: it shows its loading state and fetches nothing; the island's own, once attached, does
+  const live = browser && !(globalThis as { __clRender?: number }).__clRender
   const value = state<T | undefined>(options.initial)
-  const loading = state(!browser && options.initial === undefined)
+  const loading = state(!live && options.initial === undefined)
   // #838: on the server, a key the render seeded (seed() in load(), a loader or <script server>) renders the seed, as
   // the browser starts from it. Looked up from the request answered now on each read, never kept: a resource made
   // during one request (a module first imported then) lives on, and must not show that request's seed to the next.
@@ -173,7 +179,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
   // A 4xx won't change by asking again (408 and 429 may), nor will an abort (#1103)
   const when = retry.when ?? ((e: any) => !/^(4(?!08|29)\d\d|AbortError)$/.test(e?.status ?? e?.name))
 
-  const keyed = browser && !!options.key
+  const keyed = live && !!options.key
   let entry: Entry | undefined // the cache entry this (keyed) resource shows
   let force = 0 // 1, refetch(): a request of its own; 2, interval, focus or online: past a fresh answer, sharing one in flight
   let cancelled = -1 // the entry request (its seq) an abort() left in flight: its answer isn't shown here
@@ -277,7 +283,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
   // Interval, focus and online refetches don't interrupt a run in flight (it's already fresh); only refetch() does.
   // `online` runs on hidden pages too: nothing else would bring a background tab's failed resource back.
   const again = (e?: Event) => { if (!busy && (e?.type == 'online' || document.visibilityState !== 'hidden')) void refetch(2) }
-  if (browser) {
+  if (live) {
     onDispose(dispose)
     // online: on by default (#923·7), but a resource that waits for a first run (onStart: false) isn't started by it
     const { interval, focus, onStart = true, online = onStart } = options.refetch ?? {}
@@ -290,7 +296,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
   // Read inside its own fetcher (a guard on loading, a cursor from value): untracked, or its own writes would rerun it.
   const read = <V>(s: { get(): V }) => (inFetcher ? untrack(s.get) : s.get())
   const refetch = (f: number) => {
-    if (!browser || disposed) return Promise.resolve()
+    if (!live || disposed) return Promise.resolve()
     force = f
     if (stop) tick.set(untrack(tick.get) + 1)
     else stop = effect(run) // the first run of a resource that didn't start on attach
@@ -312,7 +318,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
       loading.set(false)
     },
     // Server: unchanged. Keyed: writes the entry.
-    mutate(v) { if (browser) { if (entry) store(entry, v, ++entry.seq); else { wrote = runs; value.set(v) } } },
+    mutate(v) { if (live) { if (entry) store(entry, v, ++entry.seq); else { wrote = runs; value.set(v) } } },
     async ready() {
       for (let p; p !== pending; ) { p = pending; await p } // until no newer run started meanwhile
       const s = SSR ? seeded() : undefined
@@ -482,15 +488,7 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
 
 // The keyed cache (#287): one entry per key, shared by every resource on the page. In the browser only.
 type User = { keep: number; push(v: unknown, seq: number): void; rerun(): void }
-type Entry = {
-  key: unknown[]; value?: unknown; has: boolean; at: number; invalid: boolean
-  seq: number // bumped by each request, invalidate(), setData() and mutate(): only the newest answer is stored
-  pending?: Promise<unknown>; users: Set<User>; keep?: number; drop?: ReturnType<typeof setTimeout>
-  ac?: AbortController // a resource's request: aborted when no resource waits for it
-  o?: number; b?: [unknown]; k?: boolean // optimistic edits in flight, the value before them, whether one worked (#1106)
-}
 const KEEP = 5 * 60_000
-const cache = new Map<string, Entry>()
 /**
  * A key's hash: JSON with object keys sorted, so { page, q } and { q, page } are one key. Keys are plain values:
  * like JSON, undefined properties drop out, and Maps and Sets are all `{}`.

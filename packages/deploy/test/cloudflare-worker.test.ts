@@ -121,3 +121,17 @@ test('a fetch of its own is refused when the worker starts: the adapter\'s answe
   expect(own.index).toContain("src/worker.ts exports a fetch(): the adapter's answers the site")
   await own.dispose().catch(() => {})
 }, 120_000)
+
+// #2223: a class default export loses its methods in the generated worker's { ...own.default }, and named handler
+// exports are ignored by the runtime: each is refused at build, naming the fix, and when the worker starts
+test('a class default export, or a named scheduled(), is refused at build', async () => {
+  await expect(build({ 'src/worker.ts': 'export default class { async scheduled() {} }' })).rejects.toThrow(
+    "@clarusjs/deploy/cloudflare: src/worker.ts's default export is a class: the generated worker copies an object's handlers (scheduled(), queue()) beside its fetch. Export an object: export default { async scheduled() {} }")
+  await expect(build({ 'src/worker.ts': 'export async function scheduled() {}' })).rejects.toThrow(
+    "@clarusjs/deploy/cloudflare: src/worker.ts exports scheduled() by name: the runtime calls the default export's. Move it into export default { scheduled() {} }")
+}, 120_000)
+
+test('the worker refuses them when it starts too (a module the scan can\'t read)', () => {
+  expect(mf.index).toContain("if (typeof own.default === 'function')")
+  expect(mf.index).toContain("for (const name of ['scheduled', 'queue', 'fetch', 'email', 'tail', 'trace']) if (typeof own[name] === 'function')")
+})

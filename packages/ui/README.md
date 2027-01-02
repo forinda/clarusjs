@@ -193,3 +193,7 @@ That's deliberate: a state such as the focus ring keeps winning over a part's re
 
 - The component gallery, styled and live: https://ui.clarusjs.com/components
 - The parts it styles: https://clarusjs.com/guide/ui-primitives
+
+## Versioning
+
+This package is at 0.x on purpose, outside clarusjs's 1.0 promise: a minor version may change or remove an export, and its release notes say so. See [Stability](https://clarusjs.com/guide/stability#other-packages).
