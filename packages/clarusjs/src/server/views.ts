@@ -9,7 +9,8 @@ import { htmlToText } from './text.ts'
 
 // The site's base (Vite's), for the URL attributes h() writes: the handler sets it.
 // The base h() gives URLs: the handler's own, for the whole request (load() and render; createHandler() keeps it in an
-// AsyncLocalStorage), so two handlers in one process, or overlapping requests, don't mix theirs. Outside a request: '/'.
+// AsyncLocalStorage), so two handlers in one process, or overlapping requests, don't mix theirs. Outside a request:
+// the build's (#2233), else '/'.
 const requestBase = () => (globalThis as { __clViewBase?: { getStore(): string | undefined } }).__clViewBase?.getStore()
 /** @internal createHandler() calls this with its base. */
 type View = { render(props?: object, slots?: Record<string, string>): string | Promise<string> } // async: a <script server> that awaits (#430)
@@ -46,11 +47,25 @@ export function viewName(file: string): string {
   return file.replace(/^.*?\/src\//, '').replace(/\.[^./]+$/, '')
 }
 
-// On globalThis: the bundled server and an app's own `import 'clarusjs/views'` may be two copies of this module.
-const store = globalThis as { __clViews?: Map<string, () => Promise<View>> }
+// Each built server's views (#2224), by an id the build gives (the same across a dev reload, another for another app):
+// its views and their CSS, its base and its site's URL. A request uses its handler's (the one registered before the
+// handler was made); outside one, the only one. On globalThis: the bundled server and an app's own
+// `import 'clarusjs/views'` may be two copies of this module.
+type App = { views: Map<string, () => Promise<View>>; css?: Map<string, () => Promise<string[]>>; base?: string; site?: string }
+const g = globalThis as { __clViewApps?: Map<string, App>; __clViewsLast?: string; __clViewApp?: { getStore(): string | undefined } }
+const apps = () => (g.__clViewApps ??= new Map())
+function app(): App | undefined {
+  const all = apps()
+  const id = g.__clViewApp?.getStore()
+  if (id !== undefined && all.has(id)) return all.get(id)
+  if (all.size > 1) throw new Error(`clarusjs: ${all.size} built servers are loaded in this process, each with its own views: render() outside a request can't tell whose. Render inside a request, or load one server per process`)
+  return all.values().next().value
+}
+// The same, or none when it can't tell: for what has a default (h()'s base)
+const quietApp = () => { try { return app() } catch { return undefined } }
 
 /** Called by the server entry with import.meta.glob('/src/**\/*.tscl') and each engine's views. @internal */
-export function registerViews(files: Registry): void {
+export function registerViews(files: Registry, meta: { id?: string; base?: string; site?: string } = {}): void {
   const views = new Map<string, () => Promise<View>>()
   const from = new Map<string, string>()
   for (const [file, load] of Object.entries(files)) {
@@ -63,7 +78,9 @@ export function registerViews(files: Registry): void {
     from.set(name, file)
     views.set(name, load)
   }
-  store.__clViews = views
+  const id = meta.id ?? ''
+  apps().set(id, { views, base: meta.base, site: meta.site })
+  g.__clViewsLast = id
 }
 
 /**
@@ -120,7 +137,7 @@ export function engineViews(templates: Record<string, string>, engine: EngineRen
  * @see https://clarusjs.com/reference/server#render
  */
 export async function render<N extends ViewName>(name: N, ...[props = {} as ViewProps<N>]: ViewArgs<N>): Promise<string> {
-  const views = store.__clViews
+  const views = app()?.views
   if (!views) throw new Error('clarusjs: no views are registered; render() runs in server code, after the server entry has loaded')
   const load = views.get(name)
   if (!load) throw new Error(`clarusjs: no view "${name}"; views: ${[...views.keys()].sort().join(', ')}`)
@@ -128,10 +145,11 @@ export async function render<N extends ViewName>(name: N, ...[props = {} as View
 }
 
 /** Called by the server entry: each .tscl view's CSS, loaded when it's rendered as a document. @internal */
-export function registerViewStyles(files: Record<string, () => Promise<string[]>>): void {
-  styles.__clViewCss = new Map(Object.entries(files).map(([file, load]) => [viewName(file), load]))
+export function registerViewStyles(files: Record<string, () => Promise<string[]>>, id = g.__clViewsLast ?? ''): void {
+  const own = apps().get(id) ?? { views: new Map() }
+  own.css = new Map(Object.entries(files).map(([file, load]) => [viewName(file), load]))
+  apps().set(id, own)
 }
-const styles = globalThis as { __clViewCss?: Map<string, () => Promise<string[]>> }
 
 /**
  * `renderDocument()`'s options.
@@ -171,7 +189,7 @@ export async function renderDocument<N extends ViewName>(name: N, ...args: [...V
     body = body.slice(0, m.index) + body.slice(m.index + m[0].length)
   }
   // A <style>'s text can't end its element early (the CSS is the app's own, but a string in it could hold `</style`)
-  const css = (await styles.__clViewCss?.get(name)?.())?.filter(Boolean).join('\n').replace(/<\/style/gi, '<\\/style') ?? ''
+  const css = (await app()?.css?.get(name)?.())?.filter(Boolean).join('\n').replace(/<\/style/gi, '<\\/style') ?? ''
   const head = moved + (css ? `<style>${css}</style>` : '')
   const masked = maskRaw(body)
   const html = /<html\b[^>]*>/i.exec(masked)
@@ -199,7 +217,8 @@ export async function renderDocument<N extends ViewName>(name: N, ...args: [...V
  * @see https://clarusjs.com/reference/server#rendertext
  */
 export async function renderText<N extends ViewName>(name: N, ...[props = {} as ViewProps<N>]: ViewArgs<N>): Promise<string> {
-  return htmlToText(await render<N>(name, ...([props] as ViewArgs<N>)))
+  // a root-relative link against the site's URL, where the build knows it (#2237)
+  return htmlToText(await render<N>(name, ...([props] as ViewArgs<N>)), quietApp()?.site)
 }
 
 /**
@@ -252,7 +271,7 @@ async function childrenHtml(children: Children): Promise<string> {
  */
 export async function h<N extends ViewName>(name: N | (string & {}), props: (N extends ViewName ? ViewProps<N> : never) | Record<string, unknown> = {}, children: Children | Record<string, Children> = []): Promise<Html> {
   if (name.includes('/')) {
-    const views = store.__clViews
+    const views = app()?.views
     const load = views?.get(name)
     if (!load) throw new Error(`clarusjs: no view "${name}"${views ? `; views: ${[...views.keys()].sort().join(', ')}` : ' (h() runs in server code, after the server entry has loaded)'}`)
     const named = children && typeof children === 'object' && !Array.isArray(children) && !(children as { [HTML]?: unknown })[HTML] && !(children instanceof Promise)
@@ -272,7 +291,8 @@ export async function h<N extends ViewName>(name: N | (string & {}), props: (N e
   for (const [key, value] of Object.entries(props as Record<string, unknown>)) {
     if (!/^[^\s"'>/=]+$/.test(key)) throw new Error(`h(): "${key}" isn't an attribute name`)
     if (/^on/i.test(key) || key.toLowerCase() === 'srcdoc') throw new Error(`h(): "${key}" can't be set from code (event handlers and srcdoc run code); use a .tscl view`)
-    attrs += attrHtml(key, baseUrl(requestBase() ?? '/', key, value), tag) // a root-relative URL gets the site's base, as in templates
+    // a root-relative URL gets the site's base, as in templates; outside a request, the build's (#2233)
+    attrs += attrHtml(key, baseUrl(requestBase() ?? quietApp()?.base ?? '/', key, value), tag)
   }
   const inner = await childrenHtml(children as Children)
   if (VOID.has(tag) && inner) throw new Error(`h(): <${tag}> can't have children`)

@@ -282,7 +282,10 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
  * render(name, props), with their CSS for renderDocument(). The page server imports it, and so does each of the
  * entries option's files, so a worker renders the same views. @internal
  */
-export function viewsEntry({ root, files, extensions, options }: Pick<EntryContext, 'root' | 'files' | 'extensions' | 'options'>): string {
+export function viewsEntry({ root, files, extensions, options, base = '/' }: Pick<EntryContext, 'root' | 'files' | 'extensions' | 'options'> & { base?: string }): string {
+  // This app's views (#2224): an id from its root (the same across a dev reload, no path in the output), its base for
+  // h() outside a request (#2233), its site's URL for renderText()'s links (#2237)
+  const meta = JSON.stringify({ id: createHash('sha1').update(root).digest('base64url').slice(0, 10), base, ...(options.site?.url ? { site: options.site.url } : {}) })
   const engines = options.engines ?? []
   const engineModule = (m: string) => (m.startsWith('.') ? normalizePath(resolve(root, m)) : isAbsolute(m) ? normalizePath(m) : m)
   const pageDirs = files.folders.filter((f) => !f.api).map((f) => `/${f.dir}`)
@@ -297,7 +300,7 @@ export function viewsEntry({ root, files, extensions, options }: Pick<EntryConte
     // Every view under src/, for render(name, props) in server code. Also exported for apps that import the build.
     // An engine's templates come as text (eager: an include is read while its template renders).
     `registerViews({ ...${mg(['/src/**/*.tscl', ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*.tscl`), ...extensions.slice(1).flatMap((e) => pageDirs.map((d) => `${d}/**/*${e}`))])}` +
-    engines.map((e, i) => `, ...engineViews(${mg(['/src/**/*' + e.extension, ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*${e.extension}`)], "{ query: '?raw', import: 'default', eager: true }")}, __cl_engine${i})`).join('') + ' })\n' +
+    engines.map((e, i) => `, ...engineViews(${mg(['/src/**/*' + e.extension, ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*${e.extension}`)], "{ query: '?raw', import: 'default', eager: true }")}, __cl_engine${i})`).join('') + ` }, ${meta})\n` +
     // Each .tscl view's CSS, for renderDocument() (#2120 P2): a module per view, loaded when it's rendered as a document
     `registerViewStyles(${mg(['/src/**/*.tscl', ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*.tscl`)], "{ query: '?view-css', import: 'default' }")})\n`
   )

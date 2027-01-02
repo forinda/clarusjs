@@ -29,6 +29,8 @@ const unescapeAttr = (value: string) => value.replace(/&(amp|lt|gt|quot|#39);/g,
 const loadedStore = ((globalThis as { __clLoadedStore?: AsyncLocalStorage<Map<string, object>> }).__clLoadedStore ??= new AsyncLocalStorage())
 /** Each request's site base, for h() (server/views.ts): per handler, across awaits. */
 const viewBase = ((globalThis as { __clViewBase?: AsyncLocalStorage<string> }).__clViewBase ??= new AsyncLocalStorage<string>())
+// Which built server's views a request renders (#2224): its handler's, registered before the handler was made
+const viewApp = ((globalThis as { __clViewApp?: AsyncLocalStorage<string | undefined> }).__clViewApp ??= new AsyncLocalStorage<string | undefined>())
 /**
  * Each request's store values (SEC: stores are module-level, so one process serves them to every visitor). Inside a
  * request a store reads and writes its own copy; outside one (module set-up, a timer), the one shared value.
@@ -771,6 +773,8 @@ export function createHandler(
     env?: [owner: string, module: string, exports: { default?: unknown; env?: unknown }][]
   } = {},
 ): { fetch(request: Request, platform?: Platform): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; routeBodyLimit(url: string, method: string): Promise<number | undefined>; paths(): Promise<string[]>; prerendered: string[]; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
+  // The views registered just before (the server entry imports them first): this server's, in its requests (#2224)
+  const viewsId = (globalThis as { __clViewsLast?: string }).__clViewsLast
   // Each trusted origin is an exact origin: a host alone, a path or a wildcard would never match, silently (#896).
   for (const t of options.csrf?.trustedOrigins ?? []) {
     let origin: string | undefined
@@ -1778,7 +1782,7 @@ export function createHandler(
     if (trace || heardBy) store.set(TRACE, steps)
     const t = performance.now()
     // Each request its own page table (#837 P1): one a load() fetches in process never writes into the outer page's
-    const response = await viewBase.run(base, () => stores.run(store, () => spaces.run(undefined, () => pageData.exit(() => respond(request, platform)))))
+    const response = await viewApp.run(viewsId, () => viewBase.run(base, () => stores.run(store, () => spaces.run(undefined, () => pageData.exit(() => respond(request, platform))))))
     const ms = since(t)
     // #1113: after the answer, not awaited; a copy of the steps, without the dev trace's `answered`.
     if (heardBy) {

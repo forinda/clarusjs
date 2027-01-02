@@ -764,7 +764,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (id.startsWith(`\0${PRELOAD}`)) return `export default ${JSON.stringify(id.slice(PRELOAD.length + 1))}\n`
       // The router's entry: router.ts, whose exports (for tests) the built chunk then leaves out.
       if (id === '\0cl-router') return `import ${JSON.stringify(here('../runtime/router'))}`
-      if (id === '\0' + VIEWS_ENTRY) return viewsEntry({ root, files, extensions, options })
+      if (id === '\0' + VIEWS_ENTRY) return viewsEntry({ root, files, extensions, options, base })
       if (id === `\0${VIEWS_ENTRY}?env`) return entryEnvCheck()
       // An entries option's program (#2153): the views registered first (imports run in order), then the file, with
       // its exports (a default one only if it has one: export * leaves it out).
