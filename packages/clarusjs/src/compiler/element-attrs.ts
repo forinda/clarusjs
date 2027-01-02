@@ -128,7 +128,7 @@ export const ARIA: Record<string, string> = {
   ...Object.fromEntries(words('atomic busy disabled modal multiline multiselectable readonly required').map((k) => [k, TF])),
   ...Object.fromEntries(words('expanded hidden selected grabbed').map((k) => [k, TFU])),
   ...Object.fromEntries(words('colcount colindex colspan level posinset rowcount rowindex rowspan setsize valuemax valuemin valuenow').map((k) => [k, 'number | `${number}`'])),
-  ...Object.fromEntries(words('activedescendant braillelabel brailleroledescription colindextext controls describedby description details dropeffect errormessage flowto ' +
+  ...Object.fromEntries(words('actions activedescendant braillelabel brailleroledescription colindextext controls describedby description details dropeffect errormessage flowto ' +
     'keyshortcuts label labelledby owns placeholder relevant roledescription rowindextext valuetext').map((k) => [k, N])),
   checked: TRI, pressed: TRI, current: `${TF} | ${union('page', 'step', 'location', 'date', 'time')}`, haspopup: `${TF} | ${union('menu', 'listbox', 'tree', 'grid', 'dialog')}`,
   invalid: `${TF} | ${union('grammar', 'spelling')}`, live: union('off', 'polite', 'assertive'), autocomplete: union('inline', 'list', 'both', 'none'),
@@ -139,5 +139,5 @@ export const ARIA: Record<string, string> = {
 export const ROLES = words('alert alertdialog application article banner blockquote button caption cell checkbox code columnheader combobox comment complementary contentinfo ' +
   'definition deletion dialog directory document emphasis feed figure form generic grid gridcell group heading img image insertion link list listbox listitem log main mark marquee ' +
   'math menu menubar menuitem menuitemcheckbox menuitemradio meter navigation none note option paragraph presentation progressbar radio radiogroup region row rowgroup rowheader ' +
-  'scrollbar search searchbox separator slider spinbutton status strong subscript suggestion superscript switch tab table tablist tabpanel term textbox time timer toolbar tooltip ' +
+  'scrollbar search searchbox sectionfooter sectionheader separator slider spinbutton status strong subscript suggestion superscript switch tab table tablist tabpanel term textbox time timer toolbar tooltip ' +
   'tree treegrid treeitem')
