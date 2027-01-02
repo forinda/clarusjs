@@ -99,7 +99,16 @@ const SIGNAL_LIBRARIES = /^(@preact\/signals(-core|-react)?|@vue\/reactivity|vue
 // SVG elements a component may hold without an <svg> around them (camelCase ones are skipped by their case).
 // SVG's and MathML Core's elements by name (#2213): a component's root may be one, with its <svg> or <math> in the parent
 const SVG = /^(svg|math|path|g|circle|rect|line|polyline|polygon|ellipse|text|tspan|use|defs|symbol|mask|stop|pattern|marker|image|filter|animate\w*|set|desc|metadata|switch|view|discard|mpath|annotation|maction|merror|mfrac|mi|mmultiscripts|mn|mo|mover|mpadded|mphantom|mprescripts|mroot|mrow|ms|mspace|msqrt|mstyle|msub|msubsup|msup|mtable|mtd|mtext|mtr|munder|munderover|semantics)$/
-const FIELDS = new Set(['input', 'select', 'textarea', 'meter', 'output', 'progress'])
+const FIELDS = new Set(['input', 'select', 'textarea', 'meter', 'output', 'progress', 'button'])
+// What a label can name (#2211, WHATWG §4.10.2): a labelable element, or a custom one (form-associated, maybe); not a
+// hidden input, nor anything in a <template> (inert content)
+function* labelable(nodes: TemplateNode[]): Generator<LintElement> {
+  for (const n of nodes) {
+    if (n.type === 'element') { if (n.tag !== 'template') { yield n; yield* labelable(n.children) } }
+    else yield* elements([n])
+  }
+}
+const labels = (e: LintElement) => (FIELDS.has(e.tag) || e.tag.includes('-')) && !(e.tag === 'input' && e.attrs.some((a) => a.kind === 'static' && a.name.toLowerCase() === 'type' && String(a.value).toLowerCase() === 'hidden'))
 /** Vue, Angular and Svelte attribute syntax (#874): the clarusjs form, or undefined. */
 function foreignSyntax(a: Attr, el: LintElement, component: boolean): string | undefined {
   // Only plain attributes can be another framework's syntax, and Angular's [(ngModel)] (parsed as a model): (bind:x)
@@ -969,9 +978,10 @@ export const lintRules: LintRuleDef[] = [
     name: 'label-field',
     check({ elements: all, components, report }) {
       for (const el of all) {
-        if (el.tag !== 'label' || has(el, 'for')) continue
+        // An empty for names nothing (#2211)
+        if (el.tag !== 'label' || el.attrs.some((a) => a.kind !== 'event' && a.name.toLowerCase() === 'for' && !(a.kind === 'static' && a.value === ''))) continue
         // A component or a slot inside may render the field: given the benefit of the doubt.
-        if (![...elements(el.children)].some((e) => FIELDS.has(e.tag) || components.has(e.tag) || e.tag === 'slot')) {
+        if (![...labelable(el.children)].some((e) => labels(e) || components.has(e.tag) || e.tag === 'slot')) {
           report(el.start, '<label> names no field: put the field inside it, or point to one with for="id"')
         }
       }
