@@ -906,13 +906,14 @@ export function createHandler(
       try {
         const mod = await arounds[key]!()
         if (typeof mod.around !== 'function') throw new Error('it exports no function named around')
-        answer = await timed('around', key.slice(1), () => mod.around!({ ...context, url: context.url }, () => {
+        // thrown or returned, a Response is the answer, as in a guard (#2222)
+        answer = await answered(() => timed('around', key.slice(1), () => mod.around!({ ...context, url: context.url }, () => {
           if (!inside) {
             inside = step(i + 1).then((r) => (given = r))
             inside.catch(() => {}) // a hook that doesn't wait for it: its failure isn't an unhandled rejection
           }
           return inside
-        }))
+        })))
       } catch (err) {
         drop()
         if ((err as Error)?.message?.startsWith(`${key.slice(1)}: `) || failures.has(err as never)) throw err
@@ -1542,8 +1543,15 @@ export function createHandler(
             const refused = refusedWrite(loadFile.slice(1), { POST: m?.POST, csrf: m?.csrf }, request, options, true)
             if (refused) return timed('csrf', loadFile.slice(1), () => refused)
           }
-          const wrapped = await arounded(found.route.file, mode !== 'server' && !perData, { params: found.params, locals, request: pageRequest, cookies, url, platform: platforms.get(request), fetch: fetchFor(request) }, () => answer(request, cookies, locals, visitor, false, true))
-          if (wrapped) return wrapped
+          let inner: Response | undefined
+          const wrapped = await arounded(found.route.file, mode !== 'server' && !perData, { params: found.params, locals, request: pageRequest, cookies, url, platform: platforms.get(request), fetch: fetchFor(request) }, async () => (inner = await answer(request, cookies, locals, visitor, false, true)))
+          if (wrapped) {
+            // A hook's error() gets the site's page for the status, as a guard's does (#2222); HEAD sends no body of its own
+            const sent = wrapped === inner ? wrapped : await errored(wrapped)
+            if (!head || sent === inner) return sent
+            if (sent.body && !sent.body.locked) sent.body.cancel().catch(() => {})
+            return new Response(null, sent)
+          }
         }
       } catch (err) {
         return fail((err as Error).message, err)
