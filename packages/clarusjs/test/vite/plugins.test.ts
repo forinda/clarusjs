@@ -245,3 +245,14 @@ test('devtools.panel: recorded with its plugin; a url off the dev server, a bad 
   await expect(setupPlugins([panel('clarusjs-a', { id: 'db', title: 'A', url: '/__a/' }), panel('clarusjs-b', { id: 'db', title: 'B', url: '/__b/' })], serve, {}))
     .rejects.toThrow("clarusjs: clarusjs-a and clarusjs-b both add the devtools panel 'db'")
 })
+
+// #2227: writeFlatPages() has done nothing new since 0.42 (every build writes the copies): deprecated, and a call says so
+test('#2227: a call to writeFlatPages() warns once that it does nothing', async () => {
+  const root = site({ ...pages, 'src/pages/about.tscl': '<h1>About</h1>' })
+  const warnings: string[] = []
+  const adapter = definePlugin({ name: 'flat', clarusjs: { setup(ctx) { ctx.adapter({ id: 'flat', pages(build) { build.writeFlatPages(); build.writeFlatPages() } }) } } })
+  await (await createBuilder({ root, configFile: false, customLogger: { ...quiet, warn: (m: string) => { warnings.push(m) } }, plugins: [clarusjs({ routes: { '/docs/*': 'server' } }), adapter] })).buildApp()
+  expect(warnings.filter((w) => w.includes('writeFlatPages'))).toEqual([
+    "clarusjs: flat calls writeFlatPages(), which does nothing since 0.42: every build writes each page's <path>.html itself. Take the call out (it's removed in 2.0)",
+  ])
+}, 120_000)

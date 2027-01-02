@@ -45,7 +45,6 @@ export default function cloudflare(options: CloudflareOptions = {}): ClarusPlugi
           // Host files the package step writes in dist/client: Cloudflare reads them; visitors don't get them
           // (.assetsignore keeps the worker out of the assets). _redirects gains the fragment rules.
           hostFiles: ['_worker.js/', '_routes.json', '.assetsignore', '_redirects'],
-          pages: (build) => build.writeFlatPages(),
           package: (build) => writeCloudflareWorker(build.client, build.server.dir, build.serverRoutes, build.base, build.fragments, build.root, build.headersCode(), own),
         })
       },
