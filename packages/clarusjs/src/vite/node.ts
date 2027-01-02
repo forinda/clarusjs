@@ -139,6 +139,13 @@ const BR = { params: { [constants.BROTLI_PARAM_QUALITY]: 5 }, flush: constants.B
 const GZ = { flush: constants.Z_SYNC_FLUSH }
 const packed = { br: promisify(brotliCompress), gzip: promisify(gzip) }
 
+// Marked compressed: a strong ETag made weak (#2230: RFC 9110 wants a strong one to differ per content coding)
+function encoded(res: ServerResponse | Http2ServerResponse, encoding: string): void {
+  res.setHeader('content-encoding', encoding)
+  const etag = res.getHeader('etag')
+  if (typeof etag === 'string' && etag.startsWith('"')) res.setHeader('etag', `W/${etag}`)
+}
+
 /**
  * @internal sendResponse(), the body compressed as `encoding` (clarusjs serve, #2151): a body that's complete at once
  * (a rendered page) with its Content-Length, compressed only from 1 KB; one that streams, chunk by chunk.
@@ -160,9 +167,11 @@ export async function send(res: ServerResponse | Http2ServerResponse, response: 
   const cookies = response.headers.getSetCookie()
   if (cookies.length) res.setHeader('set-cookie', [...before('set-cookie'), ...cookies])
   if (!response.body) {
-    // HEAD (review): what GET would send, compressed; its length isn't known without the body
-    if (encoding && Number(res.getHeader('content-length')) >= 1024) {
-      res.setHeader('content-encoding', encoding)
+    // HEAD (review): what GET would send, compressed. A length under 1 KB isn't; with none, GET's body is taken to be
+    // compressed (#2230). ponytail: a page under 1 KB then says gzip on HEAD only; knowing needs GET's body.
+    const length = res.getHeader('content-length')
+    if (encoding && (length === undefined || Number(length) >= 1024)) {
+      encoded(res, encoding)
       res.removeHeader('content-length')
     }
     return void res.end()
@@ -192,7 +201,7 @@ export async function send(res: ServerResponse | Http2ServerResponse, response: 
     let bytes: Uint8Array = Buffer.concat(chunks)
     if (encoding && bytes.length >= 1024) {
       bytes = await packed[encoding](bytes, encoding === 'br' ? BR : {})
-      res.setHeader('content-encoding', encoding)
+      encoded(res, encoding)
     }
     if (res.getHeader('transfer-encoding') !== undefined) res.removeHeader('transfer-encoding') // never both (a response may name one of its own)
     res.setHeader('content-length', bytes.length)
@@ -200,7 +209,7 @@ export async function send(res: ServerResponse | Http2ServerResponse, response: 
   }
   // Compressed as it streams, a length the response declared isn't the bytes sent
   if (encoding) {
-    res.setHeader('content-encoding', encoding)
+    encoded(res, encoding)
     res.removeHeader('content-length')
   }
   const rest = new ReadableStream<Uint8Array>({
