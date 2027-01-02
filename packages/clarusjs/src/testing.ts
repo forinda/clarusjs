@@ -398,3 +398,26 @@ export async function waitUntilSettled(): Promise<void> {
   if (errors.length === 1) throw errors[0]
   if (errors.length) throw new AggregateError(errors, `waitUntil(): ${errors.length} pieces of work failed`)
 }
+
+/**
+ * Registers the app's views, as a built server does when it loads, so code that renders one by name
+ * (`render('emails/welcome')` from `clarusjs/views`) runs in a test (#2194). Vitest loads them through the clarusjs
+ * plugin in its Vite config; a second call does nothing more. To test one view by itself, import it instead:
+ * `render(await import('./welcome.tscl?render'))`.
+ * @example
+ * ```ts
+ * import { expect, test } from 'vitest'
+ * import { loadViews } from 'clarusjs/testing'
+ * import { sendWelcome } from '../src/lib/mail.ts'
+ * test('the welcome mail greets by name', async () => {
+ *   await loadViews()
+ *   expect((await sendWelcome('Ada')).html).toContain('Ada')
+ * })
+ * ```
+ * @stability stable
+ * @see https://clarusjs.com/guide/testing#views
+ */
+export async function loadViews(): Promise<void> {
+  const views = 'virtual:clarusjs/views' // the module the server entry imports; a string, so tsc doesn't look for it
+  await import(/* @vite-ignore */ views)
+}

@@ -92,6 +92,14 @@ callGuard(mod: object, call?: RouteCall): Promise<Response | undefined>
 
 Calls a `+guard.ts` module for a route in its folder (`route`), for any `method`: its `Response` when it refuses, `undefined` when it lets the request through.
 
+## loadViews() {since=0.48.0}
+
+```ts
+loadViews(): Promise<void>
+```
+
+Registers the app's views, as a built server does when it loads, so `render()`, `renderDocument()` and `renderText()` from `clarusjs/views` find a view by its name in a test. It loads them through the clarusjs plugin in the Vite config Vitest reads; a second call does nothing more. See [Views](/guide/testing#views).
+
 ## waitUntilSettled() {since=0.48.0}
 
 ```ts

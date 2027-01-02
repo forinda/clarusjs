@@ -51,6 +51,7 @@ export function viewName(file: string): string {
 // its views and their CSS, its base and its site's URL. A request uses its handler's (the one registered before the
 // handler was made); outside one, the only one. On globalThis: the bundled server and an app's own
 // `import 'clarusjs/views'` may be two copies of this module.
+const cssSaid = new Set<string>()
 type App = { views: Map<string, () => Promise<View>>; css?: Map<string, () => Promise<string[]>>; base?: string; site?: string }
 const g = globalThis as { __clViewApps?: Map<string, App>; __clViewsLast?: string; __clViewApp?: { getStore(): string | undefined } }
 const apps = () => (g.__clViewApps ??= new Map())
@@ -138,7 +139,7 @@ export function engineViews(templates: Record<string, string>, engine: EngineRen
  */
 export async function render<N extends ViewName>(name: N, ...[props = {} as ViewProps<N>]: ViewArgs<N>): Promise<string> {
   const views = app()?.views
-  if (!views) throw new Error('clarusjs: no views are registered; render() runs in server code, after the server entry has loaded')
+  if (!views) throw new Error("clarusjs: no views are registered; render() runs in server code, after the server entry has loaded. In a test, call loadViews() from 'clarusjs/testing' first")
   const load = views.get(name)
   if (!load) throw new Error(`clarusjs: no view "${name}"; views: ${[...views.keys()].sort().join(', ')}`)
   return (await load()).render(props as object)
@@ -189,7 +190,13 @@ export async function renderDocument<N extends ViewName>(name: N, ...args: [...V
     body = body.slice(0, m.index) + body.slice(m.index + m[0].length)
   }
   // A <style>'s text can't end its element early (the CSS is the app's own, but a string in it could hold `</style`)
-  const css = (await app()?.css?.get(name)?.())?.filter(Boolean).join('\n').replace(/<\/style/gi, '<\\/style') ?? ''
+  const sheets = (await app()?.css?.get(name)?.()) ?? []
+  const css = sheets.filter(Boolean).join('\n').replace(/<\/style/gi, '<\\/style')
+  // Sheets to load, all of them empty: Vitest leaves CSS out unless its config sets css (#2194). Said once per view.
+  if (sheets.length && !css && (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.VITEST && !cssSaid.has(name)) {
+    cssSaid.add(name)
+    console.warn(`clarusjs: renderDocument(): ${name}'s CSS came back empty. In Vitest, set test.css: true in its config to keep it`)
+  }
   const head = moved + (css ? `<style>${css}</style>` : '')
   const masked = maskRaw(body)
   const html = /<html\b[^>]*>/i.exec(masked)

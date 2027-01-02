@@ -119,6 +119,15 @@ To test many routes quickly, without a build, call a page's `load()`, an endpoin
 - **`locals`** is what `handle()` would have put there, such as the signed-in user, typed by your [`Locals`](/reference/server#locals). What the call adds to it (a guard's `locals.nav`) is copied back to the object you pass, whatever answered.
 - **Not covered:** the route table, your `src/server.ts` and the layouts around a page. For the whole pipeline, test the built handler as shown above.
 
+## Views {since=0.48.0}
+
+[`render()`](/reference/server#render) from `clarusjs/views` finds a view by its name in the views a built server registers when it loads. A test isn't a built server, so code that renders a view by name (an email, say) first calls `loadViews()` from `clarusjs/testing`, which registers them through the clarusjs plugin in your Vite config:
+
+<<< ../../../test/guide/src/emails/views.test.ts [src/emails/views.test.ts]
+
+- **One view by itself:** import it (`./welcome-mail.tscl?render`) and [render it](#test-what-a-component-renders), without names.
+- **`renderDocument()`'s `<style>`:** Vitest leaves CSS out unless its config says `css: true`, so a view's CSS comes back empty; clarusjs warns when it does. Set `test: { css: true }` to test it.
+
 ## Test islands in a browser
 
 Pages, navigation, and anything that needs real layout or a real browser are tested in one. Playwright drives a real browser against your built site; `@axe-core/playwright` checks each page for accessibility problems while you're there (see [Accessibility](/guide/accessibility)).

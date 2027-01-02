@@ -16,6 +16,9 @@ export declare function callLoad<M extends object>(mod: M, call?: RouteCall): Pr
 // cleanup
 export declare function cleanup(): void;
 
+// loadViews
+export declare function loadViews(): Promise<void>;
+
 // render
 export declare function render<C extends Renderable>(component: C, { props, slots, options, attach }?: RenderOptions<PropsOf<C>>): Promise<Rendered<PropsOf<C>>>;
 

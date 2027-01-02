@@ -1,0 +1,9 @@
+<script lang="ts">
+  const { name } = defProps<{ name: string }>()
+</script>
+
+<p class="hello">Welcome, {{ name }}</p>
+
+<style>
+  .hello { color: teal; }
+</style>
