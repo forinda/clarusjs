@@ -57,3 +57,17 @@ test("review: paths a tsconfig inherits (extends) fail at the contract, naming i
   })
   await expect(createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ env: './src/env.ts' })] })).rejects.toThrow(/couldn't load the env contract src\/env\.ts \(app\): .*#base\/defaults.*the paths of the project's own tsconfig\.json \(not one it extends\)/s)
 }, 120_000)
+
+// #2228: a tsconfig path for "/*" (root-relative imports) mapped every absolute path, the generated module's and the
+// contract's own, through it: the root was written twice
+test('a "/*" path leaves absolute files alone, and still maps a root-relative import', async () => {
+  const { contractAliases } = await import('../../src/vite/env-contracts.ts')
+  const root = site({
+    'tsconfig.json': JSON.stringify({ compilerOptions: { baseUrl: '.', paths: { '/*': ['./*', './.clarusjs/virtual/*'] } } }),
+    'src/common/defaults.ts': 'export const POOL = 9\n',
+    'src/env.ts': "import { defineEnv, v } from 'clarusjs/env'\nimport { POOL } from '/src/common/defaults.ts'\nexport const env = defineEnv({ server: { T_2129_POOL: v.number().default(POOL) } })",
+  })
+  const [[owner, contract]] = await loadContracts([{ owner: 'app', module: resolve(root, 'src/env.ts') }], root, contractAliases(root, undefined))
+  expect(owner).toBe('app')
+  expect(contract).toBeDefined()
+}, 60_000)
