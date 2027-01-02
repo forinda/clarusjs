@@ -9,8 +9,8 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "rootDirs": [".", ".clarusjs/types"],
+    "rootDirs": [".", ".clarusjs/types", ".clarusjs/virtual"],
     "paths": { "~/*": ["./src/*"] }
   },
-  "include": ["src", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts", ".clarusjs/endpoints.d.ts", ".clarusjs/render.d.ts", ".clarusjs/plugins.d.ts", ".clarusjs/env.d.ts"]
+  "include": ["src", ".clarusjs/virtual", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts", ".clarusjs/endpoints.d.ts", ".clarusjs/render.d.ts", ".clarusjs/plugins.d.ts", ".clarusjs/env.d.ts"]
 }
