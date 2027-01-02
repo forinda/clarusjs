@@ -119,3 +119,33 @@ test('callLoad()\'s data is typed from load()', async () => {
   expectTypeOf(data).toEqualTypeOf<{ name: string } | undefined>()
   expectTypeOf((await callLoad({})).data).toEqualTypeOf<undefined>()
 })
+
+// #2174: a signal on the call becomes the request's, so a test closes the event stream it opened, as a visitor
+// leaving the page does on the server
+test('callEndpoint(): signal reaches request.signal, and aborting it ends an event stream', async () => {
+  let ticks = 0
+  let closed = false
+  const stream = {
+    GET: ({ request }: { request: Request }) => {
+      const encoder = new TextEncoder()
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode('event: hello\ndata: 1\n\n'))
+          const timer = setInterval(() => { ticks++; controller.enqueue(encoder.encode(': tick\n\n')) }, 5)
+          request.signal.addEventListener('abort', () => { clearInterval(timer); closed = true; controller.close() })
+        },
+      })
+      return new Response(body, { headers: { 'content-type': 'text/event-stream' } })
+    },
+  }
+  const stop = new AbortController()
+  const answer = await callEndpoint(stream, { route: '/live', signal: stop.signal })
+  const reader = answer.body!.getReader()
+  const first = new TextDecoder().decode((await reader.read()).value)
+  expect(first).toContain('event: hello')
+  stop.abort()
+  expect(closed).toBe(true)
+  const seen = ticks
+  await new Promise((r) => setTimeout(r, 30))
+  expect(ticks).toBe(seen) // the interval stopped with the stream
+})
