@@ -14,10 +14,10 @@ export const SIDEBAR_SCRIPT = `try{var v=localStorage.getItem(${JSON.stringify(S
  */
 export function toggleSidebar(nav: HTMLElement | null): 'open' | 'collapsed' {
   const root = document.documentElement
-  const current = root.dataset.sidebar ?? nav?.dataset.state ?? 'open'
+  const current = root.dataset['sidebar'] ?? nav?.dataset['state'] ?? 'open'
   const next = current === 'collapsed' ? 'open' : 'collapsed'
-  root.dataset.sidebar = next
-  if (nav) nav.dataset.state = next
+  root.dataset['sidebar'] = next
+  if (nav) nav.dataset['state'] = next
   try { localStorage.setItem(SIDEBAR_KEY, next) } catch {}
   return next
 }

@@ -14,7 +14,7 @@ export function readRows(root: Element): Row[] {
   return [...root.querySelectorAll<HTMLElement>(ROW)].map((r) => {
     const description = r.querySelector('[data-part="option-description"]')?.textContent?.trim()
     const text = [...r.childNodes].filter((n) => !(n instanceof Element && n.matches('[data-part="option-description"]'))).map((n) => n.textContent).join('')
-    return { value: r.dataset.value!, label: r.dataset.label ?? text.replace(/\s+/g, ' ').trim(), ...(description ? { description } : {}), ...(r.hasAttribute('data-disabled') ? { disabled: true } : {}) }
+    return { value: r.dataset['value']!, label: r.dataset['label'] ?? text.replace(/\s+/g, ' ').trim(), ...(description ? { description } : {}), ...(r.hasAttribute('data-disabled') ? { disabled: true } : {}) }
   })
 }
 
@@ -22,7 +22,7 @@ export function readRows(root: Element): Row[] {
 export function syncRows(root: Element, id: string, s: { chosen: readonly string[]; active?: string; shown: string[] }): void {
   const shown = new Set(s.shown)
   for (const r of root.querySelectorAll<HTMLElement>(ROW)) {
-    const v = r.dataset.value!
+    const v = r.dataset['value']!
     r.id = id + '-' + v
     r.setAttribute('role', 'option')
     r.setAttribute('aria-selected', s.chosen.includes(v) ? 'true' : 'false')
@@ -41,4 +41,4 @@ export function syncRows(root: Element, id: string, s: { chosen: readonly string
 }
 
 /** The row value a click landed on, if any. */
-export const rowOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>(ROW)?.dataset.value : undefined)
+export const rowOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>(ROW)?.dataset['value'] : undefined)

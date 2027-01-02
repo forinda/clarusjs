@@ -49,9 +49,9 @@ export function virtualList(viewport: HTMLElement, options: VirtualListOptions):
     // them at once (#912 P6). Taken off a microtask later, so the effects a batch runs once
     // onRange returns see it too, and only if the app hadn't set it itself. The list's own changes in a later task
     // animate; ponytail: one made in the same task as a range change, right after it, swaps at once too.
-    const own = viewport.dataset.clStill
-    viewport.dataset.clStill = ''
-    try { onRange(range) } finally { own ?? queueMicrotask(() => delete viewport.dataset.clStill) }
+    const own = viewport.dataset['clStill']
+    viewport.dataset['clStill'] = ''
+    try { onRange(range) } finally { own ?? queueMicrotask(() => delete viewport.dataset['clStill']) }
     // The rows it renders, measured once they're in
     // and the ones recycled out no longer watched (#2043)
     requestAnimationFrame(() => {
@@ -62,7 +62,7 @@ export function virtualList(viewport: HTMLElement, options: VirtualListOptions):
   const rows = new Set<Element>()
   // The rows' sizes, and the viewport's own (#2043): grown or shrunk, the range follows
   const measure = new ResizeObserver((entries) => {
-    for (const e of entries) { const row = e.target as HTMLElement; if (row.dataset.index && row.offsetHeight) sizes.set(Number(row.dataset.index), row.offsetHeight) }
+    for (const e of entries) { const row = e.target as HTMLElement; if (row.dataset['index'] && row.offsetHeight) sizes.set(Number(row.dataset['index']), row.offsetHeight) }
     update()
   })
   measure.observe(viewport)
@@ -75,9 +75,9 @@ export function virtualList(viewport: HTMLElement, options: VirtualListOptions):
     const step = STEP[event.key]
     const t = event.target as HTMLElement
     // the list's or a row's keys: a field (or anything else) inside a row keeps its own (#843)
-    if (!step || !n || (t !== viewport && !t.dataset.index)) return
+    if (!step || !n || (t !== viewport && !t.dataset['index'])) return
     event.preventDefault()
-    const i = Math.max(0, Math.min(n - 1, step(t.dataset.index ? Number(t.dataset.index) : focused, Math.max(1, Math.floor(viewport.clientHeight / size)))))
+    const i = Math.max(0, Math.min(n - 1, step(t.dataset['index'] ? Number(t.dataset['index']) : focused, Math.max(1, Math.floor(viewport.clientHeight / size)))))
     const y = sum(0, i)
     if (y < viewport.scrollTop) viewport.scrollTop = y
     else if (y + at(i) > viewport.scrollTop + viewport.clientHeight) viewport.scrollTop = y + at(i) - viewport.clientHeight
@@ -87,7 +87,7 @@ export function virtualList(viewport: HTMLElement, options: VirtualListOptions):
   }
   const focusin = (event: FocusEvent) => {
     const row = (event.target as Element).closest('[data-index]') as HTMLElement | null
-    if (row) focused = Number(row.dataset.index)
+    if (row) focused = Number(row.dataset['index'])
   }
   const on: [string, (event: any) => void][] = [['scroll', update], ['keydown', key_], ['focusin', focusin]]
   for (const [type, fn] of on) viewport.addEventListener(type, fn)

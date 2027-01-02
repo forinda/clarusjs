@@ -53,7 +53,7 @@ export function tooltipTrigger(el: HTMLElement, options: TooltipTriggerOptions):
     if (!shown?.matches(':popover-open')) return
     shown.hidePopover()
     shown = null // closed: shown again by another trigger of it, it's that one's to close (#2040 review)
-    if (g) g.until = Date.now() + (Number(group!.dataset.tooltipGroup) || 300)
+    if (g) g.until = Date.now() + (Number(group!.dataset['tooltipGroup']) || 300)
   }
   // Warm: one of the group's tooltips open, or one closed less than the skip delay ago
   const enter = () => later(open, g && (g.until > Date.now() || [...g.tips].some((t) => t.matches(':popover-open'))) ? 0 : delay)
