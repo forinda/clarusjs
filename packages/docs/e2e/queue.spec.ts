@@ -21,7 +21,9 @@ test("#838: queued saves arrive in order, survive a failure, and stop on Cancel;
   await expect(demo.locator('[data-part="title"]')).toHaveText('Title: Third')
   // Cancel: the running save and the waiting one never arrive. The page's clock stops here (#2165): on a busy runner
   // the first save's 250 ms could pass before Cancel lands, and it would arrive. Time moves on only after the click.
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000)) // ahead of now; no timer is pending yet
+  // Well ahead of now, as the clock runs on between reading it and pausing (a busy runner can take seconds there);
+  // no save is pending yet, so the jump finishes nothing early
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 60_000))
   await save('First').click(); await save('Second').click()
   await demo.getByRole('button', { name: 'Cancel' }).click()
   await page.clock.runFor(700) // well past both saves' delays
