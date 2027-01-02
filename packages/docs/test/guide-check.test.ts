@@ -30,6 +30,12 @@ test('getting started\'s tsconfig is the one shown, and tsc passes with it', () 
   spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', cli, 'check', dir], { encoding: 'utf8' }) // writes .clarusjs/
   const tsc = spawnSync(process.execPath, [resolve(import.meta.dirname, '../node_modules/typescript/bin/tsc'), '-p', dir], { encoding: 'utf8' })
   // Plain tsc doesn't know a bare .tscl import (/guide/type-checking: clarusjs check resolves those): the only error allowed
-  const errors = `${tsc.stdout}${tsc.stderr}`.split('\n').filter((l) => l.includes('error TS') && !/TS2307: Cannot find module '\.\/index\.tscl'/.test(l))
-  expect(errors).toEqual([])
+  // tsc ran (#2173 review: a launch that fails prints no diagnostic), and failed only on that import if at all
+  expect(tsc.error).toBeUndefined()
+  expect(tsc.signal).toBeNull()
+  const lines = `${tsc.stdout}${tsc.stderr}`.split('\n')
+  const allowed = lines.filter((l) => /error TS2307: Cannot find module '\.\/index\.tscl'/.test(l))
+  expect(lines.filter((l) => l.includes('error TS') && !allowed.includes(l))).toEqual([])
+  if (tsc.status !== 0) expect(allowed.length).toBeGreaterThan(0)
+  expect(lines.filter((l) => l.trim() && !allowed.includes(l))).toEqual([]) // nothing else printed (a crash, a missing compiler)
 }, 60_000)

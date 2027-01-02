@@ -175,10 +175,14 @@ export function envTable(list: [owner: string, contract: EnvContract<any, any>][
 export function envDeclared(list: [owner: string, contract: EnvContract<any, any>][]): { server: Record<string, boolean>; browser: Record<string, boolean> } | undefined {
   let table: EnvContract['contract']
   try { table = envTable(list) } catch { return undefined }
+  // A schema may throw on undefined, or (async) reject: either is required, and a rejection is consumed (#2173 review)
   const required = (entry: EnvEntry) => {
     if (entry === true) return true
-    const r = entry['~standard'].validate(undefined)
-    return r instanceof Promise || !!(r as { issues?: unknown }).issues
+    try {
+      const r = entry['~standard'].validate(undefined)
+      if (r instanceof Promise) { r.catch(() => {}); return true }
+      return !!(r as { issues?: unknown }).issues
+    } catch { return true }
   }
   const side = (entries: Record<string, EnvEntry>) => Object.fromEntries(Object.entries(entries).map(([k, e]) => [k, required(e)]))
   return { server: side(table.server), browser: side(table.browser) }

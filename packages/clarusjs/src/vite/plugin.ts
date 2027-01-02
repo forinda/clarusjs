@@ -42,7 +42,7 @@ export { packageOf } from './build.ts'
 /** Newest commit time (unix seconds) of every file under a folder, from one `git log` (themes use it for "last updated"). */
 export { gitDates } from './sitemap.ts'
 import { loadServerEnv, releaseServerEnv, writeEnvTypes, writePluginTypes, type EnvOption } from './env.ts'
-import { checkContracts, loadContracts } from './env-contracts.ts'
+import { checkContracts, contractAliases, loadContracts } from './env-contracts.ts'
 import { pluginReport } from './plugin-report.ts'
 import { envDeclared, type EnvContract } from '../env.ts'
 import { projectAliases, type Alias } from './aliases.ts'
@@ -418,9 +418,6 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       // The built-in ~/ only when the project maps ~ nowhere, its Vite config included (#2096).
       const own = projectAliases(projectRoot).filter((a) => !a.builtin || aliases.some((x) => x.builtin)).map((a) => ({ find: new RegExp(`^${escape(a.find)}${a.exact ? '$' : a.find.endsWith('/') ? '' : '(?=/|$)'}`), replacement: a.replacement }))
-      // The contracts resolve the app's own aliases, no more (#2129 review): Vite's tsconfig resolver would follow an
-      // extends chain the app's imports don't
-      const aliasList = (a: unknown) => (Array.isArray(a) ? a : a && typeof a === 'object' ? Object.entries(a).map(([find, replacement]) => ({ find, replacement })) : [])
       const config: UserConfig = {
         appType: 'custom',
         resolve: {
@@ -444,7 +441,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const browserVars = { ...Object.fromEntries(Object.entries(process.env).filter(([k, v]) => v !== undefined && prefixes.some((p) => k.startsWith(p))) as [string, string][]), ...envFiles }
       // The env contracts (the app's, then each plugin's), loaded once, checked against this environment.
       // A module that fails to load (a syntax error) is reported as a problem (dev warns) and loaded again next time.
-      contracts ??= loadContracts([...(envModule ? [{ owner: 'app', module: real(resolve(projectRoot, envModule)) }] : []), ...(pluginState.envs ?? [])], projectRoot, [...own, ...aliasList(userConfig.resolve?.alias)])
+      contracts ??= loadContracts([...(envModule ? [{ owner: 'app', module: real(resolve(projectRoot, envModule)) }] : []), ...(pluginState.envs ?? [])], projectRoot, contractAliases(projectRoot, userConfig.resolve?.alias))
         .catch((e) => { contracts = undefined; throw e })
       // The .env files' server variables reach process.env first, so the contracts see them; the browser side sees
       // only what Vite sends the browser (its prefixes).

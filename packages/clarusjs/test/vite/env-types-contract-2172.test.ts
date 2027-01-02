@@ -66,3 +66,39 @@ test('clarusjs check writes the contract\'s names', () => {
   spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', cli, 'check', root, '--json'], { encoding: 'utf8', timeout: 60_000 })
   expected(types())
 }, 60_000)
+
+// #2173 review: the required-or-not probe passes undefined to each schema; one may throw, or (async) reject
+test('a schema that throws or rejects on undefined counts as required, with no crash and no unhandled rejection', async () => {
+  const { defineEnv } = await import('../../src/env.ts')
+  const { envDeclared } = await import('../../src/env.ts')
+  const schema = (validate: (v: unknown) => unknown) => ({ '~standard': { version: 1 as const, vendor: 'test', validate } })
+  const rejected: unknown[] = []
+  const onRejection = (e: unknown) => rejected.push(e)
+  process.on('unhandledRejection', onRejection)
+  try {
+    const c = defineEnv({ server: {
+      THROWS: schema((v) => { if (v === undefined) throw new Error('boom'); return { value: v } }) as never,
+      REJECTS: schema((v) => (v === undefined ? Promise.reject(new Error('async boom')) : { value: v })) as never,
+    } })
+    expect(envDeclared([['app', c]])).toEqual({ server: { THROWS: true, REJECTS: true }, browser: {} })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(rejected).toEqual([])
+  } finally { process.off('unhandledRejection', onRejection) }
+})
+
+test('a name that isn\'t an identifier is quoted, so env.d.ts stays valid TypeScript', async () => {
+  const { writeEnvTypes } = await import('../../src/vite/env.ts')
+  root = mkdtempSync(resolve(tmpdir(), 'clarus-2172-'))
+  writeEnvTypes(root, './src/env.ts', { server: { 'API-URL': true, API_KEY: false }, browser: { 'VITE_A.B': true } })
+  expect(types()).toContain('    readonly "API-URL": string\n    readonly API_KEY?: string\n')
+  expect(types()).toContain('  readonly "VITE_A.B": string\n')
+})
+
+test('clarusjs check loads the contract with the app\'s tsconfig paths, as the build does', () => {
+  app("import clarusjs from 'clarusjs/vite'\nexport default { plugins: [clarusjs({ env: './src/env.ts' })] }\n")
+  writeFileSync(resolve(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { paths: { '@/*': ['./src/*'] } } }))
+  writeFileSync(resolve(root, 'src/defaults.ts'), 'export const port = 5\n')
+  writeFileSync(resolve(root, 'src/env.ts'), `import { port } from '@/defaults'\n${CONTRACT.replace('v.number().default(5)', 'v.number().default(port)')}`)
+  spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', cli, 'check', root, '--json'], { encoding: 'utf8', timeout: 60_000 })
+  expected(types())
+}, 60_000)

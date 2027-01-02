@@ -5,9 +5,22 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import { runnerImport, type AliasOptions } from 'vite'
+import { projectAliases } from './aliases.ts'
 import { contractOf, envTable, parseEnv, type EnvContract } from '../env.ts'
 
 export type ContractModule = { owner: string; module: string }
+
+/**
+ * The aliases a contract resolves, the app's own and no more (#2129 review): its tsconfig paths (the built-in ~/ only
+ * when the project maps ~ nowhere, #2096) and resolve.alias. The build and clarusjs check pass the same (#2173 review).
+ */
+export function contractAliases(root: string, resolveAlias: unknown): { find: string | RegExp; replacement: string }[] {
+  const all = projectAliases(root, resolveAlias as never)
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const own = projectAliases(root).filter((a) => !a.builtin || all.some((x) => x.builtin)).map((a) => ({ find: new RegExp(`^${escape(a.find)}${a.exact ? '$' : a.find.endsWith('/') ? '' : '(?=/|$)'}`), replacement: a.replacement }))
+  const list = Array.isArray(resolveAlias) ? resolveAlias : resolveAlias && typeof resolveAlias === 'object' ? Object.entries(resolveAlias).map(([find, replacement]) => ({ find, replacement: String(replacement) })) : []
+  return [...own, ...list]
+}
 
 /**
  * Each module's contract, with its owner. One module imports them all, run once: a contract the app extends and its

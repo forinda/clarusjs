@@ -7,7 +7,7 @@ import { setupPlugins, type PluginState } from '../plugin.ts'
 import { mergeOptions } from '../vite/merge-options.ts'
 import { owners } from '../server/provide.ts'
 import { envDeclared, envTable } from '../env.ts'
-import { loadContracts } from '../vite/env-contracts.ts'
+import { contractAliases, loadContracts } from '../vite/env-contracts.ts'
 import type { ClarusOptions } from '../vite/options.ts'
 import type { ModeTable } from '../server/modes.ts'
 import type { Folder } from '../server/folders.ts'
@@ -39,7 +39,7 @@ const configName = (root: string, file: string) => {
 // What a build would fail on that check can see now: a key two plugins provide, an env variable declared two ways (the
 // app's contract first, as the build loads them). Maker modules are imported for their keys: their makers are lazy,
 // but their top-level code runs. One that fails to load here (browser code) is left to the build.
-async function clashes(state: PluginState, root: string, appEnv: unknown, declared: { value?: Project['envDeclared'] } = {}): Promise<string[]> {
+async function clashes(state: PluginState, root: string, appEnv: unknown, resolveAlias: unknown, declared: { value?: Project['envDeclared'] } = {}): Promise<string[]> {
   const { runnerImport } = await import('vite')
   const problems: string[] = []
   const load = async (module: string) => {
@@ -57,7 +57,7 @@ async function clashes(state: PluginState, root: string, appEnv: unknown, declar
   const envs = [...(typeof appEnv === 'string' ? [{ owner: 'app', module: resolve(root, appEnv) }] : []), ...(state.envs ?? [])]
   if (envs.length) {
     try {
-      const contracts = await loadContracts(envs, root)
+      const contracts = await loadContracts(envs, root, contractAliases(root, resolveAlias)) // the build's aliases (#2173 review)
       envTable(contracts)
       declared.value = envDeclared(contracts) // for .clarusjs/env.d.ts, as the build writes it (#2172)
     } catch (e) { problems.push((e as Error).message) }
@@ -107,7 +107,7 @@ export async function loadProject(root: string, { clashes: find = false } = {}):
     try { own = mergeOptions(own, state.extensions) } catch (e) { found.push((e as Error).message) }
   }
   const declared: { value?: Project['envDeclared'] } = {}
-  if (find && plugin) found.push(...await clashes(state, resolve(root, loaded.config.root ?? '.'), api?.envModule, declared))
+  if (find && plugin) found.push(...await clashes(state, resolve(root, loaded.config.root ?? '.'), api?.envModule, loaded.config.resolve?.alias, declared))
   const problems = find && plugin ? found.map((message) => ({ file: configName(root, loaded.path), message })) : undefined
   return { ...(problems ? { problems } : {}), ...(declared.value ? { envDeclared: declared.value } : {}), sources: own.sources ?? [], engineExtensions: (own.engines ?? []).map((e) => e.extension), entries: own.entries && Object.fromEntries(Object.entries(own.entries).map(([name, file]) => [name, typeof file === 'string' && file ? resolve(root, loaded.config.root ?? '.', file) : file])), viteAliases: loaded.config.resolve?.alias, lint: api?.lint, lintRules: own.lintRules ?? [], components: own.components, env: own.env as Project['env'], envPrefix: loaded.config.envPrefix, outDir: loaded.config.build?.outDir ? resolve(root, loaded.config.root ?? '.', loaded.config.build.outDir) : undefined, routes: own.routes, folders: api?.folders, layouts: own.layouts as Project['layouts'], provides: state.provides, setupError, ...(plugin ? { noEffect: { configFile: configName(root, loaded.path), headers: (own as { headers?: Record<string, unknown> | false }).headers, publicDir: loaded.config.publicDir === false ? undefined : resolve(root, loaded.config.root ?? '.', loaded.config.publicDir ?? 'public'), assetsDir: loaded.config.build?.assetsDir, siteUrl: (own as { site?: { url?: string } }).site?.url } } : {}) }
 }
