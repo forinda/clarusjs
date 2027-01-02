@@ -165,7 +165,7 @@ import { from } from 'clarusjs/interop'
 from<T>(source: Source<T>, options?: { get?(): T; set?(value: T): void; initial?: T }): Signal<T>
 ```
 
-Turns a store from another library into a signal, for `shared()`: `let n = shared(from(store, { get, set }))`. `source` is an object with `subscribe(listener)` that returns a stop function or `{ unsubscribe }`, or a function `(set) => stop`. See [External stores](/guide/external-stores) for each library.
+Turns a store from another library into a signal, for `shared()`: `let n = shared(from(store, { get, set }))`. `source` is an object with `subscribe(listener)` that returns a stop function or `{ unsubscribe }` (the type `Unsubscribe` {since=0.48.0}), or a function `(set) => stop`. See [External stores](/guide/external-stores) for each library.
 
 - `get()` reads the store's value: when `from()` is called, and on each change (whatever the store passes its listeners).
 - `set(value)` writes to the store; the signal then takes what `get()` reads. Without `set`, a write changes the signal only, until the store's next change.

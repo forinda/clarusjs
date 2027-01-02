@@ -744,6 +744,8 @@ The type of a folder's `+around.ts` `around` export: it runs around every page (
 render(name: string, props?: object): Promise<string>
 ```
 
+Its `props` are typed per view, by `ViewArgs<N>` {since=0.48.0}: optional when the view requires none.
+
 From `clarusjs/views`. Renders a view (any `.tscl` under `src/`) to an HTML string, in server code: a `load()`, an endpoint, or a script importing the built server.
 
 ### Parameters
