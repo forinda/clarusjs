@@ -5,6 +5,7 @@
 import { attachAll } from './runtime/loader.ts'
 import { createHandler, type Locals } from './server/handler.ts'
 import { settled } from './server/wait-until.ts'
+import { cache } from './fetch/entries.ts'
 
 /** A component's server side, as `import * as x from './x.tscl?render'` gives it in a DOM-environment test. */
 type Renderable = { render(props?: object, slots?: object, options?: object): string | Promise<string> }
@@ -150,8 +151,8 @@ export async function render<C extends Renderable>(component: C, { props = {} as
 }
 
 /**
- * Unmounts everything `render()` mounted: call it after each test (`afterEach(cleanup)`), so tests don't leak into
- * each other.
+ * Unmounts everything `render()` mounted and empties `clarusjs/fetch`'s keyed cache: call it after each test
+ * (`afterEach(cleanup)`), so tests don't leak into each other. Stores keep their values: reset them in a `beforeEach`.
  * @example
  * ```ts
  * import { afterEach } from 'vitest'
@@ -163,6 +164,9 @@ export async function render<C extends Renderable>(component: C, { props = {} as
  */
 export function cleanup(): void {
   for (const unmount of [...mounted]) unmount()
+  // clarusjs/fetch's keyed cache (#2198): the next test fetches with its own stubs. Its requests stop, its timers too.
+  for (const e of cache.values()) { e.ac?.abort(); clearTimeout(e.drop) }
+  cache.clear()
 }
 
 /**

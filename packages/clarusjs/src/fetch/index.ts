@@ -5,6 +5,7 @@
 // @see https://clarusjs.com/guide/fetching
 import { batch as group, effect, onDispose, state, untrack } from '../runtime/index.ts'
 import { browser } from '../runtime/env.ts'
+import { cache, type Entry } from './entries.ts'
 // Vite's flag: false in a browser build, which drops the server-only code under it (#838); true elsewhere (Node, tests)
 const SSR = (import.meta as { env?: { SSR?: boolean } }).env?.SSR !== false
 import { fillRoute, sitePrefix } from '../runtime/route-path.ts'
@@ -485,15 +486,7 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
 
 // The keyed cache (#287): one entry per key, shared by every resource on the page. In the browser only.
 type User = { keep: number; push(v: unknown, seq: number): void; rerun(): void }
-type Entry = {
-  key: unknown[]; value?: unknown; has: boolean; at: number; invalid: boolean
-  seq: number // bumped by each request, invalidate(), setData() and mutate(): only the newest answer is stored
-  pending?: Promise<unknown>; users: Set<User>; keep?: number; drop?: ReturnType<typeof setTimeout>
-  ac?: AbortController // a resource's request: aborted when no resource waits for it
-  o?: number; b?: [unknown]; k?: boolean // optimistic edits in flight, the value before them, whether one worked (#1106)
-}
 const KEEP = 5 * 60_000
-const cache = new Map<string, Entry>()
 /**
  * A key's hash: JSON with object keys sorted, so { page, q } and { q, page } are one key. Keys are plain values:
  * like JSON, undefined properties drop out, and Maps and Sets are all `{}`.
