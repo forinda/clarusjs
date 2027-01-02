@@ -305,8 +305,13 @@ const NOT_HTML = words('svg math script style textarea title xmp iframe noembed 
 function htmlNesting({ source, parsed, components, report }: LintContext): void {
   const line = (at: number) => source.slice(0, at).split('\n').length
   const at = (el: LintElement) => `<${el.tag}> (line ${line(el.start)})`
-  // Components and custom elements: what they render, and where, is theirs.
+  // Components and custom elements: what they render, and where, is theirs. ponytail (#2208): a custom element's
+  // children are parsed as HTML, but a kebab tag may be a component lint can't see (one resolved from src/components
+  // with no @import), whose children are slot content; walking them needs the resolved component list passed in.
   const opaque = (tag: string) => tag.includes('-') || /[A-Z]/.test(tag) || components.has(tag)
+  // The open element the parser closes at `el`, once reported: no longer open for what follows (#2218)
+  let closed: LintElement | undefined
+  const closing = (open: LintElement | undefined) => { closed = open; return open }
   // block: whether an @if, @for or @await stands between the element and its parent.
   const check = (el: LintElement, stack: LintElement[], block: boolean): string | undefined => {
     const t = el.tag
@@ -336,38 +341,63 @@ function htmlNesting({ source, parsed, components, report }: LintContext): void 
     const table = parent && TABLE_KIDS[parent.tag]
     if (table && !table.kids.has(t)) return `${at(el)} inside ${at(parent)}: the browser moves it out of the table, to just before it. ${table.only}`
     if (CLOSES_P.has(t)) {
-      const p = up((x) => x === 'p', (x) => SCOPE.has(x) || x === 'button')
+      const p = closing(up((x) => x === 'p', (x) => SCOPE.has(x) || x === 'button'))
       if (p) return `${at(el)} inside ${at(p)}: the browser closes the <p> before the <${t}>, so the <${t}> and what follows end up after it (and the </p> adds an empty <p>). Make the outer element a <div>`
     }
     if (t === 'a') {
-      const a = up((x) => x === 'a', (x) => MARKERS.has(x))
+      const a = closing(up((x) => x === 'a', (x) => MARKERS.has(x)))
       if (a) return `${at(el)} inside ${at(a)}: links can't nest, so the browser closes the outer <a> before the inner one. Move the inner link out`
     }
     if (t === 'button') {
-      const b = up((x) => x === 'button', (x) => SCOPE.has(x))
+      const b = closing(up((x) => x === 'button', (x) => SCOPE.has(x)))
       if (b) return `${at(el)} inside ${at(b)}: buttons can't nest, so the browser closes the outer <button> before the inner one. Move the inner button out`
     }
     if (t === 'form') {
       const f = up((x) => x === 'form', () => false)
       if (f) return `${at(el)} inside ${at(f)}: forms can't nest, so the browser ignores the inner <form> tag: its fields belong to the outer form, and its attributes (action, method) and events are lost`
     }
-    if (/^h[1-6]$/.test(t) && parent && /^h[1-6]$/.test(parent.tag)) return `${at(el)} inside ${at(parent)}: the browser closes the <${parent.tag}> before the <${t}>, so they become siblings`
+    if (/^h[1-6]$/.test(t) && parent && /^h[1-6]$/.test(parent.tag) && closing(parent)) return `${at(el)} inside ${at(parent)}: the browser closes the <${parent.tag}> before the <${t}>, so they become siblings`
     const item = t === 'li' ? ['li'] : t === 'dd' || t === 'dt' ? ['dd', 'dt'] : undefined
     if (item) {
-      const open = up((x) => item.includes(x), (x) => SPECIAL.has(x) && x !== 'address' && x !== 'div' && x !== 'p')
+      const open = closing(up((x) => item.includes(x), (x) => SPECIAL.has(x) && x !== 'address' && x !== 'div' && x !== 'p'))
       if (open) return `${at(el)} inside ${at(open)} with no list between: the browser closes the ${open.tag === t ? `outer <${t}> before the inner one` : `<${open.tag}> before the <${t}>`}, so they become siblings. Put a ${t === 'li' ? '<ul> or <ol>' : '<dl>'} around the inner one`
     }
+    // #2208: a <select>, <input> or <textarea> inside a <select> closes it; an <option> closes the one it's in; so
+    // does a <nobr> an open <nobr> (§13.2.6.4.7)
+    if (t === 'select' || t === 'input' || t === 'textarea') {
+      const sel = closing(up((x) => x === 'select', (x) => SCOPE.has(x)))
+      if (sel) return t === 'select'
+        ? `${at(el)} inside ${at(sel)}: selects can't nest, so the browser closes the outer <select> before the inner one. Move the inner one out`
+        : `${at(el)} inside ${at(sel)}: the browser closes the <select> before the <${t}>, so the <${t}> ends up after it. Move it out of the <select>`
+    }
+    if (t === 'option' && parent?.tag === 'option' && closing(parent)) return `${at(el)} inside ${at(parent)}: the browser closes the outer <option> before the inner one, so they become siblings. Close the first <option> before the next`
+    if (t === 'nobr') {
+      const nobr = closing(up((x) => x === 'nobr', (x) => SCOPE.has(x)))
+      if (nobr) return `${at(el)} inside ${at(nobr)}: the browser closes the outer <nobr> before the inner one. Move the inner one out`
+    }
   }
-  const walk = (nodes: TemplateNode[], stack: LintElement[], block = false): void => {
+  const walk = (nodes: TemplateNode[], open: LintElement[], block = false): void => {
+    let stack = open
     for (const n of nodes) {
+      const table = stack.at(-1) && TABLE_KIDS[stack.at(-1)!.tag]
+      // #2208: text and holes straight in a table part are "foster parented" out of the table (an island's markers
+      // are left empty where they were)
+      if (table && (n.type === 'expr' || n.type === 'raw' || (n.type === 'text' && n.value.trim()))) {
+        const what = n.type === 'text' ? `Text "${n.value.trim().slice(0, 24)}"` : '{{ }}'
+        const into = stack.at(-1)!.tag === 'table' ? '<td>, <th> or <caption>' : '<td> or <th>'
+        report(n.start, `${what} straight inside ${at(stack.at(-1)!)}: the browser moves ${n.type === 'text' ? 'it' : 'what it writes'} out of the table, to just before it. Put it in a ${into}`)
+      }
       if (n.type === 'if') for (const b of ifBranches(n)) walk(b.children, stack, true)
       else if (n.type === 'for') { walk(n.children, stack, true); if (n.empty) walk(n.empty, stack, true) }
       else if (n.type === 'await') for (const kids of awaitLists(n)) walk(kids, stack, true)
       else if (n.type === 'element' && !opaque(n.tag)) {
         // <slot> fallback content and a <fragment>'s children render in their place.
         if (n.tag === 'slot' || n.tag === 'fragment') { walk(n.children, stack, block); continue }
+        closed = undefined
         const message = check(n, stack, block)
         if (message) report(n.start, message)
+        // What the parser closed is closed for the rest (#2218): one report for one cause
+        if (message && closed) stack = stack.slice(0, stack.indexOf(closed))
         // A <template>'s content is parsed on its own, as if at the top.
         if (n.tag === 'template') walk(n.children, [])
         else if (!NOT_HTML.has(n.tag)) walk(n.children, [...stack, n])
