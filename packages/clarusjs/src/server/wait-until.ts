@@ -3,7 +3,8 @@ import type { Locals, Platform } from './handler.ts'
 import { currentLocals } from './provide.ts'
 
 type Keeper = { waitUntil?(promise: Promise<unknown>): void }
-type Host = { platform?: Platform; report(error: unknown): Promise<void> }
+// once: the route whose load() runs now, when it's built once (#2231)
+type Host = { platform?: Platform; report(error: unknown): Promise<void>; once?: string }
 // On globalThis: clarusjs/server may be loaded twice (the app's import and the server entry's): the copy an endpoint
 // calls finds what the handler's copy set, and clarusjs serve waits for all of it.
 const g = globalThis as { __clWork?: Set<Promise<void>>; __clHosts?: WeakMap<Locals, Host>; __clWorkFailed?: unknown[] }
@@ -27,6 +28,7 @@ export function waitUntil(promise: Promise<unknown>): void {
   if (typeof (promise as { then?: unknown } | null)?.then !== 'function') throw new TypeError(`waitUntil(): a Promise, not ${promise === null ? 'null' : typeof promise}`)
   const locals = currentLocals()
   const host = locals && hosts.get(locals)
+  if (host?.once) throw new Error(`${host.once} calls waitUntil(), but static and client routes are built once: the work would run once, at build, never per visit. Make it 'server' (routes in vite.config.ts), or do the work in the build`)
   const kept: Promise<void> = Promise.resolve(promise)
     .then(() => {}, async (err) => {
       console.error('[clarusjs] waitUntil(): the work failed', err)

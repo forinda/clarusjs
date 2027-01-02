@@ -1611,6 +1611,9 @@ export function createHandler(
             if (!shared || !(request.headers.has('cookie') || request.headers.has('authorization'))) cacheControl = value.trim()
             else cacheControl = undefined
           }
+          // waitUntil() in it is refused, as status() and cache() are (#2231)
+          const host = hosts.get(locals)
+          if (host) host.once = once ? found.route.path : undefined
           const run = () => mod.load!({ params: found.params, locals, status: setStatus, cache: setCache, platform: platforms.get(request), fetch: fetchFor(request, !once), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }), ...(posted && { posted }) })
           // Prerendering a client page: its shell's load() is its __data.json's too (prerender asks for both, in that
           // order), so the shell's head and the data describe the same page. The data request takes it. A server (or dev)
