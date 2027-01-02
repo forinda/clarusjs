@@ -25,8 +25,12 @@ export type RenderOptions<P extends object = object> = {
   slots?: { [name: string]: string | ((data: any) => string) }
   /** What the tag would add to the component's root: `{ class: 'wide' }`. */
   options?: { class?: string }
-  /** Attach the islands (default `true`): `false` leaves the server HTML as it is, as before the browser runs it. */
-  attach?: boolean
+  /**
+   * Attach the islands (default `true`, all at once): `false` leaves the server HTML as it is, as before the browser
+   * runs it; `'modes'` keeps each island's attach mode, so `attach="interaction"` waits for its first use and
+   * `"idle"` for the page to be idle, as on a page (#2197). `attach()` forces the ones still waiting.
+   */
+  attach?: boolean | 'modes'
 }
 
 /**
@@ -49,6 +53,12 @@ export type Rendered<P extends object = object> = {
    * it was rendered with; without them those stay. Slots go into the markup: an attached island keeps what it shows.
    */
   rerender(props: P, slots?: RenderOptions['slots']): Promise<void>
+  /**
+   * Attach `island`, or every island still waiting, now: with `attach: 'modes'`, one whose mode hasn't come (an
+   * `attach="visible"` one, as happy-dom never reports an element in view). It's replaced by a copy to attach, so
+   * query elements inside it again afterwards.
+   */
+  attach(island?: Element): Promise<void>
   /** Remove the HTML and stop its islands: their effects and listeners are released. */
   unmount(): void
 }
@@ -104,10 +114,12 @@ export async function render<C extends Renderable>(component: C, { props = {} as
     })
   }
   // Each island module by its src, as the page loads it: in Vitest, a root-relative URL resolves from the project
-  // ponytail: every island attaches at once; simulating attach="interaction" (attach on the first click) needs the loader's schedule() made public here
-  if (attach) for (const el of container.querySelectorAll('cl-island[a]')) el.removeAttribute('a')
-  if (attach) {
-    await attachAll(container, (src) => import(/* @vite-ignore */ src))
+  // All at once, or (#2197) each as its mode says, by the loader's own schedule
+  if (attach === true) for (const el of container.querySelectorAll('cl-island[a]')) el.removeAttribute('a')
+  const load = (src: string) => import(/* @vite-ignore */ src)
+  if (attach === 'modes') await attachAll(container, load)
+  else if (attach) {
+    await attachAll(container, load)
     // An island that failed to load or attach fails the render (#1872 review), not a test that passes unwired: the
     // loader logged why
     const failed = [...container.querySelectorAll('cl-island:not([data-cl-ready])')].map((e) => e.getAttribute('c'))
@@ -146,6 +158,17 @@ export async function render<C extends Renderable>(component: C, { props = {} as
         island = own()
         if (attach) await attachAll(container, (src) => import(/* @vite-ignore */ src))
       }
+    },
+    async attach(target) {
+      // The loader has scheduled a waiting island already: a copy without its mode is a new one to it, attached now
+      for (const el of target ? [target] : container.querySelectorAll('cl-island:not([data-cl-ready])')) {
+        if (el.hasAttribute('data-cl-ready') || !el.isConnected) continue
+        const copy = el.cloneNode(true) as Element
+        copy.removeAttribute('a')
+        el.replaceWith(copy)
+      }
+      await attachAll(container, load)
+      island = own()
     },
     unmount,
   }

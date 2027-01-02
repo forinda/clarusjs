@@ -1,0 +1,8 @@
+<script lang="ts">
+  import clickCounter from './counter.tscl'
+</script>
+
+<div class="lazy">
+  <click-counter attach="interaction" [start]="1" />
+  <click-counter attach="visible" [start]="5" />
+</div>

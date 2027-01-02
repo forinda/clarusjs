@@ -39,7 +39,8 @@ test('#893: islands are tested in Vitest too; what needs a browser is said', () 
   expect(page).toContain('@vitest-environment happy-dom')
   expect(page).toContain('?render')
   expect(page).toMatch(/nested ones included/) // clarusjs/testing wires nested islands (#893 P2)
-  expect(page).toMatch(/Attach modes/) // what still needs a browser
+  expect(page).toMatch(/\*\*Navigation\*\*: happy-dom has no Navigation API/) // what still needs a browser
+  expect(page).toContain("attach: 'modes'") // attach modes are tested in Vitest since #2197
   expect(read('test/guide/src/components/counter.test.ts')).toMatch(/^\/\/ @vitest-environment happy-dom/)
 })
 

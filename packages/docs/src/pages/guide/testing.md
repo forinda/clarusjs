@@ -60,7 +60,10 @@ Two things change in a test file that runs in a DOM environment:
 - **`emitted()` and `models()`** list what the islands sent their parent: the values passed to `emit()`, and those written to a `defModel()`, by name, oldest first.
 - **`rerender(props, slots?)`** gives the island new props, state kept, as a parent re-rendering it would. With nothing attached (`attach: false`, or a component with no island), the new markup goes in, new slots included. **`unmount()`** removes it and stops its effects; `cleanup()` unmounts everything, after each test, and empties `clarusjs/fetch`'s keyed cache {since=0.48.0}, so the next test's resources fetch with its own stubs. A store's value is module state: set it back in a `beforeEach`, as the test that changed it can't know who reads it next.
 - **`strip(html)`** takes out what clarusjs adds for the browser (markers, `<cl-island>`, `data-cl-*`, `cl-c-` classes), for snapshots.
-- Every island attaches right away: `attach="visible"` or `"interaction"` belong to a real page.
+- Every island attaches right away by default. **`attach: 'modes'`** {since=0.48.0} keeps each island's attach mode instead, as the page's loader runs it: an `attach="interaction"` island stays unwired until its first use (the use is replayed once it attaches), and an `attach="idle"` one attaches a moment later. **`attach()`** attaches the islands still waiting, or one you pass: the way to test an `attach="visible"` island, as happy-dom never reports an element in view.
+
+<<< ../../../test/guide/src/components/attach-modes.test.ts [attach-modes.test.ts]
+
 - **`@transition` blocks** enter and leave as on a page, but nothing animates in happy-dom: the classes come and go over two frames and the branch is in or out, with no timers to advance.
 
 ### Without it
@@ -215,6 +218,5 @@ Plain `tsc` (and your editor) types a test's `.tscl` imports too, through the mo
 
 ## Not covered yet
 
-- **Attach modes**: `render()` attaches every island at once, so a test can't check what happens before an `attach="interaction"` island attaches. Test that with Playwright.
 
 - **Navigation**: happy-dom has no Navigation API, so `navigate()` and `setSearch()` fall back to `location.assign()` and `location.replace()`, which happy-dom carries out quietly: `location` changes, but `currentUrl` stays where it was, no page is fetched and `beforeNavigate` doesn't run. In Vitest, check that an island asked to go somewhere by spying on them (`vi.spyOn(location, 'assign')`); test the navigation itself in Playwright.
