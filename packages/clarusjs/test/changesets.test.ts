@@ -37,6 +37,9 @@ function breakingProblems(files: [string, string][], versions: Map<string, strin
   for (const [file, text] of files) {
     const [, front = '', body = ''] = text.replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? []
     // A stable **Breaking** (not "**Breaking (experimental)**") needs a major from 1.0, even next to an experimental one.
+    // #2193: one label for a break; the two the changelog also used say it differently, and nothing checked them
+    const other = /\*\*(Behaviou?r change|HTML contract change)\b/i.exec(body)
+    if (other) problems.push(`${file}: "${other[1]}" is a break: label it **Breaking:** (RELEASE.md, What breaks)`)
     const stable = /\*\*Breaking(?! \(experimental\))\b/.test(body)
     if (!stable && !/\*\*Breaking \(experimental\)/.test(body)) continue
     for (const [, name, bump] of front.matchAll(/^\s*['"]?([^'":]+)['"]?\s*:\s*['"]?(\w+)['"]?/gm)) {
@@ -76,5 +79,8 @@ test('a Breaking changeset bumps minor before 1.0 and major from 1.0', () => {
   const v = new Map([['clarusjs', '1.2.0']])
   expect(breakingProblems([['crlf.md', "---\r\n'clarusjs': minor\r\n---\r\n\r\n**Breaking:** gone.\r\n"]], v)).toEqual(['crlf.md: a Breaking change to clarusjs 1.2.0 is a major, not a minor'])
   expect(breakingProblems([['q.md', `---\n"clarusjs": "minor"\n---\n\n**Breaking:** gone.\n`]], v)).toEqual(['q.md: a Breaking change to clarusjs 1.2.0 is a major, not a minor'])
+  // #2193: the other labels are refused, whatever the bump
+  expect(breakingProblems([['b.md', `---\n'clarusjs': minor\n---\n\n**Behaviour change:** resource() refetches.\n`]], new Map([['clarusjs', '0.48.0']]))).toEqual(['b.md: "Behaviour change" is a break: label it **Breaking:** (RELEASE.md, What breaks)'])
+  expect(breakingProblems([['h.md', `---\n'clarusjs': minor\n---\n\n**HTML contract change:** a marker.\n`]], new Map([['clarusjs', '0.48.0']]))).toEqual(['h.md: "HTML contract change" is a break: label it **Breaking:** (RELEASE.md, What breaks)'])
   expect(breakingProblems([['both.md', `---\n'clarusjs': minor\n---\n\n**Breaking (experimental):** a.\n\n**Breaking:** b.\n`]], v)).toEqual(['both.md: a Breaking change to clarusjs 1.2.0 is a major, not a minor'])
 })
