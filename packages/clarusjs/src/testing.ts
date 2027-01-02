@@ -77,6 +77,9 @@ async function serverRender(fn: () => string | Promise<string>): Promise<string>
  * @see https://clarusjs.com/guide/testing#test-islands-in-vitest
  */
 export async function render(component: Renderable, { props = {}, slots, options, attach = true }: RenderOptions = {}): Promise<Rendered> {
+  // The two common mistakes, said as what to do (#2204)
+  if (typeof document === 'undefined') throw new Error("clarusjs/testing: render() needs a DOM: put // @vitest-environment happy-dom on the test file's first line")
+  if (typeof component?.render !== 'function') throw new Error("clarusjs/testing: render() takes a component's server side: import * as x from './x.tscl?render' (a plain x.tscl import is its browser side in a DOM test)")
   // happy-dom has no getAnimations (#2186): @transition reads it; none run there
   ;(document as { getAnimations?: () => Animation[] }).getAnimations ??= () => []
   const container = document.createElement('div')
