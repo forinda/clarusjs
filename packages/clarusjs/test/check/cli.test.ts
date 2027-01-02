@@ -317,6 +317,30 @@ test('#22: render() is typed against each view\'s inputs through the generated v
   expect(result.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/server/mail.ts:3 TS2322', 'src/server/mail.ts:4 TS2345'])
 })
 
+// #2234: a view's root takes id, class, role, data-* and aria-*, as the direct render and the runtime do. #2235: props
+// may be left out when the view requires none.
+test('#2234 #2235: render() takes root attributes, and no props for a view that needs none', () => {
+  const root = project({
+    'src/emails/welcome.tscl': '@input name: string\n<p>Hi {{ name }}</p>\n',
+    'src/emails/doc.tscl': '<p>doc</p>\n',
+    'src/emails/opt.tscl': '@input who: string = "you"\n<p>{{ who }}</p>\n',
+    'src/server/mail.ts': [
+      "import { render, renderDocument, renderText } from 'clarusjs/views'",
+      "export const a = render('emails/welcome', { name: 'x', id: 'a', class: 'c', 'data-x': 1, 'aria-label': 'l' })",
+      "export const b = render('emails/doc')",
+      "export const c = renderDocument('emails/opt')",
+      "export const d = renderText('emails/doc')",
+      "export const e = render('emails/welcome')",
+      "export const f = render('emails/welcome', { name: 'x', nope: 1 })",
+      '',
+    ].join('\n'),
+  })
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  const result = check({ root, typescript })
+  expect(result.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/server/mail.ts:6 TS2554', 'src/server/mail.ts:7 TS2353'])
+})
+
 test('review: views.d.ts is declarations only, so an app tsconfig can include it (noImplicitAny on, relative type imports)', async () => {
   const { spawnSync } = await import('node:child_process')
   const root = project({

@@ -758,7 +758,7 @@ A promise of the HTML.
 ### Caveats
 
 - **Server code only,** after the server entry has loaded: that's where the views are registered.
-- **Typed once `clarusjs check` has run:** it writes `.clarusjs/views.d.ts`, and an unknown name or a wrong prop becomes a type error. Add that file to your `tsconfig.json`'s `include` to get the same types in your editor.
+- **Typed once `clarusjs check` has run:** it writes `.clarusjs/views.d.ts`, and an unknown name or a wrong prop becomes a type error. The props are the view's inputs and what its root takes besides (`id`, `class`, `role`, `data-*`, `aria-*`); a view that requires none can be rendered with none, `render('emails/doc')` {since=0.48.0}. Add that file to your `tsconfig.json`'s `include` to get the same types in your editor.
 - **The built server, `dist/server/index.mjs`, exports `render` too.**
 
 ### Usage

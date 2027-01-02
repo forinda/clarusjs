@@ -34,6 +34,12 @@ export type ViewName = [keyof Views] extends [never] ? string : Extract<keyof Vi
  * @see https://clarusjs.com/reference/server#render
  */
 export type ViewProps<N> = N extends keyof Views ? Views[N] : Record<string, unknown>
+/**
+ * A view's props as render() takes them: left out when the view requires none (#2235).
+ * @stability stable
+ * @see https://clarusjs.com/reference/server#render
+ */
+export type ViewArgs<N> = {} extends ViewProps<N> ? [props?: ViewProps<N>] : [props: ViewProps<N>]
 
 /** '/src/components/pill.tscl' → 'components/pill' @internal */
 export function viewName(file: string): string {
@@ -113,7 +119,7 @@ export function engineViews(templates: Record<string, string>, engine: EngineRen
  * @stability stable
  * @see https://clarusjs.com/reference/server#render
  */
-export async function render<N extends ViewName>(name: N, props: ViewProps<N>): Promise<string> {
+export async function render<N extends ViewName>(name: N, ...[props = {} as ViewProps<N>]: ViewArgs<N>): Promise<string> {
   const views = store.__clViews
   if (!views) throw new Error('clarusjs: no views are registered; render() runs in server code, after the server entry has loaded')
   const load = views.get(name)
@@ -150,8 +156,9 @@ export type DocumentOptions = {
  * @stability stable
  * @see https://clarusjs.com/reference/server#renderdocument
  */
-export async function renderDocument<N extends ViewName>(name: N, props: ViewProps<N>, options: DocumentOptions = {}): Promise<string> {
-  let body = (await render(name, props)).trim()
+export async function renderDocument<N extends ViewName>(name: N, ...args: [...ViewArgs<N>, options?: DocumentOptions]): Promise<string> {
+  const [props = {}, options = {}] = args as unknown as [object | undefined, DocumentOptions | undefined]
+  let body = (await render<N>(name, ...([props] as ViewArgs<N>))).trim()
   // Real tags only (#2122 review): comments and raw text (scripts, styles, titles) blanked, at the same offsets
   const island = /<cl-island\b[^>]*\bc="([^"]*)"/.exec(maskRaw(body))
   if (island) throw new Error(`clarusjs: renderDocument("${name}") rendered an island (${island[1]}): a document such as an email runs no JavaScript. Render the island's state as HTML, or use render() for part of a page`)
@@ -190,8 +197,8 @@ export async function renderDocument<N extends ViewName>(name: N, props: ViewPro
  * @stability stable
  * @see https://clarusjs.com/reference/server#rendertext
  */
-export async function renderText<N extends ViewName>(name: N, props: ViewProps<N>): Promise<string> {
-  return htmlToText(await render(name, props))
+export async function renderText<N extends ViewName>(name: N, ...[props = {} as ViewProps<N>]: ViewArgs<N>): Promise<string> {
+  return htmlToText(await render<N>(name, ...([props] as ViewArgs<N>)))
 }
 
 /**

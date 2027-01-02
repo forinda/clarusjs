@@ -1195,11 +1195,13 @@ export function viewsDeclaration(views: { file: string; source: string; parsed?:
     // A default import's name, as a type, wherever this view's types use it (not a property name, nor after a dot)
     const renamed = (line: string) => [...renames].reduce((l, [local, to]) => l.replace(new RegExp(`(?<![\\w$.])${local.replace(/\$/g, '\\$')}(?![\\w$]|\\s*\\??:)`, 'g'), to), line)
     lines.push(`declare namespace ${ns} {`, ...body.map((l) => (l.startsWith('  import ') ? l : renamed(l))), '}')
-    entries.push(`    ${JSON.stringify(file.replace(/^src\//, '').replace(/\.[^./]+$/, ''))}: ${ns}.Inputs`)
+    // and what a root takes besides (#2234), as the direct render and the runtime do
+    entries.push(`    ${JSON.stringify(file.replace(/^src\//, '').replace(/\.[^./]+$/, ''))}: ${ns}.Inputs & Omit<__cl_ViewRoot, keyof ${ns}.Inputs>`)
   })
   // an engine's template declares no inputs: its data is any object (#2120)
   for (const file of options.templates ?? []) entries.push(`    ${JSON.stringify(file.replace(/^src\//, '').replace(/\.[^./]+$/, ''))}: object`)
   lines.splice(1, 0, ...[...modules].map(([from, alias]) => `import * as ${alias} from ${JSON.stringify(from)}`))
+  lines.push('type __cl_ViewRoot = { class?: unknown; id?: string; role?: string; tabindex?: string | number; hidden?: boolean; lang?: string; dir?: string; style?: unknown; [k: `data-${string}`]: unknown; [k: `aria-${string}`]: unknown }')
   lines.push("declare module 'clarusjs/views' {", '  interface Views {', ...entries, '  }', '}', 'export {}', '')
   return lines.join('\n')
 }
