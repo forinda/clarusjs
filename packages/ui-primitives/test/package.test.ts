@@ -91,9 +91,12 @@ test('#724: TypeScript source, and the documented .js paths still resolve to it 
 // #2196: only the documented modules are exports: the root, every part (x.tscl) and the behaviours the docs import by
 // path. A helper the parts share (menu-keys, compose-rows, slot-copy…) is free to change, so it doesn't resolve.
 test('#2196: internal modules are not exports', () => {
-  const documented = ['calendar-grid', 'drag-drop', 'position', 'resize-column', 'roving-focus', 'sidebar', 'swipe', 'tooltip-trigger', 'tree', 'virtual-grid', 'virtual-keyboard', 'virtual-list']
+  // The behaviour modules the README names (`x.js`), every one an export (#2255 review: the narrowed map left out five)
+  const documented = [...new Set([...readFileSync(new URL('../README.md', import.meta.url), 'utf8').matchAll(/\(`([a-z-]+)\.js`\)/g)].map((m) => m[1]!))].sort()
+  expect(documented).toContain('toast')
   for (const name of documented) expect(import.meta.resolve(`@clarusjs/ui-primitives/${name}.js`)).toMatch(new RegExp(`/src/${name}\\.ts$`))
   for (const name of ['menu-keys.js', 'compose-rows.js', 'slot-copy.js', 'index.ts', 'menu-keys.ts'])
     expect(() => import.meta.resolve(`@clarusjs/ui-primitives/${name}`), name).toThrow()
-  expect(Object.keys(pkg.exports)).toEqual(['.', './*.tscl', ...documented.map((n) => `./${n}.js`)])
+  expect(Object.keys(pkg.exports).slice(2).sort()).toEqual(documented.map((n) => `./${n}.js`))
+  expect(Object.keys(pkg.exports).slice(0, 2)).toEqual(['.', './*.tscl'])
 })

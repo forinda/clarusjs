@@ -48,3 +48,20 @@ test('#2245 prefer-const: an assignment, a compound one and a prefix ++ count; a
     "6:7 prefer-const 'e' is never reassigned. Use 'const' instead.",
   ])
 })
+
+// #2255 review: a write inside an @await block (pending, then or catch) counts too
+test('#2245 prefer-const: a let written inside @await, in any of its parts, stays let', () => {
+  const src = `<script>\n  let a = 0\n  let b = 0\n  let c = 0\n  let kept = 1\n</script>\n<div>@await (Promise.resolve(kept)) {<button (click)="a++">wait</button>} @then (v) {<button (click)="b = v">{{ v }}</button>} @catch (e) {<button (click)="c++">retry</button>}</div>\n`
+  expect(where(run(src, { 'prefer-const': 'error' }))).toEqual(["5:7 prefer-const 'kept' is never reassigned. Use 'const' instead."])
+})
+
+// #2257 review: text in a string isn't a write, nor is a write to the name an @then or @catch binds; a write in a
+// template literal's ${} hole, or in a handler with a regex (read as it is), still counts
+test('#2245 prefer-const: a write in a string, or to a name @then binds, is not a write to the script\'s let', () => {
+  const src = `<script>\n  let a = 0\n  let b = 0\n  let d = 0\n  let e = 0\n  let f = 0\n</script>\n<div><button (click)="console.log('a++', \`b = 1\`, \`\${e++}\`)">x</button><button (click)="/'/.test('x'); f++">y</button>@await (Promise.resolve(1)) {} @then (d) {<button (click)="d = 2">{{ d }}</button>}</div>\n`
+  expect(where(run(src, { 'prefer-const': 'error' }))).toEqual([
+    "2:7 prefer-const 'a' is never reassigned. Use 'const' instead.",
+    "3:7 prefer-const 'b' is never reassigned. Use 'const' instead.",
+    "4:7 prefer-const 'd' is never reassigned. Use 'const' instead.",
+  ])
+})

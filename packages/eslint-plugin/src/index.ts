@@ -224,16 +224,31 @@ const SIGNAL = /\blet\s+([\w$]+)\s*(?::[^=;]*?)?=\s*(?:state|shared)\s*(?:<[^(]*
 const COMMENT = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g
 // #2245: any `let` the template writes is one too (a plain `let q = ''` with [(value)]="q", `(click)="n++"`)
 const LET = /\blet\s+([\w$]+)/g
+// A string's text, and a template literal's with no ${} holes (one with holes stays, so a write in a hole counts).
+// A handler holding a `/` (a regex literal's quote could open a false string, hiding a write) is read as it is.
+const STRINGS = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\$]|\\.|\$(?!\{))*`/g
 /** Names the template assigns: in a handler (=, op=, ++, --), or bound two-way as a whole ([(value)]="q"). */
-function* writes(nodes: TemplateNode[]): Generator<string> {
+function* writes(nodes: TemplateNode[], bound: ReadonlySet<string> = new Set()): Generator<string> {
   // ponytail: a destructuring assignment in a handler ([a, b] = …) isn't seen; its let is reported as before
   const ASSIGN = /(?<![\w$.])([A-Za-z_$][\w$]*)\s*(?:(?:\*\*|<<|>>>?|&&|\|\||\?\?|[-+*/%&|^])?=(?![=>])|\+\+|--)|(?:\+\+|--)\s*([A-Za-z_$][\w$]*)/g
   for (const n of nodes as (TemplateNode & { attrs?: { kind: string; expr?: string }[]; children?: TemplateNode[]; branches?: { children: TemplateNode[] }[]; empty?: TemplateNode[]; placeholder?: { children: TemplateNode[] } })[]) {
     for (const a of n.attrs ?? []) {
-      if (a.kind === 'event' && a.expr) for (const m of a.expr.matchAll(ASSIGN)) yield (m[1] ?? m[2])!
-      else if (a.kind === 'model' && a.expr && /^[A-Za-z_$][\w$]*$/.test(a.expr)) yield a.expr
+      // Text in a string isn't a write (console.log('n++')): strings blanked first (#2257 review). ponytail: a name a
+      // handler binds itself (an arrow's parameter) still counts by its name; it only hides a report, never fixes wrong
+      if (a.kind === 'event' && a.expr) for (const m of (a.expr.includes('/') ? a.expr : a.expr.replace(STRINGS, '""')).matchAll(ASSIGN)) { const name = (m[1] ?? m[2])!; if (!bound.has(name)) yield name }
+      else if (a.kind === 'model' && a.expr && /^[A-Za-z_$][\w$]*$/.test(a.expr) && !bound.has(a.expr)) yield a.expr
     }
-    for (const list of [n.children, n.empty, n.placeholder?.children, ...(n.branches ?? []).map((b) => b.children)]) if (list) yield* writes(list)
+    // An @await's pending, then and catch parts too (#2255 review)
+    // A name a block binds (@for's item and aliases, @then's and @catch's) is its own inside it, not the script's
+    // (#2257 review). Only a plain name binds here: a pattern binds nothing, so a write to the script's let is never
+    // missed (missing one would let --fix write a const the template assigns)
+    const held = n as { pending?: TemplateNode[]; then?: { name: string; children: TemplateNode[] } | null; catch?: { name: string; children: TemplateNode[] } | null; item?: string; aliases?: { name: string }[] }
+    const within = (...names: (string | undefined)[]) => { const plain = names.filter((x): x is string => !!x && /^[A-Za-z_$][\w$]*$/.test(x.trim())).map((x) => x.trim()); return plain.length ? new Set([...bound, ...plain]) : bound }
+    const row = n.type === 'for' ? within(held.item, ...(held.aliases ?? []).map((x) => x.name)) : bound
+    for (const list of [n.children, n.placeholder?.children, ...(n.branches ?? []).map((b) => b.children), held.pending]) if (list) yield* writes(list, n.type === 'for' ? row : bound)
+    if (n.empty) yield* writes(n.empty, bound)
+    if (held.then) yield* writes(held.then.children, within(held.then.name))
+    if (held.catch) yield* writes(held.catch.children, within(held.catch.name))
   }
 }
 function signalsAt(text: string): Set<string> {
