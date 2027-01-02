@@ -25,7 +25,7 @@ export type Rendered = {
     island: Element | null;
     emitted(): Record<string, unknown[]>;
     models(): Record<string, unknown[]>;
-    rerender(props: object): Promise<void>;
+    rerender(props: object, slots?: RenderOptions['slots']): Promise<void>;
     unmount(): void;
 };
 

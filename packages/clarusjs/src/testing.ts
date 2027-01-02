@@ -38,8 +38,12 @@ export type Rendered = {
   emitted(): Record<string, unknown[]>
   /** The values the islands wrote to their models (`defModel()`), by model name, oldest first: `{ value: [3, 1] }`. */
   models(): Record<string, unknown[]>
-  /** Render the component with new props and give them to its island, state kept, as a parent re-rendering it would; a component with no island gets its new markup. */
-  rerender(props: object): Promise<void>
+  /**
+   * Render the component with new props and give them to its island, state kept, as a parent re-rendering it would;
+   * a component with no island, or none attached (`attach: false`), gets its new markup. New `slots` replace the ones
+   * it was rendered with; without them those stay. Slots go into the markup: an attached island keeps what it shows.
+   */
+  rerender(props: object, slots?: RenderOptions['slots']): Promise<void>
   /** Remove the HTML and stop its islands: their effects and listeners are released. */
   unmount(): void
 }
@@ -108,7 +112,9 @@ export async function render(component: Renderable, { props = {}, slots, options
     }
   }
   // The component's own island: a top-level one, not an island inside a component that has none (#1872 review)
-  const island = [...container.children].find((e) => e.localName == 'cl-island') ?? null
+  const own = () => [...container.children].find((e) => e.localName == 'cl-island') ?? null
+  let island = own()
+  let shown = slots
   const unmount = () => {
     mounted.delete(unmount)
     container.remove()
@@ -118,17 +124,23 @@ export async function render(component: Renderable, { props = {}, slots, options
   mounted.add(unmount)
   return {
     container,
-    island,
+    get island() { return island },
     emitted: () => structuredClone(sent['cl:event']),
     models: () => structuredClone(sent['cl:model']),
-    async rerender(next) {
+    async rerender(next, nextSlots) {
+      if (nextSlots) shown = nextSlots
       const fresh = document.createElement('div')
-      fresh.innerHTML = await serverRender(() => component.render(next, slots, options))
+      fresh.innerHTML = await serverRender(() => component.render(next, shown, options))
       const update = (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate
       const to = [...fresh.children].find((e) => e.localName == 'cl-island')
-      // A component with no island of its own has no state to keep: its new markup goes in (#1872 review)
-      if (island && to) update?.(island, to)
-      else if (!island) container.replaceChildren(...fresh.childNodes), attach && (await attachAll(container, (src) => import(/* @vite-ignore */ src)))
+      // An attached island takes its new props, state kept. A component with no island of its own has no state to
+      // keep (#1872 review), nor one left unattached (#2205): its new markup goes in
+      if (attach && island && to) update?.(island, to)
+      else {
+        container.replaceChildren(...fresh.childNodes)
+        island = own()
+        if (attach) await attachAll(container, (src) => import(/* @vite-ignore */ src))
+      }
     },
     unmount,
   }

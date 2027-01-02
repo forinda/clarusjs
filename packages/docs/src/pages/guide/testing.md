@@ -58,7 +58,7 @@ Two things change in a test file that runs in a DOM environment:
 - **`render(component, { props, slots, options, attach })`** takes the server side (`x.tscl?render`). `attach: false` leaves its HTML as it is. That HTML is rendered as the server does for resources: a `resource()` shows its loading state (or its `initial`) and fetches nothing, as the island's own does once attached. Stores show their current values, as when an island renders a child in the browser: for the exact HTML the server sends, render in a `node` test.
 - **`container`** holds the HTML, in `document.body`; `island` is the component's own `<cl-island>`.
 - **`emitted()` and `models()`** list what the islands sent their parent: the values passed to `emit()`, and those written to a `defModel()`, by name, oldest first.
-- **`rerender(props)`** gives the island new props, state kept, as a parent re-rendering it would. **`unmount()`** removes it and stops its effects; `cleanup()` unmounts everything, after each test.
+- **`rerender(props, slots?)`** gives the island new props, state kept, as a parent re-rendering it would. With nothing attached (`attach: false`, or a component with no island), the new markup goes in, new slots included. **`unmount()`** removes it and stops its effects; `cleanup()` unmounts everything, after each test.
 - **`strip(html)`** takes out what clarusjs adds for the browser (markers, `<cl-island>`, `data-cl-*`, `cl-c-` classes), for snapshots.
 - Every island attaches right away: `attach="visible"` or `"interaction"` belong to a real page.
 - **`@transition` blocks** enter and leave as on a page, but nothing animates in happy-dom: the classes come and go over two frames and the branch is in or out, with no timers to advance.
