@@ -134,3 +134,13 @@ test('envName(): a valid variable prefix, even for a name starting with a digit'
   expect(envName('@you/image-cdn')).toBe('IMAGE_CDN')
   expect(envName('clarusjs-9lives')).toBe('_9LIVES')
 })
+
+// #2247: the generated plugin's peers are bounded and match clarusjs's own: clarusjs at its minor (^), vite as
+// clarusjs's peer range, not this repo's dev floor
+test("#2247: a generated plugin's peer ranges match clarusjs's", async () => {
+  const dir = tmp()
+  await generate(dir, { name: 'clarusjs-peers', kinds: ['hooks'], clarusjsVersion: '1.2.3' })
+  const pkg = JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
+  const clarusjs = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../clarusjs/package.json'), 'utf8'))
+  expect(pkg.peerDependencies).toEqual({ clarusjs: '^1.2.0', vite: clarusjs.peerDependencies.vite })
+})

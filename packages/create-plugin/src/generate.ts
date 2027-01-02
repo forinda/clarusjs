@@ -3,6 +3,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+/** clarusjs's peer range for vite: a generated plugin's too (a test keeps them equal, #2247). */
+export const VITE_PEER = '^8.0.0'
+
 export type Kind = 'hooks' | 'adapter' | 'provide' | 'env'
 export const KINDS: Kind[] = ['hooks', 'adapter', 'provide', 'env']
 
@@ -67,7 +70,8 @@ export async function generate(dir: string, { name, kinds, clarusjsVersion }: { 
       ...(kinds.includes('env') && { './env': { types: './dist/env.d.ts', default: './dist/env.js' } }),
     }, null, 2).replace(/\n/g, '\n  '),
     __CLARUSJS__: `^${major}.${minor}.0`,
-    __VITE__: own.devDependencies.vite!, __VITEST__: own.devDependencies.vitest!,
+    // the peer as clarusjs's own (#2247): a plugin works with every vite clarusjs does; its own tests use ours
+    __VITE_PEER__: VITE_PEER, __VITE__: own.devDependencies.vite!, __VITEST__: own.devDependencies.vitest!,
     __TYPESCRIPT__: own.devDependencies.typescript!, __TYPES_NODE__: own.devDependencies['@types/node']!,
   }
   const keep = (k: string) => kinds.includes(k as Kind)
