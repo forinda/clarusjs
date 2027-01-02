@@ -41,7 +41,7 @@ test('a build that fails on a missing variable has written the types first', asy
   app()
   delete process.env.CL_2125_SECRET
   await expect(resolveConfig({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs({ env: { server: ['CL_2125_SECRET'] } })] }, 'build')).rejects.toThrow(/CL_2125_SECRET/)
-  expect(types()).toContain('readonly CL_2125_SECRET: string')
+  expect(types()).toContain('    CL_2125_SECRET?: string | undefined')
 })
 
 test('clarusjs check writes it without the env option', () => {

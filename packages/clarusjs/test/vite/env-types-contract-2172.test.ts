@@ -37,7 +37,9 @@ const app = (config?: string) => {
 const types = () => readFileSync(resolve(root, '.clarusjs/env.d.ts'), 'utf8')
 const expected = (t: string) => {
   expect(t).toContain('interface ImportMetaEnv {\n  readonly VITE_SITE: string\n  readonly VITE_THEME?: string\n}')
-  expect(t).toMatch(/interface ProcessEnv \{\n    readonly API_URL: string\n    readonly API_KEY: string\n    readonly POOL_SIZE\?: string\n    readonly DEBUG\?: string\n/)
+  // #2187: on process.env every name is optional and writable, as Node's own are, so ProcessEnv objects, spawn()'s env
+  // and test setup (assigning, deleting) still type-check; the contract's env.server has the required, parsed view
+  expect(t).toMatch(/interface ProcessEnv \{\n    API_URL\?: string \| undefined\n    API_KEY\?: string \| undefined\n    POOL_SIZE\?: string \| undefined\n    DEBUG\?: string \| undefined\n/)
 }
 
 test('dev and build write the contract\'s names: required ones as strings, optional and defaulted ones optional', async () => {
@@ -58,7 +60,7 @@ test('a plugin\'s contract (ctx.env) is declared too, and a build that fails on 
   delete process.env.DATABASE_URL
   await expect(resolveConfig({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs({ env: './src/env.ts' }), db] }, 'build')).rejects.toThrow(/DATABASE_URL/)
   expected(types())
-  expect(types()).toContain('    readonly DATABASE_URL: string\n')
+  expect(types()).toContain('    DATABASE_URL?: string | undefined\n')
 })
 
 test('clarusjs check writes the contract\'s names', () => {
@@ -90,7 +92,7 @@ test('a name that isn\'t an identifier is quoted, so env.d.ts stays valid TypeSc
   const { writeEnvTypes } = await import('../../src/vite/env.ts')
   root = mkdtempSync(resolve(tmpdir(), 'clarus-2172-'))
   writeEnvTypes(root, './src/env.ts', { server: { 'API-URL': true, API_KEY: false }, browser: { 'VITE_A.B': true } })
-  expect(types()).toContain('    readonly "API-URL": string\n    readonly API_KEY?: string\n')
+  expect(types()).toContain('    "API-URL"?: string | undefined\n    API_KEY?: string | undefined\n')
   expect(types()).toContain('  readonly "VITE_A.B": string\n')
 })
 
