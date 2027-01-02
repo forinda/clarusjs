@@ -81,7 +81,7 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
     import { dirname, resolve, sep } from 'node:path'
     import { pathToFileURL } from 'node:url'
     const routeToFile = ${routeToFile.toString()}
-    const [entry, outDir, only] = process.argv.slice(1)
+    const [entry, outDir, only] = process.argv.slice(2)
     const { default: handler } = await import(pathToFileURL(entry).href)
     let routes
     try {
@@ -140,9 +140,12 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
     // Pages only: a prerendered endpoint's file is no page for the manifest, the link check or the sitemap.
     writeSync(3, JSON.stringify({ routes: routes.filter((r) => !(handler.prerendered ?? []).includes(r)), readers, loaded, server, pages: handler.routes ?? [] }) + '\\n')
   `
-  const args = ['--input-type=module', '-e', script, serverEntry, outDir, ...(only ? [JSON.stringify(only)] : [])]
+  // The script on stdin (#2226): `-e` would add Node's built-in modules (path, fs…) as globals, so a page reading an
+  // undeclared one would build and fail as a server route
+  const args = ['--input-type=module', '-', serverEntry, outDir, ...(only ? [JSON.stringify(only)] : [])]
   const env = { ...process.env, CLARUS_MANIFEST: manifestFile }
-  const child = spawn(process.execPath, args, { env, stdio: ['ignore', 'pipe', 'pipe', 'pipe'] })
+  const child = spawn(process.execPath, args, { env, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] })
+  child.stdin!.end(script)
   type Result = { routes: string[]; readers: string[]; loaded: string[]; server: { route: string; loader: boolean; cookies?: boolean }[]; pages?: string[] }
   let result: Result | undefined
   let stderr = ''

@@ -3,7 +3,8 @@
 // api.endpoints() for devtools) and the build's api.openapi option (#1596).
 
 import { spawn } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { relative, resolve } from 'node:path'
 import { importsFrom } from '../check/endpoint-exports.ts'
 import { isEndpointFile, methodsOf } from '../check/route-types.ts'
@@ -135,7 +136,7 @@ async function described(serverEntry: string, wanted: Record<string, string[] | 
     import { readFileSync, writeSync } from 'node:fs'
     import { pathToFileURL } from 'node:url'
     const methodSchemas = ${methodSchemas.toString()}
-    const entry = process.argv[1]
+    const entry = process.argv[2]
     const wanted = readFileSync(0, 'utf8')
     const { __cl_endpoints } = await import(pathToFileURL(entry).href)
     const out = {}
@@ -155,7 +156,20 @@ async function described(serverEntry: string, wanted: Record<string, string[] | 
   // The endpoint list on stdin (a command line has a length limit, #1602); the result on its own pipe (fd 3): stdout and
   // stderr are the app's, for its logs. ponytail: methodSchemas goes as its source, so this module must stay unbundled
   // (or methodSchemas self-contained).
-  const child = spawn(process.execPath, ['--input-type=module', '-e', script, serverEntry], { stdio: ['pipe', 'inherit', 'pipe', 'pipe'] })
+  // The script from a file, not -e (#2226): -e adds Node's built-in modules (path, fs…) as globals, which the modules
+  // it loads would see and the server's don't
+  const dir = mkdtempSync(resolve(tmpdir(), 'clarus-endpoints-'))
+  const file = resolve(dir, 'describe.mjs')
+  writeFileSync(file, script)
+  try {
+    return await run(file, serverEntry, wanted)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+async function run(file: string, serverEntry: string, wanted: Record<string, string[] | null>): Promise<Record<string, Record<string, MethodInfo>>> {
+  const child = spawn(process.execPath, [file, serverEntry], { stdio: ['pipe', 'inherit', 'pipe', 'pipe'] })
   child.stdin!.on('error', () => {}).end(JSON.stringify(wanted)) // a child that died early is reported by its exit
   let stderr = ''
   let result = ''
