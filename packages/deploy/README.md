@@ -24,3 +24,7 @@ export default defineConfig({ plugins: [clarusjs({ routes: { '/account/*': 'serv
 `@clarusjs/deploy/storage` holds types only: `Files` (what `app.files` is) and its `FileInfo`, `ListPage`, `Body` and `ByteRange`, for a store of your own, such as the [bucket recipe](https://clarusjs.com/guide/bucket-files).
 
 The adapters run only during `vite build`: nothing from this package reaches the browser. They are written on clarusjs's plugin API. See the [deploy guide](https://clarusjs.com/guide/deploy) and the [plugin reference](https://clarusjs.com/reference/plugins).
+
+## Versioning
+
+This package is at 0.x on purpose, outside clarusjs's 1.0 promise: a minor version may change or remove an export, and its release notes say so. See [Stability](https://clarusjs.com/guide/stability#other-packages).

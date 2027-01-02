@@ -15,7 +15,7 @@ description: "What clarusjs 1.0 keeps stable under semver, what can still change
 - **The script form**: `defProps()`, `defModel()`, `defEvents()`, `defContext()` and `defAttrs()` in a `<script lang="ts">`. See [inputs](/guide/inputs) and [placing passed attributes](/guide/components#placing-passed-attributes-defattrs).
 - **The API directives**: `@input`, `@model`, `@event`, `@context` and `@attrs`, which declare the same API without a script. They stay supported as the alternative to the script form.
 - **The Vite plugin's options**: `clarusjs({ ... })`. See [the Vite plugin](/reference/vite-plugin).
-- **The documented exports**, of `clarusjs` (`clarusjs/runtime`, `clarusjs/forms`, `clarusjs/fetch`, `clarusjs/navigation` and the others on the reference pages) and of the content, theme and ui packages, except those marked experimental (below).
+- **The documented exports** of `clarusjs` (`clarusjs/runtime`, `clarusjs/forms`, `clarusjs/fetch`, `clarusjs/navigation` and the others on the reference pages), except those marked experimental (below). The other packages stay 0.x for now: see [Other packages](#other-packages).
 - **The CLI**: its documented commands, flags and exit codes. See [the CLI](/reference/cli).
 - **The HTML contract's author-facing part**: the attributes and elements you write or style, such as `data-cl-swap`, `data-cl-persist`, `data-cl-reload`, `<cl-head>`, `data-cl-ready` and `data-cl-navigating`, the reserved `cl-c-` class prefix, and `<cl-island>` with its `a` attribute. A minor only adds to it.
 
@@ -36,6 +36,25 @@ So a tool that walks the tree (a formatter, a linter, a docs generator) handles 
 ### For compiled output only
 
 `clarusjs/runtime/server` and the functions of `clarusjs/motion` are what the compiler's output imports: escaping and islands on the server, transitions in the browser. They are exported so compiled components can reach them, not for your own code: `classValue()` and `styleValue()` are in `clarusjs/runtime` too, and transitions are written as `@transition`. They change with the compiler, and aren't covered by semver. The `TransitionOptions` type from `clarusjs/motion`, for an options object you declare yourself, is stable.
+
+## Other packages {since=0.48.0}
+
+The 1.0 promise covers `clarusjs` itself. The other published packages stay at 0.x on purpose, each with its own version: in 0.x a minor version may change or remove an export, and says so in its release notes. Each comes in once its API has held for a while, with its exports pinned as `clarusjs`'s are.
+
+- `@clarusjs/ai`: coding-agent tools
+- `@clarusjs/content`: Markdown pages
+- `@clarusjs/create-plugin`: `pnpm create @clarusjs/plugin`
+- `@clarusjs/deploy`: Netlify, Vercel and Cloudflare adapters
+- `@clarusjs/devtools`: devtools in `vite dev`
+- `@clarusjs/editor`: the rich-text editor
+- `@clarusjs/eslint-plugin`: ESLint rules
+- `@clarusjs/language-server`: the editor language server
+- `@clarusjs/prettier-plugin`: Prettier formatting
+- `@clarusjs/theme-docs`: the docs theme
+- `@clarusjs/ui`: the stylesheet for ui-primitives
+- `@clarusjs/ui-primitives`: accessible behaviours and parts
+
+The VS Code extension versions on its own too; its README says which clarusjs versions it supports.
 
 ## Deprecations
 

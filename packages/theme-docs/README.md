@@ -33,3 +33,7 @@ pnpm add -D @clarusjs/theme-docs
 A Markdown page passes its layout `headings`, for On this page, and its `frontmatter`, where `toc`, `prev`, `next`, `editLink` or `lastUpdated: false` leaves that part out of the page and `wide: true` widens it.
 
 Customize through `config`, slots (`sidebar-top`, `sidebar-bottom`, `content-top`, `content-bottom`, `footer`) and CSS custom properties. See the [docs theme guide](https://clarusjs.com/guide/docs-theme).
+
+## Versioning
+
+This package is at 0.x on purpose, outside clarusjs's 1.0 promise: a minor version may change or remove an export, and its release notes say so. See [Stability](https://clarusjs.com/guide/stability#other-packages).

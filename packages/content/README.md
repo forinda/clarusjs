@@ -21,3 +21,7 @@ export default defineConfig({
 Build-time only: nothing here ships to the browser. See the [Markdown pages guide](https://clarusjs.com/guide/markdown).
 
 MIT licensed.
+
+## Versioning
+
+This package is at 0.x on purpose, outside clarusjs's 1.0 promise: a minor version may change or remove an export, and its release notes say so. See [Stability](https://clarusjs.com/guide/stability#other-packages).

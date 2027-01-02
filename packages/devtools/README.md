@@ -109,3 +109,7 @@ The dock gets two entries:
 - The panel is a small clarusjs app the dev server serves at `/__clarusjs/devtools/`.
 
 More is coming: see [#1647](https://github.com/forinda/clarusjs/issues/1647).
+
+## Versioning
+
+This package is at 0.x on purpose, outside clarusjs's 1.0 promise: a minor version may change or remove an export, and its release notes say so. See [Stability](https://clarusjs.com/guide/stability#other-packages).

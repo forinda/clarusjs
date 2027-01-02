@@ -110,3 +110,7 @@ const html = renderHTML(message.body, composerExtensions())
 
 - The guide: https://clarusjs.com/guide/editor-composer
 - Whole examples to copy (a chat composer, a comment box): https://ui.clarusjs.com
+
+## Versioning
+
+This package is at 0.x on purpose, outside clarusjs's 1.0 promise: a minor version may change or remove an export, and its release notes say so. See [Stability](https://clarusjs.com/guide/stability#other-packages).

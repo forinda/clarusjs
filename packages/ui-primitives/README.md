@@ -87,3 +87,7 @@ Headless `.tscl` components on the platform's own elements, no styles. Import th
 | `date-field`, `time-field` | a date or a time as segments (`role="spinbutton"`) in the locale's order, typed or stepped, with a hidden ISO value |
 | `sortable-list` | a list reordered by drag or the keyboard (`dragDrop`), `[(value)]` |
 | `toast-region` | shows the `toast()` queue (or a named toaster's, `toaster="name"`): once, in the layout; a live region, toasts swiped away (`swipe`), templates by kind, a changed toast filled again in place |
+
+## Versioning
+
+This package is at 0.x on purpose, outside clarusjs's 1.0 promise: a minor version may change or remove an export, and its release notes say so. See [Stability](https://clarusjs.com/guide/stability#other-packages).
