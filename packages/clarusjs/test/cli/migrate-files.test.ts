@@ -33,3 +33,19 @@ test('#2023 review: an error without a file name is noted with the file', () => 
   const notes = migrateFiles([resolve(root, 'src')], false, root).notes
   expect(notes.join('\n')).toMatch(/^src[\\/]d\.tscl: .*\(not migrated\)$/m)
 })
+
+// #2243: what 0.38 changed without an error gets a note: a (group) folder left the URL, and titleTemplate now wraps a
+// page's <cl-head> <title>
+test('#2243: notes for a route group and a page title under titleTemplate', () => {
+  const root = project({
+    'vite.config.ts': "import clarusjs from 'clarusjs/vite'\nexport default { plugins: [clarusjs({ head: { titleTemplate: '%s · Acme' } })] }\n",
+    'src/pages/(marketing)/pricing.tscl': '<cl-head><title>Pricing</title></cl-head>\n<h1>Pricing</h1>\n',
+    'src/pages/(marketing)/about.tscl': '<h1>About</h1>\n',
+    'src/pages/plain.tscl': '<cl-head><title template="false">Plain</title></cl-head>\n<h1>Plain</h1>\n',
+  })
+  const notes = migrateFiles([resolve(root, 'src')], false, root).notes.map((n) => n.split(sep).join('/'))
+  expect(notes).toEqual([
+    'src/pages/(marketing): since 0.38 a (group) folder isn\'t part of the URL: its pages moved (/(marketing)/about is /about). Redirect the old addresses if they were linked',
+    'src/pages/(marketing)/pricing.tscl: since 0.38 head.titleTemplate wraps a page\'s <cl-head> <title> too: write <title template="false"> to keep it as written',
+  ])
+})

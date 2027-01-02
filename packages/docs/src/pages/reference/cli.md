@@ -130,6 +130,8 @@ It also wraps a component's several root elements in a `<div>` (a root `<fragmen
 
 In the folder it runs in, it also rewrites `vite.config` {since=0.36.0}: the removed `adapter: 'netlify'` (or `'vercel'`, `'cloudflare'`) option of `clarusjs()` becomes the plugin from `@clarusjs/deploy`, imported and added after `clarusjs()` in `plugins`. A config it can't rewrite safely (the option computed, `clarusjs()` not in a `plugins: [...]` list) is left as it is, with a note. An `adapter` that only comes from a spread (`clarusjs({ ...shared })`) isn't seen: the file stays as it is with no note, and the build's error names the plugin to add by hand.
 
+It notes what 0.38 changed without an error {since=0.48.0}: each `(group)` folder under `src/pages`, whose pages moved (`/(marketing)/pricing` is `/pricing`), and with `head.titleTemplate` in the config, each page whose `<cl-head>` `<title>` it now wraps (`<title template="false">` keeps one as written).
+
 ## clarusjs serve {since=0.17.0}
 
 Serves a built site on Node: run `vite build` first. For any Node host or a container; see [Deploying](/guide/deploy#node).
