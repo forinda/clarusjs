@@ -8,5 +8,5 @@ export { focusReturn } from './focus-return.ts'
 export { position, type PositionOptions } from './position.ts'
 export { type ToastOptions, toast, updateToast, dismissToast, toasts, subscribeToasts, clearToasts, createToaster } from './toast.ts'
 export { SIDEBAR_KEY, SIDEBAR_SCRIPT, toggleSidebar } from './sidebar.ts'
-// ponytail: resizeColumn isn't here, since all of these together are held to 3 KB gzip and it would take them past;
+// ponytail: resizeColumn isn't here, since all of these together are held to 3.5 KB + 384 gzip (test/package.test.ts) and it would take them past;
 // import it as '@clarusjs/ui-primitives/resize-column.js'. Add it here with the budget raise, if that comes.

@@ -17,10 +17,12 @@ const KB = 1024
 // cleaned up when stopped mid-drag (#2042), approved by the maintainer, 2026-12-30; measured at 1,565 B.
 // roving-focus.js 1.1 KB + 32 (was 1.1 KB): batch 106, hidden items skipped while a hidden group keeps its current
 // item (#2039 and its review), approved by the maintainer, 2026-12-30; measured at 1,147 B.
-const BUDGET: Record<string, number> = { 'drag-drop': 1.5 * KB + 64, 'virtual-grid': 1.25 * KB, 'roving-focus': 1.1 * KB + 32, 'virtual-list': 1.1 * KB }
+// menu-keys.js 2.5 KB + 128 (#2250, a budget it didn't have): the menus' shared keyboard (arrows, typeahead, submenus,
+// Escape), shipped by every menu part and public through ./*.js; set at its size then, measured at 2,602 B.
+const BUDGET: Record<string, number> = { 'drag-drop': 1.5 * KB + 64, 'virtual-grid': 1.25 * KB, 'roving-focus': 1.1 * KB + 32, 'virtual-list': 1.1 * KB, 'menu-keys': 2.5 * KB + 128 }
 // virtual-list 1.1 KB (was 1 KB): batch 60 review, data-cl-still kept until a batch's effects ran, an app's own kept, cleared when onRange throws (#912), approved by the maintainer, 2026-12-24; measures 1,054 B.
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-const modules = ['roving-focus', 'typeahead', 'dismiss', 'transition', 'focus-return', 'position', 'toast', 'sidebar', 'resize-column', 'date-segments', 'drag-drop', 'swipe', 'virtual-list', 'virtual-grid', 'virtual-keyboard', 'calendar-grid', 'tooltip-trigger', 'tree']
+const modules = ['roving-focus', 'typeahead', 'dismiss', 'transition', 'focus-return', 'position', 'toast', 'sidebar', 'resize-column', 'date-segments', 'drag-drop', 'swipe', 'virtual-list', 'virtual-grid', 'virtual-keyboard', 'calendar-grid', 'tooltip-trigger', 'tree', 'menu-keys']
 
 /** A module as a browser bundle gets it: minified, gzipped. clarusjs's runtime is every island's already: not counted. */
 async function size(entry: string): Promise<number> {

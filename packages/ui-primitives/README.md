@@ -32,8 +32,8 @@ pnpm add @clarusjs/ui-primitives
 | `resizeColumn(handle, { min, max, step, target, onResize })` (`resize-column.js`) | a table column's resize handle, dragged or moved with the arrow keys (RTL-aware) |
 | `dragDrop(root, { onDrop, zones, accept, announce })` (`drag-drop.js`) | items into zones with the pointer, touch or the keyboard, announced as it goes |
 | `swipe(el, { onSwipe, threshold })`, `swipeToClose(dialog)` (`swipe.js`) | a pointer or finger drag along one axis; far or fast enough, it's a swipe |
-| `virtualList(viewport, { count, size, overscan })` (`virtual-list.js`) | which rows of a long list are in view, for a `@for` to render with padding around them |
-| `virtualGrid(viewport, { rowSize, overscan })` (`virtual-grid.js`) | the rows and columns of a big grid in view, with WAI-ARIA's grid keys |
+| `virtualList(viewport, { count, onRange, size, overscan })` (`virtual-list.js`) | which rows of a long list are in view, for a `@for` to render with padding around them |
+| `virtualGrid(viewport, { rows, cols, onRange, rowSize, colSize, overscan, stickyTop })` (`virtual-grid.js`) | the rows and columns of a big grid in view, with WAI-ARIA's grid keys |
 | `keyboardInset()` (`virtual-keyboard.js`) | `--ui-keyboard-inset` and `data-keyboard` on `<html>` while the on-screen keyboard is open |
 | `calendarGrid(grid, { focus, onFocus, firstDay, min, max })` (`calendar-grid.js`) | a month of days' keys: ← → a day (mirrored right to left), ↑ ↓ a week, PageUp / PageDown a month (Shift: a year), Home / End the week's ends; then focuses the day's `data-date` cell |
 | `tooltipTrigger(el, { target, delay })` (`tooltip-trigger.js`) | describes any element by its `<tooltip>` (a link, a focusable wrapper around a disabled button): hover, focus, Escape and blur, where the browser has no `interestfor` |
