@@ -55,7 +55,7 @@ Two things change in a test file that runs in a DOM environment:
 
 <<< ../../../test/guide/src/components/testing.test.ts [testing.test.ts]
 
-- **`render(component, { props, slots, options, attach })`** takes the server side (`x.tscl?render`). `attach: false` leaves the server HTML as it is.
+- **`render(component, { props, slots, options, attach })`** takes the server side (`x.tscl?render`). `attach: false` leaves its HTML as it is. That HTML is rendered as the server does for resources: a `resource()` shows its loading state (or its `initial`) and fetches nothing, as the island's own does once attached. Stores show their current values, as when an island renders a child in the browser: for the exact HTML the server sends, render in a `node` test.
 - **`container`** holds the HTML, in `document.body`; `island` is the component's own `<cl-island>`.
 - **`emitted()` and `models()`** list what the islands sent their parent: the values passed to `emit()`, and those written to a `defModel()`, by name, oldest first.
 - **`rerender(props)`** gives the island new props, state kept, as a parent re-rendering it would. **`unmount()`** removes it and stops its effects; `cleanup()` unmounts everything, after each test.

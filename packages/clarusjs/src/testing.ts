@@ -46,6 +46,15 @@ export type Rendered = {
 
 const mounted = new Set<() => void>()
 
+// A component's server render, as the server runs it (#2185): marked as rendering HTML (the counter an island raises
+// while it renders a child), so a resource() it makes shows its loading state and fetches nothing, and none is left
+// running. Until its promise settles: children after an @await are rendered then.
+async function serverRender(fn: () => string | Promise<string>): Promise<string> {
+  const g = globalThis as { __clRender?: number }
+  g.__clRender = (g.__clRender ?? 0) + 1
+  try { return await fn() } finally { g.__clRender!-- }
+}
+
 /**
  * Renders a component as a page would: its server HTML goes in the document, and the page's island loader attaches
  * every island in it, nested ones included, right away (whatever their `attach` mode). Import the component's server
@@ -71,7 +80,7 @@ export async function render(component: Renderable, { props = {}, slots, options
   // happy-dom has no getAnimations (#2186): @transition reads it; none run there
   ;(document as { getAnimations?: () => Animation[] }).getAnimations ??= () => []
   const container = document.createElement('div')
-  container.innerHTML = await component.render(props, slots, options)
+  container.innerHTML = await serverRender(() => component.render(props, slots, options))
   document.body.append(container)
   // What the islands send their parent bubbles up to here: recorded by name, before anything attaches
   // (by names with no prototype: an event named toString or constructor is recorded as any other, #1872 review)
@@ -111,7 +120,7 @@ export async function render(component: Renderable, { props = {}, slots, options
     models: () => structuredClone(sent['cl:model']),
     async rerender(next) {
       const fresh = document.createElement('div')
-      fresh.innerHTML = await component.render(next, slots, options)
+      fresh.innerHTML = await serverRender(() => component.render(next, slots, options))
       const update = (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate
       const to = [...fresh.children].find((e) => e.localName == 'cl-island')
       // A component with no island of its own has no state to keep: its new markup goes in (#1872 review)
