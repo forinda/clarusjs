@@ -8,7 +8,7 @@ import { awaitLists, FOR_IMPLICIT, ifBranches, importNames, kebabOf, parse, root
 import { boundNames, formName, parseScript, referencesNames, scriptDeclarations, scriptNames, snapshots, splitImports, storeRead, unnotifiedLets } from './script.ts'
 import { deprecatedFactory, OLD, plainName } from './factories.ts'
 import { parseExpressionAt, tokenizer } from 'acorn'
-import { ONE_ROOT, oneRoot, oneRootMessage } from './one-root.ts'
+import { ONE_ROOT, oneRoot, oneRootMessage, rootWrapper } from './one-root.ts'
 import { closest, handlerAttr, misspeltEvent, splitEvent, targetWarning } from './events.ts'
 import { ARIA, HTML_ATTRS, obsoleteAttr, ownersOf, propertyOf } from './element-attrs.ts'
 import { isIsland } from './ir.ts'
@@ -480,6 +480,8 @@ export const lintRules: LintRuleDef[] = [
       const [first] = nodes
       // A <fragment> inside an @if branch: no fix (which element the branch should be is the author's call).
       if (nodes.length === 1 && first!.type === 'if') return report(at, ONE_ROOT)
+      // Rows, list items, options, SVG parts: a <div> won't do, and which wrapper will is the author's call (#2209)
+      if (rootWrapper(parsed.nodes)) return report(at, oneRootMessage(parsed.nodes))
       // The fix wraps the roots in a <div> (a root <fragment> becomes one). Not re-indented (that would change a
       // <pre>'s text). A <div> may change the layout: clarusjs migrate says so.
       const last = nodes.at(-1)!

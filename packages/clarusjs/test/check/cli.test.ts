@@ -642,17 +642,17 @@ test('#458 automatic imports: a component used by name is checked like an import
 })
 
 test('fix: lint fixes are written to the .tscl files, and what they fixed is no longer reported', () => {
-  const pair = '@input a: string\n<dt>{{ a }}</dt>\n<dd><slot /></dd>\n'
+  const pair = '@input a: string\n<h3>{{ a }}</h3>\n<p><slot /></p>\n'
   const root = project({
     'src/components/pair.tscl': pair,
-    'src/pages/index.tscl': `@import pair from '../components/pair.tscl'\n<dl><pair [a]="'x'">y</pair></dl>\n`,
+    'src/pages/index.tscl': `@import pair from '../components/pair.tscl'\n<section><pair [a]="'x'">y</pair></section>\n`,
   })
   expect(check({ root, typescript }).diagnostics.map((d) => d.code)).toEqual(['one-root'])
   expect(readFileSync(resolve(root, 'src/components/pair.tscl'), 'utf8')).toBe(pair) // not without fix
   const result = check({ root, typescript, fix: true })
   expect(result.diagnostics).toEqual([])
   expect(result.fixed).toEqual(['src/components/pair.tscl'])
-  expect(readFileSync(resolve(root, 'src/components/pair.tscl'), 'utf8')).toBe('@input a: string\n<div>\n<dt>{{ a }}</dt>\n<dd><slot /></dd>\n</div>\n')
+  expect(readFileSync(resolve(root, 'src/components/pair.tscl'), 'utf8')).toBe('@input a: string\n<div>\n<h3>{{ a }}</h3>\n<p><slot /></p>\n</div>\n')
 })
 
 test('#809 review: fix: a root <fragment> becomes a <div> through its own closing tag; a comment and a declaration after it stay', () => {
@@ -669,7 +669,7 @@ test('#809 review: fix: a root <fragment> becomes a <div> through its own closin
 
 test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('#review: fix: a file it cannot write is reported, with its path', async () => {
   const { chmodSync } = await import('node:fs')
-  const root = project({ 'src/components/pair.tscl': '<dt>a</dt>\n<dd>b</dd>\n' })
+  const root = project({ 'src/components/pair.tscl': '<h3>a</h3>\n<p>b</p>\n' })
   chmodSync(resolve(root, 'src/components/pair.tscl'), 0o444)
   const result = check({ root, typescript, fix: true })
   expect(result.fixed).toEqual([])
