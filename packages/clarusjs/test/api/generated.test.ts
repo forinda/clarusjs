@@ -3,7 +3,7 @@
 // test/api/generated-*.d.ts.txt. After a deliberate change:
 //   UPDATE=1 pnpm --filter clarusjs exec vitest run test/api/generated.test.ts
 // and review the diff. Being in test/api, they're in the release snapshot too (test/api/released/, #2192).
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { expect, test } from 'vitest'
@@ -22,7 +22,8 @@ const files: Record<string, string> = {
 }
 
 test('the generated types match test/api/generated-*.d.ts.txt (UPDATE=1 to refresh)', () => {
-  const root = mkdtempSync(resolve(tmpdir(), 'clarus-generated-'))
+  // The real path: on Windows the temp folder is an 8.3 short name (RUNNER~1), and plugins register real paths
+  const root = realpathSync.native(mkdtempSync(resolve(tmpdir(), 'clarus-generated-')))
   for (const [file, text] of Object.entries(files)) { mkdirSync(dirname(resolve(root, file)), { recursive: true }); writeFileSync(resolve(root, file), text) }
   check({ root, typescript: resolve(import.meta.dirname, '../../node_modules/typescript') })
   writeEnvTypes(root, { server: ['DATABASE_URL'], browser: ['VITE_SITE'] }, { server: { SESSION_SECRET: true, LOG_LEVEL: false }, browser: { VITE_KEY: true, VITE_OPTIONAL: false } })
