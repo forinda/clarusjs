@@ -532,7 +532,8 @@ export const lintRules: LintRuleDef[] = [
           report(a.start, `"${a.name}" is not an ARIA attribute${meant ? `: did you mean aria-${meant}?` : ''}`)
           continue
         }
-        if (foreign.has(el) || SVG.test(el.tag) || el.tag.includes('-') || /[A-Z]/.test(el.tag) || components.has(el.tag) || el.tag === 'slot' || el.tag === 'fragment') continue
+        // a customized built-in's (is="x-y", #2214) are its class's, as a custom element's are
+        if (foreign.has(el) || SVG.test(el.tag) || el.tag.includes('-') || el.attrs.some((o) => o.kind === 'static' && o.name === 'is') || /[A-Z]/.test(el.tag) || components.has(el.tag) || el.tag === 'slot' || el.tag === 'fragment') continue
         if (HTML_ATTRS.has(name) || /^(data-|aria-|on|\.\.\.$|(use|engine|verbatim)$|(class|style)\.)/.test(name) || name.includes(':')) continue
         // A DOM property with no attribute, bound ([indeterminate], [srcObject]): the browser sets it (#1247).
         if (a.kind === 'prop' && propertyOf(el.tag, a.name)) continue
