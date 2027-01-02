@@ -78,10 +78,10 @@ clarusjs({
 })
 ```
 
-`vite build` then fails while any of them is missing, naming each one. The dev server warns instead. A browser variable must start with `VITE_`. The build, the dev server and `clarusjs check` also write `.clarusjs/env.d.ts`, which types each variable as a `string`. Add the file to your tsconfig:
+`vite build` then fails while any of them is missing, naming each one. The dev server warns instead. A browser variable must start with `VITE_`. The build, the dev server and `clarusjs check` also write `.clarusjs/env.d.ts`, which types each variable as a `string`. Add the file to your tsconfig, with Vite's and Node's types, so `import.meta.env` and `process` are known at all (`pnpm add -D @types/node`):
 
 ```json [tsconfig.json]
-{ "include": ["src", ".clarusjs/env.d.ts"] }
+{ "compilerOptions": { "types": ["vite/client", "node"] }, "include": ["src", ".clarusjs/env.d.ts"] }
 ```
 
 They write it on every run {since=0.45.0}, declaring no variables while neither the app nor a [plugin](/reference/plugins) sets `env`, so the tsconfig in [Getting started](/guide/getting-started) includes it from the start.
@@ -98,7 +98,7 @@ A [typed contract](#typed-contracts) rejects a misspelled name on both sides: `e
 
 ## Typed contracts {since=0.34.0}
 
-For parsed values (numbers, booleans, defaults) and variables that plugins declare, point `env` at an [env contract](/reference/env) instead of the lists: `clarusjs({ env: './src/env.ts' })`. It is checked at build, in dev and again when the server starts.
+For validated values (URLs, numbers, one of a list, defaults) and variables that plugins declare, point `env` at the file holding an [env contract](/reference/env) instead of the lists: `clarusjs({ env: './src/env.ts' })`. It is checked at build, in dev and again when the server starts. `.clarusjs/env.d.ts` then declares the contract's names, the app's and each plugin's, so `process.env.DATABASE_URL` and `import.meta.env.VITE_SITE_NAME` are typed where you read them, without importing the contract {since=0.46.0}. A name with `.optional()` or `.default()` is `string | undefined`. Import the contract only for the parsed values (`env.server.POOL_SIZE` as a `number`).
 
 ## Variables clarusjs reads
 

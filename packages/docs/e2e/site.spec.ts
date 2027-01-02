@@ -572,7 +572,7 @@ test('package-manager tabs: one choice switches every group and is remembered ac
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/guide/getting-started')
   const groups = page.locator('cl-island[c="pm"]')
-  await expect(groups).toHaveCount(5) // create, run, and #894·6's test step: add Vitest, run the test
+  await expect(groups).toHaveCount(6) // create, run, #894·6's test step (add Vitest, run the test), a Vite template, and TypeScript with Node's types (#2172)
   await expect(groups.first()).toHaveAttribute('data-cl-ready', '')
   await expect(groups.first().locator('code')).toHaveText('mkdir my-site && cd my-site\npnpm init\npnpm add clarusjs\npnpm add -D vite')
   await groups.first().getByRole('tab', { name: 'npm', exact: true }).click()

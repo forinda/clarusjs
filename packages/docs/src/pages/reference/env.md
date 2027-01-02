@@ -21,14 +21,26 @@ export const env = defineEnv({
 })
 ```
 
+Point the plugin's `env` option at that file. It's a path to the module, not an import:
+
 ```ts
 // vite.config.ts
 clarusjs({ env: './src/env.ts' })
 ```
 
+Code then reads each variable where it lives, `process.env` on the server and `import.meta.env` in the browser, typed from the contract with no import {since=0.46.0}. The build, the dev server and `clarusjs check` write the types to `.clarusjs/env.d.ts`, which the [tsconfig in Getting started](/guide/getting-started#typescript-or-javascript) includes:
+
+```ts
+process.env.STRIPE_KEY          // string: required, so checked before the server answers
+process.env.POOL_SIZE           // string | undefined: it has a default, which stays the contract's
+import.meta.env.VITE_SITE_NAME  // string
+```
+
+A required name is a `string` there, and one with `.optional()` or `.default()` is `string | undefined`, since a default is never written back to `process.env`. The values stay the strings the environment holds. For parsed values (a number, a boolean, a default applied, one of a list), import the contract:
+
 ```ts
 import { env } from '../env.ts'
-env.server.POOL_SIZE  // number, from clarusjs-db's contract
+env.server.POOL_SIZE  // number, from clarusjs-db's contract, 5 when unset
 env.server.MODE       // 'test' | 'live'
 ```
 

@@ -80,9 +80,9 @@ This is optional and uses a beta release. To try it in VS Code:
 
    ```json
    {
-     "compilerOptions": { "strict": true, "rootDirs": [".", ".clarusjs/types"] },
+     "compilerOptions": { "strict": true, "types": ["vite/client", "node"], "rootDirs": [".", ".clarusjs/types"] },
      "contentMappers": [{ "package": "clarusjs", "extensions": [".tscl"] }],
-     "include": ["src", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts", ".clarusjs/endpoints.d.ts", ".clarusjs/plugins.d.ts"]
+     "include": ["src", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts", ".clarusjs/endpoints.d.ts", ".clarusjs/render.d.ts", ".clarusjs/plugins.d.ts", ".clarusjs/env.d.ts"]
    }
    ```
 
