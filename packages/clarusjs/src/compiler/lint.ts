@@ -976,8 +976,13 @@ export const lintRules: LintRuleDef[] = [
   },
   {
     name: 'img-alt',
-    check({ elements, report }) {
-      for (const el of elements) if (el.tag === 'img' && !has(el, 'alt')) report(el.start, '<img> without alt: describe the image, or use alt="" when it is decoration')
+    check({ elements: all, report }) {
+      // An img in a figure with a caption may go without (#2217: the caption describes it)
+      const captioned = new Set(all.filter((f) => f.tag === 'figure' && f.children.some((c) => c.type === 'element' && c.tag === 'figcaption')).flatMap((f) => [...elements(f.children)]))
+      for (const el of all) {
+        if (el.tag === 'img' && !has(el, 'alt') && !captioned.has(el)) report(el.start, '<img> without alt: describe the image, or use alt="" when it is decoration')
+        if (el.tag === 'area' && has(el, 'href') && !has(el, 'alt')) report(el.start, '<area href> without alt: say where the link goes') // #2217
+      }
     },
   },
   {
