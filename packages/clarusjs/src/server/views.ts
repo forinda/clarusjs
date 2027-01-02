@@ -179,7 +179,8 @@ export async function renderDocument<N extends ViewName>(name: N, ...args: [...V
   if (html) {
     const end = /<\/head\s*>/i.exec(masked)
     const at = end ? end.index : html.index + html[0].length
-    doc = !head ? body : body.slice(0, at) + (end ? head : `<head>${head}</head>`) + body.slice(at)
+    // A head made here gets the charset, as the wrapped case does (#2236): a mail client may guess otherwise
+    doc = end ? (head ? body.slice(0, at) + head + body.slice(at) : body) : body.slice(0, at) + `<head><meta charset="utf-8">${head}</head>` + body.slice(at)
     if (!/^<!doctype/i.test(doc)) doc = `<!doctype html>\n${doc}`
   } else doc = `<!doctype html>\n<html><head><meta charset="utf-8">${head}</head><body>${body}</body></html>`
   return options.transform ? options.transform(doc) : doc
