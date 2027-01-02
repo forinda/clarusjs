@@ -99,7 +99,12 @@ export const HTML_ATTRS = new Set([...Object.keys(GLOBAL), ...Object.values(ELEM
   'autocorrect autoplay blocking charset cite class color colorspace colspan content controls coords data datetime default defer dir exportparts headers hidden high http-equiv id ' +
   'imagesizes imagesrcset integrity interestfor is itemid itemprop itemref itemscope itemtype kind lang loop low media muted nomodule nonce optimum part playsinline poster preload ' +
   'property reversed role rowspan sandbox scope shadowrootclonable shadowrootdelegatesfocus shadowrootmode shadowrootserializable shape slot span srcdoc srclang start style tabindex ' +
-  'writingsuggestions xmlns')])
+  'writingsuggestions xmlns ' +
+  // #2207: other specs' attributes on HTML elements: RDFa 1.1, Picture-in-Picture, Remote Playback, File and Directory
+  // Entries, the switch control, iframe credentialless and csp, Element Timing, Attribution Reporting, VirtualKeyboard,
+  // heading levels and scoped custom element registries
+  'prefix vocab typeof resource about datatype inlist controlslist disablepictureinpicture disableremoteplayback webkitdirectory ' +
+  'switch credentialless csp elementtiming attributionsrc virtualkeyboardpolicy headingoffset headingreset shadowrootcustomelementregistry')])
 
 const TF = `${B} | ${union('true', 'false')}`, TFU = `${TF} | "undefined"`, TRI = `${TFU} | "mixed"`
 /** @internal ARIA 1.3's attributes (no `aria-`) and their values' types (#831). */
