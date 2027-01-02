@@ -1,4 +1,6 @@
 // Node http ⇄ fetch Request/Response, for the dev server, vite preview and clarusjs serve (bodies streamed both ways).
+// Its declarations name node:http: a reference to Node's types, kept in them, so an app needs no types: ["node"] (#2251)
+/// <reference types="node" preserve="true" />
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Http2ServerRequest, Http2ServerResponse } from 'node:http2'
 import { Readable } from 'node:stream'

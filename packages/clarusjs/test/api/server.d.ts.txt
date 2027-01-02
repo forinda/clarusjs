@@ -86,7 +86,10 @@ export declare function error(status: number): Response;
 // eventStream
 export declare function eventStream(source: (stream: EventStream) => void | Promise<void>, options?: {
     keepAlive?: number;
-    headers?: HeadersInit;
+    headers?: Headers | Record<string, string> | [
+        string,
+        string
+    ][];
 }): Response;
 
 // EventStream

@@ -6,7 +6,8 @@ import { batch, effect, onDispose, state, type Signal } from './signals.ts'
 import { underBase } from './attrs.ts'
 import { fillRoute, sitePrefix } from './route-path.ts'
 export { sitePrefix }
-import type { Transition } from './navigate.ts'
+// from a file of its own, with no DOM type: server entry points reach this module's declarations (#2251)
+import type { Transition } from './transition.ts'
 
 export type { Transition }
 
