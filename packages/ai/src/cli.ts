@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // clarusjs-ai: AI coding tools for clarusjs. `mcp` serves the MCP server over stdio; `agents` and `skill` write the
 // conventions for agents, where the project wants them (--out).
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Command } from 'commander'
 import { section, writeAgents } from './agents.ts'
 import { serveStdio } from './mcp.ts'
 import { installSkill, skill } from './skill.ts'
 
-const program = new Command('clarusjs-ai').description('AI coding tools for clarusjs')
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }
+const program = new Command('clarusjs-ai').description('AI coding tools for clarusjs').version(version) // #2249
 
 /** The project folder: it must exist (a typo is an error, not a stray file). */
 function folder(dir: string): string {

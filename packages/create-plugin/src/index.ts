@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
-import { generate, parseKinds, type Kind } from './generate.ts'
+import { generate, parseArgs, parseKinds, USAGE, type Kind } from './generate.ts'
 
 // The clarusjs this generator was released with (pnpm writes the version over workspace:^ when it publishes).
 function clarusjsVersion(): string {
@@ -13,10 +13,11 @@ function clarusjsVersion(): string {
 }
 
 async function main(): Promise<void> {
-  const args = process.argv.slice(2)
-  const flag = args.indexOf('--kind')
-  let kind = flag >= 0 ? args.splice(flag, 2)[1] : undefined
-  let arg = args[0]
+  const args = parseArgs(process.argv.slice(2))
+  if (args.help) { console.log(`Usage: ${USAGE}\n\nA clarusjs plugin package in a new folder. --kind: what it does (hooks: build steps, adapter: a host, provide: values for the app, env: variables it needs), comma-separated, or all; asked when left out.\nThe plugin rules: https://clarusjs.com/reference/plugins`); return }
+  if (args.version) { console.log((JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version); return }
+  let kind = args.kind
+  let arg = args.name
   const rl = createInterface({ input: process.stdin, output: process.stdout })
   let kinds: Kind[] | undefined
   try {
