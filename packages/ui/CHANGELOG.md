@@ -1,5 +1,13 @@
 # @clarusjs/ui
 
+## 0.10.2
+
+### Patch Changes
+
+- [#2255](https://github.com/forinda/clarusjs/pull/2255) [`b49bb5a`](https://github.com/forinda/clarusjs/commit/b49bb5a27a7715a92df8e55d34f91e86f75b1216) Thanks [@forinda](https://github.com/forinda)! - Each package but `clarusjs` says in its README that it stays 0.x on purpose, outside clarusjs's 1.0 promise, as the stability page lists them ([#2196](https://github.com/forinda/clarusjs/issues/2196)).
+- Updated dependencies [[`b0febdf`](https://github.com/forinda/clarusjs/commit/b0febdf9e4984168bde8d6d7c372859ad40382c8), [`0d8c953`](https://github.com/forinda/clarusjs/commit/0d8c9535c2e982f0a4be73a7dae1597748c4ad49), [`b49bb5a`](https://github.com/forinda/clarusjs/commit/b49bb5a27a7715a92df8e55d34f91e86f75b1216), [`69b1224`](https://github.com/forinda/clarusjs/commit/69b12240938762c72dd18936a5acf2f77cd90f90), [`8357ff2`](https://github.com/forinda/clarusjs/commit/8357ff235c335e0a9037ab39e11a7fa5521e7440), [`b49bb5a`](https://github.com/forinda/clarusjs/commit/b49bb5a27a7715a92df8e55d34f91e86f75b1216), [`102faf3`](https://github.com/forinda/clarusjs/commit/102faf389e413a70aef13cb833d199bed331f824)]:
+  - @clarusjs/ui-primitives@0.12.0
+
 ## 0.10.1
 
 ### Patch Changes

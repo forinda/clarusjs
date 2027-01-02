@@ -122,7 +122,7 @@ export type StandardIssue = {
     readonly message: string;
     readonly path?: ReadonlyArray<PropertyKey | {
         readonly key: PropertyKey;
-    }>;
+    }> | undefined;
 };
 
 // StandardResult (not exported here, reached from the exports above)
