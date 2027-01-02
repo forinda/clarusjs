@@ -1,0 +1,4 @@
+<!-- Not in the guide (#2178 review): a component imported through the ~/ alias, whose generated module plain tsc must resolve -->
+@import readerGreeting from '~/components/reader-greeting.tscl'
+
+<reader-greeting name="reader" />
