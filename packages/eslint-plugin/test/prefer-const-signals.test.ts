@@ -48,3 +48,9 @@ test('#2245 prefer-const: an assignment, a compound one and a prefix ++ count; a
     "6:7 prefer-const 'e' is never reassigned. Use 'const' instead.",
   ])
 })
+
+// #2255 review: a write inside an @await block (pending, then or catch) counts too
+test('#2245 prefer-const: a let written inside @await, in any of its parts, stays let', () => {
+  const src = `<script>\n  let a = 0\n  let b = 0\n  let c = 0\n  let kept = 1\n</script>\n<div>@await (Promise.resolve(kept)) {<button (click)="a++">wait</button>} @then (v) {<button (click)="b = v">{{ v }}</button>} @catch (e) {<button (click)="c++">retry</button>}</div>\n`
+  expect(where(run(src, { 'prefer-const': 'error' }))).toEqual(["5:7 prefer-const 'kept' is never reassigned. Use 'const' instead."])
+})

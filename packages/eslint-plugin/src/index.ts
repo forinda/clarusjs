@@ -233,7 +233,9 @@ function* writes(nodes: TemplateNode[]): Generator<string> {
       if (a.kind === 'event' && a.expr) for (const m of a.expr.matchAll(ASSIGN)) yield (m[1] ?? m[2])!
       else if (a.kind === 'model' && a.expr && /^[A-Za-z_$][\w$]*$/.test(a.expr)) yield a.expr
     }
-    for (const list of [n.children, n.empty, n.placeholder?.children, ...(n.branches ?? []).map((b) => b.children)]) if (list) yield* writes(list)
+    // An @await's pending, then and catch parts too (#2255 review)
+    const held = n as { pending?: TemplateNode[]; then?: { children: TemplateNode[] } | null; catch?: { children: TemplateNode[] } | null }
+    for (const list of [n.children, n.empty, n.placeholder?.children, ...(n.branches ?? []).map((b) => b.children), held.pending, held.then?.children, held.catch?.children]) if (list) yield* writes(list)
   }
 }
 function signalsAt(text: string): Set<string> {
