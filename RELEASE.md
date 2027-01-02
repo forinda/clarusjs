@@ -38,7 +38,10 @@ changeset. `pnpm test` checks the bump (`test/changesets.test.ts`): a changeset 
 before 1.0 and a major from 1.0; **Breaking (experimental)** is at least a minor.
 It also checks that an API change comes in a minor at least: `test/api/released/` holds the pins as last released
 (`pnpm changeset:version` refreshes it in the Version Packages PR), and when `test/api`'s pins differ from them, a
-pending changeset must give `clarusjs` a minor or a major (#2192).
+pending changeset must give `clarusjs` a minor or a major (#2192). And a break since then (`test/api/compat.ts`, TypeScript's
+checker over the released and current pins: a removed export, a narrowed parameter, a widened value given to user
+code, a new required field) needs a pending **Breaking** changeset for `clarusjs`, unless `test/api/compat-exempt.json`
+names it with why it isn't one (a type only returned to user code gaining a field); the version script empties it (#2190).
 Internals, `@internal` exports, generated `__cl_` names, compiled output's text and the size budgets aren't covered.
 
 ### What breaks

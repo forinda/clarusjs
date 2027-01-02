@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
+import { compatProblems } from './api/compat.ts'
 
 const root = resolve(import.meta.dirname, '../../..')
 
@@ -112,3 +113,26 @@ test('an API change since the last release comes with a minor changeset', () => 
   expect(apiBumpProblems(['views.d.ts.txt'], [...patch, ['m.md', '---\n"clarusjs": minor\n---\n\nAdded.\n']])).toEqual([])
   expect(apiBumpProblems([], patch)).toEqual([])
 })
+
+// #2190: an API change that breaks code written against the last release (test/api/compat.ts) comes with a pending
+// **Breaking** changeset for clarusjs, unless test/api/compat-exempt.json names it, with why it isn't one (a type
+// only returned to user code gaining a field). `changeset:version` empties the exemptions with each release.
+export function compatGate(problems: string[], exempt: Record<string, string>, files: [string, string][]): string[] {
+  const left = problems.filter((p) => !Object.hasOwn(exempt, p.slice(0, p.indexOf(': '))))
+  if (!left.length) return []
+  const breaking = files.some(([, text]) => /^\s*['"]?clarusjs['"]?\s*:/m.test(text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '') && /\*\*Breaking\b/.test(text))
+  return breaking ? [] : left.map((p) => `${p}: since the last release, with no **Breaking** changeset for clarusjs (or an entry in test/api/compat-exempt.json saying why it isn't one)`)
+}
+
+test('a break since the last release has a Breaking changeset', () => {
+  const api = resolve(import.meta.dirname, 'api')
+  const exempt = JSON.parse(readFileSync(resolve(api, 'compat-exempt.json'), 'utf8')) as Record<string, string>
+  const files = readdirSync(resolve(root, '.changeset')).filter((f) => f.endsWith('.md') && f !== 'README.md')
+    .map((f): [string, string] => [f, readFileSync(resolve(root, '.changeset', f), 'utf8')])
+  expect(compatGate(compatProblems(resolve(api, 'released'), api), exempt, files)).toEqual([])
+  const patch: [string, string][] = [['p.md', "---\n'clarusjs': patch\n---\n\nFixed.\n"]]
+  const gone = ['server:cache: removed']
+  expect(compatGate(gone, {}, patch)).toEqual(['server:cache: removed: since the last release, with no **Breaking** changeset for clarusjs (or an entry in test/api/compat-exempt.json saying why it isn\'t one)'])
+  expect(compatGate(gone, { 'server:cache': 'why' }, patch)).toEqual([])
+  expect(compatGate(gone, {}, [['b.md', "---\n'clarusjs': minor\n---\n\n**Breaking:** cache() is gone.\n"]])).toEqual([])
+}, 60_000)
