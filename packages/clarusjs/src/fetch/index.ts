@@ -126,8 +126,10 @@ const within = (signal: AbortSignal, ms: number | undefined) => (ms === undefine
 /**
  * A fetcher's answer: a value, a promise of one, or undefined/null/false for "not ready" (a chain still waiting). An
  * async fetcher resolving to undefined is "not ready" too. Signals it reads before its first `await` are tracked.
+ * @stability stable
+ * @see https://clarusjs.com/reference/fetch#resource
  */
-type Fetcher<T> = (ctx: { signal: AbortSignal }) => T | Promise<T> | undefined | null | false
+export type Fetcher<T> = (ctx: { signal: AbortSignal }) => T | Promise<T> | undefined | null | false
 
 /**
  * Runs `fetcher` in the browser and gives its answer as `value`, `loading` and `error`, which update an island's

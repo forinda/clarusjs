@@ -19,6 +19,11 @@ export declare function cleanup(): void;
 // render
 export declare function render<C extends Renderable>(component: C, { props, slots, options, attach }?: RenderOptions<PropsOf<C>>): Promise<Rendered<PropsOf<C>>>;
 
+// Renderable
+export type Renderable = {
+    render(props?: object, slots?: object, options?: object): string | Promise<string>;
+};
+
 // Rendered
 export type Rendered<P extends object = object> = {
     container: HTMLElement;
@@ -79,8 +84,3 @@ export interface Platform {
 type PropsOf<C> = C extends {
     render(props?: infer P, ...rest: any[]): unknown;
 } ? (unknown extends P ? object : NonNullable<P>) : object;
-
-// Renderable (not exported here, reached from the exports above)
-type Renderable = {
-    render(props?: object, slots?: object, options?: object): string | Promise<string>;
-};

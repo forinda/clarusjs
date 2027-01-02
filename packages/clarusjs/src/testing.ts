@@ -8,8 +8,12 @@ import { app as appValues, type App } from './server/provide.ts'
 import { settled } from './server/wait-until.ts'
 import { cache } from './fetch/entries.ts'
 
-/** A component's server side, as `import * as x from './x.tscl?render'` gives it in a DOM-environment test. */
-type Renderable = { render(props?: object, slots?: object, options?: object): string | Promise<string> }
+/**
+ * A component's server side, as `import * as x from './x.tscl?render'` gives it in a DOM-environment test.
+ * @stability stable
+ * @see https://clarusjs.com/guide/testing#test-islands-in-vitest
+ */
+export type Renderable = { render(props?: object, slots?: object, options?: object): string | Promise<string> }
 // The props a component's render takes (#2199): a wrong or unknown one is a type error
 type PropsOf<C> = C extends { render(props?: infer P, ...rest: any[]): unknown } ? (unknown extends P ? object : NonNullable<P>) : object
 

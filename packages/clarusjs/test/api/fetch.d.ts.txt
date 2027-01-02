@@ -113,6 +113,11 @@ export interface Endpoints {
 // events
 export declare function events(source: StreamSource, options?: RequestOptions): AsyncIterable<ServerSentEvent>;
 
+// Fetcher
+export type Fetcher<T> = (ctx: {
+    signal: AbortSignal;
+}) => T | Promise<T> | undefined | null | false;
+
 // Handlers
 export type Handlers = {
     onSuccess?(value: unknown, ctx: {
@@ -275,11 +280,6 @@ type Built<T extends readonly unknown[], A extends unknown[] = [
 
 // Extra (not exported here, reached from the exports above)
 type Extra<T> = Exclude<keyof T, keyof unknown[] | `${number}`>;
-
-// Fetcher (not exported here, reached from the exports above)
-type Fetcher<T> = (ctx: {
-    signal: AbortSignal;
-}) => T | Promise<T> | undefined | null | false;
 
 // Fields (not exported here, reached from the exports above)
 type Fields<T> = unknown extends T ? Record<string, string | number | boolean | (string | number | boolean)[] | undefined> : {

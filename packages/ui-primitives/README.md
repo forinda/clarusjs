@@ -41,6 +41,8 @@ pnpm add @clarusjs/ui-primitives
 
 Each is its own module, with no dependencies. The first eight come from the index too (the index's, all eight: about 3.8 KB gzip); import the rest by their path, as in `@clarusjs/ui-primitives/drag-drop.js`. Guide: https://clarusjs.com/guide/ui-primitives
 
+Their options' types come from the index as well: `type RovingFocusOptions`, `type TypeaheadOptions`, `type DismissOptions`, `type PositionOptions` and `type ToastOptions` (`import type { RovingFocusOptions } from '@clarusjs/ui-primitives'`); the others' from their module.
+
 ## Parts
 
 Headless `.tscl` components on the platform's own elements, no styles. Import them under your own names:
