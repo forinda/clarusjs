@@ -131,10 +131,18 @@ With TypeScript 7.1 beta and `contentMappers` in your tsconfig, `clarusjs check`
 
 ## Plain tsc
 
-Plain `tsc` doesn't read `.tscl` files, but it reads the TypeScript module `clarusjs check` writes for each one, in `.clarusjs/virtual` (`src/components/card.tscl.ts` for `card.tscl`). With that folder in your tsconfig's `rootDirs` and `include`, as in [Getting started](./getting-started.md#typescript-or-javascript), a `.ts` file's `import { render } from './card.tscl'` resolves, typed as the component: `tsc` and your editor report a wrong use of it.
+Plain `tsc` doesn't read `.tscl` files, but it reads the TypeScript module `clarusjs check` writes for each one, in `.clarusjs/virtual` (`src/components/card.tscl.ts` for `card.tscl`). With that folder in your tsconfig's `rootDirs` and `include`, as in [Getting started](./getting-started.md#typescript-or-javascript), a `.ts` file's `import { render } from './card.tscl'` resolves, typed as the component: `tsc` and your editor report a wrong use of it. The generated modules import each other with a `.ts` extension (so `allowImportingTsExtensions`, in a JavaScript project too), and a component imported through `~/` from its mirror under `.clarusjs/virtual/src` (so the second `~/*` path).
 
 ```json [tsconfig.json]
-{ "compilerOptions": { "rootDirs": [".", ".clarusjs/types", ".clarusjs/virtual"] }, "include": ["src", ".clarusjs/virtual"] }
+{
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "rootDirs": [".", ".clarusjs/types", ".clarusjs/virtual"],
+    "paths": { "~/*": ["./src/*", "./.clarusjs/virtual/src/*"] }
+  },
+  "include": ["src", ".clarusjs/virtual"]
+}
 ```
 
 - **Written by `clarusjs check` only.** Dev and build don't write these modules. Run `clarusjs check` once before `tsc`, and again after you change a component's inputs, or `tsc` sees the old ones. Without them, the import fails with `TS2307: Cannot find module './card.tscl'`.

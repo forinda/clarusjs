@@ -107,7 +107,7 @@ Both work: island scripts are JavaScript either way, and `@input` types are chec
     "noEmit": true,
     "skipLibCheck": true,
     "rootDirs": [".", ".clarusjs/types", ".clarusjs/virtual"],
-    "paths": { "~/*": ["./src/*"] }
+    "paths": { "~/*": ["./src/*", "./.clarusjs/virtual/src/*"] }
   },
   "include": ["src", ".clarusjs/virtual", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts", ".clarusjs/endpoints.d.ts", ".clarusjs/render.d.ts", ".clarusjs/plugins.d.ts", ".clarusjs/env.d.ts"]
 }
@@ -121,9 +121,11 @@ Both work: island scripts are JavaScript either way, and `@input` types are chec
     "moduleResolution": "Bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["vite/client", "node"],
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
     "skipLibCheck": true,
     "rootDirs": [".", ".clarusjs/types", ".clarusjs/virtual"],
-    "paths": { "~/*": ["./src/*"] }
+    "paths": { "~/*": ["./src/*", "./.clarusjs/virtual/src/*"] }
   },
   "include": ["src", ".clarusjs/virtual", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts", ".clarusjs/endpoints.d.ts", ".clarusjs/render.d.ts", ".clarusjs/plugins.d.ts", ".clarusjs/env.d.ts"]
 }
@@ -132,8 +134,8 @@ Both work: island scripts are JavaScript either way, and `@input` types are chec
 
 - **`moduleResolution: "Bundler"`** resolves imports the way Vite does, including `clarusjs/navigation` and the other entry points.
 - **`types`** brings in Vite's types for `import.meta.env` (`MODE`, `DEV` and your `VITE_` variables) and Node's for `process.env` in server code (`@types/node`, installed above). Without it, `tsc`, your editor and `clarusjs check` report `Cannot find name 'process'` and `Property 'MODE' does not exist`.
-- **`allowImportingTsExtensions`** lets a page or component import `../data.ts` with its extension, as Vite allows. A JavaScript project imports `.js` files and doesn't need it.
-- **`.clarusjs/`** holds the types `clarusjs check` writes: `views.d.ts` (for [`render()`](/reference/runtime)) and `routes.d.ts` (for [`href()`](./navigation.md#typed-routes)) and `endpoints.d.ts` (for [`api()`](/guide/api-routes#calling-it-api)) and `render.d.ts` (for a test's [`x.tscl?render`](/guide/testing) import) and `env.d.ts` (your [environment variables](/guide/environment-variables#required-variables-typed)) and `plugins.d.ts` (what [plugins provide](/reference/plugins#provide)), and `types/`, each route folder's `./$types` (its [params](/guide/api-routes#typed-params-types) {since=0.38.0}), and `virtual/`, a typed module for each component, so a `.ts` file's `import { render } from './card.tscl'` has the component's real types (see [Plain tsc](./type-checking.md#plain-tsc)). `rootDirs` joins both folders to `src`. Including them gives your editor the same errors as the checker. Run `clarusjs check` once to create them, again after you change a component's inputs (dev and build don't write them), and add the folder to `.gitignore`:
+- **`allowImportingTsExtensions`** lets a page or component import `../data.ts` with its extension, as Vite allows. A JavaScript project needs it too: the modules `clarusjs check` writes to `.clarusjs/virtual` import each other that way. It takes `noEmit`.
+- **`.clarusjs/`** holds the types `clarusjs check` writes: `views.d.ts` (for [`render()`](/reference/runtime)) and `routes.d.ts` (for [`href()`](./navigation.md#typed-routes)) and `endpoints.d.ts` (for [`api()`](/guide/api-routes#calling-it-api)) and `render.d.ts` (for a test's [`x.tscl?render`](/guide/testing) import) and `env.d.ts` (your [environment variables](/guide/environment-variables#required-variables-typed)) and `plugins.d.ts` (what [plugins provide](/reference/plugins#provide)), and `types/`, each route folder's `./$types` (its [params](/guide/api-routes#typed-params-types) {since=0.38.0}), and `virtual/`, a typed module for each component, so a `.ts` file's `import { render } from './card.tscl'` has the component's real types (see [Plain tsc](./type-checking.md#plain-tsc)). `rootDirs` joins both folders to `src`, and the second `~/*` path finds a component imported through the alias there. Including them gives your editor the same errors as the checker. Run `clarusjs check` once to create them, again after you change a component's inputs (dev and build don't write them), and add the folder to `.gitignore`:
 
 ```sh
 # .gitignore

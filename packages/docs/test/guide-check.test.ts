@@ -1,7 +1,7 @@
 // The testing guide's CI step (/guide/testing#in-ci): `clarusjs check` passes on its example app, whose tests sit next
 // to the components in src/, so check type-checks them too (#894).
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
 
@@ -35,4 +35,22 @@ test('getting started\'s tsconfig is the one shown, and tsc passes with it', () 
   expect(tsc.signal).toBeNull()
   expect(`${tsc.stdout}${tsc.stderr}`.trim()).toBe('')
   expect(tsc.status).toBe(0)
+}, 60_000)
+
+// #2178 review: the jsconfig getting started shows passes plain tsc on the same project too (its generated modules
+// import with a .ts extension). Written next to the tsconfig for the run: a config's paths are relative to it.
+test('getting started\'s jsconfig passes tsc', () => {
+  const dir = resolve(import.meta.dirname, 'getting-started')
+  const page = readFileSync(resolve(import.meta.dirname, '../src/pages/guide/getting-started.md'), 'utf8')
+  const shown = /```json \[jsconfig\.json\]\n([\s\S]*?)```/.exec(page)![1]
+  const config = resolve(dir, 'jsconfig.shown.json')
+  spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', cli, 'check', dir], { encoding: 'utf8' }) // writes .clarusjs/
+  writeFileSync(config, shown)
+  try {
+    // --noEmit as well: a config that forgot it must fail here, not write .js files into the fixture
+    const tsc = spawnSync(process.execPath, [resolve(import.meta.dirname, '../node_modules/typescript/bin/tsc'), '-p', config, '--noEmit'], { encoding: 'utf8' })
+    expect(tsc.error).toBeUndefined()
+    expect(`${tsc.stdout}${tsc.stderr}`.trim()).toBe('')
+    expect(tsc.status).toBe(0)
+  } finally { rmSync(config, { force: true }) }
 }, 60_000)
