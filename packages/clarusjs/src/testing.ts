@@ -68,6 +68,8 @@ const mounted = new Set<() => void>()
  * @see https://clarusjs.com/guide/testing#test-islands-in-vitest
  */
 export async function render(component: Renderable, { props = {}, slots, options, attach = true }: RenderOptions = {}): Promise<Rendered> {
+  // happy-dom has no getAnimations (#2186): @transition reads it; none run there
+  ;(document as { getAnimations?: () => Animation[] }).getAnimations ??= () => []
   const container = document.createElement('div')
   container.innerHTML = await component.render(props, slots, options)
   document.body.append(container)

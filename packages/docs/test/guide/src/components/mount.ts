@@ -6,6 +6,8 @@ type Server = { render(...args: any[]): string | Promise<string> }
 type Client = { attach(root: Element, props: object, state?: object): ((props: object) => void) | void }
 
 export async function mount<S extends Server>(server: S, client: Client, ...args: Parameters<S['render']>) {
+  // happy-dom has no getAnimations, which @transition reads: none run there
+  ;(document as { getAnimations?: () => Animation[] }).getAnimations ??= () => []
   const host = document.createElement('div')
   host.innerHTML = await server.render(...args)
   document.body.append(host)

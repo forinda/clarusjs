@@ -61,6 +61,7 @@ Two things change in a test file that runs in a DOM environment:
 - **`rerender(props)`** gives the island new props, state kept, as a parent re-rendering it would. **`unmount()`** removes it and stops its effects; `cleanup()` unmounts everything, after each test.
 - **`strip(html)`** takes out what clarusjs adds for the browser (markers, `<cl-island>`, `data-cl-*`, `cl-c-` classes), for snapshots.
 - Every island attaches right away: `attach="visible"` or `"interaction"` belong to a real page.
+- **`@transition` blocks** enter and leave as on a page, but nothing animates in happy-dom: the classes come and go over two frames and the branch is in or out, with no timers to advance.
 
 ### Without it
 
