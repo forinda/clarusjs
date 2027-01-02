@@ -222,14 +222,32 @@ const SIGNAL = /\blet\s+([\w$]+)\s*(?::[^=;]*?)?=\s*(?:state|shared)\s*(?:<[^(]*
 // ponytail: comments blanked by a regex, so `//` in a string blanks the rest of its line (a declaration after it on that
 // line is missed, and reported as before). Upgrade path: the parsed tree's declarators.
 const COMMENT = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g
+// #2245: any `let` the template writes is one too (a plain `let q = ''` with [(value)]="q", `(click)="n++"`)
+const LET = /\blet\s+([\w$]+)/g
+/** Names the template assigns: in a handler (=, op=, ++, --), or bound two-way as a whole ([(value)]="q"). */
+function* writes(nodes: TemplateNode[]): Generator<string> {
+  // ponytail: a destructuring assignment in a handler ([a, b] = …) isn't seen; its let is reported as before
+  const ASSIGN = /(?<![\w$.])([A-Za-z_$][\w$]*)\s*(?:(?:\*\*|<<|>>>?|&&|\|\||\?\?|[-+*/%&|^])?=(?![=>])|\+\+|--)|(?:\+\+|--)\s*([A-Za-z_$][\w$]*)/g
+  for (const n of nodes as (TemplateNode & { attrs?: { kind: string; expr?: string }[]; children?: TemplateNode[]; branches?: { children: TemplateNode[] }[]; empty?: TemplateNode[]; placeholder?: { children: TemplateNode[] } })[]) {
+    for (const a of n.attrs ?? []) {
+      if (a.kind === 'event' && a.expr) for (const m of a.expr.matchAll(ASSIGN)) yield (m[1] ?? m[2])!
+      else if (a.kind === 'model' && a.expr && /^[A-Za-z_$][\w$]*$/.test(a.expr)) yield a.expr
+    }
+    for (const list of [n.children, n.empty, n.placeholder?.children, ...(n.branches ?? []).map((b) => b.children)]) if (list) yield* writes(list)
+  }
+}
 function signalsAt(text: string): Set<string> {
   let parsed
   try { parsed = parse(text, 'file.tscl') } catch { return new Set() } // the parser reports it
   const at = new Set<string>()
+  const written = new Set(writes(parsed.nodes))
   for (const script of [parsed.script, parsed.serverScript]) {
     if (!script) continue
     const code = script.code.replace(COMMENT, (c) => c.replace(/[^\n]/g, ' '))
-    for (const m of code.matchAll(SIGNAL)) {
+    // at the script's top level only: a `let` of the same name in a function is its own (#2070 review).
+    // ponytail: depth by counting braces, so one in a string or template literal miscounts it
+    const top = (at: number) => { let depth = 0; for (const ch of code.slice(0, at)) depth += ch === '{' ? 1 : ch === '}' ? -1 : 0; return depth === 0 }
+    for (const m of [...code.matchAll(SIGNAL), ...[...code.matchAll(LET)].filter((l) => written.has(l[1]!) && top(l.index))]) {
       const offset = script.start + m.index + m[0].indexOf(m[1]!, 3)
       const before = text.slice(0, offset)
       const line = before.split('\n').length

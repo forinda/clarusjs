@@ -32,3 +32,19 @@ test('#2070 review: only the signal declaration itself is exempt, not another le
     "5:22 prefer-const 'open' is never reassigned. Use 'const' instead.",
   ])
 })
+
+// #2245: any let the template writes stays let, not only a state(): a plain `let` is a signal too when the template
+// assigns it, and const would throw on input or click
+test('#2245 prefer-const: a plain let the template writes, by [(value)] or ++, is not pushed to const', () => {
+  const src = `<script lang="ts">\n  let q = ''\n  let n: number = 0\n  let kept = 1\n</script>\n<form><input [(value)]="q"><button (click)="n++">{{ kept }}</button></form>\n`
+  const out = new Linter().verifyAndFix(src, [...clarusjs.configs.recommended, { files: ['**/*.tscl'], languageOptions: { parserOptions: { parser: tseslint.parser } }, rules: { 'prefer-const': 'error' } }], filename)
+  expect(out.output).toBe(src.replace('let kept', 'const kept'))
+})
+
+test('#2245 prefer-const: an assignment, a compound one and a prefix ++ count; a comparison or a property write does not', () => {
+  const src = `<script>\n  let a = 0\n  let b = 0\n  let c = 0\n  let d = 0\n  let e = { x: 1 }\n</script>\n<button (click)="a = 1; b += 2; ++c; d === 1; e.x = 2">x</button>\n`
+  expect(where(run(src, { 'prefer-const': 'error' }))).toEqual([
+    "5:7 prefer-const 'd' is never reassigned. Use 'const' instead.",
+    "6:7 prefer-const 'e' is never reassigned. Use 'const' instead.",
+  ])
+})
