@@ -21,7 +21,7 @@ test('#2024: only whole param segments are params in routes.d.ts and $types.d.ts
   const routes = routesDeclaration(['src/pages/[my-id].tscl', 'src/pages/post-[slug].tscl', 'src/pages/docs/[[...rest]].tscl', 'src/pages/[id].tscl'])
   expect(routes).toContain('"/[my-id]": {}')
   expect(routes).toContain('"/post-[slug]": {}')
-  expect(routes).toContain('"/docs/[[...rest]]": { rest?: string }')
+  expect(routes).toContain('"/docs/[[...rest]]": { rest?: string | undefined }')
   expect(routes).toContain('"/[id]": { id: string }')
   const [[, types]] = routeTypesDeclarations(['src/pages/[my-id].tscl'], () => false)
   expect(types).not.toContain('my-id: string')

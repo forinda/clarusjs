@@ -1190,7 +1190,7 @@ export function viewsDeclaration(views: { file: string; source: string; parsed?:
     for (const t of parsed.types) body.push(...(t.doc ? [`  ${t.doc}`] : []), t.kind === 'interface' ? `  interface ${t.name}${t.params ?? ''} ${t.type}` : `  type ${t.name}${t.params ?? ''} = ${t.type}`)
     body.push(`  interface Inputs {`)
     if (!parsed.inputs.length) body.push('    __cl_none?: never') // not empty: unknown props are errors
-    for (const input of parsed.inputs) body.push(...(input.doc ? [`    ${input.doc}`] : []), `    ${propKey(input.name)}${input.default !== undefined || input.optional ? '?' : ''}: ${input.type}`)
+    for (const input of parsed.inputs) body.push(...(input.doc ? [`    ${input.doc}`] : []), `    ${propKey(input.name)}${input.default !== undefined || input.optional ? `?: (${input.type}) | undefined` : `: ${input.type}`}`)
     body.push('  }')
     // A default import's name, as a type, wherever this view's types use it (not a property name, nor after a dot)
     const renamed = (line: string) => [...renames].reduce((l, [local, to]) => l.replace(new RegExp(`(?<![\\w$.])${local.replace(/\$/g, '\\$')}(?![\\w$]|\\s*\\??:)`, 'g'), to), line)
@@ -1201,7 +1201,7 @@ export function viewsDeclaration(views: { file: string; source: string; parsed?:
   // an engine's template declares no inputs: its data is any object (#2120)
   for (const file of options.templates ?? []) entries.push(`    ${JSON.stringify(file.replace(/^src\//, '').replace(/\.[^./]+$/, ''))}: object`)
   lines.splice(1, 0, ...[...modules].map(([from, alias]) => `import * as ${alias} from ${JSON.stringify(from)}`))
-  lines.push('type __cl_ViewRoot = { class?: unknown; id?: string; role?: string; tabindex?: string | number; hidden?: boolean; lang?: string; dir?: string; style?: unknown; [k: `data-${string}`]: unknown; [k: `aria-${string}`]: unknown }')
+  lines.push('type __cl_ViewRoot = { class?: unknown; id?: string | undefined; role?: string | undefined; tabindex?: string | number | undefined; hidden?: boolean | undefined; lang?: string | undefined; dir?: string | undefined; style?: unknown; [k: `data-${string}`]: unknown; [k: `aria-${string}`]: unknown }')
   lines.push("declare module 'clarusjs/views' {", '  interface Views {', ...entries, '  }', '}', 'export {}', '')
   return lines.join('\n')
 }
@@ -1215,7 +1215,8 @@ export function viewsDeclaration(views: { file: string; source: string; parsed?:
 // literal); [[...rest]] may be left out (its empty value is its folder)
 const paramKeys = (route: string): string[] => route.split('/').flatMap((seg) => {
   const p = segmentParam(seg)
-  return p ? [`${p.key}${p.rest === 2 ? '?' : ''}: string`] : [] // keys are identifiers
+  // an optional one takes undefined too, for exactOptionalPropertyTypes (#2253)
+  return p ? [`${p.key}${p.rest === 2 ? '?: string | undefined' : ': string'}`] : [] // keys are identifiers
 })
 
 export function routesDeclaration(files: string[], folders: Folder[] = PAGES): string {
