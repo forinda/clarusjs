@@ -2,7 +2,7 @@
 // typed. Vite loads .env files for the browser itself (VITE_ ones, in import.meta.env); server code reads
 // process.env, which Vite leaves alone, so the plugin fills it from the same files. No vite import here: the CLI
 // (clarusjs serve, in a production image without dev dependencies) imports this file.
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -92,13 +92,15 @@ export function writeEnvTypes(root: string, env: EnvOption | string = {}, declar
 export function writePluginTypes(root: string, provides: { module: string }[] = []): void {
   // From the real root: registered modules are real paths (Windows' 8.3 short names, symlinks).
   const dir = resolve(realOr(root), '.clarusjs')
-  // A file by its path from .clarusjs/, without .js/.ts (TypeScript finds its .d.ts or .ts; .mjs keeps its name); on
+  // A file by its path from .clarusjs/, as .js for a .js or .ts file and .mjs for .mjs or .mts (NodeNext needs the
+  // extension, #2246; TypeScript finds the .d.ts or .ts from it); one named without its extension gets its file's. On
   // another drive, by its absolute path; a package subpath as is (its exports must give it types).
   const imports = [...new Set(provides.map((p) => p.module))].map((module) => {
     if (module.startsWith('file:')) module = fileURLToPath(module)
     if (!isAbsolute(module)) return `import ${JSON.stringify(module)}\n`
     const from = relative(dir, module)
-    const path = (isAbsolute(from) ? module : from).split(sep).join('/').replace(/\.[jt]s$/, '').replace(/\.mts$/, '.mjs')
+    const named = /\.[cm]?[jt]s$/.test(module) ? '' : ['.ts', '.js', '.mts', '.mjs'].find((x) => existsSync(module + x)) ?? ''
+    const path = ((isAbsolute(from) ? module : from) + named).split(sep).join('/').replace(/\.ts$/, '.js').replace(/\.mts$/, '.mjs')
     return `import ${JSON.stringify(path.startsWith('.') || isAbsolute(from) ? path : `./${path}`)}\n`
   })
   mkdirSync(dir, { recursive: true })

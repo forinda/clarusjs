@@ -104,8 +104,8 @@ test('plugins.d.ts names each provided module so TypeScript finds it from .claru
     { module: 'clarusjs-db/server' }, // a package subpath, as is
   ])
   const text = readFileSync(resolve(root, '.clarusjs/plugins.d.ts'), 'utf8')
-  expect(text).toContain(`import "../o'brien/server"`)
-  expect(text).toContain('import "../x/request"')
+  expect(text).toContain(`import "../o'brien/server.js"`)
+  expect(text).toContain('import "../x/request.js"')
   expect(text).toContain('import "../x/browser.mjs"')
   expect(text).toContain('import "clarusjs-db/server"')
 })
