@@ -97,7 +97,8 @@ const SERVERLESS = new Set(['window', 'document', 'localStorage', 'sessionStorag
 const SIGNAL_LIBRARIES = /^(@preact\/signals(-core|-react)?|@vue\/reactivity|vue|signal-polyfill|@angular\/core|alien-signals|@maverick-js\/signals|usignal)(\/|$)/
 
 // SVG elements a component may hold without an <svg> around them (camelCase ones are skipped by their case).
-const SVG = /^(svg|math|path|g|circle|rect|line|polyline|polygon|ellipse|text|tspan|use|defs|symbol|mask|stop|pattern|marker|image|filter|animate\w*|set|desc|metadata)$/
+// SVG's and MathML Core's elements by name (#2213): a component's root may be one, with its <svg> or <math> in the parent
+const SVG = /^(svg|math|path|g|circle|rect|line|polyline|polygon|ellipse|text|tspan|use|defs|symbol|mask|stop|pattern|marker|image|filter|animate\w*|set|desc|metadata|switch|view|discard|mpath|annotation|maction|merror|mfrac|mi|mmultiscripts|mn|mo|mover|mpadded|mphantom|mprescripts|mroot|mrow|ms|mspace|msqrt|mstyle|msub|msubsup|msup|mtable|mtd|mtext|mtr|munder|munderover|semantics)$/
 const FIELDS = new Set(['input', 'select', 'textarea', 'meter', 'output', 'progress'])
 /** Vue, Angular and Svelte attribute syntax (#874): the clarusjs form, or undefined. */
 function foreignSyntax(a: Attr, el: LintElement, component: boolean): string | undefined {
