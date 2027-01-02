@@ -614,7 +614,7 @@ export const POST = defineHandler(async ({ request }) => {
 
 ### Caveats
 
-- **Experimental:** its name and shape may still change in a minor version.
+- **Stable** {since=0.48.0}, under semver as the rest of `clarusjs/server`.
 - **Each host keeps it its own way:** Cloudflare's `ctx.waitUntil()`, Netlify's `context.waitUntil()`, Vercel's request context. On Node the process keeps it, and `clarusjs serve` waits for it on `SIGTERM` before it exits.
 - **A failure goes to [`handleError()`](#handleerror)** and the log; the answer has gone out.
 - **Best effort:** a crash, a deploy or the host's time limit can cut it off. Work that must happen belongs in a queue.

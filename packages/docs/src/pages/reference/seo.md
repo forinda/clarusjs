@@ -88,7 +88,7 @@ interface SchemaBuilder<T, P> {
 type SchemaValue = string | number | boolean | null | Date | SchemaBuilder | { [k: string]: SchemaValue } | SchemaValue[]
 ```
 
-Any other schema.org type (`Event`, `FAQPage`, `Recipe`, `LocalBusiness`…), a field at a time. Experimental: its method names may change in a minor.
+Any other schema.org type (`Event`, `FAQPage`, `Recipe`, `LocalBusiness`…), a field at a time. Stable {since=0.48.0}, with `SchemaBuilder` and `SchemaValue`.
 
 ```ts
 import { schema } from 'clarusjs/seo'

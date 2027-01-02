@@ -160,7 +160,7 @@ type Person = { '@type': 'Person'; name: string; url?: string }
 /**
  * A value `set()` takes: text, a number, a boolean, a Date (written as its ISO string), another builder (nested,
  * without its own `@context`), a plain object, or an array of them.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/seo#schema
  */
 export type SchemaValue = string | number | boolean | null | Date | SchemaBuilder<string, object> | { readonly [k: string]: SchemaValue | undefined } | readonly SchemaValue[]
@@ -169,7 +169,7 @@ export type SchemaValue = string | number | boolean | null | Date | SchemaBuilde
  * Structured data of any schema.org type, a field at a time, as `schema()` returns it. Each step returns a new
  * builder (a shared base stays as it was), and a value left `undefined` is left out. It is JSON as it is: pass it to
  * `head.jsonLd` or write it in a `<script type="application/ld+json">` hole; `build()` gives the plain object.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/seo#schema
  */
 export interface SchemaBuilder<T extends string, P extends object = {}> {
@@ -246,7 +246,7 @@ function builder(type: string, fields: Fields): SchemaBuilder<string, object> {
  *   .date('startDate', new Date('2027-02-01T18:00:00Z'))
  *   .url('url', 'https://example.com/launch')
  *   .set('location', schema('Place').set('name', 'Nairobi'))
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/reference/seo#schema
  */
 export function schema<T extends string>(type: T): SchemaBuilder<T>

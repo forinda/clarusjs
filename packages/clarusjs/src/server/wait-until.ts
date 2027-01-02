@@ -18,7 +18,7 @@ const VERCEL = Symbol.for('@vercel/request-context') // what @vercel/functions' 
  * cache to warm. The host is told to wait for it (Cloudflare's `ctx.waitUntil()`, Netlify's `context.waitUntil()`,
  * Vercel's), and `clarusjs serve` waits for it before it exits. A failure goes to `handleError()` and the log: it can't
  * change the answer. Best effort, within the host's time limit: work that must happen belongs in a queue.
- * @stability experimental
+ * @stability stable
  * @see https://clarusjs.com/guide/background-work
  * @example
  * // the answer goes out at once; the log line is sent meanwhile
