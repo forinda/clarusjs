@@ -7,15 +7,17 @@ import { createHandler, type Locals } from './server/handler.ts'
 
 /** A component's server side, as `import * as x from './x.tscl?render'` gives it in a DOM-environment test. */
 type Renderable = { render(props?: object, slots?: object, options?: object): string | Promise<string> }
+// The props a component's render takes (#2199): a wrong or unknown one is a type error
+type PropsOf<C> = C extends { render(props?: infer P, ...rest: any[]): unknown } ? (unknown extends P ? object : NonNullable<P>) : object
 
 /**
  * `render()`'s options.
  * @stability stable
  * @see https://clarusjs.com/guide/testing#test-islands-in-vitest
  */
-export type RenderOptions = {
-  /** The component's props. */
-  props?: object
+export type RenderOptions<P extends object = object> = {
+  /** The component's props, typed by its render. */
+  props?: P
   /** Slot names to HTML (`default` for `<slot />`), or to a function of the row's data for a slot in a `@for`. */
   slots?: { [name: string]: string | ((data: any) => string) }
   /** What the tag would add to the component's root: `{ class: 'wide' }`. */
@@ -29,7 +31,7 @@ export type RenderOptions = {
  * @stability stable
  * @see https://clarusjs.com/guide/testing#test-islands-in-vitest
  */
-export type Rendered = {
+export type Rendered<P extends object = object> = {
   /** The element holding the server HTML, in `document.body`: query it as the visitor would see it. */
   container: HTMLElement
   /** The component's own island (a top-level `<cl-island>`), or `null` for a component with no browser code, even with islands inside. */
@@ -43,7 +45,7 @@ export type Rendered = {
    * a component with no island, or none attached (`attach: false`), gets its new markup. New `slots` replace the ones
    * it was rendered with; without them those stay. Slots go into the markup: an attached island keeps what it shows.
    */
-  rerender(props: object, slots?: RenderOptions['slots']): Promise<void>
+  rerender(props: P, slots?: RenderOptions['slots']): Promise<void>
   /** Remove the HTML and stop its islands: their effects and listeners are released. */
   unmount(): void
 }
@@ -80,7 +82,7 @@ async function serverRender(fn: () => string | Promise<string>): Promise<string>
  * @stability stable
  * @see https://clarusjs.com/guide/testing#test-islands-in-vitest
  */
-export async function render(component: Renderable, { props = {}, slots, options, attach = true }: RenderOptions = {}): Promise<Rendered> {
+export async function render<C extends Renderable>(component: C, { props = {} as PropsOf<C>, slots, options, attach = true }: RenderOptions<PropsOf<C>> = {}): Promise<Rendered<PropsOf<C>>> {
   // The two common mistakes, said as what to do (#2204)
   if (typeof document === 'undefined') throw new Error("clarusjs/testing: render() needs a DOM: put // @vitest-environment happy-dom on the test file's first line")
   if (typeof component?.render !== 'function') throw new Error("clarusjs/testing: render() takes a component's server side: import * as x from './x.tscl?render' (a plain x.tscl import is its browser side in a DOM test)")

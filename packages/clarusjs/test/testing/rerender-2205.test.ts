@@ -11,7 +11,7 @@ const island = {
 }
 
 test('rerender() after attach: false shows the new props, and island is the new one', async () => {
-  const r = await render(island as never, { props: { value: 1 }, attach: false })
+  const r = await render(island, { props: { value: 1 }, attach: false })
   const before = r.island
   await r.rerender({ value: 2 })
   expect(r.container.textContent).toBe('2')
@@ -20,7 +20,7 @@ test('rerender() after attach: false shows the new props, and island is the new 
 })
 
 test('rerender() takes slots, and keeps the old ones when given none', async () => {
-  const r = await render(island as never, { props: { value: 1 }, slots: { default: '<i>a</i>' }, attach: false })
+  const r = await render(island, { props: { value: 1 }, slots: { default: '<i>a</i>' }, attach: false })
   await r.rerender({ value: 2 })
   expect(r.container.innerHTML).toContain('<i>a</i>')
   await r.rerender({ value: 3 }, { default: '<b>b</b>' })
