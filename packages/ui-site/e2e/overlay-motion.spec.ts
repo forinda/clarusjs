@@ -20,6 +20,21 @@ function frameAfter(el: Locator, act: Act) {
   }, act)
 }
 
+/** Runs `act` on a disclosure, then its height right away and at each of the next frames (#2180): a busy runner's first
+ * frames can still hold the start height, so a test looks for one frame mid-way, not at the first. */
+function heightsAfter(el: Locator, act: 'open' | 'shut', frames = 40) {
+  return el.evaluate(async (node, { act, frames }) => {
+    const n = node as HTMLDetailsElement
+    n.open = act === 'open'
+    const heights = [n.getBoundingClientRect().height]
+    for (let i = 0; i < frames; i++) {
+      await new Promise(requestAnimationFrame)
+      heights.push(n.getBoundingClientRect().height)
+    }
+    return heights
+  }, { act, frames })
+}
+
 const overlays: [string, (page: Page) => Locator, Act, Act][] = [
   ['dialog', (page) => page.locator('.demo:not(.example) dialog').first(), 'showModal', 'close'],
   ['popover', (page) => page.locator('.demo:not(.example) [data-part="popover"]').first(), 'showPopover', 'hidePopover'],
@@ -74,13 +89,14 @@ for (const name of ['accordion', 'collapsible']) test(`${name}: opens to its hei
   const item = page.locator('[data-test="item"]')
   const height = () => item.evaluate((n) => n.getBoundingClientRect().height)
   const closed = await height()
-  const opening = await frameAfter(item, 'open')
+  const opening = await heightsAfter(item, 'open')
   await page.waitForTimeout(400)
   const full = await height()
   expect(full).toBeGreaterThan(closed + 20)
-  expect(opening.height).toBeGreaterThan(closed)
-  expect(opening.height).toBeLessThan(full - 5) // mid-way, not a jump
-  expect((await frameAfter(item, 'shut')).height).toBeGreaterThan(closed) // closing, not shut at once
+  // Some frame mid-way: it grew over frames, not in one jump (#2180: not the first frame, which may not have moved yet)
+  expect(opening.filter((h) => h > closed && h < full - 5), `heights: ${opening.join(', ')}`).not.toEqual([])
+  const closing = await heightsAfter(item, 'shut')
+  expect(closing.filter((h) => h > closed && h < full), `heights: ${closing.join(', ')}`).not.toEqual([]) // closing, not shut at once
   await expect.poll(height).toBe(closed)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   expect((await frameAfter(item, 'open')).height).toBe(full)
