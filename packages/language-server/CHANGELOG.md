@@ -1,5 +1,11 @@
 # @clarusjs/language-server
 
+## 0.12.5
+
+### Patch Changes
+
+- [#2255](https://github.com/forinda/clarusjs/pull/2255) [`b49bb5a`](https://github.com/forinda/clarusjs/commit/b49bb5a27a7715a92df8e55d34f91e86f75b1216) Thanks [@forinda](https://github.com/forinda)! - Each package but `clarusjs` says in its README that it stays 0.x on purpose, outside clarusjs's 1.0 promise, as the stability page lists them ([#2196](https://github.com/forinda/clarusjs/issues/2196)).
+
 ## 0.12.4
 
 ### Patch Changes

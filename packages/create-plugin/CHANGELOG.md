@@ -1,5 +1,15 @@
 # @clarusjs/create-plugin
 
+## 0.2.2
+
+### Patch Changes
+
+- [#2255](https://github.com/forinda/clarusjs/pull/2255) [`d07e3f3`](https://github.com/forinda/clarusjs/commit/d07e3f3227f3ae1d1d20d73fafc21246db11c38e) Thanks [@forinda](https://github.com/forinda)! - The CLIs answer `--help` and `--version` first: `pnpm create @clarusjs/plugin --help` wrote a package folder named `clarusjs---help`, and now also refuses an unknown option or a second name; `clarusjs-ai --version` said "unknown option"; `clarusjs-docs-versions --help` said "no versions.json" ([#2249](https://github.com/forinda/clarusjs/issues/2249)).
+
+- [#2255](https://github.com/forinda/clarusjs/pull/2255) [`ca11073`](https://github.com/forinda/clarusjs/commit/ca110731670589bd1203a81741713b865708bf53) Thanks [@forinda](https://github.com/forinda)! - Peer ranges are bounded and consistent: `@clarusjs/ai`, `@clarusjs/eslint-plugin` and `@clarusjs/prettier-plugin` take `clarusjs` at `^` its minor, as the other packages do (they accepted any later version, 2.x included); a plugin from `@clarusjs/create-plugin` takes `vite` at clarusjs's own peer range (`^8.0.0`, not this repo's dev floor) ([#2247](https://github.com/forinda/clarusjs/issues/2247)).
+
+- [#2255](https://github.com/forinda/clarusjs/pull/2255) [`b49bb5a`](https://github.com/forinda/clarusjs/commit/b49bb5a27a7715a92df8e55d34f91e86f75b1216) Thanks [@forinda](https://github.com/forinda)! - Each package but `clarusjs` says in its README that it stays 0.x on purpose, outside clarusjs's 1.0 promise, as the stability page lists them ([#2196](https://github.com/forinda/clarusjs/issues/2196)).
+
 ## 0.2.1
 
 ### Patch Changes

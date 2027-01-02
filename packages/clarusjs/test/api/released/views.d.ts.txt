@@ -26,13 +26,23 @@ export type Html = {
 };
 
 // render
-export declare function render<N extends ViewName>(name: N, props: ViewProps<N>): Promise<string>;
+export declare function render<N extends ViewName>(name: N, ...[props]: ViewArgs<N>): Promise<string>;
 
 // renderDocument
-export declare function renderDocument<N extends ViewName>(name: N, props: ViewProps<N>, options?: DocumentOptions): Promise<string>;
+export declare function renderDocument<N extends ViewName>(name: N, ...args: [
+    ...ViewArgs<N>,
+    options?: DocumentOptions
+]): Promise<string>;
 
 // renderText
-export declare function renderText<N extends ViewName>(name: N, props: ViewProps<N>): Promise<string>;
+export declare function renderText<N extends ViewName>(name: N, ...[props]: ViewArgs<N>): Promise<string>;
+
+// ViewArgs
+export type ViewArgs<N> = {} extends ViewProps<N> ? [
+    props?: ViewProps<N>
+] : [
+    props: ViewProps<N>
+];
 
 // ViewName
 export type ViewName = [
