@@ -237,18 +237,24 @@ function* expressions(nodes: TemplateNode[], shown: boolean | 'writes' = false, 
 
 // Attribute names are case-insensitive (#2215): ALT is alt
 const has = (el: LintElement, name: string) => el.attrs.some((a: Attr) => a.name.toLowerCase() === name)
-const labelled = (el: LintElement) => has(el, 'aria-label') || has(el, 'aria-labelledby') || has(el, 'title')
+// A non-empty one (#2216: aria-label="" names nothing); a bound value is taken to say something
+const given = (el: LintElement, name: string) => el.attrs.some((a: Attr) => a.kind !== 'event' && a.name.toLowerCase() === name && !(a.kind === 'static' && (a.value === true || a.value.trim() === '')))
+const labelled = (el: LintElement) => given(el, 'aria-label') || given(el, 'aria-labelledby') || given(el, 'title')
+// Content no name comes from (#2216): hidden, or aria-hidden="true"
+const unseen = (el: LintElement) => el.attrs.some((a: Attr) => a.kind === 'static' && (a.name.toLowerCase() === 'hidden' || (a.name.toLowerCase() === 'aria-hidden' && String(a.value).toLowerCase() === 'true')))
 
 /** Whether content gives a name: text, a hole, a labelled descendant, or content lint can't see (a component, a slot). */
 function named(nodes: TemplateNode[], components: Set<string>): boolean {
   return nodes.some((n) => {
-    if (n.type === 'text') return n.value.trim() !== ''
+    // Spaces, &nbsp; written out included (#2216), aren't a name
+    if (n.type === 'text') return n.value.replace(/&(nbsp|#160|#x0*a0);/gi, ' ').trim() !== ''
     if (n.type === 'expr' || n.type === 'raw') return true
     if (n.type === 'if') return ifBranches(n).some((b) => named(b.children, components))
     if (n.type === 'for') return named(n.children, components)
     if (n.type === 'await') return awaitLists(n).some((kids) => named(kids, components))
-    if (n.type !== 'element') return false
-    if (components.has(n.tag) || n.tag === 'slot' || n.tag === 'title' || labelled(n)) return true
+    if (n.type !== 'element' || unseen(n)) return false
+    // A custom element (an icon from a library) may render a name, as a component may (#2216)
+    if (components.has(n.tag) || n.tag.includes('-') || n.tag === 'slot' || n.tag === 'title' || labelled(n)) return true
     if (n.tag === 'img') return n.attrs.some((a) => a.name === 'alt' && !(a.kind === 'static' && (a.value === true || a.value.trim() === '')))
     return named(n.children, components)
   })
@@ -991,6 +997,14 @@ export const lintRules: LintRuleDef[] = [
     name: 'accessible-name',
     check({ elements, components, report }) {
       for (const el of elements) {
+        // An input button's name is its value, an image one's its alt (#2216); submit and reset have one of their own
+        const type = el.tag === 'input' ? el.attrs.find((a) => a.kind === 'static' && a.name.toLowerCase() === 'type') : undefined
+        const kind = type?.kind === 'static' ? String(type.value).toLowerCase() : ''
+        if (kind === 'button' || kind === 'image') {
+          const own = kind === 'button' ? 'value' : 'alt'
+          if (!given(el, own) && !labelled(el)) report(el.start, `<input type="${kind}"> has no accessible name: give it ${kind === 'button' ? 'a value' : 'an alt'}, aria-label or title`)
+          continue
+        }
         if (el.tag !== 'button' && !(el.tag === 'a' && has(el, 'href'))) continue
         if (!labelled(el) && !named(el.children, components)) report(el.start, `<${el.tag}> has no accessible name: give it text, aria-label or title`)
       }
