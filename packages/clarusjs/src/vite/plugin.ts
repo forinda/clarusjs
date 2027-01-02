@@ -44,7 +44,7 @@ export { gitDates } from './sitemap.ts'
 import { loadServerEnv, releaseServerEnv, writeEnvTypes, writePluginTypes, type EnvOption } from './env.ts'
 import { checkContracts, loadContracts } from './env-contracts.ts'
 import { pluginReport } from './plugin-report.ts'
-import type { EnvContract } from '../env.ts'
+import { envDeclared, type EnvContract } from '../env.ts'
 import { projectAliases, type Alias } from './aliases.ts'
 import { devtoolsApi } from './devtools.ts'
 import { checkModes, checkPattern, modeFor, type ModeTable } from '../server/modes.ts'
@@ -450,10 +450,11 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // only what Vite sends the browser (its prefixes).
       const required = loadServerEnv(browserVars, prefixes, options.env as EnvOption | undefined)
       const sent = Object.fromEntries(Object.entries(browserVars).filter(([k]) => prefixes.some((p) => k.startsWith(p))))
-      const contractProblem = await contracts.then((c) => checkContracts(c, process.env, sent), (e: Error) => `clarusjs: env: ${e.message}`)
+      const loading = contracts // the promise (a failed load clears contracts, to load again next time)
+      const contractProblem = await loading.then((c) => checkContracts(c, process.env, sent), (e: Error) => `clarusjs: env: ${e.message}`)
       const missing = [required, contractProblem].filter(Boolean).join('\n') || undefined
       // Written first, and with no env option too (#2125): the types match the config even when the build fails below
-      if (!env.isPreview) writeEnvTypes(projectRoot, options.env as EnvOption | undefined)
+      if (!env.isPreview) writeEnvTypes(projectRoot, options.env as EnvOption | string | undefined, envDeclared(await loading.catch(() => [])))
       if (missing && env.command === 'build' && !env.isPreview) throw new Error(missing)
       envWarning = missing && !env.isPreview ? missing : undefined
       // Packages that ship components are bundled for server rendering: Node can't load a .tscl file itself.

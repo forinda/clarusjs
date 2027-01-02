@@ -29,7 +29,7 @@ program
       const project = await loadProject(dir, { clashes: true }).finally(() => { console.log = log })
       // The env option's types too (.clarusjs/env.d.ts), as dev and build write them: a fresh clone checks the same.
       // Without the option, a file declaring none (#2125), as they write it too.
-      writeEnvTypes(dir, project.env)
+      writeEnvTypes(dir, project.env, project.envDeclared)
       // What plugins provide (.clarusjs/plugins.d.ts), typed for the app as the build writes it.
       writePluginTypes(dir, project.provides)
       if (project.setupError) console.error(`clarusjs: a plugin's setup failed, so the values it provides aren't typed: ${project.setupError}`)

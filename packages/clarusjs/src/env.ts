@@ -166,6 +166,24 @@ export function envTable(list: [owner: string, contract: EnvContract<any, any>][
   const mine = (owner: string, o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, x]) => [k, x === 'app' ? owner : x]))
   return build({ extends: list.map(([owner, c]) => ({ contract: { ...c.contract, owners: { server: mine(owner, c.contract.owners.server), browser: mine(owner, c.contract.owners.browser) } } }) as EnvContract<any, any>) }, true).contract
 }
+/**
+ * @internal The names the contracts declare, each side, and whether each is required (#2172): what .clarusjs/env.d.ts
+ * types. Required when unset fails it: `true`, or a schema that rejects `undefined`; one with `.optional()` or
+ * `.default()` may be unset in process.env (a default is the parsed value's, never written back). Undefined when the
+ * contracts clash (the checks report that).
+ */
+export function envDeclared(list: [owner: string, contract: EnvContract<any, any>][]): { server: Record<string, boolean>; browser: Record<string, boolean> } | undefined {
+  let table: EnvContract['contract']
+  try { table = envTable(list) } catch { return undefined }
+  const required = (entry: EnvEntry) => {
+    if (entry === true) return true
+    const r = entry['~standard'].validate(undefined)
+    return r instanceof Promise || !!(r as { issues?: unknown }).issues
+  }
+  const side = (entries: Record<string, EnvEntry>) => Object.fromEntries(Object.entries(entries).map(([k, e]) => [k, required(e)]))
+  return { server: side(table.server), browser: side(table.browser) }
+}
+
 /** @internal A module's contract: its default export, or `env`. */
 export function contractOf(owner: string, module: string, exports: { default?: unknown; env?: unknown }): EnvContract<any, any> {
   const c = (exports.default ?? exports.env) as EnvContract<any, any> | undefined
